@@ -2,7 +2,7 @@
 
 **Zielbild.** Ich öffne in Obsidian die Projekt-Roadmap, klappe einen Meilenstein auf und springe über ein Epic in die zugehörige Aufgabe. Dort lese ich Beschreibung, Status und Priorität. Ändert ein Agent das Item mit Lif, sehe ich nach der Aktualisierung dieselbe Änderung. Einen eigenen Beitrag kann ich in Obsidian als Git-Diff prüfen, committen und nach GitHub pushen.
 
-**Empfehlung.** Für ein neues Projekt bilden der Git-Checkout, der Obsidian-Vault und ein sichtbarer Lif-Store die einfachste gemeinsame Arbeitsumgebung. Eine von Lif erzeugte Roadmap und eine Obsidian Base decken den lesenden Einstieg ab. TaskNotes ist eine Option für die Aufgabenansicht. Ein eigenes Lif-Plugin lohnt sich vor allem für Live-Navigation und regelkonforme Änderungen.
+**Empfehlung.** Für ein neues Projekt bilden der Git-Checkout, der Obsidian-Vault und ein sichtbarer Lif-Store die einfachste gemeinsame Arbeitsumgebung. Ein Obsidian-Plugin öffnet die Roadmap als eigenen interaktiven Tab. Es kann unabhängig mit den bereits vorhandenen Lif-Befehlen entwickelt werden. Eine Obsidian Base ergänzt den tabellarischen Backlog, TaskNotes optional die Aufgabenansicht.
 
 ## 1. Welche Dateien öffnet Obsidian?
 
@@ -13,11 +13,10 @@ Ein Liff ist bereits eine Markdown-Notiz mit YAML-Frontmatter. Titel, Typ, Statu
 | Ort im Checkout | Inhalt |
 | --- | --- |
 | `Planung/Items/` | Kanonische Liffs, von Lif und Obsidian lesbar |
-| `Planung/Roadmap.md` | Von Lif generierte Übersicht |
 | `Planung/Backlog.base` | Gespeicherte Obsidian-Ansichten für dieselben Liffs |
 | `Planung/Notizen/` | Eigene Besprechungsnotizen und Entwürfe |
 
-Die Trennung hat einen technischen Grund. Lif lädt Markdown rekursiv aus seinem Store. Eine dort abgelegte Roadmap oder Besprechungsnotiz könnte als Item eingelesen werden. In einer Base den Pfad auf die Items einschränken und `attachments/` sowie für aktive Ansichten `archive/` ausblenden. [Store-Auflösung](../../wiki/reference/configuration/index.md) · [Obsidian Bases](https://help.obsidian.md/bases)
+Die Trennung hat einen technischen Grund. Lif lädt Markdown rekursiv aus seinem Store. Eine dort abgelegte Besprechungsnotiz könnte als Item eingelesen werden. In einer Base den Pfad auf die Items einschränken und `attachments/` sowie für aktive Ansichten `archive/` ausblenden. [Store-Auflösung](../../wiki/reference/configuration/index.md) · [Obsidian Bases](https://help.obsidian.md/bases)
 
 **Variante B · Vorhandenen Store in einen persönlichen Vault einblenden.** Im Projekt mit `lif path` das tatsächliche Verzeichnis ermitteln und auf dem Desktop den ganzen Ordner als `Lif/<Projekt>/Items` in einen räumlich getrennten Vault verlinken. Ein Ordnerlink erfasst auch neu angelegte und von Lif umbenannte Dateien. Obsidian verlangt überschneidungsfreie Ziele und ignoriert Links zwischen Ordnern desselben Vaults. Für einen zweiten Rechner müssen Ziel-Checkout und Link lokal zusammenpassen. [Obsidian zu Symlinks, Dateibeobachtung und Sync](https://help.obsidian.md/symlinks)
 
@@ -25,14 +24,16 @@ Die Trennung hat einen technischen Grund. Lif lädt Markdown rekursiv aus seinem
 
 ## 2. Drei Ansichten auf denselben Bestand
 
-**Roadmap.** Lif erzeugt bereits Markdown mit Überschriften für Meilensteine, Epics und Features sowie Links auf die Item-Dateien. Für Variante A lässt sich aus dem Projektstamm nach Anlage von `Planung/` beispielsweise Folgendes ausführen:
+**Roadmap als interaktiver Tab.** Der Obsidian-Befehl „Lif: Roadmap öffnen“ zeigt die Projektstruktur als Baum. Jede Zeile zeigt Titel, Typ und Status. Pfeiltasten und Maus bedienen dieselbe Auswahl. Das Aufklappen eines Epics und das Öffnen seiner Detailansicht sind getrennte Aktionen, damit die Position im Baum erhalten bleibt.
 
-```sh
-lif roadmap --format markdown --link-prefix Items > Planung/Roadmap.md.tmp &&
-  mv Planung/Roadmap.md.tmp Planung/Roadmap.md
-```
-
-Der Linkpräfix ist relativ zur fertigen Roadmap. Erst nach erfolgreichem Export wird die vorherige Ansicht ersetzt. In Obsidian kann man die Gliederung einklappen und ein Item über seine verlinkte ID öffnen. Mit `lif roadmap <id> --depth 1` lässt sich eine Teilansicht auf die direkten Kinder begrenzen. Der Export ist eine Momentaufnahme. Nach Pull, Statuswechsel oder Umbenennung erzeugt man ihn erneut. Persönliche Notizen können die Roadmap einbetten und bleiben beim Aktualisieren erhalten. [CLI-Implementierung](../../internal/commands/roadmap.go) · [Markdown-Vorlage](../../internal/commands/roadmap.tmpl)
+| Was ich tun möchte | Wie der Tab reagiert |
+| --- | --- |
+| Einen Arbeitsstrang überblicken | Einen Meilenstein aufklappen oder ein Epic als Fokus setzen. Ein Navigationspfad führt zurück zur Gesamtansicht. Ungeplante Items bleiben aus der Gesamtansicht erreichbar. |
+| Eine Aufgabe finden | Nach Titel oder ID suchen und nach Status, Typ oder Tag filtern. Treffer behalten ihre Vorfahren als Kontext. Beim Aufheben des Filters kehrt der vorherige Aufklappzustand zurück. |
+| Ein Item lesen | Die Auswahl öffnet eine Detailleiste mit Beschreibung und Beziehungen. Ein eigener Befehl öffnet das kanonische Liff im Editor. |
+| Die Reihenfolge ändern | Geschwister per Drag-and-drop oder Tastatur verschieben. Die Ansicht übernimmt die von Lif bestätigte Reihenfolge. |
+| Einen Status ändern | Einen im Projekt gültigen Status auswählen. Bei einer verletzten Projektregel bleibt das Item ausgewählt und die Rückmeldung erscheint direkt an der Aktion. |
+| Mit einem Agenten parallel arbeiten | Nach einer Dateiänderung oder einem Git-Pull aktualisiert sich der Baum automatisch. Auswahl und aufgeklappte Zweige bleiben über die Lif-IDs erhalten, auch wenn sich der Dateipfad ändert. |
 
 **Backlog und Aufgaben.** Eine Base kann dieselben Liffs als Tabelle mit Titel, Status, Priorität, Typ und Tags oder als Karten darstellen. Eine Ansicht „In Arbeit“ filtert nach dem Projektstatus, eine zweite zeigt offene Aufgaben je Epic anhand der Parent-ID. Für „Was kann ich jetzt anfangen?“ liefert Lif mit `lif list --ready` die passende Antwort. Ein einfacher Filter auf ein leeres `blocked_by` würde Blockaden übersehen, die am anderen Item unter `blocking` stehen. [Beziehungen und Lesesemantik](../../wiki/reference/item-file-format.md) · [Bases](https://help.obsidian.md/bases)
 
@@ -46,18 +47,21 @@ Ein typischer Ablauf: vor dem Bearbeiten **Pull**, danach im Diff das betroffene
 
 Bei Variante B versioniert das Vault-Repository lediglich den Symlink. In einem lokalen Versuch mit zwei Git-Repositories hatte der Link den Git-Modus `120000`. Nach einer Änderung durch den Link blieb der Vault sauber und nur das Store-Repository meldete die geänderte Markdown-Datei. **Für Git-Bedienung aus Obsidian den Checkout mit den tatsächlichen Liffs als Projekt-Vault öffnen** oder einen Git-Client im Vault verwenden, dessen Auswahl des Store-Repositories separat bestätigt wurde. Ein Push des persönlichen Vaults allein überträgt die Liffs nicht. Für iOS bleibt ein eigener Geräteversuch erforderlich. Der dokumentierte VaultBranch-Ablauf gilt für Desktop.
 
-## 4. Wann ein eigenes Lif-Plugin Mehrwert bietet
+## 4. Umsetzung mit den vorhandenen Lif-Schnittstellen
 
-Der erste sinnvolle Funktionsumfang wäre ein **aufklappbarer Roadmap-Baum mit Direktnavigation**. Das Desktop-Plugin ruft im konfigurierten Projekt `lif roadmap --json` auf, übernimmt Reihenfolge, Gruppierung und ungeplante Items und öffnet per `item.path` das Liff unter dem sichtbaren Store-Pfad. Ein Klick auf ein Epic grenzt die Ansicht auf dessen Teilbaum ein. Für die Detailansicht lassen sich Eltern und Abhängigkeiten anhand der Lif-IDs auflösen, ohne Wikilinks in die kanonischen Felder zu schreiben. Ein manueller Refresh reicht für einen ersten Vergleich. Bei einem Ladefehler bleibt die letzte erfolgreiche Ansicht mit erkennbarem Stand sichtbar. [Roadmap-JSON-Schema](../../schemas/roadmap.schema.json)
+Das Desktop-Plugin registriert eine eigene Obsidian-Ansicht. Beim Öffnen liest es im Projektkontext `lif roadmap --json`. Lif liefert Hierarchie, Reihenfolge und ungeplante Items. Das Plugin hält Auswahl, Filter, Fokus und aufgeklappte Knoten als lokalen Ansichtsstatus. Es löst die ausgewählte ID über den aktuellen `item.path` im sichtbaren Store auf. Die Integration benötigt weder einen laufenden Lif-Server noch eine vorgelagerte Änderung oder Freigabe im Lif-Projekt. [Roadmap-Befehl](../../internal/commands/roadmap.go) · [JSON-Schema](../../schemas/roadmap.schema.json)
 
-Ein späterer Schreibbefehl wie „Status ändern“ kann die Lif-CLI mit der beim Lesen erhaltenen ETag über `--if-match` aufrufen. Hat ein Agent das Item zwischenzeitlich geändert, lädt das Plugin den neuen Stand und zeigt den Konflikt vor einem weiteren Schreibversuch. So behalten Projektregeln und parallele Bearbeitung dieselbe Semantik wie in der CLI. Die mobile Lesefassung kann weiterhin die zuletzt exportierte Markdown-Roadmap verwenden. [ETag und Schreibregeln](../../wiki/reference/item-file-format.md)
+Dateiereignisse für Anlegen, Ändern, Umbenennen und Löschen stoßen eine gebündelte Aktualisierung an. Das ist insbesondere nach einem Pull mit vielen Einzeländerungen wichtig. Ein älteres Abfrageergebnis darf eine neuere Ansicht nicht überschreiben. Falls beim Symlink ein Ereignis ausbleibt, liest der Tab beim erneuten Fokussieren neu. Ein manueller Aktualisierungsbefehl ergänzt diesen Weg. Scheitert das Laden, zeigt der Tab den letzten erfolgreichen Stand mit Zeitangabe.
+
+Für Statuswechsel nutzt das Plugin `lif update` mit dem beim Lesen erhaltenen ETag und `--if-match`. Ein Konflikt lädt den aktuellen Stand, bevor der Nutzer erneut entscheidet. Beim Sortieren übersetzt das Plugin den Zielplatz beispielsweise in `lif order <id> --before <geschwister-id>`. Ein Wechsel des Eltern-Items wäre eine eigene Aktion. Nach jeder Mutation liest der Tab den bestätigten Stand aus Lif. Der beschriebene CLI-Zugriff setzt einen Desktop mit installiertem Lif voraus. Eine interaktive Mobilansicht braucht eine separat geprüfte Datenanbindung. [Schreibregeln](../../wiki/reference/item-file-format.md) · [Reihenfolge](../../internal/commands/order.go)
 
 ## 5. Woran sich die Idee entscheiden lässt
 
 | Erprobung in einem Beispielprojekt | Entscheidungskriterium |
 | --- | --- |
 | Meilenstein → Epic → Aufgabe; anschließend Aufgabe per Lif umbenennen und Roadmap aktualisieren | Die Verweise führen vor und nach der Umbenennung zur richtigen Datei. |
-| Agent ändert Status extern; Vault bleibt geöffnet | Die Base zeigt den neuen Wert. Nach Refresh entspricht die Roadmap der Lif-Ausgabe. |
+| Agent ändert Status extern; Vault bleibt geöffnet | Der geöffnete Tab zeigt den neuen Wert automatisch. Auswahl, Filter und aufgeklappte Zweige bleiben erhalten. |
+| Geschwister per Drag-and-drop umordnen, dann den Tab schließen und neu öffnen | Die Reihenfolge im Tab entspricht der Lif-Ausgabe. Elternzuordnung und Auswahl bleiben beim Umordnen erhalten. |
 | TaskNotes ändert einen Status; anschließend Lif lesen, prüfen und erneut schreiben lassen | Der Diff enthält nur fachlich erwartete Änderungen. Beziehungen, ID und Zusatzfelder überstehen beide Schreibwege. |
 | Zwei Checkouts mit GitHub-Remote; Änderung stashen, pullen, anwenden, committen und pushen | Der zweite Checkout erhält das tatsächliche Liff mit demselben Inhalt. |
 | Ein Epic hat direkte Tasks, eine einseitig gepflegte Blockade und ungeplante Arbeit | Roadmap und Ready-Ansicht stimmen mit Lif überein. Eine eigene Hierarchielogik ist entbehrlich. |

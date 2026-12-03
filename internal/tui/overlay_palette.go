@@ -262,12 +262,9 @@ func (m model) dispatchPalette(it paletteItem) (tea.Model, tea.Cmd) {
 			// openCreateForm holds the single-create guard (F1, Finding 1b).
 			return m.openCreateForm()
 		case "go_ready":
-			m.view = viewReady
-			m.readyList.setLen(len(m.readyVisible()))
-			return m, nil
+			return m.showView(viewReady, false), nil
 		case "go_roadmap":
-			m.view = viewRoadmapRepo
-			return m, nil
+			return m.showView(viewRoadmapRepo, false), nil
 		case "go_waves":
 			// beans-wrj0 (R-10): the SAME entry as keys.Waves (keyView); the
 			// focused item (inside Waves: the focus card) becomes the root.

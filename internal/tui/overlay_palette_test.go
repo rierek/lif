@@ -730,3 +730,26 @@ func TestPaletteActionsGroupedByVerb(t *testing.T) {
 		t.Fatalf("set: group not alphabetical: %v", labels[:7])
 	}
 }
+
+// TestPaletteViewActionsGoThroughShowView guards PAL-9: "view: roadmap" from
+// the flat list opens the Roadmap (flatView off), "view: ready lifs" from the
+// flat list leaves it, and a detail focus does not leak into the new view.
+func TestPaletteViewActionsGoThroughShowView(t *testing.T) {
+	for _, c := range []struct {
+		action string
+		view   viewID
+	}{{"go_roadmap", viewRoadmapRepo}, {"go_ready", viewReady}} {
+		m := fixtureModel(t, fixtureBeans())
+		m = m.showView(viewRoadmapRepo, true)
+		m.layout = layoutFilterDetail
+		m.detailFocus = true
+		nm, _ := m.dispatchPalette(paletteItem{kind: paletteKindAction, actionID: c.action})
+		mm := nm.(model)
+		if mm.view != c.view || mm.flatView {
+			t.Errorf("%s: view=%v flatView=%v, want view=%v flatView=false", c.action, mm.view, mm.flatView, c.view)
+		}
+		if mm.detailFocus {
+			t.Errorf("%s: detail focus leaked into the new view", c.action)
+		}
+	}
+}

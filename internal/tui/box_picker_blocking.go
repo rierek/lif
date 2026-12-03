@@ -129,11 +129,11 @@ func (m model) openBlockingPicker() (model, tea.Cmd) {
 // -- "toggles what's ON SCREEN", so a row narrowed down by typing is the row
 // that actually flips (TestBlockingPickerSelectionAfterFilterHitsRightBean).
 func (m model) keyBlockingPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyUp:
+	switch {
+	case keybind.Matches(msg, pickerNavUpHint):
 		m.menu.move(-1)
 		return m, nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, pickerNavDownHint):
 		m.menu.move(1)
 		return m, nil
 	}

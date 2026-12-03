@@ -137,11 +137,11 @@ func (m model) parentPickerCursorItem() (pickerItem, bool) {
 // Raw tea.KeyUp/tea.KeyDown deliberately, NOT navKey: "i"/"k" must stay
 // literal typeable characters inside the search field.
 func (m model) keyParentPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyUp:
+	switch {
+	case keybind.Matches(msg, pickerNavUpHint):
 		m.menu.move(-1)
 		return m, nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, pickerNavDownHint):
 		m.menu.move(1)
 		return m, nil
 	}

@@ -262,8 +262,8 @@ func filterTagItems(items []tagCount, query string) []tagCount {
 // movement inside the textinput) must not reset the cursor the user just
 // navigated to.
 func (m model) keyTagPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyUp:
+	switch {
+	case keybind.Matches(msg, pickerNavUpHint):
 		if len(m.tagInputFiltered) > 0 {
 			m.tagInputSuggestCursor--
 			if m.tagInputSuggestCursor < 0 {
@@ -271,7 +271,7 @@ func (m model) keyTagPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return m, nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, pickerNavDownHint):
 		if len(m.tagInputFiltered) > 0 {
 			m.tagInputSuggestCursor++
 			if m.tagInputSuggestCursor >= len(m.tagInputFiltered) {

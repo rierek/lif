@@ -92,3 +92,40 @@ func TestWavesHideOnlyTheScrapStatus(t *testing.T) {
 		t.Error("a shipped (archive) item vanished from the board; only scrapped items are hidden")
 	}
 }
+
+// criticalMarks renders a Waves root with two parallel chains of three cards,
+// the middle card of the second chain having status mid, and counts the
+// critical-path colour in the output.
+func criticalMarks(t *testing.T, mid string) int {
+	t.Helper()
+	task := func(id, status string, blockedBy ...string) *item.Item {
+		return &item.Item{ID: id, Title: "Card " + id, Status: status, Type: "task", Priority: "normal", Parent: "ms", BlockedBy: blockedBy}
+	}
+	items := []*item.Item{
+		{ID: "ms", Title: "Milestone", Status: "todo", Type: "epic", Priority: "normal"},
+		task("p1", "todo"), task("p2", "todo", "p1"), task("p3", "todo", "p2"),
+		task("q1", "todo"), task("q2", mid, "q1"), task("q3", "todo", "q2"),
+	}
+	m := fixtureModel(t, items)
+	m.width, m.height = 120, 40
+	m = openWavesOn(t, m, "ms")
+	red := lipgloss.NewStyle().Foreground(theme.Red).Render("x")
+	red = red[:strings.Index(red, "x")]
+	return strings.Count(strings.Join(m.wavesRows(110, 30), "\n"), red)
+}
+
+// TestCriticalPathSkipsConfiguredArchiveStatus: a card of a configured
+// archive status carries no remaining effort, so a chain through it is
+// shorter and drops out of the critical path, exactly as with "completed".
+func TestCriticalPathSkipsConfiguredArchiveStatus(t *testing.T) {
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(termenv.Ascii) })
+	want := criticalMarks(t, "completed")
+	if want == 0 {
+		t.Fatal("the baseline draws no critical path")
+	}
+	useDomainConfig(t)
+	if got := criticalMarks(t, "shipped"); got != want {
+		t.Errorf("critical-path marks with a shipped middle card = %d, want %d (as with completed)", got, want)
+	}
+}

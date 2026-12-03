@@ -170,9 +170,11 @@ func DefaultStatus() string {
 	return pick(cur.Load().statuses, cur.Load().cfg.GetDefaultStatus(), "todo")
 }
 func DefaultType() string { return pick(cur.Load().types, cur.Load().cfg.GetDefaultType(), "task") }
-func DefaultPriority() string {
-	return pick(cur.Load().priorities, cur.Load().cfg.GetDefaultPriority(), "normal")
-}
+func DefaultPriority() string { return defaultPriorityOf(cur.Load()) }
+
+// defaultPriorityOf is DefaultPriority for one enums snapshot, so a caller
+// that already holds the snapshot (sortBeans) reads the same rule.
+func defaultPriorityOf(e *enums) string { return pick(e.priorities, e.cfg.GetDefaultPriority(), "normal") }
 
 // pick returns the first of want, fallback that is in list, else list[0].
 func pick(list []string, want, fallback string) string {
@@ -221,7 +223,7 @@ func PriorityValues() []string { return append([]string(nil), cur.Load().priorit
 // produce byte-for-byte parity with upstream ordering on ties.
 func sortBeans(beans []*item.Item) {
 	e := cur.Load()
-	def := pick(e.priorities, e.cfg.GetDefaultPriority(), "normal") // an unset priority counts as the default
+	def := defaultPriorityOf(e) // an unset priority counts as the default
 	sort.SliceStable(beans, func(i, j int) bool {
 		a, b := beans[i], beans[j]
 

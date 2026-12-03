@@ -64,14 +64,14 @@ func TestShowToastDebounceWindowUpdatesInPlace(t *testing.T) {
 	}
 	firstSeq := m.toast.seq
 
-	m, cmd2 := m.showToast(toastError, "second", "ctx", nil, false)
+	m, cmd2 := m.showToast(toastInfo, "second", "ctx", nil, false)
 	if cmd2 != nil {
 		t.Fatal("within the debounce window, a second showToast must NOT return a new timer Cmd")
 	}
 	if m.toast.seq != firstSeq {
 		t.Fatalf("seq changed within the debounce window: %d -> %d, want unchanged (in-place update, not a new generation)", firstSeq, m.toast.seq)
 	}
-	if m.toast.title != "second" || m.toast.kind != toastError || m.toast.context != "ctx" {
+	if m.toast.title != "second" || m.toast.kind != toastInfo || m.toast.context != "ctx" {
 		t.Fatalf("toast = %+v, want content/kind/context updated in place to the second call's values", m.toast)
 	}
 }

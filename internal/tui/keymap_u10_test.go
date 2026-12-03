@@ -148,12 +148,13 @@ func TestPaletteKeys(t *testing.T) {
 	}
 }
 
-// AC12: G, D, o, u, r are bound to nothing and do nothing.
+// AC12: G, D, o, u, r do nothing in the Roadmap and Ready. G, D, u, r are bound
+// to nothing; o is bound only as the Waves view's own key (WavesView.Into).
 func TestRemovedKeysAreUnbound(t *testing.T) {
 	removed := []rune{'G', 'D', 'o', 'u', 'r'}
 	bound := keys.boundKeys()
 	for _, k := range removed {
-		if bound[string(k)] {
+		if bound[string(k)] && k != 'o' {
 			t.Errorf("key %c is still bound", k)
 		}
 		for name, start := range map[string]func(*testing.T) model{"roadmap": u10Roadmap, "ready": u10Ready} {

@@ -351,17 +351,17 @@ func (f pickerFilter) chrome(width int) string {
 // of its own input, so navigation and multi-select keep working while the
 // field is focused (the bt-9ipw/D01 acceptance criterion).
 func (m model) keyPickerFilter(f pickerFilter, msg tea.KeyMsg) (out pickerFilter, cmd tea.Cmd, changed bool) {
-	switch msg.Type {
-	case tea.KeyCtrlT:
+	switch {
+	case keybind.Matches(msg, keys.PickerFacetType):
 		f.facetType = cycleFilterValue(f.facetType, data.TypeValues())
 		return f, nil, true
-	case tea.KeyCtrlN:
+	case keybind.Matches(msg, keys.PickerFacetStatus):
 		f.facetStatus = cycleFilterValue(f.facetStatus, statusFacetOptions())
 		return f, nil, true
-	case tea.KeyCtrlP:
+	case keybind.Matches(msg, keys.PickerFacetPriority):
 		f.facetPriority = cycleFilterValue(f.facetPriority, data.PriorityValues())
 		return f, nil, true
-	case tea.KeyCtrlG:
+	case keybind.Matches(msg, keys.PickerFacetTag):
 		f.facetTag = cycleFilterValue(f.facetTag, m.tagFilterOptions())
 		return f, nil, true
 	}
@@ -432,12 +432,9 @@ func filterPickerItems(idx *data.Index, items []pickerItem, f pickerFilter, keep
 // pickerFilterReserved reports whether msg is one of the keys a picker must
 // intercept BEFORE handing anything to keyPickerFilter -- kept next to the
 // component it guards so a future rebind cannot leave one picker behind.
-// Raw KeyUp/KeyDown deliberately, NEVER navKey's letter aliases ("i"/"k"
+// The arrow-only pickerNav bindings deliberately, NEVER keys.Up/keys.Down's letter aliases ("i"/"k"
 // must stay literal typeable characters, keyTagPicker's own rationale).
 func pickerFilterReserved(msg tea.KeyMsg) bool {
-	switch msg.Type {
-	case tea.KeyUp, tea.KeyDown:
-		return true
-	}
-	return keybind.Matches(msg, keys.Back) || keybind.Matches(msg, keys.Enter)
+	return keybind.Matches(msg, pickerNavUpHint) || keybind.Matches(msg, pickerNavDownHint) ||
+		keybind.Matches(msg, keys.Back) || keybind.Matches(msg, keys.Enter)
 }

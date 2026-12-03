@@ -1503,15 +1503,15 @@ func (m model) keyTree(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // query entirely (esc-cascade Rung 1 -- distinct from enter). Both also
 // dispatch an async Bleve search once the query is due (maybeBleveCmd).
 func (m model) keySearchInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyEnter:
+	switch {
+	case keybind.Matches(msg, keys.Enter):
 		m.searchActive = false
 		m.searchInput.Blur()
 		m.searchQuery = strings.TrimSpace(m.searchInput.Value())
 		m = m.applySearchPrefixes() // bt-2kfl D03: reparse on every commit too
 		m = m.resetCursorToFirstVisible()
 		return m.dispatchBleveIfDue(nil)
-	case tea.KeyEsc:
+	case keybind.Matches(msg, keys.Back):
 		m.searchActive = false
 		m.searchInput.Blur()
 		m.searchInput.SetValue("")

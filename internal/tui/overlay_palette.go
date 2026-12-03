@@ -27,6 +27,7 @@ import (
 	"slices"
 	"strings"
 
+	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
@@ -181,30 +182,32 @@ func (m model) openPalette() (tea.Model, tea.Cmd) {
 // no longer a bean-search half to keep fresh, so both branches now just
 // resync palList and return.
 func (m model) keyPalette(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyEsc, tea.KeyCtrlC:
+	// Cursor movement is arrows only (pickerNavUpHint/DownHint): "i"/"k" are
+	// text here.
+	switch {
+	case keybind.Matches(msg, keys.Back), keybind.Matches(msg, keys.QuitNow):
 		m.paletteOpen = false
 		return m, nil
-	case tea.KeyUp:
+	case keybind.Matches(msg, pickerNavUpHint):
 		m.palList.move(-1)
 		return m, nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, pickerNavDownHint):
 		m.palList.move(1)
 		return m, nil
-	case tea.KeyEnter:
+	case keybind.Matches(msg, keys.Enter):
 		items := m.palFiltered()
 		if m.palList.cursor >= 0 && m.palList.cursor < len(items) {
 			return m.dispatchPalette(items[m.palList.cursor])
 		}
 		return m, nil
-	case tea.KeyBackspace:
+	case keybind.Matches(msg, keys.Backspace):
 		if len(m.palQuery) > 0 {
 			r := []rune(m.palQuery)
 			m.palQuery = string(r[:len(r)-1])
 			m.palList.setLen(len(m.palFiltered()))
 		}
 		return m, nil
-	case tea.KeyRunes, tea.KeySpace:
+	case msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace: // printable text, not a key
 		m.palQuery += string(msg.Runes)
 		m.palList.setLen(len(m.palFiltered()))
 		return m, nil

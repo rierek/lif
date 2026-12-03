@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"strings"
 
+	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/huh"
 	"github.com/rierek/lif/internal/tui/theme"
@@ -132,7 +133,7 @@ func (m model) formChrome() string {
 // devd updateForm's own unconditional KeyEsc intercept, update.go:993-1002).
 // Every other key delegates to updateForm, which forwards it to huh.
 func (m model) keyForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if msg.Type == tea.KeyEsc {
+	if keybind.Matches(msg, keys.Back) {
 		m.form = nil
 		m.formKind = ""
 		return m, nil

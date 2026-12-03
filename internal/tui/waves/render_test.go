@@ -77,6 +77,7 @@ func prefix(c lipgloss.Color) string {
 
 func lines(s string) []string { return strings.Split(ansi.Strip(s), "\n") }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderOneEdge -update
 func TestRenderOneEdge(t *testing.T) {
 	b := board(named("t-a", "Design API"), named("t-b", "Build API", "t-a"))
 	out := render(t, b, RenderOpts{Width: 80, Height: 10})
@@ -90,6 +91,7 @@ func TestRenderOneEdge(t *testing.T) {
 	}
 }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderFocusChangesStrokeWeight -update
 func TestRenderFocusChangesStrokeWeight(t *testing.T) {
 	b := board(named("t-a", "One"), named("t-b", "Two", "t-a"), named("t-c", "Three"), named("t-d", "Four", "t-c"))
 	_, rowA := pos(t, b, "t-a")
@@ -140,6 +142,7 @@ func TestRenderEdgeColours(t *testing.T) {
 	}
 }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderContainerShowsNoChildren -update
 func TestRenderContainerShowsNoChildren(t *testing.T) {
 	c := named("t-c", "Container epic")
 	c.Type = "epic"
@@ -154,6 +157,7 @@ func TestRenderContainerShowsNoChildren(t *testing.T) {
 	}
 }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderCompletedCardIsDimmedButKeepsDot -update
 func TestRenderCompletedCardIsDimmedButKeepsDot(t *testing.T) {
 	a := named("t-a", "Shipped thing")
 	a.Status = "completed"
@@ -175,6 +179,7 @@ func TestRenderCompletedCardIsDimmedButKeepsDot(t *testing.T) {
 	}
 }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderLongTitleIsCutAfterThreeRows -update
 func TestRenderLongTitleIsCutAfterThreeRows(t *testing.T) {
 	long := named("t-a", "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa")
 	b := board(long)
@@ -197,6 +202,7 @@ func TestRenderLongTitleIsCutAfterThreeRows(t *testing.T) {
 	}
 }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderLooseColumnSeparator -update
 func TestRenderLooseColumnSeparator(t *testing.T) {
 	b := board(named("t-a", "One"), named("t-b", "Two", "t-a"), named("t-l", "Loose one"))
 	out := render(t, b, RenderOpts{Width: 90, Height: 12})
@@ -216,6 +222,7 @@ func TestRenderLooseColumnSeparator(t *testing.T) {
 	}
 }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderEdgeAcrossTwoColumns -update
 func TestRenderEdgeAcrossTwoColumns(t *testing.T) {
 	b := board(named("t-p", "P"), named("t-x", "X"), named("t-q", "Q", "t-p"), named("t-t", "T", "t-q", "t-x"))
 	golden(t, "long_edge", render(t, b, RenderOpts{Width: 120, Height: 14}))
@@ -224,6 +231,7 @@ func TestRenderEdgeAcrossTwoColumns(t *testing.T) {
 	golden(t, "long_edge_below", render(t, below, RenderOpts{Width: 120, Height: 20}))
 }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderEntryDirections -update
 func TestRenderEntryDirections(t *testing.T) {
 	b := board(named("t-p", "P"), named("t-s", "S"), named("t-q", "Q", "t-p", "t-s"), named("t-r", "R", "t-p"))
 	golden(t, "entry_directions", render(t, b, RenderOpts{Width: 80, Height: 14}))
@@ -242,6 +250,7 @@ func TestRenderFocusCardKeepsRoundedFrame(t *testing.T) {
 	}
 }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderMarkAndDimmed -update
 func TestRenderMarkAndDimmed(t *testing.T) {
 	b := board(named("t-a", "One"), named("t-b", "Two", "t-a"), named("t-c", "Three", "t-b"))
 	out := render(t, b, RenderOpts{Width: 100, Height: 8, Focus: "t-b", Mark: "t-a", Dimmed: map[string]bool{"t-a": true, "t-c": true}})
@@ -257,6 +266,7 @@ func TestRenderMarkAndDimmed(t *testing.T) {
 	}
 }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderCriticalPathOnAndOff -update
 func TestRenderCriticalPathOnAndOff(t *testing.T) {
 	b := board(named("t-a", "One"), named("t-b", "Two", "t-a"), named("t-c", "Three", "t-b"), named("t-d", "Four"), named("t-e", "Five", "t-d"))
 	off := render(t, b, RenderOpts{Width: 100, Height: 14, Focus: "t-d"})
@@ -277,6 +287,7 @@ func TestRenderCriticalPathOnAndOff(t *testing.T) {
 	}
 }
 
+// Regenerate with: go test ./internal/tui/waves/ -run TestRenderNarrowViewportFollowsFocusWithMarkers -update
 func TestRenderNarrowViewportFollowsFocusWithMarkers(t *testing.T) {
 	b := board(named("t-a", "One"), named("t-b", "Two", "t-a"), named("t-c", "Three", "t-b"), named("t-d", "Four", "t-c"), named("t-e", "Five", "t-d"))
 	out := render(t, b, RenderOpts{Width: 60, Height: 7, Focus: "t-c"})

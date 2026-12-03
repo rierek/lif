@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/rierek/lif/internal/tui/clip"
 	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/pkg/item"
@@ -508,4 +509,15 @@ func writeRecoveryCmd(content, note string, kind toastKind) tea.Cmd {
 		path, err := writeConflictTempFile(content)
 		return recoveryWrittenMsg{note: note, kind: kind, path: path, err: err}
 	}
+}
+
+// yankDoneMsg is yankCmd's outcome.
+type yankDoneMsg struct {
+	id  string
+	err error
+}
+
+// yankCmd copies text to the clipboard (OSC52 plus native tool, clip.Copy).
+func yankCmd(id, text string) tea.Cmd {
+	return func() tea.Msg { return yankDoneMsg{id: id, err: clip.Copy(text)} }
 }

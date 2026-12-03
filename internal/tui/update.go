@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rierek/lif/internal/tui/clip"
 	"github.com/rierek/lif/internal/tui/data"
 
 	keybind "github.com/charmbracelet/bubbles/key"
@@ -115,6 +114,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case recoveryWrittenMsg:
 		return m.applyRecoveryWritten(msg)
+
+	case yankDoneMsg:
+		return m.applyYankDone(msg)
 
 	case openDocsDoneMsg:
 		return m.applyOpenDocsDone(msg)
@@ -877,13 +879,20 @@ func (m model) keyYank(seq string) (tea.Model, tea.Cmd) {
 		children = m.yankChildren(b.ID)
 	}
 	text, err := yankText(m.idx, b, mode, children)
-	if err == nil {
-		err = clip.Copy(text)
-	}
 	if err != nil {
 		return m.showToast(toastWarn, "Yank failed", err.Error(), nil, false)
 	}
-	return m.showToast(toastInfo, "Copied: "+b.ID, "", nil, false)
+	// The copy (native process, OSC52 write) runs in a Cmd (ARC-12); the hint
+	// toast goes away now, applyYankDone shows the outcome.
+	return m.clearToastUnlessSticky(), yankCmd(b.ID, text)
+}
+
+// applyYankDone shows the outcome of yankCmd.
+func (m model) applyYankDone(msg yankDoneMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		return m.showToast(toastWarn, "Yank failed", msg.err.Error(), nil, false)
+	}
+	return m.showToast(toastInfo, "Copied: "+msg.id, "", nil, false)
 }
 
 // keyOverlay routes to the currently open node-action overlay's own key

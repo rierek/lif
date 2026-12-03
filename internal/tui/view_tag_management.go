@@ -183,7 +183,7 @@ func (m model) tagManagementChrome(innerW int) (head, localKeys string) {
 // footer_context.go) -- an implementer decision, neither bean body
 // specifies more than "hängt an".
 func tagManagementLocalBindings() []keybind.Binding {
-	return []keybind.Binding{keys.Up, keys.Down, keys.NewTag, keys.Delete, keys.RenameTag, keys.Back}
+	return []keybind.Binding{keys.Up, keys.Down, keys.NewTag, keys.Delete, keys.RenameTag, keys.Help, keys.Back}
 }
 
 // tagManagementMarkerGlyph is the PF-12 reserved-gutter glyph (design-
@@ -373,6 +373,9 @@ func (m model) keyTagManagement(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Back):
 		m.view = viewRoadmapRepo
 		return m, nil
+	case keybind.Matches(msg, keys.Help):
+		m.helpOpen = true // no text field has focus here (input and delete confirm returned above)
+		return m, nil
 	case keybind.Matches(msg, keys.Enter):
 		// D08: handled no-op -- a future Master-Detail drilldown fast-follow
 		// ("Beans zu diesem Tag") would land here, idx.WithTag(tag) already
@@ -493,13 +496,13 @@ func (m model) openTagMgmtAdopt(row tagRegistryRow) (tea.Model, tea.Cmd) {
 // it only on a CONFIRMED successful write, so a failed disk write leaves the
 // PO able to retry the same typed name without retyping it.
 func (m model) keyTagMgmtInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyEsc:
+	switch {
+	case keybind.Matches(msg, keys.Back):
 		m.tagMgmtInputActive = false
 		m.tagMgmtInput.Blur()
 		m.tagMgmtInputErr = ""
 		return m, nil
-	case tea.KeyEnter:
+	case keybind.Matches(msg, keys.Enter):
 		name := strings.TrimSpace(m.tagMgmtInput.Value())
 		if !data.ValidTagName(name) {
 			m.tagMgmtInputErr = "invalid tag name (a-z0-9, hyphen-separated, lowercase)"

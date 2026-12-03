@@ -152,24 +152,13 @@ func TestHandleKeyOnTagManagementViewDoesNotLeakToNodeAction(t *testing.T) {
 	}
 }
 
-// TestHandleKeyOnTagManagementViewDoesNotLeakHelpOrPalette extends the D06
-// regression guard to the Command-Center/Help bare-match checks (`?`/
-// ctrl+k), which sit AFTER the viewTagManagement full-capture checkpoint in
-// handleKey -- mirrors viewLobby's own precedent (view_lobby.go doc-stamp:
-// "ctrl+k/`?` are DELIBERATELY not special-cased to still reach the
-// Lobby").
-func TestHandleKeyOnTagManagementViewDoesNotLeakHelpOrPalette(t *testing.T) {
+// TestHandleKeyOnTagManagementViewDoesNotLeakPalette extends the D06
+// regression guard to the Command-Center bare-match check (K), which sits
+// AFTER the viewTagManagement full-capture checkpoint in handleKey. `?` is the
+// page's own key since T5 (KEY-12): TestTagManagementHelpOpensWithQuestionMark.
+func TestHandleKeyOnTagManagementViewDoesNotLeakPalette(t *testing.T) {
 	m := newModel(nil, "")
 	m.view = viewTagManagement
-
-	nm, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
-	mm := nm.(model)
-	if mm.helpOpen {
-		t.Fatalf("want helpOpen=false (full-capture), got true")
-	}
-	if mm.view != viewTagManagement {
-		t.Fatalf("want view to stay viewTagManagement, got %v", mm.view)
-	}
 
 	nm2, _ := m.Update(runeMsg('K'))
 	mm2 := nm2.(model)
@@ -2181,5 +2170,31 @@ func TestFullRenameFlowRenamesRegistryAndSweepsBeansViaRealClient(t *testing.T) 
 	want := []string{"bravo", "renamed-alpha"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("registry after rename = %v, want %v", got, want)
+	}
+}
+
+// TestTagManagementHelpOpensWithQuestionMark guards KEY-3/KEY-12: `?` opens
+// help in the Tag-Verwaltung while no text field has focus, and stays text in
+// the open input.
+func TestTagManagementHelpOpensWithQuestionMark(t *testing.T) {
+	m := fixtureModel(t, fixtureBeansTagged())
+	nm, _ := m.openTagManagementPage()
+	m = nm.(model)
+	if got := stripHint(renderBindings(tagManagementLocalBindings())); !strings.Contains(got, "? help") {
+		t.Errorf("footer = %q, want the help key listed", got)
+	}
+	m = step(t, m, runeMsg('?'))
+	if !m.helpOpen {
+		t.Fatal("? in the Tag-Verwaltung did not open help")
+	}
+	m = step(t, m, keyMsg(tea.KeyEsc))
+	if m.helpOpen || m.view != viewTagManagement {
+		t.Fatalf("esc must close help and stay on the page: helpOpen=%v view=%v", m.helpOpen, m.view)
+	}
+	m.tagMgmtInputActive, m.tagMgmtInputMode = true, "create"
+	m.tagMgmtInput.Focus()
+	m = step(t, m, runeMsg('?'))
+	if m.helpOpen || m.tagMgmtInput.Value() != "?" {
+		t.Fatalf("? typed into the open input must stay text: helpOpen=%v value=%q", m.helpOpen, m.tagMgmtInput.Value())
 	}
 }

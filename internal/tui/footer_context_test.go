@@ -53,7 +53,7 @@ func TestContextualLocalHintFilterFieldFocus(t *testing.T) {
 	if strings.Contains(got, "stub-view-local") {
 		t.Errorf("filterFocus: contextualLocalHint = %q, must NOT contain the viewLocal stub", got)
 	}
-	for _, want := range []string{"←/→ field", "enter values", "X Clear filters", "esc back"} {
+	for _, want := range []string{"←→ field", "enter values", "X Clear filters", "esc back"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("filterFocus: contextualLocalHint = %q, want it to contain %q", got, want)
 		}

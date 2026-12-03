@@ -846,10 +846,18 @@ func (m model) keyNodeAction(msg tea.KeyMsg) (bool, tea.Model, tea.Cmd) {
 			return true, m, nil
 		}
 		m.yankPrefix = true
-		nm, cmd := m.showToast(toastInfo, "Yank: i ID+title · l filtered children · y item · m meta · t meta+toc", "any other key cancels", nil, false)
+		nm, cmd := m.showToast(toastInfo, yankHintTitle(), "any other key cancels", nil, false)
 		return true, nm, cmd
 	}
 	return false, m, nil
+}
+
+// yankHintTitle names the second keys of the yank sequences from their
+// bindings ("yi" -> "i"), so a rebinding changes the hint.
+func yankHintTitle() string {
+	second := func(b keybind.Binding) string { return strings.TrimPrefix(hk(b), yankPrefixKey) }
+	return "Yank: " + second(keys.YankItem) + " ID+title · " + second(keys.YankList) + " filtered children · " +
+		second(keys.YankFull) + " item · " + second(keys.YankMeta) + " meta · " + second(keys.YankTOC) + " meta+toc"
 }
 
 // keyYank completes a yank sequence (yy/ym/yt/yi/yl) on m.focusedBean(). Any

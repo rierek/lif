@@ -300,3 +300,13 @@ func TestInlineKeyNamesFollowTheKeymap(t *testing.T) {
 		t.Errorf("status line = %q, want the Refresh binding named", got)
 	}
 }
+
+// TestYankHintFollowsTheKeymap: the toast that offers the yank variants names
+// the second keys from the bindings.
+func TestYankHintFollowsTheKeymap(t *testing.T) {
+	k := rebindKeys(t)
+	k.YankItem = keybind.NewBinding(keybind.WithKeys("yI"), keybind.WithHelp("yI", "copy"))
+	if got := yankHintTitle(); !strings.Contains(got, "I ID+title") || strings.Contains(got, "i ID+title") {
+		t.Errorf("yank hint = %q, want the rebound second key", got)
+	}
+}

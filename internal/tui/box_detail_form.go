@@ -142,7 +142,7 @@ func boxFormBlocks(idx *data.Index, b *item.Item, width, cursor int) []string {
 	if b.ID != "" {
 		titleLabel = "Title · " + b.ID
 	}
-	title := dropdownBox(titleLabel, b.Title, "e", width, on(boxFormRowTitle))
+	title := dropdownBox(titleLabel, b.Title, hk(keys.Editor), width, on(boxFormRowTitle))
 
 	priority := b.Priority
 	if priority == "" {

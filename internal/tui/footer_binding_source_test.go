@@ -137,7 +137,7 @@ func TestValueMenuInlineHintMatchesFooter(t *testing.T) {
 			m = focusBean(m, "tk-1")
 			m = step(t, m, runeMsg(c.openKey))
 			got := stripHint(m.valueMenuBox())
-			want := "esc/" + string(c.openKey) + ":cancel"
+			want := "esc/" + string(c.openKey) + " cancel"
 			if !strings.Contains(got, want) {
 				t.Errorf("group %q: inline hint = %q, want it to contain %q", c.group, got, want)
 			}

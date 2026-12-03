@@ -574,11 +574,12 @@ func definedTagNames(rows []tagRegistryRow) []string {
 // inside the SAME pane the row list normally occupies (D06/D14: no floating
 // modalPanel/overlay for this page).
 func (m model) tagMgmtInputRows() []string {
-	hint := "enter:create  esc:cancel"
+	verb := "create"
 	if m.tagMgmtInputMode == "rename" {
-		hint = "enter:rename  esc:cancel"
+		verb = "rename"
 	}
-	rows := []string{theme.Muted.Render(hint), "", m.tagMgmtInput.View()}
+	hint := renderBindings([]keybind.Binding{relabel(keys.Enter, verb), relabel(keys.Back, "cancel")})
+	rows := []string{hint, "", m.tagMgmtInput.View()}
 	if m.tagMgmtInputErr != "" {
 		rows = append(rows, "", lipgloss.NewStyle().Foreground(theme.Red).Render(m.tagMgmtInputErr))
 	}
@@ -675,6 +676,6 @@ func (m model) tagMgmtDeleteConfirmBox() string {
 	}
 
 	title := fmt.Sprintf("Delete tag definition '%s'?", m.tagMgmtDeleteTarget)
-	footer := "enter/y: delete   esc/n: cancel"
+	footer := []keybind.Binding{relabelKeys(keys.Confirm, "delete"), relabelKeys(keys.Cancel, "cancel")}
 	return modalPanel(title, body, footer, clampModalWidth(48, m.width), theme.Red)
 }

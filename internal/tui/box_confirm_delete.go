@@ -182,6 +182,7 @@ func (m model) deleteBox() string {
 		b.WriteString(fmt.Sprintf("%d items lose their blocking/blocked-by link to this item\n", m.delLinks))
 	}
 	b.WriteString("\n" + lipgloss.NewStyle().Foreground(theme.Red).Render("Irreversible.") + "\n")
-	b.WriteString("\n" + theme.Dim.Render("enter/y: delete permanently   esc/n: cancel"))
-	return modalBox(b.String(), clampModalWidth(48, m.width), theme.Red)
+	w := clampModalWidth(48, m.width)
+	b.WriteString("\n" + wrapText(renderBindings([]keybind.Binding{relabelKeys(keys.Confirm, "delete permanently"), relabelKeys(keys.Cancel, "cancel")}), modalContentWidth(w)))
+	return modalBox(b.String(), w, theme.Red)
 }

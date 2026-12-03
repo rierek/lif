@@ -122,8 +122,7 @@ func (m model) formTitle() string {
 func (m model) formChrome() string {
 	innerW := formInnerWidth(m.width)
 	body := theme.Dim.Render(strings.Repeat("─", innerW)) + "\n" + m.form.View()
-	hint := "enter next/save · esc cancel"
-	return modalPanel(m.formTitle(), body, hint, formBoxWidth(m.width), theme.Mauve)
+	return modalPanel(m.formTitle(), body, formLocalBindings(), formBoxWidth(m.width), theme.Mauve)
 }
 
 // keyForm drives an open huh Form (m.form != nil, handleKey capture order

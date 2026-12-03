@@ -133,7 +133,7 @@ func TestPaletteKeepsCursorVisibleWhileScrolling(t *testing.T) {
 	nm, _ := fitModel(t).openPalette()
 	m := nm.(model)
 	n := len(m.palFiltered())
-	if n < 22 {
+	if n < 20 {
 		t.Fatalf("setup: only %d commands with a focused item", n)
 	}
 	for i := 0; i < n; i++ {

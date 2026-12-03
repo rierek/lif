@@ -816,7 +816,7 @@ func renderDetailBox(idx *data.Index, b *item.Item, w, h int, focused bool, boxS
 			bodyBorder = theme.Mauve
 		}
 		dots := boxFormPageBadge(page, count, dotsBudget)
-		bodyHeader := boxTopBorderBadges("Body", dots, "e", accW, lipgloss.NewStyle().Foreground(bodyBorder))
+		bodyHeader := boxTopBorderBadges("Body", dots, hk(keys.Editor), accW, lipgloss.NewStyle().Foreground(bodyBorder))
 		if rest := strings.SplitN(blocks[boxFormRowBody], "\n", 2); len(rest) == 2 {
 			blocks[boxFormRowBody] = bodyHeader + "\n" + rest[1]
 		} else {
@@ -934,7 +934,7 @@ func (m model) searchHeadText() (string, searchHeadState) {
 		}
 		return strings.Join(parts, "  "), searchHeadFiltered
 	}
-	return "/ search", searchHeadIdle
+	return hk(keys.Search) + " search", searchHeadIdle
 }
 
 // searchHeadBoxHeight is the boxed search head's line count (top frame, value
@@ -975,7 +975,7 @@ func (m model) searchHeadBox(width int) []string {
 		pad = 0
 	}
 	mid := frame.Render("│") + " " + text + strings.Repeat(" ", pad) + " " + frame.Render("│")
-	return []string{boxTopBorder("Search", width, frame), mid, boxBottomBorder("/", width, frame)}
+	return []string{boxTopBorder("Search", width, frame), mid, boxBottomBorder(hk(keys.Search), width, frame)}
 }
 
 // treePaneHeadRows builds the rows that precede the bean rows in the Roadmap

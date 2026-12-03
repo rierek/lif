@@ -201,11 +201,11 @@ func (m model) taskOutputBox() string {
 	for _, l := range lines[start:end] {
 		b.WriteString(l + "\n")
 	}
-	footer := "esc close"
+	footer := renderBindings(taskOutputLocalBindings())
 	if len(lines) > page {
 		footer = fmt.Sprintf("%d-%d/%d  ·  %s", start+1, end, len(lines), footer)
 	}
-	return modalPanel(m.taskOutputTitle, b.String(), footer, width, theme.Mauve)
+	return modalPanelText(m.taskOutputTitle, b.String(), footer, width, theme.Mauve)
 }
 
 // keyTaskOutput handles input while the output overlay is open: up/down and
@@ -231,4 +231,6 @@ func (m model) keyTaskOutput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 // taskOutputLocalBindings is the footer set while the output overlay is open.
-func taskOutputLocalBindings() []keybind.Binding { return []keybind.Binding{keys.Back} }
+func taskOutputLocalBindings() []keybind.Binding {
+	return []keybind.Binding{unionHint("", "scroll", keys.Up, keys.Down, keys.PageUp, keys.PageDown), relabel(keys.Back, "close")}
+}

@@ -351,7 +351,7 @@ func (m model) filterMenuBox() string {
 		title += fmt.Sprintf(" %d/%d", m.filterMenu.cursor-start+1, end-start)
 	}
 	var b strings.Builder
-	b.WriteString(theme.Muted.Render("space/x:toggle  X:clear  esc:close") + "\n")
+	b.WriteString(renderBindings([]keybind.Binding{relabel(keys.Toggle, "toggle"), relabel(keys.FilterClear, "clear"), relabel(keys.Back, "close")}) + "\n")
 	for i := first; i < last; i++ {
 		it := m.filterItems[i]
 		box := theme.Dim.Render("[ ]")
@@ -367,7 +367,7 @@ func (m model) filterMenuBox() string {
 		b.WriteString(cursor + box + " " + label + "\n")
 	}
 	body := strings.TrimSuffix(b.String(), "\n")
-	return modalPanel(title, body, "", clampModalWidth(valueMenuContentWidth(title, body), m.width), theme.Mauve)
+	return modalPanel(title, body, nil, clampModalWidth(valueMenuContentWidth(title, body), m.width), theme.Mauve)
 }
 
 // filterMenuFirstRow is the popup row (0 = its top border) of the first

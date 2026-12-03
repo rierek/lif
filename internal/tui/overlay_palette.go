@@ -344,6 +344,11 @@ func (m model) applyRepoRegistered(msg repoRegisteredMsg) (tea.Model, tea.Cmd) {
 	return m.showToast(toastInfo, "Registered: "+msg.slug, "", nil, false)
 }
 
+// paletteChromeLines is what the Command-Center spends outside its command
+// rows: border (2), title, query line and separator (3), the blank line
+// before the hint and the hint itself, which wraps to 2 lines at 48 cells (3).
+const paletteChromeLines = 8
+
 // paletteBox renders the floating Command-Center -- actions render PLAIN +
 // theme.Header on select (mirrors box_menu_value.go/box_picker_tag.go: their
 // row text carries no per-cell theming of its own). B13 (design-spec.md §15
@@ -360,13 +365,23 @@ func (m model) paletteBox() string {
 		b.WriteString(theme.Dim.Render("(no matches)") + "\n")
 	}
 
-	b.WriteString(menuList(len(items), m.palList.cursor, func(i int, sel bool) string {
-		label := items[i].label
+	// Row window (GEN-1): the box keeps its frame and exit hint on any
+	// terminal height; the cursor row stays inside the window.
+	lo, hi := 0, len(items)
+	if m.height > 0 {
+		labels := make([]string, len(items))
+		for i, it := range items {
+			labels[i] = it.label
+		}
+		lo, hi = rowWindow(labels, m.palList.cursor, max(m.height-paletteChromeLines, pickerMinRows))
+	}
+	b.WriteString(menuList(hi-lo, m.palList.cursor-lo, func(i int, sel bool) string {
+		label := items[lo+i].label
 		if sel {
 			label = theme.Header.Render(label)
 		}
 		return label
 	}))
 
-	return modalPanel("Command-Center", b.String(), "type: filter   ↑↓: select   enter: run   esc: close", clampModalWidth(48, m.width), theme.Mauve)
+	return modalPanel("Command-Center", b.String(), paletteLocalBindings(), clampModalWidth(48, m.width), theme.Mauve)
 }

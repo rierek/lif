@@ -298,7 +298,7 @@ func (m model) valueMenuBodyAndItemRows() (body string, itemRows []int) {
 	// hardcoded "s" this line used to carry -- a Priority menu opened with
 	// `u` said "esc/s:cancel" while the outer Footer Zone 3 said the same
 	// wrong thing, both describing a group they were not showing.
-	b.WriteString(theme.Muted.Render("enter:apply  esc/"+valueMenuGroupKey(m.valueMenuGroup()).Help().Key+":cancel") + "\n")
+	b.WriteString(renderBindings([]keybind.Binding{relabel(keys.Enter, "apply"), unionHint("", "cancel", keys.Back, valueMenuGroupKey(m.valueMenuGroup()))}) + "\n")
 
 	var cur *item.Item
 	if m.idx != nil {
@@ -370,7 +370,7 @@ func (m model) valueMenuBox() string {
 	// still applies on top -- an ultra-narrow terminal still shrinks/floors
 	// at 24, same safety net every other modal already has.
 	width := clampModalWidth(valueMenuContentWidth(title, body), m.width)
-	return modalPanel(title, body, "", width, theme.Mauve)
+	return modalPanel(title, body, nil, width, theme.Mauve)
 }
 
 // valueMenuContentWidth sizes the value-menu popup to its own longest line

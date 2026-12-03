@@ -141,6 +141,7 @@ func (m model) createConfirmBox() string {
 	var b strings.Builder
 	b.WriteString(theme.Header.Render("Create?") + "\n\n")
 	b.WriteString(theme.Accent.Render(m.createLabel) + "\n\n")
-	b.WriteString(theme.Dim.Render("enter/y: create   esc/n: back"))
-	return modalBox(b.String(), clampModalWidth(54, m.width), theme.Mauve)
+	w := clampModalWidth(54, m.width)
+	b.WriteString(wrapText(renderBindings([]keybind.Binding{relabelKeys(keys.Confirm, "create"), relabelKeys(keys.Cancel, "back")}), modalContentWidth(w)))
+	return modalBox(b.String(), w, theme.Mauve)
 }

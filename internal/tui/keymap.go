@@ -381,12 +381,27 @@ func relabelKeys(b keybind.Binding, desc string) keybind.Binding {
 	return keybind.NewBinding(keybind.WithKeys(b.Keys()...), keybind.WithHelp(strings.Join(b.Keys(), "/"), desc))
 }
 
+// labelHint is a hint entry that names no key: text the user types ("type")
+// or any key ("any key").
+func labelHint(label, desc string) keybind.Binding {
+	return keybind.NewBinding(keybind.WithHelp(label, desc))
+}
+
+// hk is the key text of b as the keymap labels it, for sentences that name a
+// key inline ("press / to filter").
+func hk(b keybind.Binding) string { return b.Help().Key }
+
 // unionHint is a footer-only binding that shows the keys of several bindings
-// as one entry (for example the direction cross as "↑↓←→").
+// as one entry (for example the direction cross as "↑↓←→"). An empty key
+// shows the bindings' own key labels joined with "/".
 func unionHint(key, desc string, bs ...keybind.Binding) keybind.Binding {
-	var ks []string
+	var ks, labels []string
 	for _, b := range bs {
 		ks = append(ks, b.Keys()...)
+		labels = append(labels, hk(b))
+	}
+	if key == "" {
+		key = strings.Join(labels, "/")
 	}
 	return keybind.NewBinding(keybind.WithKeys(ks...), keybind.WithHelp(key, desc))
 }

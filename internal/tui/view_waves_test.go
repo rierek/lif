@@ -783,3 +783,28 @@ func TestWavesRootVanishingClosesTheLevelPicker(t *testing.T) {
 		t.Fatalf("view=%v overlay=%v, want the origin view and no overlay", m.view, m.overlay)
 	}
 }
+
+// TestWavesFooterListsOnlyKeysThatAct guards KEY-15: on a root without
+// children no card key is listed; on a card without children `o` is not; on a
+// root with a parent `backspace` is.
+func TestWavesFooterListsOnlyKeysThatAct(t *testing.T) {
+	foot := func(m model) string { _, f := m.wavesChrome(120); return stripHint(f) }
+
+	empty := openWavesOn(t, wavesModel(t), "ms-e")
+	got := foot(empty)
+	for _, absent := range []string{"details", "edge", "critical path", "move", "open"} {
+		if strings.Contains(got, absent) {
+			t.Errorf("empty root footer lists %q: %q", absent, got)
+		}
+	}
+	for _, present := range []string{"backspace up", "tab level", "esc back"} {
+		if !strings.Contains(got, present) {
+			t.Errorf("empty root footer lacks %q: %q", present, got)
+		}
+	}
+
+	full := openWavesOn(t, wavesModel(t), "ms-w")
+	if got := foot(full); !strings.Contains(got, "details") || !strings.Contains(got, "edge") || !strings.Contains(got, "critical path") {
+		t.Errorf("populated board footer lacks its card keys: %q", got)
+	}
+}

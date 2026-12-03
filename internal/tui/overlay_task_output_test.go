@@ -186,7 +186,7 @@ tasks:
 	if want := "fail — exit 3"; m.taskOutputTitle != want {
 		t.Errorf("title = %q, want %q", m.taskOutputTitle, want)
 	}
-	v := m.View()
+	v := stripHint(m.View())
 	for _, want := range []string{"fail — exit 3", "boom", "esc close"} {
 		if !strings.Contains(v, want) {
 			t.Errorf("view lacks %q", want)

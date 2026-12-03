@@ -219,8 +219,13 @@ func searchLocalBindings() []keybind.Binding {
 // overlays above) -- the plan still names a base-view fallback for both, so
 // one exists here too, kept intentionally short since the modal's own hint
 // is the primary surface.
-func paletteLocalBindings() []keybind.Binding { return []keybind.Binding{keys.Enter, keys.Back} }
-func helpLocalBindings() []keybind.Binding    { return []keybind.Binding{keys.Back} }
+func paletteLocalBindings() []keybind.Binding {
+	return []keybind.Binding{labelHint("type", "filter"), unionHint("↑↓", "select", keys.ArrowUp, keys.ArrowDown), relabel(keys.Enter, "run"), relabel(keys.Back, "close")}
+}
+
+func helpLocalBindings() []keybind.Binding {
+	return []keybind.Binding{unionHint("", "close", keys.Back, keys.Help, keys.Quit)}
+}
 
 // overlayLocalBindings dispatches m.overlay to its own footer set --
 // extracted helper for contextualLocalHint's overlay case, below. A method

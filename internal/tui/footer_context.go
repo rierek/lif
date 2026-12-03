@@ -27,24 +27,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// filterMenuApplyHint is enter's binding inside the filter value menu: enter
-// toggles the cursored value (the filter applies at once) and keeps the menu
-// open, so the global keys.Enter label ("open") would be a lie there. A
-// deliberately standalone keybind.Binding (NOT a keyMap struct field, see
-// keymap_test.go's TestHelpGroupsCoverEveryBindingExactlyOnce); the handler
-// (keyFilterMenu, box_filter_facets.go) matches THIS value, so bt-z4w7's
-// "the label IS the binding" holds literally.
-var filterMenuApplyHint = keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "apply"))
-
-// filterFieldMoveHint and filterFieldOpenHint label the focused filter
-// field's own keys (keyFilterField, layout.go): left/right pick the field,
-// enter opens its value menu. Standalone for the same reason as
-// filterMenuApplyHint; keyFilterField matches filterFieldOpenHint itself.
-var (
-	filterFieldMoveHint = keybind.NewBinding(keybind.WithKeys("left", "right"), keybind.WithHelp("←/→", "field"))
-	filterFieldOpenHint = keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "values"))
-)
-
 // --- bean bt-z4w7 (B7): footer labels DERIVED from the active binding ---
 //
 // The bug this section closes is a CLASS, not two strings: a Footer Zone 3
@@ -76,36 +58,13 @@ var (
 // field: the global keys.Up/keys.Down labels ("↑/i", "↓/k") name an alias that
 // does not exist there, since "i"/"k" are typed into the query.
 
-// blockingPickerToggleHint is the Blocking-Picker's space-only membership
-// toggle -- matched by keyBlockingPicker AND rendered by
-// blockingPickerLocalBindings, so the two cannot disagree. Replaces the
-// shared keys.Toggle ("space/x Toggle facet"), whose "x" half stopped being
-// true for this picker when bt-a3a8 gave it a search field (D6 there), and
-// whose "facet" wording never described a blocking relation anyway.
-var blockingPickerToggleHint = keybind.NewBinding(keybind.WithKeys(" "), keybind.WithHelp("space", "Toggle blocking"))
-
-// pickerApplyHint/pickerSetHint/pickerDiscardHint are the picker-local
-// relabelings of keys.Enter and keys.Back (bean bt-6nuz, PO finding #9).
-//
-// Same reasoning as blockingPickerToggleHint above, one rung further: the
-// KEYS are unchanged (the handlers still match keys.Enter/keys.Back, so a
-// rebind stays correct), only the words are. keys.Enter's global "open/
-// confirm" and keys.Back's "back" are accurate for a tree row and vague
-// here -- in a picker, enter commits a pending multi-select diff and esc
-// throws it away, which is precisely the distinction the PO needs before
-// pressing either. The pre-bt-6nuz hand-written hint strings already said
-// "enter:save"/"enter:set"/"esc:discard"; those verbs were right, they were
-// just written next to the render instead of derived, so the OUTER footer
-// never got them. Now both surfaces read these.
-//
-// They are also materially shorter, which is what keeps the hint line on
-// ONE row at 80 columns inside the modal (verified by the tmux smoke this
-// bean requires).
-var (
-	pickerApplyHint   = keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "save"))
-	pickerSetHint     = keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "set"))
-	pickerDiscardHint = keybind.NewBinding(keybind.WithKeys("esc"), keybind.WithHelp("esc", "discard"))
-)
+// The picker footers relabel keys.Enter and keys.Back with the picker's own
+// verbs (bean bt-6nuz, PO finding #9): in a picker, enter commits a pending
+// multi-select diff or sets a value and esc throws the diff away, which is
+// the distinction the PO needs before pressing either. The KEYS stay the
+// keymap's (the handlers match keys.Enter/keys.Back, so a rebind stays
+// correct), only the words differ; the verbs are also materially shorter,
+// which keeps the hint on ONE row at 80 columns.
 
 // valueMenuGroupKey returns the binding that OPENS -- and therefore also
 // closes -- the value menu for the given group (design decision a3's
@@ -139,9 +98,9 @@ func (m model) valueMenuGroup() string {
 
 // filterMenuLocalBindings is the filter value menu's own footer set:
 // keys.Toggle is the "space: select/toggle" hint, enter applies the cursored
-// value and holds the menu open (filterMenuApplyHint).
+// value and holds the menu open (relabel(keys.Enter, "apply")).
 func filterMenuLocalBindings() []keybind.Binding {
-	return []keybind.Binding{keys.Up, keys.Down, keys.Toggle, filterMenuApplyHint, keys.FilterClear, keys.Back}
+	return []keybind.Binding{keys.Up, keys.Down, keys.Toggle, relabel(keys.Enter, "apply"), keys.FilterClear, keys.Back}
 }
 
 // filterFieldLocalBindings is the footer set while the focus is in a filter
@@ -150,7 +109,7 @@ func filterMenuLocalBindings() []keybind.Binding {
 // field means a layout with a filter bar, whose ring always has two or more
 // targets, so tab and shift+tab are always listed (AC12).
 func filterFieldLocalBindings() []keybind.Binding {
-	return []keybind.Binding{filterFieldMoveHint, keys.FocusIn, keys.FocusOut, filterFieldOpenHint, keys.FilterClear, keys.Back}
+	return []keybind.Binding{unionHint("←/→", "field", keys.Left, keys.Right), keys.FocusIn, keys.FocusOut, relabel(keys.Enter, "values"), keys.FilterClear, keys.Back}
 }
 
 // valueMenuLocalBindings is the Value-Menu overlay's own footer set
@@ -211,7 +170,7 @@ func tagPickerLocalBindings() []keybind.Binding {
 // pickerDiscardHint) -- the Parent-Picker SETS a parent, it does not
 // "open/confirm" one.
 func parentPickerLocalBindings() []keybind.Binding {
-	return []keybind.Binding{keys.ArrowUp, keys.ArrowDown, pickerSetHint, pickerDiscardHint}
+	return []keybind.Binding{keys.ArrowUp, keys.ArrowDown, relabel(keys.Enter, "set"), relabel(keys.Back, "discard")}
 }
 
 // blockingPickerLocalBindings mirrors tagPickerLocalBindings' own Toggle
@@ -227,7 +186,7 @@ func parentPickerLocalBindings() []keybind.Binding {
 // bean bt-6nuz: enter/esc carry the picker-local verbs (pickerApplyHint/
 // pickerDiscardHint) -- enter commits the pending diff, esc discards it.
 func blockingPickerLocalBindings() []keybind.Binding {
-	return []keybind.Binding{keys.ArrowUp, keys.ArrowDown, blockingPickerToggleHint, pickerApplyHint, pickerDiscardHint}
+	return []keybind.Binding{keys.ArrowUp, keys.ArrowDown, keys.BlockingToggle, relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
 }
 
 // confirmGateLocalBindings is the shared footer set for the two Confirm-Gate
@@ -339,9 +298,8 @@ func (m model) contextualLocalHint(viewLocal []keybind.Binding) string {
 }
 
 // toastDismissHint is the footer label for esc while a sticky toast is the
-// only thing esc could close (escDismissesToast); a standalone binding for the
-// same reason as the picker hints above.
-var toastDismissHint = keybind.NewBinding(keybind.WithKeys("esc"), keybind.WithHelp("esc", "dismiss"))
+// only thing esc could close (escDismissesToast).
+func toastDismissHint() keybind.Binding { return relabel(keys.Back, "dismiss") }
 
 // roadmapNavMinGap is the least blank run between the left footer list and
 // the right-aligned roadmap navigation hint; below it the hint is dropped.

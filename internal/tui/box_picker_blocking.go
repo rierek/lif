@@ -142,7 +142,7 @@ func (m model) keyBlockingPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.overlay = overlayNone
 		m.blockFilter.input.Blur()
 		return m, nil
-	case keybind.Matches(msg, blockingPickerToggleHint):
+	case keybind.Matches(msg, keys.BlockingToggle):
 		return m.toggleBlockPending(), nil
 	case keybind.Matches(msg, keys.Enter):
 		return m.applyBlockingPickerDiff()

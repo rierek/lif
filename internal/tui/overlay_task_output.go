@@ -222,9 +222,9 @@ func (m model) keyTaskOutput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.taskOutputScroll = max(min(m.taskOutputScroll, maxScroll)-1, 0)
 	case keybind.Matches(msg, keys.Down):
 		m.taskOutputScroll = min(m.taskOutputScroll+1, maxScroll)
-	case keybind.Matches(msg, boxFormPageUp):
+	case keybind.Matches(msg, keys.PageUp):
 		m.taskOutputScroll = max(min(m.taskOutputScroll, maxScroll)-page, 0)
-	case keybind.Matches(msg, boxFormPageDown):
+	case keybind.Matches(msg, keys.PageDown):
 		m.taskOutputScroll = min(m.taskOutputScroll+page, maxScroll)
 	}
 	return m, nil

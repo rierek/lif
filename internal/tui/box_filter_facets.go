@@ -333,7 +333,7 @@ func (m model) keyFilterMenu(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.overlay = overlayNone
 	case keybind.Matches(msg, keys.FilterClear):
 		m = m.clearFacets().resetCursorToFirstVisible()
-	case keybind.Matches(msg, keys.Toggle), keybind.Matches(msg, filterMenuApplyHint):
+	case keybind.Matches(msg, keys.Toggle), keybind.Matches(msg, keys.Enter):
 		m = m.toggleFacet(m.filterItems[m.filterMenu.cursor]).resetCursorToFirstVisible()
 	}
 	return m, nil

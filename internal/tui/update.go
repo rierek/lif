@@ -1271,10 +1271,10 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.layout.hasDetail() {
 		if b := m.focusedBean(); b != nil {
 			switch {
-			case keybind.Matches(msg, boxFormPageUp):
+			case keybind.Matches(msg, keys.PageUp):
 				_, page := boxFormScrollBounds(m, b)
 				return m.adjustBoxFormScroll(b, -page), nil
-			case keybind.Matches(msg, boxFormPageDown):
+			case keybind.Matches(msg, keys.PageDown):
 				_, page := boxFormScrollBounds(m, b)
 				return m.adjustBoxFormScroll(b, page), nil
 			}

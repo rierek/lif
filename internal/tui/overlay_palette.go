@@ -319,7 +319,7 @@ func (m model) dispatchPalette(it paletteItem) (tea.Model, tea.Cmd) {
 			return m.openTagManagementPage()
 		case "settings":
 			// E5 Task 5 (bean bt-0l8c): opens the Settings-Form
-			// (box_form_settings.go) -- same open-form shape as edit_title,
+			// (form_edit_settings.go) -- same open-form shape as edit_title,
 			// no mutTarget (settings are repo-independent).
 			return m.openSettingsForm()
 		case "open_docs":

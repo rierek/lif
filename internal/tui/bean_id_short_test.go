@@ -102,7 +102,7 @@ func TestRelationRowPrefixKeepsForeignID(t *testing.T) {
 
 // TestRelationRowKeepsFullIDInDetail is the explicit counter-guard for the
 // bean's "bewusst NICHT aendern": relationRow is the DETAIL pane's renderer
-// (view_detail_bean.go), and bt-pl5p's decision that the full, copyable ID
+// (box_detail_form_panels.go), and bt-pl5p's decision that the full, copyable ID
 // must remain visible somewhere applies there. It passes slug "" -- a
 // no-op -- so a future refactor that "helpfully" threads the real slug
 // through this path trips this test instead of silently removing the last

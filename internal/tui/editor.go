@@ -28,7 +28,7 @@ package tui
 // portable everywhere -- devd's "nvim" assumption is not).
 //
 // glowRender (devd editor.go:98-126) is NOT ported here -- beans-tui already
-// has its own copy in accordion.go (E2, view_detail_bean.go's Body-section
+// has its own copy in accordion.go (E2, box_detail_form_panels.go's Body-section
 // render path); this file only carries the Editor-Suspend half.
 
 import (
@@ -59,7 +59,7 @@ type editorFinishedMsg struct {
 // Settings.Editor > $VISUAL > $EDITOR > vi -- bean bt-0l8c, epic bt-5h4d).
 // Package-level like devd's own configuredEditor: set once at TUI-start
 // (app.go Run(), config.LoadSettings) and LIVE-updated by the Settings-Form's
-// submit (box_form_settings.go, Port devd DD2-221). Default "" -- a NEW
+// submit (form_edit_settings.go, Port devd DD2-221). Default "" -- a NEW
 // layer STRICTLY above the pre-existing $VISUAL/$EDITOR/vi cascade below, so
 // an empty value (out-of-the-box, config.yaml never touched) falls straight
 // through unchanged: TestEditorBinaryResolvesVisualThenEditorThenVi remains

@@ -85,7 +85,7 @@ func (m model) submitForm() (tea.Model, tea.Cmd) {
 		// mirrors "editTitle"'s direct-fire shape (no Confirm-Gate) but is
 		// PURELY LOCAL -- no data.Store mutation, so there is no Cmd to
 		// return either (unlike editTitle/reject's mutateCmd). Every field's
-		// own huh Validate() (box_form_settings.go) already guarantees
+		// own huh Validate() (form_edit_settings.go) already guarantees
 		// tree_width parses as an in-range integer by the time
 		// huh.StateCompleted is reached, so the strconv.Atoi error here is
 		// unreachable in practice -- kept as a defensive fallback (0 ->

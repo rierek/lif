@@ -1,6 +1,6 @@
 package tui
 
-// box_form_settings.go — the Settings-Form (Command-Center "go to
+// form_edit_settings.go — the Settings-Form (Command-Center "go to
 // settings", E5 Task 5, bean bt-0l8c, epic bt-5h4d): edits beans-tui's user
 // config (~/.config/beans-tui/config.yaml) directly from the TUI. Port devd
 // form_edit_settings.go's field-set/validator shape, reduced to

@@ -624,7 +624,7 @@ type model struct {
 	// config.Settings struct (mirrors devd app.go's own m.cfg precedent,
 	// epic-E5-plan.md's model-fields sketch) -- loaded once at TUI-start
 	// (app.go Run(), config.LoadSettings) and re-assigned wholesale on every
-	// Settings-Form submit (box_form_settings.go's submitForm "settings"
+	// Settings-Form submit (form_edit_settings.go's submitForm "settings"
 	// case, box_confirm_create.go) so the form's next open always prefills
 	// from whatever was last saved, LIVE, no restart. Zero value (a fresh
 	// model in tests that never went through Run(), or newModel()'s own

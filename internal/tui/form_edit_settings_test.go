@@ -1,6 +1,6 @@
 package tui
 
-// box_form_settings_test.go — TDD coverage for the Settings-Form
+// form_edit_settings_test.go — TDD coverage for the Settings-Form
 // (Command-Center "go to settings", E5 Task 5, bean bt-0l8c, epic bt-5h4d):
 // prefill from m.settings, submit -> config.SaveUserSettings + LIVE apply
 // (configuredEditor + theme.SetAccent, Port devd DD2-221) -- no Confirm-Gate
@@ -78,7 +78,7 @@ func TestSettingsFormPrefillsCurrentValues(t *testing.T) {
 }
 
 // TestSettingsFormValidatesAccentAndTreeWidth guards the two Validate()
-// gates (box_form_settings.go): an out-of-range tree_width or a malformed
+// gates (form_edit_settings.go): an out-of-range tree_width or a malformed
 // accent hex must block huh.StateCompleted, mirroring config.validateSettings'
 // own range/regex -- the form REJECTS bad input up front instead of
 // silently clamping it post-save.

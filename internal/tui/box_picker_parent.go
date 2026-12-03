@@ -38,7 +38,7 @@ import (
 type pickerItem struct {
 	id string
 	// prefix is the themed glyph+ID half of a relation row
-	// (relationRowPrefix, view_detail_bean.go: status icon, type icon,
+	// (relationRowPrefix, box_detail_form_panels.go: status icon, type icon,
 	// Key-styled ID, trailing space) -- "" for the Parent-Picker's own
 	// synthetic "(No parent)" clear row, which carries no relation glyphs.
 	prefix string
@@ -61,7 +61,7 @@ const parentPickerRowBudget = 14
 // buildParentItems assembles the Parent-Picker's row list: "(No parent)"
 // pinned first (id "", port clearParentItem), then data.EligibleParents(idx,
 // b) (self/descendants/invalid-types pre-filtered, sorted) rendered via the
-// existing relationRow helper (view_detail_bean.go:66-68) -- same status-
+// existing relationRow helper (box_detail_form_panels.go:66-68) -- same status-
 // icon+type-icon+ID+title glyph order as every other bean row in the app.
 // slug (bean bt-pt1r) is the caller's m.beanIDPrefix() -- the rendered
 // prefix drops the current repo's own ID prefix exactly like the left pane's
@@ -211,7 +211,7 @@ func (m model) applyParentPickerSelection() (tea.Model, tea.Cmd) {
 // styling, text/title stays plain unless separately styled): the pending
 // dot's SHAPE (blockingDot, box_picker_blocking.go) still reads under an
 // Accent override, exactly mirroring the ▷/▶ marker-only convention T4
-// introduced for the RELATIONS section (view_detail_bean.go). windowAround
+// introduced for the RELATIONS section (box_detail_form_panels.go). windowAround
 // (parentPickerRowBudget) keeps a long eligible-parent list from overflowing
 // the modal (plan Step 3) -- ACHTUNG (B06 Architektur-Vorgabe, documented
 // judgment call): rows can now be MULTI-LINE (a wrapped long title), so

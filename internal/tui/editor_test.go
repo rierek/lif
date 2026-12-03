@@ -87,7 +87,7 @@ func TestEditorBinaryResolvesVisualThenEditorThenVi(t *testing.T) {
 
 // TestEditorBinaryPrefersConfiguredEditorOverEnv guards design decision c's
 // TOP layer (E5 Task 5, bean bt-0l8c): a non-empty configuredEditor
-// (Settings.Editor, box_form_settings.go/app.go's config.LoadSettings)
+// (Settings.Editor, form_edit_settings.go/app.go's config.LoadSettings)
 // STRICTLY wins over $VISUAL/$EDITOR, even when both env vars are set --
 // Settings > $VISUAL > $EDITOR > vi (the bean's own "design decision c,
 // PFLICHT" wording). configuredEditor is reset via t.Cleanup so this test

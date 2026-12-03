@@ -400,7 +400,7 @@ func TestPaletteActionsIncludesGoToTagsAndSettings(t *testing.T) {
 // entry point (D05: NO dedicated keybinding, ONLY reachable via
 // overlay_palette.go's "go to tags" action) -- mirrors
 // TestDispatchPaletteSettingsOpensForm's own precedent
-// (box_form_settings_test.go).
+// (form_edit_settings_test.go).
 func TestDispatchPaletteGoTagsOpensTagManagementPage(t *testing.T) {
 	m := fixtureModel(t, fixtureBeans())
 	nm, _ := m.dispatchPalette(paletteItem{kind: paletteKindAction, actionID: "go_tags", label: "view: tags"})

@@ -153,7 +153,7 @@ func bodyTOC(body string) string {
 }
 
 // contextPriority applies the same "" -> "normal" default every other view
-// in this package already uses (metaSectionBody, view_detail_bean.go).
+// in this package already uses (metaSectionBody, box_detail_form_panels.go).
 func contextPriority(p string) string {
 	if p == "" {
 		return "normal"

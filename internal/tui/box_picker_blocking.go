@@ -26,7 +26,7 @@ import (
 )
 
 // buildBlockingItems lists every bean except selfID, rendered via
-// relationRow (view_detail_bean.go:66-68, same glyph order as every other
+// relationRow (box_detail_form_panels.go:66-68, same glyph order as every other
 // bean row in the app). idx.ByID is a Go map, so a baseline ID sort runs
 // first before the single-source data.SortBeans pass -- same two-pass
 // determinism fix box_filter_facets.go's tagFilterOptions documents (ties on

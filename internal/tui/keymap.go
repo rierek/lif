@@ -392,18 +392,24 @@ func navKey(k string) string {
 	return k
 }
 
-// boundKeys returns every key string some keyMap binding answers to, so
-// tui.actions cannot claim one.
+// boundKeys returns every key string some keyMap binding answers to, view-
+// local binding sets included, so tui.actions cannot claim one.
 func (k keyMap) boundKeys() map[string]bool {
 	bound := map[string]bool{}
-	v := reflect.ValueOf(k)
-	for i := 0; i < v.NumField(); i++ {
-		if b, ok := v.Field(i).Interface().(keybind.Binding); ok {
-			for _, key := range b.Keys() {
-				bound[key] = true
+	var scan func(v reflect.Value)
+	scan = func(v reflect.Value) {
+		for i := 0; i < v.NumField(); i++ {
+			f := v.Field(i)
+			if b, ok := f.Interface().(keybind.Binding); ok {
+				for _, key := range b.Keys() {
+					bound[key] = true
+				}
+			} else if f.Kind() == reflect.Struct {
+				scan(f)
 			}
 		}
 	}
+	scan(reflect.ValueOf(k))
 	bound[foldPrefixKey] = true // prefix of the fold sequences zo/zc/zR/zM
 	return bound
 }

@@ -108,8 +108,8 @@ func (m model) keyCreateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		// original T4 version) -- it now doubles as the "a create is in
 		// flight" guard for the WHOLE async gap between this enter and
 		// createDoneMsg actually arriving (types.go doc-stamp), so
-		// keyNodeAction's Create case / submitForm's "create" case can
-		// refuse a second `c` during that window. Only applyCreateDone
+		// openCreateForm can refuse a second Create-Form during that
+		// window. Only applyCreateDone
 		// (update.go) clears it, once createDoneMsg resolves either outcome.
 		m.createLabel = ""
 		// B01 (E3-T4-Review PFLICHT, closed in T5, bean bt-sl45):

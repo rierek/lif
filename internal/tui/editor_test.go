@@ -703,7 +703,11 @@ func TestApplyEditorFinishedRecoversTempfileOnParseError(t *testing.T) {
 		t.Fatalf("Update(editorFinishedMsg) did not return a model, got %T", tm)
 	}
 	if cmd == nil {
-		t.Fatal("a parse error must still fire the error-Toast's auto-dismiss Cmd")
+		t.Fatal("a parse error must return the recovery-file Cmd")
+	}
+	nm = feed(t, nm, cmd) // the recovery write runs off the Update path (ARC-12)
+	if nm.toast == nil || nm.toast.kind != toastError {
+		t.Fatalf("toast = %+v, want an error toast once the recovery write is reported", nm.toast)
 	}
 	if nm.editorTarget != "" || nm.editorETag != "" || nm.editorSnapshot != nil {
 		t.Fatalf("editor-open state must be cleared even on a parse error: target=%q etag=%q snapshot=%v", nm.editorTarget, nm.editorETag, nm.editorSnapshot)
@@ -862,8 +866,9 @@ func TestEditorFinishedTargetVanishedSurfacesError(t *testing.T) {
 		t.Fatalf("Update(editorFinishedMsg) did not return a model, got %T", tm)
 	}
 	if cmd == nil {
-		t.Fatal("a vanished target must still fire the warn-Toast's auto-dismiss Cmd (E5 Task 1)")
+		t.Fatal("a vanished target must return the recovery-file Cmd")
 	}
+	nm = feed(t, nm, cmd) // the recovery write runs off the Update path (ARC-12)
 	if nm.err == "" {
 		t.Fatal("a vanished target must surface a status-line error")
 	}
@@ -920,8 +925,9 @@ func TestApplyEditorFinishedVanishedTargetRecoversTempfile(t *testing.T) {
 		t.Fatalf("Update(editorFinishedMsg) did not return a model, got %T", tm)
 	}
 	if cmd == nil {
-		t.Fatal("a vanished target must still fire the warn-Toast's auto-dismiss Cmd")
+		t.Fatal("a vanished target must return the recovery-file Cmd")
 	}
+	nm = feed(t, nm, cmd) // the recovery write runs off the Update path (ARC-12)
 	if nm.toast == nil || nm.toast.kind != toastWarn {
 		t.Fatalf("toast = %+v, want a toastWarn (vanished target stays a warning, not an error -- F04 changes only the recovery half)", nm.toast)
 	}

@@ -5,8 +5,10 @@ package tui
 // view_roadmap_repo.go).
 
 import (
+	"os/exec"
 	"time"
 
+	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
@@ -423,5 +425,87 @@ func renameTagCmd(c *data.Store, idx *data.Index, oldTag, newTag string) tea.Cmd
 			msg.renamed++
 		}
 		return msg
+	}
+}
+
+// --- Side effects off the Update path (ARC-12) ---
+//
+// Update starts no process and writes no file: every such effect runs in one
+// of the Cmds below, and its outcome (error included) returns as a Msg that
+// shows a toast.
+
+// openDocsDoneMsg is openDocsCmd's outcome.
+type openDocsDoneMsg struct{ err error }
+
+// openDocsCmd starts the OS browser on docsURL.
+func openDocsCmd() tea.Cmd {
+	return func() tea.Msg { return openDocsDoneMsg{err: openURL(docsURL)} }
+}
+
+// settingsSavedMsg is saveSettingsCmd's outcome: settings is the file re-read
+// and clamped/validated, zero when err != nil.
+type settingsSavedMsg struct {
+	settings config.Settings
+	err      error
+}
+
+// saveSettingsCmd persists the Settings-Form and re-reads the file (Port devd
+// saveAndApplySettings).
+func saveSettingsCmd(repos []string, editor, accent string, treeWidth int) tea.Cmd {
+	return func() tea.Msg {
+		if err := config.SaveUserSettings(repos, editor, accent, treeWidth); err != nil {
+			return settingsSavedMsg{err: err}
+		}
+		s, err := config.LoadSettings()
+		return settingsSavedMsg{settings: s, err: err}
+	}
+}
+
+// repoRegisteredMsg is registerRepoCmd's outcome.
+type repoRegisteredMsg struct {
+	repos []string // the repo list that was written
+	slug  string   // short name for the success toast
+	err   error
+}
+
+// registerRepoCmd writes the repo list with the other settings unchanged.
+func registerRepoCmd(repos []string, s config.Settings, slug string) tea.Cmd {
+	return func() tea.Msg {
+		err := config.SaveUserSettings(repos, s.Editor, s.Theme.Accent, s.Layout.TreeWidth)
+		return repoRegisteredMsg{repos: repos, slug: slug, err: err}
+	}
+}
+
+// lastRepoSavedMsg is setLastRepoCmd's outcome.
+type lastRepoSavedMsg struct{ err error }
+
+// setLastRepoCmd remembers dir as the repo to open next start.
+func setLastRepoCmd(dir string) tea.Cmd {
+	return func() tea.Msg { return lastRepoSavedMsg{err: config.SetLastRepo(dir)} }
+}
+
+// editorPreparedMsg is editInEditor's first hop: the temp file is written and
+// cmd is ready to be handed to tea.ExecProcess (or err says why not).
+type editorPreparedMsg struct {
+	path, initial string
+	cmd           *exec.Cmd
+	err           error
+}
+
+// recoveryWrittenMsg is writeRecoveryCmd's outcome: path is the kept temp
+// file holding the PO's edit, err says why it could not be written.
+type recoveryWrittenMsg struct {
+	note string
+	kind toastKind
+	path string
+	err  error
+}
+
+// writeRecoveryCmd keeps content in a temp file so a rejected $EDITOR edit is
+// not lost; note and kind are what the toast says about the rejection.
+func writeRecoveryCmd(content, note string, kind toastKind) tea.Cmd {
+	return func() tea.Msg {
+		path, err := writeConflictTempFile(content)
+		return recoveryWrittenMsg{note: note, kind: kind, path: path, err: err}
 	}
 }

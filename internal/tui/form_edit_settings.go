@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/rierek/lif/internal/tui/config"
+	"github.com/rierek/lif/internal/tui/theme"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/huh"
@@ -96,6 +97,26 @@ func buildSettingsForm(cur config.Settings) *huh.Form {
 		huh.NewInput().Key("tree_width").Title("tree_width").
 			Description("tree column width floor (24-60)").Value(&treeWidth).Validate(validateTreeWidth),
 	))
+}
+
+// applySettingsSaved applies a saved Settings-Form LIVE (Port devd
+// saveAndApplySettings, DD2-221): settings, editor and accent take effect at
+// once, no restart. A failed write or re-read shows an error toast. In the
+// Lobby the repo list follows the new settings.
+func (m model) applySettingsSaved(msg settingsSavedMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		m.err = "Failed to save settings: " + msg.err.Error()
+		return m.showToast(toastError, m.err, "", nil, false)
+	}
+	m.settings = msg.settings
+	configuredEditor = msg.settings.Editor
+	configuredAccent = msg.settings.Theme.Accent
+	theme.SetAccent(configuredAccent) // No-Op on empty/invalid (theme.go's own guard)
+	if m.view == viewLobby {
+		m.repoList.setLen(len(m.filteredRepos()))
+		return m, repoMetricsBatchCmd(m.settings.Repos, m.settings.RepoStorePaths)
+	}
+	return m, nil
 }
 
 // openSettingsForm opens the Settings-Form (Command-Center "settings:

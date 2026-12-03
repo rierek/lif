@@ -645,8 +645,12 @@ func TestRegisterProjectSuccessSavesSettingsAndToasts(t *testing.T) {
 		t.Fatalf("registerProject did not return a model, got %T", nm)
 	}
 	if cmd == nil {
-		t.Fatal("registerProject (success) must return a Cmd (toast auto-dismiss timer)")
+		t.Fatal("registerProject must return the config-write Cmd (ARC-12)")
 	}
+	if len(mm.settings.Repos) != 0 {
+		t.Fatalf("settings.Repos = %v before the write Cmd ran, want empty", mm.settings.Repos)
+	}
+	mm = feed(t, mm, cmd)
 	if mm.toast == nil {
 		t.Fatal("toast is nil, want a toastInfo \"Registered: lt\" toast")
 	}

@@ -65,6 +65,16 @@ func step(t *testing.T, m model, msg tea.Msg) model {
 	return mm
 }
 
+// feed runs cmd and steps the message it returns into m, the way the program
+// would for a Cmd that does one side effect and reports it (ARC-12).
+func feed(t *testing.T, m model, cmd tea.Cmd) model {
+	t.Helper()
+	if cmd == nil {
+		t.Fatal("expected a Cmd")
+	}
+	return step(t, m, cmd())
+}
+
 func keyMsg(k tea.KeyType) tea.KeyMsg { return tea.KeyMsg{Type: k} }
 func runeMsg(r rune) tea.KeyMsg       { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}} }
 

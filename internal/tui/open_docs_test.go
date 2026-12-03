@@ -26,8 +26,11 @@ func TestOpenDocsPaletteEntryListed(t *testing.T) {
 func TestOpenDocsSuccessToastsAndKeepsView(t *testing.T) {
 	got := stubOpener(t, nil)
 	m := model{view: viewReady}
-	nm, _ := m.dispatchPalette(paletteItem{kind: paletteKindAction, actionID: "open_docs"})
-	mm := nm.(model)
+	nm, cmd := m.dispatchPalette(paletteItem{kind: paletteKindAction, actionID: "open_docs"})
+	if len(*got) != 0 {
+		t.Fatalf("opener ran inside Update: %v", *got)
+	}
+	mm := feed(t, nm.(model), cmd)
 	if len(*got) != 1 || (*got)[0] != docsURL {
 		t.Fatalf("opener calls = %v", *got)
 	}
@@ -41,8 +44,8 @@ func TestOpenDocsSuccessToastsAndKeepsView(t *testing.T) {
 
 func TestOpenDocsFailureToastsURL(t *testing.T) {
 	stubOpener(t, errors.New("no opener"))
-	nm, _ := model{}.dispatchPalette(paletteItem{kind: paletteKindAction, actionID: "open_docs"})
-	mm := nm.(model)
+	nm, cmd := model{}.dispatchPalette(paletteItem{kind: paletteKindAction, actionID: "open_docs"})
+	mm := feed(t, nm.(model), cmd)
 	if mm.toast == nil || mm.toast.kind != toastError || !strings.Contains(mm.toast.title, docsURL) {
 		t.Fatalf("toast = %+v", mm.toast)
 	}

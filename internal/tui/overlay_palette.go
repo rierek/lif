@@ -28,7 +28,6 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
 )
@@ -329,15 +328,17 @@ func (m model) registerProject() (tea.Model, tea.Cmd) {
 		}
 	}
 	repos := append(append([]string{}, m.settings.Repos...), repoDir)
-	if err := config.SaveUserSettings(repos, m.settings.Editor, m.settings.Theme.Accent, m.settings.Layout.TreeWidth); err != nil {
-		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, err.Error(), "", nil, false)
-		return m, toastCmd
+	return m, registerRepoCmd(repos, m.settings, data.RepoSlug(repoDir))
+}
+
+// applyRepoRegistered shows registerRepoCmd's outcome and, on success, adds the
+// repo to the live settings.
+func (m model) applyRepoRegistered(msg repoRegisteredMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		return m.showToast(toastError, msg.err.Error(), "", nil, false)
 	}
-	m.settings.Repos = repos
-	var toastCmd tea.Cmd
-	m, toastCmd = m.showToast(toastInfo, "Registered: "+data.RepoSlug(repoDir), "", nil, false)
-	return m, toastCmd
+	m.settings.Repos = msg.repos
+	return m.showToast(toastInfo, "Registered: "+msg.slug, "", nil, false)
 }
 
 // paletteBox renders the floating Command-Center -- actions render PLAIN +

@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/rierek/lif/internal/tui/clip"
-	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/internal/tui/data"
 
 	keybind "github.com/charmbracelet/bubbles/key"
@@ -110,6 +109,27 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// dispatched as ONE combined UpdateWhole call (applyEditorFinished
 		// below).
 		return m.applyEditorFinished(msg)
+
+	case editorPreparedMsg:
+		return m, execEditor(msg)
+
+	case recoveryWrittenMsg:
+		return m.applyRecoveryWritten(msg)
+
+	case openDocsDoneMsg:
+		return m.applyOpenDocsDone(msg)
+
+	case settingsSavedMsg:
+		return m.applySettingsSaved(msg)
+
+	case repoRegisteredMsg:
+		return m.applyRepoRegistered(msg)
+
+	case lastRepoSavedMsg:
+		if msg.err != nil {
+			return m.showToast(toastError, "cannot remember last repo: "+msg.err.Error(), "", nil, false)
+		}
+		return m, nil
 
 	case toastExpiredMsg:
 		// E5 Task 1 (bean bt-6dts): the corner Toast's auto-dismiss tick
@@ -248,8 +268,9 @@ func (m model) applyRepoSwitched(msg repoSwitchedMsg) (tea.Model, tea.Cmd) {
 	m.readyList = listState{}
 	m.flatList = listState{} // S5: same stale-cursor hygiene as readyList just above -- flatView itself (a display-mode preference, not per-repo state) deliberately survives the switch
 
-	_ = config.SetLastRepo(msg.repoDir) // best-effort persistence (Port devd DD2-273 RMW pattern, state.go) -- a failed write must not block the switch itself
-	return m, waitForStoreEvents(m.storeEvents)
+	// Best-effort persistence (Port devd DD2-273 RMW pattern, state.go): the
+	// write runs in a Cmd, and a failure only toasts, it never blocks the switch.
+	return m, tea.Batch(waitForStoreEvents(m.storeEvents), setLastRepoCmd(msg.repoDir))
 }
 
 // applyRepoMetrics applies ONE repoMetricsMsg (E5 Task 6, bean bt-zhwl) --
@@ -654,27 +675,13 @@ func (m model) applyEditorFinished(msg editorFinishedMsg) (tea.Model, tea.Cmd) {
 		// status text, toast ctx carries it. Warn semantics (toastWarn,
 		// not an error) stay unchanged -- only the recovery half is new.
 		const note = "Item no longer exists — editor edit discarded"
-		m.err = note
-		toastCtx := ""
-		if path, werr := writeConflictTempFile(msg.content); werr == nil {
-			m.err += " — your version: " + path
-			toastCtx = "Version saved: " + path
-		}
-		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastWarn, note, toastCtx, nil, false)
-		return m, toastCmd
+		return m, writeRecoveryCmd(msg.content, note, toastWarn)
 	}
 
 	content := msg.content
 	fm, body, perr := parseRawBean(content)
 	if perr != nil {
-		m.err = "Invalid item format: " + perr.Error()
-		if path, werr := writeConflictTempFile(content); werr == nil {
-			m.err += " — your version: " + path
-		}
-		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
-		return m, toastCmd
+		return m, writeRecoveryCmd(content, "Invalid item format: "+perr.Error(), toastError)
 	}
 
 	diff := buildWholeEditDiff(snapshot, fm, body)
@@ -699,6 +706,19 @@ func (m model) applyEditorFinished(msg editorFinishedMsg) (tea.Model, tea.Cmd) {
 		}
 		return err
 	})
+}
+
+// applyRecoveryWritten shows what writeRecoveryCmd did: the rejection note, and
+// where the PO's rejected version was kept (F01/F04 recovery convention: path
+// in the status text, toast context carries it).
+func (m model) applyRecoveryWritten(msg recoveryWrittenMsg) (tea.Model, tea.Cmd) {
+	m.err = msg.note
+	ctx := ""
+	if msg.err == nil {
+		m.err += " — your version: " + msg.path
+		ctx = "Version saved: " + msg.path
+	}
+	return m.showToast(msg.kind, msg.note, ctx, nil, false)
 }
 
 // beanETag reads id's CURRENT etag straight from the live index (design

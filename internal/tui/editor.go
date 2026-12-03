@@ -131,13 +131,26 @@ func readEditorResult(path, initial string, runErr error) editorFinishedMsg {
 // suspend, returning an editorFinishedMsg once the editor exits (Port devd
 // editor.go:85-96). suffix controls the temp file's extension (".md" for a
 // bean's body).
+//
+// The temp file is written in a Cmd (ARC-12): this is the first hop and
+// returns an editorPreparedMsg; execEditor, run from Update on that message,
+// is the second hop.
 func editInEditor(initial, suffix string) tea.Cmd {
-	path, cmd, err := prepareEditor(initial, suffix)
-	if err != nil {
-		return func() tea.Msg { return editorFinishedMsg{err: err} }
+	return func() tea.Msg {
+		path, cmd, err := prepareEditor(initial, suffix)
+		return editorPreparedMsg{path: path, initial: initial, cmd: cmd, err: err}
 	}
-	return tea.ExecProcess(cmd, func(runErr error) tea.Msg {
-		return readEditorResult(path, initial, runErr)
+}
+
+// execEditor is editInEditor's second hop: it suspends the TUI into the
+// prepared editor command, or reports the preparation error as an
+// editorFinishedMsg.
+func execEditor(msg editorPreparedMsg) tea.Cmd {
+	if msg.err != nil {
+		return func() tea.Msg { return editorFinishedMsg{err: msg.err} }
+	}
+	return tea.ExecProcess(msg.cmd, func(runErr error) tea.Msg {
+		return readEditorResult(msg.path, msg.initial, runErr)
 	})
 }
 

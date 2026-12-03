@@ -1034,6 +1034,8 @@ func (m model) composeOverlays(out string, w, h int) string {
 		out = placeOverlay(out, m.deleteBox(), w, h)
 	case overlayTaskOutput:
 		out = placeOverlay(out, m.taskOutputBox(), w, h)
+	case overlayWavesLevel:
+		out = placeOverlay(out, m.wavesPickerBox(), w, h)
 	}
 	if m.form != nil {
 		out = placeOverlay(out, m.formChrome(), w, h)

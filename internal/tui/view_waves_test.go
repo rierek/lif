@@ -271,8 +271,8 @@ func TestWavesBreadcrumbsGoIntoAndBackUp(t *testing.T) {
 func TestWavesLevelPicker(t *testing.T) {
 	m := openWavesOn(t, wavesModel(t), "ms-w")
 	m = wavesKeys(t, m, "tab")
-	if !m.waves.picking || !slices.Equal(m.waves.pickIDs, wavesFixtureLevelIDs(t, m)) {
-		t.Fatalf("picker = %v picking=%v", m.waves.pickIDs, m.waves.picking)
+	if m.overlay != overlayWavesLevel || !slices.Equal(m.waves.pickIDs, wavesFixtureLevelIDs(t, m)) {
+		t.Fatalf("picker = %v overlay=%v", m.waves.pickIDs, m.overlay)
 	}
 	if slices.Contains(m.waves.pickIDs, "ms-e") || slices.Contains(m.waves.pickIDs, "ms-x") {
 		t.Fatalf("picker must hold only the root and siblings with visible children: %v", m.waves.pickIDs)
@@ -284,13 +284,13 @@ func TestWavesLevelPicker(t *testing.T) {
 		t.Fatalf("open picker must list ms-s:\n%s", v)
 	}
 	cancel := wavesKeys(t, m, "esc")
-	if cancel.waves.picking || cancel.waves.root != "ms-w" || cancel.view != viewWaves {
+	if cancel.overlay != overlayNone || cancel.waves.root != "ms-w" || cancel.view != viewWaves {
 		t.Fatalf("esc closes only the picker: %+v", cancel.waves)
 	}
 	m.waves.pick.cursor = slices.Index(m.waves.pickIDs, "ms-s")
 	m = wavesKeys(t, m, "enter")
-	if m.waves.picking || m.waves.root != "ms-s" || m.waves.focus != "s-1" {
-		t.Fatalf("enter: picking=%v root=%q focus=%q", m.waves.picking, m.waves.root, m.waves.focus)
+	if m.overlay != overlayNone || m.waves.root != "ms-s" || m.waves.focus != "s-1" {
+		t.Fatalf("enter: overlay=%v root=%q focus=%q", m.overlay, m.waves.root, m.waves.focus)
 	}
 }
 
@@ -729,5 +729,37 @@ func TestWavesFooterListsOnlyCaptureKeysWhileHelpOpen(t *testing.T) {
 	_, foot := m.wavesChrome(100)
 	if got := stripHint(foot); strings.Contains(got, "critical path") || strings.Contains(got, "column") {
 		t.Errorf("footer under open help = %q, want help keys only", got)
+	}
+}
+
+// TestWavesLevelPickerIsAnOverlayThatFitsNarrowTerminals guards FRM-5/FRM-6/
+// FRM-10: the picker is an overlayID overlay (footer, key capture and mouse
+// guard follow from it) and its width comes from clampModalWidth.
+func TestWavesLevelPickerIsAnOverlayThatFitsNarrowTerminals(t *testing.T) {
+	m := openWavesOn(t, wavesModel(t), "ms-w")
+	m.width = 40
+	m = wavesKeys(t, m, "tab")
+	if m.overlay != overlayWavesLevel {
+		t.Fatalf("overlay = %v, want overlayWavesLevel", m.overlay)
+	}
+	if w := lipgloss.Width(m.wavesPickerBox()); w > m.width-2 {
+		t.Errorf("picker box is %d wide on a %d column terminal, want <= %d", w, m.width, m.width-2)
+	}
+	if got := stripHint(m.contextualLocalHint(m.wavesLocalBindings())); !strings.Contains(got, "open level") || strings.Contains(got, "critical path") {
+		t.Errorf("footer under the picker = %q, want the picker keys only", got)
+	}
+	m = step(t, m, runeMsg('q'))
+	if m.confirmQuit {
+		t.Error("q leaked through the open picker")
+	}
+}
+
+// TestQuitConfirmFitsNarrowTerminals guards FRM-6: the quit confirm width
+// comes from clampModalWidth.
+func TestQuitConfirmFitsNarrowTerminals(t *testing.T) {
+	m := fixtureModel(t, fixtureBeans())
+	m.width = 36
+	if w := lipgloss.Width(m.quitBox()); w > m.width-2 {
+		t.Errorf("quit box is %d wide on a %d column terminal, want <= %d", w, m.width, m.width-2)
 	}
 }

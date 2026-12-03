@@ -75,6 +75,7 @@ const (
 	overlayDeleteConfirm
 	overlayTaskOutput
 	overlayFilterMenu
+	overlayWavesLevel // Waves view: the level picker (Tab)
 )
 
 // Picker-Stil-Divergenz (E3-T3-Review PFLICHT, carried into bean bt-ppzb/E3

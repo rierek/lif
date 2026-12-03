@@ -287,6 +287,8 @@ func (m model) overlayLocalBindings() []keybind.Binding {
 		return confirmGateLocalBindings()
 	case overlayTaskOutput:
 		return taskOutputLocalBindings()
+	case overlayWavesLevel:
+		return []keybind.Binding{keys.Up, keys.Down, relabel(keys.Enter, "open level"), keys.Back}
 	}
 	return nil
 }

@@ -891,6 +891,8 @@ func (m model) keyOverlay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyTaskOutput(msg)
 	case overlayFilterMenu:
 		return m.keyFilterMenu(msg)
+	case overlayWavesLevel:
+		return m.keyWavesPicker(msg)
 	}
 	return m, nil
 }

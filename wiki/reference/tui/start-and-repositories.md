@@ -57,6 +57,7 @@ Repo-Picker
 
 - `P` opens the picker from any view, also with fewer than two repositories. The "at least two" rule applies only to startup.
 - `↑`/`↓` (or `i`/`k`) move, `enter` opens. `/` opens the filter (substring of the path); only then do typed keys go into it, and `esc` closes it.
+- `s` opens the settings form; an empty lobby names this key. `?` opens the help while the filter is closed. The footer lists these keys.
 - `q` opens the `Quit?` dialog: `y` quits, `n` or `esc` stays in the lobby. `esc` twice leaves the lobby: back to the open repository, or quit when none is open. A key between the two presses cancels the first.
 - Config edits made while the TUI runs appear the next time you press `P`.
 - After each switch the TUI writes `last_repo` to `state.json`. Nothing reads it back.
@@ -74,7 +75,7 @@ A repository enters `repos` in one of three ways. There is no automatic discover
 
 - By hand in the file.
 - Command palette (`K`), entry `register: project`: adds the current repository. A duplicate shows `already registered`.
-- Settings form (palette entry `view: settings`), field `repos`, one path per line.
+- Settings form (palette entry `view: settings`, or `s` in the lobby), field `repos`, one path per line.
 
 All keys: [Settings and themes](../settings-and-themes/).
 

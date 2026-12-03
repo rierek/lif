@@ -16,7 +16,6 @@ import (
 
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
 )
@@ -34,29 +33,6 @@ import (
 func (m model) submitForm() (tea.Model, tea.Cmd) {
 	switch m.formKind {
 	case "create":
-		// F1 (Review-Runde 2, Async-Gap-Clobbering, Finding 1b): a SECOND
-		// layer of the same single-create guard keyNodeAction's Create case
-		// already enforces (update.go) -- under normal UI flow that guard
-		// prevents a second Create-Form from ever opening while pendingCreate
-		// is parked-or-in-flight, so this branch should be unreachable in
-		// practice; kept anyway as belt-and-braces against the SAME
-		// createDraft/pendingCreate slots getting cross-contaminated by a
-		// second submit, cheap to keep in sync since both sites gate on the
-		// same field.
-		if m.pendingCreate != nil {
-			m.form = nil
-			m.formKind = ""
-			m.err = createInFlightNote
-			// bt-81f0: m.err's rendering anbindung is gone -- Toast is now
-			// the ONE visible channel. kind=toastWarn (bt-tm4a): the
-			// in-flight guard is a hint ("please wait"), not a hard error --
-			// matches keyNodeAction's own copy of this guard (update.go:747)
-			// and dispatchPalette's (overlay_palette.go), all three
-			// createInFlightNote sites now agree on one severity.
-			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastWarn, createInFlightNote, "", nil, false)
-			return m, toastCmd
-		}
 		d := draftFromForm(m.form)
 		m.createDraft = &d
 		m.createLabel = createConfirmLabel(d)
@@ -83,9 +59,10 @@ func (m model) submitForm() (tea.Model, tea.Cmd) {
 	case "settings":
 		// E5 Task 5 (bean bt-0l8c, design decision c, Port devd DD2-221):
 		// mirrors "editTitle"'s direct-fire shape (no Confirm-Gate) but is
-		// PURELY LOCAL -- no data.Store mutation, so there is no Cmd to
-		// return either (unlike editTitle/reject's mutateCmd). Every field's
-		// own huh Validate() (box_form_settings.go) already guarantees
+		// PURELY LOCAL -- no data.Store mutation. The config write runs in
+		// saveSettingsCmd (ARC-12) and applySettingsSaved applies the result
+		// live (form_edit_settings.go). Every field's
+		// own huh Validate() (form_edit_settings.go) already guarantees
 		// tree_width parses as an in-range integer by the time
 		// huh.StateCompleted is reached, so the strconv.Atoi error here is
 		// unreachable in practice -- kept as a defensive fallback (0 ->
@@ -99,31 +76,7 @@ func (m model) submitForm() (tea.Model, tea.Cmd) {
 		treeWidth, _ := strconv.Atoi(strings.TrimSpace(m.form.GetString("tree_width")))
 		m.form = nil
 		m.formKind = ""
-		if err := config.SaveUserSettings(repos, editor, accent, treeWidth); err != nil {
-			m.err = "Failed to save settings: " + err.Error()
-			// bt-81f0: see box_confirm_delete.go's identical guard comment.
-			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
-			return m, toastCmd
-		}
-		settings, err := config.LoadSettings() // re-read + clamp/validate, Port devd saveAndApplySettings
-		if err != nil {
-			m.err = "Failed to reload settings: " + err.Error()
-			// bt-81f0: see box_confirm_delete.go's identical guard comment.
-			// Practically unreachable (LoadSettings only errors on a
-			// genuine os.UserHomeDir failure, which the preceding
-			// SaveUserSettings call would already have hit first) -- kept
-			// in sync anyway per bt-81f0's "kein Fehler wird leiser als
-			// vorher" mandate.
-			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
-			return m, toastCmd
-		}
-		m.settings = settings
-		configuredEditor = settings.Editor // DD2-221 Port: live, no restart (editor.go)
-		configuredAccent = settings.Theme.Accent
-		theme.SetAccent(configuredAccent) // No-Op on empty/invalid (theme.go's own guard)
-		return m, nil
+		return m, saveSettingsCmd(repos, editor, accent, treeWidth)
 	}
 	m.form = nil
 	m.formKind = ""
@@ -155,8 +108,8 @@ func (m model) keyCreateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		// original T4 version) -- it now doubles as the "a create is in
 		// flight" guard for the WHOLE async gap between this enter and
 		// createDoneMsg actually arriving (types.go doc-stamp), so
-		// keyNodeAction's Create case / submitForm's "create" case can
-		// refuse a second `c` during that window. Only applyCreateDone
+		// openCreateForm can refuse a second Create-Form during that
+		// window. Only applyCreateDone
 		// (update.go) clears it, once createDoneMsg resolves either outcome.
 		m.createLabel = ""
 		// B01 (E3-T4-Review PFLICHT, closed in T5, bean bt-sl45):

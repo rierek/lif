@@ -28,7 +28,6 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
 )
@@ -259,35 +258,12 @@ func (m model) dispatchPalette(it paletteItem) (tea.Model, tea.Cmd) {
 		case "delete":
 			return m.openDeleteConfirm(), nil
 		case "create":
-			// F1 (Review-Runde 2, Async-Gap-Clobbering, Finding 1b): the
-			// Command-Center is a genuine second entry point to the SAME
-			// handlers (dispatchPalette's doc-stamp) -- it needs its OWN copy
-			// of the same single-create guard keyNodeAction's Create case
-			// (update.go) and submitForm's "create" case (box_confirm_
-			// create.go) already enforce, since neither of those call sites
-			// runs on this path (types.go doc-stamp: THREE guarded call
-			// sites now, not two).
-			if m.pendingCreate != nil {
-				m.err = createInFlightNote
-				// bt-81f0: m.err's rendering anbindung is gone -- Toast is
-				// now the ONE visible channel. kind=toastWarn (bt-tm4a): the
-				// in-flight guard is a hint ("please wait"), not a hard
-				// error -- matches keyNodeAction's own copy of this guard
-				// (update.go:747) and submitForm's (box_confirm_create.go),
-				// all three createInFlightNote sites now agree on one
-				// severity.
-				var toastCmd tea.Cmd
-				m, toastCmd = m.showToast(toastWarn, createInFlightNote, "", nil, false)
-				return m, toastCmd
-			}
+			// openCreateForm holds the single-create guard (F1, Finding 1b).
 			return m.openCreateForm()
 		case "go_ready":
-			m.view = viewReady
-			m.readyList.setLen(len(m.readyVisible()))
-			return m, nil
+			return m.showView(viewReady, false), nil
 		case "go_roadmap":
-			m.view = viewRoadmapRepo
-			return m, nil
+			return m.showView(viewRoadmapRepo, false), nil
 		case "go_waves":
 			// beans-wrj0 (R-10): the SAME entry as keys.Waves (keyView); the
 			// focused item (inside Waves: the focus card) becomes the root.
@@ -319,7 +295,7 @@ func (m model) dispatchPalette(it paletteItem) (tea.Model, tea.Cmd) {
 			return m.openTagManagementPage()
 		case "settings":
 			// E5 Task 5 (bean bt-0l8c): opens the Settings-Form
-			// (box_form_settings.go) -- same open-form shape as edit_title,
+			// (form_edit_settings.go) -- same open-form shape as edit_title,
 			// no mutTarget (settings are repo-independent).
 			return m.openSettingsForm()
 		case "open_docs":
@@ -352,15 +328,17 @@ func (m model) registerProject() (tea.Model, tea.Cmd) {
 		}
 	}
 	repos := append(append([]string{}, m.settings.Repos...), repoDir)
-	if err := config.SaveUserSettings(repos, m.settings.Editor, m.settings.Theme.Accent, m.settings.Layout.TreeWidth); err != nil {
-		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, err.Error(), "", nil, false)
-		return m, toastCmd
+	return m, registerRepoCmd(repos, m.settings, data.RepoSlug(repoDir))
+}
+
+// applyRepoRegistered shows registerRepoCmd's outcome and, on success, adds the
+// repo to the live settings.
+func (m model) applyRepoRegistered(msg repoRegisteredMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		return m.showToast(toastError, msg.err.Error(), "", nil, false)
 	}
-	m.settings.Repos = repos
-	var toastCmd tea.Cmd
-	m, toastCmd = m.showToast(toastInfo, "Registered: "+data.RepoSlug(repoDir), "", nil, false)
-	return m, toastCmd
+	m.settings.Repos = msg.repos
+	return m.showToast(toastInfo, "Registered: "+msg.slug, "", nil, false)
 }
 
 // paletteBox renders the floating Command-Center -- actions render PLAIN +

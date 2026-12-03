@@ -318,7 +318,7 @@ tui:
 
 func TestBoundKeysCoversKeymap(t *testing.T) {
 	b := keys.boundKeys()
-	for _, k := range []string{"s", "q", "v", "V", "ctrl+r", "tab"} {
+	for _, k := range []string{"s", "q", "v", "V", "ctrl+r", "tab", "o", "backspace"} {
 		if !b[k] {
 			t.Errorf("boundKeys lacks %q", k)
 		}

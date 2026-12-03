@@ -26,7 +26,7 @@ import (
 )
 
 // buildBlockingItems lists every bean except selfID, rendered via
-// relationRow (view_detail_bean.go:66-68, same glyph order as every other
+// relationRow (box_detail_form_panels.go:66-68, same glyph order as every other
 // bean row in the app). idx.ByID is a Go map, so a baseline ID sort runs
 // first before the single-source data.SortBeans pass -- same two-pass
 // determinism fix box_filter_facets.go's tagFilterOptions documents (ties on
@@ -101,9 +101,9 @@ func (m model) openBlockingPicker() (model, tea.Cmd) {
 // the key contract mirrors keyTagPicker's exactly: a SMALL reserved set is
 // intercepted ahead of the input, EVERYTHING else belongs to it.
 //
-// Reserved: raw tea.KeyUp/tea.KeyDown for cursor movement -- deliberately
-// NOT navKey, whose "i"/"k" letter aliases would become permanently
-// untypeable here (keyTagPicker's own rationale, applied verbatim); esc
+// Reserved: pickerNavUpHint/pickerNavDownHint (arrow-only bindings) for
+// cursor movement -- deliberately NOT keys.Up/keys.Down, whose "i"/"k" letter
+// aliases would become permanently untypeable here (keyTagPicker's own rationale, applied verbatim); esc
 // (discard) and enter (apply the pending diff) via keybind so a rebind stays
 // correct; and space via blockingPickerToggleHint.
 //
@@ -129,11 +129,11 @@ func (m model) openBlockingPicker() (model, tea.Cmd) {
 // -- "toggles what's ON SCREEN", so a row narrowed down by typing is the row
 // that actually flips (TestBlockingPickerSelectionAfterFilterHitsRightBean).
 func (m model) keyBlockingPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyUp:
+	switch {
+	case keybind.Matches(msg, pickerNavUpHint):
 		m.menu.move(-1)
 		return m, nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, pickerNavDownHint):
 		m.menu.move(1)
 		return m, nil
 	}

@@ -249,3 +249,48 @@ func TestContextualLocalHintPriority(t *testing.T) {
 		})
 	}
 }
+
+// TestContextualLocalHintFormAndQuitConfirmOwnTheFooter guards KEY-15/KEY-16:
+// while a form or the quit confirm captures input, the footer lists the keys
+// of that state, never the view's.
+func TestContextualLocalHintFormAndQuitConfirmOwnTheFooter(t *testing.T) {
+	m := fixtureModel(t, fixtureBeans())
+	view := m.footerBindings()
+
+	m.confirmQuit = true
+	got := stripHint(m.contextualLocalHint(view))
+	if !strings.Contains(got, "confirm dialog") || strings.Contains(got, "search") {
+		t.Errorf("quit confirm footer = %q, want the confirm keys only", got)
+	}
+	m.confirmQuit = false
+
+	m = step(t, m, runeMsg('c'))
+	if m.form == nil {
+		t.Fatal("setup: c did not open the create form")
+	}
+	got = stripHint(m.contextualLocalHint(view))
+	if !strings.Contains(got, "next/save") || !strings.Contains(got, "esc cancel") || strings.Contains(got, "search") || strings.Contains(got, "Filter") {
+		t.Errorf("form footer = %q, want the form keys only", got)
+	}
+	if nav := m.roadmapNavHint(); nav != "" {
+		t.Errorf("roadmap nav hint %q must be hidden while a form captures input", nav)
+	}
+}
+
+// TestTagPickerFooterShowsPickerVerbs guards KEY-15/KEY-16: while the tag
+// picker is open the outer footer names save/discard, not the generic
+// open/confirm and back.
+func TestTagPickerFooterShowsPickerVerbs(t *testing.T) {
+	m := fixtureModel(t, fixtureBeansTagged())
+	m = focusBean(m, "tk-1")
+	m = step(t, m, runeMsg('g'))
+	got := stripHint(m.contextualLocalHint(m.footerBindings()))
+	for _, want := range []string{"enter save", "esc discard"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("footer = %q, want %q", got, want)
+		}
+	}
+	if strings.Contains(got, "open/confirm") || strings.Contains(got, "esc back") {
+		t.Errorf("footer = %q still shows the generic enter/esc labels", got)
+	}
+}

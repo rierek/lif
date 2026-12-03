@@ -328,17 +328,13 @@ func (cv *canvas) card(c *card, x int, o RenderOpts, critical bool) {
 	if muted {
 		frame, text, sub = sty{fg: theme.Surface}, sty{fg: theme.Overlay}, sty{fg: theme.Surface}
 	}
-	heavy := false
 	switch c.id {
 	case o.Mark:
-		frame, heavy = sty{fg: theme.Teal}, true
+		frame = sty{fg: theme.Teal}
 	case o.Focus:
-		frame, heavy = sty{fg: theme.Mauve}, true
+		frame = sty{fg: theme.Mauve}
 	}
-	tl, tr, bl, br, hz, vt := '╭', '╮', '╰', '╯', '─', '│'
-	if heavy {
-		tl, tr, bl, br, hz, vt = '┏', '┓', '┗', '┛', '━', '┃'
-	}
+	const tl, tr, bl, br, hz, vt = '╭', '╮', '╰', '╯', '─', '│'
 	for dy := range cardH {
 		for dx := range cardW {
 			r, st := ' ', sty{}

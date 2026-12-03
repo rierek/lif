@@ -262,8 +262,8 @@ func filterTagItems(items []tagCount, query string) []tagCount {
 // movement inside the textinput) must not reset the cursor the user just
 // navigated to.
 func (m model) keyTagPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyUp:
+	switch {
+	case keybind.Matches(msg, pickerNavUpHint):
 		if len(m.tagInputFiltered) > 0 {
 			m.tagInputSuggestCursor--
 			if m.tagInputSuggestCursor < 0 {
@@ -271,7 +271,7 @@ func (m model) keyTagPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return m, nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, pickerNavDownHint):
 		if len(m.tagInputFiltered) > 0 {
 			m.tagInputSuggestCursor++
 			if m.tagInputSuggestCursor >= len(m.tagInputFiltered) {
@@ -466,6 +466,7 @@ func (m model) tagPickerBox() string {
 	}
 	b.WriteString("\n")
 
+	rows := make([]string, len(m.tagInputFiltered))
 	for i, it := range m.tagInputFiltered {
 		marker := " "
 		if it.defined {
@@ -482,7 +483,10 @@ func (m model) tagPickerBox() string {
 			label = theme.Header.Render(label)
 		}
 		count := theme.Muted.Render(fmt.Sprintf(" (%d)", it.count))
-		b.WriteString(cursor + marker + " " + box + " " + label + count + "\n")
+		rows[i] = cursor + marker + " " + box + " " + label + count
+	}
+	if win := pickerRowWindow(rows, m.tagInputSuggestCursor, m.height); len(win) > 0 {
+		b.WriteString(strings.Join(win, "\n") + "\n")
 	}
 	if len(m.tagInputFiltered) == 0 {
 		if len(m.tagItems) == 0 {

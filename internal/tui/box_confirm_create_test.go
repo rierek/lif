@@ -379,45 +379,22 @@ func TestKeyNodeActionCIgnoredWhileCreateInFlight(t *testing.T) {
 	}
 }
 
-// TestSubmitFormCreateIgnoredWhilePendingCreateInFlight guards submitForm's
-// OWN copy of the F1 in-flight guard (Finding 1b) -- a second layer of the
-// SAME single-create invariant keyNodeAction's Create case already enforces
-// above. Under normal UI flow keyNodeAction's guard prevents a second
-// Create-Form from ever opening in the first place, so this test drives the
-// scenario directly (form already open, pendingCreate set out-of-band) to
-// exercise submitForm's own check rather than relying on it staying
-// unreachable.
-func TestSubmitFormCreateIgnoredWhilePendingCreateInFlight(t *testing.T) {
-	skipSlowHuhDriveInShortMode(t)
+// TestOpenCreateFormRefusedWhileCreateInFlight guards the ONE single-create
+// guard (GEN-5): openCreateForm itself refuses a second Create-Form while a
+// create is parked-or-in-flight, so every entry point inherits it.
+func TestOpenCreateFormRefusedWhileCreateInFlight(t *testing.T) {
 	m := fixtureModel(t, fixtureBeans())
-	m = step(t, m, runeMsg('c'))
-	if m.form == nil || m.formKind != "create" {
-		t.Fatalf("setup: c did not open the create form (form=%v formKind=%q)", m.form, m.formKind)
+	m.pendingCreate = func() tea.Msg { return nil }
+	nm, cmd := m.openCreateForm()
+	mm := nm.(model)
+	if mm.form != nil || mm.formKind != "" {
+		t.Fatalf("second Create-Form opened (formKind=%q)", mm.formKind)
 	}
-	m.pendingCreate = func() tea.Msg { return nil } // simulate an earlier create already in flight
-
-	m = typeIntoModel(t, m, "New Task")
-	m = advanceFieldsModel(t, m, 7) // title, type, priority, status, parent, tags, body -> submit
-
-	if m.form != nil {
-		t.Fatal("submitForm must discard the second form while a create is in flight")
+	if mm.err != createInFlightNote || mm.toast == nil || mm.toast.kind != toastWarn || cmd == nil {
+		t.Fatalf("want in-flight note as warn toast with timer, got err=%q toast=%+v cmd=%v", mm.err, mm.toast, cmd != nil)
 	}
-	if m.overlay == overlayCreateConfirm {
-		t.Fatal("submitForm must NOT open a second Confirm-Gate while a create is in flight")
-	}
-	if m.err == "" {
-		t.Fatal("submitForm should surface a brief status note when it drops the second create")
-	}
-	// bt-81f0: this guard's m.err (box_confirm_create.go's OWN copy, distinct
-	// from keyNodeAction's already-Toast-backed guard, update.go:747) lost
-	// its rendering -- must not go silent. kind=toastWarn (bt-tm4a): the
-	// in-flight guard is a hint ("please wait"), not a hard error -- all
-	// three createInFlightNote guards now agree on toastWarn, matching
-	// keyNodeAction's original choice (update.go:747).
-	if m.toast == nil {
-		t.Fatal("submitForm dropping the second create must also show a Toast (m.err lost its rendering, bt-81f0)")
-	} else if m.toast.kind != toastWarn {
-		t.Errorf("toast.kind = %v, want toastWarn (bt-tm4a: unified in-flight-guard severity)", m.toast.kind)
+	if mm.pendingCreate == nil {
+		t.Fatal("pendingCreate must remain set")
 	}
 }
 

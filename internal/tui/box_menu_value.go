@@ -305,9 +305,20 @@ func (m model) valueMenuBodyAndItemRows() (body string, itemRows []int) {
 		cur = m.idx.ByID[m.mutTarget]
 	}
 
+	// Row window (GEN-1): a menu taller than the terminal keeps the cursor
+	// row visible; rows outside the window get itemRow -1 (no click target).
+	labels := make([]string, len(m.menuItems))
+	for i, it := range m.menuItems {
+		labels[i] = it.value
+	}
+	lo, hi := pickerRowRange(labels, m.menu.cursor, m.height)
 	itemRows = make([]int, len(m.menuItems))
 	lastGroup := ""
 	for i, it := range m.menuItems {
+		if i < lo || i >= hi {
+			itemRows[i] = -1
+			continue
+		}
 		if it.group != lastGroup {
 			b.WriteString("\n" + theme.Dim.Render(valueMenuGroupHead[it.group]) + "\n")
 			lastGroup = it.group

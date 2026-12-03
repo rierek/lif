@@ -272,7 +272,7 @@ func clampInt(v, lo, hi, def int) int {
 }
 
 // reposTrimmed strips surrounding whitespace from every repo path and drops
-// empty entries -- shared by SaveUserSettings' caller (box_form_settings.go's
+// empty entries -- shared by SaveUserSettings' caller (form_edit_settings.go's
 // linesToRepos) and available here for any future direct config.Settings{}
 // construction that wants the same normalization.
 func reposTrimmed(repos []string) []string {

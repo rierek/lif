@@ -32,8 +32,13 @@ var openURL = func(url string) error {
 	return nil
 }
 
+// openDocs starts the browser in a Cmd; applyOpenDocsDone shows the outcome.
 func (m model) openDocs() (tea.Model, tea.Cmd) {
-	if err := openURL(docsURL); err != nil {
+	return m, openDocsCmd()
+}
+
+func (m model) applyOpenDocsDone(msg openDocsDoneMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
 		return m.showToast(toastError, "cannot open browser: "+docsURL, "", nil, false)
 	}
 	return m.showToast(toastInfo, "opened "+docsURL, "", nil, false)

@@ -72,5 +72,5 @@ func (m model) quitBox() string {
 		body += theme.Accent.Render("enter/y") + theme.Dim.Render(": quit   ") +
 			theme.Accent.Render("esc/n") + theme.Dim.Render(": cancel")
 	}
-	return modalPanel("Quit?", body, "", 40, theme.Mauve)
+	return modalPanel("Quit?", body, "", clampModalWidth(40, m.width), theme.Mauve)
 }

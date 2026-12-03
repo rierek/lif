@@ -68,9 +68,10 @@ Switching between the views with `L`, `R` and `M`:
 | `Enter` | Detail panel of the focus item; `esc` returns to the board. |
 | `o` | Go into the focus card: it becomes the root. Needs visible children. |
 | `Backspace` | Root becomes its parent; the former root has the focus. |
-| `Tab` | Level picker: the root and its siblings that have visible children. |
+| `Tab` | Level picker, a popup over the board: the root and its siblings that have visible children. `↑`/`↓` move, `enter` opens, `esc` closes; it takes every other key, `?` and `q` included, and the footer lists only its keys. |
 | `b` | Edge mode. First `b` marks the focus card (teal frame) as blocker. Second `b` on another card writes "this card waits on the mark" into its `blocked_by`, or removes it when it is there. `b` on the mark or `esc` cancels. Cards that would form a cycle are dimmed and refuse the key. |
 | `c` | Show or hide the critical path (shown when the view opens). |
+| `?` | Help, as in every view. |
 | `esc` | Cancels edge mode; without a mark, back to the view the Waves view was opened from. |
 
 The footer shows `column n/m` for the focus column and `n redundant` when the focus card has redundant `blocked_by` edges (not drawn). `?`, `K`/`:` and `q` keep their global meaning. The mouse is ignored. After every reload the board is rebuilt; root and focus stay, a vanished root returns to the origin view.

@@ -34,7 +34,7 @@ type wavesState struct {
 	critOff           bool
 	detail            bool // Enter: detail panel of the focus item instead of the board
 
-	picking bool // Tab: level picker open
+	// pickIDs and pick back the open overlayWavesLevel (the level picker).
 	pickIDs []string
 	pick    listState
 
@@ -99,6 +99,9 @@ func (m model) wavesReload() model {
 func (m model) wavesExit() model {
 	origin, flat := m.waves.origin, m.waves.originFlat
 	m.waves = wavesState{}
+	if m.overlay == overlayWavesLevel {
+		m.overlay = overlayNone
+	}
 	return m.showView(origin, flat)
 }
 
@@ -112,11 +115,8 @@ func (m model) wavesFocusItem() *item.Item {
 
 // wavesPassthrough lists the keys that keep their global meaning inside the
 // Waves view (R-29, R-15): help, command palette, quit, lobby, reload and the
-// three view switches. The level picker captures everything.
+// three view switches. The level picker is an overlay and captures first.
 func (m model) wavesPassthrough(msg tea.KeyMsg) bool {
-	if m.waves.picking {
-		return false
-	}
 	for _, b := range []keybind.Binding{keys.Palette, keys.Help, keys.Quit, keys.Picker, keys.Refresh, keys.Roadmap, keys.FlatList, keys.Ready} {
 		if keybind.Matches(msg, b) {
 			return true
@@ -129,10 +129,7 @@ func (m model) wavesPassthrough(msg tea.KeyMsg) bool {
 // through. Every unknown key is a handled no-op, so `c`, `b`, `W` and the
 // other global keys have only their Waves meaning here.
 func (m model) keyWaves(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch {
-	case m.waves.picking:
-		return m.keyWavesPicker(msg)
-	case m.waves.detail:
+	if m.waves.detail {
 		return m.keyWavesDetail(msg)
 	}
 	b := m.waves.board
@@ -158,16 +155,16 @@ func (m model) keyWaves(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.boxFormCursor, m.boxFormCursorBean = 0, ""
 		}
 		return m, nil
-	case msg.String() == "o":
+	case keybind.Matches(msg, keys.WavesView.Into):
 		return m.wavesGoInto(focus)
-	case msg.Type == tea.KeyBackspace:
+	case keybind.Matches(msg, keys.WavesView.Up):
 		return m.wavesGoUp(), nil
-	case msg.Type == tea.KeyTab:
+	case keybind.Matches(msg, keys.WavesView.Level):
 		return m.wavesOpenPicker(), nil
-	case msg.String() == "c":
+	case keybind.Matches(msg, keys.WavesView.Critical):
 		m.waves.critOff = !m.waves.critOff
 		return m, nil
-	case msg.String() == "b":
+	case keybind.Matches(msg, keys.WavesView.Edge):
 		return m.wavesEdge(focus)
 	}
 	return m, nil
@@ -273,16 +270,18 @@ func (m model) wavesOpenPicker() model {
 	m.waves.pick = listState{}
 	m.waves.pick.setLen(len(m.waves.pickIDs))
 	m.waves.pick.cursor = max(slices.Index(m.waves.pickIDs, m.waves.root), 0)
-	m.waves.picking = len(m.waves.pickIDs) > 0
+	if len(m.waves.pickIDs) > 0 {
+		m.overlay = overlayWavesLevel
+	}
 	return m
 }
 
 func (m model) keyWavesPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case keybind.Matches(msg, keys.Back):
-		m.waves.picking = false
+		m.overlay = overlayNone
 	case keybind.Matches(msg, keys.Enter):
-		m.waves.picking = false
+		m.overlay = overlayNone
 		if id := m.waves.pickIDs[m.waves.pick.cursor]; m.idx.ByID[id] != nil {
 			m = m.wavesSetRoot(id, "")
 		}
@@ -420,7 +419,7 @@ func (m model) wavesCrumbs(width int) string {
 	for i := cut; i <= last; i++ {
 		hotkey := ""
 		if i == last {
-			hotkey = "tab"
+			hotkey = keys.WavesView.Level.Help().Key
 		}
 		parts = append(parts, dropdownBox(chain[i].Type, chain[i].Title, hotkey, widths[i], i == last))
 		if i < last {
@@ -445,24 +444,20 @@ func (m model) wavesInfo() string {
 	return info
 }
 
-func wavesHint(key, desc string) keybind.Binding {
-	return keybind.NewBinding(keybind.WithKeys(key), keybind.WithHelp(key, desc))
-}
-
-// wavesLocalBindings is the footer's local key set for the current mode.
+// wavesLocalBindings is the footer's local key set for the current mode. A
+// mode-specific label is the keymap binding of its key under that label
+// (relabel), built per call so the footer follows the keymap.
 func (m model) wavesLocalBindings() []keybind.Binding {
+	w := keys.WavesView
 	switch {
-	case m.waves.picking:
-		return []keybind.Binding{keys.Up, keys.Down, wavesHint("enter", "open level"), keys.Back}
 	case m.waves.detail:
-		return []keybind.Binding{keys.Up, keys.Down, wavesHint("esc", "back to board")}
+		return []keybind.Binding{keys.Up, keys.Down, relabel(keys.Back, "back to board")}
 	case m.waves.mark != "":
-		return []keybind.Binding{wavesHint("b", "set/remove edge on this card"), wavesHint("b", "on mark: cancel"), wavesHint("esc", "cancel")}
+		return []keybind.Binding{relabel(w.Edge, "set/remove edge on this card"), relabel(w.Edge, "on mark: cancel"), relabel(keys.Back, "cancel")}
 	}
 	return []keybind.Binding{
-		wavesHint("↑↓←→", "move"), wavesHint("enter", "details"), wavesHint("o", "open"),
-		wavesHint("backspace", "up"), wavesHint("tab", "level"), wavesHint("b", "edge"),
-		wavesHint("c", "critical path"), wavesHint("esc", "back"),
+		unionHint("↑↓←→", "move", keys.Up, keys.Down, keys.Left, keys.Right), relabel(keys.Enter, "details"),
+		w.Into, w.Up, w.Level, w.Edge, w.Critical, keys.Back,
 	}
 }
 
@@ -470,8 +465,12 @@ func (m model) wavesLocalBindings() []keybind.Binding {
 // footer (status, then local keys).
 func (m model) wavesChrome(innerW int) (head, localKeys string) {
 	head = breadcrumb(m.repoLabel(), "Waves", renderBindings(globalBindings()), innerW) + "\n" + m.wavesCrumbs(innerW)
-	hint := renderBindings(m.wavesLocalBindings())
-	if info := m.wavesInfo(); info != "" && !m.waves.picking {
+	bs, capturing := m.captureBindings()
+	if !capturing {
+		bs = m.wavesLocalBindings()
+	}
+	hint := renderBindings(bs)
+	if info := m.wavesInfo(); info != "" && !capturing {
 		hint = theme.Muted.Render(info) + " · " + hint
 	}
 	localKeys = footer(hint, innerW)
@@ -501,9 +500,6 @@ func (m model) viewWaves() string {
 	}
 	content := appendStatusLine(head+"\n"+div+"\n"+body+"\n"+div+"\n"+localKeys, status)
 	out := outerBorder(content, innerW, true)
-	if m.waves.picking {
-		out = placeOverlay(out, m.wavesPickerBox(), w, h)
-	}
 	return m.composeOverlays(out, w, h)
 }
 
@@ -513,7 +509,7 @@ func (m model) wavesRows(w, h int) []string {
 	if len(b.Columns) == 0 {
 		return []string{
 			theme.Muted.Render("No visible children."),
-			theme.Muted.Render("Backspace: up one level · Tab: pick another level"),
+			theme.Muted.Render(keys.WavesView.Up.Help().Key + ": up one level · " + keys.WavesView.Level.Help().Key + ": pick another level"),
 		}
 	}
 	var dimmed map[string]bool
@@ -526,13 +522,22 @@ func (m model) wavesRows(w, h int) []string {
 	}), "\n")
 }
 
+// wavesPickerBox is the level picker overlay (overlayWavesLevel): the rows
+// are windowed around the cursor like every picker, the width follows the
+// terminal (clampModalWidth).
 func (m model) wavesPickerBox() string {
-	body := menuList(len(m.waves.pickIDs), m.waves.pick.cursor, func(i int, sel bool) string {
-		it := m.idx.ByID[m.waves.pickIDs[i]]
-		if it == nil {
-			return m.waves.pickIDs[i]
+	rows := make([]string, len(m.waves.pickIDs))
+	for i, id := range m.waves.pickIDs {
+		rows[i] = id
+		if it := m.idx.ByID[id]; it != nil {
+			rows[i] = truncate(it.Title, 44) + " " + theme.Muted.Render(it.ID)
 		}
-		return truncate(it.Title, 44) + " " + theme.Muted.Render(it.ID)
-	})
-	return modalPanel("Level", strings.TrimRight(body, "\n"), "enter: open · esc: cancel", 56, theme.Mauve)
+	}
+	start := 0
+	if win := pickerRowWindow(rows, m.waves.pick.cursor, m.height); len(win) > 0 {
+		start = slices.Index(rows, win[0])
+		rows = win
+	}
+	body := menuList(len(rows), m.waves.pick.cursor-start, func(i int, sel bool) string { return rows[i] })
+	return modalPanel("Level", strings.TrimRight(body, "\n"), "enter: open · esc: cancel", clampModalWidth(56, m.width), theme.Mauve)
 }

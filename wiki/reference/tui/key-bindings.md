@@ -99,7 +99,7 @@ All act on the selected item. Behavior: [Editing items](../editing-items/).
 | `d` | Delete (with confirmation, no cascade) |
 | `e` / `ctrl+e` | Edit the whole item in the editor |
 
-Title, settings and tag management have no key; use the palette (`K` or `:`).
+Title and tag management have no key; use the palette (`K` or `:`). Settings open with `s` in the lobby, or from the palette (`view: settings`).
 
 Moved or removed keys: type was `o`, priority was `u`, tags were `t`, blocking was `r`, Ready was `b`, repositories were `p`, nested or flat was `G`. The old keys do nothing now.
 
@@ -119,13 +119,13 @@ Moved or removed keys: type was `o`, priority was `u`, tags were `t`, blocking w
 
 ## Tag picker and tag management
 
-In the tag picker `n` is ordinary text; create a tag by typing a new name and pressing `enter`. In tag management (palette `view: tags`): `n` new, `e` rename, `d` delete a definition, `esc` back.
+In the tag picker `n` is ordinary text; create a tag by typing a new name and pressing `enter`. In tag management (palette `view: tags`): `n` new, `e` rename, `d` delete a definition, `?` help (not while the name input or the delete dialog is open), `esc` back.
 
 ## Lobby and palette
 
-In the lobby, `↑`/`↓` (or `i`/`k`) move, `enter` opens the repository, `/` opens the repository filter (the only way to type into it), `q` opens the `Quit?` dialog (`y` quits, `n` or `esc` stays), and `esc` twice leaves the lobby (back to the open repository, or quit when none is open). In the filter `esc` closes it. Any other key between the two `esc` presses cancels the first. In the palette, `↑`/`↓` select, `enter` runs, `esc` closes.
+In the lobby, `↑`/`↓` (or `i`/`k`) move, `enter` opens the repository, `/` opens the repository filter (the only way to type into it), `s` opens the settings form (the way to add a repository when the list is empty), `?` opens the help (outside the filter; inside it `?` is text), `q` opens the `Quit?` dialog (`y` quits, `n` or `esc` stays), and `esc` twice leaves the lobby (back to the open repository, or quit when none is open). In the filter `esc` closes it. Any other key between the two `esc` presses cancels the first. In the palette, `↑`/`↓` select, `enter` runs, `esc` closes.
 
-The palette entry `open: documentation` opens this reference (`https://rierek.github.io/lif/reference/`) in the default browser and shows the URL in a toast. If no opener exists, an error toast shows the URL instead.
+The palette entry `open: documentation` opens this reference (`https://rierek.github.io/lif/reference/`) in the default browser and shows the URL in a toast once the opener has started. If no opener exists, an error toast shows the URL instead.
 
 The palette lists its entries by verb: all `set:` entries first, then all `view:` entries, then the others (`create:`, `delete:`, `focus:`, `register:`, `reload:`, `run:`, `search:`), and `open:` last. Inside each group the entries are alphabetical. The `set:` and `delete:` entries and `create: tag` appear only when an item is selected.
 

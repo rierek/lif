@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/rierek/lif/internal/tui/data"
 )
 
@@ -631,5 +632,32 @@ func TestValueMenuTargetVanishedClosesGracefully(t *testing.T) {
 		t.Fatal("enter on a vanished target must also show a Toast (m.err lost its rendering, bt-81f0)")
 	} else if nm.toast.kind != toastError {
 		t.Errorf("toast.kind = %v, want toastError", nm.toast.kind)
+	}
+}
+
+// TestValueMenuWindowsRowsOnShortTerminals guards GEN-1: when the terminal is
+// too short for all rows, the menu keeps the cursor row visible and gives rows
+// outside the window no click target.
+func TestValueMenuWindowsRowsOnShortTerminals(t *testing.T) {
+	m := fixtureModel(t, fixtureBeans())
+	m = focusBean(m, "tk-2")
+	m = step(t, m, runeMsg('s'))
+	if m.overlay != overlayValueMenu {
+		t.Fatalf("setup: overlay = %v", m.overlay)
+	}
+	m.height = 16 // pickerRowWindow budget: 16 - 13 = 3 rows
+	last := len(m.menuItems) - 1
+	for i := 0; i < last; i++ {
+		m = step(t, m, keyMsg(tea.KeyDown))
+	}
+	box := ansi.Strip(m.valueMenuBox())
+	if !strings.Contains(box, "▸ "+m.menuItems[last].value) {
+		t.Fatalf("cursor row is not visible:\n%s", box)
+	}
+	if strings.Contains(box, m.menuItems[0].value+"\n") {
+		t.Fatalf("first row must be windowed out:\n%s", box)
+	}
+	if valueMenuItemRow(m, last) < 0 || valueMenuItemRow(m, 0) != -1 {
+		t.Fatalf("item rows: last=%d first=%d, want visible and -1", valueMenuItemRow(m, last), valueMenuItemRow(m, 0))
 	}
 }

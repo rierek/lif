@@ -271,8 +271,8 @@ func TestWavesBreadcrumbsGoIntoAndBackUp(t *testing.T) {
 func TestWavesLevelPicker(t *testing.T) {
 	m := openWavesOn(t, wavesModel(t), "ms-w")
 	m = wavesKeys(t, m, "tab")
-	if !m.waves.picking || !slices.Equal(m.waves.pickIDs, wavesFixtureLevelIDs(t, m)) {
-		t.Fatalf("picker = %v picking=%v", m.waves.pickIDs, m.waves.picking)
+	if m.overlay != overlayWavesLevel || !slices.Equal(m.waves.pickIDs, wavesFixtureLevelIDs(t, m)) {
+		t.Fatalf("picker = %v overlay=%v", m.waves.pickIDs, m.overlay)
 	}
 	if slices.Contains(m.waves.pickIDs, "ms-e") || slices.Contains(m.waves.pickIDs, "ms-x") {
 		t.Fatalf("picker must hold only the root and siblings with visible children: %v", m.waves.pickIDs)
@@ -284,13 +284,13 @@ func TestWavesLevelPicker(t *testing.T) {
 		t.Fatalf("open picker must list ms-s:\n%s", v)
 	}
 	cancel := wavesKeys(t, m, "esc")
-	if cancel.waves.picking || cancel.waves.root != "ms-w" || cancel.view != viewWaves {
+	if cancel.overlay != overlayNone || cancel.waves.root != "ms-w" || cancel.view != viewWaves {
 		t.Fatalf("esc closes only the picker: %+v", cancel.waves)
 	}
 	m.waves.pick.cursor = slices.Index(m.waves.pickIDs, "ms-s")
 	m = wavesKeys(t, m, "enter")
-	if m.waves.picking || m.waves.root != "ms-s" || m.waves.focus != "s-1" {
-		t.Fatalf("enter: picking=%v root=%q focus=%q", m.waves.picking, m.waves.root, m.waves.focus)
+	if m.overlay != overlayNone || m.waves.root != "ms-s" || m.waves.focus != "s-1" {
+		t.Fatalf("enter: overlay=%v root=%q focus=%q", m.overlay, m.waves.root, m.waves.focus)
 	}
 }
 
@@ -328,8 +328,9 @@ func TestWavesEmptyRootShowsHint(t *testing.T) {
 	if m.waves.focus != "" {
 		t.Fatalf("focus on an empty board = %q", m.waves.focus)
 	}
-	if v := m.View(); !strings.Contains(v, "Backspace") || !strings.Contains(v, "Tab") {
-		t.Fatalf("empty root must name Backspace and Tab:\n%s", v)
+	up, level := keys.WavesView.Up.Help().Key, keys.WavesView.Level.Help().Key
+	if v := m.View(); !strings.Contains(v, up+": up one level") || !strings.Contains(v, level+": pick another level") {
+		t.Fatalf("empty root must name %s and %s:\n%s", up, level, v)
 	}
 	if got := wavesKeys(t, m, "b", "enter", "o", "l"); got.waves.mark != "" || got.waves.detail {
 		t.Fatalf("keys on an empty board must do nothing: %+v", got.waves)
@@ -695,5 +696,90 @@ func TestWavesDetailPanelKeepsWavesKeysOnly(t *testing.T) {
 		if got.overlay != overlayNone || got.form != nil || got.view != viewWaves || cmd != nil || got.waves.mark != "" || got.toast != nil {
 			t.Fatalf("%c in the Waves detail panel must do nothing: overlay=%v form=%v mark=%q cmd=%v", k, got.overlay, got.form != nil, got.waves.mark, cmd != nil)
 		}
+	}
+}
+
+// TestWavesKeysAndFooterFollowTheKeymap guards KEY-1/KEY-14: the Waves keys
+// are keymap bindings, so rebinding one moves the handler and the footer.
+func TestWavesKeysAndFooterFollowTheKeymap(t *testing.T) {
+	saved := keys
+	t.Cleanup(func() { keys = saved })
+	keys.WavesView.Critical = keybind.NewBinding(keybind.WithKeys("x"), keybind.WithHelp("x", "critical path"))
+
+	m := openWavesOn(t, wavesModel(t), "top")
+	if _, foot := m.wavesChrome(100); !strings.Contains(stripHint(foot), "x critical path") {
+		t.Errorf("footer = %q, want the rebound critical-path key", stripHint(foot))
+	}
+	if got := wavesKeys(t, m, "c"); got.waves.critOff {
+		t.Error("the old c key still toggles the critical path")
+	}
+	if got := wavesKeys(t, m, "x"); !got.waves.critOff {
+		t.Error("the rebound x key does not toggle the critical path")
+	}
+}
+
+// TestWavesFooterListsOnlyCaptureKeysWhileHelpOpen guards KEY-15/KEY-16 for
+// the Waves view: an open capture state replaces the view's keys.
+func TestWavesFooterListsOnlyCaptureKeysWhileHelpOpen(t *testing.T) {
+	m := openWavesOn(t, wavesModel(t), "top")
+	m = step(t, m, runeMsg('?'))
+	if !m.helpOpen {
+		t.Fatal("setup: ? did not open help in Waves")
+	}
+	_, foot := m.wavesChrome(100)
+	if got := stripHint(foot); strings.Contains(got, "critical path") || strings.Contains(got, "column") {
+		t.Errorf("footer under open help = %q, want help keys only", got)
+	}
+}
+
+// TestWavesLevelPickerIsAnOverlayThatFitsNarrowTerminals guards FRM-5/FRM-6/
+// FRM-10: the picker is an overlayID overlay (footer, key capture and mouse
+// guard follow from it) and its width comes from clampModalWidth.
+func TestWavesLevelPickerIsAnOverlayThatFitsNarrowTerminals(t *testing.T) {
+	m := openWavesOn(t, wavesModel(t), "ms-w")
+	m.width = 40
+	m = wavesKeys(t, m, "tab")
+	if m.overlay != overlayWavesLevel {
+		t.Fatalf("overlay = %v, want overlayWavesLevel", m.overlay)
+	}
+	if w := lipgloss.Width(m.wavesPickerBox()); w > m.width-2 {
+		t.Errorf("picker box is %d wide on a %d column terminal, want <= %d", w, m.width, m.width-2)
+	}
+	if got := stripHint(m.contextualLocalHint(m.wavesLocalBindings())); !strings.Contains(got, "open level") || strings.Contains(got, "critical path") {
+		t.Errorf("footer under the picker = %q, want the picker keys only", got)
+	}
+	m = step(t, m, runeMsg('q'))
+	if m.confirmQuit {
+		t.Error("q leaked through the open picker")
+	}
+}
+
+// TestQuitConfirmFitsNarrowTerminals guards FRM-6: the quit confirm width
+// comes from clampModalWidth.
+func TestQuitConfirmFitsNarrowTerminals(t *testing.T) {
+	m := fixtureModel(t, fixtureBeans())
+	m.width = 36
+	if w := lipgloss.Width(m.quitBox()); w > m.width-2 {
+		t.Errorf("quit box is %d wide on a %d column terminal, want <= %d", w, m.width, m.width-2)
+	}
+}
+
+// TestWavesRootVanishingClosesTheLevelPicker: when a reload removes the root
+// while the level picker is open, leaving Waves closes the overlay too.
+func TestWavesRootVanishingClosesTheLevelPicker(t *testing.T) {
+	m := openWavesOn(t, wavesModel(t), "ms-w")
+	m = wavesKeys(t, m, "tab")
+	if m.overlay != overlayWavesLevel {
+		t.Fatalf("setup: overlay = %v", m.overlay)
+	}
+	var items []*item.Item
+	for _, it := range wavesFixture() {
+		if it.ID != "ms-w" && it.Parent != "ms-w" {
+			items = append(items, it)
+		}
+	}
+	m = step(t, m, beansLoadedMsg{beans: items})
+	if m.view == viewWaves || m.overlay != overlayNone {
+		t.Fatalf("view=%v overlay=%v, want the origin view and no overlay", m.view, m.overlay)
 	}
 }

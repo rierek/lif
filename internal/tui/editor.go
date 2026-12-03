@@ -28,7 +28,7 @@ package tui
 // portable everywhere -- devd's "nvim" assumption is not).
 //
 // glowRender (devd editor.go:98-126) is NOT ported here -- beans-tui already
-// has its own copy in accordion.go (E2, view_detail_bean.go's Body-section
+// has its own copy in accordion.go (E2, box_detail_form_panels.go's Body-section
 // render path); this file only carries the Editor-Suspend half.
 
 import (
@@ -59,7 +59,7 @@ type editorFinishedMsg struct {
 // Settings.Editor > $VISUAL > $EDITOR > vi -- bean bt-0l8c, epic bt-5h4d).
 // Package-level like devd's own configuredEditor: set once at TUI-start
 // (app.go Run(), config.LoadSettings) and LIVE-updated by the Settings-Form's
-// submit (box_form_settings.go, Port devd DD2-221). Default "" -- a NEW
+// submit (form_edit_settings.go, Port devd DD2-221). Default "" -- a NEW
 // layer STRICTLY above the pre-existing $VISUAL/$EDITOR/vi cascade below, so
 // an empty value (out-of-the-box, config.yaml never touched) falls straight
 // through unchanged: TestEditorBinaryResolvesVisualThenEditorThenVi remains
@@ -88,7 +88,7 @@ func editorBinary() []string {
 // opens the resolved editor on it. Factored out for testability (no tea
 // runtime needed, Port devd editor.go:44-68 comment). The caller owns
 // os.Remove(path).
-func prepareEditor(initial, suffix string) (path string, cmd *exec.Cmd, err error) {
+func prepareEditor(initial, suffix string, bin []string) (path string, cmd *exec.Cmd, err error) {
 	if suffix == "" {
 		suffix = ".md"
 	}
@@ -106,7 +106,6 @@ func prepareEditor(initial, suffix string) (path string, cmd *exec.Cmd, err erro
 		os.Remove(path)
 		return "", nil, err
 	}
-	bin := editorBinary()
 	cmd = exec.Command(bin[0], append(bin[1:], path)...)
 	return path, cmd, nil
 }
@@ -131,13 +130,29 @@ func readEditorResult(path, initial string, runErr error) editorFinishedMsg {
 // suspend, returning an editorFinishedMsg once the editor exits (Port devd
 // editor.go:85-96). suffix controls the temp file's extension (".md" for a
 // bean's body).
+//
+// The temp file is written in a Cmd (ARC-12): this is the first hop and
+// returns an editorPreparedMsg; execEditor, run from Update on that message,
+// is the second hop.
 func editInEditor(initial, suffix string) tea.Cmd {
-	path, cmd, err := prepareEditor(initial, suffix)
-	if err != nil {
-		return func() tea.Msg { return editorFinishedMsg{err: err} }
+	// Resolved here, in Update's goroutine: configuredEditor is written by
+	// applySettingsSaved, so the Cmd must not read it.
+	bin := editorBinary()
+	return func() tea.Msg {
+		path, cmd, err := prepareEditor(initial, suffix, bin)
+		return editorPreparedMsg{path: path, initial: initial, cmd: cmd, err: err}
 	}
-	return tea.ExecProcess(cmd, func(runErr error) tea.Msg {
-		return readEditorResult(path, initial, runErr)
+}
+
+// execEditor is editInEditor's second hop: it suspends the TUI into the
+// prepared editor command, or reports the preparation error as an
+// editorFinishedMsg.
+func execEditor(msg editorPreparedMsg) tea.Cmd {
+	if msg.err != nil {
+		return func() tea.Msg { return editorFinishedMsg{err: msg.err} }
+	}
+	return tea.ExecProcess(msg.cmd, func(runErr error) tea.Msg {
+		return readEditorResult(msg.path, msg.initial, runErr)
 	})
 }
 

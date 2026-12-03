@@ -160,6 +160,29 @@ type keyMap struct {
 	LayoutNext keybind.Binding // v — next layout
 	LayoutPrev keybind.Binding // shift+v — previous layout
 
+	// WavesView is the Waves view's own binding set: keys that only act
+	// inside that view, so they cannot collide with the global ones of the
+	// same letter (c, b).
+	WavesView wavesKeySet
+
+	// LobbyView is the Lobby's own binding set; every other Lobby key is a
+	// global binding (Enter, Back, Search, Quit, Help, Up, Down).
+	LobbyView lobbyKeySet
+}
+
+// lobbyKeySet is the view-local binding set of the Lobby (keyLobby).
+type lobbyKeySet struct {
+	Settings keybind.Binding // s — open the Settings form (repo list)
+}
+
+// wavesKeySet is the view-local binding set of the Waves view. The handler
+// (keyWaves, view_waves.go), the footer and the help overlay all read it.
+type wavesKeySet struct {
+	Into     keybind.Binding // o — make the focus card the root
+	Up       keybind.Binding // backspace — make the root's parent the root
+	Level    keybind.Binding // tab — open the level picker
+	Edge     keybind.Binding // b — mark a card, then set/remove the edge
+	Critical keybind.Binding // c — toggle the critical-path highlight
 }
 
 // newKeyMap returns the currently active keybinding set. The direction cross
@@ -245,6 +268,17 @@ func newKeyMap() keyMap {
 
 		LayoutNext: keybind.NewBinding(keybind.WithKeys("v"), keybind.WithHelp("v", "next layout")),
 		LayoutPrev: keybind.NewBinding(keybind.WithKeys("V"), keybind.WithHelp("shift+v", "previous layout")),
+
+		WavesView: wavesKeySet{
+			Into:     keybind.NewBinding(keybind.WithKeys("o"), keybind.WithHelp("o", "open")),
+			Up:       keybind.NewBinding(keybind.WithKeys("backspace"), keybind.WithHelp("backspace", "up")),
+			Level:    keybind.NewBinding(keybind.WithKeys("tab"), keybind.WithHelp("tab", "level")),
+			Edge:     keybind.NewBinding(keybind.WithKeys("b"), keybind.WithHelp("b", "edge")),
+			Critical: keybind.NewBinding(keybind.WithKeys("c"), keybind.WithHelp("c", "critical path")),
+		},
+		LobbyView: lobbyKeySet{
+			Settings: keybind.NewBinding(keybind.WithKeys("s"), keybind.WithHelp("s", "settings")),
+		},
 	}
 }
 
@@ -273,6 +307,8 @@ func (k keyMap) helpGroups() []helpGroup {
 		// burying four ctrl-chords at the tail of a 15-item global action
 		// list would read as if they worked anywhere.
 		{"Picker filter", []keybind.Binding{k.PickerFacetType, k.PickerFacetStatus, k.PickerFacetPriority, k.PickerFacetTag}},
+		{"Waves view", []keybind.Binding{k.WavesView.Into, k.WavesView.Up, k.WavesView.Level, k.WavesView.Edge, k.WavesView.Critical}},
+		{"Lobby", []keybind.Binding{k.LobbyView.Settings}},
 	}
 }
 
@@ -310,6 +346,23 @@ func globalBindings() []keybind.Binding {
 	return []keybind.Binding{keys.Palette, keys.Picker, keys.Help, keys.Quit}
 }
 
+// relabel returns b's keys under another footer label: a context-dependent
+// label is its own Binding value derived from the keymap, never a rename in
+// the renderer (KEY-14). The key shown stays b's own.
+func relabel(b keybind.Binding, desc string) keybind.Binding {
+	return keybind.NewBinding(keybind.WithKeys(b.Keys()...), keybind.WithHelp(b.Help().Key, desc))
+}
+
+// unionHint is a footer-only binding that shows the keys of several bindings
+// as one entry (for example the direction cross as "↑↓←→").
+func unionHint(key, desc string, bs ...keybind.Binding) keybind.Binding {
+	var ks []string
+	for _, b := range bs {
+		ks = append(ks, b.Keys()...)
+	}
+	return keybind.NewBinding(keybind.WithKeys(ks...), keybind.WithHelp(key, desc))
+}
+
 // bindHas reports whether key k is part of binding b (exact match).
 func bindHas(b keybind.Binding, k string) bool {
 	for _, v := range b.Keys() {
@@ -339,18 +392,24 @@ func navKey(k string) string {
 	return k
 }
 
-// boundKeys returns every key string some keyMap binding answers to, so
-// tui.actions cannot claim one.
+// boundKeys returns every key string some keyMap binding answers to, view-
+// local binding sets included, so tui.actions cannot claim one.
 func (k keyMap) boundKeys() map[string]bool {
 	bound := map[string]bool{}
-	v := reflect.ValueOf(k)
-	for i := 0; i < v.NumField(); i++ {
-		if b, ok := v.Field(i).Interface().(keybind.Binding); ok {
-			for _, key := range b.Keys() {
-				bound[key] = true
+	var scan func(v reflect.Value)
+	scan = func(v reflect.Value) {
+		for i := 0; i < v.NumField(); i++ {
+			f := v.Field(i)
+			if b, ok := f.Interface().(keybind.Binding); ok {
+				for _, key := range b.Keys() {
+					bound[key] = true
+				}
+			} else if f.Kind() == reflect.Struct {
+				scan(f)
 			}
 		}
 	}
+	scan(reflect.ValueOf(k))
 	bound[foldPrefixKey] = true // prefix of the fold sequences zo/zc/zR/zM
 	return bound
 }

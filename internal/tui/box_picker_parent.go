@@ -134,15 +134,15 @@ func (m model) parentPickerCursorItem() (pickerItem, bool) {
 // another typeable character in a title search), and enter applies the
 // cursored row IMMEDIATELY (SetParent/RemoveParent) rather than diffing.
 //
-// Cursor movement matches pickerNavUpHint/pickerNavDownHint (arrows only),
+// Cursor movement matches keys.ArrowUp/keys.ArrowDown (arrows only),
 // deliberately NOT keys.Up/keys.Down: "i"/"k" must stay literal typeable
 // characters inside the search field.
 func (m model) keyParentPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
-	case keybind.Matches(msg, pickerNavUpHint):
+	case keybind.Matches(msg, keys.ArrowUp):
 		m.menu.move(-1)
 		return m, nil
-	case keybind.Matches(msg, pickerNavDownHint):
+	case keybind.Matches(msg, keys.ArrowDown):
 		m.menu.move(1)
 		return m, nil
 	}

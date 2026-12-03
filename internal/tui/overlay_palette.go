@@ -182,16 +182,16 @@ func (m model) openPalette() (tea.Model, tea.Cmd) {
 // no longer a bean-search half to keep fresh, so both branches now just
 // resync palList and return.
 func (m model) keyPalette(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	// Cursor movement is arrows only (pickerNavUpHint/DownHint): "i"/"k" are
+	// Cursor movement is arrows only (keys.ArrowUp/ArrowDown): "i"/"k" are
 	// text here.
 	switch {
 	case keybind.Matches(msg, keys.Back), keybind.Matches(msg, keys.QuitNow):
 		m.paletteOpen = false
 		return m, nil
-	case keybind.Matches(msg, pickerNavUpHint):
+	case keybind.Matches(msg, keys.ArrowUp):
 		m.palList.move(-1)
 		return m, nil
-	case keybind.Matches(msg, pickerNavDownHint):
+	case keybind.Matches(msg, keys.ArrowDown):
 		m.palList.move(1)
 		return m, nil
 	case keybind.Matches(msg, keys.Enter):

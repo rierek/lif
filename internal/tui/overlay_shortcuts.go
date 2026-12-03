@@ -180,9 +180,9 @@ func (m model) keyHelp(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m.closeHelp(), nil
-	case keybind.Matches(msg, pickerNavUpHint):
+	case keybind.Matches(msg, keys.ArrowUp):
 		return m.scrollHelp(-1), nil
-	case keybind.Matches(msg, pickerNavDownHint):
+	case keybind.Matches(msg, keys.ArrowDown):
 		return m.scrollHelp(1), nil
 	case keybind.Matches(msg, keys.PageUp):
 		return m.scrollHelp(-m.helpHeight()), nil

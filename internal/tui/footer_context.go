@@ -71,16 +71,10 @@ var (
 // overlay-LOCAL relabelings of an existing global key, and adding them as
 // keyMap fields would trip TestHelpGroupsCoverEveryBindingExactlyOnce.
 
-// pickerNavUpHint/pickerNavDownHint are the ARROW-ONLY nav labels for the
-// three pickers that host an always-focused search field (Tag-/Parent-/
-// Blocking-Picker). Those handlers match these two bindings (arrows only)
-// precisely so "i"/"k" stay typeable inside the query -- so the global
-// keys.Up/keys.Down labels ("↑/i", "↓/k") name an alias that does not exist
-// in this context and would send the PO's cursor into the search box.
-var (
-	pickerNavUpHint   = keybind.NewBinding(keybind.WithKeys("up"), keybind.WithHelp("↑", "up"))
-	pickerNavDownHint = keybind.NewBinding(keybind.WithKeys("down"), keybind.WithHelp("↓", "down"))
-)
+// The picker footers list keys.ArrowUp/keys.ArrowDown (keymap.go), the
+// arrow-only cursor keys of the pickers that host an always-focused search
+// field: the global keys.Up/keys.Down labels ("↑/i", "↓/k") name an alias that
+// does not exist there, since "i"/"k" are typed into the query.
 
 // blockingPickerToggleHint is the Blocking-Picker's space-only membership
 // toggle -- matched by keyBlockingPicker AND rendered by
@@ -200,11 +194,11 @@ func valueMenuLocalBindings(group string) []keybind.Binding {
 // enter/esc carry the picker verbs (save/discard) as relabelings of
 // keys.Enter/keys.Back, like pickerApplyHint/pickerDiscardHint (KEY-15/16).
 //
-// bean bt-z4w7: nav is pickerNavUpHint/pickerNavDownHint, not keys.Up/
+// bean bt-z4w7: nav is keys.ArrowUp/keys.ArrowDown, not keys.Up/
 // keys.Down -- "i"/"k" are typeable search characters here for exactly the
-// same reason "x" is (keyTagPicker matches pickerNavUpHint/pickerNavDownHint).
+// same reason "x" is (keyTagPicker matches keys.ArrowUp/keys.ArrowDown).
 func tagPickerLocalBindings() []keybind.Binding {
-	return []keybind.Binding{pickerNavUpHint, pickerNavDownHint, keys.TagToggle, relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
+	return []keybind.Binding{keys.ArrowUp, keys.ArrowDown, keys.TagToggle, relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
 }
 
 // parentPickerLocalBindings is the Parent-Picker overlay's own footer set
@@ -217,7 +211,7 @@ func tagPickerLocalBindings() []keybind.Binding {
 // pickerDiscardHint) -- the Parent-Picker SETS a parent, it does not
 // "open/confirm" one.
 func parentPickerLocalBindings() []keybind.Binding {
-	return []keybind.Binding{pickerNavUpHint, pickerNavDownHint, pickerSetHint, pickerDiscardHint}
+	return []keybind.Binding{keys.ArrowUp, keys.ArrowDown, pickerSetHint, pickerDiscardHint}
 }
 
 // blockingPickerLocalBindings mirrors tagPickerLocalBindings' own Toggle
@@ -233,7 +227,7 @@ func parentPickerLocalBindings() []keybind.Binding {
 // bean bt-6nuz: enter/esc carry the picker-local verbs (pickerApplyHint/
 // pickerDiscardHint) -- enter commits the pending diff, esc discards it.
 func blockingPickerLocalBindings() []keybind.Binding {
-	return []keybind.Binding{pickerNavUpHint, pickerNavDownHint, blockingPickerToggleHint, pickerApplyHint, pickerDiscardHint}
+	return []keybind.Binding{keys.ArrowUp, keys.ArrowDown, blockingPickerToggleHint, pickerApplyHint, pickerDiscardHint}
 }
 
 // confirmGateLocalBindings is the shared footer set for the two Confirm-Gate

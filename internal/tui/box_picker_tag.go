@@ -263,7 +263,7 @@ func filterTagItems(items []tagCount, query string) []tagCount {
 // navigated to.
 func (m model) keyTagPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
-	case keybind.Matches(msg, pickerNavUpHint):
+	case keybind.Matches(msg, keys.ArrowUp):
 		if len(m.tagInputFiltered) > 0 {
 			m.tagInputSuggestCursor--
 			if m.tagInputSuggestCursor < 0 {
@@ -271,7 +271,7 @@ func (m model) keyTagPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return m, nil
-	case keybind.Matches(msg, pickerNavDownHint):
+	case keybind.Matches(msg, keys.ArrowDown):
 		if len(m.tagInputFiltered) > 0 {
 			m.tagInputSuggestCursor++
 			if m.tagInputSuggestCursor >= len(m.tagInputFiltered) {

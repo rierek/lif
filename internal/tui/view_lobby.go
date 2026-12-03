@@ -377,13 +377,13 @@ func (m model) keyLobby(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	armed := m.lobbyEscArmed
 	m.lobbyEscArmed = false
 
-	// bt-l8e7: pickerNavUpHint/pickerNavDownHint (arrows only), so a filter text starting with "i" or
+	// bt-l8e7: keys.ArrowUp/keys.ArrowDown (arrows only), so a filter text starting with "i" or
 	// "k" (e.g. "ide") reaches the textinput untouched.
 	switch {
-	case keybind.Matches(msg, pickerNavUpHint):
+	case keybind.Matches(msg, keys.ArrowUp):
 		m.repoList.move(-1)
 		return m, nil
-	case keybind.Matches(msg, pickerNavDownHint):
+	case keybind.Matches(msg, keys.ArrowDown):
 		m.repoList.setLen(len(m.filteredRepos()))
 		m.repoList.move(1)
 		return m, nil

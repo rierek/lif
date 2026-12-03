@@ -34,6 +34,13 @@ type keyMap struct {
 	Left  keybind.Binding
 	Right keybind.Binding
 
+	// ArrowUp/ArrowDown are the arrow-only cursor keys of every list that
+	// hosts a text field (pickers, Command-Center, help search, Lobby filter):
+	// there "i"/"k" are typeable text, so Up/Down (which carry them) must not
+	// be used.
+	ArrowUp   keybind.Binding // ↑ — cursor up in a list with a text field
+	ArrowDown keybind.Binding // ↓ — cursor down in a list with a text field
+
 	// Roadmap tree only (flat list and Ready ignore them). "[" / "]" jump to
 	// the previous / next sibling (same parent, same depth). The fold keys
 	// are two-key sequences with the vim prefix "z" (foldPrefixKey): the
@@ -201,6 +208,9 @@ func newKeyMap() keyMap {
 		Left:  keybind.NewBinding(keybind.WithKeys("left", "j"), keybind.WithHelp("←/j", "back/out")),
 		Right: keybind.NewBinding(keybind.WithKeys("right", "l"), keybind.WithHelp("→/l", "in/expand")),
 
+		ArrowUp:   keybind.NewBinding(keybind.WithKeys("up"), keybind.WithHelp("↑", "up")),
+		ArrowDown: keybind.NewBinding(keybind.WithKeys("down"), keybind.WithHelp("↓", "down")),
+
 		PrevSibling:  keybind.NewBinding(keybind.WithKeys("["), keybind.WithHelp("[", "previous sibling")),
 		NextSibling:  keybind.NewBinding(keybind.WithKeys("]"), keybind.WithHelp("]", "next sibling")),
 		ExpandNode:   keybind.NewBinding(keybind.WithKeys("zo"), keybind.WithHelp("zo", "expand node and children")),
@@ -303,7 +313,7 @@ func (k keyMap) helpGroups() []helpGroup {
 	return []helpGroup{
 		{"Navigation", []keybind.Binding{k.Up, k.Down, k.Left, k.Right, k.PrevSibling, k.NextSibling, k.ExpandNode, k.CollapseNode, k.ExpandAll, k.CollapseAll, k.PageUp, k.PageDown, k.Enter, k.Back, k.FocusIn, k.FocusOut}},
 		{"Dialogs", []keybind.Binding{k.Confirm, k.Cancel}},
-		{"Text fields", []keybind.Binding{k.Backspace}},
+		{"Text fields", []keybind.Binding{k.ArrowUp, k.ArrowDown, k.Backspace}},
 		{"Views & Global", []keybind.Binding{k.Roadmap, k.FlatList, k.Ready, k.Waves, k.Picker, k.LayoutNext, k.LayoutPrev, k.Search, k.Filter, k.FilterClear, k.Refresh, k.Palette, k.Help, k.Quit, k.QuitNow}},
 		{"Actions", []keybind.Binding{k.Status, k.Type, k.Priority, k.Assign, k.TagAssign, k.Blocking, k.Create, k.Delete, k.Editor, k.Yank, k.YankFull, k.YankMeta, k.YankTOC, k.YankItem, k.YankList, k.Toggle, k.TagToggle, k.Sort, k.NewTag, k.RenameTag}},
 		// bean bt-a3a8: the Blocking-/Parent-Picker's own chip-strip cycles.

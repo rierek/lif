@@ -34,29 +34,6 @@ import (
 func (m model) submitForm() (tea.Model, tea.Cmd) {
 	switch m.formKind {
 	case "create":
-		// F1 (Review-Runde 2, Async-Gap-Clobbering, Finding 1b): a SECOND
-		// layer of the same single-create guard keyNodeAction's Create case
-		// already enforces (update.go) -- under normal UI flow that guard
-		// prevents a second Create-Form from ever opening while pendingCreate
-		// is parked-or-in-flight, so this branch should be unreachable in
-		// practice; kept anyway as belt-and-braces against the SAME
-		// createDraft/pendingCreate slots getting cross-contaminated by a
-		// second submit, cheap to keep in sync since both sites gate on the
-		// same field.
-		if m.pendingCreate != nil {
-			m.form = nil
-			m.formKind = ""
-			m.err = createInFlightNote
-			// bt-81f0: m.err's rendering anbindung is gone -- Toast is now
-			// the ONE visible channel. kind=toastWarn (bt-tm4a): the
-			// in-flight guard is a hint ("please wait"), not a hard error --
-			// matches keyNodeAction's own copy of this guard (update.go:747)
-			// and dispatchPalette's (overlay_palette.go), all three
-			// createInFlightNote sites now agree on one severity.
-			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastWarn, createInFlightNote, "", nil, false)
-			return m, toastCmd
-		}
 		d := draftFromForm(m.form)
 		m.createDraft = &d
 		m.createLabel = createConfirmLabel(d)

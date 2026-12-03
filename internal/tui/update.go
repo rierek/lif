@@ -722,8 +722,7 @@ func (m model) beanETag(id string) (etag string, ok bool) {
 
 // createInFlightNote is the brief status-line note shown when the PO tries
 // to start a SECOND create while one is still parked-or-in-flight (F1,
-// Review-Runde 2, Finding 1b) -- one shared string so keyNodeAction's Create
-// case and submitForm's "create" case (box_confirm_create.go) can't drift.
+// Review-Runde 2, Finding 1b); shown by openCreateForm, the one guard.
 const createInFlightNote = "Creation already in progress — please wait"
 
 // keyNodeAction routes the node-focused mutation keys (design-spec §7:
@@ -746,25 +745,6 @@ const createInFlightNote = "Creation already in progress — please wait"
 func (m model) keyNodeAction(msg tea.KeyMsg) (bool, tea.Model, tea.Cmd) {
 	switch {
 	case keybind.Matches(msg, keys.Create):
-		// F1 (Review-Runde 2, Async-Gap-Clobbering, Finding 1b): a create is
-		// already parked-or-in-flight (pendingCreate's dual meaning, types.go
-		// doc-stamp) -- refuse to open a SECOND Create-Form on top of it
-		// rather than clobbering the single createDraft/pendingCreate slots.
-		// handleKey's capture order (m.form != nil / m.overlay != overlayNone
-		// checked BEFORE keyNodeAction is ever reached) already rules out
-		// "form or Confirm-Gate currently open"; this guard closes the
-		// remaining gap -- the async window AFTER the Confirm-Gate's enter
-		// fires the createCmd but BEFORE createDoneMsg resolves it, where
-		// overlay/form are both back to their "nothing open" state.
-		if m.pendingCreate != nil {
-			m.err = createInFlightNote
-			// E5 Task 1 (bean bt-6dts): Toast additiv neben m.err (design
-			// decision a) -- toastWarn, nicht toastError: dies ist ein
-			// Hinweis ("bitte warten"), kein harter Fehler.
-			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastWarn, createInFlightNote, "", nil, false)
-			return true, m, toastCmd
-		}
 		// E3 Task 4 (bean bt-y4ly): Create works WITHOUT a focused bean (an
 		// empty repo can still be seeded) -- the ONLY key here that skips
 		// the focusedBean() guard below.

@@ -197,11 +197,14 @@ func valueMenuLocalBindings(group string) []keybind.Binding {
 // (e.g. filtering for a tag containing "n") rather than a picker command.
 // Advertising it here would be actively misleading post-consolidation.
 //
+// enter/esc carry the picker verbs (save/discard) as relabelings of
+// keys.Enter/keys.Back, like pickerApplyHint/pickerDiscardHint (KEY-15/16).
+//
 // bean bt-z4w7: nav is pickerNavUpHint/pickerNavDownHint, not keys.Up/
 // keys.Down -- "i"/"k" are typeable search characters here for exactly the
 // same reason "x" is (keyTagPicker switches on raw tea.KeyUp/tea.KeyDown).
 func tagPickerLocalBindings() []keybind.Binding {
-	return []keybind.Binding{pickerNavUpHint, pickerNavDownHint, keys.TagToggle, keys.Enter, keys.Back}
+	return []keybind.Binding{pickerNavUpHint, pickerNavDownHint, keys.TagToggle, relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
 }
 
 // parentPickerLocalBindings is the Parent-Picker overlay's own footer set

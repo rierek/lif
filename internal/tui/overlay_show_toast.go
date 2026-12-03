@@ -77,8 +77,9 @@ type toastState struct {
 }
 
 // toastDebounceWindow: a second showToast call within this span of the last
-// toast replaces its content in place instead of starting a new generation +
-// a new auto-dismiss tick (AC5 parity) -- ONE timer, never stacked.
+// toast, with the same stickiness, replaces its content in place
+// instead of starting a new generation + a new auto-dismiss tick (AC5 parity)
+// -- ONE timer, never stacked.
 const toastDebounceWindow = 300 * time.Millisecond
 
 // toastDuration returns the kind-specific auto-dismiss duration.
@@ -93,24 +94,26 @@ func toastDuration(kind toastKind) time.Duration {
 	}
 }
 
-// showToast sets the toast slot. Within the debounce window (AC5 parity) the
-// existing slot is updated in place (content/kind/target), WITHOUT a new
-// generation/timer -- the already-running auto-dismiss tick stays the single
-// source of truth. Sticky toasts (AC2 parity) get NO auto-dismiss timer.
+// showToast sets the toast slot. Lifetime follows the toast that is shown:
+// a sticky toast (AC2 parity) never gets an auto-dismiss timer, a non-sticky
+// toast always gets one of its kind's duration. The debounce (AC5 parity)
+// only coalesces timers: a second toast within toastDebounceWindow of the
+// last one with the same stickiness replaces the content in place and keeps
+// the running timer (or none, if sticky). Any other replacement
+// starts a new generation, so a still-running tick of the old toast is stale
+// and cannot clear the new one.
 //
-// seq is drawn from m.toastSeqCounter (T6b-Review Prelude I01 fix, bean
-// bt-ggt2/T7, types.go's own doc-stamp) -- a model-wide counter that is NEVER
-// reset by any m.toast=nil site, unlike the old `m.toast.seq + 1` scheme
-// (which restarted at 1 every time the slot was nil'd, letting a stale,
-// still-in-flight tick from a PRE-reset toast alias a POST-reset toast's
-// seq and dismiss it prematurely).
+// seq is drawn from m.toastSeqCounter (types.go) -- a model-wide counter that
+// is NEVER reset by any m.toast=nil site, so a stale tick from a pre-reset
+// toast cannot alias a post-reset toast's seq. The window reads the model
+// clock (m.now()), never time.Now() directly.
 func (m model) showToast(kind toastKind, title, context string, target *toastTarget, sticky bool) (model, tea.Cmd) {
-	now := time.Now()
-	if m.toast != nil && now.Sub(m.toast.setAt) < toastDebounceWindow {
-		t := *m.toast
-		t.kind, t.title, t.context, t.target, t.sticky, t.setAt = kind, title, context, target, sticky, now
-		m.toast = &t
-		return m, nil // debounce: no new tick, the running one stays valid
+	now := m.now()
+	if t := m.toast; t != nil && now.Sub(t.setAt) < toastDebounceWindow && t.sticky == sticky {
+		c := *t
+		c.kind, c.title, c.context, c.target, c.setAt = kind, title, context, target, now
+		m.toast = &c
+		return m, nil // coalesced: the running timer stays valid
 	}
 	m.toastSeqCounter++
 	seq := m.toastSeqCounter

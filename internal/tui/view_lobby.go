@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/internal/tui/data"
@@ -204,7 +205,7 @@ func (m model) repoPickerBody(w int) string {
 	if len(filtered) == 0 && len(m.settings.Repos) > 0 {
 		b.WriteString(theme.Muted.Render("  (no matches)") + "\n")
 	} else if len(m.settings.Repos) == 0 {
-		b.WriteString(theme.Muted.Render("  (no repos in config.yaml -- ctrl+k -> settings)") + "\n")
+		b.WriteString(theme.Muted.Render("  (no repos in config.yaml -- " + keys.LobbyView.Settings.Help().Key + ": settings)") + "\n")
 	}
 	return b.String()
 }
@@ -288,22 +289,34 @@ func (m model) viewLobby() string {
 	return m.composeOverlays(out, w, h)
 }
 
-// lobbyHint renders the Lobby's one-line footer hint from the keys that act
-// in its current state (beans-u4uu): the open filter takes text, a pending
-// first esc asks for the second, otherwise the command keys show.
-func lobbyHint(m model) string {
-	pair := func(k, d string) string {
-		return theme.BindingKey.Render(k) + " " + theme.BindingDesc.Render(d)
-	}
-	sep := "  "
+// lobbyLocalBindings is the Lobby's own footer set (beans-u4uu): the open
+// filter takes text, a pending first esc asks for the second, otherwise the
+// command keys show. Labels are keymap bindings under the label that fits the
+// state (relabel), built per call so the footer follows the keymap; the
+// key-less entries describe typed text.
+func (m model) lobbyLocalBindings() []keybind.Binding {
+	move := unionHint("↑↓", "move", keys.Up, keys.Down)
+	open := relabel(keys.Enter, "open")
+	esc := keys.Back.Help().Key
 	switch {
 	case m.repoFilterOpen:
-		return pair("type", "filter") + sep + pair("↑↓", "move") + sep + pair("enter", "open") + sep + pair("esc", "close filter")
+		return []keybind.Binding{keybind.NewBinding(keybind.WithHelp("type", "filter")), move, open, relabel(keys.Back, "close filter")}
 	case m.lobbyEscArmed:
-		return pair("esc", "again to leave") + sep + pair("any key", "stay")
+		return []keybind.Binding{relabel(keys.Back, "again to leave"), keybind.NewBinding(keybind.WithHelp("any key", "stay"))}
 	}
-	return pair("↑↓", "move") + sep + pair("enter", "open") + sep + pair("/", "filter") + sep +
-		pair("esc esc", "leave") + sep + pair("q", "quit")
+	leave := keybind.NewBinding(keybind.WithKeys(keys.Back.Keys()...), keybind.WithHelp(esc+" "+esc, "leave"))
+	return []keybind.Binding{move, open, relabel(keys.Search, "filter"), keys.LobbyView.Settings, keys.Help, leave, keys.Quit}
+}
+
+// lobbyHint renders the Lobby's one-line footer hint: the keys of the open
+// capture state when one owns input (help, form, quit confirm), else the
+// Lobby's own set.
+func lobbyHint(m model) string {
+	bs, capturing := m.captureBindings()
+	if !capturing {
+		bs = m.lobbyLocalBindings()
+	}
+	return renderBindings(bs)
 }
 
 // openLobby transitions into the Lobby (E5 Task 6, design decision h):
@@ -342,7 +355,8 @@ func (m model) openLobby() (tea.Model, tea.Cmd) {
 
 // keyLobby drives the Lobby (beans-u4uu). Keys are commands: up/down (or
 // i/k) move, enter opens the repo (switchRepoCmd, the watcher-lifecycle
-// switch, messages.go), / opens the repo filter, q quits at once, and two
+// switch, messages.go), / opens the repo filter, s opens the Settings form,
+// ? opens help, q asks to quit, and two
 // presses of esc leave the Lobby (back to the live repo, or quit when there is
 // none). Only the open filter takes typed text; there esc closes it. ctrl+c
 // quits at once from everywhere (handleKey). Any other key resets a pending
@@ -353,24 +367,24 @@ func (m model) keyLobby(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	// bt-l8e7: raw tea.KeyUp/tea.KeyDown, so a filter text starting with "i" or
 	// "k" (e.g. "ide") reaches the textinput untouched.
-	switch msg.Type {
-	case tea.KeyUp:
+	switch {
+	case keybind.Matches(msg, pickerNavUpHint):
 		m.repoList.move(-1)
 		return m, nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, pickerNavDownHint):
 		m.repoList.setLen(len(m.filteredRepos()))
 		m.repoList.move(1)
 		return m, nil
 	}
-	switch msg.String() {
-	case "enter":
+	switch {
+	case keybind.Matches(msg, keys.Enter):
 		filtered := m.filteredRepos()
 		if m.repoList.cursor < 0 || m.repoList.cursor >= len(filtered) {
 			return m, nil
 		}
 		target := filtered[m.repoList.cursor]
 		return m, switchRepoCmd(m.store, target, m.settings.RepoStorePaths[target])
-	case "esc":
+	case keybind.Matches(msg, keys.Back):
 		if m.repoFilterOpen {
 			m.repoFilterOpen = false
 			m.repoQuery = ""
@@ -392,18 +406,21 @@ func (m model) keyLobby(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 
 	if !m.repoFilterOpen {
-		switch msg.String() {
-		case "q":
+		switch {
+		case keybind.Matches(msg, keys.Quit):
 			return m.requestQuit()
-		case "/":
+		case keybind.Matches(msg, keys.Help):
+			m.helpOpen = true
+			return m, nil
+		case keybind.Matches(msg, keys.Search):
 			m.repoFilterOpen = true
 			m.repoSearch.Focus()
 			return m, nil
-		}
-		switch navKey(msg.String()) {
-		case "up":
+		case keybind.Matches(msg, keys.LobbyView.Settings):
+			return m.openSettingsForm()
+		case keybind.Matches(msg, keys.Up):
 			m.repoList.move(-1)
-		case "down":
+		case keybind.Matches(msg, keys.Down):
 			m.repoList.setLen(len(m.filteredRepos()))
 			m.repoList.move(1)
 		}

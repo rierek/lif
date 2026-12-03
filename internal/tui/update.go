@@ -1038,7 +1038,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// ctrl+c quits at once from every state (bean beans-zata): checked before
 	// every capture (confirm, search, filter, form, overlay, lobby). tui.Run
 	// closes the store after the program ends.
-	if msg.String() == "ctrl+c" {
+	if keybind.Matches(msg, keys.QuitNow) {
 		return m, tea.Quit
 	}
 	// A buffered fold/yank prefix lives for exactly one key press, whatever that key does.
@@ -1078,6 +1078,16 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyOverlay(msg)
 	}
 
+	// E5 Task 2 (bean bt-wpn9, design decision h): the Help-Overlay's own
+	// open state fully captures. It sits ahead of the Lobby block because help
+	// opens over the Lobby too, and ahead of every bare keybind MATCH check
+	// (keys.Palette/keys.Help). The Command-Center cannot be open at the same
+	// time (the palette needs an open repo and `?` is text inside it), so the
+	// two never compete.
+	if m.helpOpen {
+		return m.keyHelp(msg)
+	}
+
 	// E5 Task 6 (bean bt-zhwl, design decision h): the Lobby fully captures
 	// input, same full-capture precedent as m.overlay above --
 	// but positioned HERE, AHEAD of the ctrl+k/`?`/keys.Picker bare MATCH
@@ -1094,12 +1104,10 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// "beans-tui-repository" via "rePository"); with keys.Picker checked
 	// first instead, every keystroke containing "p" would re-open
 	// (reset) the Lobby instead of ever reaching keyLobby's own textinput
-	// handling. ctrl+k/`?` are DELIBERATELY not special-cased to still
-	// reach the Lobby either (Port devd's own keyHome, view_home.go, which
-	// never lets ctrl+k or any other global shortcut leak into viewHome's
-	// typing state) -- once inside the Lobby, every key is the Lobby's own
-	// to interpret; keyLobby provides its own esc/q path (US-01 parity,
-	// that function's own doc-stamp).
+	// handling. Once inside the Lobby, every key is the Lobby's own to
+	// interpret; keyLobby opens help with `?` while no text field has focus,
+	// provides its own esc/q path (US-01 parity, that function's own
+	// doc-stamp) and has no palette (the palette needs an open repo).
 	if m.view == viewLobby {
 		return m.keyLobby(msg)
 	}
@@ -1124,21 +1132,6 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// above.
 	if m.paletteOpen {
 		return m.keyPalette(msg)
-	}
-	// E5 Task 2 (bean bt-wpn9, design decision h): the Help-Overlay's own
-	// open state fully captures, same precedent as m.paletteOpen just
-	// above -- checked HERE (after m.paletteOpen, before the bare
-	// keys.Palette match below) rather than the epic-plan's original
-	// "Geteilte Infrastruktur" sketch (which listed helpOpen/keys.Help
-	// BEFORE m.paletteOpen): that ordering is an ERRATUM (see bean
-	// Deviations) -- it would let `?`, typed as a literal query character
-	// into an open Command-Center filter, hijack input and open Help
-	// instead of reaching keyPalette. Keeping every full-capture STATE
-	// check (form/overlay/paletteOpen/helpOpen) ahead of every
-	// bare keybind MATCH check (keys.Palette/keys.Help) preserves the
-	// existing precedent this file already establishes end to end.
-	if m.helpOpen {
-		return m.keyHelp(msg)
 	}
 	// Waves (bean beans-wrj0): full-capture view like the Lobby, but the global
 	// keys wavesPassthrough lists keep their meaning, so it sits BELOW the
@@ -1188,8 +1181,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.openLobby()
 	}
 
-	switch msg.String() {
-	case "q":
+	if keybind.Matches(msg, keys.Quit) {
 		return m.requestQuit()
 	}
 

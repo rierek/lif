@@ -249,3 +249,30 @@ func TestContextualLocalHintPriority(t *testing.T) {
 		})
 	}
 }
+
+// TestContextualLocalHintFormAndQuitConfirmOwnTheFooter guards KEY-15/KEY-16:
+// while a form or the quit confirm captures input, the footer lists the keys
+// of that state, never the view's.
+func TestContextualLocalHintFormAndQuitConfirmOwnTheFooter(t *testing.T) {
+	m := fixtureModel(t, fixtureBeans())
+	view := m.footerBindings()
+
+	m.confirmQuit = true
+	got := stripHint(m.contextualLocalHint(view))
+	if !strings.Contains(got, "confirm dialog") || strings.Contains(got, "search") {
+		t.Errorf("quit confirm footer = %q, want the confirm keys only", got)
+	}
+	m.confirmQuit = false
+
+	m = step(t, m, runeMsg('c'))
+	if m.form == nil {
+		t.Fatal("setup: c did not open the create form")
+	}
+	got = stripHint(m.contextualLocalHint(view))
+	if !strings.Contains(got, "next/save") || !strings.Contains(got, "esc cancel") || strings.Contains(got, "search") || strings.Contains(got, "Filter") {
+		t.Errorf("form footer = %q, want the form keys only", got)
+	}
+	if nav := m.roadmapNavHint(); nav != "" {
+		t.Errorf("roadmap nav hint %q must be hidden while a form captures input", nav)
+	}
+}

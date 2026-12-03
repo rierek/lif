@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -319,11 +320,11 @@ func TestLobbyHintShowsKeysThatAct(t *testing.T) {
 		want []string
 		not  []string
 	}{
-		"default":   {m, []string{"/ filter", "esc esc leave", "q quit"}, []string{"type filter"}},
+		"default":   {m, []string{"/ filter", "s settings", "? help", "esc esc leave", "q quit"}, []string{"type filter"}},
 		"armed":     {step(t, m, keyMsg(tea.KeyEsc)), []string{"esc again to leave"}, nil},
 		"filtering": {step(t, m, runeMsg('/')), []string{"type filter", "esc close filter"}, []string{"q quit"}},
 	} {
-		out := ansi.Strip(tc.m.viewLobby())
+		out := stripHint(tc.m.viewLobby())
 		for _, w := range tc.want {
 			if !strings.Contains(out, w) {
 				t.Errorf("%s: lobby hint lacks %q:\n%s", name, w, out)
@@ -350,5 +351,72 @@ func TestLobbyHintAdvertisesOnlyKeysThatNavigate(t *testing.T) {
 	}
 	if !strings.Contains(out, "↑↓") {
 		t.Fatalf("lobby footer lacks the arrow-key hint:\n%s", out)
+	}
+}
+
+// TestLobbyHelpOpensWithQuestionMark guards KEY-3/KEY-12: `?` opens help in
+// the Lobby while no text field has focus, help captures keys (q closes
+// nothing but help's own handling, never the quit confirm), and `?` typed into
+// the open repo filter stays text.
+func TestLobbyHelpOpensWithQuestionMark(t *testing.T) {
+	m := lobbyFixtureModelWithClient(t, []string{"/tmp/repo-alpha"})
+	m = step(t, m, runeMsg('?'))
+	if !m.helpOpen {
+		t.Fatal("? in the Lobby did not open help")
+	}
+	if got := stripHint(lobbyHint(m)); strings.Contains(got, "filter") {
+		t.Errorf("footer under open help = %q, want the help keys only", got)
+	}
+	m = step(t, m, runeMsg('q'))
+	if m.confirmQuit {
+		t.Fatal("q with help open leaked into the Lobby (quit confirm opened)")
+	}
+	m = step(t, m, keyMsg(tea.KeyEsc))
+	if m.helpOpen || m.view != viewLobby {
+		t.Fatalf("esc must close help and stay in the Lobby: helpOpen=%v view=%v", m.helpOpen, m.view)
+	}
+
+	m = step(t, m, runeMsg('/'))
+	m = step(t, m, runeMsg('?'))
+	if m.helpOpen || m.repoSearch.Value() != "?" {
+		t.Fatalf("? in the open filter must be text: helpOpen=%v value=%q", m.helpOpen, m.repoSearch.Value())
+	}
+}
+
+// TestLobbyKeysAndFooterFollowTheKeymap guards KEY-1/KEY-14: Lobby handler and
+// footer read the keymap, so rebinding Quit and Search changes both.
+func TestLobbyKeysAndFooterFollowTheKeymap(t *testing.T) {
+	saved := keys
+	t.Cleanup(func() { keys = saved })
+	keys.Quit = keybind.NewBinding(keybind.WithKeys("Q"), keybind.WithHelp("Q", "leave lif"))
+	keys.Search = keybind.NewBinding(keybind.WithKeys("%"), keybind.WithHelp("%", "search"))
+
+	m := lobbyFixtureModelWithClient(t, []string{"/tmp/repo-alpha"})
+	got := stripHint(lobbyHint(m))
+	if !strings.Contains(got, "Q leave lif") || !strings.Contains(got, "% filter") {
+		t.Errorf("footer = %q, want the rebound Quit and Search labels", got)
+	}
+	if nm := step(t, m, runeMsg('q')); nm.confirmQuit {
+		t.Error("the old q key still quits after Quit was rebound")
+	}
+	if nm := step(t, m, runeMsg('Q')); !nm.confirmQuit {
+		t.Error("the rebound Q key does not quit")
+	}
+	if nm := step(t, m, runeMsg('%')); !nm.repoFilterOpen {
+		t.Error("the rebound search key does not open the filter")
+	}
+}
+
+// TestLobbyEmptyHintNamesAWorkingKey guards FBK-18: the empty-state hint names
+// the key that opens settings, and that key opens the Settings form.
+func TestLobbyEmptyHintNamesAWorkingKey(t *testing.T) {
+	m := lobbyFixtureModelWithClient(t, nil)
+	key := keys.LobbyView.Settings.Help().Key
+	if out := stripHint(m.viewLobby()); !strings.Contains(out, key+": settings") {
+		t.Fatalf("empty Lobby does not name %q for settings:\n%s", key, out)
+	}
+	m = step(t, m, runeMsg([]rune(key)[0]))
+	if m.form == nil || m.formKind != "settings" {
+		t.Fatalf("%s did not open the Settings form (formKind=%q)", key, m.formKind)
 	}
 }

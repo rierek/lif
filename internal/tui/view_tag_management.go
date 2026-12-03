@@ -154,7 +154,17 @@ func (m model) openTagManagementPage() (tea.Model, tea.Cmd) {
 // fixed once for stale footer hints, epic bt-362n body's own D07 citation).
 func (m model) tagManagementChrome(innerW int) (head, localKeys string) {
 	head = breadcrumb(m.repoLabel(), "Tags", "", innerW)
-	localKeys = footer(renderBindings(tagManagementLocalBindings()), innerW)
+	bs, capturing := m.captureBindings()
+	switch {
+	case capturing:
+	case m.tagMgmtInputActive:
+		bs = []keybind.Binding{keys.Enter, keys.Back}
+	case m.tagMgmtDeleteConfirm:
+		bs = confirmGateLocalBindings()
+	default:
+		bs = tagManagementLocalBindings()
+	}
+	localKeys = footer(renderBindings(bs), innerW)
 	return
 }
 

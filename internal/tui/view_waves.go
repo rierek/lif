@@ -158,16 +158,16 @@ func (m model) keyWaves(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.boxFormCursor, m.boxFormCursorBean = 0, ""
 		}
 		return m, nil
-	case msg.String() == "o":
+	case keybind.Matches(msg, keys.WavesView.Into):
 		return m.wavesGoInto(focus)
-	case msg.Type == tea.KeyBackspace:
+	case keybind.Matches(msg, keys.WavesView.Up):
 		return m.wavesGoUp(), nil
-	case msg.Type == tea.KeyTab:
+	case keybind.Matches(msg, keys.WavesView.Level):
 		return m.wavesOpenPicker(), nil
-	case msg.String() == "c":
+	case keybind.Matches(msg, keys.WavesView.Critical):
 		m.waves.critOff = !m.waves.critOff
 		return m, nil
-	case msg.String() == "b":
+	case keybind.Matches(msg, keys.WavesView.Edge):
 		return m.wavesEdge(focus)
 	}
 	return m, nil
@@ -420,7 +420,7 @@ func (m model) wavesCrumbs(width int) string {
 	for i := cut; i <= last; i++ {
 		hotkey := ""
 		if i == last {
-			hotkey = "tab"
+			hotkey = keys.WavesView.Level.Help().Key
 		}
 		parts = append(parts, dropdownBox(chain[i].Type, chain[i].Title, hotkey, widths[i], i == last))
 		if i < last {
@@ -445,24 +445,22 @@ func (m model) wavesInfo() string {
 	return info
 }
 
-func wavesHint(key, desc string) keybind.Binding {
-	return keybind.NewBinding(keybind.WithKeys(key), keybind.WithHelp(key, desc))
-}
-
-// wavesLocalBindings is the footer's local key set for the current mode.
+// wavesLocalBindings is the footer's local key set for the current mode. A
+// mode-specific label is the keymap binding of its key under that label
+// (relabel), built per call so the footer follows the keymap.
 func (m model) wavesLocalBindings() []keybind.Binding {
+	w := keys.WavesView
 	switch {
 	case m.waves.picking:
-		return []keybind.Binding{keys.Up, keys.Down, wavesHint("enter", "open level"), keys.Back}
+		return []keybind.Binding{keys.Up, keys.Down, relabel(keys.Enter, "open level"), keys.Back}
 	case m.waves.detail:
-		return []keybind.Binding{keys.Up, keys.Down, wavesHint("esc", "back to board")}
+		return []keybind.Binding{keys.Up, keys.Down, relabel(keys.Back, "back to board")}
 	case m.waves.mark != "":
-		return []keybind.Binding{wavesHint("b", "set/remove edge on this card"), wavesHint("b", "on mark: cancel"), wavesHint("esc", "cancel")}
+		return []keybind.Binding{relabel(w.Edge, "set/remove edge on this card"), relabel(w.Edge, "on mark: cancel"), relabel(keys.Back, "cancel")}
 	}
 	return []keybind.Binding{
-		wavesHint("↑↓←→", "move"), wavesHint("enter", "details"), wavesHint("o", "open"),
-		wavesHint("backspace", "up"), wavesHint("tab", "level"), wavesHint("b", "edge"),
-		wavesHint("c", "critical path"), wavesHint("esc", "back"),
+		unionHint("↑↓←→", "move", keys.Up, keys.Down, keys.Left, keys.Right), relabel(keys.Enter, "details"),
+		w.Into, w.Up, w.Level, w.Edge, w.Critical, keys.Back,
 	}
 }
 
@@ -470,8 +468,12 @@ func (m model) wavesLocalBindings() []keybind.Binding {
 // footer (status, then local keys).
 func (m model) wavesChrome(innerW int) (head, localKeys string) {
 	head = breadcrumb(m.repoLabel(), "Waves", renderBindings(globalBindings()), innerW) + "\n" + m.wavesCrumbs(innerW)
-	hint := renderBindings(m.wavesLocalBindings())
-	if info := m.wavesInfo(); info != "" && !m.waves.picking {
+	bs, capturing := m.captureBindings()
+	if !capturing {
+		bs = m.wavesLocalBindings()
+	}
+	hint := renderBindings(bs)
+	if info := m.wavesInfo(); info != "" && !capturing && !m.waves.picking {
 		hint = theme.Muted.Render(info) + " · " + hint
 	}
 	localKeys = footer(hint, innerW)
@@ -513,7 +515,7 @@ func (m model) wavesRows(w, h int) []string {
 	if len(b.Columns) == 0 {
 		return []string{
 			theme.Muted.Render("No visible children."),
-			theme.Muted.Render("Backspace: up one level · Tab: pick another level"),
+			theme.Muted.Render(keys.WavesView.Up.Help().Key + ": up one level · " + keys.WavesView.Level.Help().Key + ": pick another level"),
 		}
 	}
 	var dimmed map[string]bool

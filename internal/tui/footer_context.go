@@ -9,12 +9,9 @@ package tui
 // would actively mislead. contextualLocalHint swaps the footer to the
 // ACTIVE capture state's own bindings instead.
 //
-// Two full-capture states are deliberately NOT cases below: an open huh Form
-// (m.form != nil, forms_shared.go's formChrome) and m.confirmQuit (quitBox,
-// box_confirm_quit.go) each already bake their own COMPLETE hint straight
-// into their own modalPanel footer argument ("enter next/save · esc cancel"
-// / "enter: quit   esc: cancel") -- there is no base-view fallback to build
-// for either. The overlays covered below (Filter-Menu/Value-Menu/Tag-/
+// An open huh Form and m.confirmQuit are capture states too: the footer
+// shows their keys (formLocalBindings, confirmGateLocalBindings), never the
+// view's. The overlays covered below (Filter-Menu/Value-Menu/Tag-/
 // Parent-/Blocking-Picker) also already render their OWN inline hint line
 // at the top of their body (e.g. filterMenuBox's "space/x:toggle X:clear
 // esc:close") -- that is a separate, pre-existing surface; this
@@ -294,30 +291,50 @@ func (m model) overlayLocalBindings() []keybind.Binding {
 	return nil
 }
 
+// formLocalBindings is the open huh form's footer set: enter moves to the
+// next field or saves, esc cancels. Labels derive from keys.Enter/keys.Back.
+func formLocalBindings() []keybind.Binding {
+	return []keybind.Binding{relabel(keys.Enter, "next/save"), relabel(keys.Back, "cancel")}
+}
+
+// captureBindings returns the footer set of the capture state that owns input
+// right now, ok=false when no state captures. Every view's footer reads it, so
+// a view's own keys never show while a capture state is open (KEY-15/KEY-16).
+// Capture states: quit confirm, form, node-action overlay, search input,
+// Command-Center, help, focused filter field.
+//
+// The order is its OWN choice for footer display, NOT a mirror of handleKey's
+// dispatch order (update.go). Harmless in practice since the capture states
+// are mutually exclusive, but the two orderings must not be conflated
+// (T7-Review I03, bean bt-dsog).
+func (m model) captureBindings() (bs []keybind.Binding, ok bool) {
+	switch {
+	case m.confirmQuit:
+		return confirmGateLocalBindings(), true
+	case m.form != nil:
+		return formLocalBindings(), true
+	case m.overlay != overlayNone:
+		return m.overlayLocalBindings(), true
+	case m.searchActive:
+		return searchLocalBindings(), true
+	case m.paletteOpen:
+		return paletteLocalBindings(), true
+	case m.helpOpen:
+		return helpLocalBindings(), true
+	case m.filterFocus:
+		return filterFieldLocalBindings(), true
+	}
+	return nil, false
+}
+
 // contextualLocalHint is Footer Zone 3's single source for BOTH
 // Chrome-calling views (roadmapRepoChrome/view_roadmap_repo.go,
 // readyChrome/view_roadmap_ready.go): view-local (viewLocal) in the
 // normal state, but swaps to the active capture state's OWN bindings the
-// instant one fully captures input (Q04-Antwort, PO-Nachtrag 5). Priority
-// order (epic-E7-plan.md Task 7 Step 6): Overlay > Suche >
-// Palette > Help > filter field > view-local default -- this is its OWN
-// independently chosen order for footer display, NOT a mirror of handleKey's
-// own full-capture dispatch order (update.go). Harmless in
-// practice since the capture states are mutually exclusive (only one is ever
-// active at a time), but the two orderings must not be
-// conflated (T7-Review I03, bean bt-dsog).
+// instant one fully captures input (Q04-Antwort, PO-Nachtrag 5).
 func (m model) contextualLocalHint(viewLocal []keybind.Binding) string {
-	switch {
-	case m.overlay != overlayNone:
-		return renderBindings(m.overlayLocalBindings())
-	case m.searchActive:
-		return renderBindings(searchLocalBindings())
-	case m.paletteOpen:
-		return renderBindings(paletteLocalBindings())
-	case m.helpOpen:
-		return renderBindings(helpLocalBindings())
-	case m.filterFocus:
-		return renderBindings(filterFieldLocalBindings())
+	if bs, ok := m.captureBindings(); ok {
+		return renderBindings(bs)
 	}
 	return renderBindings(viewLocal)
 }
@@ -337,8 +354,7 @@ const roadmapNavMinGap = 3
 // Empty outside the Roadmap tree (flat, Ready) and while any capture state
 // owns the left footer (same cases as contextualLocalHint).
 func (m model) roadmapNavHint() string {
-	if m.view != viewRoadmapRepo || m.flatView || m.overlay != overlayNone ||
-		m.searchActive || m.paletteOpen || m.helpOpen || m.filterFocus {
+	if _, capturing := m.captureBindings(); m.view != viewRoadmapRepo || m.flatView || capturing {
 		return ""
 	}
 	pair := func(a, b keybind.Binding, desc string) keybind.Binding {

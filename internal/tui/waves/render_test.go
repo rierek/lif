@@ -46,6 +46,8 @@ func render(t *testing.T, b *Board, o RenderOpts) string {
 	return out
 }
 
+// golden compares got with testdata/<name>.golden.
+// Regenerate with: go test ./internal/tui/waves/ -update
 func golden(t *testing.T, name, got string) {
 	t.Helper()
 	path := filepath.Join("testdata", name+".golden")

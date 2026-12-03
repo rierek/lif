@@ -763,3 +763,23 @@ func TestQuitConfirmFitsNarrowTerminals(t *testing.T) {
 		t.Errorf("quit box is %d wide on a %d column terminal, want <= %d", w, m.width, m.width-2)
 	}
 }
+
+// TestWavesRootVanishingClosesTheLevelPicker: when a reload removes the root
+// while the level picker is open, leaving Waves closes the overlay too.
+func TestWavesRootVanishingClosesTheLevelPicker(t *testing.T) {
+	m := openWavesOn(t, wavesModel(t), "ms-w")
+	m = wavesKeys(t, m, "tab")
+	if m.overlay != overlayWavesLevel {
+		t.Fatalf("setup: overlay = %v", m.overlay)
+	}
+	var items []*item.Item
+	for _, it := range wavesFixture() {
+		if it.ID != "ms-w" && it.Parent != "ms-w" {
+			items = append(items, it)
+		}
+	}
+	m = step(t, m, beansLoadedMsg{beans: items})
+	if m.view == viewWaves || m.overlay != overlayNone {
+		t.Fatalf("view=%v overlay=%v, want the origin view and no overlay", m.view, m.overlay)
+	}
+}

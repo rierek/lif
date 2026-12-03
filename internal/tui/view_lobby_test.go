@@ -390,6 +390,8 @@ func TestLobbyKeysAndFooterFollowTheKeymap(t *testing.T) {
 	t.Cleanup(func() { keys = saved })
 	keys.Quit = keybind.NewBinding(keybind.WithKeys("Q"), keybind.WithHelp("Q", "leave lif"))
 	keys.Search = keybind.NewBinding(keybind.WithKeys("%"), keybind.WithHelp("%", "search"))
+	keys.Enter = keybind.NewBinding(keybind.WithKeys("ctrl+o"), keybind.WithHelp("^o", "open/confirm"))
+	keys.LobbyView.Settings = keybind.NewBinding(keybind.WithKeys("S"), keybind.WithHelp("S", "settings"))
 
 	m := lobbyFixtureModelWithClient(t, []string{"/tmp/repo-alpha"})
 	got := stripHint(lobbyHint(m))
@@ -404,6 +406,21 @@ func TestLobbyKeysAndFooterFollowTheKeymap(t *testing.T) {
 	}
 	if nm := step(t, m, runeMsg('%')); !nm.repoFilterOpen {
 		t.Error("the rebound search key does not open the filter")
+	}
+	if !strings.Contains(got, "^o open") || !strings.Contains(got, "S settings") {
+		t.Errorf("footer = %q, want the rebound Enter and Settings labels", got)
+	}
+	if nm := step(t, m, runeMsg('s')); nm.form != nil {
+		t.Error("the old s key still opens settings after Settings was rebound")
+	}
+	if nm := step(t, m, runeMsg('S')); nm.form == nil || nm.formKind != "settings" {
+		t.Error("the rebound S key does not open the Settings form")
+	}
+	if _, cmd := m.Update(keyMsg(tea.KeyEnter)); cmd != nil {
+		t.Error("the old enter key still opens a repo after Enter was rebound")
+	}
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlO}); cmd == nil {
+		t.Error("the rebound enter key does not open the repo")
 	}
 }
 

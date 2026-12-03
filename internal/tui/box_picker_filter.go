@@ -124,11 +124,23 @@ const pickerMinRows = 3
 // be a worse lie than the old estimate. Mirrors windowAround's own
 // "height <= 0 -> impose nothing" contract (view_roadmap_repo.go).
 func pickerRowWindow(rows []string, cursor, termH int) []string {
+	lo, hi := pickerRowRange(rows, cursor, termH)
+	return rows[lo:hi]
+}
+
+// pickerRowRange is pickerRowWindow's slice bounds: the rows [lo, hi) it
+// keeps. Callers that must map a windowed row back to its index (click
+// hit-tests) read the bounds instead of the slice.
+func pickerRowRange(rows []string, cursor, termH int) (lo, hi int) {
 	if len(rows) == 0 {
-		return rows
+		return 0, 0
 	}
 	if termH <= 0 {
-		return windowAround(rows, parentPickerRowBudget, cursor)
+		if len(rows) <= parentPickerRowBudget {
+			return 0, len(rows)
+		}
+		lo = windowStart(len(rows), parentPickerRowBudget, cursor)
+		return lo, lo + parentPickerRowBudget
 	}
 
 	budget := termH - pickerFilterChromeLines - pickerFilterFrameLines
@@ -142,7 +154,7 @@ func pickerRowWindow(rows []string, cursor, termH int) []string {
 	height := func(s string) int { return strings.Count(s, "\n") + 1 }
 
 	used := height(rows[cursor])
-	lo, hi := cursor, cursor // inclusive
+	lo, hi = cursor, cursor // inclusive
 	for {
 		grew := false
 		if hi+1 < len(rows) {
@@ -163,7 +175,7 @@ func pickerRowWindow(rows []string, cursor, termH int) []string {
 			break
 		}
 	}
-	return rows[lo : hi+1]
+	return lo, hi + 1
 }
 
 // pickerFilter is one picker's throwaway narrowing state (D1): a focused

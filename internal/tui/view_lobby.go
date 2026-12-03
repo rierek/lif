@@ -22,8 +22,8 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	keybind "github.com/charmbracelet/bubbles/key"
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/internal/tui/data"
@@ -205,7 +205,7 @@ func (m model) repoPickerBody(w int) string {
 	if len(filtered) == 0 && len(m.settings.Repos) > 0 {
 		b.WriteString(theme.Muted.Render("  (no matches)") + "\n")
 	} else if len(m.settings.Repos) == 0 {
-		b.WriteString(theme.Muted.Render("  (no repos in config.yaml -- " + keys.LobbyView.Settings.Help().Key + ": settings)") + "\n")
+		b.WriteString(theme.Muted.Render("  (no repos in config.yaml -- "+keys.LobbyView.Settings.Help().Key+": settings)") + "\n")
 	}
 	return b.String()
 }

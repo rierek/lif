@@ -84,6 +84,12 @@ var (
 	Muted = lipgloss.NewStyle()
 	// Chevron = struktureller Marker `>`/`o`, Peach.
 	Chevron = lipgloss.NewStyle()
+	// PageDotOn/PageDotOff = the page indicator's current and other dots
+	// (Subtext, Surface). Defined = the "defined" marker of a tag row (Green):
+	// a distinct hue from the cursor, which Accent already claims.
+	PageDotOn  = lipgloss.NewStyle()
+	PageDotOff = lipgloss.NewStyle()
+	Defined    = lipgloss.NewStyle()
 )
 
 func init() { Apply(ui.DefaultTheme()) }
@@ -113,6 +119,9 @@ func rebuildStyles() {
 	Dim = lipgloss.NewStyle().Foreground(Overlay)
 	Muted = lipgloss.NewStyle().Foreground(Hint)
 	Chevron = lipgloss.NewStyle().Foreground(Peach)
+	PageDotOn = lipgloss.NewStyle().Foreground(Subtext)
+	PageDotOff = lipgloss.NewStyle().Foreground(Surface)
+	Defined = lipgloss.NewStyle().Foreground(Green)
 }
 
 // accentHexRe validates SetAccent's own input independently of any caller

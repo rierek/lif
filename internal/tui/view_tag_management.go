@@ -200,7 +200,7 @@ const tagManagementMarkerGlyph = "✓"
 // hue from theme.Accent/theme.Dim, which the cursor-bar treatment below
 // already claims for "this row has the cursor" -- reusing Accent here would
 // conflate "defined" with "selected").
-func tagManagementMarkerStyle() lipgloss.Style { return lipgloss.NewStyle().Foreground(theme.Green) }
+func tagManagementMarkerStyle() lipgloss.Style { return theme.Defined }
 
 // tagManagementRowText renders one row's plain content to exactly w cells:
 // the PF-12 marker column + a space + the (truncated if needed) name on the

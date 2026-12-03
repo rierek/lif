@@ -144,10 +144,7 @@ func boxFormBlocks(idx *data.Index, b *item.Item, width, cursor int) []string {
 	}
 	title := dropdownBox(titleLabel, b.Title, hk(keys.Editor), width, on(boxFormRowTitle))
 
-	priority := b.Priority
-	if priority == "" {
-		priority = "normal"
-	}
+	priority := data.EffectivePriority(b.Priority)
 	parent := b.Parent
 	if parent == "" {
 		parent = theme.Dim.Render("—")

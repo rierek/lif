@@ -92,11 +92,7 @@ func valueMenuIsCurrent(b *item.Item, it valueMenuItem) bool {
 	case "type":
 		return b.Type == it.value
 	case "priority":
-		p := b.Priority
-		if p == "" {
-			p = "normal"
-		}
-		return p == it.value
+		return data.EffectivePriority(b.Priority) == it.value
 	}
 	return false
 }
@@ -115,11 +111,7 @@ func currentValueForGroup(b *item.Item, group string) string {
 	case "type":
 		return b.Type
 	case "priority":
-		p := b.Priority
-		if p == "" {
-			p = "normal"
-		}
-		return p
+		return data.EffectivePriority(b.Priority)
 	}
 	return ""
 }

@@ -213,7 +213,7 @@ func wavesMove(b *waves.Board, focus, dir string) string {
 
 func (m model) hasVisibleChildren(id string) bool {
 	for _, c := range m.idx.Children[id] {
-		if c.Status != "scrapped" {
+		if !data.IsScrapped(c.Status) {
 			return true
 		}
 	}
@@ -258,7 +258,7 @@ func (m model) wavesLevelIDs() []string {
 	}
 	var ids []string
 	for _, it := range sibs {
-		if it.ID == root.ID || (it.Status != "scrapped" && m.hasVisibleChildren(it.ID)) {
+		if it.ID == root.ID || (!data.IsScrapped(it.Status) && m.hasVisibleChildren(it.ID)) {
 			ids = append(ids, it.ID)
 		}
 	}

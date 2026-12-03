@@ -172,7 +172,7 @@ func (m model) repoPickerBody(w int) string {
 	if m.repoFilterOpen {
 		b.WriteString(theme.Muted.Render("⌕ ") + ti.View() + "\n\n")
 	} else {
-		b.WriteString(theme.Muted.Render("⌕ press / to filter") + "\n\n")
+		b.WriteString(theme.Muted.Render("⌕ press "+hk(keys.Search)+" to filter") + "\n\n")
 	}
 	b.WriteString(pickerRowFill(theme.Dim.Render("  ◦ Repo"), theme.Dim.Render("open/total"), w) + "\n")
 	b.WriteString(theme.Dim.Render(strings.Repeat("─", w)) + "\n")
@@ -307,7 +307,7 @@ func (m model) viewLobby() string {
 // state (relabel), built per call so the footer follows the keymap; the
 // key-less entries describe typed text.
 func (m model) lobbyLocalBindings() []keybind.Binding {
-	move := unionHint("↑↓", "move", keys.Up, keys.Down)
+	move := unionHint("", "move", keys.Up, keys.Down)
 	open := relabel(keys.Enter, "open")
 	esc := keys.Back.Help().Key
 	switch {

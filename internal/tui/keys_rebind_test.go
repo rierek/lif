@@ -5,10 +5,13 @@ package tui
 // that the handler follows it and the old key no longer acts.
 
 import (
+	"regexp"
+	"strings"
 	"testing"
 
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func rebindKeys(t *testing.T) *keyMap {
@@ -219,4 +222,144 @@ func TestArrowKeysFollowRebindingInListsWithTextFields(t *testing.T) {
 		{"parent picker up", up, keyMsg(tea.KeyUp), picker('a', 1), parentAct, menuMoved},
 		{"parent picker down", down, keyMsg(tea.KeyDown), picker('a', 0), parentAct, menuMoved},
 	})
+}
+
+// hintRebinds gives every binding that shows up in a modal hint a key no
+// default uses; its Help key is that same text, so a hint that still prints
+// the old key name was not rendered from the binding.
+func hintRebinds(k *keyMap) {
+	k.Back, k.Enter, k.Confirm, k.Cancel = bind("ctrl+x"), bind("ctrl+y"), bind("ctrl+w"), bind("ctrl+v")
+	k.Search, k.Toggle, k.FilterClear, k.Help = bind("ctrl+s"), bind("ctrl+a"), bind("ctrl+b"), bind("ctrl+h")
+	k.Quit, k.ArrowUp, k.ArrowDown = bind("ctrl+q"), bind("ctrl+u"), bind("ctrl+j")
+	k.PageUp, k.PageDown, k.TagToggle, k.BlockingToggle = bind("ctrl+o"), bind("ctrl+l"), bind("ctrl+d"), bind("ctrl+f")
+	k.Refresh = bind("ctrl+g")
+	k.Up, k.Down, k.Left, k.Right, k.Filter = bind("ctrl+1"), bind("ctrl+2"), bind("ctrl+3"), bind("ctrl+4"), bind("ctrl+5")
+}
+
+var oldKeyWords = regexp.MustCompile(`\b(esc|enter|space|pgup|pgdn|pgdown)\b|[↑↓←→]`)
+
+// TestModalHintsAreRenderedFromBindings guards KEY-1: after rebinding the keys
+// a modal advertises, no modal still names an old key and each names the new
+// one.
+func TestModalHintsAreRenderedFromBindings(t *testing.T) {
+	type modalCase struct {
+		name string
+		open func(t *testing.T, m model) model
+		box  func(m model) string
+		want string // one rebound key the modal must name
+	}
+	cases := []modalCase{}
+	wants := map[string]string{
+		"palette": "ctrl+x", "help": "ctrl+x", "filter menu": "ctrl+x", "value menu": "ctrl+x", "tag picker": "ctrl+x",
+		"parent picker": "ctrl+x", "blocking picker": "ctrl+x", "delete confirm": "ctrl+w", "create form": "ctrl+x",
+		"settings form": "ctrl+x", "quit confirm": "ctrl+w", "create confirm": "ctrl+w", "task output": "ctrl+x",
+		"waves level picker": "ctrl+x",
+	}
+	for _, c := range fitCases() {
+		cases = append(cases, modalCase{c.name, c.open, c.box, wants[c.name]})
+	}
+	cases = append(cases, modalCase{"tag management delete", func(t *testing.T, m model) model {
+		m.tagMgmtDeleteConfirm, m.tagMgmtDeleteTarget = true, "ui"
+		return m
+	}, model.tagMgmtDeleteConfirmBox, "ctrl+w"})
+	cases = append(cases, modalCase{"tag management input", func(t *testing.T, m model) model {
+		m.tagMgmtInputMode = "create"
+		return m
+	}, func(m model) string { return strings.Join(m.tagMgmtInputRows(), "\n") }, "ctrl+x"})
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			k := rebindKeys(t)
+			hintRebinds(k)
+			m := c.open(t, fitModel(t))
+			got := stripHint(c.box(m))
+			if loc := oldKeyWords.FindString(got); loc != "" {
+				t.Errorf("hint still names the old key %q:\n%s", loc, got)
+			}
+			if !strings.Contains(got, c.want) {
+				t.Errorf("hint does not name the rebound key %q:\n%s", c.want, got)
+			}
+			if c.name == "help" && !strings.Contains(got, "ctrl+s search") {
+				t.Errorf("help hint does not name the Search binding:\n%s", got)
+			}
+		})
+	}
+}
+
+// TestInlineKeyNamesFollowTheKeymap: sentences that name a key read it from
+// the binding too.
+func TestInlineKeyNamesFollowTheKeymap(t *testing.T) {
+	k := rebindKeys(t)
+	k.Search, k.Refresh = bind("ctrl+s"), bind("ctrl+g")
+	lobby := stripHint(lobbyFixtureModelWithClient(t, []string{"/tmp/a"}).viewLobby())
+	if !strings.Contains(lobby, "press ctrl+s to filter") {
+		t.Errorf("lobby filter hint does not follow the Search binding:\n%s", lobby)
+	}
+	m := fixtureModel(t, fixtureBeans())
+	m.watchUnavailable = true
+	if got := m.statusLine(80); !strings.Contains(ansi.Strip(got), "ctrl+g for manual reload") {
+		t.Errorf("status line = %q, want the Refresh binding named", got)
+	}
+}
+
+// TestYankHintFollowsTheKeymap: the toast that offers the yank variants names
+// the second keys from the bindings.
+func TestYankHintFollowsTheKeymap(t *testing.T) {
+	k := rebindKeys(t)
+	k.YankItem = keybind.NewBinding(keybind.WithKeys("yI"), keybind.WithHelp("yI", "copy"))
+	if got := yankHintTitle(); !strings.Contains(got, "I ID+title") || strings.Contains(got, "i ID+title") {
+		t.Errorf("yank hint = %q, want the rebound second key", got)
+	}
+}
+
+// TestFooterHintsAreRenderedFromBindings is KEY-1 for the footers and the
+// archive placeholder: after rebinding the arrows and the filter key, no
+// arrow glyph or old key name is left, and the new keys stand in the text.
+func TestFooterHintsAreRenderedFromBindings(t *testing.T) {
+	k := rebindKeys(t)
+	hintRebinds(k)
+	plain := func(bs []keybind.Binding) string { return stripHint(renderBindings(bs)) }
+	waves := openWavesOn(t, wavesModel(t), "ms-w")
+	_, wavesFoot := waves.wavesChrome(120)
+	lobby := lobbyFixtureModelWithClient(t, []string{"/tmp/a"})
+	lobbyFilter := lobby
+	lobbyFilter.repoFilterOpen = true
+	cases := []struct{ name, got, want string }{
+		{"filter field footer", plain(filterFieldLocalBindings()), "ctrl+3/ctrl+4 field"},
+		{"palette footer", plain(paletteLocalBindings()), "ctrl+u/ctrl+j select"},
+		{"lobby footer", plain(lobby.lobbyLocalBindings()), "ctrl+1/ctrl+2 move"},
+		{"lobby filter footer", plain(lobbyFilter.lobbyLocalBindings()), "ctrl+1/ctrl+2 move"},
+		{"waves footer", stripHint(wavesFoot), "ctrl+1/ctrl+2/ctrl+3/ctrl+4 move"},
+		{"archive placeholder", stripHint(treeRowText(treeNode{placeholder: true, hiddenCount: 3}, "")), "ctrl+5→Archive"},
+	}
+	for _, c := range cases {
+		if loc := oldKeyWords.FindString(c.got); loc != "" && c.name != "archive placeholder" {
+			t.Errorf("%s still names the old key %q: %q", c.name, loc, c.got)
+		}
+		if !strings.Contains(c.got, c.want) {
+			t.Errorf("%s = %q, want it to contain %q", c.name, c.got, c.want)
+		}
+	}
+}
+
+// TestScrollHintNamesOnlyKeysTheHandlerMatches: the help and task-output
+// scroll hints list the keys their handlers act on. j and l page the detail
+// body only at detail focus (keys.PageUp/PageDown carry them as help
+// aliases) and must not be advertised in a modal that ignores them.
+func TestScrollHintNamesOnlyKeysTheHandlerMatches(t *testing.T) {
+	help := fitModel(t)
+	help.helpOpen = true
+	for name, got := range map[string]string{
+		"help":        stripHint(help.helpBox()),
+		"task output": stripHint(renderBindings(taskOutputLocalBindings())),
+	} {
+		for _, alias := range []string{"pgup/j", "pgdn/l"} {
+			if strings.Contains(got, alias) {
+				t.Errorf("%s hint advertises %q, which its handler ignores:\n%s", name, alias, got)
+			}
+		}
+		if !strings.Contains(got, "pgup/pgdn") {
+			t.Errorf("%s hint lacks the page keys:\n%s", name, got)
+		}
+	}
 }

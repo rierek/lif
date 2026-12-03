@@ -396,21 +396,21 @@ func TestModalPanelIncludesHeaderBodyFooter(t *testing.T) {
 	lipgloss.SetColorProfile(termenv.TrueColor)
 	defer lipgloss.SetColorProfile(termenv.Ascii)
 
-	out := modalPanel("Title Here", "body line", "footer hint", 30, theme.Mauve)
+	out := modalPanel("Title Here", "body line", []keybind.Binding{labelHint("footer", "hint")}, 30, theme.Mauve)
 	if !strings.Contains(out, "Title Here") {
 		t.Error("modalPanel missing the header title")
 	}
 	if !strings.Contains(out, "body line") {
 		t.Error("modalPanel missing the body")
 	}
-	if !strings.Contains(out, "footer hint") {
+	if !strings.Contains(stripHint(out), "footer hint") {
 		t.Error("modalPanel missing the footer hint")
 	}
 	if !strings.ContainsAny(out, "╭╮╰╯") {
 		t.Error("modalPanel missing RoundedBorder corner glyphs (modalBox)")
 	}
 
-	noFooter := modalPanel("T", "body", "", 30, theme.Mauve)
+	noFooter := modalPanel("T", "body", nil, 30, theme.Mauve)
 	if !strings.Contains(noFooter, "body") {
 		t.Error("modalPanel (no footer) missing the body")
 	}

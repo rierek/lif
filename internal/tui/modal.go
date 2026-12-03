@@ -15,6 +15,7 @@ package tui
 import (
 	"strings"
 
+	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 	"github.com/rierek/lif/internal/tui/theme"
@@ -53,16 +54,31 @@ func modalBox(inner string, width int, border lipgloss.Color) string {
 		Render(rebaseBg(inner))
 }
 
-// modalPanel builds a standard modal: header title + body + optional dim
-// footer, wrapped by modalBox. The body brings its own inner line breaks
+// modalContentWidth is the text width inside modalBox(width): Width() counts
+// the horizontal padding, the border sits outside it.
+func modalContentWidth(width int) int { return max(width-2, 1) }
+
+// modalPanel builds a standard modal: header title + body + optional key
+// hint, wrapped by modalBox. The body brings its own inner line breaks
 // (subtitle/separator/items). Single source for command-center/menu-style
 // overlays (T8+).
-func modalPanel(title, body, footer string, width int, border lipgloss.Color) string {
+//
+// hint is rendered by the caller from keymap bindings (renderBindings) and
+// arrives pre-styled. It is wrapped HERE, word by word (a key and its label
+// stay together, a word longer than the line breaks hard), so modalBox's own
+// auto-wrap never splits a word or an escape sequence (VIS-26).
+func modalPanel(title, body string, hint []keybind.Binding, width int, border lipgloss.Color) string {
+	return modalPanelText(title, body, renderBindings(hint), width, border)
+}
+
+// modalPanelText is modalPanel for a hint the caller already rendered, for
+// hints that mix bindings with live text such as a scroll position.
+func modalPanelText(title, body, hint string, width int, border lipgloss.Color) string {
 	var b strings.Builder
 	b.WriteString(theme.Header.Render(title) + "\n")
 	b.WriteString(body)
-	if footer != "" {
-		b.WriteString("\n" + theme.Dim.Render(footer))
+	if hint != "" {
+		b.WriteString("\n" + wrapText(hint, modalContentWidth(width)))
 	}
 	return modalBox(b.String(), width, border)
 }

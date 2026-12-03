@@ -200,7 +200,7 @@ const tagManagementMarkerGlyph = "✓"
 // hue from theme.Accent/theme.Dim, which the cursor-bar treatment below
 // already claims for "this row has the cursor" -- reusing Accent here would
 // conflate "defined" with "selected").
-func tagManagementMarkerStyle() lipgloss.Style { return lipgloss.NewStyle().Foreground(theme.Green) }
+func tagManagementMarkerStyle() lipgloss.Style { return theme.Defined }
 
 // tagManagementRowText renders one row's plain content to exactly w cells:
 // the PF-12 marker column + a space + the (truncated if needed) name on the
@@ -574,11 +574,12 @@ func definedTagNames(rows []tagRegistryRow) []string {
 // inside the SAME pane the row list normally occupies (D06/D14: no floating
 // modalPanel/overlay for this page).
 func (m model) tagMgmtInputRows() []string {
-	hint := "enter:create  esc:cancel"
+	verb := "create"
 	if m.tagMgmtInputMode == "rename" {
-		hint = "enter:rename  esc:cancel"
+		verb = "rename"
 	}
-	rows := []string{theme.Muted.Render(hint), "", m.tagMgmtInput.View()}
+	hint := renderBindings([]keybind.Binding{relabel(keys.Enter, verb), relabel(keys.Back, "cancel")})
+	rows := []string{hint, "", m.tagMgmtInput.View()}
 	if m.tagMgmtInputErr != "" {
 		rows = append(rows, "", lipgloss.NewStyle().Foreground(theme.Red).Render(m.tagMgmtInputErr))
 	}
@@ -675,6 +676,6 @@ func (m model) tagMgmtDeleteConfirmBox() string {
 	}
 
 	title := fmt.Sprintf("Delete tag definition '%s'?", m.tagMgmtDeleteTarget)
-	footer := "enter/y: delete   esc/n: cancel"
+	footer := []keybind.Binding{relabelKeys(keys.Confirm, "delete"), relabelKeys(keys.Cancel, "cancel")}
 	return modalPanel(title, body, footer, clampModalWidth(48, m.width), theme.Red)
 }

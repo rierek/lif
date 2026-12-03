@@ -269,5 +269,5 @@ func (m model) parentPickerBox() string {
 			b.WriteString(theme.Muted.Render("(no match)") + "\n")
 		}
 	}
-	return modalPanel("Assign parent", b.String(), "", w, theme.Mauve)
+	return modalPanel("Assign parent", b.String(), nil, w, theme.Mauve)
 }

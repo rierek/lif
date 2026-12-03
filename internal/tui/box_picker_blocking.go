@@ -142,7 +142,7 @@ func (m model) keyBlockingPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.overlay = overlayNone
 		m.blockFilter.input.Blur()
 		return m, nil
-	case keybind.Matches(msg, blockingPickerToggleHint):
+	case keybind.Matches(msg, keys.BlockingToggle):
 		return m.toggleBlockPending(), nil
 	case keybind.Matches(msg, keys.Enter):
 		return m.applyBlockingPickerDiff()
@@ -298,5 +298,5 @@ func (m model) blockingPickerBox() string {
 	// DISPLAY label only: blockItems/blockPending/blockFiltered,
 	// data.SetBlocking and the bean field itself all keep "blocking", which
 	// is the domain word the data model and the beans CLI actually use.
-	return modalPanel("Relations", b.String(), "", w, theme.Mauve)
+	return modalPanel("Relations", b.String(), nil, w, theme.Mauve)
 }

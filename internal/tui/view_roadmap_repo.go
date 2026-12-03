@@ -599,7 +599,7 @@ func treeRowParts(n treeNode, slug string) (head, title string) {
 		// PO-Wortlaut. hasKids is zero-value false on a placeholder node, so
 		// treeNodeMarker already returned the blank "  " above -- same width
 		// as every ▾/▸ marker, no layout shift (B03 precedent).
-		return indent + marker + theme.Muted.Render(fmt.Sprintf("%d archiviert — f→Archive", n.hiddenCount)), ""
+		return indent + marker + theme.Muted.Render(fmt.Sprintf("%d archiviert — %s→Archive", n.hiddenCount, hk(keys.Filter))), ""
 	}
 	if n.section != "" {
 		return indent + marker + theme.Dim.Render(n.section), ""
@@ -816,7 +816,7 @@ func renderDetailBox(idx *data.Index, b *item.Item, w, h int, focused bool, boxS
 			bodyBorder = theme.Mauve
 		}
 		dots := boxFormPageBadge(page, count, dotsBudget)
-		bodyHeader := boxTopBorderBadges("Body", dots, "e", accW, lipgloss.NewStyle().Foreground(bodyBorder))
+		bodyHeader := boxTopBorderBadges("Body", dots, hk(keys.Editor), accW, lipgloss.NewStyle().Foreground(bodyBorder))
 		if rest := strings.SplitN(blocks[boxFormRowBody], "\n", 2); len(rest) == 2 {
 			blocks[boxFormRowBody] = bodyHeader + "\n" + rest[1]
 		} else {
@@ -934,7 +934,7 @@ func (m model) searchHeadText() (string, searchHeadState) {
 		}
 		return strings.Join(parts, "  "), searchHeadFiltered
 	}
-	return "/ search", searchHeadIdle
+	return hk(keys.Search) + " search", searchHeadIdle
 }
 
 // searchHeadBoxHeight is the boxed search head's line count (top frame, value
@@ -975,7 +975,7 @@ func (m model) searchHeadBox(width int) []string {
 		pad = 0
 	}
 	mid := frame.Render("│") + " " + text + strings.Repeat(" ", pad) + " " + frame.Render("│")
-	return []string{boxTopBorder("Search", width, frame), mid, boxBottomBorder("/", width, frame)}
+	return []string{boxTopBorder("Search", width, frame), mid, boxBottomBorder(hk(keys.Search), width, frame)}
 }
 
 // treePaneHeadRows builds the rows that precede the bean rows in the Roadmap
@@ -1145,7 +1145,7 @@ func (m model) footerBindings() []keybind.Binding {
 		b   keybind.Binding
 		act bool
 	}{
-		{toastDismissHint, m.escDismissesToast()},
+		{toastDismissHint(), m.escDismissesToast()},
 		{keys.FocusIn, ring},
 		{keys.FocusOut, ring},
 		{keys.Search, !m.detailFocus},

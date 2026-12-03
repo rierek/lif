@@ -136,23 +136,27 @@ func (m model) helpLines() []string {
 // content is taller than the window).
 func (m model) helpBox() string {
 	lines := m.helpLines()
-	footer := "/: search · ↑/↓/pgup/pgdn: scroll · esc/?/q: close"
-	if m.helpSearching {
-		footer = "type to search · enter: done · esc: clear"
+	hint := []keybind.Binding{
+		relabel(keys.Search, "search"), unionHint("", "scroll", keys.ArrowUp, keys.ArrowDown, keys.PageUp, keys.PageDown),
+		unionHint("", "close", keys.Back, keys.Help, keys.Quit),
 	}
+	if m.helpSearching {
+		hint = []keybind.Binding{labelHint("type", "search"), relabel(keys.Enter, "done"), relabel(keys.Back, "clear")}
+	}
+	footer := renderBindings(hint)
 	if h := m.helpHeight(); h > 0 && len(lines) > h {
 		off := min(max(m.helpScroll, 0), len(lines)-h)
 		footer += fmt.Sprintf(" · %d-%d/%d", off+1, off+h, len(lines))
 		lines = lines[off : off+h]
 	}
-	search := theme.Dim.Render("press / to search")
+	search := theme.Dim.Render("press " + hk(keys.Search) + " to search")
 	switch {
 	case m.helpSearching:
 		search = theme.Accent.Render("/ ") + theme.Header.Render(m.helpQuery) + theme.Accent.Render("▏")
 	case m.helpQuery != "":
 		search = theme.Accent.Render("/ ") + theme.Header.Render(m.helpQuery)
 	}
-	return modalPanel("Keyboard shortcuts", search+"\n"+strings.Join(lines, "\n"), footer, m.helpWidth(), theme.Mauve)
+	return modalPanelText("Keyboard shortcuts", search+"\n"+strings.Join(lines, "\n"), footer, m.helpWidth(), theme.Mauve)
 }
 
 // closeHelp closes the help and drops search and scroll state.

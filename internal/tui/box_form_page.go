@@ -68,8 +68,8 @@ func boxFormPageIndex(total, height, offset int) (page, count int) {
 }
 
 // boxFormPageBadge renders the page indicator for page/count within maxWidth
-// cells: hell dot for the current page, dunkel for the rest (theme greys only,
-// bean bt-adkn -- Subtext = hell, Surface = dunkel; no hex literals). Empty
+// cells: hell dot for the current page, dunkel for the rest (named theme
+// styles PageDotOn/PageDotOff, bean bt-adkn; no hex literals). Empty
 // when count <= 1 (it fits, no indicator wanted) or maxWidth cannot hold even
 // the compact form. A very long body (more pages than cells) falls back from
 // the dot row to a themed "n/N" so the indicator stays visible rather than
@@ -78,8 +78,7 @@ func boxFormPageBadge(page, count, maxWidth int) string {
 	if count <= 1 || maxWidth < 1 {
 		return ""
 	}
-	hell := lipgloss.NewStyle().Foreground(theme.Subtext)
-	dunkel := lipgloss.NewStyle().Foreground(theme.Surface)
+	hell, dunkel := theme.PageDotOn, theme.PageDotOff
 
 	if count <= maxWidth { // one cell per dot
 		var b strings.Builder

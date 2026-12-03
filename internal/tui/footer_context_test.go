@@ -53,7 +53,7 @@ func TestContextualLocalHintFilterFieldFocus(t *testing.T) {
 	if strings.Contains(got, "stub-view-local") {
 		t.Errorf("filterFocus: contextualLocalHint = %q, must NOT contain the viewLocal stub", got)
 	}
-	for _, want := range []string{"←/→ field", "enter values", "X Clear filters", "esc back"} {
+	for _, want := range []string{"←→ field", "enter values", "X Clear filters", "esc back"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("filterFocus: contextualLocalHint = %q, want it to contain %q", got, want)
 		}
@@ -217,8 +217,8 @@ func TestContextualLocalHintHelpOpen(t *testing.T) {
 	m := model{helpOpen: true}
 	got := m.contextualLocalHint(viewLocalStub())
 	got = stripHint(got)
-	if got != "esc back" {
-		t.Errorf("helpOpen: contextualLocalHint = %q, want exactly %q", got, "esc back")
+	if got != "esc/?/q close" {
+		t.Errorf("helpOpen: contextualLocalHint = %q, want exactly %q", got, "esc/?/q close")
 	}
 }
 
@@ -238,7 +238,7 @@ func TestContextualLocalHintPriority(t *testing.T) {
 		{"overlay beats filter field", model{filterFocus: true, overlay: overlayValueMenu}, "s Status"},
 		{"search beats filter field", model{filterFocus: true, searchActive: true}, "enter open/confirm"},
 		{"overlay beats search", model{overlay: overlayValueMenu, searchActive: true}, "s Status"},
-		{"palette beats help", model{paletteOpen: true, helpOpen: true}, "enter open/confirm"},
+		{"palette beats help", model{paletteOpen: true, helpOpen: true}, "enter run"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

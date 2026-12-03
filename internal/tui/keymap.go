@@ -18,6 +18,7 @@ package tui
 
 import (
 	"reflect"
+	"strings"
 
 	keybind "github.com/charmbracelet/bubbles/key"
 )
@@ -125,6 +126,10 @@ type keyMap struct {
 	// so the two coexist without tripping that drift guard.
 	TagToggle keybind.Binding // space — toggle tag (Tag-Picker, space-only)
 
+	// BlockingToggle is the Blocking-Picker's space-only membership toggle:
+	// "x" stays a typeable character there (search field), see TagToggle.
+	BlockingToggle keybind.Binding // space — toggle blocking (Blocking-Picker)
+
 	// PickerFacet* (bean bt-a3a8, PO-Nebenbefund N7) are the Blocking-/
 	// Parent-Picker's OWN chip-strip cycles (box_picker_filter.go). They are
 	// deliberately CTRL-CHORDS, not the mnemonic bare letters t/s/p: both
@@ -216,8 +221,8 @@ func newKeyMap() keyMap {
 		ExpandNode:   keybind.NewBinding(keybind.WithKeys("zo"), keybind.WithHelp("zo", "expand node and children")),
 		CollapseNode: keybind.NewBinding(keybind.WithKeys("zc"), keybind.WithHelp("zc", "collapse node and children")),
 		ExpandAll:    keybind.NewBinding(keybind.WithKeys("zR"), keybind.WithHelp("zR", "expand all")),
-		PageUp:       boxFormPageUp,
-		PageDown:     boxFormPageDown,
+		PageUp:       keybind.NewBinding(keybind.WithKeys("pgup"), keybind.WithHelp("pgup/j", "scroll body up (detail focus: j)")),
+		PageDown:     keybind.NewBinding(keybind.WithKeys("pgdown"), keybind.WithHelp("pgdn/l", "scroll body down (detail focus: l)")),
 		CollapseAll:  keybind.NewBinding(keybind.WithKeys("zM"), keybind.WithHelp("zM", "collapse all")),
 
 		FocusIn:  keybind.NewBinding(keybind.WithKeys("tab"), keybind.WithHelp("tab", "next focus")),
@@ -273,6 +278,8 @@ func newKeyMap() keyMap {
 
 		TagToggle: keybind.NewBinding(keybind.WithKeys(" "), keybind.WithHelp("space", "Toggle tag")),
 
+		BlockingToggle: keybind.NewBinding(keybind.WithKeys(" "), keybind.WithHelp("space", "Toggle blocking")),
+
 		PickerFacetType:     keybind.NewBinding(keybind.WithKeys("ctrl+t"), keybind.WithHelp("^t", "picker: type filter")),
 		PickerFacetStatus:   keybind.NewBinding(keybind.WithKeys("ctrl+n"), keybind.WithHelp("^n", "picker: status filter")),
 		PickerFacetPriority: keybind.NewBinding(keybind.WithKeys("ctrl+p"), keybind.WithHelp("^p", "picker: priority filter")),
@@ -315,7 +322,7 @@ func (k keyMap) helpGroups() []helpGroup {
 		{"Dialogs", []keybind.Binding{k.Confirm, k.Cancel}},
 		{"Text fields", []keybind.Binding{k.ArrowUp, k.ArrowDown, k.Backspace}},
 		{"Views & Global", []keybind.Binding{k.Roadmap, k.FlatList, k.Ready, k.Waves, k.Picker, k.LayoutNext, k.LayoutPrev, k.Search, k.Filter, k.FilterClear, k.Refresh, k.Palette, k.Help, k.Quit, k.QuitNow}},
-		{"Actions", []keybind.Binding{k.Status, k.Type, k.Priority, k.Assign, k.TagAssign, k.Blocking, k.Create, k.Delete, k.Editor, k.Yank, k.YankFull, k.YankMeta, k.YankTOC, k.YankItem, k.YankList, k.Toggle, k.TagToggle, k.Sort, k.NewTag, k.RenameTag}},
+		{"Actions", []keybind.Binding{k.Status, k.Type, k.Priority, k.Assign, k.TagAssign, k.Blocking, k.Create, k.Delete, k.Editor, k.Yank, k.YankFull, k.YankMeta, k.YankTOC, k.YankItem, k.YankList, k.Toggle, k.TagToggle, k.BlockingToggle, k.Sort, k.NewTag, k.RenameTag}},
 		// bean bt-a3a8: the Blocking-/Parent-Picker's own chip-strip cycles.
 		// Their own group rather than an append to "Actions" -- they are
 		// overlay-local controls that only exist while a picker is open, and
@@ -368,12 +375,56 @@ func relabel(b keybind.Binding, desc string) keybind.Binding {
 	return keybind.NewBinding(keybind.WithKeys(b.Keys()...), keybind.WithHelp(b.Help().Key, desc))
 }
 
+// relabelKeys is relabel for a hint that names every key of b ("enter/y") as
+// the key part, for modal hints where the alias is part of the message.
+func relabelKeys(b keybind.Binding, desc string) keybind.Binding {
+	return keybind.NewBinding(keybind.WithKeys(b.Keys()...), keybind.WithHelp(strings.Join(b.Keys(), "/"), desc))
+}
+
+// labelHint is a hint entry that names no key: text the user types ("type")
+// or any key ("any key").
+func labelHint(label, desc string) keybind.Binding {
+	return keybind.NewBinding(keybind.WithHelp(label, desc))
+}
+
+// hk is the key text of b as the keymap labels it, for sentences that name a
+// key inline ("press / to filter").
+func hk(b keybind.Binding) string { return b.Help().Key }
+
+// hintKey is the short key text of b for a hint that lists several keys: the
+// first alias of its label ("↑/i" -> "↑", "pgup/j" -> "pgup"), because an
+// alias that only acts in another place (j and l page the detail body at
+// detail focus) must not be advertised where the handler ignores it.
+func hintKey(b keybind.Binding) string {
+	key, _, _ := strings.Cut(hk(b), "/")
+	return key
+}
+
+// joinHintKeys joins hint keys: direction arrows run together ("↑↓←→"),
+// everything else is separated by "/".
+func joinHintKeys(keys []string) string {
+	var b strings.Builder
+	for i, k := range keys {
+		isArrow := func(s string) bool { return strings.ContainsAny(s, "↑↓←→") && len([]rune(s)) == 1 }
+		if i > 0 && !(isArrow(k) && isArrow(keys[i-1])) {
+			b.WriteString("/")
+		}
+		b.WriteString(k)
+	}
+	return b.String()
+}
+
 // unionHint is a footer-only binding that shows the keys of several bindings
-// as one entry (for example the direction cross as "↑↓←→").
+// as one entry (for example the direction cross as "↑↓←→"). The key shown is
+// derived from the bindings' own labels (hintKey, joinHintKeys).
 func unionHint(key, desc string, bs ...keybind.Binding) keybind.Binding {
-	var ks []string
+	var ks, labels []string
 	for _, b := range bs {
 		ks = append(ks, b.Keys()...)
+		labels = append(labels, hintKey(b))
+	}
+	if key == "" {
+		key = joinHintKeys(labels)
 	}
 	return keybind.NewBinding(keybind.WithKeys(ks...), keybind.WithHelp(key, desc))
 }

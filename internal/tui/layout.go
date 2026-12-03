@@ -234,7 +234,7 @@ func (m model) keyFilterField(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.openFilterMenu(), nil
 	}
 	switch {
-	case keybind.Matches(msg, filterFieldOpenHint), keybind.Matches(msg, keys.Toggle):
+	case keybind.Matches(msg, keys.Enter), keybind.Matches(msg, keys.Toggle):
 		return m.openFilterMenu(), nil
 	case keybind.Matches(msg, keys.FilterClear):
 		return m.clearFacets().resetCursorToFirstVisible(), nil

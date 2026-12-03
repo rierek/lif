@@ -87,7 +87,7 @@ func wrapText(s string, w int) string {
 func (m model) statusLine(width int) string {
 	indicator := ""
 	if m.watchUnavailable {
-		indicator = "watch unavailable — ctrl+r for manual reload"
+		indicator = "watch unavailable — " + hk(keys.Refresh) + " for manual reload"
 	}
 	return statusBar(indicator, width)
 }

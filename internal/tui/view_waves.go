@@ -213,7 +213,7 @@ func wavesMove(b *waves.Board, focus, dir string) string {
 
 func (m model) hasVisibleChildren(id string) bool {
 	for _, c := range m.idx.Children[id] {
-		if c.Status != "scrapped" {
+		if !data.IsScrapped(c.Status) {
 			return true
 		}
 	}
@@ -258,7 +258,7 @@ func (m model) wavesLevelIDs() []string {
 	}
 	var ids []string
 	for _, it := range sibs {
-		if it.ID == root.ID || (it.Status != "scrapped" && m.hasVisibleChildren(it.ID)) {
+		if it.ID == root.ID || (!data.IsScrapped(it.Status) && m.hasVisibleChildren(it.ID)) {
 			ids = append(ids, it.ID)
 		}
 	}
@@ -444,6 +444,17 @@ func (m model) wavesInfo() string {
 	return info
 }
 
+// wavesCardCount is the number of cards on the board.
+func wavesCardCount(b *waves.Board) int {
+	n := 0
+	if b != nil {
+		for _, col := range b.Columns {
+			n += len(col)
+		}
+	}
+	return n
+}
+
 // wavesLocalBindings is the footer's local key set for the current mode. A
 // mode-specific label is the keymap binding of its key under that label
 // (relabel), built per call so the footer follows the keymap.
@@ -455,10 +466,30 @@ func (m model) wavesLocalBindings() []keybind.Binding {
 	case m.waves.mark != "":
 		return []keybind.Binding{relabel(w.Edge, "set/remove edge on this card"), relabel(w.Edge, "on mark: cancel"), relabel(keys.Back, "cancel")}
 	}
-	return []keybind.Binding{
-		unionHint("↑↓←→", "move", keys.Up, keys.Down, keys.Left, keys.Right), relabel(keys.Enter, "details"),
-		w.Into, w.Up, w.Level, w.Edge, w.Critical, keys.Back,
+	// Only keys that act now (KEY-15): an empty board has no card to move
+	// to, open, mark or detail; a card without children cannot be entered; a
+	// root without a parent cannot go up.
+	var bs []keybind.Binding
+	focus := m.wavesFocusItem()
+	if wavesCardCount(m.waves.board) > 1 {
+		bs = append(bs, unionHint("", "move", keys.Up, keys.Down, keys.Left, keys.Right))
 	}
+	if focus != nil {
+		bs = append(bs, relabel(keys.Enter, "details"))
+		if m.hasVisibleChildren(focus.ID) {
+			bs = append(bs, w.Into)
+		}
+	}
+	if root := m.idx.ByID[m.waves.root]; root != nil && m.idx.ByID[root.Parent] != nil {
+		bs = append(bs, w.Up)
+	}
+	if len(m.wavesLevelIDs()) > 0 {
+		bs = append(bs, w.Level)
+	}
+	if focus != nil {
+		bs = append(bs, w.Edge, w.Critical)
+	}
+	return append(bs, keys.Back)
 }
 
 // wavesChrome builds the header (breadcrumb line plus dropdown bar) and the
@@ -539,5 +570,5 @@ func (m model) wavesPickerBox() string {
 		rows = win
 	}
 	body := menuList(len(rows), m.waves.pick.cursor-start, func(i int, sel bool) string { return rows[i] })
-	return modalPanel("Level", strings.TrimRight(body, "\n"), "enter: open · esc: cancel", clampModalWidth(56, m.width), theme.Mauve)
+	return modalPanel("Level", strings.TrimRight(body, "\n"), []keybind.Binding{relabel(keys.Enter, "open"), relabel(keys.Back, "cancel")}, clampModalWidth(56, m.width), theme.Mauve)
 }

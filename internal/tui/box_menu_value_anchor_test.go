@@ -132,7 +132,7 @@ func TestValueMenuBoxWidthIsUnderOldFixedFortyAndMatchesContent(t *testing.T) {
 // valueMenuContentWidth on the SAME body it renders, not a hand-typed guess.
 func rawValueMenuBody(m model) string {
 	var b strings.Builder
-	b.WriteString("enter:apply  esc/" + valueMenuGroupKey(m.valueMenuGroup()).Help().Key + ":cancel\n")
+	b.WriteString(stripHint("enter apply · esc/" + valueMenuGroupKey(m.valueMenuGroup()).Help().Key + " cancel\n"))
 	lastGroup := ""
 	for i, it := range m.menuItems {
 		if it.group != lastGroup {

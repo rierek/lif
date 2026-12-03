@@ -145,15 +145,37 @@ func ConfiguredColors() (status, typ, priority map[string]string) {
 // archive status of the project config (completed and scrapped by default).
 func IsOpenStatus(s string) bool { return !cur.Load().cfg.IsArchiveStatus(s) }
 
+// StatusScrapped is the one status the TUI hides from graphs: the status
+// `lif scrap` sets, an archive status that archive alone cannot tell apart
+// from "completed" (see internal/commands/childindex.go for the same rule).
+// Every other "is it done" question goes through IsOpenStatus.
+const StatusScrapped = "scrapped"
+
+// IsScrapped reports whether s is the scrap status.
+func IsScrapped(s string) bool { return s == StatusScrapped }
+
+// EffectivePriority is the priority an item counts as: its own, else the
+// configured default (an unset priority is not a tier of its own).
+func EffectivePriority(p string) string {
+	if p == "" {
+		return DefaultPriority()
+	}
+	return p
+}
+
 // DefaultStatus, DefaultType and DefaultPriority return the value the create
 // form preselects: the project's configured default, else lif's usual
 // default (todo, task, normal), else the first entry of the list.
 func DefaultStatus() string {
 	return pick(cur.Load().statuses, cur.Load().cfg.GetDefaultStatus(), "todo")
 }
-func DefaultType() string { return pick(cur.Load().types, cur.Load().cfg.GetDefaultType(), "task") }
-func DefaultPriority() string {
-	return pick(cur.Load().priorities, cur.Load().cfg.GetDefaultPriority(), "normal")
+func DefaultType() string     { return pick(cur.Load().types, cur.Load().cfg.GetDefaultType(), "task") }
+func DefaultPriority() string { return defaultPriorityOf(cur.Load()) }
+
+// defaultPriorityOf is DefaultPriority for one enums snapshot, so a caller
+// that already holds the snapshot (sortBeans) reads the same rule.
+func defaultPriorityOf(e *enums) string {
+	return pick(e.priorities, e.cfg.GetDefaultPriority(), "normal")
 }
 
 // pick returns the first of want, fallback that is in list, else list[0].
@@ -194,7 +216,8 @@ func PriorityValues() []string { return append([]string(nil), cur.Load().priorit
 // sortBeans sorts in place by Status -> Priority -> Type -> Title
 // (case-insensitive), matching beans upstream ordering. This is the single
 // place sort order is defined; every Index method reuses it. Empty
-// priority is treated as "normal" (beans 0.4.2 default).
+// priority is treated as the configured default priority (normal unless the
+// config says otherwise).
 //
 // Deliberate deviation: sort.SliceStable is used for a deterministic order
 // on full ties (same status/priority/type/title), rather than sort.Slice.
@@ -202,6 +225,7 @@ func PriorityValues() []string { return append([]string(nil), cur.Load().priorit
 // produce byte-for-byte parity with upstream ordering on ties.
 func sortBeans(beans []*item.Item) {
 	e := cur.Load()
+	def := defaultPriorityOf(e) // an unset priority counts as the default
 	sort.SliceStable(beans, func(i, j int) bool {
 		a, b := beans[i], beans[j]
 
@@ -211,10 +235,10 @@ func sortBeans(beans []*item.Item) {
 
 		pa, pb := a.Priority, b.Priority
 		if pa == "" {
-			pa = "normal"
+			pa = def
 		}
 		if pb == "" {
-			pb = "normal"
+			pb = def
 		}
 		if ra, rb := rank(e.priorityOrd, pa), rank(e.priorityOrd, pb); ra != rb {
 			return ra < rb
@@ -250,11 +274,8 @@ func SortBeans(beans []*item.Item) { sortBeans(beans) }
 // (e.g. the Ready sort-toggle, E2 Task 5).
 func StatusRank(status string) int { return rank(cur.Load().statusOrder, status) }
 
-// PriorityRank exposes the priority tier position, empty treated as "normal"
-// (mirrors sortBeans' own empty-priority handling).
+// PriorityRank exposes the priority tier position, empty treated as the
+// default priority (mirrors sortBeans' own empty-priority handling).
 func PriorityRank(priority string) int {
-	if priority == "" {
-		priority = "normal"
-	}
-	return rank(cur.Load().priorityOrd, priority)
+	return rank(cur.Load().priorityOrd, EffectivePriority(priority))
 }

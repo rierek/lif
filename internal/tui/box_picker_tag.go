@@ -455,11 +455,11 @@ func (m model) applyTagPickerDiff() (tea.Model, tea.Cmd) {
 func (m model) tagPickerBox() string {
 	var b strings.Builder
 
-	hint := "type:filter  ↑/↓:nav  space:toggle  enter:save  esc:discard"
+	hint := []keybind.Binding{labelHint("type", "filter"), unionHint("", "nav", keys.ArrowUp, keys.ArrowDown), relabel(keys.TagToggle, "toggle"), relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
 	if len(m.tagInputFiltered) == 0 && strings.TrimSpace(m.tagInput.Value()) != "" {
-		hint = "no match — enter:create new tag  esc:discard"
+		hint = []keybind.Binding{labelHint("no match", ""), relabel(keys.Enter, "create new tag"), relabel(keys.Back, "discard")}
 	}
-	b.WriteString(theme.Muted.Render(hint) + "\n")
+	b.WriteString(wrapText(renderBindings(hint), modalContentWidth(clampModalWidth(40, m.width))) + "\n")
 	b.WriteString(m.tagInput.View() + "\n")
 	if m.tagInputErr != "" {
 		b.WriteString(lipgloss.NewStyle().Foreground(theme.Red).Render(m.tagInputErr) + "\n")
@@ -495,5 +495,5 @@ func (m model) tagPickerBox() string {
 			b.WriteString(theme.Muted.Render("(no match)") + "\n")
 		}
 	}
-	return modalPanel("Tags", b.String(), "", clampModalWidth(40, m.width), theme.Mauve)
+	return modalPanel("Tags", b.String(), nil, clampModalWidth(40, m.width), theme.Mauve)
 }

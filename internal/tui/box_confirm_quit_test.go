@@ -22,7 +22,7 @@ func TestQuitBoxTextIsQuestion(t *testing.T) {
 	m.width, m.height = 80, 24
 	m.confirmQuit = true
 
-	out := m.quitBox()
+	out := stripHint(m.quitBox())
 	if !strings.Contains(out, "Really quit lif?") {
 		t.Fatalf("quitBox() does not contain the question form, got:\n%s", out)
 	}
@@ -120,7 +120,7 @@ func TestQuitBoxHintTextContextSensitive(t *testing.T) {
 		m.settings.Repos = []string{"/repo/a"}
 		m.confirmQuit = true
 
-		out := m.quitBox()
+		out := stripHint(m.quitBox())
 		if !strings.Contains(out, "go to lobby") {
 			t.Fatalf("quitBox() hint does not mention 'go to lobby', got:\n%s", out)
 		}
@@ -133,7 +133,7 @@ func TestQuitBoxHintTextContextSensitive(t *testing.T) {
 		m.view = viewLobby
 		m.confirmQuit = true
 
-		out := m.quitBox()
+		out := stripHint(m.quitBox())
 		if strings.Contains(out, "go to lobby") {
 			t.Fatalf("quitBox() hint still says 'go to lobby' while already in the Lobby, got:\n%s", out)
 		}
@@ -147,7 +147,7 @@ func TestQuitBoxHintTextContextSensitive(t *testing.T) {
 		m.width, m.height = 80, 24
 		m.confirmQuit = true
 
-		out := m.quitBox()
+		out := stripHint(m.quitBox())
 		if strings.Contains(out, "go to lobby") {
 			t.Fatalf("quitBox() hint says 'go to lobby' despite no configured repos (Randfall), got:\n%s", out)
 		}

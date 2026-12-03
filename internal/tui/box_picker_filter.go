@@ -143,14 +143,18 @@ func pickerRowRange(rows []string, cursor, termH int) (lo, hi int) {
 		return lo, lo + parentPickerRowBudget
 	}
 
-	budget := termH - pickerFilterChromeLines - pickerFilterFrameLines
-	if budget < pickerMinRows {
-		budget = pickerMinRows
+	return rowWindow(rows, cursor, max(termH-pickerFilterChromeLines-pickerFilterFrameLines, pickerMinRows))
+}
+
+// rowWindow is the window of rows [lo, hi) around cursor whose rendered
+// height (lines, not elements) fits budget; the cursor row is always in it.
+func rowWindow(rows []string, cursor, budget int) (lo, hi int) {
+	if len(rows) == 0 {
+		return 0, 0
 	}
 	if cursor < 0 || cursor >= len(rows) {
 		cursor = 0
 	}
-
 	height := func(s string) int { return strings.Count(s, "\n") + 1 }
 
 	used := height(rows[cursor])

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question
+    url: https://github.com/rierek/lif/discussions/categories/q-a
+    about: Ask how to use lif in Discussions.
+  - name: Idea or feature request
+    url: https://github.com/rierek/lif/discussions/categories/ideas-proposals
+    about: Propose features in Discussions first; agreed work becomes an issue.

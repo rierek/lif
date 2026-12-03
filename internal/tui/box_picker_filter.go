@@ -428,13 +428,3 @@ func filterPickerItems(idx *data.Index, items []pickerItem, f pickerFilter, keep
 	}
 	return out
 }
-
-// pickerFilterReserved reports whether msg is one of the keys a picker must
-// intercept BEFORE handing anything to keyPickerFilter -- kept next to the
-// component it guards so a future rebind cannot leave one picker behind.
-// The arrow-only pickerNav bindings deliberately, NEVER keys.Up/keys.Down's letter aliases ("i"/"k"
-// must stay literal typeable characters, keyTagPicker's own rationale).
-func pickerFilterReserved(msg tea.KeyMsg) bool {
-	return keybind.Matches(msg, keys.ArrowUp) || keybind.Matches(msg, keys.ArrowDown) ||
-		keybind.Matches(msg, keys.Back) || keybind.Matches(msg, keys.Enter)
-}

@@ -103,7 +103,7 @@ Before managing project work, run `lif prime` and follow its project-specific in
 
 ## Contributing
 
-Issues, discussions and focused pull requests are welcome at [rierek/lif](https://github.com/rierek/lif). Pull requests target the current `milestone/0.N` branch, not `main`; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Questions and ideas are welcome in [Discussions](https://github.com/rierek/lif/discussions); bug reports in [Issues](https://github.com/rierek/lif/issues). Focused pull requests target the current `release/0.N` branch, not `main`; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Acknowledgements
 

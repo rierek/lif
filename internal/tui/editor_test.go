@@ -121,7 +121,7 @@ func TestPrepareEditorWritesInitialContentToTempFile(t *testing.T) {
 	t.Setenv("VISUAL", "")
 	t.Setenv("EDITOR", "true") // any resolvable no-op binary; prepareEditor never RUNS cmd
 
-	path, cmd, err := prepareEditor("hello body", ".md")
+	path, cmd, err := prepareEditor("hello body", ".md", editorBinary())
 	if err != nil {
 		t.Fatalf("prepareEditor() error = %v", err)
 	}

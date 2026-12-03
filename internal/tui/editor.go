@@ -88,7 +88,7 @@ func editorBinary() []string {
 // opens the resolved editor on it. Factored out for testability (no tea
 // runtime needed, Port devd editor.go:44-68 comment). The caller owns
 // os.Remove(path).
-func prepareEditor(initial, suffix string) (path string, cmd *exec.Cmd, err error) {
+func prepareEditor(initial, suffix string, bin []string) (path string, cmd *exec.Cmd, err error) {
 	if suffix == "" {
 		suffix = ".md"
 	}
@@ -106,7 +106,6 @@ func prepareEditor(initial, suffix string) (path string, cmd *exec.Cmd, err erro
 		os.Remove(path)
 		return "", nil, err
 	}
-	bin := editorBinary()
 	cmd = exec.Command(bin[0], append(bin[1:], path)...)
 	return path, cmd, nil
 }
@@ -136,8 +135,11 @@ func readEditorResult(path, initial string, runErr error) editorFinishedMsg {
 // returns an editorPreparedMsg; execEditor, run from Update on that message,
 // is the second hop.
 func editInEditor(initial, suffix string) tea.Cmd {
+	// Resolved here, in Update's goroutine: configuredEditor is written by
+	// applySettingsSaved, so the Cmd must not read it.
+	bin := editorBinary()
 	return func() tea.Msg {
-		path, cmd, err := prepareEditor(initial, suffix)
+		path, cmd, err := prepareEditor(initial, suffix, bin)
 		return editorPreparedMsg{path: path, initial: initial, cmd: cmd, err: err}
 	}
 }

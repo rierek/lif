@@ -101,9 +101,9 @@ func (m model) openBlockingPicker() (model, tea.Cmd) {
 // the key contract mirrors keyTagPicker's exactly: a SMALL reserved set is
 // intercepted ahead of the input, EVERYTHING else belongs to it.
 //
-// Reserved: raw tea.KeyUp/tea.KeyDown for cursor movement -- deliberately
-// NOT navKey, whose "i"/"k" letter aliases would become permanently
-// untypeable here (keyTagPicker's own rationale, applied verbatim); esc
+// Reserved: pickerNavUpHint/pickerNavDownHint (arrow-only bindings) for
+// cursor movement -- deliberately NOT keys.Up/keys.Down, whose "i"/"k" letter
+// aliases would become permanently untypeable here (keyTagPicker's own rationale, applied verbatim); esc
 // (discard) and enter (apply the pending diff) via keybind so a rebind stays
 // correct; and space via blockingPickerToggleHint.
 //

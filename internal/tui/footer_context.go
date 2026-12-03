@@ -73,7 +73,7 @@ var (
 
 // pickerNavUpHint/pickerNavDownHint are the ARROW-ONLY nav labels for the
 // three pickers that host an always-focused search field (Tag-/Parent-/
-// Blocking-Picker). Those handlers switch on raw tea.KeyUp/tea.KeyDown
+// Blocking-Picker). Those handlers match these two bindings (arrows only)
 // precisely so "i"/"k" stay typeable inside the query -- so the global
 // keys.Up/keys.Down labels ("↑/i", "↓/k") name an alias that does not exist
 // in this context and would send the PO's cursor into the search box.
@@ -202,7 +202,7 @@ func valueMenuLocalBindings(group string) []keybind.Binding {
 //
 // bean bt-z4w7: nav is pickerNavUpHint/pickerNavDownHint, not keys.Up/
 // keys.Down -- "i"/"k" are typeable search characters here for exactly the
-// same reason "x" is (keyTagPicker switches on raw tea.KeyUp/tea.KeyDown).
+// same reason "x" is (keyTagPicker matches pickerNavUpHint/pickerNavDownHint).
 func tagPickerLocalBindings() []keybind.Binding {
 	return []keybind.Binding{pickerNavUpHint, pickerNavDownHint, keys.TagToggle, relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
 }

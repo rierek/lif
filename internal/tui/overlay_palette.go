@@ -29,6 +29,7 @@ import (
 
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
 )
@@ -345,9 +346,11 @@ func (m model) applyRepoRegistered(msg repoRegisteredMsg) (tea.Model, tea.Cmd) {
 }
 
 // paletteChromeLines is what the Command-Center spends outside its command
-// rows: border (2), title, query line and separator (3), the blank line
-// before the hint and the hint itself, which wraps to 2 lines at 48 cells (3).
-const paletteChromeLines = 8
+// rows: border (2), title, query line and separator (3), the line before the
+// hint and the hint itself, which wraps to as many lines as the width needs.
+func paletteChromeLines(hint []keybind.Binding, width int) int {
+	return 2 + 3 + 1 + lipgloss.Height(wrapText(renderBindings(hint), modalContentWidth(width)))
+}
 
 // paletteBox renders the floating Command-Center -- actions render PLAIN +
 // theme.Header on select (mirrors box_menu_value.go/box_picker_tag.go: their
@@ -359,8 +362,9 @@ const paletteChromeLines = 8
 func (m model) paletteBox() string {
 	items := m.palFiltered()
 	var b strings.Builder
+	width, hint := clampModalWidth(48, m.width), paletteLocalBindings()
 	b.WriteString(theme.Accent.Render("> ") + m.palQuery + "▏\n")
-	b.WriteString(theme.Dim.Render(strings.Repeat("─", 44)) + "\n")
+	b.WriteString(theme.Dim.Render(strings.Repeat("─", min(44, modalContentWidth(width)-2))) + "\n")
 	if len(items) == 0 {
 		b.WriteString(theme.Dim.Render("(no matches)") + "\n")
 	}
@@ -373,7 +377,7 @@ func (m model) paletteBox() string {
 		for i, it := range items {
 			labels[i] = it.label
 		}
-		lo, hi = rowWindow(labels, m.palList.cursor, max(m.height-paletteChromeLines, pickerMinRows))
+		lo, hi = rowWindow(labels, m.palList.cursor, max(m.height-paletteChromeLines(hint, width), pickerMinRows))
 	}
 	b.WriteString(menuList(hi-lo, m.palList.cursor-lo, func(i int, sel bool) string {
 		label := items[lo+i].label
@@ -383,5 +387,5 @@ func (m model) paletteBox() string {
 		return label
 	}))
 
-	return modalPanel("Command-Center", b.String(), paletteLocalBindings(), clampModalWidth(48, m.width), theme.Mauve)
+	return modalPanel("Command-Center", b.String(), hint, width, theme.Mauve)
 }

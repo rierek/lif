@@ -148,3 +148,25 @@ func TestPaletteKeepsCursorVisibleWhileScrolling(t *testing.T) {
 		m = step(t, m, keyMsg(tea.KeyDown))
 	}
 }
+
+// TestPaletteFitsWhereItsHintWrapsLonger guards the row budget: on a narrow
+// terminal the hint wraps to more lines, and the window shrinks by exactly
+// that much, so the box still fits and shows its bottom border.
+func TestPaletteFitsWhereItsHintWrapsLonger(t *testing.T) {
+	for _, w := range []int{80, 48, 40, 34} {
+		m := fitModel(t)
+		m = step(t, m, tea.WindowSizeMsg{Width: w, Height: fitH})
+		m = step(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'K'}})
+		for range 30 {
+			m = step(t, m, keyMsg(tea.KeyDown))
+		}
+		box := m.paletteBox()
+		if h := lipgloss.Height(box); h > fitH {
+			t.Errorf("width %d: palette is %d lines, want <= %d:\n%s", w, h, fitH, ansi.Strip(box))
+		}
+		plain := strings.Split(ansi.Strip(box), "\n")
+		if !strings.HasPrefix(plain[len(plain)-1], "╰") {
+			t.Errorf("width %d: bottom border missing", w)
+		}
+	}
+}

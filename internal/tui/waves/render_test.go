@@ -229,11 +229,24 @@ func TestRenderEntryDirections(t *testing.T) {
 	golden(t, "entry_directions", render(t, b, RenderOpts{Width: 80, Height: 14}))
 }
 
+func TestRenderFocusCardKeepsRoundedFrame(t *testing.T) {
+	b := board(named("t-a", "One"), named("t-b", "Two", "t-a"))
+	out := render(t, b, RenderOpts{Width: 80, Height: 10, Focus: "t-b"})
+	if !strings.Contains(out, prefix(theme.Mauve)+"╭") {
+		t.Error("focus card has no rounded Mauve frame")
+	}
+	for _, r := range "┏┓┗┛" {
+		if strings.Contains(out, prefix(theme.Mauve)+string(r)) {
+			t.Errorf("focus card frame uses heavy glyph %q", r)
+		}
+	}
+}
+
 func TestRenderMarkAndDimmed(t *testing.T) {
 	b := board(named("t-a", "One"), named("t-b", "Two", "t-a"), named("t-c", "Three", "t-b"))
 	out := render(t, b, RenderOpts{Width: 100, Height: 8, Focus: "t-b", Mark: "t-a", Dimmed: map[string]bool{"t-a": true, "t-c": true}})
 	golden(t, "mark_dimmed", out)
-	if !strings.Contains(out, prefix(theme.Teal)+"┏") {
+	if !strings.Contains(out, prefix(theme.Teal)+"╭") {
 		t.Error("marked card has no Teal frame")
 	}
 	if !strings.Contains(out, prefix(theme.Surface)+"╭") {

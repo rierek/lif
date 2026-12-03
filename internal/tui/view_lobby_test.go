@@ -5,6 +5,7 @@ package tui
 // invariant at the model layer.
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -435,5 +436,30 @@ func TestLobbyEmptyHintNamesAWorkingKey(t *testing.T) {
 	m = step(t, m, runeMsg([]rune(key)[0]))
 	if m.form == nil || m.formKind != "settings" {
 		t.Fatalf("%s did not open the Settings form (formKind=%q)", key, m.formKind)
+	}
+}
+
+// TestLobbyWindowsRowsAt80x24 guards GEN-1: with 40 repos the Lobby frame is
+// exactly the terminal height and the cursor row stays visible while the
+// cursor walks to the last repo.
+func TestLobbyWindowsRowsAt80x24(t *testing.T) {
+	var repos []string
+	for i := 0; i < 40; i++ {
+		repos = append(repos, fmt.Sprintf("/tmp/repo-%02d", i))
+	}
+	m := lobbyFixtureModelWithClient(t, repos)
+	m.width, m.height = 80, 24
+	for i := 0; i < 40; i++ {
+		lines := strings.Split(ansi.Strip(m.View()), "\n")
+		if len(lines) != 24 {
+			t.Fatalf("cursor %d: frame is %d lines, want 24", i, len(lines))
+		}
+		if !strings.HasPrefix(lines[23], "╰") {
+			t.Fatalf("cursor %d: outer frame incomplete: %q", i, lines[23])
+		}
+		if want := fmt.Sprintf("repo-%02d", i); !strings.Contains(strings.Join(lines, "\n"), "▸ "+want) {
+			t.Fatalf("cursor %d: cursor row for %s not visible:\n%s", i, want, strings.Join(lines, "\n"))
+		}
+		m = step(t, m, keyMsg(tea.KeyDown))
 	}
 }

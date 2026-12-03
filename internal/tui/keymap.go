@@ -34,6 +34,13 @@ type keyMap struct {
 	Left  keybind.Binding
 	Right keybind.Binding
 
+	// ArrowUp/ArrowDown are the arrow-only cursor keys of every list that
+	// hosts a text field (pickers, Command-Center, help search, Lobby filter):
+	// there "i"/"k" are typeable text, so Up/Down (which carry them) must not
+	// be used.
+	ArrowUp   keybind.Binding // ↑ — cursor up in a list with a text field
+	ArrowDown keybind.Binding // ↓ — cursor down in a list with a text field
+
 	// Roadmap tree only (flat list and Ready ignore them). "[" / "]" jump to
 	// the previous / next sibling (same parent, same depth). The fold keys
 	// are two-key sequences with the vim prefix "z" (foldPrefixKey): the
@@ -61,13 +68,16 @@ type keyMap struct {
 	Quit    keybind.Binding // q — quit (confirm)
 	QuitNow keybind.Binding // ctrl+c — quit at once, from every state (handled first in handleKey)
 	Help    keybind.Binding // ? — help overlay
-	Palette keybind.Binding // K or : — Command-Center
-	Picker  keybind.Binding // P — repo-picker (Lobby)
-	Ready   keybind.Binding // R — Ready
-	Waves   keybind.Binding // W — Waves view of the focused item
-	Search  keybind.Binding // / — search
-	Filter  keybind.Binding // f — facet filter
-	Yank    keybind.Binding // y — prefix of the yank sequences below (OSC52 + native)
+	// Backspace deletes the last character in the hand-rolled text fields
+	// (Command-Center query, help search); bubbles textinputs have their own.
+	Backspace keybind.Binding // backspace — delete character
+	Palette   keybind.Binding // K or : — Command-Center
+	Picker    keybind.Binding // P — repo-picker (Lobby)
+	Ready     keybind.Binding // R — Ready
+	Waves     keybind.Binding // W — Waves view of the focused item
+	Search    keybind.Binding // / — search
+	Filter    keybind.Binding // f — facet filter
+	Yank      keybind.Binding // y — prefix of the yank sequences below (OSC52 + native)
 	// Yank sequences (yankPrefixKey + one key): handleKey buffers the prefix.
 	YankFull keybind.Binding // yy — copy item file + children table
 	YankMeta keybind.Binding // ym — copy full front matter
@@ -198,6 +208,9 @@ func newKeyMap() keyMap {
 		Left:  keybind.NewBinding(keybind.WithKeys("left", "j"), keybind.WithHelp("←/j", "back/out")),
 		Right: keybind.NewBinding(keybind.WithKeys("right", "l"), keybind.WithHelp("→/l", "in/expand")),
 
+		ArrowUp:   keybind.NewBinding(keybind.WithKeys("up"), keybind.WithHelp("↑", "up")),
+		ArrowDown: keybind.NewBinding(keybind.WithKeys("down"), keybind.WithHelp("↓", "down")),
+
 		PrevSibling:  keybind.NewBinding(keybind.WithKeys("["), keybind.WithHelp("[", "previous sibling")),
 		NextSibling:  keybind.NewBinding(keybind.WithKeys("]"), keybind.WithHelp("]", "next sibling")),
 		ExpandNode:   keybind.NewBinding(keybind.WithKeys("zo"), keybind.WithHelp("zo", "expand node and children")),
@@ -213,11 +226,12 @@ func newKeyMap() keyMap {
 		Enter: keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "open/confirm")),
 		Back:  keybind.NewBinding(keybind.WithKeys("esc"), keybind.WithHelp("esc", "back")),
 		// Help shows only y/n: enter and esc are listed under Navigation.
-		Confirm: keybind.NewBinding(keybind.WithKeys("enter", "y"), keybind.WithHelp("y", "confirm dialog")),
-		Cancel:  keybind.NewBinding(keybind.WithKeys("esc", "n"), keybind.WithHelp("n", "cancel dialog")),
-		Quit:    keybind.NewBinding(keybind.WithKeys("q"), keybind.WithHelp("q", "quit")),
-		QuitNow: keybind.NewBinding(keybind.WithKeys("ctrl+c"), keybind.WithHelp("ctrl+c", "quit at once")),
-		Help:    keybind.NewBinding(keybind.WithKeys("?"), keybind.WithHelp("?", "help")),
+		Confirm:   keybind.NewBinding(keybind.WithKeys("enter", "y"), keybind.WithHelp("y", "confirm dialog")),
+		Cancel:    keybind.NewBinding(keybind.WithKeys("esc", "n"), keybind.WithHelp("n", "cancel dialog")),
+		Quit:      keybind.NewBinding(keybind.WithKeys("q"), keybind.WithHelp("q", "quit")),
+		QuitNow:   keybind.NewBinding(keybind.WithKeys("ctrl+c"), keybind.WithHelp("ctrl+c", "quit at once")),
+		Help:      keybind.NewBinding(keybind.WithKeys("?"), keybind.WithHelp("?", "help")),
+		Backspace: keybind.NewBinding(keybind.WithKeys("backspace"), keybind.WithHelp("backspace", "delete character")),
 		// bt-mx4k: ctrl+k retired -- K was long since bound and matches the
 		// D07 case convention (uppercase = view/global). One key, one
 		// function; the header gets six characters shorter, which counts at
@@ -299,6 +313,7 @@ func (k keyMap) helpGroups() []helpGroup {
 	return []helpGroup{
 		{"Navigation", []keybind.Binding{k.Up, k.Down, k.Left, k.Right, k.PrevSibling, k.NextSibling, k.ExpandNode, k.CollapseNode, k.ExpandAll, k.CollapseAll, k.PageUp, k.PageDown, k.Enter, k.Back, k.FocusIn, k.FocusOut}},
 		{"Dialogs", []keybind.Binding{k.Confirm, k.Cancel}},
+		{"Text fields", []keybind.Binding{k.ArrowUp, k.ArrowDown, k.Backspace}},
 		{"Views & Global", []keybind.Binding{k.Roadmap, k.FlatList, k.Ready, k.Waves, k.Picker, k.LayoutNext, k.LayoutPrev, k.Search, k.Filter, k.FilterClear, k.Refresh, k.Palette, k.Help, k.Quit, k.QuitNow}},
 		{"Actions", []keybind.Binding{k.Status, k.Type, k.Priority, k.Assign, k.TagAssign, k.Blocking, k.Create, k.Delete, k.Editor, k.Yank, k.YankFull, k.YankMeta, k.YankTOC, k.YankItem, k.YankList, k.Toggle, k.TagToggle, k.Sort, k.NewTag, k.RenameTag}},
 		// bean bt-a3a8: the Blocking-/Parent-Picker's own chip-strip cycles.

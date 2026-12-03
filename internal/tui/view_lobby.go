@@ -178,6 +178,7 @@ func (m model) repoPickerBody(w int) string {
 	b.WriteString(theme.Dim.Render(strings.Repeat("─", w)) + "\n")
 
 	filtered := m.filteredRepos()
+	rows := make([]string, len(filtered))
 	for i, r := range filtered {
 		cursor := "  "
 		nameStyle := lipgloss.NewStyle().Foreground(theme.Text)
@@ -200,7 +201,18 @@ func (m model) repoPickerBody(w int) string {
 		// priority, since the slug alone already disambiguates the row.
 		label := data.RepoSlug(r) + " — " + r
 		left := cursor + nameStyle.Render(truncate(label, nameW))
-		b.WriteString(pickerRowFill(left, metric, w) + "\n")
+		rows[i] = pickerRowFill(left, metric, w)
+	}
+	// Row window (GEN-1): the banner, filter line and column head cost 12
+	// lines, the footer 1 and the frame 2; pickerRowWindow reserves 13 itself,
+	// so it gets the terminal height minus the 3 it does not know about. An
+	// unsized model (height 0) keeps the fixed element cap.
+	termH := 0
+	if m.height > 0 {
+		termH = m.height - 3
+	}
+	for _, row := range pickerRowWindow(rows, m.repoList.cursor, termH) {
+		b.WriteString(row + "\n")
 	}
 	if len(filtered) == 0 && len(m.settings.Repos) > 0 {
 		b.WriteString(theme.Muted.Render("  (no matches)") + "\n")
@@ -365,13 +377,13 @@ func (m model) keyLobby(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	armed := m.lobbyEscArmed
 	m.lobbyEscArmed = false
 
-	// bt-l8e7: pickerNavUpHint/pickerNavDownHint (arrows only), so a filter text starting with "i" or
+	// bt-l8e7: keys.ArrowUp/keys.ArrowDown (arrows only), so a filter text starting with "i" or
 	// "k" (e.g. "ide") reaches the textinput untouched.
 	switch {
-	case keybind.Matches(msg, pickerNavUpHint):
+	case keybind.Matches(msg, keys.ArrowUp):
 		m.repoList.move(-1)
 		return m, nil
-	case keybind.Matches(msg, pickerNavDownHint):
+	case keybind.Matches(msg, keys.ArrowDown):
 		m.repoList.setLen(len(m.filteredRepos()))
 		m.repoList.move(1)
 		return m, nil

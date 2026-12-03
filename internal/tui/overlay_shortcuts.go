@@ -173,37 +173,37 @@ func (m model) scrollHelp(delta int) model {
 // focuses search (printable keys are text, enter keeps the term, esc clears
 // it); otherwise esc/?/q closes and ↑/↓/i/k/pgup/pgdn scroll.
 func (m model) keyHelp(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyEsc:
+	switch {
+	case keybind.Matches(msg, keys.Back):
 		if m.helpSearching || m.helpQuery != "" {
 			m.helpQuery, m.helpSearching, m.helpScroll = "", false, 0
 			return m, nil
 		}
 		return m.closeHelp(), nil
-	case tea.KeyUp:
+	case keybind.Matches(msg, keys.ArrowUp):
 		return m.scrollHelp(-1), nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, keys.ArrowDown):
 		return m.scrollHelp(1), nil
-	case tea.KeyPgUp:
+	case keybind.Matches(msg, keys.PageUp):
 		return m.scrollHelp(-m.helpHeight()), nil
-	case tea.KeyPgDown:
+	case keybind.Matches(msg, keys.PageDown):
 		return m.scrollHelp(m.helpHeight()), nil
 	}
 	if m.helpSearching {
-		switch msg.Type {
-		case tea.KeyEnter:
+		switch {
+		case keybind.Matches(msg, keys.Enter):
 			m.helpSearching = false
-		case tea.KeyBackspace:
+		case keybind.Matches(msg, keys.Backspace):
 			if r := []rune(m.helpQuery); len(r) > 0 {
 				m.helpQuery, m.helpScroll = string(r[:len(r)-1]), 0
 			}
-		case tea.KeyRunes, tea.KeySpace:
+		case msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace: // printable text, not a key
 			m.helpQuery, m.helpScroll = m.helpQuery+string(msg.Runes), 0
 		}
 		return m, nil
 	}
 	switch {
-	case keybind.Matches(msg, keys.Help), msg.String() == "q":
+	case keybind.Matches(msg, keys.Help), keybind.Matches(msg, keys.Quit):
 		return m.closeHelp(), nil
 	case keybind.Matches(msg, keys.Search):
 		m.helpSearching = true

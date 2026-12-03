@@ -1,0 +1,222 @@
+package tui
+
+// keys_rebind_test.go — KEY-1: capture handlers answer to keymap bindings, not
+// to key literals or tea.Key* constants. Each test rebinds a key and checks
+// that the handler follows it and the old key no longer acts.
+
+import (
+	"testing"
+
+	keybind "github.com/charmbracelet/bubbles/key"
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+func rebindKeys(t *testing.T) *keyMap {
+	t.Helper()
+	saved := keys
+	t.Cleanup(func() { keys = saved })
+	return &keys
+}
+
+func ctrlX() tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyCtrlX} }
+
+func ctrlKey(t tea.KeyType) tea.KeyMsg { return tea.KeyMsg{Type: t} }
+
+func bind(key string) keybind.Binding {
+	return keybind.NewBinding(keybind.WithKeys(key), keybind.WithHelp(key, "x"))
+}
+
+// rebindCase rebinds one keyMap binding to ctrl+x and checks the handler under
+// test: the old key must no longer act, ctrl+x must. setup builds the model
+// (and any state that makes the key observable), act sends one key to the
+// handler, took reports whether the key had its effect.
+type rebindCase struct {
+	name   string
+	rebind func(k *keyMap, b keybind.Binding)
+	old    tea.KeyMsg
+	setup  func(t *testing.T) model
+	act    func(m model, msg tea.KeyMsg) model
+	took   func(before, after model) bool
+}
+
+func runRebindCases(t *testing.T, cases []rebindCase) {
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			k := rebindKeys(t)
+			c.rebind(k, bind("ctrl+x"))
+			m := c.setup(t)
+			if c.took(m, c.act(m, c.old)) {
+				t.Errorf("old key %q still acts after the rebinding", c.old.String())
+			}
+			if !c.took(m, c.act(m, ctrlX())) {
+				t.Error("rebound key does not act")
+			}
+		})
+	}
+}
+
+func paletteModel(t *testing.T) model {
+	nm, _ := fixtureModel(t, fixtureBeans()).openPalette()
+	return nm.(model)
+}
+
+func paletteAct(m model, msg tea.KeyMsg) model { nm, _ := m.keyPalette(msg); return nm.(model) }
+
+func TestPaletteFollowsRebinding(t *testing.T) {
+	withQuery := func(q string, cursor int) func(*testing.T) model {
+		return func(t *testing.T) model {
+			m := paletteModel(t)
+			m.palQuery = q
+			m.palList.setLen(len(m.palFiltered()))
+			m.palList.cursor = cursor
+			return m
+		}
+	}
+	cursor := func(a, b model) bool { return a.palList.cursor != b.palList.cursor }
+	runRebindCases(t, []rebindCase{
+		{"back", func(k *keyMap, b keybind.Binding) { k.Back = b }, keyMsg(tea.KeyEsc), withQuery("", 0), paletteAct,
+			func(_, a model) bool { return !a.paletteOpen }},
+		{"quit now", func(k *keyMap, b keybind.Binding) { k.QuitNow = b }, ctrlKey(tea.KeyCtrlC), withQuery("", 0), paletteAct,
+			func(_, a model) bool { return !a.paletteOpen }},
+		{"enter", func(k *keyMap, b keybind.Binding) { k.Enter = b }, keyMsg(tea.KeyEnter), withQuery("rdy", 0), paletteAct,
+			func(_, a model) bool { return a.view == viewReady }},
+		{"backspace", func(k *keyMap, b keybind.Binding) { k.Backspace = b }, keyMsg(tea.KeyBackspace), withQuery("ab", 0), paletteAct,
+			func(_, a model) bool { return a.palQuery == "a" }},
+		{"arrow up", func(k *keyMap, b keybind.Binding) { k.ArrowUp = b }, keyMsg(tea.KeyUp), withQuery("", 1), paletteAct, cursor},
+		{"arrow down", func(k *keyMap, b keybind.Binding) { k.ArrowDown = b }, keyMsg(tea.KeyDown), withQuery("", 0), paletteAct, cursor},
+	})
+}
+
+func TestHelpFollowsRebinding(t *testing.T) {
+	help := func(searching bool, query string, scroll int) func(*testing.T) model {
+		return func(t *testing.T) model {
+			m := fixtureModel(t, fixtureBeans())
+			m.width, m.height = 80, 12
+			m.helpOpen, m.helpSearching, m.helpQuery, m.helpScroll = true, searching, query, scroll
+			if len(m.helpLines()) <= m.helpHeight()+scroll {
+				t.Fatal("setup: help must be taller than the window")
+			}
+			return m
+		}
+	}
+	act := func(m model, msg tea.KeyMsg) model { nm, _ := m.keyHelp(msg); return nm.(model) }
+	scrolled := func(b, a model) bool { return a.helpScroll != b.helpScroll }
+	runRebindCases(t, []rebindCase{
+		{"back", func(k *keyMap, b keybind.Binding) { k.Back = b }, keyMsg(tea.KeyEsc), help(false, "", 0), act,
+			func(_, a model) bool { return !a.helpOpen }},
+		{"quit", func(k *keyMap, b keybind.Binding) { k.Quit = b }, runeMsg('q'), help(false, "", 0), act,
+			func(_, a model) bool { return !a.helpOpen }},
+		{"help", func(k *keyMap, b keybind.Binding) { k.Help = b }, runeMsg('?'), help(false, "", 0), act,
+			func(_, a model) bool { return !a.helpOpen }},
+		{"search", func(k *keyMap, b keybind.Binding) { k.Search = b }, runeMsg('/'), help(false, "", 0), act,
+			func(_, a model) bool { return a.helpSearching }},
+		{"enter in search", func(k *keyMap, b keybind.Binding) { k.Enter = b }, keyMsg(tea.KeyEnter), help(true, "ab", 0), act,
+			func(_, a model) bool { return !a.helpSearching }},
+		{"backspace in search", func(k *keyMap, b keybind.Binding) { k.Backspace = b }, keyMsg(tea.KeyBackspace), help(true, "ab", 0), act,
+			func(_, a model) bool { return a.helpQuery == "a" }},
+		{"arrow up", func(k *keyMap, b keybind.Binding) { k.ArrowUp = b }, keyMsg(tea.KeyUp), help(true, "", 3), act, scrolled},
+		{"arrow down", func(k *keyMap, b keybind.Binding) { k.ArrowDown = b }, keyMsg(tea.KeyDown), help(true, "", 0), act, scrolled},
+		{"page up", func(k *keyMap, b keybind.Binding) { k.PageUp = b }, keyMsg(tea.KeyPgUp), help(false, "", 5), act, scrolled},
+		{"page down", func(k *keyMap, b keybind.Binding) { k.PageDown = b }, keyMsg(tea.KeyPgDown), help(false, "", 0), act, scrolled},
+	})
+}
+
+func TestSearchInputFollowsRebinding(t *testing.T) {
+	setup := func(t *testing.T) model {
+		m := fixtureModel(t, fixtureBeans())
+		m.searchActive = true
+		m.searchInput.Focus()
+		return m
+	}
+	act := func(m model, msg tea.KeyMsg) model { nm, _ := m.keySearchInput(msg); return nm.(model) }
+	closed := func(_, a model) bool { return !a.searchActive }
+	runRebindCases(t, []rebindCase{
+		{"back", func(k *keyMap, b keybind.Binding) { k.Back = b }, keyMsg(tea.KeyEsc), setup, act, closed},
+		{"enter", func(k *keyMap, b keybind.Binding) { k.Enter = b }, keyMsg(tea.KeyEnter), setup, act, closed},
+	})
+}
+
+func TestFormEscFollowsRebinding(t *testing.T) {
+	setup := func(t *testing.T) model {
+		nm, _ := fixtureModel(t, fixtureBeans()).openCreateForm()
+		return nm.(model)
+	}
+	act := func(m model, msg tea.KeyMsg) model { nm, _ := m.keyForm(msg); return nm.(model) }
+	runRebindCases(t, []rebindCase{
+		{"back", func(k *keyMap, b keybind.Binding) { k.Back = b }, keyMsg(tea.KeyEsc), setup, act,
+			func(_, a model) bool { return a.form == nil }},
+	})
+}
+
+func TestPickerFacetKeysFollowRebinding(t *testing.T) {
+	setup := func(t *testing.T) model { return fixtureModel(t, fixtureBeans()) }
+	act := func(m model, msg tea.KeyMsg) model {
+		f, _, changed := m.keyPickerFilter(newPickerFilter(), msg)
+		if changed {
+			m.blockFilter = f // carries the cycled chip out of the handler
+		}
+		return m
+	}
+	took := func(field func(pickerFilter) string) func(_, a model) bool {
+		return func(_, a model) bool { return field(a.blockFilter) != "" }
+	}
+	type fieldOf = func(pickerFilter) string
+	runRebindCases(t, []rebindCase{
+		{"type", func(k *keyMap, b keybind.Binding) { k.PickerFacetType = b }, ctrlKey(tea.KeyCtrlT), setup, act,
+			took(fieldOf(func(f pickerFilter) string { return f.facetType }))},
+		{"status", func(k *keyMap, b keybind.Binding) { k.PickerFacetStatus = b }, ctrlKey(tea.KeyCtrlN), setup, act,
+			took(fieldOf(func(f pickerFilter) string { return f.facetStatus }))},
+		{"priority", func(k *keyMap, b keybind.Binding) { k.PickerFacetPriority = b }, ctrlKey(tea.KeyCtrlP), setup, act,
+			took(fieldOf(func(f pickerFilter) string { return f.facetPriority }))},
+		{"tag", func(k *keyMap, b keybind.Binding) { k.PickerFacetTag = b }, ctrlKey(tea.KeyCtrlG),
+			func(t *testing.T) model { return fixtureModel(t, fixtureBeansTagged()) }, act,
+			took(fieldOf(func(f pickerFilter) string { return f.facetTag }))},
+	})
+}
+
+func TestArrowKeysFollowRebindingInListsWithTextFields(t *testing.T) {
+	tagPicker := func(cursor int) func(*testing.T) model {
+		return func(t *testing.T) model {
+			m := step(t, focusBean(fixtureModel(t, fixtureBeansTagged()), "tk-1"), runeMsg('g'))
+			m.tagInputSuggestCursor = cursor
+			return m
+		}
+	}
+	tagAct := func(m model, msg tea.KeyMsg) model { nm, _ := m.keyTagPicker(msg); return nm.(model) }
+	tagMoved := func(b, a model) bool { return a.tagInputSuggestCursor != b.tagInputSuggestCursor }
+
+	lobby := func(cursor int) func(*testing.T) model {
+		return func(t *testing.T) model {
+			m := lobbyFixtureModelWithClient(t, []string{"/tmp/repo-a", "/tmp/repo-b", "/tmp/repo-c"})
+			m.repoFilterOpen = true // keys.Up/Down are text there; only the arrows move
+			m.repoList.cursor = cursor
+			return m
+		}
+	}
+	lobbyAct := func(m model, msg tea.KeyMsg) model { nm, _ := m.keyLobby(msg); return nm.(model) }
+	lobbyMoved := func(b, a model) bool { return a.repoList.cursor != b.repoList.cursor }
+
+	picker := func(key rune, cursor int) func(*testing.T) model {
+		return func(t *testing.T) model {
+			m := step(t, focusBeanFull(fixtureModel(t, filterBeansFixture()), "tk-1"), runeMsg(key))
+			m.menu.cursor = cursor
+			return m
+		}
+	}
+	blockAct := func(m model, msg tea.KeyMsg) model { nm, _ := m.keyBlockingPicker(msg); return nm.(model) }
+	parentAct := func(m model, msg tea.KeyMsg) model { nm, _ := m.keyParentPicker(msg); return nm.(model) }
+	menuMoved := func(b, a model) bool { return a.menu.cursor != b.menu.cursor }
+
+	up := func(k *keyMap, b keybind.Binding) { k.ArrowUp = b }
+	down := func(k *keyMap, b keybind.Binding) { k.ArrowDown = b }
+	runRebindCases(t, []rebindCase{
+		{"tag picker up", up, keyMsg(tea.KeyUp), tagPicker(1), tagAct, tagMoved},
+		{"tag picker down", down, keyMsg(tea.KeyDown), tagPicker(0), tagAct, tagMoved},
+		{"lobby filter up", up, keyMsg(tea.KeyUp), lobby(1), lobbyAct, lobbyMoved},
+		{"lobby filter down", down, keyMsg(tea.KeyDown), lobby(0), lobbyAct, lobbyMoved},
+		{"blocking picker up", up, keyMsg(tea.KeyUp), picker('b', 1), blockAct, menuMoved},
+		{"blocking picker down", down, keyMsg(tea.KeyDown), picker('b', 0), blockAct, menuMoved},
+		{"parent picker up", up, keyMsg(tea.KeyUp), picker('a', 1), parentAct, menuMoved},
+		{"parent picker down", down, keyMsg(tea.KeyDown), picker('a', 0), parentAct, menuMoved},
+	})
+}

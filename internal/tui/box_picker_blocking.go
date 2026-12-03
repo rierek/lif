@@ -101,7 +101,7 @@ func (m model) openBlockingPicker() (model, tea.Cmd) {
 // the key contract mirrors keyTagPicker's exactly: a SMALL reserved set is
 // intercepted ahead of the input, EVERYTHING else belongs to it.
 //
-// Reserved: pickerNavUpHint/pickerNavDownHint (arrow-only bindings) for
+// Reserved: keys.ArrowUp/keys.ArrowDown (arrow-only bindings) for
 // cursor movement -- deliberately NOT keys.Up/keys.Down, whose "i"/"k" letter
 // aliases would become permanently untypeable here (keyTagPicker's own rationale, applied verbatim); esc
 // (discard) and enter (apply the pending diff) via keybind so a rebind stays
@@ -130,10 +130,10 @@ func (m model) openBlockingPicker() (model, tea.Cmd) {
 // that actually flips (TestBlockingPickerSelectionAfterFilterHitsRightBean).
 func (m model) keyBlockingPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
-	case keybind.Matches(msg, pickerNavUpHint):
+	case keybind.Matches(msg, keys.ArrowUp):
 		m.menu.move(-1)
 		return m, nil
-	case keybind.Matches(msg, pickerNavDownHint):
+	case keybind.Matches(msg, keys.ArrowDown):
 		m.menu.move(1)
 		return m, nil
 	}

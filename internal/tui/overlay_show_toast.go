@@ -77,7 +77,7 @@ type toastState struct {
 }
 
 // toastDebounceWindow: a second showToast call within this span of the last
-// toast, with the same stickiness, replaces its content in place
+// toast, with the same stickiness and lifetime, replaces its content in place
 // instead of starting a new generation + a new auto-dismiss tick (AC5 parity)
 // -- ONE timer, never stacked.
 const toastDebounceWindow = 300 * time.Millisecond
@@ -98,8 +98,9 @@ func toastDuration(kind toastKind) time.Duration {
 // a sticky toast (AC2 parity) never gets an auto-dismiss timer, a non-sticky
 // toast always gets one of its kind's duration. The debounce (AC5 parity)
 // only coalesces timers: a second toast within toastDebounceWindow of the
-// last one with the same stickiness replaces the content in place and keeps
-// the running timer (or none, if sticky). Any other replacement
+// last one with the same stickiness (and, if not sticky, the same lifetime)
+// replaces the content in place and keeps the running timer (or none, if
+// sticky). Any other replacement
 // starts a new generation, so a still-running tick of the old toast is stale
 // and cannot clear the new one.
 //
@@ -109,7 +110,7 @@ func toastDuration(kind toastKind) time.Duration {
 // clock (m.now()), never time.Now() directly.
 func (m model) showToast(kind toastKind, title, context string, target *toastTarget, sticky bool) (model, tea.Cmd) {
 	now := m.now()
-	if t := m.toast; t != nil && now.Sub(t.setAt) < toastDebounceWindow && t.sticky == sticky {
+	if t := m.toast; t != nil && now.Sub(t.setAt) < toastDebounceWindow && t.sticky == sticky && (sticky || toastDuration(t.kind) == toastDuration(kind)) {
 		c := *t
 		c.kind, c.title, c.context, c.target, c.setAt = kind, title, context, target, now
 		m.toast = &c

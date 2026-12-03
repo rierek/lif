@@ -424,3 +424,21 @@ func TestToastDebounceFollowsModelClock(t *testing.T) {
 		t.Fatalf("outside the window: want a new generation with timer, got seq %d cmd %v", m.toast.seq, cmd != nil)
 	}
 }
+
+// A toast of another lifetime that replaces a non-sticky toast inside the
+// debounce window gets its own generation and timer (info 5s -> error 8s).
+func TestToastWithOtherLifetimeInWindowStartsOwnTimer(t *testing.T) {
+	clock, advance := fixedClock()
+	m := model{width: 90, height: 24, clock: clock}
+	m, _ = m.showToast(toastInfo, "saved", "", nil, false)
+	infoSeq := m.toast.seq
+	advance(toastDebounceWindow / 2)
+	m, cmd := m.showToast(toastError, "failed", "", nil, false)
+	if cmd == nil || m.toast.seq == infoSeq {
+		t.Fatalf("error toast replacing info in the window must start a new generation with a timer: seq %d (old %d) cmd %v", m.toast.seq, infoSeq, cmd != nil)
+	}
+	tm, _ := m.Update(toastExpiredMsg{seq: infoSeq})
+	if nm := tm.(model); nm.toast == nil || nm.toast.title != "failed" {
+		t.Fatalf("the old info tick cleared the error toast: %+v", nm.toast)
+	}
+}

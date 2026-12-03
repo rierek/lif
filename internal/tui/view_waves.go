@@ -472,7 +472,7 @@ func (m model) wavesLocalBindings() []keybind.Binding {
 	var bs []keybind.Binding
 	focus := m.wavesFocusItem()
 	if wavesCardCount(m.waves.board) > 1 {
-		bs = append(bs, unionHint("↑↓←→", "move", keys.Up, keys.Down, keys.Left, keys.Right))
+		bs = append(bs, unionHint("", "move", keys.Up, keys.Down, keys.Left, keys.Right))
 	}
 	if focus != nil {
 		bs = append(bs, relabel(keys.Enter, "details"))

@@ -391,17 +391,40 @@ func labelHint(label, desc string) keybind.Binding {
 // key inline ("press / to filter").
 func hk(b keybind.Binding) string { return b.Help().Key }
 
+// hintKey is the short key text of b for a hint that lists several keys: the
+// first alias of its label ("↑/i" -> "↑", "pgup/j" -> "pgup"), because an
+// alias that only acts in another place (j and l page the detail body at
+// detail focus) must not be advertised where the handler ignores it.
+func hintKey(b keybind.Binding) string {
+	key, _, _ := strings.Cut(hk(b), "/")
+	return key
+}
+
+// joinHintKeys joins hint keys: direction arrows run together ("↑↓←→"),
+// everything else is separated by "/".
+func joinHintKeys(keys []string) string {
+	var b strings.Builder
+	for i, k := range keys {
+		isArrow := func(s string) bool { return strings.ContainsAny(s, "↑↓←→") && len([]rune(s)) == 1 }
+		if i > 0 && !(isArrow(k) && isArrow(keys[i-1])) {
+			b.WriteString("/")
+		}
+		b.WriteString(k)
+	}
+	return b.String()
+}
+
 // unionHint is a footer-only binding that shows the keys of several bindings
-// as one entry (for example the direction cross as "↑↓←→"). An empty key
-// shows the bindings' own key labels joined with "/".
+// as one entry (for example the direction cross as "↑↓←→"). The key shown is
+// derived from the bindings' own labels (hintKey, joinHintKeys).
 func unionHint(key, desc string, bs ...keybind.Binding) keybind.Binding {
 	var ks, labels []string
 	for _, b := range bs {
 		ks = append(ks, b.Keys()...)
-		labels = append(labels, hk(b))
+		labels = append(labels, hintKey(b))
 	}
 	if key == "" {
-		key = strings.Join(labels, "/")
+		key = joinHintKeys(labels)
 	}
 	return keybind.NewBinding(keybind.WithKeys(ks...), keybind.WithHelp(key, desc))
 }

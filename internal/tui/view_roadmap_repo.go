@@ -599,7 +599,7 @@ func treeRowParts(n treeNode, slug string) (head, title string) {
 		// PO-Wortlaut. hasKids is zero-value false on a placeholder node, so
 		// treeNodeMarker already returned the blank "  " above -- same width
 		// as every ▾/▸ marker, no layout shift (B03 precedent).
-		return indent + marker + theme.Muted.Render(fmt.Sprintf("%d archiviert — f→Archive", n.hiddenCount)), ""
+		return indent + marker + theme.Muted.Render(fmt.Sprintf("%d archiviert — %s→Archive", n.hiddenCount, hk(keys.Filter))), ""
 	}
 	if n.section != "" {
 		return indent + marker + theme.Dim.Render(n.section), ""

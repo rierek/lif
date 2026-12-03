@@ -455,7 +455,7 @@ func (m model) applyTagPickerDiff() (tea.Model, tea.Cmd) {
 func (m model) tagPickerBox() string {
 	var b strings.Builder
 
-	hint := []keybind.Binding{labelHint("type", "filter"), unionHint("↑/↓", "nav", keys.ArrowUp, keys.ArrowDown), relabel(keys.TagToggle, "toggle"), relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
+	hint := []keybind.Binding{labelHint("type", "filter"), unionHint("", "nav", keys.ArrowUp, keys.ArrowDown), relabel(keys.TagToggle, "toggle"), relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
 	if len(m.tagInputFiltered) == 0 && strings.TrimSpace(m.tagInput.Value()) != "" {
 		hint = []keybind.Binding{labelHint("no match", ""), relabel(keys.Enter, "create new tag"), relabel(keys.Back, "discard")}
 	}

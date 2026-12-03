@@ -109,7 +109,7 @@ func filterMenuLocalBindings() []keybind.Binding {
 // field means a layout with a filter bar, whose ring always has two or more
 // targets, so tab and shift+tab are always listed (AC12).
 func filterFieldLocalBindings() []keybind.Binding {
-	return []keybind.Binding{unionHint("←/→", "field", keys.Left, keys.Right), keys.FocusIn, keys.FocusOut, relabel(keys.Enter, "values"), keys.FilterClear, keys.Back}
+	return []keybind.Binding{unionHint("", "field", keys.Left, keys.Right), keys.FocusIn, keys.FocusOut, relabel(keys.Enter, "values"), keys.FilterClear, keys.Back}
 }
 
 // valueMenuLocalBindings is the Value-Menu overlay's own footer set
@@ -220,7 +220,7 @@ func searchLocalBindings() []keybind.Binding {
 // one exists here too, kept intentionally short since the modal's own hint
 // is the primary surface.
 func paletteLocalBindings() []keybind.Binding {
-	return []keybind.Binding{labelHint("type", "filter"), unionHint("↑↓", "select", keys.ArrowUp, keys.ArrowDown), relabel(keys.Enter, "run"), relabel(keys.Back, "close")}
+	return []keybind.Binding{labelHint("type", "filter"), unionHint("", "select", keys.ArrowUp, keys.ArrowDown), relabel(keys.Enter, "run"), relabel(keys.Back, "close")}
 }
 
 func helpLocalBindings() []keybind.Binding {

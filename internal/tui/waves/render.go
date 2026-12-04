@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
 
+	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
 )
 
@@ -323,22 +324,18 @@ func (cv *canvas) put(x, y int, s string, st sty) int {
 // rows, bottom border with ID and the hints about edges outside the root.
 func (cv *canvas) card(c *card, x int, o RenderOpts, critical bool) {
 	y := y0(c.row)
-	muted := c.it.Status == "completed" || o.Dimmed[c.id]
+	muted := !data.IsOpenStatus(c.it.Status) || o.Dimmed[c.id]
 	frame, text, sub := sty{fg: theme.Overlay}, sty{fg: theme.Text}, sty{fg: theme.Subtext}
 	if muted {
 		frame, text, sub = sty{fg: theme.Surface}, sty{fg: theme.Overlay}, sty{fg: theme.Surface}
 	}
-	heavy := false
 	switch c.id {
 	case o.Mark:
-		frame, heavy = sty{fg: theme.Teal}, true
+		frame = sty{fg: theme.Teal}
 	case o.Focus:
-		frame, heavy = sty{fg: theme.Mauve}, true
+		frame = sty{fg: theme.Mauve}
 	}
-	tl, tr, bl, br, hz, vt := '╭', '╮', '╰', '╯', '─', '│'
-	if heavy {
-		tl, tr, bl, br, hz, vt = '┏', '┓', '┗', '┛', '━', '┃'
-	}
+	const tl, tr, bl, br, hz, vt = '╭', '╮', '╰', '╯', '─', '│'
 	for dy := range cardH {
 		for dx := range cardW {
 			r, st := ' ', sty{}

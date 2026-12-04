@@ -18,6 +18,7 @@ package tui
 
 import (
 	"reflect"
+	"strings"
 
 	keybind "github.com/charmbracelet/bubbles/key"
 )
@@ -33,6 +34,13 @@ type keyMap struct {
 	Down  keybind.Binding
 	Left  keybind.Binding
 	Right keybind.Binding
+
+	// ArrowUp/ArrowDown are the arrow-only cursor keys of every list that
+	// hosts a text field (pickers, Command-Center, help search, Lobby filter):
+	// there "i"/"k" are typeable text, so Up/Down (which carry them) must not
+	// be used.
+	ArrowUp   keybind.Binding // ↑ — cursor up in a list with a text field
+	ArrowDown keybind.Binding // ↓ — cursor down in a list with a text field
 
 	// Roadmap tree only (flat list and Ready ignore them). "[" / "]" jump to
 	// the previous / next sibling (same parent, same depth). The fold keys
@@ -61,13 +69,16 @@ type keyMap struct {
 	Quit    keybind.Binding // q — quit (confirm)
 	QuitNow keybind.Binding // ctrl+c — quit at once, from every state (handled first in handleKey)
 	Help    keybind.Binding // ? — help overlay
-	Palette keybind.Binding // K or : — Command-Center
-	Picker  keybind.Binding // P — repo-picker (Lobby)
-	Ready   keybind.Binding // R — Ready
-	Waves   keybind.Binding // W — Waves view of the focused item
-	Search  keybind.Binding // / — search
-	Filter  keybind.Binding // f — facet filter
-	Yank    keybind.Binding // y — prefix of the yank sequences below (OSC52 + native)
+	// Backspace deletes the last character in the hand-rolled text fields
+	// (Command-Center query, help search); bubbles textinputs have their own.
+	Backspace keybind.Binding // backspace — delete character
+	Palette   keybind.Binding // K or : — Command-Center
+	Picker    keybind.Binding // P — repo-picker (Lobby)
+	Ready     keybind.Binding // R — Ready
+	Waves     keybind.Binding // W — Waves view of the focused item
+	Search    keybind.Binding // / — search
+	Filter    keybind.Binding // f — facet filter
+	Yank      keybind.Binding // y — prefix of the yank sequences below (OSC52 + native)
 	// Yank sequences (yankPrefixKey + one key): handleKey buffers the prefix.
 	YankFull keybind.Binding // yy — copy item file + children table
 	YankMeta keybind.Binding // ym — copy full front matter
@@ -115,6 +126,10 @@ type keyMap struct {
 	// so the two coexist without tripping that drift guard.
 	TagToggle keybind.Binding // space — toggle tag (Tag-Picker, space-only)
 
+	// BlockingToggle is the Blocking-Picker's space-only membership toggle:
+	// "x" stays a typeable character there (search field), see TagToggle.
+	BlockingToggle keybind.Binding // space — toggle blocking (Blocking-Picker)
+
 	// PickerFacet* (bean bt-a3a8, PO-Nebenbefund N7) are the Blocking-/
 	// Parent-Picker's OWN chip-strip cycles (box_picker_filter.go). They are
 	// deliberately CTRL-CHORDS, not the mnemonic bare letters t/s/p: both
@@ -160,6 +175,29 @@ type keyMap struct {
 	LayoutNext keybind.Binding // v — next layout
 	LayoutPrev keybind.Binding // shift+v — previous layout
 
+	// WavesView is the Waves view's own binding set: keys that only act
+	// inside that view, so they cannot collide with the global ones of the
+	// same letter (c, b).
+	WavesView wavesKeySet
+
+	// LobbyView is the Lobby's own binding set; every other Lobby key is a
+	// global binding (Enter, Back, Search, Quit, Help, Up, Down).
+	LobbyView lobbyKeySet
+}
+
+// lobbyKeySet is the view-local binding set of the Lobby (keyLobby).
+type lobbyKeySet struct {
+	Settings keybind.Binding // s — open the Settings form (repo list)
+}
+
+// wavesKeySet is the view-local binding set of the Waves view. The handler
+// (keyWaves, view_waves.go), the footer and the help overlay all read it.
+type wavesKeySet struct {
+	Into     keybind.Binding // o — make the focus card the root
+	Up       keybind.Binding // backspace — make the root's parent the root
+	Level    keybind.Binding // tab — open the level picker
+	Edge     keybind.Binding // b — mark a card, then set/remove the edge
+	Critical keybind.Binding // c — toggle the critical-path highlight
 }
 
 // newKeyMap returns the currently active keybinding set. The direction cross
@@ -175,13 +213,16 @@ func newKeyMap() keyMap {
 		Left:  keybind.NewBinding(keybind.WithKeys("left", "j"), keybind.WithHelp("←/j", "back/out")),
 		Right: keybind.NewBinding(keybind.WithKeys("right", "l"), keybind.WithHelp("→/l", "in/expand")),
 
+		ArrowUp:   keybind.NewBinding(keybind.WithKeys("up"), keybind.WithHelp("↑", "up")),
+		ArrowDown: keybind.NewBinding(keybind.WithKeys("down"), keybind.WithHelp("↓", "down")),
+
 		PrevSibling:  keybind.NewBinding(keybind.WithKeys("["), keybind.WithHelp("[", "previous sibling")),
 		NextSibling:  keybind.NewBinding(keybind.WithKeys("]"), keybind.WithHelp("]", "next sibling")),
 		ExpandNode:   keybind.NewBinding(keybind.WithKeys("zo"), keybind.WithHelp("zo", "expand node and children")),
 		CollapseNode: keybind.NewBinding(keybind.WithKeys("zc"), keybind.WithHelp("zc", "collapse node and children")),
 		ExpandAll:    keybind.NewBinding(keybind.WithKeys("zR"), keybind.WithHelp("zR", "expand all")),
-		PageUp:       boxFormPageUp,
-		PageDown:     boxFormPageDown,
+		PageUp:       keybind.NewBinding(keybind.WithKeys("pgup"), keybind.WithHelp("pgup/j", "scroll body up (detail focus: j)")),
+		PageDown:     keybind.NewBinding(keybind.WithKeys("pgdown"), keybind.WithHelp("pgdn/l", "scroll body down (detail focus: l)")),
 		CollapseAll:  keybind.NewBinding(keybind.WithKeys("zM"), keybind.WithHelp("zM", "collapse all")),
 
 		FocusIn:  keybind.NewBinding(keybind.WithKeys("tab"), keybind.WithHelp("tab", "next focus")),
@@ -190,11 +231,12 @@ func newKeyMap() keyMap {
 		Enter: keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "open/confirm")),
 		Back:  keybind.NewBinding(keybind.WithKeys("esc"), keybind.WithHelp("esc", "back")),
 		// Help shows only y/n: enter and esc are listed under Navigation.
-		Confirm: keybind.NewBinding(keybind.WithKeys("enter", "y"), keybind.WithHelp("y", "confirm dialog")),
-		Cancel:  keybind.NewBinding(keybind.WithKeys("esc", "n"), keybind.WithHelp("n", "cancel dialog")),
-		Quit:    keybind.NewBinding(keybind.WithKeys("q"), keybind.WithHelp("q", "quit")),
-		QuitNow: keybind.NewBinding(keybind.WithKeys("ctrl+c"), keybind.WithHelp("ctrl+c", "quit at once")),
-		Help:    keybind.NewBinding(keybind.WithKeys("?"), keybind.WithHelp("?", "help")),
+		Confirm:   keybind.NewBinding(keybind.WithKeys("enter", "y"), keybind.WithHelp("y", "confirm dialog")),
+		Cancel:    keybind.NewBinding(keybind.WithKeys("esc", "n"), keybind.WithHelp("n", "cancel dialog")),
+		Quit:      keybind.NewBinding(keybind.WithKeys("q"), keybind.WithHelp("q", "quit")),
+		QuitNow:   keybind.NewBinding(keybind.WithKeys("ctrl+c"), keybind.WithHelp("ctrl+c", "quit at once")),
+		Help:      keybind.NewBinding(keybind.WithKeys("?"), keybind.WithHelp("?", "help")),
+		Backspace: keybind.NewBinding(keybind.WithKeys("backspace"), keybind.WithHelp("backspace", "delete character")),
 		// bt-mx4k: ctrl+k retired -- K was long since bound and matches the
 		// D07 case convention (uppercase = view/global). One key, one
 		// function; the header gets six characters shorter, which counts at
@@ -236,6 +278,8 @@ func newKeyMap() keyMap {
 
 		TagToggle: keybind.NewBinding(keybind.WithKeys(" "), keybind.WithHelp("space", "Toggle tag")),
 
+		BlockingToggle: keybind.NewBinding(keybind.WithKeys(" "), keybind.WithHelp("space", "Toggle blocking")),
+
 		PickerFacetType:     keybind.NewBinding(keybind.WithKeys("ctrl+t"), keybind.WithHelp("^t", "picker: type filter")),
 		PickerFacetStatus:   keybind.NewBinding(keybind.WithKeys("ctrl+n"), keybind.WithHelp("^n", "picker: status filter")),
 		PickerFacetPriority: keybind.NewBinding(keybind.WithKeys("ctrl+p"), keybind.WithHelp("^p", "picker: priority filter")),
@@ -245,6 +289,17 @@ func newKeyMap() keyMap {
 
 		LayoutNext: keybind.NewBinding(keybind.WithKeys("v"), keybind.WithHelp("v", "next layout")),
 		LayoutPrev: keybind.NewBinding(keybind.WithKeys("V"), keybind.WithHelp("shift+v", "previous layout")),
+
+		WavesView: wavesKeySet{
+			Into:     keybind.NewBinding(keybind.WithKeys("o"), keybind.WithHelp("o", "open")),
+			Up:       keybind.NewBinding(keybind.WithKeys("backspace"), keybind.WithHelp("backspace", "up")),
+			Level:    keybind.NewBinding(keybind.WithKeys("tab"), keybind.WithHelp("tab", "level")),
+			Edge:     keybind.NewBinding(keybind.WithKeys("b"), keybind.WithHelp("b", "edge")),
+			Critical: keybind.NewBinding(keybind.WithKeys("c"), keybind.WithHelp("c", "critical path")),
+		},
+		LobbyView: lobbyKeySet{
+			Settings: keybind.NewBinding(keybind.WithKeys("s"), keybind.WithHelp("s", "settings")),
+		},
 	}
 }
 
@@ -265,14 +320,17 @@ func (k keyMap) helpGroups() []helpGroup {
 	return []helpGroup{
 		{"Navigation", []keybind.Binding{k.Up, k.Down, k.Left, k.Right, k.PrevSibling, k.NextSibling, k.ExpandNode, k.CollapseNode, k.ExpandAll, k.CollapseAll, k.PageUp, k.PageDown, k.Enter, k.Back, k.FocusIn, k.FocusOut}},
 		{"Dialogs", []keybind.Binding{k.Confirm, k.Cancel}},
+		{"Text fields", []keybind.Binding{k.ArrowUp, k.ArrowDown, k.Backspace}},
 		{"Views & Global", []keybind.Binding{k.Roadmap, k.FlatList, k.Ready, k.Waves, k.Picker, k.LayoutNext, k.LayoutPrev, k.Search, k.Filter, k.FilterClear, k.Refresh, k.Palette, k.Help, k.Quit, k.QuitNow}},
-		{"Actions", []keybind.Binding{k.Status, k.Type, k.Priority, k.Assign, k.TagAssign, k.Blocking, k.Create, k.Delete, k.Editor, k.Yank, k.YankFull, k.YankMeta, k.YankTOC, k.YankItem, k.YankList, k.Toggle, k.TagToggle, k.Sort, k.NewTag, k.RenameTag}},
+		{"Actions", []keybind.Binding{k.Status, k.Type, k.Priority, k.Assign, k.TagAssign, k.Blocking, k.Create, k.Delete, k.Editor, k.Yank, k.YankFull, k.YankMeta, k.YankTOC, k.YankItem, k.YankList, k.Toggle, k.TagToggle, k.BlockingToggle, k.Sort, k.NewTag, k.RenameTag}},
 		// bean bt-a3a8: the Blocking-/Parent-Picker's own chip-strip cycles.
 		// Their own group rather than an append to "Actions" -- they are
 		// overlay-local controls that only exist while a picker is open, and
 		// burying four ctrl-chords at the tail of a 15-item global action
 		// list would read as if they worked anywhere.
 		{"Picker filter", []keybind.Binding{k.PickerFacetType, k.PickerFacetStatus, k.PickerFacetPriority, k.PickerFacetTag}},
+		{"Waves view", []keybind.Binding{k.WavesView.Into, k.WavesView.Up, k.WavesView.Level, k.WavesView.Edge, k.WavesView.Critical}},
+		{"Lobby", []keybind.Binding{k.LobbyView.Settings}},
 	}
 }
 
@@ -310,6 +368,67 @@ func globalBindings() []keybind.Binding {
 	return []keybind.Binding{keys.Palette, keys.Picker, keys.Help, keys.Quit}
 }
 
+// relabel returns b's keys under another footer label: a context-dependent
+// label is its own Binding value derived from the keymap, never a rename in
+// the renderer (KEY-14). The key shown stays b's own.
+func relabel(b keybind.Binding, desc string) keybind.Binding {
+	return keybind.NewBinding(keybind.WithKeys(b.Keys()...), keybind.WithHelp(b.Help().Key, desc))
+}
+
+// relabelKeys is relabel for a hint that names every key of b ("enter/y") as
+// the key part, for modal hints where the alias is part of the message.
+func relabelKeys(b keybind.Binding, desc string) keybind.Binding {
+	return keybind.NewBinding(keybind.WithKeys(b.Keys()...), keybind.WithHelp(strings.Join(b.Keys(), "/"), desc))
+}
+
+// labelHint is a hint entry that names no key: text the user types ("type")
+// or any key ("any key").
+func labelHint(label, desc string) keybind.Binding {
+	return keybind.NewBinding(keybind.WithHelp(label, desc))
+}
+
+// hk is the key text of b as the keymap labels it, for sentences that name a
+// key inline ("press / to filter").
+func hk(b keybind.Binding) string { return b.Help().Key }
+
+// hintKey is the short key text of b for a hint that lists several keys: the
+// first alias of its label ("↑/i" -> "↑", "pgup/j" -> "pgup"), because an
+// alias that only acts in another place (j and l page the detail body at
+// detail focus) must not be advertised where the handler ignores it.
+func hintKey(b keybind.Binding) string {
+	key, _, _ := strings.Cut(hk(b), "/")
+	return key
+}
+
+// joinHintKeys joins hint keys: direction arrows run together ("↑↓←→"),
+// everything else is separated by "/".
+func joinHintKeys(keys []string) string {
+	var b strings.Builder
+	for i, k := range keys {
+		isArrow := func(s string) bool { return strings.ContainsAny(s, "↑↓←→") && len([]rune(s)) == 1 }
+		if i > 0 && !(isArrow(k) && isArrow(keys[i-1])) {
+			b.WriteString("/")
+		}
+		b.WriteString(k)
+	}
+	return b.String()
+}
+
+// unionHint is a footer-only binding that shows the keys of several bindings
+// as one entry (for example the direction cross as "↑↓←→"). The key shown is
+// derived from the bindings' own labels (hintKey, joinHintKeys).
+func unionHint(key, desc string, bs ...keybind.Binding) keybind.Binding {
+	var ks, labels []string
+	for _, b := range bs {
+		ks = append(ks, b.Keys()...)
+		labels = append(labels, hintKey(b))
+	}
+	if key == "" {
+		key = joinHintKeys(labels)
+	}
+	return keybind.NewBinding(keybind.WithKeys(ks...), keybind.WithHelp(key, desc))
+}
+
 // bindHas reports whether key k is part of binding b (exact match).
 func bindHas(b keybind.Binding, k string) bool {
 	for _, v := range b.Keys() {
@@ -339,18 +458,24 @@ func navKey(k string) string {
 	return k
 }
 
-// boundKeys returns every key string some keyMap binding answers to, so
-// tui.actions cannot claim one.
+// boundKeys returns every key string some keyMap binding answers to, view-
+// local binding sets included, so tui.actions cannot claim one.
 func (k keyMap) boundKeys() map[string]bool {
 	bound := map[string]bool{}
-	v := reflect.ValueOf(k)
-	for i := 0; i < v.NumField(); i++ {
-		if b, ok := v.Field(i).Interface().(keybind.Binding); ok {
-			for _, key := range b.Keys() {
-				bound[key] = true
+	var scan func(v reflect.Value)
+	scan = func(v reflect.Value) {
+		for i := 0; i < v.NumField(); i++ {
+			f := v.Field(i)
+			if b, ok := f.Interface().(keybind.Binding); ok {
+				for _, key := range b.Keys() {
+					bound[key] = true
+				}
+			} else if f.Kind() == reflect.Struct {
+				scan(f)
 			}
 		}
 	}
+	scan(reflect.ValueOf(k))
 	bound[foldPrefixKey] = true // prefix of the fold sequences zo/zc/zR/zM
 	return bound
 }

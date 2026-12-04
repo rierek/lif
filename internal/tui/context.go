@@ -152,14 +152,9 @@ func bodyTOC(body string) string {
 	return out.String()
 }
 
-// contextPriority applies the same "" -> "normal" default every other view
-// in this package already uses (metaSectionBody, view_detail_bean.go).
-func contextPriority(p string) string {
-	if p == "" {
-		return "normal"
-	}
-	return p
-}
+// contextPriority applies the same default-priority rule every other view in
+// this package uses (metaSectionBody, box_detail_form_panels.go).
+func contextPriority(p string) string { return data.EffectivePriority(p) }
 
 // contextBeanTable renders an already-resolved, already-sorted bean slice
 // (idx.Children -- NewIndex sorts via sortBeans at build time, no re-sort

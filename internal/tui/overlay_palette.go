@@ -27,8 +27,9 @@ import (
 	"slices"
 	"strings"
 
+	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/rierek/lif/internal/tui/config"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
 )
@@ -182,30 +183,32 @@ func (m model) openPalette() (tea.Model, tea.Cmd) {
 // no longer a bean-search half to keep fresh, so both branches now just
 // resync palList and return.
 func (m model) keyPalette(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyEsc, tea.KeyCtrlC:
+	// Cursor movement is arrows only (keys.ArrowUp/ArrowDown): "i"/"k" are
+	// text here.
+	switch {
+	case keybind.Matches(msg, keys.Back), keybind.Matches(msg, keys.QuitNow):
 		m.paletteOpen = false
 		return m, nil
-	case tea.KeyUp:
+	case keybind.Matches(msg, keys.ArrowUp):
 		m.palList.move(-1)
 		return m, nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, keys.ArrowDown):
 		m.palList.move(1)
 		return m, nil
-	case tea.KeyEnter:
+	case keybind.Matches(msg, keys.Enter):
 		items := m.palFiltered()
 		if m.palList.cursor >= 0 && m.palList.cursor < len(items) {
 			return m.dispatchPalette(items[m.palList.cursor])
 		}
 		return m, nil
-	case tea.KeyBackspace:
+	case keybind.Matches(msg, keys.Backspace):
 		if len(m.palQuery) > 0 {
 			r := []rune(m.palQuery)
 			m.palQuery = string(r[:len(r)-1])
 			m.palList.setLen(len(m.palFiltered()))
 		}
 		return m, nil
-	case tea.KeyRunes, tea.KeySpace:
+	case msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace: // printable text, not a key
 		m.palQuery += string(msg.Runes)
 		m.palList.setLen(len(m.palFiltered()))
 		return m, nil
@@ -259,35 +262,12 @@ func (m model) dispatchPalette(it paletteItem) (tea.Model, tea.Cmd) {
 		case "delete":
 			return m.openDeleteConfirm(), nil
 		case "create":
-			// F1 (Review-Runde 2, Async-Gap-Clobbering, Finding 1b): the
-			// Command-Center is a genuine second entry point to the SAME
-			// handlers (dispatchPalette's doc-stamp) -- it needs its OWN copy
-			// of the same single-create guard keyNodeAction's Create case
-			// (update.go) and submitForm's "create" case (box_confirm_
-			// create.go) already enforce, since neither of those call sites
-			// runs on this path (types.go doc-stamp: THREE guarded call
-			// sites now, not two).
-			if m.pendingCreate != nil {
-				m.err = createInFlightNote
-				// bt-81f0: m.err's rendering anbindung is gone -- Toast is
-				// now the ONE visible channel. kind=toastWarn (bt-tm4a): the
-				// in-flight guard is a hint ("please wait"), not a hard
-				// error -- matches keyNodeAction's own copy of this guard
-				// (update.go:747) and submitForm's (box_confirm_create.go),
-				// all three createInFlightNote sites now agree on one
-				// severity.
-				var toastCmd tea.Cmd
-				m, toastCmd = m.showToast(toastWarn, createInFlightNote, "", nil, false)
-				return m, toastCmd
-			}
+			// openCreateForm holds the single-create guard (F1, Finding 1b).
 			return m.openCreateForm()
 		case "go_ready":
-			m.view = viewReady
-			m.readyList.setLen(len(m.readyVisible()))
-			return m, nil
+			return m.showView(viewReady, false), nil
 		case "go_roadmap":
-			m.view = viewRoadmapRepo
-			return m, nil
+			return m.showView(viewRoadmapRepo, false), nil
 		case "go_waves":
 			// beans-wrj0 (R-10): the SAME entry as keys.Waves (keyView); the
 			// focused item (inside Waves: the focus card) becomes the root.
@@ -319,7 +299,7 @@ func (m model) dispatchPalette(it paletteItem) (tea.Model, tea.Cmd) {
 			return m.openTagManagementPage()
 		case "settings":
 			// E5 Task 5 (bean bt-0l8c): opens the Settings-Form
-			// (box_form_settings.go) -- same open-form shape as edit_title,
+			// (form_edit_settings.go) -- same open-form shape as edit_title,
 			// no mutTarget (settings are repo-independent).
 			return m.openSettingsForm()
 		case "open_docs":
@@ -352,15 +332,24 @@ func (m model) registerProject() (tea.Model, tea.Cmd) {
 		}
 	}
 	repos := append(append([]string{}, m.settings.Repos...), repoDir)
-	if err := config.SaveUserSettings(repos, m.settings.Editor, m.settings.Theme.Accent, m.settings.Layout.TreeWidth); err != nil {
-		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, err.Error(), "", nil, false)
-		return m, toastCmd
+	return m, registerRepoCmd(repos, m.settings, data.RepoSlug(repoDir))
+}
+
+// applyRepoRegistered shows registerRepoCmd's outcome and, on success, adds the
+// repo to the live settings.
+func (m model) applyRepoRegistered(msg repoRegisteredMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		return m.showToast(toastError, msg.err.Error(), "", nil, false)
 	}
-	m.settings.Repos = repos
-	var toastCmd tea.Cmd
-	m, toastCmd = m.showToast(toastInfo, "Registered: "+data.RepoSlug(repoDir), "", nil, false)
-	return m, toastCmd
+	m.settings.Repos = msg.repos
+	return m.showToast(toastInfo, "Registered: "+msg.slug, "", nil, false)
+}
+
+// paletteChromeLines is what the Command-Center spends outside its command
+// rows: border (2), title, query line and separator (3), the line before the
+// hint and the hint itself, which wraps to as many lines as the width needs.
+func paletteChromeLines(hint []keybind.Binding, width int) int {
+	return 2 + 3 + 1 + lipgloss.Height(wrapText(renderBindings(hint), modalContentWidth(width)))
 }
 
 // paletteBox renders the floating Command-Center -- actions render PLAIN +
@@ -373,19 +362,30 @@ func (m model) registerProject() (tea.Model, tea.Cmd) {
 func (m model) paletteBox() string {
 	items := m.palFiltered()
 	var b strings.Builder
+	width, hint := clampModalWidth(48, m.width), paletteLocalBindings()
 	b.WriteString(theme.Accent.Render("> ") + m.palQuery + "▏\n")
-	b.WriteString(theme.Dim.Render(strings.Repeat("─", 44)) + "\n")
+	b.WriteString(theme.Dim.Render(strings.Repeat("─", min(44, modalContentWidth(width)-2))) + "\n")
 	if len(items) == 0 {
 		b.WriteString(theme.Dim.Render("(no matches)") + "\n")
 	}
 
-	b.WriteString(menuList(len(items), m.palList.cursor, func(i int, sel bool) string {
-		label := items[i].label
+	// Row window (GEN-1): the box keeps its frame and exit hint on any
+	// terminal height; the cursor row stays inside the window.
+	lo, hi := 0, len(items)
+	if m.height > 0 {
+		labels := make([]string, len(items))
+		for i, it := range items {
+			labels[i] = it.label
+		}
+		lo, hi = rowWindow(labels, m.palList.cursor, max(m.height-paletteChromeLines(hint, width), pickerMinRows))
+	}
+	b.WriteString(menuList(hi-lo, m.palList.cursor-lo, func(i int, sel bool) string {
+		label := items[lo+i].label
 		if sel {
 			label = theme.Header.Render(label)
 		}
 		return label
 	}))
 
-	return modalPanel("Command-Center", b.String(), "type: filter   ↑↓: select   enter: run   esc: close", clampModalWidth(48, m.width), theme.Mauve)
+	return modalPanel("Command-Center", b.String(), hint, width, theme.Mauve)
 }

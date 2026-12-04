@@ -25,7 +25,7 @@ func cmpOrder(a, b *item.Item) int {
 func (b *Board) collectCards(idx *data.Index, rootID string) {
 	var kids []*item.Item
 	for _, it := range idx.Children[rootID] {
-		if it.Status != "scrapped" {
+		if !data.IsScrapped(it.Status) {
 			kids = append(kids, it)
 		}
 	}
@@ -291,7 +291,7 @@ func (b *Board) findCritical() {
 		best := map[string]int{}
 		for _, c := range order {
 			w := 1
-			if c.it.Status == "completed" {
+			if !data.IsOpenStatus(c.it.Status) { // done: weight 0
 				w = 0
 			}
 			top := -1

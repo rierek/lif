@@ -24,29 +24,19 @@ package tui
 //     two competing ones -- see boxFormNav's own doc comment for the rule.
 
 import (
-	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/rierek/lif/pkg/item"
 )
 
-// boxFormPageUp/boxFormPageDown page the focused Detail pane by one FULL
-// screen (bean bt-adkn, PO-Entscheidung 2026-07-20: pgup/pgdn -- ctrl+i is
-// Tab (0x09, indistinguishable), ctrl+k is the Command-Palette, both
-// excluded; pgup/pgdn mean exactly "blaettern" and collide with nothing,
-// TestKeymapNoCtrlSQ is the precedent for hard terminal-collision guards).
-//
-// Standalone keybind.Bindings, NOT keyMap fields: keymap_test.go's
-// TestHelpGroupsCoverEveryBindingExactlyOnce reflects over keyMap fields only,
-// and these are Detail-region-local keys, not global Help entries.
+// keys.PageUp/keys.PageDown (pgup/pgdn, bean bt-adkn, PO-Entscheidung
+// 2026-07-20: ctrl+i is Tab and ctrl+k is the Command-Palette, both excluded;
+// TestKeymapNoCtrlSQ is the precedent for hard terminal-collision guards) page
+// the focused Detail pane by one FULL screen.
 //
 // Both route through the SAME adjustBoxFormScroll mutation point up/down and
 // the wheel use (keyDetailFocus, update.go), one screen == boxFormScrollBounds'
 // reported height, so line-wise and page-wise scrolling can never drift on the
 // reset/clamp rules (SSTD load-bearing constraint).
-var (
-	boxFormPageUp   = keybind.NewBinding(keybind.WithKeys("pgup"), keybind.WithHelp("pgup/j", "scroll body up (detail focus: j)"))
-	boxFormPageDown = keybind.NewBinding(keybind.WithKeys("pgdown"), keybind.WithHelp("pgdn/l", "scroll body down (detail focus: l)"))
-)
 
 // boxFormRow* index detailBoxForm's block slice (boxFormBlocks,
 // box_detail_form.go) -- one entry per rendered layout row.

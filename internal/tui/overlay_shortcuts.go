@@ -136,23 +136,27 @@ func (m model) helpLines() []string {
 // content is taller than the window).
 func (m model) helpBox() string {
 	lines := m.helpLines()
-	footer := "/: search · ↑/↓/pgup/pgdn: scroll · esc/?/q: close"
-	if m.helpSearching {
-		footer = "type to search · enter: done · esc: clear"
+	hint := []keybind.Binding{
+		relabel(keys.Search, "search"), unionHint("", "scroll", keys.ArrowUp, keys.ArrowDown, keys.PageUp, keys.PageDown),
+		unionHint("", "close", keys.Back, keys.Help, keys.Quit),
 	}
+	if m.helpSearching {
+		hint = []keybind.Binding{labelHint("type", "search"), relabel(keys.Enter, "done"), relabel(keys.Back, "clear")}
+	}
+	footer := renderBindings(hint)
 	if h := m.helpHeight(); h > 0 && len(lines) > h {
 		off := min(max(m.helpScroll, 0), len(lines)-h)
 		footer += fmt.Sprintf(" · %d-%d/%d", off+1, off+h, len(lines))
 		lines = lines[off : off+h]
 	}
-	search := theme.Dim.Render("press / to search")
+	search := theme.Dim.Render("press " + hk(keys.Search) + " to search")
 	switch {
 	case m.helpSearching:
 		search = theme.Accent.Render("/ ") + theme.Header.Render(m.helpQuery) + theme.Accent.Render("▏")
 	case m.helpQuery != "":
 		search = theme.Accent.Render("/ ") + theme.Header.Render(m.helpQuery)
 	}
-	return modalPanel("Keyboard shortcuts", search+"\n"+strings.Join(lines, "\n"), footer, m.helpWidth(), theme.Mauve)
+	return modalPanelText("Keyboard shortcuts", search+"\n"+strings.Join(lines, "\n"), footer, m.helpWidth(), theme.Mauve)
 }
 
 // closeHelp closes the help and drops search and scroll state.
@@ -173,37 +177,37 @@ func (m model) scrollHelp(delta int) model {
 // focuses search (printable keys are text, enter keeps the term, esc clears
 // it); otherwise esc/?/q closes and ↑/↓/i/k/pgup/pgdn scroll.
 func (m model) keyHelp(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyEsc:
+	switch {
+	case keybind.Matches(msg, keys.Back):
 		if m.helpSearching || m.helpQuery != "" {
 			m.helpQuery, m.helpSearching, m.helpScroll = "", false, 0
 			return m, nil
 		}
 		return m.closeHelp(), nil
-	case tea.KeyUp:
+	case keybind.Matches(msg, keys.ArrowUp):
 		return m.scrollHelp(-1), nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, keys.ArrowDown):
 		return m.scrollHelp(1), nil
-	case tea.KeyPgUp:
+	case keybind.Matches(msg, keys.PageUp):
 		return m.scrollHelp(-m.helpHeight()), nil
-	case tea.KeyPgDown:
+	case keybind.Matches(msg, keys.PageDown):
 		return m.scrollHelp(m.helpHeight()), nil
 	}
 	if m.helpSearching {
-		switch msg.Type {
-		case tea.KeyEnter:
+		switch {
+		case keybind.Matches(msg, keys.Enter):
 			m.helpSearching = false
-		case tea.KeyBackspace:
+		case keybind.Matches(msg, keys.Backspace):
 			if r := []rune(m.helpQuery); len(r) > 0 {
 				m.helpQuery, m.helpScroll = string(r[:len(r)-1]), 0
 			}
-		case tea.KeyRunes, tea.KeySpace:
+		case msg.Type == tea.KeyRunes || msg.Type == tea.KeySpace: // printable text, not a key
 			m.helpQuery, m.helpScroll = m.helpQuery+string(msg.Runes), 0
 		}
 		return m, nil
 	}
 	switch {
-	case keybind.Matches(msg, keys.Help), msg.String() == "q":
+	case keybind.Matches(msg, keys.Help), keybind.Matches(msg, keys.Quit):
 		return m.closeHelp(), nil
 	case keybind.Matches(msg, keys.Search):
 		m.helpSearching = true

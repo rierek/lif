@@ -16,6 +16,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/rierek/lif/internal/tui/data"
@@ -63,14 +64,14 @@ func TestShowToastDebounceWindowUpdatesInPlace(t *testing.T) {
 	}
 	firstSeq := m.toast.seq
 
-	m, cmd2 := m.showToast(toastError, "second", "ctx", nil, false)
+	m, cmd2 := m.showToast(toastInfo, "second", "ctx", nil, false)
 	if cmd2 != nil {
 		t.Fatal("within the debounce window, a second showToast must NOT return a new timer Cmd")
 	}
 	if m.toast.seq != firstSeq {
 		t.Fatalf("seq changed within the debounce window: %d -> %d, want unchanged (in-place update, not a new generation)", firstSeq, m.toast.seq)
 	}
-	if m.toast.title != "second" || m.toast.kind != toastError || m.toast.context != "ctx" {
+	if m.toast.title != "second" || m.toast.kind != toastInfo || m.toast.context != "ctx" {
 		t.Fatalf("toast = %+v, want content/kind/context updated in place to the second call's values", m.toast)
 	}
 }
@@ -365,5 +366,79 @@ func TestEscDismissesStickyToastOnlyWhenEscIsIdle(t *testing.T) {
 	nm, _ = m.handleKey(keyMsg(tea.KeyEsc))
 	if nm.(model).toast == nil {
 		t.Fatal("esc must not close a non-sticky toast")
+	}
+}
+
+// --- T9: toast lifetime follows the shown toast (FBK-4/6/8, QA-11) ---
+
+// A sticky toast that replaces a non-sticky one inside the debounce window
+// must not be cleared by the old toast's still-running tick.
+func TestStickyToastReplacingToastInWindowIgnoresOldTick(t *testing.T) {
+	clock, advance := fixedClock()
+	m := model{width: 90, height: 24, clock: clock}
+	m, _ = m.showToast(toastInfo, "first", "", nil, false)
+	oldSeq := m.toast.seq
+	advance(toastDebounceWindow / 2)
+	m, cmd := m.showToast(toastError, "conflict", "", nil, true)
+	if cmd != nil {
+		t.Fatal("a sticky toast must start no timer")
+	}
+	tm, _ := m.Update(toastExpiredMsg{seq: oldSeq})
+	if nm := tm.(model); nm.toast == nil || nm.toast.title != "conflict" {
+		t.Fatalf("old tick cleared the sticky toast: %+v", nm.toast)
+	}
+}
+
+// A non-sticky toast that replaces a sticky one inside the debounce window
+// must still expire.
+func TestToastReplacingStickyInWindowExpires(t *testing.T) {
+	clock, advance := fixedClock()
+	m := model{width: 90, height: 24, clock: clock}
+	m, _ = m.showToast(toastError, "conflict", "", nil, true)
+	advance(toastDebounceWindow / 2)
+	m, cmd := m.showToast(toastInfo, "saved", "", nil, false)
+	if cmd == nil {
+		t.Fatal("a non-sticky toast replacing a sticky one must start a timer")
+	}
+	tm, _ := m.Update(toastExpiredMsg{seq: m.toast.seq})
+	if nm := tm.(model); nm.toast != nil {
+		t.Fatalf("toast did not expire: %+v", nm.toast)
+	}
+}
+
+// The debounce reads the model clock: two toasts of equal stickiness inside the
+// window coalesce into one generation, outside the window they do not.
+func TestToastDebounceFollowsModelClock(t *testing.T) {
+	clock, advance := fixedClock()
+	m := model{width: 90, height: 24, clock: clock}
+	m, _ = m.showToast(toastInfo, "a", "", nil, false)
+	seq := m.toast.seq
+	advance(toastDebounceWindow - time.Millisecond)
+	m, cmd := m.showToast(toastInfo, "b", "", nil, false)
+	if cmd != nil || m.toast.seq != seq || m.toast.title != "b" {
+		t.Fatalf("inside the window: want in-place update without timer, got seq %d title %q cmd %v", m.toast.seq, m.toast.title, cmd != nil)
+	}
+	advance(toastDebounceWindow)
+	m, cmd = m.showToast(toastInfo, "c", "", nil, false)
+	if cmd == nil || m.toast.seq == seq {
+		t.Fatalf("outside the window: want a new generation with timer, got seq %d cmd %v", m.toast.seq, cmd != nil)
+	}
+}
+
+// A toast of another lifetime that replaces a non-sticky toast inside the
+// debounce window gets its own generation and timer (info 5s -> error 8s).
+func TestToastWithOtherLifetimeInWindowStartsOwnTimer(t *testing.T) {
+	clock, advance := fixedClock()
+	m := model{width: 90, height: 24, clock: clock}
+	m, _ = m.showToast(toastInfo, "saved", "", nil, false)
+	infoSeq := m.toast.seq
+	advance(toastDebounceWindow / 2)
+	m, cmd := m.showToast(toastError, "failed", "", nil, false)
+	if cmd == nil || m.toast.seq == infoSeq {
+		t.Fatalf("error toast replacing info in the window must start a new generation with a timer: seq %d (old %d) cmd %v", m.toast.seq, infoSeq, cmd != nil)
+	}
+	tm, _ := m.Update(toastExpiredMsg{seq: infoSeq})
+	if nm := tm.(model); nm.toast == nil || nm.toast.title != "failed" {
+		t.Fatalf("the old info tick cleared the error toast: %+v", nm.toast)
 	}
 }

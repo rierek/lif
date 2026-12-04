@@ -13,8 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rierek/lif/internal/tui/clip"
-	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/internal/tui/data"
 
 	keybind "github.com/charmbracelet/bubbles/key"
@@ -110,6 +108,30 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// dispatched as ONE combined UpdateWhole call (applyEditorFinished
 		// below).
 		return m.applyEditorFinished(msg)
+
+	case editorPreparedMsg:
+		return m, execEditor(msg)
+
+	case recoveryWrittenMsg:
+		return m.applyRecoveryWritten(msg)
+
+	case yankDoneMsg:
+		return m.applyYankDone(msg)
+
+	case openDocsDoneMsg:
+		return m.applyOpenDocsDone(msg)
+
+	case settingsSavedMsg:
+		return m.applySettingsSaved(msg)
+
+	case repoRegisteredMsg:
+		return m.applyRepoRegistered(msg)
+
+	case lastRepoSavedMsg:
+		if msg.err != nil {
+			return m.showToast(toastError, "cannot remember last repo: "+msg.err.Error(), "", nil, false)
+		}
+		return m, nil
 
 	case toastExpiredMsg:
 		// E5 Task 1 (bean bt-6dts): the corner Toast's auto-dismiss tick
@@ -248,8 +270,9 @@ func (m model) applyRepoSwitched(msg repoSwitchedMsg) (tea.Model, tea.Cmd) {
 	m.readyList = listState{}
 	m.flatList = listState{} // S5: same stale-cursor hygiene as readyList just above -- flatView itself (a display-mode preference, not per-repo state) deliberately survives the switch
 
-	_ = config.SetLastRepo(msg.repoDir) // best-effort persistence (Port devd DD2-273 RMW pattern, state.go) -- a failed write must not block the switch itself
-	return m, waitForStoreEvents(m.storeEvents)
+	// Best-effort persistence (Port devd DD2-273 RMW pattern, state.go): the
+	// write runs in a Cmd, and a failure only toasts, it never blocks the switch.
+	return m, tea.Batch(waitForStoreEvents(m.storeEvents), setLastRepoCmd(msg.repoDir))
 }
 
 // applyRepoMetrics applies ONE repoMetricsMsg (E5 Task 6, bean bt-zhwl) --
@@ -654,27 +677,13 @@ func (m model) applyEditorFinished(msg editorFinishedMsg) (tea.Model, tea.Cmd) {
 		// status text, toast ctx carries it. Warn semantics (toastWarn,
 		// not an error) stay unchanged -- only the recovery half is new.
 		const note = "Item no longer exists — editor edit discarded"
-		m.err = note
-		toastCtx := ""
-		if path, werr := writeConflictTempFile(msg.content); werr == nil {
-			m.err += " — your version: " + path
-			toastCtx = "Version saved: " + path
-		}
-		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastWarn, note, toastCtx, nil, false)
-		return m, toastCmd
+		return m, writeRecoveryCmd(msg.content, note, toastWarn)
 	}
 
 	content := msg.content
 	fm, body, perr := parseRawBean(content)
 	if perr != nil {
-		m.err = "Invalid item format: " + perr.Error()
-		if path, werr := writeConflictTempFile(content); werr == nil {
-			m.err += " — your version: " + path
-		}
-		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
-		return m, toastCmd
+		return m, writeRecoveryCmd(content, "Invalid item format: "+perr.Error(), toastError)
 	}
 
 	diff := buildWholeEditDiff(snapshot, fm, body)
@@ -701,6 +710,19 @@ func (m model) applyEditorFinished(msg editorFinishedMsg) (tea.Model, tea.Cmd) {
 	})
 }
 
+// applyRecoveryWritten shows what writeRecoveryCmd did: the rejection note, and
+// where the PO's rejected version was kept (F01/F04 recovery convention: path
+// in the status text, toast context carries it).
+func (m model) applyRecoveryWritten(msg recoveryWrittenMsg) (tea.Model, tea.Cmd) {
+	m.err = msg.note
+	ctx := ""
+	if msg.err == nil {
+		m.err += " — your version: " + msg.path
+		ctx = "Version saved: " + msg.path
+	}
+	return m.showToast(msg.kind, msg.note, ctx, nil, false)
+}
+
 // beanETag reads id's CURRENT etag straight from the live index (design
 // decision d, bean bt-dlgk) -- NEVER a copy captured when an overlay opened,
 // so a watch-reload between open and submit is automatically honored and a
@@ -722,8 +744,7 @@ func (m model) beanETag(id string) (etag string, ok bool) {
 
 // createInFlightNote is the brief status-line note shown when the PO tries
 // to start a SECOND create while one is still parked-or-in-flight (F1,
-// Review-Runde 2, Finding 1b) -- one shared string so keyNodeAction's Create
-// case and submitForm's "create" case (box_confirm_create.go) can't drift.
+// Review-Runde 2, Finding 1b); shown by openCreateForm, the one guard.
 const createInFlightNote = "Creation already in progress — please wait"
 
 // keyNodeAction routes the node-focused mutation keys (design-spec §7:
@@ -746,25 +767,6 @@ const createInFlightNote = "Creation already in progress — please wait"
 func (m model) keyNodeAction(msg tea.KeyMsg) (bool, tea.Model, tea.Cmd) {
 	switch {
 	case keybind.Matches(msg, keys.Create):
-		// F1 (Review-Runde 2, Async-Gap-Clobbering, Finding 1b): a create is
-		// already parked-or-in-flight (pendingCreate's dual meaning, types.go
-		// doc-stamp) -- refuse to open a SECOND Create-Form on top of it
-		// rather than clobbering the single createDraft/pendingCreate slots.
-		// handleKey's capture order (m.form != nil / m.overlay != overlayNone
-		// checked BEFORE keyNodeAction is ever reached) already rules out
-		// "form or Confirm-Gate currently open"; this guard closes the
-		// remaining gap -- the async window AFTER the Confirm-Gate's enter
-		// fires the createCmd but BEFORE createDoneMsg resolves it, where
-		// overlay/form are both back to their "nothing open" state.
-		if m.pendingCreate != nil {
-			m.err = createInFlightNote
-			// E5 Task 1 (bean bt-6dts): Toast additiv neben m.err (design
-			// decision a) -- toastWarn, nicht toastError: dies ist ein
-			// Hinweis ("bitte warten"), kein harter Fehler.
-			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastWarn, createInFlightNote, "", nil, false)
-			return true, m, toastCmd
-		}
 		// E3 Task 4 (bean bt-y4ly): Create works WITHOUT a focused bean (an
 		// empty repo can still be seeded) -- the ONLY key here that skips
 		// the focusedBean() guard below.
@@ -844,10 +846,18 @@ func (m model) keyNodeAction(msg tea.KeyMsg) (bool, tea.Model, tea.Cmd) {
 			return true, m, nil
 		}
 		m.yankPrefix = true
-		nm, cmd := m.showToast(toastInfo, "Yank: i ID+title · l filtered children · y item · m meta · t meta+toc", "any other key cancels", nil, false)
+		nm, cmd := m.showToast(toastInfo, yankHintTitle(), "any other key cancels", nil, false)
 		return true, nm, cmd
 	}
 	return false, m, nil
+}
+
+// yankHintTitle names the second keys of the yank sequences from their
+// bindings ("yi" -> "i"), so a rebinding changes the hint.
+func yankHintTitle() string {
+	second := func(b keybind.Binding) string { return strings.TrimPrefix(hk(b), yankPrefixKey) }
+	return "Yank: " + second(keys.YankItem) + " ID+title · " + second(keys.YankList) + " filtered children · " +
+		second(keys.YankFull) + " item · " + second(keys.YankMeta) + " meta · " + second(keys.YankTOC) + " meta+toc"
 }
 
 // keyYank completes a yank sequence (yy/ym/yt/yi/yl) on m.focusedBean(). Any
@@ -877,13 +887,20 @@ func (m model) keyYank(seq string) (tea.Model, tea.Cmd) {
 		children = m.yankChildren(b.ID)
 	}
 	text, err := yankText(m.idx, b, mode, children)
-	if err == nil {
-		err = clip.Copy(text)
-	}
 	if err != nil {
 		return m.showToast(toastWarn, "Yank failed", err.Error(), nil, false)
 	}
-	return m.showToast(toastInfo, "Copied: "+b.ID, "", nil, false)
+	// The copy (native process, OSC52 write) runs in a Cmd (ARC-12); the hint
+	// toast goes away now, applyYankDone shows the outcome.
+	return m.clearToastUnlessSticky(), yankCmd(b.ID, text)
+}
+
+// applyYankDone shows the outcome of yankCmd.
+func (m model) applyYankDone(msg yankDoneMsg) (tea.Model, tea.Cmd) {
+	if msg.err != nil {
+		return m.showToast(toastWarn, "Yank failed", msg.err.Error(), nil, false)
+	}
+	return m.showToast(toastInfo, "Copied: "+msg.id, "", nil, false)
 }
 
 // keyOverlay routes to the currently open node-action overlay's own key
@@ -911,6 +928,8 @@ func (m model) keyOverlay(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyTaskOutput(msg)
 	case overlayFilterMenu:
 		return m.keyFilterMenu(msg)
+	case overlayWavesLevel:
+		return m.keyWavesPicker(msg)
 	}
 	return m, nil
 }
@@ -1058,7 +1077,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// ctrl+c quits at once from every state (bean beans-zata): checked before
 	// every capture (confirm, search, filter, form, overlay, lobby). tui.Run
 	// closes the store after the program ends.
-	if msg.String() == "ctrl+c" {
+	if keybind.Matches(msg, keys.QuitNow) {
 		return m, tea.Quit
 	}
 	// A buffered fold/yank prefix lives for exactly one key press, whatever that key does.
@@ -1098,6 +1117,16 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.keyOverlay(msg)
 	}
 
+	// E5 Task 2 (bean bt-wpn9, design decision h): the Help-Overlay's own
+	// open state fully captures. It sits ahead of the Lobby block because help
+	// opens over the Lobby too, and ahead of every bare keybind MATCH check
+	// (keys.Palette/keys.Help). The Command-Center cannot be open at the same
+	// time (the palette needs an open repo and `?` is text inside it), so the
+	// two never compete.
+	if m.helpOpen {
+		return m.keyHelp(msg)
+	}
+
 	// E5 Task 6 (bean bt-zhwl, design decision h): the Lobby fully captures
 	// input, same full-capture precedent as m.overlay above --
 	// but positioned HERE, AHEAD of the ctrl+k/`?`/keys.Picker bare MATCH
@@ -1114,12 +1143,10 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// "beans-tui-repository" via "rePository"); with keys.Picker checked
 	// first instead, every keystroke containing "p" would re-open
 	// (reset) the Lobby instead of ever reaching keyLobby's own textinput
-	// handling. ctrl+k/`?` are DELIBERATELY not special-cased to still
-	// reach the Lobby either (Port devd's own keyHome, view_home.go, which
-	// never lets ctrl+k or any other global shortcut leak into viewHome's
-	// typing state) -- once inside the Lobby, every key is the Lobby's own
-	// to interpret; keyLobby provides its own esc/q path (US-01 parity,
-	// that function's own doc-stamp).
+	// handling. Once inside the Lobby, every key is the Lobby's own to
+	// interpret; keyLobby opens help with `?` while no text field has focus,
+	// provides its own esc/q path (US-01 parity, that function's own
+	// doc-stamp) and has no palette (the palette needs an open repo).
 	if m.view == viewLobby {
 		return m.keyLobby(msg)
 	}
@@ -1144,21 +1171,6 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// above.
 	if m.paletteOpen {
 		return m.keyPalette(msg)
-	}
-	// E5 Task 2 (bean bt-wpn9, design decision h): the Help-Overlay's own
-	// open state fully captures, same precedent as m.paletteOpen just
-	// above -- checked HERE (after m.paletteOpen, before the bare
-	// keys.Palette match below) rather than the epic-plan's original
-	// "Geteilte Infrastruktur" sketch (which listed helpOpen/keys.Help
-	// BEFORE m.paletteOpen): that ordering is an ERRATUM (see bean
-	// Deviations) -- it would let `?`, typed as a literal query character
-	// into an open Command-Center filter, hijack input and open Help
-	// instead of reaching keyPalette. Keeping every full-capture STATE
-	// check (form/overlay/paletteOpen/helpOpen) ahead of every
-	// bare keybind MATCH check (keys.Palette/keys.Help) preserves the
-	// existing precedent this file already establishes end to end.
-	if m.helpOpen {
-		return m.keyHelp(msg)
 	}
 	// Waves (bean beans-wrj0): full-capture view like the Lobby, but the global
 	// keys wavesPassthrough lists keep their meaning, so it sits BELOW the
@@ -1208,8 +1220,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.openLobby()
 	}
 
-	switch msg.String() {
-	case "q":
+	if keybind.Matches(msg, keys.Quit) {
 		return m.requestQuit()
 	}
 
@@ -1268,10 +1279,10 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.layout.hasDetail() {
 		if b := m.focusedBean(); b != nil {
 			switch {
-			case keybind.Matches(msg, boxFormPageUp):
+			case keybind.Matches(msg, keys.PageUp):
 				_, page := boxFormScrollBounds(m, b)
 				return m.adjustBoxFormScroll(b, -page), nil
-			case keybind.Matches(msg, boxFormPageDown):
+			case keybind.Matches(msg, keys.PageDown):
 				_, page := boxFormScrollBounds(m, b)
 				return m.adjustBoxFormScroll(b, page), nil
 			}
@@ -1500,15 +1511,15 @@ func (m model) keyTree(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // query entirely (esc-cascade Rung 1 -- distinct from enter). Both also
 // dispatch an async Bleve search once the query is due (maybeBleveCmd).
 func (m model) keySearchInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyEnter:
+	switch {
+	case keybind.Matches(msg, keys.Enter):
 		m.searchActive = false
 		m.searchInput.Blur()
 		m.searchQuery = strings.TrimSpace(m.searchInput.Value())
 		m = m.applySearchPrefixes() // bt-2kfl D03: reparse on every commit too
 		m = m.resetCursorToFirstVisible()
 		return m.dispatchBleveIfDue(nil)
-	case tea.KeyEsc:
+	case keybind.Matches(msg, keys.Back):
 		m.searchActive = false
 		m.searchInput.Blur()
 		m.searchInput.SetValue("")

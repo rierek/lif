@@ -1,6 +1,6 @@
 package tui
 
-// box_form_settings_test.go — TDD coverage for the Settings-Form
+// form_edit_settings_test.go — TDD coverage for the Settings-Form
 // (Command-Center "go to settings", E5 Task 5, bean bt-0l8c, epic bt-5h4d):
 // prefill from m.settings, submit -> config.SaveUserSettings + LIVE apply
 // (configuredEditor + theme.SetAccent, Port devd DD2-221) -- no Confirm-Gate
@@ -78,7 +78,7 @@ func TestSettingsFormPrefillsCurrentValues(t *testing.T) {
 }
 
 // TestSettingsFormValidatesAccentAndTreeWidth guards the two Validate()
-// gates (box_form_settings.go): an out-of-range tree_width or a malformed
+// gates (form_edit_settings.go): an out-of-range tree_width or a malformed
 // accent hex must block huh.StateCompleted, mirroring config.validateSettings'
 // own range/regex -- the form REJECTS bad input up front instead of
 // silently clamping it post-save.
@@ -138,9 +138,13 @@ func TestSettingsFormSubmitSavesAndAppliesLive(t *testing.T) {
 	if nm.overlay != overlayNone {
 		t.Fatalf("overlay = %v, want overlayNone (settings: no Confirm-Gate, mirrors editTitle)", nm.overlay)
 	}
-	if cmd != nil {
-		t.Fatal("submitForm(settings) returned a non-nil Cmd, want nil (pure local FS write + package-var mutation, no async mutation)")
+	if cmd == nil {
+		t.Fatal("submitForm(settings) must return the save Cmd (the config write runs off the Update path, ARC-12)")
 	}
+	if nm.settings.Editor == "code -w" {
+		t.Fatal("settings applied before the save Cmd ran")
+	}
+	nm = feed(t, nm, cmd)
 
 	// LIVE apply, in-memory:
 	if nm.settings.Editor != "code -w" {
@@ -212,12 +216,12 @@ func TestSettingsFormSubmitSaveErrorShowsToast(t *testing.T) {
 	if !ok {
 		t.Fatalf("submitForm() did not return a model, got %T", tm)
 	}
-	// bt-81f0: cmd is no longer nil on the save-error path -- it is now the
-	// Toast's own auto-dismiss tick (non-sticky). Not invoked here --
-	// toastError's own 8s duration would block the test.
+	// The save runs in a Cmd; its failure comes back as a Msg that sets the
+	// status note and the error toast.
 	if cmd == nil {
-		t.Fatal("submitForm(settings) save-error must still fire a Cmd (the Toast's own auto-dismiss tick, bt-81f0)")
+		t.Fatal("submitForm(settings) must return the save Cmd")
 	}
+	nm = feed(t, nm, cmd)
 	if nm.err == "" {
 		t.Fatal("submitForm(settings) save-error must set a status-line note (m.err)")
 	}

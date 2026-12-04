@@ -75,6 +75,7 @@ const (
 	overlayDeleteConfirm
 	overlayTaskOutput
 	overlayFilterMenu
+	overlayWavesLevel // Waves view: the level picker (Tab)
 )
 
 // Picker-Stil-Divergenz (E3-T3-Review PFLICHT, carried into bean bt-ppzb/E3
@@ -432,12 +433,11 @@ type model struct {
 	// firing the parked Cmd (a deviation from the field's original "parked,
 	// not yet dispatched" meaning); it stays non-nil for the WHOLE async gap
 	// until createDoneMsg resolves (applyCreateDone below clears it on
-	// EITHER outcome). keyNodeAction's Create case, submitForm's "create"
-	// case AND dispatchPalette's "create" case (overlay_palette.go, E4 Task
-	// 1, bean bt-jpgn -- the Command-Center is a genuine second entry point
-	// to the SAME handlers) -- exactly THREE guarded call sites -- all check
-	// `pendingCreate != nil` and refuse to start a SECOND create while one
-	// is still in flight -- without this, the gap between the Confirm-Gate's
+	// EITHER outcome). openCreateForm (form_create_bean.go) is the ONE guard:
+	// it checks `pendingCreate != nil` and refuses to open a SECOND
+	// Create-Form while one is still in flight; the `c` key and the
+	// Command-Center's "create" action both route through it -- without
+	// this, the gap between the Confirm-Gate's
 	// enter (overlay -> None, form -> nil) and createDoneMsg arriving is a
 	// window where a second `c` (or a palette "create: bean") would cross-
 	// contaminate these very same single-slot fields.
@@ -624,7 +624,7 @@ type model struct {
 	// config.Settings struct (mirrors devd app.go's own m.cfg precedent,
 	// epic-E5-plan.md's model-fields sketch) -- loaded once at TUI-start
 	// (app.go Run(), config.LoadSettings) and re-assigned wholesale on every
-	// Settings-Form submit (box_form_settings.go's submitForm "settings"
+	// Settings-Form submit (form_edit_settings.go's submitForm "settings"
 	// case, box_confirm_create.go) so the form's next open always prefills
 	// from whatever was last saved, LIVE, no restart. Zero value (a fresh
 	// model in tests that never went through Run(), or newModel()'s own

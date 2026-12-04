@@ -41,7 +41,7 @@ func detailBoxFormFixture() *item.Item {
 // detailBoxFormIndex builds the *data.Index fixture detailBoxForm needs to
 // resolve Relations (S2c) — a minimal parent/child pair around the fixture
 // bean's own ID/Parent ("gld-tsk1" parented under "gld-epic"), mirroring
-// view_detail_bean_test.go's own data.NewIndex(beans) construction pattern.
+// box_detail_form_panels_test.go's own data.NewIndex(beans) construction pattern.
 func detailBoxFormIndex() *data.Index {
 	beans := []*item.Item{
 		{ID: "gld-epic", Title: "Golden epic", Status: "todo", Type: "epic", Priority: "normal"},

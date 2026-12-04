@@ -124,25 +124,41 @@ const pickerMinRows = 3
 // be a worse lie than the old estimate. Mirrors windowAround's own
 // "height <= 0 -> impose nothing" contract (view_roadmap_repo.go).
 func pickerRowWindow(rows []string, cursor, termH int) []string {
+	lo, hi := pickerRowRange(rows, cursor, termH)
+	return rows[lo:hi]
+}
+
+// pickerRowRange is pickerRowWindow's slice bounds: the rows [lo, hi) it
+// keeps. Callers that must map a windowed row back to its index (click
+// hit-tests) read the bounds instead of the slice.
+func pickerRowRange(rows []string, cursor, termH int) (lo, hi int) {
 	if len(rows) == 0 {
-		return rows
+		return 0, 0
 	}
 	if termH <= 0 {
-		return windowAround(rows, parentPickerRowBudget, cursor)
+		if len(rows) <= parentPickerRowBudget {
+			return 0, len(rows)
+		}
+		lo = windowStart(len(rows), parentPickerRowBudget, cursor)
+		return lo, lo + parentPickerRowBudget
 	}
 
-	budget := termH - pickerFilterChromeLines - pickerFilterFrameLines
-	if budget < pickerMinRows {
-		budget = pickerMinRows
+	return rowWindow(rows, cursor, max(termH-pickerFilterChromeLines-pickerFilterFrameLines, pickerMinRows))
+}
+
+// rowWindow is the window of rows [lo, hi) around cursor whose rendered
+// height (lines, not elements) fits budget; the cursor row is always in it.
+func rowWindow(rows []string, cursor, budget int) (lo, hi int) {
+	if len(rows) == 0 {
+		return 0, 0
 	}
 	if cursor < 0 || cursor >= len(rows) {
 		cursor = 0
 	}
-
 	height := func(s string) int { return strings.Count(s, "\n") + 1 }
 
 	used := height(rows[cursor])
-	lo, hi := cursor, cursor // inclusive
+	lo, hi = cursor, cursor // inclusive
 	for {
 		grew := false
 		if hi+1 < len(rows) {
@@ -163,7 +179,7 @@ func pickerRowWindow(rows []string, cursor, termH int) []string {
 			break
 		}
 	}
-	return rows[lo : hi+1]
+	return lo, hi + 1
 }
 
 // pickerFilter is one picker's throwaway narrowing state (D1): a focused
@@ -278,10 +294,10 @@ func filterChipValue(v string) string {
 // read-only status strip, whereas these chips ARE the control surface).
 func (f pickerFilter) strip(width int) string {
 	cells := []scalarCell{
-		{"Type", filterChipValue(f.facetType), "^t"},
-		{"Status", filterChipValue(f.facetStatus), "^n"},
-		{"Priority", filterChipValue(f.facetPriority), "^p"},
-		{"Tags", filterChipValue(f.facetTag), "^g"},
+		{"Type", filterChipValue(f.facetType), hk(keys.PickerFacetType)},
+		{"Status", filterChipValue(f.facetStatus), hk(keys.PickerFacetStatus)},
+		{"Priority", filterChipValue(f.facetPriority), hk(keys.PickerFacetPriority)},
+		{"Tags", filterChipValue(f.facetTag), hk(keys.PickerFacetTag)},
 	}
 	return gridRow(cells, width, -1) // -1: the picker filter strip has no field cursor (bt-1o4g)
 }
@@ -339,17 +355,17 @@ func (f pickerFilter) chrome(width int) string {
 // of its own input, so navigation and multi-select keep working while the
 // field is focused (the bt-9ipw/D01 acceptance criterion).
 func (m model) keyPickerFilter(f pickerFilter, msg tea.KeyMsg) (out pickerFilter, cmd tea.Cmd, changed bool) {
-	switch msg.Type {
-	case tea.KeyCtrlT:
+	switch {
+	case keybind.Matches(msg, keys.PickerFacetType):
 		f.facetType = cycleFilterValue(f.facetType, data.TypeValues())
 		return f, nil, true
-	case tea.KeyCtrlN:
+	case keybind.Matches(msg, keys.PickerFacetStatus):
 		f.facetStatus = cycleFilterValue(f.facetStatus, statusFacetOptions())
 		return f, nil, true
-	case tea.KeyCtrlP:
+	case keybind.Matches(msg, keys.PickerFacetPriority):
 		f.facetPriority = cycleFilterValue(f.facetPriority, data.PriorityValues())
 		return f, nil, true
-	case tea.KeyCtrlG:
+	case keybind.Matches(msg, keys.PickerFacetTag):
 		f.facetTag = cycleFilterValue(f.facetTag, m.tagFilterOptions())
 		return f, nil, true
 	}
@@ -415,17 +431,4 @@ func filterPickerItems(idx *data.Index, items []pickerItem, f pickerFilter, keep
 		}
 	}
 	return out
-}
-
-// pickerFilterReserved reports whether msg is one of the keys a picker must
-// intercept BEFORE handing anything to keyPickerFilter -- kept next to the
-// component it guards so a future rebind cannot leave one picker behind.
-// Raw KeyUp/KeyDown deliberately, NEVER navKey's letter aliases ("i"/"k"
-// must stay literal typeable characters, keyTagPicker's own rationale).
-func pickerFilterReserved(msg tea.KeyMsg) bool {
-	switch msg.Type {
-	case tea.KeyUp, tea.KeyDown:
-		return true
-	}
-	return keybind.Matches(msg, keys.Back) || keybind.Matches(msg, keys.Enter)
 }

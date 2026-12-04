@@ -230,30 +230,40 @@ func TestNoDuplicateBindingBetweenGlobalAndAnyLocalHintList(t *testing.T) {
 func TestHelpGroupsCoverEveryBindingExactlyOnce(t *testing.T) {
 	k := newKeyMap()
 	v := reflect.ValueOf(k)
-	typ := v.Type()
 
-	// identity keys a binding by its joined Keys() -- every field in this
-	// keymap binds a distinct key set, so this is a safe, comparable stand-in
-	// for keybind.Binding itself (which isn't usable as a map key directly).
+	// identity keys a binding by its joined Keys() plus its label -- two
+	// bindings may share a key when their views differ (c: Create vs the
+	// Waves critical-path toggle) but never both key and label. It is a safe,
+	// comparable stand-in for keybind.Binding itself (not usable as a map key).
 	type coverage struct {
 		field string
 		count int
 	}
-	byIdentity := map[string]*coverage{}
-	for i := 0; i < v.NumField(); i++ {
-		b, ok := v.Field(i).Interface().(keybind.Binding)
-		if !ok {
-			continue
-		}
-		byIdentity[strings.Join(b.Keys(), ",")] = &coverage{field: typ.Field(i).Name}
+	identity := func(b keybind.Binding) string {
+		return strings.Join(b.Keys(), ",") + "|" + b.Help().Desc
 	}
+	byIdentity := map[string]*coverage{}
+	var scan func(v reflect.Value)
+	scan = func(v reflect.Value) {
+		for i := 0; i < v.NumField(); i++ {
+			switch f := v.Field(i).Interface().(type) {
+			case keybind.Binding:
+				byIdentity[identity(f)] = &coverage{field: v.Type().Field(i).Name}
+			default:
+				if v.Field(i).Kind() == reflect.Struct { // view-local binding sets
+					scan(v.Field(i))
+				}
+			}
+		}
+	}
+	scan(v)
 	if len(byIdentity) == 0 {
 		t.Fatal("no keybind.Binding fields found on keyMap -- reflection scan is broken")
 	}
 
 	for _, g := range k.helpGroups() {
 		for _, b := range g.bindings {
-			id := strings.Join(b.Keys(), ",")
+			id := identity(b)
 			c, ok := byIdentity[id]
 			if !ok {
 				t.Errorf("helpGroups() %q references a binding %v that is not a keyMap field", g.title, b.Keys())

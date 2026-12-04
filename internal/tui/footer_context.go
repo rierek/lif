@@ -9,12 +9,9 @@ package tui
 // would actively mislead. contextualLocalHint swaps the footer to the
 // ACTIVE capture state's own bindings instead.
 //
-// Two full-capture states are deliberately NOT cases below: an open huh Form
-// (m.form != nil, forms_shared.go's formChrome) and m.confirmQuit (quitBox,
-// box_confirm_quit.go) each already bake their own COMPLETE hint straight
-// into their own modalPanel footer argument ("enter next/save · esc cancel"
-// / "enter: quit   esc: cancel") -- there is no base-view fallback to build
-// for either. The overlays covered below (Filter-Menu/Value-Menu/Tag-/
+// An open huh Form and m.confirmQuit are capture states too: the footer
+// shows their keys (formLocalBindings, confirmGateLocalBindings), never the
+// view's. The overlays covered below (Filter-Menu/Value-Menu/Tag-/
 // Parent-/Blocking-Picker) also already render their OWN inline hint line
 // at the top of their body (e.g. filterMenuBox's "space/x:toggle X:clear
 // esc:close") -- that is a separate, pre-existing surface; this
@@ -28,24 +25,6 @@ import (
 
 	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/x/ansi"
-)
-
-// filterMenuApplyHint is enter's binding inside the filter value menu: enter
-// toggles the cursored value (the filter applies at once) and keeps the menu
-// open, so the global keys.Enter label ("open") would be a lie there. A
-// deliberately standalone keybind.Binding (NOT a keyMap struct field, see
-// keymap_test.go's TestHelpGroupsCoverEveryBindingExactlyOnce); the handler
-// (keyFilterMenu, box_filter_facets.go) matches THIS value, so bt-z4w7's
-// "the label IS the binding" holds literally.
-var filterMenuApplyHint = keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "apply"))
-
-// filterFieldMoveHint and filterFieldOpenHint label the focused filter
-// field's own keys (keyFilterField, layout.go): left/right pick the field,
-// enter opens its value menu. Standalone for the same reason as
-// filterMenuApplyHint; keyFilterField matches filterFieldOpenHint itself.
-var (
-	filterFieldMoveHint = keybind.NewBinding(keybind.WithKeys("left", "right"), keybind.WithHelp("←/→", "field"))
-	filterFieldOpenHint = keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "values"))
 )
 
 // --- bean bt-z4w7 (B7): footer labels DERIVED from the active binding ---
@@ -74,47 +53,18 @@ var (
 // overlay-LOCAL relabelings of an existing global key, and adding them as
 // keyMap fields would trip TestHelpGroupsCoverEveryBindingExactlyOnce.
 
-// pickerNavUpHint/pickerNavDownHint are the ARROW-ONLY nav labels for the
-// three pickers that host an always-focused search field (Tag-/Parent-/
-// Blocking-Picker). Those handlers switch on raw tea.KeyUp/tea.KeyDown
-// precisely so "i"/"k" stay typeable inside the query -- so the global
-// keys.Up/keys.Down labels ("↑/i", "↓/k") name an alias that does not exist
-// in this context and would send the PO's cursor into the search box.
-var (
-	pickerNavUpHint   = keybind.NewBinding(keybind.WithKeys("up"), keybind.WithHelp("↑", "up"))
-	pickerNavDownHint = keybind.NewBinding(keybind.WithKeys("down"), keybind.WithHelp("↓", "down"))
-)
+// The picker footers list keys.ArrowUp/keys.ArrowDown (keymap.go), the
+// arrow-only cursor keys of the pickers that host an always-focused search
+// field: the global keys.Up/keys.Down labels ("↑/i", "↓/k") name an alias that
+// does not exist there, since "i"/"k" are typed into the query.
 
-// blockingPickerToggleHint is the Blocking-Picker's space-only membership
-// toggle -- matched by keyBlockingPicker AND rendered by
-// blockingPickerLocalBindings, so the two cannot disagree. Replaces the
-// shared keys.Toggle ("space/x Toggle facet"), whose "x" half stopped being
-// true for this picker when bt-a3a8 gave it a search field (D6 there), and
-// whose "facet" wording never described a blocking relation anyway.
-var blockingPickerToggleHint = keybind.NewBinding(keybind.WithKeys(" "), keybind.WithHelp("space", "Toggle blocking"))
-
-// pickerApplyHint/pickerSetHint/pickerDiscardHint are the picker-local
-// relabelings of keys.Enter and keys.Back (bean bt-6nuz, PO finding #9).
-//
-// Same reasoning as blockingPickerToggleHint above, one rung further: the
-// KEYS are unchanged (the handlers still match keys.Enter/keys.Back, so a
-// rebind stays correct), only the words are. keys.Enter's global "open/
-// confirm" and keys.Back's "back" are accurate for a tree row and vague
-// here -- in a picker, enter commits a pending multi-select diff and esc
-// throws it away, which is precisely the distinction the PO needs before
-// pressing either. The pre-bt-6nuz hand-written hint strings already said
-// "enter:save"/"enter:set"/"esc:discard"; those verbs were right, they were
-// just written next to the render instead of derived, so the OUTER footer
-// never got them. Now both surfaces read these.
-//
-// They are also materially shorter, which is what keeps the hint line on
-// ONE row at 80 columns inside the modal (verified by the tmux smoke this
-// bean requires).
-var (
-	pickerApplyHint   = keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "save"))
-	pickerSetHint     = keybind.NewBinding(keybind.WithKeys("enter"), keybind.WithHelp("enter", "set"))
-	pickerDiscardHint = keybind.NewBinding(keybind.WithKeys("esc"), keybind.WithHelp("esc", "discard"))
-)
+// The picker footers relabel keys.Enter and keys.Back with the picker's own
+// verbs (bean bt-6nuz, PO finding #9): in a picker, enter commits a pending
+// multi-select diff or sets a value and esc throws the diff away, which is
+// the distinction the PO needs before pressing either. The KEYS stay the
+// keymap's (the handlers match keys.Enter/keys.Back, so a rebind stays
+// correct), only the words differ; the verbs are also materially shorter,
+// which keeps the hint on ONE row at 80 columns.
 
 // valueMenuGroupKey returns the binding that OPENS -- and therefore also
 // closes -- the value menu for the given group (design decision a3's
@@ -148,9 +98,9 @@ func (m model) valueMenuGroup() string {
 
 // filterMenuLocalBindings is the filter value menu's own footer set:
 // keys.Toggle is the "space: select/toggle" hint, enter applies the cursored
-// value and holds the menu open (filterMenuApplyHint).
+// value and holds the menu open (relabel(keys.Enter, "apply")).
 func filterMenuLocalBindings() []keybind.Binding {
-	return []keybind.Binding{keys.Up, keys.Down, keys.Toggle, filterMenuApplyHint, keys.FilterClear, keys.Back}
+	return []keybind.Binding{keys.Up, keys.Down, keys.Toggle, relabel(keys.Enter, "apply"), keys.FilterClear, keys.Back}
 }
 
 // filterFieldLocalBindings is the footer set while the focus is in a filter
@@ -159,7 +109,7 @@ func filterMenuLocalBindings() []keybind.Binding {
 // field means a layout with a filter bar, whose ring always has two or more
 // targets, so tab and shift+tab are always listed (AC12).
 func filterFieldLocalBindings() []keybind.Binding {
-	return []keybind.Binding{filterFieldMoveHint, keys.FocusIn, keys.FocusOut, filterFieldOpenHint, keys.FilterClear, keys.Back}
+	return []keybind.Binding{unionHint("", "field", keys.Left, keys.Right), keys.FocusIn, keys.FocusOut, relabel(keys.Enter, "values"), keys.FilterClear, keys.Back}
 }
 
 // valueMenuLocalBindings is the Value-Menu overlay's own footer set
@@ -200,11 +150,14 @@ func valueMenuLocalBindings(group string) []keybind.Binding {
 // (e.g. filtering for a tag containing "n") rather than a picker command.
 // Advertising it here would be actively misleading post-consolidation.
 //
-// bean bt-z4w7: nav is pickerNavUpHint/pickerNavDownHint, not keys.Up/
+// enter/esc carry the picker verbs (save/discard) as relabelings of
+// keys.Enter/keys.Back, like pickerApplyHint/pickerDiscardHint (KEY-15/16).
+//
+// bean bt-z4w7: nav is keys.ArrowUp/keys.ArrowDown, not keys.Up/
 // keys.Down -- "i"/"k" are typeable search characters here for exactly the
-// same reason "x" is (keyTagPicker switches on raw tea.KeyUp/tea.KeyDown).
+// same reason "x" is (keyTagPicker matches keys.ArrowUp/keys.ArrowDown).
 func tagPickerLocalBindings() []keybind.Binding {
-	return []keybind.Binding{pickerNavUpHint, pickerNavDownHint, keys.TagToggle, keys.Enter, keys.Back}
+	return []keybind.Binding{keys.ArrowUp, keys.ArrowDown, keys.TagToggle, relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
 }
 
 // parentPickerLocalBindings is the Parent-Picker overlay's own footer set
@@ -217,7 +170,7 @@ func tagPickerLocalBindings() []keybind.Binding {
 // pickerDiscardHint) -- the Parent-Picker SETS a parent, it does not
 // "open/confirm" one.
 func parentPickerLocalBindings() []keybind.Binding {
-	return []keybind.Binding{pickerNavUpHint, pickerNavDownHint, pickerSetHint, pickerDiscardHint}
+	return []keybind.Binding{keys.ArrowUp, keys.ArrowDown, relabel(keys.Enter, "set"), relabel(keys.Back, "discard")}
 }
 
 // blockingPickerLocalBindings mirrors tagPickerLocalBindings' own Toggle
@@ -233,7 +186,7 @@ func parentPickerLocalBindings() []keybind.Binding {
 // bean bt-6nuz: enter/esc carry the picker-local verbs (pickerApplyHint/
 // pickerDiscardHint) -- enter commits the pending diff, esc discards it.
 func blockingPickerLocalBindings() []keybind.Binding {
-	return []keybind.Binding{pickerNavUpHint, pickerNavDownHint, blockingPickerToggleHint, pickerApplyHint, pickerDiscardHint}
+	return []keybind.Binding{keys.ArrowUp, keys.ArrowDown, keys.BlockingToggle, relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
 }
 
 // confirmGateLocalBindings is the shared footer set for the two Confirm-Gate
@@ -266,8 +219,13 @@ func searchLocalBindings() []keybind.Binding {
 // overlays above) -- the plan still names a base-view fallback for both, so
 // one exists here too, kept intentionally short since the modal's own hint
 // is the primary surface.
-func paletteLocalBindings() []keybind.Binding { return []keybind.Binding{keys.Enter, keys.Back} }
-func helpLocalBindings() []keybind.Binding    { return []keybind.Binding{keys.Back} }
+func paletteLocalBindings() []keybind.Binding {
+	return []keybind.Binding{labelHint("type", "filter"), unionHint("", "select", keys.ArrowUp, keys.ArrowDown), relabel(keys.Enter, "run"), relabel(keys.Back, "close")}
+}
+
+func helpLocalBindings() []keybind.Binding {
+	return []keybind.Binding{unionHint("", "close", keys.Back, keys.Help, keys.Quit)}
+}
 
 // overlayLocalBindings dispatches m.overlay to its own footer set --
 // extracted helper for contextualLocalHint's overlay case, below. A method
@@ -290,42 +248,63 @@ func (m model) overlayLocalBindings() []keybind.Binding {
 		return confirmGateLocalBindings()
 	case overlayTaskOutput:
 		return taskOutputLocalBindings()
+	case overlayWavesLevel:
+		return []keybind.Binding{keys.Up, keys.Down, relabel(keys.Enter, "open level"), keys.Back}
 	}
 	return nil
+}
+
+// formLocalBindings is the open huh form's footer set: enter moves to the
+// next field or saves, esc cancels. Labels derive from keys.Enter/keys.Back.
+func formLocalBindings() []keybind.Binding {
+	return []keybind.Binding{relabel(keys.Enter, "next/save"), relabel(keys.Back, "cancel")}
+}
+
+// captureBindings returns the footer set of the capture state that owns input
+// right now, ok=false when no state captures. Every view's footer reads it, so
+// a view's own keys never show while a capture state is open (KEY-15/KEY-16).
+// Capture states: quit confirm, form, node-action overlay, search input,
+// Command-Center, help, focused filter field.
+//
+// The order is its OWN choice for footer display, NOT a mirror of handleKey's
+// dispatch order (update.go). Harmless in practice since the capture states
+// are mutually exclusive, but the two orderings must not be conflated
+// (T7-Review I03, bean bt-dsog).
+func (m model) captureBindings() (bs []keybind.Binding, ok bool) {
+	switch {
+	case m.confirmQuit:
+		return confirmGateLocalBindings(), true
+	case m.form != nil:
+		return formLocalBindings(), true
+	case m.overlay != overlayNone:
+		return m.overlayLocalBindings(), true
+	case m.searchActive:
+		return searchLocalBindings(), true
+	case m.paletteOpen:
+		return paletteLocalBindings(), true
+	case m.helpOpen:
+		return helpLocalBindings(), true
+	case m.filterFocus:
+		return filterFieldLocalBindings(), true
+	}
+	return nil, false
 }
 
 // contextualLocalHint is Footer Zone 3's single source for BOTH
 // Chrome-calling views (roadmapRepoChrome/view_roadmap_repo.go,
 // readyChrome/view_roadmap_ready.go): view-local (viewLocal) in the
 // normal state, but swaps to the active capture state's OWN bindings the
-// instant one fully captures input (Q04-Antwort, PO-Nachtrag 5). Priority
-// order (epic-E7-plan.md Task 7 Step 6): Overlay > Suche >
-// Palette > Help > filter field > view-local default -- this is its OWN
-// independently chosen order for footer display, NOT a mirror of handleKey's
-// own full-capture dispatch order (update.go). Harmless in
-// practice since the capture states are mutually exclusive (only one is ever
-// active at a time), but the two orderings must not be
-// conflated (T7-Review I03, bean bt-dsog).
+// instant one fully captures input (Q04-Antwort, PO-Nachtrag 5).
 func (m model) contextualLocalHint(viewLocal []keybind.Binding) string {
-	switch {
-	case m.overlay != overlayNone:
-		return renderBindings(m.overlayLocalBindings())
-	case m.searchActive:
-		return renderBindings(searchLocalBindings())
-	case m.paletteOpen:
-		return renderBindings(paletteLocalBindings())
-	case m.helpOpen:
-		return renderBindings(helpLocalBindings())
-	case m.filterFocus:
-		return renderBindings(filterFieldLocalBindings())
+	if bs, ok := m.captureBindings(); ok {
+		return renderBindings(bs)
 	}
 	return renderBindings(viewLocal)
 }
 
 // toastDismissHint is the footer label for esc while a sticky toast is the
-// only thing esc could close (escDismissesToast); a standalone binding for the
-// same reason as the picker hints above.
-var toastDismissHint = keybind.NewBinding(keybind.WithKeys("esc"), keybind.WithHelp("esc", "dismiss"))
+// only thing esc could close (escDismissesToast).
+func toastDismissHint() keybind.Binding { return relabel(keys.Back, "dismiss") }
 
 // roadmapNavMinGap is the least blank run between the left footer list and
 // the right-aligned roadmap navigation hint; below it the hint is dropped.
@@ -337,8 +316,7 @@ const roadmapNavMinGap = 3
 // Empty outside the Roadmap tree (flat, Ready) and while any capture state
 // owns the left footer (same cases as contextualLocalHint).
 func (m model) roadmapNavHint() string {
-	if m.view != viewRoadmapRepo || m.flatView || m.overlay != overlayNone ||
-		m.searchActive || m.paletteOpen || m.helpOpen || m.filterFocus {
+	if _, capturing := m.captureBindings(); m.view != viewRoadmapRepo || m.flatView || capturing {
 		return ""
 	}
 	pair := func(a, b keybind.Binding, desc string) keybind.Binding {

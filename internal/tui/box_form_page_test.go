@@ -332,13 +332,13 @@ var pageCountRe = regexp.MustCompile(`\d+/\d+`)
 // drift for the fits case).
 func TestBoxFormPageIndicatorAbsentWhenFits(t *testing.T) {
 	m := fixtureModel(t, fixtureBeans()) // default fixture bodies are short
-	m = step(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	m = step(t, m, tea.WindowSizeMsg{Width: 100, Height: 40})
 	m = focusBean(m, "tk-1")
 
 	b := m.focusedBean()
 	total, height := boxFormScrollBounds(m, b)
 	if total > height {
-		t.Skipf("fixture tk-1 unexpectedly overflows (total=%d height=%d) -- this test needs a fitting bean", total, height)
+		t.Fatalf("fixture tk-1 unexpectedly overflows (total=%d height=%d) -- this test needs a fitting bean", total, height)
 	}
 	if run := dotRun(ansi.Strip(m.View())); run != "" {
 		t.Fatalf("dot run = %q, want none (a fitting box-form must not show a page indicator)", run)

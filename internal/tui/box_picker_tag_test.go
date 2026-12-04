@@ -9,6 +9,7 @@ package tui
 // box_menu_value_test.go (same package).
 
 import (
+	"fmt"
 	"github.com/rierek/lif/pkg/item"
 	"os"
 	"path/filepath"
@@ -953,5 +954,42 @@ func TestTagPickerBoxMarkerColumnWidthStableAcrossNonCursorRows(t *testing.T) {
 	}
 	if c0, c1 := checkboxColStart(definedRow), checkboxColStart(freeRow); c0 != c1 {
 		t.Fatalf("marker column shifted the checkbox column between non-cursor rows: col %d (%q) vs col %d (%q)", c0, definedRow, c1, freeRow)
+	}
+}
+
+// TestTagPickerWindowsRowsAt80x24 guards GEN-1: with 30 tags the frame stays
+// complete at 80x24 and the cursor row stays visible while the cursor walks
+// to the last tag.
+func TestTagPickerWindowsRowsAt80x24(t *testing.T) {
+	beans := fixtureBeans()
+	for i := 0; i < 30; i++ {
+		beans[3].Tags = append(beans[3].Tags, fmt.Sprintf("tag%02d", i))
+	}
+	m := fixtureModel(t, beans)
+	m = step(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	m = focusBean(m, "tk-2")
+	m = step(t, m, runeMsg('g'))
+	if m.overlay != overlayTagPicker || len(m.tagInputFiltered) != 30 {
+		t.Fatalf("setup: overlay=%v tags=%d", m.overlay, len(m.tagInputFiltered))
+	}
+	for i := 0; i < 29; i++ {
+		m = step(t, m, keyMsg(tea.KeyDown))
+		lines := strings.Split(ansi.Strip(m.View()), "\n")
+		if len(lines) != 24 {
+			t.Fatalf("after %d downs the frame is %d lines, want 24", i+1, len(lines))
+		}
+		if !strings.HasPrefix(lines[23], "╰") {
+			t.Fatalf("after %d downs the outer frame is incomplete: %q", i+1, lines[23])
+		}
+		box := ansi.Strip(m.tagPickerBox())
+		if !strings.Contains(box, "▸") || !strings.HasSuffix(strings.TrimRight(box, "\n"), "╯") {
+			t.Fatalf("after %d downs the picker lost its cursor or bottom border:\n%s", i+1, box)
+		}
+		if h := strings.Count(box, "\n") + 1; h > 24-2 {
+			t.Fatalf("picker box is %d lines, does not fit inside the outer frame", h)
+		}
+	}
+	if box := ansi.Strip(m.tagPickerBox()); !strings.Contains(box, "tag29") {
+		t.Fatalf("cursor on the last tag, but tag29 is not shown:\n%s", box)
 	}
 }

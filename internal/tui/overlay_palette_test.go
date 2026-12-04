@@ -428,15 +428,10 @@ func TestHandleKeyPaletteOpensPaletteEvenWithOverlayOpen(t *testing.T) {
 // --- F1 in-flight guard (Review-Runde 2, Async-Gap-Clobbering, Finding 1b) ---
 
 // TestDispatchPaletteCreateIgnoredWhileCreateInFlight guards dispatchPalette's
-// "create" case OWN copy of the F1 in-flight guard -- a THIRD call site of
-// the same single-create invariant keyNodeAction's Create case (update.go)
-// and submitForm's "create" case (box_confirm_create.go) already enforce
-// (types.go doc-stamp). The Command-Center is a genuine second entry point
-// to the SAME handlers (dispatchPalette's own doc-stamp), so its "create"
-// case must refuse a second Create-Form exactly like the `c` key does while
-// m.pendingCreate != nil -- otherwise ctrl+k -> "create bean" would
-// cross-contaminate the single createDraft/pendingCreate slots the same way
-// Finding 1b originally closed for the `c` key.
+// "create" case: it routes through openCreateForm, the one single-create
+// guard, so it must refuse a second Create-Form exactly like the `c` key does
+// while m.pendingCreate != nil -- otherwise ctrl+k -> "create bean" would
+// cross-contaminate the single createDraft/pendingCreate slots.
 func TestDispatchPaletteCreateIgnoredWhileCreateInFlight(t *testing.T) {
 	m := fixtureModel(t, fixtureBeans())
 	m.pendingCreate = func() tea.Msg { return nil } // simulate an earlier create already in flight
@@ -650,8 +645,12 @@ func TestRegisterProjectSuccessSavesSettingsAndToasts(t *testing.T) {
 		t.Fatalf("registerProject did not return a model, got %T", nm)
 	}
 	if cmd == nil {
-		t.Fatal("registerProject (success) must return a Cmd (toast auto-dismiss timer)")
+		t.Fatal("registerProject must return the config-write Cmd (ARC-12)")
 	}
+	if len(mm.settings.Repos) != 0 {
+		t.Fatalf("settings.Repos = %v before the write Cmd ran, want empty", mm.settings.Repos)
+	}
+	mm = feed(t, mm, cmd)
 	if mm.toast == nil {
 		t.Fatal("toast is nil, want a toastInfo \"Registered: lt\" toast")
 	}
@@ -733,5 +732,28 @@ func TestPaletteActionsGroupedByVerb(t *testing.T) {
 	}
 	if !sort.StringsAreSorted(labels[:7]) {
 		t.Fatalf("set: group not alphabetical: %v", labels[:7])
+	}
+}
+
+// TestPaletteViewActionsGoThroughShowView guards PAL-9: "view: roadmap" from
+// the flat list opens the Roadmap (flatView off), "view: ready lifs" from the
+// flat list leaves it, and a detail focus does not leak into the new view.
+func TestPaletteViewActionsGoThroughShowView(t *testing.T) {
+	for _, c := range []struct {
+		action string
+		view   viewID
+	}{{"go_roadmap", viewRoadmapRepo}, {"go_ready", viewReady}} {
+		m := fixtureModel(t, fixtureBeans())
+		m = m.showView(viewRoadmapRepo, true)
+		m.layout = layoutFilterDetail
+		m.detailFocus = true
+		nm, _ := m.dispatchPalette(paletteItem{kind: paletteKindAction, actionID: c.action})
+		mm := nm.(model)
+		if mm.view != c.view || mm.flatView {
+			t.Errorf("%s: view=%v flatView=%v, want view=%v flatView=false", c.action, mm.view, mm.flatView, c.view)
+		}
+		if mm.detailFocus {
+			t.Errorf("%s: detail focus leaked into the new view", c.action)
+		}
 	}
 }

@@ -262,8 +262,8 @@ func filterTagItems(items []tagCount, query string) []tagCount {
 // movement inside the textinput) must not reset the cursor the user just
 // navigated to.
 func (m model) keyTagPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyUp:
+	switch {
+	case keybind.Matches(msg, keys.ArrowUp):
 		if len(m.tagInputFiltered) > 0 {
 			m.tagInputSuggestCursor--
 			if m.tagInputSuggestCursor < 0 {
@@ -271,7 +271,7 @@ func (m model) keyTagPicker(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return m, nil
-	case tea.KeyDown:
+	case keybind.Matches(msg, keys.ArrowDown):
 		if len(m.tagInputFiltered) > 0 {
 			m.tagInputSuggestCursor++
 			if m.tagInputSuggestCursor >= len(m.tagInputFiltered) {
@@ -455,17 +455,18 @@ func (m model) applyTagPickerDiff() (tea.Model, tea.Cmd) {
 func (m model) tagPickerBox() string {
 	var b strings.Builder
 
-	hint := "type:filter  ↑/↓:nav  space:toggle  enter:save  esc:discard"
+	hint := []keybind.Binding{labelHint("type", "filter"), unionHint("", "nav", keys.ArrowUp, keys.ArrowDown), relabel(keys.TagToggle, "toggle"), relabel(keys.Enter, "save"), relabel(keys.Back, "discard")}
 	if len(m.tagInputFiltered) == 0 && strings.TrimSpace(m.tagInput.Value()) != "" {
-		hint = "no match — enter:create new tag  esc:discard"
+		hint = []keybind.Binding{labelHint("no match", ""), relabel(keys.Enter, "create new tag"), relabel(keys.Back, "discard")}
 	}
-	b.WriteString(theme.Muted.Render(hint) + "\n")
+	b.WriteString(wrapText(renderBindings(hint), modalContentWidth(clampModalWidth(40, m.width))) + "\n")
 	b.WriteString(m.tagInput.View() + "\n")
 	if m.tagInputErr != "" {
 		b.WriteString(lipgloss.NewStyle().Foreground(theme.Red).Render(m.tagInputErr) + "\n")
 	}
 	b.WriteString("\n")
 
+	rows := make([]string, len(m.tagInputFiltered))
 	for i, it := range m.tagInputFiltered {
 		marker := " "
 		if it.defined {
@@ -482,7 +483,10 @@ func (m model) tagPickerBox() string {
 			label = theme.Header.Render(label)
 		}
 		count := theme.Muted.Render(fmt.Sprintf(" (%d)", it.count))
-		b.WriteString(cursor + marker + " " + box + " " + label + count + "\n")
+		rows[i] = cursor + marker + " " + box + " " + label + count
+	}
+	if win := pickerRowWindow(rows, m.tagInputSuggestCursor, m.height); len(win) > 0 {
+		b.WriteString(strings.Join(win, "\n") + "\n")
 	}
 	if len(m.tagInputFiltered) == 0 {
 		if len(m.tagItems) == 0 {
@@ -491,5 +495,5 @@ func (m model) tagPickerBox() string {
 			b.WriteString(theme.Muted.Render("(no match)") + "\n")
 		}
 	}
-	return modalPanel("Tags", b.String(), "", clampModalWidth(40, m.width), theme.Mauve)
+	return modalPanel("Tags", b.String(), nil, clampModalWidth(40, m.width), theme.Mauve)
 }

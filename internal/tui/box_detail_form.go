@@ -4,7 +4,7 @@ package tui
 // jira-style stacked/gridded titled boxes (../docs/topics/jira-style-experiment/
 // design-spec.md D01/D03, mockup §6.3), reusing S1's dropdownBox primitive
 // (box_dropdown.go). ADDITIVE ONLY (S2): a new pure renderer, not wired into
-// the live accordion view (view_detail_bean.go's metaSectionBody/accordion
+// the live accordion view (box_detail_form_panels.go's metaSectionBody/accordion
 // stay untouched) -- Body/Relations/History (multi-line panels) are a later
 // slice, out of scope here.
 //
@@ -93,7 +93,7 @@ func gridRow(cells []scalarCell, width, focusedCol int) string {
 // collapse): a full-width Title box, then a FIXED Status|Type|Priority row
 // (3 cols) and a FIXED Parent|Tags row (2 cols), then full-width Body/
 // Relations/History panels (S2c, design-spec.md D01/D04) built via panelBox
-// (box_panel.go) reusing view_detail_bean.go's own content renderers. idx is
+// (box_panel.go) reusing box_detail_form_panels.go's own content renderers. idx is
 // needed to resolve Relations (parent/children/blocking). width = inner pane
 // width in cells.
 func detailBoxForm(idx *data.Index, b *item.Item, width, cursor int) string {
@@ -142,12 +142,9 @@ func boxFormBlocks(idx *data.Index, b *item.Item, width, cursor int) []string {
 	if b.ID != "" {
 		titleLabel = "Title · " + b.ID
 	}
-	title := dropdownBox(titleLabel, b.Title, "e", width, on(boxFormRowTitle))
+	title := dropdownBox(titleLabel, b.Title, hk(keys.Editor), width, on(boxFormRowTitle))
 
-	priority := b.Priority
-	if priority == "" {
-		priority = "normal"
-	}
+	priority := data.EffectivePriority(b.Priority)
 	parent := b.Parent
 	if parent == "" {
 		parent = theme.Dim.Render("—")

@@ -182,7 +182,19 @@ func createOptsFromDraft(d beanDraft) data.CreateOpts {
 // seeded, design decision e / plan Task 1 Step 10). Parent-Prefill = the
 // focused bean's ID when one exists ("vorbelegt aus Tree-Cursor-Kontext",
 // Task 4 Akzeptanz), empty otherwise.
+//
+// The ONE guard against a second create (F1, Review-Runde 2, Finding 1b): a
+// create is already parked-or-in-flight (pendingCreate's dual meaning,
+// types.go doc-stamp) -- refuse to open a SECOND Create-Form on top of it
+// rather than clobbering the single createDraft/pendingCreate slots. Every
+// entry point (key, palette) routes through here. kind=toastWarn: a hint
+// ("please wait"), not a hard error.
 func (m model) openCreateForm() (tea.Model, tea.Cmd) {
+	if m.pendingCreate != nil {
+		m.err = createInFlightNote
+		nm, toastCmd := m.showToast(toastWarn, createInFlightNote, "", nil, false)
+		return nm, toastCmd
+	}
 	d := beanDraft{}
 	if b := m.focusedBean(); b != nil {
 		d.parent = b.ID

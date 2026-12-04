@@ -64,13 +64,11 @@ func (m model) keyConfirmQuit(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // rather than promising "quit" and then not quitting -- lean-stack's own
 // "kein Ueberraschungsverhalten" principle applied to this modal's copy.
 func (m model) quitBox() string {
-	body := "\n" + theme.Dim.Render("Really quit lif?") + "\n\n"
+	body := "\n" + theme.Dim.Render("Really quit lif?") + "\n"
+	verb := "quit"
 	if m.quitBoxWillGoToLobby() {
-		body += theme.Accent.Render("enter/y") + theme.Dim.Render(": go to lobby   ") +
-			theme.Accent.Render("esc/n") + theme.Dim.Render(": cancel")
-	} else {
-		body += theme.Accent.Render("enter/y") + theme.Dim.Render(": quit   ") +
-			theme.Accent.Render("esc/n") + theme.Dim.Render(": cancel")
+		verb = "go to lobby"
 	}
-	return modalPanel("Quit?", body, "", 40, theme.Mauve)
+	hint := []keybind.Binding{relabelKeys(keys.Confirm, verb), relabelKeys(keys.Cancel, "cancel")}
+	return modalPanel("Quit?", body, hint, clampModalWidth(40, m.width), theme.Mauve)
 }

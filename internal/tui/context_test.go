@@ -8,6 +8,7 @@ package tui
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"os"
 	"os/exec"
 	"regexp"
@@ -335,8 +336,16 @@ func TestYankDispatchHelper(t *testing.T) {
 			m = focusBean(m, c.focus)
 		}
 		var cm tea.Model = m
+		var cmd tea.Cmd
 		for _, k := range c.keys {
-			cm, _ = cm.(model).handleKey(k)
+			cm, cmd = cm.(model).handleKey(k)
+		}
+		// The last key's Cmd is the copy (earlier keys only return the hint
+		// toast's timer, which must not run); feed its outcome back.
+		if cmd != nil && c.want != "" {
+			cm, _ = cm.(model).Update(cmd())
+		} else if cmd != nil {
+			t.Fatalf("a cancelled yank returned a Cmd")
 		}
 		mm := cm.(model)
 		if mm.yankPrefix {
@@ -388,5 +397,28 @@ func TestYankDispatch(t *testing.T) {
 				t.Fatalf("clipboard = %q, want %q", got, want)
 			}
 		})
+	}
+}
+
+// TestYankCopiesInACmd guards ARC-12: the key press itself copies nothing; the
+// clipboard write is a Cmd and the Copied toast follows its Msg. PATH is empty
+// so a regression cannot reach a native clipboard tool.
+func TestYankCopiesInACmd(t *testing.T) {
+	t.Setenv("PATH", "")
+	m := focusBean(fixtureModel(t, yankFixtureBeans()), "ep-1")
+	tm, cmd := m.handleKey(runes("yi"))
+	if cmd == nil {
+		t.Fatal("yank returned no copy Cmd")
+	}
+	if mm := tm.(model); mm.toast != nil && strings.HasPrefix(mm.toast.title, "Copied") {
+		t.Fatalf("Copied toast shown before the copy ran: %+v", mm.toast)
+	}
+	mm := step(t, tm.(model), yankDoneMsg{id: "ep-1"})
+	if mm.toast == nil || mm.toast.kind != toastInfo || mm.toast.title != "Copied: ep-1" {
+		t.Fatalf("toast after success = %+v", mm.toast)
+	}
+	mm = step(t, mm, yankDoneMsg{id: "ep-1", err: errors.New("no tty")})
+	if mm.toast == nil || mm.toast.kind != toastWarn || mm.toast.title != "Yank failed" {
+		t.Fatalf("toast after failure = %+v", mm.toast)
 	}
 }

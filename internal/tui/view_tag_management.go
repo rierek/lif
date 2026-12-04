@@ -154,7 +154,17 @@ func (m model) openTagManagementPage() (tea.Model, tea.Cmd) {
 // fixed once for stale footer hints, epic bt-362n body's own D07 citation).
 func (m model) tagManagementChrome(innerW int) (head, localKeys string) {
 	head = breadcrumb(m.repoLabel(), "Tags", "", innerW)
-	localKeys = footer(renderBindings(tagManagementLocalBindings()), innerW)
+	bs, capturing := m.captureBindings()
+	switch {
+	case capturing:
+	case m.tagMgmtInputActive:
+		bs = []keybind.Binding{keys.Enter, keys.Back}
+	case m.tagMgmtDeleteConfirm:
+		bs = confirmGateLocalBindings()
+	default:
+		bs = tagManagementLocalBindings()
+	}
+	localKeys = footer(renderBindings(bs), innerW)
 	return
 }
 
@@ -173,7 +183,7 @@ func (m model) tagManagementChrome(innerW int) (head, localKeys string) {
 // footer_context.go) -- an implementer decision, neither bean body
 // specifies more than "hängt an".
 func tagManagementLocalBindings() []keybind.Binding {
-	return []keybind.Binding{keys.Up, keys.Down, keys.NewTag, keys.Delete, keys.RenameTag, keys.Back}
+	return []keybind.Binding{keys.Up, keys.Down, keys.NewTag, keys.Delete, keys.RenameTag, keys.Help, keys.Back}
 }
 
 // tagManagementMarkerGlyph is the PF-12 reserved-gutter glyph (design-
@@ -190,7 +200,7 @@ const tagManagementMarkerGlyph = "✓"
 // hue from theme.Accent/theme.Dim, which the cursor-bar treatment below
 // already claims for "this row has the cursor" -- reusing Accent here would
 // conflate "defined" with "selected").
-func tagManagementMarkerStyle() lipgloss.Style { return lipgloss.NewStyle().Foreground(theme.Green) }
+func tagManagementMarkerStyle() lipgloss.Style { return theme.Defined }
 
 // tagManagementRowText renders one row's plain content to exactly w cells:
 // the PF-12 marker column + a space + the (truncated if needed) name on the
@@ -363,6 +373,9 @@ func (m model) keyTagManagement(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case keybind.Matches(msg, keys.Back):
 		m.view = viewRoadmapRepo
 		return m, nil
+	case keybind.Matches(msg, keys.Help):
+		m.helpOpen = true // no text field has focus here (input and delete confirm returned above)
+		return m, nil
 	case keybind.Matches(msg, keys.Enter):
 		// D08: handled no-op -- a future Master-Detail drilldown fast-follow
 		// ("Beans zu diesem Tag") would land here, idx.WithTag(tag) already
@@ -483,13 +496,13 @@ func (m model) openTagMgmtAdopt(row tagRegistryRow) (tea.Model, tea.Cmd) {
 // it only on a CONFIRMED successful write, so a failed disk write leaves the
 // PO able to retry the same typed name without retyping it.
 func (m model) keyTagMgmtInput(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	switch msg.Type {
-	case tea.KeyEsc:
+	switch {
+	case keybind.Matches(msg, keys.Back):
 		m.tagMgmtInputActive = false
 		m.tagMgmtInput.Blur()
 		m.tagMgmtInputErr = ""
 		return m, nil
-	case tea.KeyEnter:
+	case keybind.Matches(msg, keys.Enter):
 		name := strings.TrimSpace(m.tagMgmtInput.Value())
 		if !data.ValidTagName(name) {
 			m.tagMgmtInputErr = "invalid tag name (a-z0-9, hyphen-separated, lowercase)"
@@ -561,11 +574,12 @@ func definedTagNames(rows []tagRegistryRow) []string {
 // inside the SAME pane the row list normally occupies (D06/D14: no floating
 // modalPanel/overlay for this page).
 func (m model) tagMgmtInputRows() []string {
-	hint := "enter:create  esc:cancel"
+	verb := "create"
 	if m.tagMgmtInputMode == "rename" {
-		hint = "enter:rename  esc:cancel"
+		verb = "rename"
 	}
-	rows := []string{theme.Muted.Render(hint), "", m.tagMgmtInput.View()}
+	hint := renderBindings([]keybind.Binding{relabel(keys.Enter, verb), relabel(keys.Back, "cancel")})
+	rows := []string{hint, "", m.tagMgmtInput.View()}
 	if m.tagMgmtInputErr != "" {
 		rows = append(rows, "", lipgloss.NewStyle().Foreground(theme.Red).Render(m.tagMgmtInputErr))
 	}
@@ -662,6 +676,6 @@ func (m model) tagMgmtDeleteConfirmBox() string {
 	}
 
 	title := fmt.Sprintf("Delete tag definition '%s'?", m.tagMgmtDeleteTarget)
-	footer := "enter/y: delete   esc/n: cancel"
+	footer := []keybind.Binding{relabelKeys(keys.Confirm, "delete"), relabelKeys(keys.Cancel, "cancel")}
 	return modalPanel(title, body, footer, clampModalWidth(48, m.width), theme.Red)
 }

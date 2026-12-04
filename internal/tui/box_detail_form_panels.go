@@ -1,6 +1,6 @@
 package tui
 
-// view_detail_bean.go — the building blocks of the box-form Detail pane
+// box_detail_form_panels.go — the building blocks of the box-form Detail pane
 // (box_detail_form.go): Relations, Body (glamour) and History panel bodies,
 // plus the shared relation row helpers. fmtTime is shared by
 // historieSectionBody so Created/Updated formatting lives in one place.
@@ -77,7 +77,7 @@ func bodySectionBody(b *item.Item, bodyW int) string {
 // own row's prefix and fell back to column 0, "unterwandering" the
 // following row's Meta-Spalten (glyph/status/ID). Reused verbatim by Task 5/
 // bt-4mo9's Relations-Picker (structurally identical glyph+ID+title row) --
-// kept as an independent, unit-tested helper (view_detail_bean_test.go) for
+// kept as an independent, unit-tested helper (box_detail_form_panels_test.go) for
 // that reason, not folded into relationRow's own body.
 func hangingIndentWrap(prefix, text string, w int) string {
 	indentW := lipgloss.Width(ansi.Strip(prefix))

@@ -33,7 +33,7 @@ func borderDashes(n int) string {
 // in labelStyle, dashes/corners in `frame`. Shared by dropdownBox + panelBox
 // (S2e Change 1, review B4 — was duplicated in both).
 func boxTopBorder(label string, width int, frame lipgloss.Style) string {
-	labelStyle := lipgloss.NewStyle().Foreground(theme.Subtext)
+	labelStyle := theme.BindingDesc // box label role (VIS-2/VIS-3)
 	labelText := clampVisible(label, width-6)
 	labelSeg := frame.Render("─ ") + labelStyle.Render(labelText) + frame.Render(" ")
 	topFill := width - 2 - (2 + lipgloss.Width(labelText) + 1)
@@ -83,7 +83,7 @@ func boxTopBorderHotkey(label, hotkey string, width int, frame lipgloss.Style) s
 	if hotkey == "" {
 		return boxTopBorder(label, width, frame)
 	}
-	labelStyle := lipgloss.NewStyle().Foreground(theme.Subtext)
+	labelStyle := theme.BindingDesc // box label role (VIS-2/VIS-3)
 	labelText := clampVisible(label, width-6)
 	labelSeg := frame.Render("─ ") + labelStyle.Render(labelText) + frame.Render(" ")
 
@@ -119,7 +119,7 @@ func boxTopBorderBadges(label, badge, hotkey string, width int, frame lipgloss.S
 	if badge == "" {
 		return boxTopBorderHotkey(label, hotkey, width, frame)
 	}
-	labelStyle := lipgloss.NewStyle().Foreground(theme.Subtext)
+	labelStyle := theme.BindingDesc // box label role (VIS-2/VIS-3)
 	labelText := clampVisible(label, width-6)
 	// labelSeg ends with "─ " so the badge sits after a dash separator, then a
 	// trailing space frames it against the middle fill: "─ Body ─ <badge> …".

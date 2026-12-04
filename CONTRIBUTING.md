@@ -10,7 +10,7 @@
 
 `main` only carries released states. Work lands on the open release line first and reaches `main` with the next release.
 
-- Target your pull request at the current `milestone/0.N` branch (the highest one), not at `main`.
+- Target your pull request at the current `release/0.N` branch (the highest one), not at `main`.
 - Branch from that line, or from `main` if you already have; the maintainer can retarget the pull request.
 - Pull requests against `main` are retargeted before merging.
 

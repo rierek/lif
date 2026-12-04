@@ -61,9 +61,9 @@ func TestKeyHelpOpensFromAnyView(t *testing.T) {
 // (Port VERBATIM, plan Step 3) and the three keys that actually close Help.
 func TestKeyHelpEscQCloseHelp(t *testing.T) {
 	m := model{width: 90, height: 24}
-	out := m.helpBox()
-	if !strings.Contains(out, "esc/?/q: close") {
-		t.Fatalf("helpBox() footer missing literal devd hint %q, got: %s", "esc/?/q: close", out)
+	out := stripHint(m.helpBox())
+	if !strings.Contains(out, "esc/?/q close") {
+		t.Fatalf("helpBox() footer missing hint %q, got: %s", "esc/?/q close", out)
 	}
 
 	for _, msg := range []tea.KeyMsg{keyMsg(tea.KeyEsc), runeMsg('?'), runeMsg('q')} {

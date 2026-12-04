@@ -363,3 +363,35 @@ func TestScrollHintNamesOnlyKeysTheHandlerMatches(t *testing.T) {
 		}
 	}
 }
+
+// TestPickerFacetBadgesFollowRebinding: the hotkey badges on the picker's
+// filter chips read the PickerFacet bindings, in the parent and the blocking
+// picker alike.
+func TestPickerFacetBadgesFollowRebinding(t *testing.T) {
+	badge := func(key, help string) keybind.Binding {
+		return keybind.NewBinding(keybind.WithKeys(key), keybind.WithHelp(help, "x"))
+	}
+	for _, c := range []struct {
+		name string
+		open rune
+		box  func(model) string
+	}{{"parent picker", 'a', model.parentPickerBox}, {"blocking picker", 'b', model.blockingPickerBox}} {
+		t.Run(c.name, func(t *testing.T) {
+			k := rebindKeys(t)
+			k.PickerFacetType, k.PickerFacetStatus = badge("ctrl+1", "^1"), badge("ctrl+2", "^2")
+			k.PickerFacetPriority, k.PickerFacetTag = badge("ctrl+3", "^3"), badge("ctrl+4", "^4")
+			m := step(t, focusBean(fixtureModel(t, fixtureBeans()), "tk-1"), runeMsg(c.open))
+			got := stripHint(c.box(m))
+			for _, want := range []string{"^1", "^2", "^3", "^4"} {
+				if !strings.Contains(got, want) {
+					t.Errorf("badge %s missing:\n%s", want, got)
+				}
+			}
+			for _, old := range []string{"^t", "^n", "^p", "^g"} {
+				if strings.Contains(got, old) {
+					t.Errorf("badge %s still shown:\n%s", old, got)
+				}
+			}
+		})
+	}
+}

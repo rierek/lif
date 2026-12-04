@@ -294,10 +294,10 @@ func filterChipValue(v string) string {
 // read-only status strip, whereas these chips ARE the control surface).
 func (f pickerFilter) strip(width int) string {
 	cells := []scalarCell{
-		{"Type", filterChipValue(f.facetType), "^t"},
-		{"Status", filterChipValue(f.facetStatus), "^n"},
-		{"Priority", filterChipValue(f.facetPriority), "^p"},
-		{"Tags", filterChipValue(f.facetTag), "^g"},
+		{"Type", filterChipValue(f.facetType), hk(keys.PickerFacetType)},
+		{"Status", filterChipValue(f.facetStatus), hk(keys.PickerFacetStatus)},
+		{"Priority", filterChipValue(f.facetPriority), hk(keys.PickerFacetPriority)},
+		{"Tags", filterChipValue(f.facetTag), hk(keys.PickerFacetTag)},
 	}
 	return gridRow(cells, width, -1) // -1: the picker filter strip has no field cursor (bt-1o4g)
 }

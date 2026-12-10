@@ -491,11 +491,15 @@ type ItemsConfig struct {
 	// config file's own directory, so a secondary worktree gets its own store.
 	// AnchorRepoRoot resolves against the main worktree's root instead, so every
 	// worktree of a repository shares one store.
-	Anchor        string `yaml:"anchor,omitempty"`
-	Prefix        string `yaml:"prefix"`
-	IDLength      int    `yaml:"id_length"`
-	DefaultStatus string `yaml:"default_status,omitempty"`
-	DefaultType   string `yaml:"default_type,omitempty"`
+	Anchor string `yaml:"anchor,omitempty"`
+	Prefix string `yaml:"prefix"`
+	// ExtraPrefixes are additional ID prefixes the store accepts beside
+	// Prefix. `lif check`, short-ID lookup and `lif create --prefix` honour
+	// them; `lif rename --prefix` rebrands only Prefix.
+	ExtraPrefixes []string `yaml:"extra_prefixes,omitempty"`
+	IDLength      int      `yaml:"id_length"`
+	DefaultStatus string   `yaml:"default_status,omitempty"`
+	DefaultType   string   `yaml:"default_type,omitempty"`
 	// DefaultPriority and DefaultTags are pre-filled by `lif create -i` only;
 	// plain create, GraphQL createItem and the TUI form ignore them.
 	DefaultPriority string   `yaml:"default_priority,omitempty"`
@@ -810,6 +814,10 @@ func Load(configPath string) (*Config, error) {
 		return nil, fmt.Errorf("%s: %w", configPath, err)
 	}
 
+	if err := cfg.validateExtraPrefixes(); err != nil {
+		return nil, fmt.Errorf("%s: %w", configPath, err)
+	}
+
 	if err := cfg.validateRequireFieldsOn(); err != nil {
 		return nil, fmt.Errorf("%s: %w", configPath, err)
 	}
@@ -827,6 +835,27 @@ func Load(configPath string) (*Config, error) {
 	}
 
 	return &cfg, nil
+}
+
+// validateExtraPrefixes rejects an extra prefix that is malformed, repeats
+// the primary prefix or appears twice. One prefix extending another
+// ("lif-" and "lif-kit-") is fine: an ID belongs to the longest match.
+func (c *Config) validateExtraPrefixes() error {
+	k := c.SectionKey()
+	seen := make(map[string]bool, len(c.Items.ExtraPrefixes))
+	for _, p := range c.Items.ExtraPrefixes {
+		if err := item.ValidatePrefix(p); err != nil {
+			return fmt.Errorf("%s.extra_prefixes: %w", k, err)
+		}
+		if p == c.Items.Prefix {
+			return fmt.Errorf("%s.extra_prefixes repeats the primary prefix %q", k, p)
+		}
+		if seen[p] {
+			return fmt.Errorf("%s.extra_prefixes lists %q twice", k, p)
+		}
+		seen[p] = true
+	}
+	return nil
 }
 
 // ValidateAnchor rejects any anchor value the resolver cannot honour. key is the
@@ -1115,6 +1144,16 @@ func (c *Config) toYAMLNode() *yaml.Node {
 	prefixKey := strNode("prefix")
 	prefixKey.HeadComment = "Prefix for item IDs (e.g., \"myproject-abc1\")"
 	itemsMapping.Content = append(itemsMapping.Content, prefixKey, strNode(c.Items.Prefix))
+
+	if len(c.Items.ExtraPrefixes) > 0 {
+		key := strNode("extra_prefixes")
+		key.HeadComment = "Additional ID prefixes this store accepts beside prefix"
+		seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle}
+		for _, p := range c.Items.ExtraPrefixes {
+			seq.Content = append(seq.Content, strNode(p))
+		}
+		itemsMapping.Content = append(itemsMapping.Content, key, seq)
+	}
 
 	idLenKey := strNode("id_length")
 	idLenKey.HeadComment = "Length of the random ID suffix"
@@ -1565,6 +1604,39 @@ func (c *Config) GetDefaultTags() []string {
 		return nil
 	}
 	return append([]string(nil), c.Items.DefaultTags...)
+}
+
+// AllowedPrefixes returns lif.prefix followed by lif.extra_prefixes in file
+// order. A nil config allows only the empty prefix.
+func (c *Config) AllowedPrefixes() []string {
+	if c == nil {
+		return []string{""}
+	}
+	return append([]string{c.Items.Prefix}, c.Items.ExtraPrefixes...)
+}
+
+// PrefixOf returns the longest non-empty allowed prefix id starts with, so
+// "lif-kit-ab" belongs to "lif-kit-" rather than "lif-". An empty primary
+// prefix never matches; callers keep their own rules for it.
+func (c *Config) PrefixOf(id string) (string, bool) {
+	best := ""
+	for _, p := range c.AllowedPrefixes() {
+		if p != "" && len(p) > len(best) && strings.HasPrefix(id, p) {
+			best = p
+		}
+	}
+	return best, best != ""
+}
+
+// IsAllowedPrefix reports whether p is lif.prefix or an entry of
+// lif.extra_prefixes. Matching is exact.
+func (c *Config) IsAllowedPrefix(p string) bool {
+	for _, a := range c.AllowedPrefixes() {
+		if a == p {
+			return true
+		}
+	}
+	return false
 }
 
 // IsArchiveStatus returns true if the given status is marked for archiving.

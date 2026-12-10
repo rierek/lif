@@ -64,6 +64,7 @@ server:
 | `lif` | `path` | empty = `.lif` |
 | | `anchor` | empty; only `repo-root` |
 | | `prefix` | empty (`lif init` writes `<directory>-`) |
+| | `extra_prefixes` | unset (list of strings) |
 | | `id_length` | 4 |
 | | `default_status` | `todo` |
 | | `default_type` | `task` (without `task` in the type table: the first type) |
@@ -86,6 +87,8 @@ server:
 | | `max_width` | 0 = 110; -1 removes the limit; `--max-width` overrides per command. The width never exceeds the terminal width and never falls below 80. |
 | `tasks` | `<name>` | none; see [Tasks](tasks/) |
 | `hooks` | `<name>` | none; see [Hooks](hooks/) |
+
+`lif.extra_prefixes` lists ID prefixes the store accepts beside `lif.prefix`, for example `[kit-]` for items that keep the prefix of a shared kit. `lif check` counts items under these prefixes as consistent. A short ID resolves across `prefix` and every entry; a short ID that exists under two prefixes gives an error that names both full IDs, and `lif create` never generates such an ID. `lif create --prefix` accepts only `prefix` and these entries. `lif rename --prefix` rebrands only `prefix`, leaves items under an extra prefix alone and refuses a new prefix that is listed here. Loading the configuration fails on an invalid entry, an entry that repeats `prefix` and an entry listed twice.
 
 `lif.default_priority` and `lif.default_tags` are read only by the guided `lif create -i` form, which pre-fills them. Plain `lif create`, the GraphQL `createItem` mutation and the TUI create form ignore them. `lif check` fails if `default_priority` names an unknown priority (built-in or configured), or if a `default_tags` entry is empty or not a valid tag. An empty list behaves like an unset key.
 

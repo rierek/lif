@@ -161,7 +161,7 @@ func (f renameFlags) modeCount(argCount int) int {
 
 // buildRenamePlan maps flags+args to exactly one itemcore.RenamePlan mode
 // (slug/id/prefix), enforcing mutual exclusivity (I05) and refusing a
-// --suffix on an ID that does not start with the configured prefix (I04)
+// --suffix on an ID that does not start with a configured prefix (I04)
 // rather than fabricating a corrupt ID.
 func buildRenamePlan(c *itemcore.Core, args []string, f renameFlags) (*itemcore.RenamePlan, error) {
 	if f.modeCount(len(args)) > 1 {
@@ -196,8 +196,11 @@ func buildRenamePlan(c *itemcore.Core, args []string, f renameFlags) (*itemcore.
 
 	if f.suffixSet {
 		prefix := c.Config().Items.Prefix
+		if p, ok := c.Config().PrefixOf(id); ok {
+			prefix = p
+		}
 		if prefix != "" && !strings.HasPrefix(id, prefix) {
-			return nil, fmt.Errorf("item %q does not start with the configured prefix %q; cannot apply --suffix", id, prefix)
+			return nil, fmt.Errorf("item %q does not start with a configured prefix; cannot apply --suffix", id)
 		}
 		return c.PlanRenameID(id, prefix+f.suffix)
 	}

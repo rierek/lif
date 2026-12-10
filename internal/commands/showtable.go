@@ -24,14 +24,19 @@ var tableLabelVocabulary = []string{
 }
 
 // bandIDWidth budgets the id cell in the top band from the store's own id
-// shape, so "type:" starts at the same cell for every item of a store
-// without spending cells a store's ids can never use. A constant fitted to
-// "beans-" wasted four cells on a "SPF-" store and would have been too
-// narrow for a longer prefix; an id longer than its own configuration -- a
-// item carried over from another store -- pushes the band right, which is
-// visible and rare, the same trade the label column makes.
+// shape (longest allowed prefix plus id length), so "type:" starts at the
+// same cell for every item of a store without spending cells a store's ids
+// can never use. A constant fitted to "beans-" wasted four cells on a "SPF-"
+// store and would have been too narrow for a longer prefix; an id longer
+// than its own configuration -- a item carried over from another store --
+// pushes the band right, which is visible and rare, the same trade the label
+// column makes.
 func bandIDWidth(cfg *config.Config) int {
-	return ui.DisplayWidth(cfg.Items.Prefix) + cfg.Items.IDLength
+	width := 0
+	for _, p := range cfg.AllowedPrefixes() {
+		width = max(width, ui.DisplayWidth(p))
+	}
+	return width + cfg.Items.IDLength
 }
 
 // itemTableLabelWidth is the label column shared by every item of one call.

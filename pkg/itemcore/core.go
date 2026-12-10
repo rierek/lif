@@ -42,6 +42,44 @@ const AttachmentsDir = "attachments"
 
 var ErrNotFound = errors.New("item not found")
 
+// AmbiguousIDError reports a short ID that exists under more than one
+// allowed prefix. Matches holds the full IDs, sorted.
+type AmbiguousIDError struct {
+	ID      string
+	Matches []string
+}
+
+func (e *AmbiguousIDError) Error() string {
+	return fmt.Sprintf("ambiguous ID %q: matches %s (use the full ID)", e.ID, strings.Join(e.Matches, ", "))
+}
+
+// resolveIDLocked maps id to the full ID of a loaded item. An exact match
+// wins; otherwise every non-empty allowed prefix (lif.prefix or
+// lif.extra_prefixes) that id does not already carry is prepended. Must be
+// called with the lock held.
+func (c *Core) resolveIDLocked(id string) (string, error) {
+	if _, ok := c.items[id]; ok {
+		return id, nil
+	}
+	var matches []string
+	for _, p := range c.config.AllowedPrefixes() {
+		if p == "" || strings.HasPrefix(id, p) {
+			continue
+		}
+		if _, ok := c.items[p+id]; ok {
+			matches = append(matches, p+id)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return "", ErrNotFound
+	case 1:
+		return matches[0], nil
+	}
+	slices.Sort(matches)
+	return "", &AmbiguousIDError{ID: id, Matches: matches}
+}
+
 // ETagMismatchError is returned when an ETag validation fails.
 // This allows callers to distinguish concurrency conflicts from other errors.
 // Current is empty when there is no file to take an etag from: another process
@@ -630,10 +668,11 @@ func (c *Core) All() []*item.Item {
 	return result
 }
 
-// Get finds an item by exact ID match and returns a copy, safe to use after
-// the lock is gone. If a prefix is configured and the query doesn't include
-// it, the prefix is automatically prepended. For example, with prefix
-// "beans-", Get("abc") will match "beans-abc" but Get("ab") will not.
+// Get finds an item by ID and returns a copy, safe to use after the lock is
+// gone. A short ID resolves under any allowed prefix (lif.prefix or
+// lif.extra_prefixes): with prefix "beans-", Get("abc") matches "beans-abc"
+// but Get("ab") does not. A short ID present under two prefixes returns an
+// *AmbiguousIDError.
 //
 // The copy is the contract: writers mutate the stored structs in place
 // under the write lock (RemoveLinksTo, FixBrokenLinks, applyRenameSlug), so
@@ -643,44 +682,25 @@ func (c *Core) Get(id string) (*item.Item, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	// Try exact match
-	if b, ok := c.items[id]; ok {
-		return b.Clone(), nil
+	full, err := c.resolveIDLocked(id)
+	if err != nil {
+		return nil, err
 	}
-
-	// If not found and we have a configured prefix that isn't already in the query,
-	// try with the prefix prepended (allows short IDs like "abc" to match "beans-abc")
-	if c.config != nil && c.config.Items.Prefix != "" && !strings.HasPrefix(id, c.config.Items.Prefix) {
-		if b, ok := c.items[c.config.Items.Prefix+id]; ok {
-			return b.Clone(), nil
-		}
-	}
-
-	return nil, ErrNotFound
+	return c.items[full].Clone(), nil
 }
 
-// NormalizeID resolves a potentially short ID to its full form.
-// If a prefix is configured and the query doesn't include it, the prefix is automatically prepended.
-// Returns the full ID and true if found, or the original ID and false if not found.
+// NormalizeID resolves a potentially short ID to its full form under any
+// allowed prefix (lif.prefix or lif.extra_prefixes). Returns the full ID and
+// true if found, or the original ID and false if not found or ambiguous.
 func (c *Core) NormalizeID(id string) (string, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	// Try exact match
-	if _, ok := c.items[id]; ok {
-		return id, true
+	full, err := c.resolveIDLocked(id)
+	if err != nil {
+		return id, false
 	}
-
-	// If not found and we have a configured prefix that isn't already in the query,
-	// try with the prefix prepended (allows short IDs like "abc" to match "beans-abc")
-	if c.config != nil && c.config.Items.Prefix != "" && !strings.HasPrefix(id, c.config.Items.Prefix) {
-		fullID := c.config.Items.Prefix + id
-		if _, ok := c.items[fullID]; ok {
-			return fullID, true
-		}
-	}
-
-	return id, false
+	return full, true
 }
 
 // UpdateOption configures optional behavior for Create/Update operations.
@@ -948,11 +968,25 @@ func (c *Core) newIDLocked(prefix string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("generating item ID: %w", err)
 		}
-		if !c.idInUseLocked(id) {
+		if !c.suffixTakenLocked(prefix, strings.TrimPrefix(id, prefix)) {
 			return id, nil
 		}
 	}
 	return "", fmt.Errorf("no unused item ID found in %d tries: raise items.id_length", maxIDAttempts)
+}
+
+// suffixTakenLocked reports whether prefix+suffix, or suffix under any other
+// allowed prefix, is already used, so a short ID stays unambiguous.
+func (c *Core) suffixTakenLocked(prefix, suffix string) bool {
+	if c.idInUseLocked(prefix + suffix) {
+		return true
+	}
+	for _, p := range c.config.AllowedPrefixes() {
+		if p != prefix && c.idInUseLocked(p+suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 // idInUseLocked reports whether an item or a file of the store (top level or
@@ -1297,29 +1331,17 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	return nil
 }
 
-// Delete removes an item by exact ID match.
-// Supports short IDs (without prefix) if a prefix is configured.
+// Delete removes an item by ID. A short ID resolves under any allowed prefix
+// (lif.prefix or lif.extra_prefixes).
 func (c *Core) Delete(id string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	// Find the item by exact match
-	targetID := id
-	targetItem, ok := c.items[id]
-
-	// If not found and we have a configured prefix, try with prefix prepended
-	if !ok && c.config != nil && c.config.Items.Prefix != "" && !strings.HasPrefix(id, c.config.Items.Prefix) {
-		fullID := c.config.Items.Prefix + id
-		if b, found := c.items[fullID]; found {
-			targetID = fullID
-			targetItem = b
-			ok = true
-		}
+	targetID, err := c.resolveIDLocked(id)
+	if err != nil {
+		return err
 	}
-
-	if !ok {
-		return ErrNotFound
-	}
+	targetItem := c.items[targetID]
 
 	// Remove from disk
 	path := filepath.Join(c.root, targetItem.Path)
@@ -1456,39 +1478,26 @@ func (c *Core) isArchivedPath(path string) bool {
 		strings.HasPrefix(path, ArchiveDir+"/")
 }
 
-// normalizeID returns the full ID with prefix if a prefix is configured
-// and the ID doesn't already have it.
-func (c *Core) normalizeID(id string) string {
-	if c.config != nil && c.config.Items.Prefix != "" && !strings.HasPrefix(id, c.config.Items.Prefix) {
-		return c.config.Items.Prefix + id
-	}
-	return id
-}
-
 // findItemLocked finds an item by ID, supporting short IDs.
 // Must be called with lock held.
 func (c *Core) findItemLocked(id string) (*item.Item, string, error) {
-	// Try exact match
-	if b, ok := c.items[id]; ok {
-		return b, id, nil
+	full, err := c.resolveIDLocked(id)
+	if err != nil {
+		return nil, "", err
 	}
-
-	// Try with prefix prepended
-	fullID := c.normalizeID(id)
-	if fullID != id {
-		if b, ok := c.items[fullID]; ok {
-			return b, fullID, nil
-		}
-	}
-
-	return nil, "", ErrNotFound
+	return c.items[full], full, nil
 }
 
 // GetFromArchive loads an item directly from the archive directory.
 // This is used when an item isn't in the main loaded set but might be archived.
 // Returns nil, nil if the archive directory doesn't exist or item not found.
 func (c *Core) GetFromArchive(id string) (*item.Item, error) {
-	fullID := c.normalizeID(id)
+	want := map[string]bool{id: true}
+	for _, p := range c.config.AllowedPrefixes() {
+		if p != "" && !strings.HasPrefix(id, p) {
+			want[p+id] = true
+		}
+	}
 
 	archiveDir := filepath.Join(c.root, ArchiveDir)
 	if _, err := os.Stat(archiveDir); os.IsNotExist(err) {
@@ -1507,7 +1516,7 @@ func (c *Core) GetFromArchive(id string) (*item.Item, error) {
 		}
 
 		fileID, _ := item.ParseFilename(entry.Name())
-		if fileID == fullID {
+		if want[fileID] {
 			path := filepath.Join(archiveDir, entry.Name())
 			return c.loadItem(path)
 		}
@@ -1525,7 +1534,7 @@ func (c *Core) LoadAndUnarchive(id string) (*item.Item, error) {
 	// Find the item (always loaded since we now include archived items)
 	b, targetID, err := c.findItemLocked(id)
 	if err != nil {
-		return nil, ErrNotFound
+		return nil, err
 	}
 
 	// If already in main directory, just return it
@@ -1587,16 +1596,24 @@ func (c *Core) Close() error {
 // ValidatePrefixConsistency checks if the configured prefix matches the actual
 // prefixes present in loaded items. Returns an error message if a mismatch is found.
 // If config prefix is empty, all loaded items must also have no prefix (or be unprefixed).
-// If config prefix is set, all loaded items should start with that prefix.
+// If config prefix is set, all loaded items should start with that prefix or
+// with an entry of lif.extra_prefixes; an ID belongs to the longest matching
+// allowed prefix.
 func (c *Core) ValidatePrefixConsistency() string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
 	configPrefix := ""
 	configKey := config.SectionKey
+	var extraPrefixes []string
 	if c.config != nil {
 		configPrefix = c.config.Items.Prefix
 		configKey = c.config.SectionKey()
+		extraPrefixes = c.config.Items.ExtraPrefixes
+	}
+	extraNote := ""
+	if len(extraPrefixes) > 0 {
+		extraNote = fmt.Sprintf(" (extra_prefixes: %v)", extraPrefixes)
 	}
 
 	// Extract, for each loaded, non-archived item, the prefix it should be
@@ -1606,23 +1623,23 @@ func (c *Core) ValidatePrefixConsistency() string {
 	// another store; neither case is a live consistency defect of this
 	// store, so archived items never contribute to the detected prefix set.
 	//
-	// An item is consistent with the configured prefix iff configPrefix is a
-	// literal string prefix of its ID (item.IDSuffix/RebrandID answer the
-	// same question for `rename --prefix`); everything after that prefix,
-	// hyphens included, is the suffix. So an item matching configPrefix is
-	// always grouped under configPrefix itself, regardless of how many
-	// hyphens its hand-authored semantic suffix contains (e.g.
-	// "SEL-login-errors" under prefix "SEL-"). Only items that do NOT match
-	// configPrefix fall back to a naive split at the last hyphen, purely to
-	// produce a readable label for a foreign/legacy ID scheme we don't
-	// otherwise understand.
+	// An item is consistent iff an allowed prefix (lif.prefix or an entry of
+	// lif.extra_prefixes) is a literal string prefix of its ID
+	// (item.IDSuffix/RebrandID answer the same question for
+	// `rename --prefix`); everything after that prefix, hyphens included, is
+	// the suffix. So a matching item is always grouped under the longest
+	// allowed prefix it carries, regardless of how many hyphens its
+	// hand-authored semantic suffix contains (e.g. "SEL-login-errors" under
+	// prefix "SEL-"). Only items that match no allowed prefix fall back to a
+	// naive split at the last hyphen, purely to produce a readable label for
+	// a foreign/legacy ID scheme we don't otherwise understand.
 	prefixesSeen := make(map[string]bool)
 	for itemID, b := range c.items {
 		if c.isArchivedPath(b.Path) {
 			continue
 		}
-		if configPrefix != "" && strings.HasPrefix(itemID, configPrefix) {
-			prefixesSeen[configPrefix] = true
+		if p, ok := c.config.PrefixOf(itemID); ok {
+			prefixesSeen[p] = true
 			continue
 		}
 		parts := strings.Split(itemID, "-")
@@ -1638,6 +1655,11 @@ func (c *Core) ValidatePrefixConsistency() string {
 		}
 	}
 
+	// Extra prefixes are allowed by configuration and never conflict.
+	for _, p := range extraPrefixes {
+		delete(prefixesSeen, p)
+	}
+
 	// If no items loaded, no inconsistency
 	if len(prefixesSeen) == 0 {
 		return ""
@@ -1649,7 +1671,7 @@ func (c *Core) ValidatePrefixConsistency() string {
 		for p := range prefixesSeen {
 			prefixes = append(prefixes, p)
 		}
-		return fmt.Sprintf("mixed-prefix state detected: items have prefixes %v but config.%s.prefix is %q", prefixes, configKey, configPrefix)
+		return fmt.Sprintf("mixed-prefix state detected: items have prefixes %v but config.%s.prefix is %q%s", prefixes, configKey, configPrefix, extraNote)
 	}
 
 	// Check if the single prefix matches the config
@@ -1660,7 +1682,7 @@ func (c *Core) ValidatePrefixConsistency() string {
 	}
 
 	if actualPrefix != configPrefix {
-		return fmt.Sprintf("prefix mismatch: items have prefix %q but config.%s.prefix is %q", actualPrefix, configKey, configPrefix)
+		return fmt.Sprintf("prefix mismatch: items have prefix %q but config.%s.prefix is %q%s", actualPrefix, configKey, configPrefix, extraNote)
 	}
 
 	return ""

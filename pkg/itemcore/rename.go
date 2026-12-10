@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -373,7 +374,9 @@ func (c *Core) PlanRebrand(newPrefix string) (*RenamePlan, error) {
 //
 // B04 guard: an item ID that does not start with the current prefix is
 // refused — RebrandID would otherwise double-prefix it (newPrefix + the
-// untouched full old ID), corrupting that ID.
+// untouched full old ID), corrupting that ID. Items under an entry of
+// lif.extra_prefixes are skipped: a rebrand changes only lif.prefix, and a
+// new prefix that is itself listed there is refused.
 //
 // D05 guards (checkServerNotRunning, checkNoActiveWorktrees): a prefix
 // rebrand is refused while a lif server is running or active worktrees
@@ -398,6 +401,10 @@ func (c *Core) PlanRebrandWithRefusals(newPrefix string) *RenamePlan {
 		plan.Refusals = append(plan.Refusals, fmt.Sprintf("new prefix equals current prefix %q", oldPrefix))
 		return plan
 	}
+	if c.config != nil && slices.Contains(c.config.Items.ExtraPrefixes, newPrefix) {
+		plan.Refusals = append(plan.Refusals, fmt.Sprintf("new prefix %q is listed in extra_prefixes; remove it there first", newPrefix))
+		return plan
+	}
 
 	ids := make([]string, 0, len(c.items))
 	for id := range c.items {
@@ -408,6 +415,9 @@ func (c *Core) PlanRebrandWithRefusals(newPrefix string) *RenamePlan {
 	idMap := map[string]string{}
 	renamed := map[string]*item.Item{}
 	for _, id := range ids {
+		if p, ok := c.config.PrefixOf(id); ok && p != oldPrefix {
+			continue // extra-prefix item: a rebrand leaves it alone
+		}
 		if oldPrefix != "" && !strings.HasPrefix(id, oldPrefix) {
 			plan.Refusals = append(plan.Refusals, fmt.Sprintf("item %q does not start with the current prefix %q; refusing rebrand to avoid ID corruption", id, oldPrefix))
 			continue

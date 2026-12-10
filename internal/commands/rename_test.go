@@ -166,7 +166,7 @@ func TestRenameTextsNameItems(t *testing.T) {
 
 	t.Run("suffix on a foreign prefix", func(t *testing.T) {
 		c := renameTestCore(t, "tp-", seed)
-		want := `item "zz-bbbb" does not start with the configured prefix "tp-"; cannot apply --suffix`
+		want := `item "zz-bbbb" does not start with a configured prefix; cannot apply --suffix`
 		_, err := buildRenamePlan(c, []string{"zz-bbbb"}, renameFlags{suffix: "k7x2", suffixSet: true})
 		if err == nil || err.Error() != want {
 			t.Errorf("error = %v, want %q", err, want)

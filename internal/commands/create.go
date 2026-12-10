@@ -124,7 +124,7 @@ func RegisterCreateCmd(root *cobra.Command) {
 	createCmd.Flags().StringVar(&createParent, "parent", "", "Parent item ID")
 	createCmd.Flags().StringArrayVar(&createBlocking, "blocking", nil, "ID of item this blocks (can be repeated)")
 	createCmd.Flags().StringArrayVar(&createBlockedBy, "blocked-by", nil, "ID of item that blocks this one (can be repeated)")
-	createCmd.Flags().StringVar(&createPrefix, "prefix", "", "Custom ID prefix (overrides config prefix)")
+	createCmd.Flags().StringVar(&createPrefix, "prefix", "", "ID prefix for this item: lif.prefix or an entry of lif.extra_prefixes")
 	createCmd.Flags().StringArrayVar(&createSet, "set", nil, "Set an extra front matter key as key=value (can be repeated)")
 	createCmd.Flags().StringArrayVar(&createUnset, "unset", nil, "Remove an extra front matter key (can be repeated)")
 	createCmd.Flags().StringVar(&createOrder, "order", "", "Explicit fractional-index order value")

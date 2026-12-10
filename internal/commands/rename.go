@@ -195,12 +195,10 @@ func buildRenamePlan(c *itemcore.Core, args []string, f renameFlags) (*itemcore.
 	}
 
 	if f.suffixSet {
-		prefix := c.Config().Items.Prefix
-		if p, ok := c.Config().PrefixOf(id); ok {
-			prefix = p
-		}
-		if prefix != "" && !strings.HasPrefix(id, prefix) {
-			return nil, fmt.Errorf("item %q does not start with a configured prefix; cannot apply --suffix", id)
+		cfg := c.Config()
+		prefix, ok := cfg.PrefixOf(id)
+		if !ok && cfg.Items.Prefix != "" {
+			return nil, fmt.Errorf("item %q does not start with a configured prefix (allowed: %q); cannot apply --suffix", id, cfg.AllowedPrefixes())
 		}
 		return c.PlanRenameID(id, prefix+f.suffix)
 	}

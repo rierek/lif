@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -1631,12 +1632,7 @@ func (c *Config) PrefixOf(id string) (string, bool) {
 // IsAllowedPrefix reports whether p is lif.prefix or an entry of
 // lif.extra_prefixes. Matching is exact.
 func (c *Config) IsAllowedPrefix(p string) bool {
-	for _, a := range c.AllowedPrefixes() {
-		if a == p {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.AllowedPrefixes(), p)
 }
 
 // IsArchiveStatus returns true if the given status is marked for archiving.

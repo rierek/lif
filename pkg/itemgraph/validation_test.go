@@ -183,10 +183,12 @@ func TestCreateItemRejectsPathTraversalPrefix(t *testing.T) {
 // TestCreateItemAcceptsHyphenatedPrefix keeps the real-world shapes working:
 // stores in the wild use a trailing hyphen ("beans-abc1"), and prefixes mirrored
 // from an external tracker are upper case ("SYNC-TASK-"). The guard may only
-// exclude separators, not hyphens or case.
+// exclude separators, not hyphens or case. Each shape is listed in
+// extra_prefixes, because create accepts only configured prefixes.
 func TestCreateItemAcceptsHyphenatedPrefix(t *testing.T) {
 	for _, prefix := range []string{"beans-", "b", "my-project-", "proj2-", "SYNC-TASK-"} {
 		r := newTestResolver(t)
+		r.Core.Config().Items.ExtraPrefixes = []string{prefix}
 		b, err := r.CreateItem(context.Background(), model.CreateItemInput{
 			Title:  "Good prefix",
 			Prefix: strptr(prefix),

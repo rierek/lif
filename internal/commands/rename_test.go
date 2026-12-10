@@ -166,10 +166,22 @@ func TestRenameTextsNameItems(t *testing.T) {
 
 	t.Run("suffix on a foreign prefix", func(t *testing.T) {
 		c := renameTestCore(t, "tp-", seed)
-		want := `item "zz-bbbb" does not start with a configured prefix; cannot apply --suffix`
+		want := `item "zz-bbbb" does not start with a configured prefix (allowed: ["tp-"]); cannot apply --suffix`
 		_, err := buildRenamePlan(c, []string{"zz-bbbb"}, renameFlags{suffix: "k7x2", suffixSet: true})
 		if err == nil || err.Error() != want {
 			t.Errorf("error = %v, want %q", err, want)
+		}
+	})
+
+	t.Run("suffix on an extra-prefix item", func(t *testing.T) {
+		c := renameTestCore(t, "tp-", seed)
+		c.Config().Items.ExtraPrefixes = []string{"zz-"}
+		plan, err := buildRenamePlan(c, []string{"zz-bbbb"}, renameFlags{suffix: "k7x2", suffixSet: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(plan.Changes) != 1 || plan.Changes[0].NewID != "zz-k7x2" {
+			t.Errorf("changes = %+v, want one change to zz-k7x2", plan.Changes)
 		}
 	})
 

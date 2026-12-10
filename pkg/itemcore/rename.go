@@ -7,7 +7,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -401,7 +400,7 @@ func (c *Core) PlanRebrandWithRefusals(newPrefix string) *RenamePlan {
 		plan.Refusals = append(plan.Refusals, fmt.Sprintf("new prefix equals current prefix %q", oldPrefix))
 		return plan
 	}
-	if c.config != nil && slices.Contains(c.config.Items.ExtraPrefixes, newPrefix) {
+	if c.config.IsAllowedPrefix(newPrefix) {
 		plan.Refusals = append(plan.Refusals, fmt.Sprintf("new prefix %q is listed in extra_prefixes; remove it there first", newPrefix))
 		return plan
 	}

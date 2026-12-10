@@ -327,8 +327,8 @@ func TestItemIDCandidatesNeverExposeBody(t *testing.T) {
 
 // AC-03/SC-03 (structural class): a substring grep is undergoverned for an
 // absence criterion, so this parses completion.go's AST and asserts that
-// itemIDCandidates neither calls a body-loading/parsing operation (Get,
-// GetFromArchive, Render, ReadFile, loadFromDisk) nor references an item's
+// itemIDCandidates neither calls a body-loading/parsing operation (Get, Render,
+// ReadFile, loadFromDisk) nor references an item's
 // Body field directly -- it may only walk the already-resident
 // core.All() slice and read ID/Type/Title/Status. The Body-selector check
 // exists because the call-name check alone does not cover a mutation that
@@ -340,7 +340,6 @@ func TestItemIDCandidatesNeverExposeBody(t *testing.T) {
 func TestItemIDCandidatesSourceNeverCallsBodyLoader(t *testing.T) {
 	disallowedCalls := map[string]bool{
 		"Get":              true,
-		"GetFromArchive":   true,
 		"Render":           true,
 		"ReadFile":         true,
 		"loadFromDisk":     true,

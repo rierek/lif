@@ -600,20 +600,11 @@ func HandRenamed(items []*item.Item, prefixes []string) []*item.Item {
 	}
 	var out []*item.Item
 	for _, b := range items {
-		if b.RecordedID != "" && b.RecordedID != b.ID && (hasAnyPrefix(b.RecordedID, prefixes) || linked[b.RecordedID]) {
+		if b.RecordedID != "" && b.RecordedID != b.ID && (slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(b.RecordedID, p) }) || linked[b.RecordedID]) {
 			out = append(out, b)
 		}
 	}
 	return out
-}
-
-func hasAnyPrefix(s string, prefixes []string) bool {
-	for _, p := range prefixes {
-		if strings.HasPrefix(s, p) {
-			return true
-		}
-	}
-	return false
 }
 
 // RenamedAwayIDs maps each ID that a hand-renamed file records (see

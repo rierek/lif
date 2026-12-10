@@ -1,7 +1,6 @@
 package itemgraph
 
 import (
-	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -83,17 +82,8 @@ func (r *CoreResolver) ValidateCreateInput(input model.CreateItemInput) error {
 		if err := ValidatePrefix(*input.Prefix); err != nil {
 			return err
 		}
-		if cfg := r.Core.Config(); !cfg.IsAllowedPrefix(*input.Prefix) {
-			sectionKey := config.SectionKey
-			if cfg != nil {
-				sectionKey = cfg.SectionKey()
-			}
-			allowed := cfg.AllowedPrefixes()
-			quoted := make([]string, len(allowed))
-			for i, p := range allowed {
-				quoted[i] = fmt.Sprintf("%q", p)
-			}
-			return itemcore.Invalid("prefix %q is not configured: list it in %s.extra_prefixes (allowed: %s)", *input.Prefix, sectionKey, strings.Join(quoted, ", "))
+		if cfg := r.validationConfig(); !cfg.IsAllowedPrefix(*input.Prefix) {
+			return itemcore.Invalid("prefix %q is not configured: list it in %s.extra_prefixes (allowed: %q)", *input.Prefix, cfg.SectionKey(), cfg.AllowedPrefixes())
 		}
 	}
 	return nil

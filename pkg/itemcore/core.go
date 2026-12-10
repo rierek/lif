@@ -964,12 +964,12 @@ func (c *Core) newIDLocked(prefix string) (string, error) {
 		length = c.config.Items.IDLength
 	}
 	for range maxIDAttempts {
-		id, err := item.NewID(prefix, length)
+		suffix, err := item.NewID("", length)
 		if err != nil {
 			return "", fmt.Errorf("generating item ID: %w", err)
 		}
-		if !c.suffixTakenLocked(prefix, strings.TrimPrefix(id, prefix)) {
-			return id, nil
+		if !c.suffixTakenLocked(prefix, suffix) {
+			return prefix + suffix, nil
 		}
 	}
 	return "", fmt.Errorf("no unused item ID found in %d tries: raise items.id_length", maxIDAttempts)
@@ -1488,43 +1488,6 @@ func (c *Core) findItemLocked(id string) (*item.Item, string, error) {
 	return c.items[full], full, nil
 }
 
-// GetFromArchive loads an item directly from the archive directory.
-// This is used when an item isn't in the main loaded set but might be archived.
-// Returns nil, nil if the archive directory doesn't exist or item not found.
-func (c *Core) GetFromArchive(id string) (*item.Item, error) {
-	want := map[string]bool{id: true}
-	for _, p := range c.config.AllowedPrefixes() {
-		if p != "" && !strings.HasPrefix(id, p) {
-			want[p+id] = true
-		}
-	}
-
-	archiveDir := filepath.Join(c.root, ArchiveDir)
-	if _, err := os.Stat(archiveDir); os.IsNotExist(err) {
-		return nil, nil
-	}
-
-	// Look for the item file in the archive
-	entries, err := os.ReadDir(archiveDir)
-	if err != nil {
-		return nil, err
-	}
-
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
-			continue
-		}
-
-		fileID, _ := item.ParseFilename(entry.Name())
-		if want[fileID] {
-			path := filepath.Join(archiveDir, entry.Name())
-			return c.loadItem(path)
-		}
-	}
-
-	return nil, nil
-}
-
 // LoadAndUnarchive finds an item in the archive, loads it, unarchives it,
 // and adds it to the in-memory store. Returns the item or ErrNotFound.
 func (c *Core) LoadAndUnarchive(id string) (*item.Item, error) {
@@ -1605,15 +1568,13 @@ func (c *Core) ValidatePrefixConsistency() string {
 
 	configPrefix := ""
 	configKey := config.SectionKey
-	var extraPrefixes []string
 	if c.config != nil {
 		configPrefix = c.config.Items.Prefix
 		configKey = c.config.SectionKey()
-		extraPrefixes = c.config.Items.ExtraPrefixes
 	}
 	extraNote := ""
-	if len(extraPrefixes) > 0 {
-		extraNote = fmt.Sprintf(" (extra_prefixes: %v)", extraPrefixes)
+	if allowed := c.config.AllowedPrefixes(); len(allowed) > 1 {
+		extraNote = fmt.Sprintf(" (extra_prefixes: %v)", allowed[1:])
 	}
 
 	// Extract, for each loaded, non-archived item, the prefix it should be
@@ -1639,8 +1600,10 @@ func (c *Core) ValidatePrefixConsistency() string {
 			continue
 		}
 		if p, ok := c.config.PrefixOf(itemID); ok {
-			prefixesSeen[p] = true
-			continue
+			if p == configPrefix {
+				prefixesSeen[p] = true
+			}
+			continue // an extra-prefix item is allowed by configuration
 		}
 		parts := strings.Split(itemID, "-")
 		if len(parts) > 1 {
@@ -1653,11 +1616,6 @@ func (c *Core) ValidatePrefixConsistency() string {
 			// No dash, so no prefix
 			prefixesSeen[""] = true
 		}
-	}
-
-	// Extra prefixes are allowed by configuration and never conflict.
-	for _, p := range extraPrefixes {
-		delete(prefixesSeen, p)
 	}
 
 	// If no items loaded, no inconsistency

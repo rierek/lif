@@ -3,7 +3,7 @@ go = "1.26.10"  # single Go for local just recipes and CI (test, release, docs);
 node = "24.22.3"
 pnpm = "10"
 svu = "latest"
-watchexec = "latest"
+watchexec = "2.8.0"  # 2.9.0 has no release assets (aqua install fails in CI); unpin when upstream publishes them
 
 [hooks]
 postinstall = "npx corepack enable"

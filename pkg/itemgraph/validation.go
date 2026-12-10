@@ -1,7 +1,6 @@
 package itemgraph
 
 import (
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -20,19 +19,10 @@ const (
 	MaxBodyBytes = 1 << 20
 )
 
-// prefixPattern matches an acceptable custom ID prefix. A prefix is prepended
-// verbatim to the generated ID, and the ID becomes part of the item's filename,
-// so anything carrying a path separator, a dot or whitespace would let a caller
-// write outside the store. Single hyphens stay legal because real stores use
-// one as the separator between prefix and ID ("beans-abc1"), as do prefixes
-// mirrored from an external tracker ("SYNC-TASK-"); a doubled hyphen does not,
-// because ParseFilename splits an ID from its slug on the first "--".
-var prefixPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*-?$`)
-
 // ValidatePrefix checks a caller-supplied item ID prefix.
 func ValidatePrefix(prefix string) error {
-	if !prefixPattern.MatchString(prefix) {
-		return itemcore.Invalid("invalid prefix %q: must start with a letter and contain only letters, digits and single hyphens", prefix)
+	if err := item.ValidatePrefix(prefix); err != nil {
+		return &itemcore.ValidationError{Err: err}
 	}
 	return nil
 }
@@ -91,6 +81,9 @@ func (r *CoreResolver) ValidateCreateInput(input model.CreateItemInput) error {
 	if input.Prefix != nil && *input.Prefix != "" {
 		if err := ValidatePrefix(*input.Prefix); err != nil {
 			return err
+		}
+		if cfg := r.validationConfig(); !cfg.IsAllowedPrefix(*input.Prefix) {
+			return itemcore.Invalid("prefix %q is not configured: list it in %s.extra_prefixes (allowed: %q)", *input.Prefix, cfg.SectionKey(), cfg.AllowedPrefixes())
 		}
 	}
 	return nil

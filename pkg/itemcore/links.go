@@ -584,10 +584,10 @@ func (c *Core) RemoveLinksTo(targetID string) (int, error) {
 // file records in its "# <id>" line, in the order of items. The usual cause
 // is a file renamed by hand. The first line of a hand-made file can hold a
 // note ("# WIP") instead; only a token that can be an ID counts as a record:
-// it starts with prefix, which Lif writes into every ID it makes, or some
-// item links to it, which shows it was one. Without a prefix every token
-// can be an ID.
-func HandRenamed(items []*item.Item, prefix string) []*item.Item {
+// it starts with one of prefixes (the allowed prefixes, which Lif writes into
+// every ID it makes), or some item links to it, which shows it was one. An
+// empty entry in prefixes makes every token count.
+func HandRenamed(items []*item.Item, prefixes []string) []*item.Item {
 	linked := map[string]bool{}
 	for _, b := range items {
 		linked[b.Parent] = true
@@ -600,7 +600,7 @@ func HandRenamed(items []*item.Item, prefix string) []*item.Item {
 	}
 	var out []*item.Item
 	for _, b := range items {
-		if b.RecordedID != "" && b.RecordedID != b.ID && (strings.HasPrefix(b.RecordedID, prefix) || linked[b.RecordedID]) {
+		if b.RecordedID != "" && b.RecordedID != b.ID && (slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(b.RecordedID, p) }) || linked[b.RecordedID]) {
 			out = append(out, b)
 		}
 	}
@@ -613,13 +613,13 @@ func HandRenamed(items []*item.Item, prefix string) []*item.Item {
 // gives, and the links that still name the old ID dangle only until the file
 // has its ID back, so a repair of dangling links must leave them alone. When
 // several files record the same ID, the smallest path is named.
-func RenamedAwayIDs(items []*item.Item, prefix string) map[string]string {
+func RenamedAwayIDs(items []*item.Item, prefixes []string) map[string]string {
 	loaded := make(map[string]bool, len(items))
 	for _, b := range items {
 		loaded[b.ID] = true
 	}
 	away := map[string]string{}
-	for _, b := range HandRenamed(items, prefix) {
+	for _, b := range HandRenamed(items, prefixes) {
 		if loaded[b.RecordedID] {
 			continue
 		}
@@ -637,11 +637,7 @@ func (c *Core) FixBrokenLinks() (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	prefix := ""
-	if c.config != nil {
-		prefix = c.config.Items.Prefix
-	}
-	away := RenamedAwayIDs(c.allItemsLocked(), prefix)
+	away := RenamedAwayIDs(c.allItemsLocked(), c.config.AllowedPrefixes())
 	dangles := func(id string) bool {
 		_, loaded := c.items[id]
 		_, renamed := away[id]

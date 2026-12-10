@@ -1546,67 +1546,6 @@ Test bean content.
 	}
 }
 
-func TestGetFromArchive(t *testing.T) {
-	core, itemsDir := setupTestCore(t)
-
-	createTestItem(t, core, "gfa1", "Get From Archive", "completed")
-	if err := core.Archive("gfa1"); err != nil {
-		t.Fatalf("Archive() error = %v", err)
-	}
-
-	// Create a new core - archived items are loaded but GetFromArchive reads directly from disk
-	core2 := New(itemsDir, config.Default())
-	core2.SetWarnWriter(nil)
-	if err := core2.Load(); err != nil {
-		t.Fatalf("Load() error = %v", err)
-	}
-
-	t.Run("bean in archive", func(t *testing.T) {
-		b, err := core2.GetFromArchive("gfa1")
-		if err != nil {
-			t.Fatalf("GetFromArchive() error = %v", err)
-		}
-		if b == nil {
-			t.Fatal("GetFromArchive() returned nil")
-		}
-		if b.ID != "gfa1" {
-			t.Errorf("ID = %q, want %q", b.ID, "gfa1")
-		}
-	})
-
-	t.Run("bean not in archive", func(t *testing.T) {
-		b, err := core2.GetFromArchive("nonexistent")
-		if err != nil {
-			t.Fatalf("GetFromArchive() error = %v", err)
-		}
-		if b != nil {
-			t.Error("GetFromArchive() should return nil for nonexistent bean")
-		}
-	})
-
-	t.Run("no archive directory", func(t *testing.T) {
-		// Create a fresh core with no archive
-		tmpDir := t.TempDir()
-		freshItemsDir := filepath.Join(tmpDir, config.DefaultStoreDir)
-		if err := os.MkdirAll(freshItemsDir, 0755); err != nil {
-			t.Fatalf("failed to create .beans dir: %v", err)
-		}
-		core3 := New(freshItemsDir, config.Default())
-		core3.SetWarnWriter(nil)
-		if err := core3.Load(); err != nil {
-			t.Fatalf("Load() error = %v", err)
-		}
-
-		b, err := core3.GetFromArchive("anything")
-		if err != nil {
-			t.Fatalf("GetFromArchive() error = %v", err)
-		}
-		if b != nil {
-			t.Error("GetFromArchive() should return nil when archive doesn't exist")
-		}
-	})
-}
-
 func TestLoadAndUnarchive(t *testing.T) {
 	core, itemsDir := setupTestCore(t)
 

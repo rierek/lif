@@ -152,7 +152,7 @@ type CreateItemInput struct {
 	Blocking []string `json:"blocking,omitempty"`
 	// Item IDs that are blocking this item
 	BlockedBy []string `json:"blockedBy,omitempty"`
-	// Custom ID prefix (overrides config prefix for this item)
+	// ID prefix for this item: the configured prefix or an entry of extra_prefixes; any other prefix is refused
 	Prefix *string `json:"prefix,omitempty"`
 }
 

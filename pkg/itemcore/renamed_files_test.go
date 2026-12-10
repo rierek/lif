@@ -48,7 +48,7 @@ func TestRenamedAwayIDsNamesTheIDsOfFilesRenamedByHand(t *testing.T) {
 		{ID: "ex-two3", Path: "a/ex-two3--x.md", RecordedID: "ex-gone"},
 	}
 
-	got := RenamedAwayIDs(items, "ex-")
+	got := RenamedAwayIDs(items, []string{"ex-"})
 
 	want := map[string]string{"ex-zyo0": "ex-new1--docs.md", "ex-gone": "a/ex-two3--x.md"}
 	if !reflect.DeepEqual(got, want) {
@@ -70,7 +70,7 @@ func TestHandRenamedIgnoresACommentThatIsNoID(t *testing.T) {
 	}
 
 	var got []string
-	for _, b := range HandRenamed(items, "ex-") {
+	for _, b := range HandRenamed(items, []string{"ex-"}) {
 		got = append(got, b.ID)
 	}
 	if want := []string{"ex-ccc3", "ex-ddd4"}; !reflect.DeepEqual(got, want) {
@@ -78,7 +78,7 @@ func TestHandRenamedIgnoresACommentThatIsNoID(t *testing.T) {
 	}
 
 	// A project without a prefix cannot tell: every token may be an ID.
-	if got := HandRenamed(items[:1], ""); len(got) != 1 {
+	if got := HandRenamed(items[:1], []string{""}); len(got) != 1 {
 		t.Errorf("HandRenamed() without a prefix = %v, want the one item", got)
 	}
 }

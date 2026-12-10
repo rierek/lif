@@ -15,6 +15,10 @@ func TestRenameNoSlugKeepsPrefixedID(t *testing.T) {
 	if err := os.Mkdir(store, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// --prefix accepts only configured prefixes; keep tp- beside the empty primary.
+	if err := os.WriteFile(filepath.Join(dir, ".lif.yml"), []byte("lif:\n  extra_prefixes: [tp-]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	run := func(args ...string) string {
 		t.Helper()
 		cmd := exec.Command(completionTestBinary, append([]string{"--lif-path", store}, args...)...)

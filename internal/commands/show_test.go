@@ -1157,6 +1157,26 @@ func TestBandIDWidthFollowsTheConfiguredPrefix(t *testing.T) {
 	}
 }
 
+// TestBandIDWidthCoversTheLongestAllowedPrefix pins that an extra prefix
+// longer than lif.prefix widens the id cell, so items under both prefixes
+// keep "type:" in one column.
+func TestBandIDWidthCoversTheLongestAllowedPrefix(t *testing.T) {
+	setupShowTest(t)
+	old := cfg.Items
+	cfg.Items.Prefix, cfg.Items.ExtraPrefixes, cfg.Items.IDLength = "lif-", []string{"kit-long-"}, 4
+	t.Cleanup(func() { cfg.Items = old })
+
+	want := len("│ id: ") + len("kit-long-") + 4 + 4
+	for _, id := range []string{"lif-aaaa", "kit-long-bbbb"} {
+		b := showFullItem("Body.\n")
+		b.ID = id
+		band := stripANSI(strings.Split(renderItemTable(b, cfg, 110, itemTableLabelWidth([]*item.Item{b}, cfg)), "\n")[1])
+		if got := strings.Index(band, "type:"); got != want {
+			t.Errorf("id %q: type: starts at column %d, want %d\n%s", id, got, want, band)
+		}
+	}
+}
+
 // TestHeaderHangIndentSurvivesColour covers the path the suite otherwise
 // cannot reach: the environment sets NO_COLOR, so ui.Muted.Render returns
 // plain text in every other test and a hang indent derived from the styled

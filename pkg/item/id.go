@@ -11,6 +11,23 @@ import (
 
 const idAlphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
 
+// prefixPattern matches an acceptable custom ID prefix. A prefix is prepended
+// verbatim to the generated ID, and the ID becomes part of the item's filename,
+// so anything carrying a path separator, a dot or whitespace would let a caller
+// write outside the store. Single hyphens stay legal because real stores use
+// one as the separator between prefix and ID ("beans-abc1"), as do prefixes
+// mirrored from an external tracker ("SYNC-TASK-"); a doubled hyphen does not,
+// because ParseFilename splits an ID from its slug on the first "--".
+var prefixPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*-?$`)
+
+// ValidatePrefix checks an item ID prefix against prefixPattern.
+func ValidatePrefix(prefix string) error {
+	if !prefixPattern.MatchString(prefix) {
+		return fmt.Errorf("invalid prefix %q: must start with a letter and contain only letters, digits and single hyphens", prefix)
+	}
+	return nil
+}
+
 // blockedIDWords contains offensive words that could appear in generated IDs
 // using the [a-z0-9] alphabet. Only includes words 3-4 chars long since
 // default IDs are 4 characters.

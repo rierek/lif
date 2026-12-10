@@ -784,7 +784,8 @@ func TestMutationCreateItem(t *testing.T) {
 }
 
 func TestMutationCreateItemWithCustomPrefix(t *testing.T) {
-	resolver, _ := setupTestResolver(t)
+	resolver, core := setupTestResolver(t)
+	core.Config().Items.ExtraPrefixes = []string{"SYNC-TASK-"}
 	ctx := context.Background()
 
 	t.Run("create with custom prefix", func(t *testing.T) {
@@ -808,6 +809,15 @@ func TestMutationCreateItemWithCustomPrefix(t *testing.T) {
 		// ID should be prefix + 4 chars (default length)
 		if len(got.ID) != len("SYNC-TASK-")+4 {
 			t.Errorf("CreateItem().ID length = %d, want %d", len(got.ID), len("SYNC-TASK-")+4)
+		}
+	})
+
+	t.Run("create with unconfigured prefix is refused", func(t *testing.T) {
+		mr := resolver.Mutation()
+		prefix := "OPS-"
+		_, err := mr.CreateItem(ctx, model.CreateItemInput{Title: "Ops", Prefix: &prefix})
+		if err == nil || !strings.Contains(err.Error(), `prefix "OPS-" is not configured`) {
+			t.Fatalf("CreateItem() error = %v, want prefix \"OPS-\" is not configured", err)
 		}
 	})
 

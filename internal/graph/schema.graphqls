@@ -412,7 +412,7 @@ input CreateItemInput {
   blocking: [String!]
   "Item IDs that are blocking this item"
   blockedBy: [String!]
-  "Custom ID prefix (overrides config prefix for this item)"
+  "ID prefix for this item: the configured prefix or an entry of extra_prefixes; any other prefix is refused"
   prefix: String
 }
 

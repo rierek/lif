@@ -56,7 +56,7 @@ export type CreateItemInput = {
   body?: string | null | undefined;
   /** Parent item ID (validated against type hierarchy) */
   parent?: string | null | undefined;
-  /** Custom ID prefix (overrides config prefix for this item) */
+  /** ID prefix for this item: the configured prefix or an entry of extra_prefixes; any other prefix is refused */
   prefix?: string | null | undefined;
   /** Priority level (defaults to 'normal') */
   priority?: string | null | undefined;

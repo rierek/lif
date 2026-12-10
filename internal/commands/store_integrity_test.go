@@ -151,7 +151,7 @@ func TestItemIDIssuesNamesBothIDsTheFileAndDanglingLinks(t *testing.T) {
 		{ID: "ex-ref2", Path: "ex-ref2--hold.md", RecordedID: "ex-ref2", Blocking: []string{"ex-old1"}},
 	}
 
-	got := itemIDIssues(items, "ex-")
+	got := itemIDIssues(items, []string{"ex-"})
 
 	if len(got) != 1 {
 		t.Fatalf("itemIDIssues() = %q, want exactly one issue, for the renamed file", got)
@@ -172,7 +172,7 @@ func TestItemIDIssuesReportsACopyWithoutDanglingLinks(t *testing.T) {
 		{ID: "ex-ref1", Path: "ex-ref1--ship.md", RecordedID: "ex-ref1", BlockedBy: []string{"ex-ok01"}},
 	}
 
-	got := itemIDIssues(items, "ex-")
+	got := itemIDIssues(items, []string{"ex-"})
 
 	if len(got) != 1 || !strings.Contains(got[0], "ex-copy") || !strings.Contains(got[0], "ex-ok01") {
 		t.Fatalf("itemIDIssues() = %q, want one issue naming ex-copy and ex-ok01", got)

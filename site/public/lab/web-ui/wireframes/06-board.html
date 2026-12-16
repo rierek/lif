@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Board</title>
+  <link rel="stylesheet" href="wf/wf.css">
+  <link rel="stylesheet" href="project.css">
+  <script defer src="wf/vendor/lucide.js"></script>
+  <script defer src="wf/vendor/tailwind.js"></script>
+  <script defer src="wf/wf.js"></script>
+  <script defer src="project.js"></script>
+</head>
+<body class="p-8">
+  <!-- Screen states: board with column chooser, board with card menu. -->
+  <header class="mb-8 flex max-w-4xl flex-col gap-3">
+    <a href="index.html" class="text-sm text-text-muted underline">&larr; Overview</a>
+    <h1 class="text-2xl font-semibold">Board</h1>
+    <p class="text-text-muted">The board exists today but shows only three fixed columns. The new one follows the configuration, caps the long “completed” column, lets you move every card without dragging, and works on a phone. Search and facets are the same as in the list; the cards themselves are not a data view.</p>
+    <lf-key></lf-key>
+  </header>
+
+  <div class="flex max-w-full flex-col items-start gap-8">
+
+    <wf-section class="max-w-full" title="State 1 · Columns from the configuration" text="Columns come from the statuses of the configuration. A column chooser at the top right is a suggestion.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="chooser.s1" label="Board · Column chooser" width="1280" height="720" app="Shows the chosen columns. The choice is kept in the browser.">
+          <lf-app active="Board" integ="5">
+            <div class="relative flex items-center gap-3">
+              <span class="text-xl font-semibold">Board</span><lf-ex></lf-ex>
+              <wf-search placeholder="Search title, body, id…" class="ml-4 w-72"></wf-search>
+              <div class="relative ml-auto flex items-center gap-1">
+                <wf-button icon="columns-3">Columns: 5 of 7</wf-button>
+                <wf-mark n="2" class="absolute -left-3 -top-3"></wf-mark>
+                <div class="absolute right-0 top-11 z-20 flex w-44 flex-col gap-1.5 rounded-md border border-border-strong bg-canvas p-3 text-sm shadow-lg">
+                  <wf-field label="draft" type="checkbox"></wf-field>
+                  <wf-field label="todo" type="checkbox" checked></wf-field>
+                  <wf-field label="in-progress" type="checkbox" checked></wf-field>
+                  <wf-field label="to-review" type="checkbox" checked></wf-field>
+                  <wf-field label="accepted" type="checkbox" checked></wf-field>
+                  <wf-field label="completed" type="checkbox" checked></wf-field>
+                  <wf-field label="scrapped" type="checkbox"></wf-field>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2"><lf-chip label="Type"></lf-chip><lf-chip label="Priority"></lf-chip><lf-chip label="Tag"></lf-chip><lf-chip label="Blocked"></lf-chip><span class="text-xs text-text-muted underline">Clear filters</span></div>
+            <div class="relative flex items-start gap-2">
+              <div class="flex w-48 shrink-0 flex-col gap-2 rounded-lg bg-group p-2">
+                <div class="flex items-center gap-1.5 px-1 text-sm font-semibold"><span>todo</span><span class="font-normal text-text-muted">2</span></div>
+                
+                <div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Fix date parsing in the changelog</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">r2d5</span><wf-badge>bug</wf-badge><wf-icon name="chevron-up" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div><div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Settings page</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">k9v0</span><wf-badge>epic</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div>
+                
+              </div>
+              <div class="flex w-48 shrink-0 flex-col gap-2 rounded-lg bg-group p-2">
+                <div class="flex items-center gap-1.5 px-1 text-sm font-semibold"><span>in-progress</span><span class="font-normal text-text-muted">2</span></div>
+                
+                <div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Rate limit for the API</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">a1b2</span><wf-badge>task</wf-badge><span class="inline-flex items-center gap-0.5 text-[11px] text-text-muted"><wf-icon name="lock" size="3"></wf-icon>x3k9</span><wf-icon name="chevron-up" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div><div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Docs: first steps</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">t6c3</span><wf-badge>task</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div>
+                
+              </div>
+              <div class="flex w-48 shrink-0 flex-col gap-2 rounded-lg bg-group p-2">
+                <div class="flex items-center gap-1.5 px-1 text-sm font-semibold"><span>to-review</span><span class="font-normal text-text-muted">2</span></div>
+                
+                <div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Onboarding mail text</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">y5j2</span><wf-badge>task</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div><div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Sort order of tags</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">n0a7</span><wf-badge>bug</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div>
+                
+              </div>
+              <div class="flex w-48 shrink-0 flex-col gap-2 rounded-lg bg-group p-2">
+                <div class="flex items-center gap-1.5 px-1 text-sm font-semibold"><span>accepted</span><span class="font-normal text-text-muted">1</span></div>
+                
+                <div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Release checklist</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">w3e4</span><wf-badge>task</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div>
+                
+              </div>
+              <div class="flex w-48 shrink-0 flex-col gap-2 rounded-lg bg-group p-2">
+                <div class="flex items-center gap-1.5 px-1 text-sm font-semibold"><span>completed</span><span class="font-normal text-text-muted">521</span></div>
+                <div class="px-1 text-xs text-text-muted">20 of 521 shown, newest first</div>
+                <div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Dark flavour setting</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">p0q1</span><wf-badge>feature</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div><div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Fix tag filter</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">u7v8</span><wf-badge>bug</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div><div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Docs: install</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">j3k4</span><wf-badge>task</wf-badge><wf-icon name="chevron-down" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div>
+                <div class="flex flex-wrap items-center gap-1 px-1 text-xs text-text-muted underline"><wf-icon name="archive" size="3"></wf-icon>Open Archive for 501 more</div>
+              </div>
+              <wf-mark n="1" class="absolute -left-5 top-0"></wf-mark>
+            </div>
+          </lf-app>
+        </wf-screen>
+        <div class="flex max-w-[1280px] flex-col gap-2">
+          <wf-note n="1"><b>Columns from the configuration.</b> The columns are named like the statuses of the project configuration (here with “to-review” and “accepted”). Today three columns are fixed in the program, and items in other statuses are not visible on the board. Dragging between columns stays.</wf-note>
+          <wf-note n="2"><b>Column chooser (suggestion).</b> The chooser shows and hides statuses, for example “draft” and “scrapped”. What matters is that every status has a place; the chooser itself is only a suggestion of the wireframe.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <wf-section class="max-w-full" title="State 2 · Move a card without dragging" text="Every card has a menu. “Move to…” is the way for keyboard and touch.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="move.s1" label="Board · Card menu" width="1280" height="720" app="Sets the status of the card. The same as dragging does, with the same checks.">
+          <lf-app active="Board" integ="5">
+            <div class="flex items-center gap-3">
+              <span class="text-xl font-semibold">Board</span>
+              <wf-search placeholder="Search title, body, id…" class="ml-4 w-72"></wf-search>
+              <div class="ml-auto"><wf-button icon="columns-3">Columns: 5 of 7</wf-button></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2"><lf-chip label="Type"></lf-chip><lf-chip label="Priority"></lf-chip><lf-chip label="Tag"></lf-chip><lf-chip label="Blocked"></lf-chip><span class="text-xs text-text-muted underline">Clear filters</span></div>
+            <div class="relative flex items-start gap-2">
+              <div class="flex w-48 shrink-0 flex-col gap-2 rounded-lg bg-group p-2">
+                <div class="flex items-center gap-1.5 px-1 text-sm font-semibold"><span>todo</span><span class="font-normal text-text-muted">2</span></div>
+                
+                <div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Fix date parsing in the changelog</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">r2d5</span><wf-badge>bug</wf-badge><wf-icon name="chevron-up" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div><div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Settings page</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">k9v0</span><wf-badge>epic</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div>
+                
+              </div>
+              <div class="flex w-48 shrink-0 flex-col gap-2 rounded-lg bg-group p-2">
+                <div class="flex items-center gap-1.5 px-1 text-sm font-semibold"><span>in-progress</span><span class="font-normal text-text-muted">2</span></div>
+                
+                <div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Rate limit for the API</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">a1b2</span><wf-badge>task</wf-badge><span class="inline-flex items-center gap-0.5 text-[11px] text-text-muted"><wf-icon name="lock" size="3"></wf-icon>x3k9</span><wf-icon name="chevron-up" class="ml-auto text-text-muted"></wf-icon></div>
+                    <div class="absolute right-0 top-7 z-20 flex w-36 flex-col rounded-md border border-border-strong bg-canvas py-1 text-sm shadow-lg">
+                      <div class="px-3 py-1">Open</div>
+                      <div class="flex items-center gap-2 bg-tile px-3 py-1 font-medium">Move to…<wf-icon name="chevron-right" class="ml-auto"></wf-icon></div>
+                      <div class="px-3 py-1">Nest under…</div>
+                      <div class="px-3 py-1">Archive</div>
+                    </div>
+                    <div class="absolute left-[140px] top-[52px] z-30 flex w-40 flex-col rounded-md border border-border-strong bg-canvas py-1 text-sm shadow-lg">
+                      <div class="px-3 py-1 text-text-muted">draft</div>
+                      <div class="px-3 py-1">todo</div>
+                      <div class="flex items-center gap-2 px-3 py-1 text-text-muted"><wf-icon name="check"></wf-icon>in-progress</div>
+                      <div class="px-3 py-1">to-review</div>
+                      <div class="px-3 py-1">accepted</div>
+                      <div class="px-3 py-1">completed</div>
+                      <div class="px-3 py-1 text-text-muted">scrapped</div>
+                    </div>
+                  </div><div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Docs: first steps</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">t6c3</span><wf-badge>task</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div>
+                
+              </div>
+              <div class="flex w-48 shrink-0 flex-col gap-2 rounded-lg bg-group p-2">
+                <div class="flex items-center gap-1.5 px-1 text-sm font-semibold"><span>to-review</span><span class="font-normal text-text-muted">2</span></div>
+                
+                <div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Onboarding mail text</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">y5j2</span><wf-badge>task</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div><div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Sort order of tags</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">n0a7</span><wf-badge>bug</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div>
+                
+              </div>
+              <div class="flex w-48 shrink-0 flex-col gap-2 rounded-lg bg-group p-2">
+                <div class="flex items-center gap-1.5 px-1 text-sm font-semibold"><span>accepted</span><span class="font-normal text-text-muted">1</span></div>
+                
+                <div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Release checklist</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">w3e4</span><wf-badge>task</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div>
+                
+              </div>
+              <div class="flex w-48 shrink-0 flex-col gap-2 rounded-lg bg-group p-2">
+                <div class="flex items-center gap-1.5 px-1 text-sm font-semibold"><span>completed</span><span class="font-normal text-text-muted">521</span></div>
+                <div class="px-1 text-xs text-text-muted">20 of 521 shown, newest first</div>
+                <div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Dark flavour setting</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">p0q1</span><wf-badge>feature</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div><div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Fix tag filter</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">u7v8</span><wf-badge>bug</wf-badge><wf-icon name="minus" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div><div class="relative flex flex-col gap-1.5 rounded-md border border-border bg-canvas p-2.5 text-sm">
+                    <div class="flex items-start gap-1"><span class="flex-1 leading-snug">Docs: install</span><wf-icon name="ellipsis" class="text-text-muted"></wf-icon></div>
+                    <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">j3k4</span><wf-badge>task</wf-badge><wf-icon name="chevron-down" class="ml-auto text-text-muted"></wf-icon></div>
+                  </div>
+                <div class="flex flex-wrap items-center gap-1 px-1 text-xs text-text-muted underline"><wf-icon name="archive" size="3"></wf-icon>Open Archive for 501 more</div>
+              </div>
+              <wf-mark n="1" class="absolute left-[336px] top-1"></wf-mark>
+              <wf-mark n="2" class="absolute left-[972px] -top-2"></wf-mark>
+            </div>
+          </lf-app>
+        </wf-screen>
+        <div class="flex max-w-[1280px] flex-col gap-2">
+          <wf-note n="1"><b>Move without dragging.</b> The “⋯” menu on the card opens Open, Move to…, Nest under… and Archive. On the board, “Move to…” chooses a column, that is the status; “Nest under…” sets the parent. Both work with the keyboard and by tapping, also on a phone, where dragging is unreliable. Dragging stays.</wf-note>
+          <wf-note n="2"><b>Capped column.</b> The “completed” column is capped: it shows only the latest cards (here 20 of 521) and points to the archive instead of drawing 521 cards. Today the column loads all of them. The number is set when it is built.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+  </div>
+</body>
+</html>

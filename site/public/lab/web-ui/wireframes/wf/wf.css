@@ -1,0 +1,117 @@
+/*
+ * Wireframe kit tokens: Catppuccin grays only. Light = Latte, dark = Macchiato (catppuccin.com/palette).
+ * Token names follow the FEK theme (registry/fek/theme/theme.css): surface ladder canvas, shell, group, tile, inset;
+ * text, text-muted; border, border-strong; brand (dark-gray fill).
+ * Red (mark) is the only colour. It is reserved for annotations and action markers.
+ *
+ * Each token is `light-dark(latte, macchiato)`. It follows the system (`prefers-color-scheme`); the class `dark` or
+ * `light` on <html> (or on any wrapper) overrides it.
+ * Re-theme in project.css with plain custom properties, for example `:root { --shell: light-dark(#fff, #000); }`.
+ */
+
+@layer theme, base, components, utilities;
+
+:root {
+  color-scheme: light dark;
+
+  /* surface ladder */
+  --canvas: light-dark(#eff1f5, #181926);
+  --shell: light-dark(#e6e9ef, #1e2030);
+  --group: light-dark(#dce0e8, #24273a);
+  --tile: light-dark(#ccd0da, #363a4f);
+  --inset: light-dark(#bcc0cc, #494d64);
+
+  /* text */
+  --text: light-dark(#4c4f69, #cad3f5);
+  --text-muted: light-dark(#6c6f85, #a5adcb);
+
+  /* border */
+  --border: light-dark(#acb0be, #5b6078);
+  --border-strong: light-dark(#8c8fa1, #8087a2);
+
+  /* dark-gray fill for the primary action (FEK name: brand) */
+  --brand: light-dark(#5c5f77, #b8c0e0);
+  --brand-text: light-dark(#eff1f5, #181926);
+
+  /* the only colour: annotations and action markers */
+  --mark: light-dark(#d20f39, #ed8796);
+  --mark-text: light-dark(#eff1f5, #181926);
+
+  /* review layer only (wf-review.js): Catppuccin green for ok, yellow for change */
+  --ok: light-dark(#40a02b, #a6da95);
+  --change: light-dark(#df8e1d, #eed49f);
+  --review-text: #181926;
+
+  /* dimmed backdrop of modal and drawer */
+  --scrim: light-dark(rgb(76 79 105 / 0.4), rgb(0 0 0 / 0.55));
+}
+
+.light {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    margin: 0;
+    background: var(--group);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+}
+
+/* A canvas fills the viewport and handles its own pan and zoom: the page itself must not scroll or bounce. */
+html:has(wf-canvas) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* The review kit bar (wf-review.js) is fixed at the bottom left and sets --wf-bar to its height plus margins: the page keeps
+   that much room below its content (and scrolls focused fields clear of the bar), so nothing is stuck under it. In the approval
+   report the bar stands at the top of the page in the normal flow and sets no --wf-bar. */
+html:not(:has(wf-canvas)) {
+  padding-bottom: var(--wf-bar, 0px);
+  scroll-padding-bottom: var(--wf-bar, 0px);
+}
+/* Phone: the bar can span the width, so the canvas toolbar (bottom right) stands above it. */
+@media (max-width: 640px) {
+  wf-canvas [data-wf-ui] { bottom: var(--wf-bar, 1rem); }
+}
+
+/* Review layer (wf-review.js). In @layer components so Tailwind utilities on a slot or pin host still win. */
+@layer components {
+  /* An element with a review-id and a pin shows its verdict as an outline (wf-section uses its border). */
+  [data-wf-pin][data-status=ok] { outline: 2px solid var(--ok); outline-offset: 4px; }
+  [data-wf-pin][data-status=change] { outline: 2px solid var(--change); outline-offset: 4px; }
+
+  /* Text layer: every [data-t] is a text slot. A slot whose text differs from the HTML default carries a dot. */
+  [data-t] { position: relative; }
+  [data-t][data-t-changed]::after {
+    content: ""; position: absolute; top: -2px; right: -8px; width: 7px; height: 7px;
+    border-radius: 50%; background: var(--brand); border: 1.5px solid var(--canvas);
+  }
+  html[data-wf-editing] [data-t]:not([data-t-dup]) { outline: 1.5px dashed var(--border-strong); outline-offset: 2px; cursor: text; }
+  html[data-wf-editing] [data-t]:not([data-t-dup]):focus { outline: 2px solid var(--brand); background: var(--canvas); }
+  [data-t][data-t-dup] { outline: 2px solid var(--change); outline-offset: 2px; }
+  [data-t].wf-flash { animation: wf-flash 1.8s ease-out; }
+  @keyframes wf-flash {
+    0%, 60% { outline: 3px solid var(--brand); outline-offset: 4px; }
+    100% { outline: 3px solid transparent; outline-offset: 4px; }
+  }
+}
+
+/* Comment mode and element comments (wf-review.js). Unlayered, so they beat Tailwind utilities such as cursor-pointer. */
+html[data-wf-commenting] * { cursor: crosshair; }
+html[data-wf-commenting] :is([data-wf-review], [data-wf-review-bar], [data-wf-ui], [data-wf-nav], [data-wf-nl]),
+html[data-wf-commenting] :is([data-wf-review], [data-wf-review-bar], [data-wf-ui], [data-wf-nav], [data-wf-nl]) * { cursor: auto; }
+html[data-wf-commenting] .wf-nm { cursor: pointer; }
+[data-wf-hover] { outline: 2px solid var(--mark); outline-offset: 2px; }
+/* Markers and the field sit in the canvas world: counter-scale them by the board zoom (--wf-z) so they keep their screen size. */
+.wf-nl-item { transform: scale(calc(1 / var(--wf-z, 1))); }
+.wf-nm { transform-origin: center; }
+.wf-nf { transform-origin: 0 0; }

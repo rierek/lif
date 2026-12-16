@@ -1,0 +1,8 @@
+/* Project layer: loads after wf/wf.css. Keep it grayscale. */
+
+/* Phone-width viewport: less page padding, flow steps stack so a phone frame fits 390 px. */
+@media (max-width: 480px) {
+  body { padding: 8px; }
+  wf-section { padding: 12px; }
+  wf-flow > div { flex-direction: column; align-items: flex-start; }
+}

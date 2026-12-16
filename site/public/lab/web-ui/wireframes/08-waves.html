@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Waves (graph)</title>
+  <link rel="stylesheet" href="wf/wf.css">
+  <link rel="stylesheet" href="project.css">
+  <script defer src="wf/vendor/lucide.js"></script>
+  <script defer src="wf/vendor/tailwind.js"></script>
+  <script defer src="wf/wf.js"></script>
+  <script defer src="project.js"></script>
+</head>
+<body class="p-8">
+  <!-- Screen states: one wf-section per state of the Waves graph. -->
+  <header class="mb-8 flex max-w-4xl flex-col gap-3">
+    <a href="index.html" class="text-sm text-text-muted underline">&larr; Overview</a>
+    <h1 class="text-2xl font-semibold">Waves (graph)</h1>
+    <p class="text-text-muted">The children of a container (epic or milestone) as a graph: cards sit in columns, each card after its last blocker. Arrows mean “waits for”, the critical path is highlighted. You draw and remove dependencies with the mouse or the keyboard; the server refuses cycles. Six states. A card opens in the drawer.</p>
+    <lf-key></lf-key>
+  </header>
+  <div class="flex max-w-full flex-col items-start gap-8">
+
+    <!-- ============================================================ view -->
+    <wf-section class="max-w-full" title="State 1 · View" text="The children of the epic “Item detail complete” in four waves. Wave 1 can start at once; every other card sits in the column after its last blocker.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="view.s1" label="Waves · View" width="1280" height="640" app="Reads the container’s children and the waves from the server. Writes nothing as long as no dependency changes.">
+          <lf-app active="Waves" integ="5" >
+            <div class="relative flex flex-col gap-2">
+      <div class="flex items-center gap-4">
+        <span class="text-xl font-semibold">Waves</span>
+        <span class="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-canvas px-3 text-sm"><wf-icon name="layers" ></wf-icon><span class="text-text-muted">of</span> <span class="font-mono text-xs text-text-muted">e1a8</span> Item detail complete<wf-icon name="chevron-down" ></wf-icon></span>
+        <span class="text-sm text-text-muted">8 children · 4 waves</span>
+        <wf-button icon="scan" class="ml-auto">Fit</wf-button>
+      </div>
+      <div class="flex items-center gap-8">
+        <span class="relative"><wf-mark n="2" class="absolute -left-6 -top-1"></wf-mark><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Critical path</span></span>
+        <span class="relative"><wf-mark n="3" class="absolute -left-6 -top-1"></wf-mark><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-canvas"><span class="size-3.5 rounded-full bg-border-strong"></span></span>Redundant edges (1 hidden)</span></span>
+        <span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Include done</span>
+      </div>
+    </div>
+            <div class="relative overflow-hidden rounded-lg border border-border bg-shell p-2"><div class="relative" style="width:940px;height:324px"><div class="absolute rounded-lg bg-group/60" style="left:6px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:16px;top:10px">Wave 1</div><div class="absolute rounded-lg bg-group/60" style="left:242px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:252px;top:10px">Wave 2</div><div class="absolute rounded-lg bg-group/60" style="left:478px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:488px;top:10px">Wave 3</div><div class="absolute rounded-lg bg-group/60" style="left:714px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:724px;top:10px">Wave 4</div><svg class="absolute inset-0" width="940" height="324"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-border-strong"/></marker><marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-brand"/></marker><marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-text-muted"/></marker></defs><path d="M216 172 C256 172 210 172 250 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M216 264 C256 264 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M216 80 C256 80 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M452 172 C492 172 446 172 486 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M452 172 C492 172 446 80 486 80" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M688 172 C728 172 682 172 722 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M452 264 L696 264 Q708 264 708 252 L708 184 Q708 172 720 172 L722 172" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/></svg><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">f4a1</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Show all four relations</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">m5d9</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Status menu from configuration</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:16px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">k1p7</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Extra-key combobox</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:252px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">r8k2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Complete asks for a summary</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:252px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">t9u4</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Edit the description</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:488px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">v4c2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Scrap asks for a reason</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:488px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">s2v6</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Delete with confirmation</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:724px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">w2x8</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">draft</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Wiki page for the drawer</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div></div>
+              <wf-mark n="1" class="absolute left-2 top-6"></wf-mark>
+            </div>
+            <div class="flex flex-wrap items-center gap-5 text-xs text-text-muted">
+      <span class="inline-flex items-center gap-2"><svg width="34" height="8"><path d="M0 4H34" class="stroke-border-strong" stroke-width="1.5"/></svg>waits for</span>
+      <span class="inline-flex items-center gap-2"><svg width="34" height="8"><path d="M0 4H34" class="stroke-brand" stroke-width="3"/></svg>critical path (longest chain)</span>
+      <span class="inline-flex items-center gap-2"><svg width="34" height="8"><path d="M0 4H34" class="stroke-text-muted" stroke-width="1.5" stroke-dasharray="4 4"/></svg>redundant edge (hidden by default)</span>
+      <span class="inline-flex items-center gap-2"><span class="size-3 rounded-full border-2 border-border-strong bg-canvas"></span>handle: drag to another card</span>
+    </div>
+            <div class="flex items-center gap-2 text-xs text-text-muted"><wf-icon name="keyboard" size="3"></wf-icon>Tab and arrow keys move between cards · Enter opens a card · B marks a blocker · ? shows all keys</div>
+            
+          </lf-app>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Columns = waves.</b> A card sits in the column after its last blocker; wave 1 has no open blockers. Done cards stay in gray (“Include done”). The server computes the waves (the TUI’s calculation moves into the core); the client only draws.</wf-note>
+          <wf-note n="2"><b>Critical path.</b> The longest chain (here m5d9 → r8k2 → s2v6 → w2x8) is thick and its cards have a strong border. The toggle hides the highlight. For chains of equal length the server names one; the highlight is a hint, not a plan.</wf-note>
+          <wf-note n="3"><b>Hidden redundant edges.</b> An edge that already holds through another chain (here r8k2 → w2x8 through s2v6) would only make the graph denser. It is hidden; the “Redundant edges (1 hidden)” toggle shows it dashed. The integrity view reports it as well.</wf-note>
+          <wf-note n="4"><b>Switch container.</b> The container is chosen at the top; a child with children of its own opens its waves on double-click. The view is also reachable through the command palette (“Go to › Waves of this container”) and a row’s menu.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ drawer -->
+    <wf-section class="max-w-full" title="State 2 · Card in the drawer" text="A click on a card opens the item in the drawer on the right (see the item drawer page). The graph stays visible and moves closer together; the sidebar is collapsed.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="drawer.s1" label="Waves · Card open" width="1280" height="640" app="Opens the item in the drawer. Changes to the relations there redraw the graph.">
+          <lf-app slim active="Waves" integ="5" aw="480">
+            <div class="relative flex flex-col gap-2">
+      <div class="flex items-center gap-4">
+        <span class="text-xl font-semibold">Waves</span>
+        <span class="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-canvas px-3 text-sm"><wf-icon name="layers" ></wf-icon><span class="text-text-muted">of</span> <span class="font-mono text-xs text-text-muted">e1a8</span> Item detail complete<wf-icon name="chevron-down" ></wf-icon></span>
+        <span class="text-sm text-text-muted">8 children · 4 waves</span>
+        <wf-button icon="scan" class="ml-auto">Fit</wf-button>
+      </div>
+      <div class="flex items-center gap-8">
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Critical path</span></span>
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-canvas"><span class="size-3.5 rounded-full bg-border-strong"></span></span>Redundant edges (1 hidden)</span></span>
+        <span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Include done</span>
+      </div>
+    </div>
+            <div class="relative overflow-hidden rounded-lg border border-border bg-shell p-2"><div class="relative" style="width:694px;height:324px"><div class="absolute rounded-lg bg-group/60" style="left:-2px;top:0;width:170px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:8px;top:10px">Wave 1</div><div class="absolute rounded-lg bg-group/60" style="left:174px;top:0;width:170px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:184px;top:10px">Wave 2</div><div class="absolute rounded-lg bg-group/60" style="left:350px;top:0;width:170px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:360px;top:10px">Wave 3</div><div class="absolute rounded-lg bg-group/60" style="left:526px;top:0;width:170px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:536px;top:10px">Wave 4</div><svg class="absolute inset-0" width="694" height="324"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-border-strong"/></marker><marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-brand"/></marker><marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-text-muted"/></marker></defs><path d="M158 172 C198 172 142 172 182 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M158 264 C198 264 142 264 182 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M158 80 C198 80 142 264 182 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M334 172 C374 172 318 172 358 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M334 172 C374 172 318 80 358 80" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M510 172 C550 172 494 172 534 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M334 264 L508 264 Q520 264 520 252 L520 184 Q520 172 532 172 L534 172" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/></svg><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs text-text-muted" style="left:8px;top:44px;width:150px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">f4a1</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Show all four relations</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs text-text-muted" style="left:8px;top:136px;width:150px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">m5d9</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Status menu from configuration</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:8px;top:228px;width:150px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">k1p7</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Extra-key combobox</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs ring-2 ring-brand ring-offset-2 " style="left:184px;top:136px;width:150px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">r8k2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Complete asks for a summary</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:184px;top:228px;width:150px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">t9u4</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Edit the description</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:360px;top:44px;width:150px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">v4c2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Scrap asks for a reason</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:360px;top:136px;width:150px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">s2v6</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Delete with confirmation</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:536px;top:136px;width:150px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">w2x8</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">draft</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Wiki page for the drawer</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div></div></div>
+            <div slot="aside" class="relative flex flex-col gap-3 p-4"><lf-dhead></lf-dhead>
+              <div class="flex items-center gap-2 text-xs"><span class="font-mono text-text-muted">r8k2</span><wf-icon name="copy"></wf-icon><wf-badge>task</wf-badge><wf-badge>in-progress</wf-badge></div>
+              <div class="text-lg font-semibold leading-snug">Complete asks for a summary</div>
+              <div class="flex flex-wrap gap-2"><wf-button icon="check">Complete</wf-button><wf-button icon="ban">Scrap</wf-button><wf-button icon="ellipsis"></wf-button></div>
+              <wf-card title="Relations" icon="git-branch"><div class="relative flex flex-col gap-2 text-sm">
+                <div class="flex items-start gap-3"><span class="w-20 shrink-0 pt-0.5 text-text-muted">Blocked by</span><div class="flex flex-wrap gap-1.5"><lf-ref id="m5d9" title="Status menu" x></lf-ref><lf-add label="Add"></lf-add></div></div>
+                <div class="flex items-start gap-3"><span class="w-20 shrink-0 pt-0.5 text-text-muted">Blocks</span><div class="flex flex-wrap gap-1.5"><lf-ref id="s2v6" title="Delete" x></lf-ref><lf-ref id="v4c2" title="Scrap" x></lf-ref><lf-add label="Add"></lf-add></div></div>
+                <wf-mark n="1" class="absolute -right-3 -top-9"></wf-mark>
+              </div></wf-card>
+              <wf-lines n="3"></wf-lines></div>
+          </lf-app>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Relations in the drawer, dependencies in the graph.</b> “Blocked by” and “Blocks” in the drawer are the same edges as in the graph: change them there and the graph changes, and the other way round. The drawer is the item view from the item drawer page, with the same states.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ draw with the mouse -->
+    <wf-section class="max-w-full" title="State 3 · Draw a dependency with the mouse" text="Drag from the handle at the right edge of a card onto another card. The card where you let go then waits for the card you drag from.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="draw-mouse.s1" label="Waves · Dragging" width="1280" height="640" app="Writes only on release. The server checks the new edge and answers with the new waves.">
+          <lf-app active="Waves" integ="5" >
+            <div class="relative flex flex-col gap-2">
+      <div class="flex items-center gap-4">
+        <span class="text-xl font-semibold">Waves</span>
+        <span class="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-canvas px-3 text-sm"><wf-icon name="layers" ></wf-icon><span class="text-text-muted">of</span> <span class="font-mono text-xs text-text-muted">e1a8</span> Item detail complete<wf-icon name="chevron-down" ></wf-icon></span>
+        <span class="text-sm text-text-muted">8 children · 4 waves</span>
+        <wf-button icon="scan" class="ml-auto">Fit</wf-button>
+      </div>
+      <div class="flex items-center gap-8">
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Critical path</span></span>
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-canvas"><span class="size-3.5 rounded-full bg-border-strong"></span></span>Redundant edges (1 hidden)</span></span>
+        <span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Include done</span>
+      </div>
+    </div>
+            <div class="relative overflow-hidden rounded-lg border border-border bg-shell p-2"><div class="relative" style="width:940px;height:324px"><div class="absolute rounded-lg bg-group/60" style="left:6px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:16px;top:10px">Wave 1</div><div class="absolute rounded-lg bg-group/60" style="left:242px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:252px;top:10px">Wave 2</div><div class="absolute rounded-lg bg-group/60" style="left:478px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:488px;top:10px">Wave 3</div><div class="absolute rounded-lg bg-group/60" style="left:714px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:724px;top:10px">Wave 4</div><svg class="absolute inset-0" width="940" height="324"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-border-strong"/></marker><marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-brand"/></marker><marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-text-muted"/></marker></defs><path d="M216 172 C256 172 210 172 250 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M216 264 C256 264 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M216 80 C256 80 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M452 172 C492 172 446 172 486 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M452 172 C492 172 446 80 486 80" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M688 172 C728 172 682 172 722 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M452 264 L696 264 Q708 264 708 252 L708 184 Q708 172 720 172 L722 172" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M688 80 C728 80 682 172 722 172" fill="none" class="stroke-brand" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#ac)"/></svg><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">f4a1</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Show all four relations</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">m5d9</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Status menu from configuration</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:16px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">k1p7</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Extra-key combobox</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:252px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">r8k2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Complete asks for a summary</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:252px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">t9u4</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Edit the description</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:488px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">v4c2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Scrap asks for a reason</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-brand border-brand"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:488px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">s2v6</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Delete with confirmation</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs ring-2 ring-brand ring-offset-2 " style="left:724px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">w2x8</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">draft</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Wiki page for the drawer</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute z-10 rounded-md bg-brand px-2 py-1 text-xs text-brand-text shadow-lg" style="left:770px;top:92px">Drop here: w2x8 waits for v4c2</div>
+          <div class="absolute z-10" style="left:730px;top:174px"><wf-icon name="mouse-pointer-2" size="5"></wf-icon></div></div>
+              <wf-mark n="1" class="absolute left-[704px] top-[50px]"></wf-mark>
+              <wf-mark n="2" class="absolute left-[712px] top-[116px]"></wf-mark>
+            </div>
+            <div class="flex flex-wrap items-center gap-5 text-xs text-text-muted">
+      <span class="inline-flex items-center gap-2"><svg width="34" height="8"><path d="M0 4H34" class="stroke-border-strong" stroke-width="1.5"/></svg>waits for</span>
+      <span class="inline-flex items-center gap-2"><svg width="34" height="8"><path d="M0 4H34" class="stroke-brand" stroke-width="3"/></svg>critical path (longest chain)</span>
+      <span class="inline-flex items-center gap-2"><svg width="34" height="8"><path d="M0 4H34" class="stroke-text-muted" stroke-width="1.5" stroke-dasharray="4 4"/></svg>redundant edge (hidden by default)</span>
+      <span class="inline-flex items-center gap-2"><span class="size-3 rounded-full border-2 border-border-strong bg-canvas"></span>handle: drag to another card</span>
+    </div>
+            
+          </lf-app>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Drag.</b> The handle (circle at the right edge) fills when grabbed; the dashed line follows the pointer. Cards where the edge is allowed get a frame; Esc or letting go on empty space cancels.</wf-note>
+          <wf-note n="2"><b>Preview.</b> The hint names the effect before you let go: “w2x8 waits for v4c2”. If the edge moves the card to another wave, that appears there too (“w2x8 moves to wave 5”). Here w2x8 stays in wave 4.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ draw with the keyboard -->
+    <wf-section class="max-w-full" title="State 4 · Draw a dependency with the keyboard" text="Two steps without a mouse: first mark the blocker, then choose the waiting card and confirm. This also works on devices without a mouse.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="draw-keys.s1" label="Waves · Step 1: mark the blocker" width="1280" height="640" app="Focus is on the card; B marks it as the blocker.">
+          <lf-app active="Waves" integ="5" >
+            <div class="relative flex flex-col gap-2">
+      <div class="flex items-center gap-4">
+        <span class="text-xl font-semibold">Waves</span>
+        <span class="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-canvas px-3 text-sm"><wf-icon name="layers" ></wf-icon><span class="text-text-muted">of</span> <span class="font-mono text-xs text-text-muted">e1a8</span> Item detail complete<wf-icon name="chevron-down" ></wf-icon></span>
+        <span class="text-sm text-text-muted">8 children · 4 waves</span>
+        <wf-button icon="scan" class="ml-auto">Fit</wf-button>
+      </div>
+      <div class="flex items-center gap-8">
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Critical path</span></span>
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-canvas"><span class="size-3.5 rounded-full bg-border-strong"></span></span>Redundant edges (1 hidden)</span></span>
+        <span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Include done</span>
+      </div>
+    </div>
+            <div class="relative overflow-hidden rounded-lg border border-border bg-shell p-2"><div class="relative" style="width:940px;height:324px"><div class="absolute rounded-lg bg-group/60" style="left:6px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:16px;top:10px">Wave 1</div><div class="absolute rounded-lg bg-group/60" style="left:242px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:252px;top:10px">Wave 2</div><div class="absolute rounded-lg bg-group/60" style="left:478px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:488px;top:10px">Wave 3</div><div class="absolute rounded-lg bg-group/60" style="left:714px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:724px;top:10px">Wave 4</div><svg class="absolute inset-0" width="940" height="324"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-border-strong"/></marker><marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-brand"/></marker><marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-text-muted"/></marker></defs><path d="M216 172 C256 172 210 172 250 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M216 264 C256 264 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M216 80 C256 80 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M452 172 C492 172 446 172 486 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M452 172 C492 172 446 80 486 80" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M688 172 C728 172 682 172 722 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M452 264 L696 264 Q708 264 708 252 L708 184 Q708 172 720 172 L722 172" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/></svg><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">f4a1</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Show all four relations</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">m5d9</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Status menu from configuration</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:16px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">k1p7</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Extra-key combobox</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:252px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">r8k2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Complete asks for a summary</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:252px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">t9u4</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Edit the description</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs ring-2 ring-brand ring-offset-2 " style="left:488px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">v4c2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Scrap asks for a reason</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:488px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">s2v6</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Delete with confirmation</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:724px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">w2x8</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">draft</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Wiki page for the drawer</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div></div>
+              <wf-mark n="1" class="absolute left-[484px] top-[6px]"></wf-mark>
+            </div>
+            <div class="flex items-center gap-3 rounded-md border border-border-strong bg-canvas px-3 py-2 text-xs"><wf-icon name="keyboard" size="3"></wf-icon><span>Focus: <b>v4c2</b> Scrap asks for a reason</span><span class="ml-auto"><span class="rounded border border-border-strong px-1 font-mono text-[11px]">B</span> mark as blocker</span><span><span class="rounded border border-border-strong px-1 font-mono text-[11px]">←↑↓→</span> move focus</span><span><span class="rounded border border-border-strong px-1 font-mono text-[11px]">Enter</span> open</span></div>
+            
+          </lf-app>
+        </wf-screen>
+        <wf-screen k="draw-keys.s2" label="Waves · Step 2: choose the waiting card" width="1280" height="640" app="The dashed line shows the planned edge. Enter writes it, Esc discards the mark.">
+          <lf-app active="Waves" integ="5" >
+            <div class="relative flex flex-col gap-2">
+      <div class="flex items-center gap-4">
+        <span class="text-xl font-semibold">Waves</span>
+        <span class="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-canvas px-3 text-sm"><wf-icon name="layers" ></wf-icon><span class="text-text-muted">of</span> <span class="font-mono text-xs text-text-muted">e1a8</span> Item detail complete<wf-icon name="chevron-down" ></wf-icon></span>
+        <span class="text-sm text-text-muted">8 children · 4 waves</span>
+        <wf-button icon="scan" class="ml-auto">Fit</wf-button>
+      </div>
+      <div class="flex items-center gap-8">
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Critical path</span></span>
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-canvas"><span class="size-3.5 rounded-full bg-border-strong"></span></span>Redundant edges (1 hidden)</span></span>
+        <span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Include done</span>
+      </div>
+    </div>
+            <div class="relative overflow-hidden rounded-lg border border-border bg-shell p-2"><div class="relative" style="width:940px;height:324px"><div class="absolute rounded-lg bg-group/60" style="left:6px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:16px;top:10px">Wave 1</div><div class="absolute rounded-lg bg-group/60" style="left:242px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:252px;top:10px">Wave 2</div><div class="absolute rounded-lg bg-group/60" style="left:478px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:488px;top:10px">Wave 3</div><div class="absolute rounded-lg bg-group/60" style="left:714px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:724px;top:10px">Wave 4</div><svg class="absolute inset-0" width="940" height="324"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-border-strong"/></marker><marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-brand"/></marker><marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-text-muted"/></marker></defs><path d="M216 172 C256 172 210 172 250 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M216 264 C256 264 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M216 80 C256 80 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M452 172 C492 172 446 172 486 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M452 172 C492 172 446 80 486 80" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M688 172 C728 172 682 172 722 172" fill="none" class="stroke-brand" stroke-width="3" marker-end="url(#ac)"/><path d="M452 264 L696 264 Q708 264 708 252 L708 184 Q708 172 720 172 L722 172" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M688 80 C728 80 682 172 722 172" fill="none" class="stroke-brand" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#ac)"/></svg><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">f4a1</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Show all four relations</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">m5d9</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Status menu from configuration</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:16px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">k1p7</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Extra-key combobox</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:252px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">r8k2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Complete asks for a summary</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:252px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">t9u4</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Edit the description</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs ring-2 ring-brand " style="left:488px;top:44px;width:200px;height:72px">
+            <span class="absolute -top-2.5 left-2 rounded bg-brand px-1.5 text-[10px] font-semibold text-brand-text">Blocker</span><div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">v4c2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Scrap asks for a reason</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs " style="left:488px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">s2v6</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Delete with confirmation</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border-2 border-brand bg-canvas p-2 text-xs ring-2 ring-brand ring-offset-2 " style="left:724px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">w2x8</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">draft</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Wiki page for the drawer</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div></div>
+              <wf-mark n="2" class="absolute left-[484px] top-[6px]"></wf-mark>
+            </div>
+            <div class="flex items-center gap-3 rounded-md border border-border-strong bg-canvas px-3 py-2 text-xs"><wf-icon name="keyboard" size="3"></wf-icon><span>Blocker: <b>v4c2</b> · Focus: <b>w2x8</b> Wiki page for the drawer</span><span class="ml-auto"><span class="rounded border border-border-strong px-1 font-mono text-[11px]">Enter</span> w2x8 waits for v4c2</span><span><span class="rounded border border-border-strong px-1 font-mono text-[11px]">Esc</span> cancel</span></div>
+            
+          </lf-app>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Mark the blocker.</b> The arrow keys move focus from card to card in reading order. B marks the card as the blocker; it then carries the “Blocker” tag. The bar at the bottom always names the possible keys.</wf-note>
+          <wf-note n="2"><b>Confirm the waiting card.</b> Focus moves to the card that should wait; Enter creates the edge. Cards where the edge is not allowed (for example a cycle) are gray and cannot be chosen, or the server reports the refusal as in state 6.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ remove an edge -->
+    <wf-section class="max-w-full" title="State 5 · Remove a dependency" text="Click an edge (or select it with Tab) and remove it with “Remove” or the Delete key. A hint offers “Undo”.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="remove.s1" label="Waves · Edge selected" width="1280" height="660" app="Writes on confirm: the server takes the edge out of the waiting item’s file and answers with the new waves.">
+          <lf-app active="Waves" integ="5" >
+            <div class="relative flex flex-col gap-2">
+      <div class="flex items-center gap-4">
+        <span class="text-xl font-semibold">Waves</span>
+        <span class="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-canvas px-3 text-sm"><wf-icon name="layers" ></wf-icon><span class="text-text-muted">of</span> <span class="font-mono text-xs text-text-muted">e1a8</span> Item detail complete<wf-icon name="chevron-down" ></wf-icon></span>
+        <span class="text-sm text-text-muted">8 children · 4 waves</span>
+        <wf-button icon="scan" class="ml-auto">Fit</wf-button>
+      </div>
+      <div class="flex items-center gap-8">
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Critical path</span></span>
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-canvas"><span class="size-3.5 rounded-full bg-border-strong"></span></span>Redundant edges (1 hidden)</span></span>
+        <span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Include done</span>
+      </div>
+    </div>
+            <div class="relative overflow-hidden rounded-lg border border-border bg-shell p-2"><div class="relative" style="width:940px;height:324px"><div class="absolute rounded-lg bg-group/60" style="left:6px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:16px;top:10px">Wave 1</div><div class="absolute rounded-lg bg-group/60" style="left:242px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:252px;top:10px">Wave 2</div><div class="absolute rounded-lg bg-group/60" style="left:478px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:488px;top:10px">Wave 3</div><div class="absolute rounded-lg bg-group/60" style="left:714px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:724px;top:10px">Wave 4</div><svg class="absolute inset-0" width="940" height="324"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-border-strong"/></marker><marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-brand"/></marker><marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-text-muted"/></marker></defs><path d="M216 172 C256 172 210 172 250 172" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M216 264 C256 264 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M216 80 C256 80 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M452 172 C492 172 446 172 486 172" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M452 172 C492 172 446 80 486 80" fill="none" class="stroke-brand" stroke-width="4" marker-end="url(#ac)"/><path d="M688 172 C728 172 682 172 722 172" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M452 264 L696 264 Q708 264 708 252 L708 184 Q708 172 720 172 L722 172" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/></svg><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">f4a1</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Show all four relations</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">m5d9</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Status menu from configuration</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:16px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">k1p7</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Extra-key combobox</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:252px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">r8k2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Complete asks for a summary</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:252px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">t9u4</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Edit the description</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:488px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">v4c2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Scrap asks for a reason</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:488px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">s2v6</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Delete with confirmation</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:724px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">w2x8</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">draft</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Wiki page for the drawer</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute z-10 flex items-center gap-2 rounded-md border border-border-strong bg-canvas px-2 py-1.5 text-xs shadow-lg" style="left:226px;top:66px"><span><span class="font-mono">r8k2</span> blocks <span class="font-mono">v4c2</span></span><wf-button icon="trash-2" class="h-7!">Remove</wf-button></div></div>
+              <wf-mark n="1" class="absolute left-[472px] top-[140px]"></wf-mark>
+            </div>
+            <div class="flex items-center gap-3 rounded-md border border-border-strong bg-canvas px-3 py-2 text-sm"><wf-icon name="circle-check" ></wf-icon>Dependency removed: <span class="font-mono text-xs">v4c2</span> no longer waits for <span class="font-mono text-xs">r8k2</span>. <span class="text-text-muted">v4c2 moves to wave 1.</span><span class="ml-auto underline">Undo</span><wf-mark n="2" class="relative"></wf-mark></div>
+            
+          </lf-app>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Select an edge.</b> The selected edge is thick; at its middle sits the bar “r8k2 blocks v4c2 · Remove · Del”. With the keyboard: focus a card, then step through the card’s edges with “[” and “]”, and Delete removes. Removing is reversible and therefore does not ask.</wf-note>
+          <wf-note n="2"><b>Hint after removing.</b> The bottom line shows what changes (here v4c2 moves to wave 1) and offers “Undo” until the next change. The graph above shows the state before the removal.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ refused edge -->
+    <wf-section class="max-w-full" title="State 6 · Dependency refused (cycle)" text="Dragging from w2x8 onto m5d9 would make m5d9 wait for a card that itself waits for m5d9 through a chain. The server refuses the edge and names the path.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="refused.s1" label="Waves · Refused" width="1280" height="660" app="Shows the server’s message unchanged. The graph stays as it was; the path of the cycle is highlighted.">
+          <lf-app active="Waves" integ="5" >
+            <div class="relative flex flex-col gap-2">
+      <div class="flex items-center gap-4">
+        <span class="text-xl font-semibold">Waves</span>
+        <span class="inline-flex h-9 items-center gap-2 rounded-md border border-border-strong bg-canvas px-3 text-sm"><wf-icon name="layers" ></wf-icon><span class="text-text-muted">of</span> <span class="font-mono text-xs text-text-muted">e1a8</span> Item detail complete<wf-icon name="chevron-down" ></wf-icon></span>
+        <span class="text-sm text-text-muted">8 children · 4 waves</span>
+        <wf-button icon="scan" class="ml-auto">Fit</wf-button>
+      </div>
+      <div class="flex items-center gap-8">
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-canvas"><span class="size-3.5 rounded-full bg-border-strong"></span></span>Critical path</span></span>
+        <span class="relative"><span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-canvas"><span class="size-3.5 rounded-full bg-border-strong"></span></span>Redundant edges (1 hidden)</span></span>
+        <span class="relative inline-flex items-center gap-2 text-sm"><span class="inline-flex h-5 w-9 items-center rounded-full border border-border-strong p-0.5 bg-brand justify-end"><span class="size-3.5 rounded-full bg-brand-text"></span></span>Include done</span>
+      </div>
+    </div>
+            <div class="relative overflow-hidden rounded-lg border border-border bg-shell p-2"><div class="relative" style="width:940px;height:324px"><div class="absolute rounded-lg bg-group/60" style="left:6px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:16px;top:10px">Wave 1</div><div class="absolute rounded-lg bg-group/60" style="left:242px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:252px;top:10px">Wave 2</div><div class="absolute rounded-lg bg-group/60" style="left:478px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:488px;top:10px">Wave 3</div><div class="absolute rounded-lg bg-group/60" style="left:714px;top:0;width:220px;height:324px"></div><div class="absolute text-[11px] font-semibold uppercase tracking-wide text-text-muted" style="left:724px;top:10px">Wave 4</div><svg class="absolute inset-0" width="940" height="324"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-border-strong"/></marker><marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-brand"/></marker><marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" class="fill-text-muted"/></marker></defs><path d="M216 172 C256 172 210 172 250 172" fill="none" class="stroke-brand" stroke-width="3" stroke-dasharray="8 4" marker-end="url(#ac)"/><path d="M216 264 C256 264 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M216 80 C256 80 210 264 250 264" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M452 172 C492 172 446 172 486 172" fill="none" class="stroke-brand" stroke-width="3" stroke-dasharray="8 4" marker-end="url(#ac)"/><path d="M452 172 C492 172 446 80 486 80" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/><path d="M688 172 C728 172 682 172 722 172" fill="none" class="stroke-brand" stroke-width="3" stroke-dasharray="8 4" marker-end="url(#ac)"/><path d="M452 264 L696 264 Q708 264 708 252 L708 184 Q708 172 720 172 L722 172" fill="none" class="stroke-border-strong" stroke-width="1.5" marker-end="url(#ar)"/></svg><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs text-text-muted" style="left:16px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">f4a1</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Show all four relations</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs ring-2 ring-brand ring-offset-2 text-text-muted" style="left:16px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">m5d9</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">completed</span><wf-icon name="check" class="ml-auto"></wf-icon></div>
+            <div class="line-clamp-2 font-medium leading-snug">Status menu from configuration</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:16px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">k1p7</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Extra-key combobox</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:252px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">r8k2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">in-progress</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Complete asks for a summary</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:252px;top:228px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">t9u4</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Edit the description</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:488px;top:44px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">v4c2</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Scrap asks for a reason</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:488px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">s2v6</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">todo</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Delete with confirmation</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute flex flex-col gap-0.5 rounded-md border border-border-strong bg-canvas p-2 text-xs " style="left:724px;top:136px;width:200px;height:72px">
+            <div class="flex items-center gap-1.5"><span class="font-mono text-[11px] text-text-muted">w2x8</span><span class="rounded-full border border-border-strong px-1.5 text-[10px] leading-4 text-text-muted">draft</span></div>
+            <div class="line-clamp-2 font-medium leading-snug">Wiki page for the drawer</div>
+            <span class="absolute -right-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-canvas border-border-strong"></span>
+          </div><div class="absolute z-10 flex size-6 items-center justify-center rounded-full bg-brand text-brand-text" style="left:-4px;top:160px"><wf-icon name="x"></wf-icon></div></div>
+              <wf-mark n="1" class="absolute left-[230px] top-[128px]"></wf-mark>
+            </div>
+            <div class="relative flex items-start gap-3 rounded-md border-2 border-border-strong bg-canvas px-3 py-2 text-sm"><wf-icon name="triangle-alert" size="5"></wf-icon><div class="flex flex-col gap-0.5"><span class="font-semibold">Dependency refused. Nothing was changed.</span><span class="font-mono text-xs">would create cycle: [m5d9 r8k2 s2v6 w2x8 m5d9]</span></div><span class="ml-auto underline">Dismiss</span><wf-mark n="2" class="absolute -right-3 -top-3"></wf-mark></div>
+            
+          </lf-app>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>The cycle path.</b> The edges of the chain m5d9 → r8k2 → s2v6 → w2x8 are dashed and thick; the target card m5d9 carries a cross. The critical-path highlight is off here so the two are not confused.</wf-note>
+          <wf-note n="2"><b>Server message.</b> The wording comes from the server (“would create cycle: [m5d9 r8k2 s2v6 w2x8 m5d9]”); the UI judges nothing itself. The same holds for mouse and keyboard. The hint stays until you close it or start another change.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+  </div>
+</body>
+</html>

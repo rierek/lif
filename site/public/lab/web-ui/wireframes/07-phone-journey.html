@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phone journey</title>
+  <link rel="stylesheet" href="wf/wf.css">
+  <link rel="stylesheet" href="project.css">
+  <script defer src="wf/vendor/lucide.js"></script>
+  <script defer src="wf/vendor/tailwind.js"></script>
+  <script defer src="wf/wf.js"></script>
+  <script defer src="project.js"></script>
+</head>
+<body class="p-8">
+  <!-- Flat page, journey pattern: intro section, then one wf-section per journey. -->
+  <a href="index.html" class="mb-4 block text-sm text-text-muted underline">&larr; Overview</a>
+  <div class="flex max-w-full flex-col items-start gap-8">
+
+    <!-- ============================================================ Intro -->
+    <wf-section class="max-w-full" title="Phone journey" text="A target picture, not today’s UI. The phone layout of backlog, board and item; the item as a bottom sheet; Today and quick capture; the installed app (PWA); pairing with a code and the list of paired devices. The UI works online only.">
+      <div class="flex w-full max-w-4xl flex-col gap-5 text-base">
+        <div>
+          <div class="mb-2 font-semibold">Goal in three lines</div>
+          <ul class="flex list-disc flex-col gap-1 pl-5">
+            <li>See on the go what is running, what needs review and what is next.</li>
+            <li>Capture a thought as an item in two taps.</li>
+            <li>A phone pairs with the desktop in a minute and stays a web UI (installed app, PWA): no agent, no terminal.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="mb-2 font-semibold">Person in the example</div>
+          <wf-lane who="Mia" role="Product owner · phone and desktop"></wf-lane>
+        </div>
+        <div class="flex flex-col gap-2">
+          <div class="font-semibold">Legend</div>
+          <wf-legend items="screen,via,app,mark"></wf-legend>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ J1 -->
+    <wf-section class="max-w-full" title="J1 · Mia checks in on the go and captures an idea"
+      text="From “Today” to an item, then a new idea, then the case without a network.">
+      <div class="flex w-full flex-col gap-6">
+        <wf-lane who="Mia" role="on the phone"></wf-lane>
+        <wf-flow scale="0.75">
+
+          <wf-screen k="j1.a" label="a · Today" mobile height="780" app="Shows what is running, what needs review and what can start. A tap opens the item.">
+            <div class="relative flex h-full flex-col bg-shell text-sm">
+              <div class="flex items-center gap-2 px-4 pb-2 pt-10"><span class="text-xl font-semibold">Today</span><span class="ml-auto flex items-center gap-3"><wf-icon name="settings"></wf-icon></span></div>
+              <div class="flex-1 overflow-hidden px-4"><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">in progress<span class="font-normal">2</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Rate limit for the API</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">a1b2</span><wf-badge>task</wf-badge><span class="inline-flex items-center gap-0.5"><wf-icon name="lock" size="3"></wf-icon>x3k9</span></span></span><wf-icon name="chevron-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Docs: first steps</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">t6c3</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">to review<span class="font-normal">2</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Onboarding mail text</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">y5j2</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Sort order of tags</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">n0a7</span><wf-badge>bug</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">ready to start<span class="font-normal">3</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Fix date parsing in the changelog</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">r2d5</span><wf-badge>bug</wf-badge></span></span><wf-icon name="chevrons-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Dark theme for the board</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">h4n6</span><wf-badge>feature</wf-badge></span></span><wf-icon name="chevron-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">CSV export</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">x3k9</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div></div>
+              <lf-tabbar active="Today"></lf-tabbar>
+              <wf-mark n="1" class="absolute right-3 top-3"></wf-mark>
+            </div>
+          </wf-screen>
+
+          <wf-screen k="j1.b" label="b · Backlog" mobile height="780" via="taps “Backlog”" app="The tree as on the desktop, with expand and collapse. Single column, large tap targets.">
+            <div class="relative flex h-full flex-col bg-shell text-sm">
+              <div class="flex items-center gap-2 px-4 pb-2 pt-10"><span class="text-xl font-semibold">Backlog</span><span class="ml-auto flex items-center gap-3"><wf-icon name="filter"></wf-icon></span></div>
+              <div class="flex gap-2 px-4 pb-2"><wf-search placeholder="Search…" class="min-w-0 flex-1"></wf-search></div>
+              <div class="flex-1 overflow-hidden px-2">
+<lf-sec name="draft" n="15">
+  <lf-row nobox d="0" c="open" id="q7m2" title="Export and import" type="epic" p="normal"></lf-row>
+  <lf-row nobox d="1" id="x3k9" title="CSV export" p="normal"></lf-row>
+  <lf-row nobox d="1" id="b8w1" title="Import from JSON" p="low"></lf-row>
+  <lf-row nobox d="0" id="h4n6" title="Dark theme for the board" p="low"></lf-row>
+</lf-sec>
+<lf-sec name="todo" n="2">
+  <lf-row nobox d="0" id="r2d5" title="Fix date parsing" p="high"></lf-row>
+  <lf-row nobox d="0" c="closed" hid="4" id="k9v0" title="Settings page" p="normal"></lf-row>
+</lf-sec>
+<lf-sec name="in-progress" n="2"><lf-row nobox d="0" id="a1b2" title="Rate limit for the API" p="high" blocked="x3k9"></lf-row></lf-sec>
+<lf-sec name="to-review" n="2" closed></lf-sec>
+<lf-sec name="accepted" n="1" closed></lf-sec>
+<lf-sec name="completed" n="521" closed></lf-sec>
+</div>
+              <lf-tabbar active="Backlog"></lf-tabbar>
+              <wf-mark n="2" class="absolute right-3 top-3"></wf-mark>
+            </div>
+          </wf-screen>
+
+          <wf-screen k="j1.c" label="c · Item in a sheet" mobile height="780" via="taps “Rate limit…”" app="The item opens as a bottom sheet over the list, which stays visible behind it. The same as the drawer on the desktop.">
+            <div class="relative flex h-full flex-col bg-shell text-sm">
+              <div class="flex items-center gap-2 px-4 pb-2 pt-10"><span class="text-xl font-semibold">Backlog</span><span class="ml-auto flex items-center gap-3"><wf-icon name="search"></wf-icon><wf-icon name="settings"></wf-icon></span></div>
+              <div class="flex-1 overflow-hidden px-4"><div class="flex items-center gap-2 pt-1 text-xs font-semibold uppercase tracking-wide text-text-muted">in progress<span class="font-normal">2</span></div><div class="flex items-center gap-2 border-b border-border py-2.5 bg-tile"><span class="min-w-0 flex-1"><span class="block truncate">Rate limit for the API</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">a1b2</span><wf-badge>task</wf-badge><span class="inline-flex items-center gap-0.5"><wf-icon name="lock" size="3"></wf-icon>x3k9</span></span></span><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5 "><span class="min-w-0 flex-1"><span class="block truncate">Docs: first steps</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">t6c3</span><wf-badge>task</wf-badge></span></span><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5 "><span class="min-w-0 flex-1"><span class="block truncate">Onboarding mail text</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">y5j2</span><wf-badge>task</wf-badge></span></span><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5 "><span class="min-w-0 flex-1"><span class="block truncate">Sort order of tags</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">n0a7</span><wf-badge>bug</wf-badge></span></span><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5 "><span class="min-w-0 flex-1"><span class="block truncate">Fix date parsing in the changelog</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">r2d5</span><wf-badge>bug</wf-badge></span></span><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div>
+              <lf-tabbar active="Backlog"></lf-tabbar>
+              <lf-sheet h="500" title="Item">
+                <div class="flex items-center gap-2 text-xs"><span class="font-mono text-text-muted">demo-a1b2</span><wf-icon name="copy"></wf-icon></div>
+                <div class="text-xl font-semibold leading-snug">Rate limit for the API</div>
+                <div class="flex flex-wrap items-center gap-2"><wf-badge>task</wf-badge><span class="inline-flex items-center gap-1 rounded-full border border-border-strong bg-tile px-3 py-1 text-xs font-medium">in-progress<wf-icon name="chevron-down" size="3"></wf-icon></span><wf-badge>high</wf-badge></div>
+                <div class="text-xs text-text-muted">in Settings page › Account</div>
+                <div class="flex gap-2"><wf-button icon="check">Complete</wf-button><wf-button icon="ban">Scrap</wf-button><wf-button icon="ellipsis"></wf-button></div>
+                <wf-lines n="3"></wf-lines>
+              </lf-sheet>
+              <wf-mark n="3" class="absolute right-3 top-3 z-20"></wf-mark>
+            </div>
+          </wf-screen>
+
+          <wf-screen k="j1.c2" label="c2 · Sheet expanded, choose status" mobile height="780" via="drags the sheet up, taps the status field" app="The sheet shows all fields. The status is chosen in a menu with large tap targets.">
+            <div class="relative flex h-full flex-col bg-shell text-sm">
+              <div class="flex items-center gap-2 px-4 pb-2 pt-10"><span class="text-xl font-semibold">Backlog</span><span class="ml-auto flex items-center gap-3"><wf-icon name="search"></wf-icon><wf-icon name="settings"></wf-icon></span></div>
+              <div class="flex-1 overflow-hidden px-4"><div class="flex items-center gap-2 pt-1 text-xs font-semibold uppercase tracking-wide text-text-muted">in progress<span class="font-normal">2</span></div><div class="flex items-center gap-2 border-b border-border py-2.5 bg-tile"><span class="min-w-0 flex-1"><span class="block truncate">Rate limit for the API</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">a1b2</span><wf-badge>task</wf-badge><span class="inline-flex items-center gap-0.5"><wf-icon name="lock" size="3"></wf-icon>x3k9</span></span></span><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5 "><span class="min-w-0 flex-1"><span class="block truncate">Docs: first steps</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">t6c3</span><wf-badge>task</wf-badge></span></span><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5 "><span class="min-w-0 flex-1"><span class="block truncate">Onboarding mail text</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">y5j2</span><wf-badge>task</wf-badge></span></span><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5 "><span class="min-w-0 flex-1"><span class="block truncate">Sort order of tags</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">n0a7</span><wf-badge>bug</wf-badge></span></span><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5 "><span class="min-w-0 flex-1"><span class="block truncate">Fix date parsing in the changelog</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">r2d5</span><wf-badge>bug</wf-badge></span></span><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div>
+              <lf-tabbar active="Backlog"></lf-tabbar>
+              <lf-sheet full title="Item">
+                <div class="flex items-center gap-2 text-xs"><span class="font-mono text-text-muted">demo-a1b2</span><wf-icon name="copy"></wf-icon></div>
+                <div class="text-xl font-semibold leading-snug">Rate limit for the API</div>
+                <div class="relative flex flex-wrap items-center gap-2"><wf-badge>task</wf-badge><span class="inline-flex items-center gap-1 rounded-full border-2 border-brand bg-tile px-3 py-1 text-xs font-medium">in-progress<wf-icon name="chevron-up" size="3"></wf-icon></span><wf-badge>high</wf-badge>
+                  <div class="absolute left-12 top-9 z-20 flex w-52 flex-col rounded-md border border-border-strong bg-canvas py-1 text-sm shadow-lg">
+                    <div class="border-b border-border px-3 py-2.5 text-text-muted">draft</div><div class="border-b border-border px-3 py-2.5 text-text-muted">todo</div>
+                    <div class="flex items-center gap-2 border-b border-border bg-tile px-3 py-2.5 font-medium"><wf-icon name="check"></wf-icon>in-progress</div>
+                    <div class="border-b border-border px-3 py-2.5">to-review</div><div class="border-b border-border px-3 py-2.5">accepted</div><div class="border-b border-border px-3 py-2.5">completed</div><div class="px-3 py-2.5">scrapped</div>
+                  </div>
+                </div>
+                <div class="mt-[312px] flex flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wide text-text-muted">Relations</span>
+                  <div class="flex flex-wrap items-center gap-1.5 text-xs"><span class="text-text-muted">Blocked by</span><lf-ref id="x3k9" title="CSV export" x></lf-ref><span class="text-text-muted">Blocks</span><lf-ref id="y5j2" title="Onboarding" x></lf-ref></div></div>
+                <div class="flex flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wide text-text-muted">Description</span>
+                  <wf-field label="Token bucket in the gateway" type="checkbox" checked></wf-field>
+                  <wf-field label="Document the limit" type="checkbox"></wf-field></div>
+              </lf-sheet>
+              <wf-mark n="6" class="absolute right-3 top-3 z-30"></wf-mark>
+            </div>
+          </wf-screen>
+
+          <wf-screen k="j1.d" label="d · Quick capture" mobile height="780" via="taps “New”" app="Creates a file: status draft, type as chosen. The sheet closes and a notice confirms.">
+            <div class="relative flex h-full flex-col bg-shell text-sm">
+              <div class="flex items-center gap-2 px-4 pb-2 pt-10"><span class="text-xl font-semibold">Today</span><span class="ml-auto flex items-center gap-3"><wf-icon name="settings"></wf-icon></span></div>
+              <div class="flex-1 overflow-hidden px-4 opacity-60"><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">in progress<span class="font-normal">2</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Rate limit for the API</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">a1b2</span><wf-badge>task</wf-badge><span class="inline-flex items-center gap-0.5"><wf-icon name="lock" size="3"></wf-icon>x3k9</span></span></span><wf-icon name="chevron-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Docs: first steps</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">t6c3</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">to review<span class="font-normal">2</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Onboarding mail text</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">y5j2</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Sort order of tags</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">n0a7</span><wf-badge>bug</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">ready to start<span class="font-normal">3</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Fix date parsing in the changelog</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">r2d5</span><wf-badge>bug</wf-badge></span></span><wf-icon name="chevrons-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Dark theme for the board</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">h4n6</span><wf-badge>feature</wf-badge></span></span><wf-icon name="chevron-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">CSV export</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">x3k9</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div></div>
+              <lf-tabbar active="New"></lf-tabbar>
+              <div class="absolute inset-0 z-10 flex flex-col justify-end bg-scrim">
+                <div class="flex flex-col gap-3 rounded-t-xl border-t border-border-strong bg-shell px-4 pb-6 pt-3">
+                  <div class="mx-auto h-1 w-10 rounded-full bg-border-strong"></div>
+                  <div class="flex items-center"><span class="flex items-center gap-2 text-base font-semibold">New item</span><wf-icon name="x" class="ml-auto"></wf-icon></div>
+                  <wf-field label="Title" value="Rate limit also for uploads"></wf-field>
+                  <div class="grid grid-cols-2 gap-3">
+                    <wf-field label="Type" type="select" value="task"></wf-field>
+                    <wf-field label="Parent (optional)" type="select" placeholder="None"></wf-field>
+                  </div>
+                  <wf-field label="Note" type="textarea" placeholder="Anything to remember?"></wf-field>
+                  <wf-button variant="primary" class="w-full!">Add to draft</wf-button>
+                </div>
+              </div>
+              <wf-mark n="4" class="absolute right-3 top-3 z-20"></wf-mark>
+            </div>
+          </wf-screen>
+
+          <wf-screen k="j1.e" label="e · Offline" mobile height="780" via="loses the network" app="Shows a notice about the connection and blocks all changes until the connection is back.">
+            <div class="relative flex h-full flex-col bg-shell text-sm">
+              <div class="mx-3 mt-9 flex items-start gap-2 rounded-md border-2 border-border-strong bg-canvas p-3 text-xs"><wf-icon name="wifi-off" size="5"></wf-icon><span class="font-medium leading-snug">No connection. Changes are disabled; what you see may be out of date.</span></div>
+              <div class="flex items-center gap-2 px-4 pb-2 pt-3"><span class="text-xl font-semibold">Today</span></div>
+              <div class="flex-1 overflow-hidden px-4"><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">in progress<span class="font-normal">2</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Rate limit for the API</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">a1b2</span><wf-badge>task</wf-badge><span class="inline-flex items-center gap-0.5"><wf-icon name="lock" size="3"></wf-icon>x3k9</span></span></span><wf-icon name="chevron-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Docs: first steps</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">t6c3</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">to review<span class="font-normal">2</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Onboarding mail text</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">y5j2</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Sort order of tags</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">n0a7</span><wf-badge>bug</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">ready to start<span class="font-normal">3</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Fix date parsing in the changelog</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">r2d5</span><wf-badge>bug</wf-badge></span></span><wf-icon name="chevrons-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Dark theme for the board</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">h4n6</span><wf-badge>feature</wf-badge></span></span><wf-icon name="chevron-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">CSV export</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">x3k9</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div></div>
+              <lf-tabbar active="Today"></lf-tabbar>
+              <wf-mark n="5" class="absolute right-3 top-3"></wf-mark>
+            </div>
+          </wf-screen>
+        </wf-flow>
+        <div class="flex max-w-3xl flex-col gap-2">
+          <wf-note n="1"><b>Today.</b> “Today” is the start page on the phone: three groups from the Ready view, but without the blocked items. Four tabs at the bottom: Today, Backlog, Search, New. On the phone the theme (light, dark, system) is in the settings (gear at the top right); on the desktop it is in the sidebar.</wf-note>
+          <wf-note n="2"><b>Phone layout.</b> Single column, tap targets of at least 44 px. The list has the same status sections as on the desktop. Changing many items at once (multi-select with a bulk bar, see the lists page) is a desktop feature; on the phone you change one item after another.</wf-note>
+          <wf-note n="3"><b>Item as a sheet.</b> A tap on a row opens the item as a bottom sheet; the list stays behind it. The sheet shows the same as the desktop drawer. Dragging the handle or tapping the icon at the top right expands it to almost the whole screen; the phone’s back button closes it without leaving the list.</wf-note>
+          <wf-note n="4"><b>Quick capture.</b> Four fields, two taps from the home screen. Only the title is required. The new item lands in the backlog; for “Parent” only valid parents are offered (as in state d of the item drawer page).</wf-note>
+          <wf-note n="5"><b>Online only.</b> The UI always shows whether it is connected, reconnects on wake-up and says when data is stale or writing is not possible. There is no reading and no writing without a network: the installed app (PWA) is the web UI of the running server.</wf-note>
+          <wf-note n="6"><b>Sheet expanded, choose status.</b> Expanded, the sheet shows all fields like the drawer. The status is chosen in a menu with large tap targets and offers every status of the configuration. The description editor works as in the expanded drawer: the sheet fills the screen.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ J2 -->
+    <wf-section class="max-w-full" title="J2 · Mia sets up the phone (pairing)" text="Once: show a code on the desktop, scan it on the phone, put the installed app (PWA) on the home screen.">
+      <div class="flex w-full flex-col gap-6">
+        <wf-lane who="Mia" role="on the desktop, then on the phone"></wf-lane>
+        <wf-flow scale="0.7">
+
+          <wf-screen k="j2.f0" label="f0 · Desktop: Settings menu" width="900" height="520" app="The “Settings” gear at the foot of the sidebar opens a menu with “Theme” and “Devices”. “Devices” leads to the page of paired phones.">
+            <div class="relative h-full">
+              <lf-app active="Backlog" integ="5" menu>
+                <div class="flex items-center gap-3"><span class="text-xl font-semibold">Backlog</span></div>
+                <wf-lines n="6"></wf-lines>
+              </lf-app>
+              <wf-mark n="3" class="absolute right-3 top-3 z-20"></wf-mark>
+            </div>
+          </wf-screen>
+
+          <wf-screen k="j2.f1" label="f1 · Desktop: Devices, pairing dialog" width="900" height="560" via="chooses Settings ⚙ › Devices, then “Pair a phone”" app="Creates a one-time link. It is valid for five minutes and for one device only.">
+            <div class="relative h-full">
+              <lf-app integ="5">
+                <div class="flex items-center gap-3"><span class="text-xl font-semibold">Devices</span><div class="ml-auto"><wf-button variant="primary" icon="smartphone">Pair a phone</wf-button></div></div>
+                <div class="flex flex-col divide-y divide-border rounded-lg border border-border bg-canvas">
+                  <div class="grid grid-cols-[1fr_160px_100px] items-center gap-3 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-text-muted"><span>Device</span><span>Last used</span><span></span></div>
+                  <div class="grid grid-cols-[1fr_160px_100px] items-center gap-3 px-3 py-2.5"><span class="flex items-center gap-2"><wf-icon name="smartphone" size="5"></wf-icon>Mia’s iPhone</span><span class="text-text-muted">today, 08:12</span><wf-button variant="secondary">Remove</wf-button></div>
+                  <div class="grid grid-cols-[1fr_160px_100px] items-center gap-3 px-3 py-2.5"><span class="flex items-center gap-2"><wf-icon name="smartphone" size="5"></wf-icon>Pixel 8</span><span class="text-text-muted">3 days ago</span><wf-button variant="secondary">Remove</wf-button></div>
+                  <div class="grid grid-cols-[1fr_160px_100px] items-center gap-3 px-3 py-2.5"><span class="flex items-center gap-2"><wf-icon name="smartphone" size="5"></wf-icon>Old iPad</span><span class="text-text-muted">26 days ago</span><wf-button variant="secondary">Remove</wf-button></div>
+                </div>
+                <p class="text-xs text-text-muted">A paired phone stays signed in for 30 days after its last use. Each use renews it.</p>
+              </lf-app>
+              <wf-modal title="Pair your phone" actions="Close">
+                <div class="flex gap-5">
+                  <wf-image ratio="1" label="QR code" class="w-40"></wf-image>
+                  <div class="flex flex-1 flex-col gap-2">
+                    <p class="text-sm">Scan the code with the phone camera, or open this link on the phone:</p>
+                    <div class="rounded-md border border-border-strong bg-canvas px-2 py-1 font-mono text-xs">https://laptop.example/pair/7K3F</div>
+                    <p class="flex flex-wrap items-center gap-2 text-xs text-text-muted">The code works once and for five minutes.</p>
+                  </div>
+                </div>
+              </wf-modal>
+              <wf-mark n="1" class="absolute right-3 top-3 z-20"></wf-mark>
+            </div>
+          </wf-screen>
+
+          <wf-screen k="j2.f2" label="f2 · Phone: notice" mobile height="780" via="scans the code" app="Opens the UI and offers to put it on the home screen.">
+            <div class="relative flex h-full flex-col bg-shell text-sm">
+              <div class="flex items-center gap-2 px-4 pb-2 pt-10"><span class="text-xl font-semibold">Today</span><span class="ml-auto flex items-center gap-3"><wf-icon name="settings"></wf-icon></span></div>
+              <div class="flex-1 overflow-hidden px-4 opacity-60"><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">in progress<span class="font-normal">2</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Rate limit for the API</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">a1b2</span><wf-badge>task</wf-badge><span class="inline-flex items-center gap-0.5"><wf-icon name="lock" size="3"></wf-icon>x3k9</span></span></span><wf-icon name="chevron-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Docs: first steps</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">t6c3</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">to review<span class="font-normal">2</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Onboarding mail text</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">y5j2</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Sort order of tags</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">n0a7</span><wf-badge>bug</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div><div class="flex flex-col"><div class="flex items-center gap-2 pt-3 text-xs font-semibold uppercase tracking-wide text-text-muted">ready to start<span class="font-normal">3</span></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Fix date parsing in the changelog</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">r2d5</span><wf-badge>bug</wf-badge></span></span><wf-icon name="chevrons-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">Dark theme for the board</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">h4n6</span><wf-badge>feature</wf-badge></span></span><wf-icon name="chevron-up" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div><div class="flex items-center gap-2 border-b border-border py-2.5"><span class="min-w-0 flex-1"><span class="block truncate">CSV export</span><span class="flex items-center gap-1.5 pt-0.5 text-xs text-text-muted"><span class="font-mono text-[11px]">x3k9</span><wf-badge>task</wf-badge></span></span><wf-icon name="minus" class="text-text-muted"></wf-icon><wf-icon name="chevron-right" class="text-text-muted"></wf-icon></div></div></div>
+              <lf-tabbar active="Today"></lf-tabbar>
+              <div class="absolute inset-x-3 bottom-24 z-10 flex flex-col gap-3 rounded-xl border-2 border-border-strong bg-canvas p-4 shadow-lg">
+                <div class="flex items-center gap-3"><span class="flex size-10 items-center justify-center rounded-xl bg-brand text-brand-text"><wf-icon name="box" size="5"></wf-icon></span><div class="flex flex-col"><span class="font-semibold">Add lif to your home screen</span><span class="text-xs text-text-muted">Opens like an app, in one tap.</span></div></div>
+                <ol class="flex list-decimal flex-col gap-1 pl-5 text-sm"><li>Tap <span class="inline-flex items-center gap-1 font-medium">Share<wf-icon name="share"></wf-icon></span> in the browser bar.</li><li>Choose <b>Add to Home Screen</b>.</li></ol>
+                <span class="flex items-center gap-2 text-xs text-text-muted"><span class="underline">Not now</span></span>
+              </div>
+              <wf-mark n="2" class="absolute right-3 top-3 z-20"></wf-mark>
+            </div>
+          </wf-screen>
+
+          <wf-end label="Paired" icon="circle-check" via="taps “Add to Home Screen”" k="j2.end">The installed app (PWA) is on the home screen.</wf-end>
+        </wf-flow>
+        <div class="flex max-w-3xl flex-col gap-2">
+          <wf-note n="1"><b>Pairing.</b> The dialog belongs to the desktop. The code is created only for a signed-in person, is valid once and for five minutes, and the phone gets its own session that can be revoked individually instead of the server’s main key. There are no accounts with roles. The way runs over the desktop’s private network; a guide for that is part of the work. Entry: the “Settings” gear in the sidebar, entry “Devices”, there the “Pair a phone” button; on the phone the gear at the top right opens the same menu.</wf-note>
+          <wf-note n="2"><b>Installed app (PWA).</b> The notice appears only while the UI is not running as an installed app, and only once per device. On Android the browser’s own install prompt appears instead. Whether the iPhone details (safe areas, keyboard, staying signed in) hold up is checked on a real device while building.</wf-note>
+          <wf-note n="3"><b>Entry.</b> There is no button of its own in the backlog. The “Settings” gear at the foot of the sidebar (top right on the phone) opens a menu with “Theme” and “Devices”; “Devices” is the page of paired phones, and its “Pair a phone” button opens the pairing dialog.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+
+    <!-- ============================================================ J3 -->
+    <wf-section class="max-w-full" title="J3 · Mia manages the paired phones"
+      text="On the desktop: which devices are signed in, and how to throw one out (for example a lost phone).">
+      <div class="flex w-full flex-col gap-6">
+        <wf-lane who="Mia" role="on the desktop"></wf-lane>
+        <wf-flow scale="0.7">
+          <wf-screen k="j3.g0" label="g0 · Desktop: Settings menu" width="900" height="520" app="The “Settings” gear opens the menu; “Devices” leads to the list.">
+            <div class="relative h-full">
+              <lf-app active="Backlog" integ="5" menu>
+                <div class="flex items-center gap-3"><span class="text-xl font-semibold">Backlog</span></div>
+                <wf-lines n="6"></wf-lines>
+              </lf-app>
+              <wf-mark n="2" class="absolute right-3 top-3 z-20"></wf-mark>
+            </div>
+          </wf-screen>
+
+          <wf-screen k="j3.g" label="g · Desktop: Devices" via="chooses Settings ⚙ › Devices" width="900" height="520" app="Lists every session of a phone. “Remove” ends it at once; the phone then sees the sign-in page.">
+            <div class="relative h-full">
+              <lf-app integ="5">
+                <div class="flex items-center gap-3"><span class="text-xl font-semibold">Devices</span><div class="ml-auto"><wf-button variant="primary" icon="smartphone">Pair a phone</wf-button></div></div>
+                <div class="flex flex-col divide-y divide-border rounded-lg border border-border bg-canvas">
+                  <div class="grid grid-cols-[1fr_160px_100px] items-center gap-3 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-text-muted"><span>Device</span><span>Last used</span><span></span></div>
+                  <div class="grid grid-cols-[1fr_160px_100px] items-center gap-3 px-3 py-2.5"><span class="flex items-center gap-2"><wf-icon name="smartphone" size="5"></wf-icon>Mia’s iPhone</span><span class="text-text-muted">today, 08:12</span><wf-button variant="secondary">Remove</wf-button></div>
+                  <div class="grid grid-cols-[1fr_160px_100px] items-center gap-3 px-3 py-2.5"><span class="flex items-center gap-2"><wf-icon name="smartphone" size="5"></wf-icon>Pixel 8</span><span class="text-text-muted">3 days ago</span><wf-button variant="secondary">Remove</wf-button></div>
+                  <div class="grid grid-cols-[1fr_160px_100px] items-center gap-3 px-3 py-2.5"><span class="flex items-center gap-2"><wf-icon name="smartphone" size="5"></wf-icon>Old iPad</span><span class="text-text-muted">26 days ago</span><wf-button variant="secondary">Remove</wf-button></div>
+                </div>
+                <p class="text-xs text-text-muted">A paired phone stays signed in for 30 days after its last use. Each use renews it.</p>
+              </lf-app>
+              <wf-mark n="1" class="absolute right-3 top-3 z-20"></wf-mark>
+            </div>
+          </wf-screen>
+        </wf-flow>
+        <div class="flex max-w-3xl flex-col gap-2">
+          <wf-note n="1"><b>Device list.</b> Every paired phone appears with its name and last use and can be removed individually. Sessions survive a restart of the server. A phone stays signed in for 30 days after its last use; every use renews the period.</wf-note>
+          <wf-note n="2"><b>Entry.</b> The same way as in J2: the “Settings” gear, entry “Devices”.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+  </div>
+</body>
+</html>

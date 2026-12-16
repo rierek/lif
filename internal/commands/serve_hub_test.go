@@ -13,8 +13,8 @@ import (
 	"github.com/coder/websocket/wsjson"
 )
 
-// hubGate is installed for a server that is remote without --allow-remote-agent
-// and for no other.
+// hubGate is installed for a server that is remote without --allow-remote-agent,
+// and in files-only mode whatever the flags say; for no other.
 func TestServeHubGateInstalledOnlyWithoutAllowRemoteAgent(t *testing.T) {
 	tests := []struct {
 		name string
@@ -28,6 +28,8 @@ func TestServeHubGateInstalledOnlyWithoutAllowRemoteAgent(t *testing.T) {
 		{"network, allow terminal only", "0.0.0.0", serveOptions{allowRemoteTerminal: true}, true},
 		{"loopback, token required", "127.0.0.1", serveOptions{requireToken: true}, true},
 		{"loopback, token required, allow agent", "127.0.0.1", serveOptions{requireToken: true, allowRemoteAgent: true}, false},
+		{"files-only, loopback", "127.0.0.1", serveOptions{filesOnly: true}, true},
+		{"files-only, allow agent", "0.0.0.0", serveOptions{filesOnly: true, allowRemoteAgent: true}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -109,6 +109,7 @@ HTTPS.`,
 		return runServer(serveHost, port, origins, serveOptions{
 			allowRemoteTerminal: allowRemoteTerminal,
 			allowRemoteAgent:    allowRemoteAgent,
+			filesOnly:           !cfg.IsAgentEnabled(),
 			requireToken:        serveRequireToken,
 			tokenFile:           serveTokenFile,
 			envToken:            os.Getenv(serveTokenEnv),
@@ -310,10 +311,12 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 		})
 	}
 
-	// Terminal WebSocket endpoint
-	if access.terminalEnabled() {
+	// Terminal WebSocket endpoint. In files-only mode the route does not exist
+	// and answers 404 like any other path under /api/.
+	switch {
+	case access.terminalEnabled():
 		RegisterTerminalRoute(router, h.terminals, h.worktrees, checker.CheckOriginFunc(), filepath.Dir(core.Root()))
-	} else {
+	case !access.filesOnly:
 		registerTerminalDisabled(router)
 	}
 
@@ -343,6 +346,11 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	interfaceAddrs, _ := net.InterfaceAddrs() // none: a listener on all interfaces is shown as localhost
 	if !web.Built() {
 		fmt.Println("[lif] WARNING: the web UI is not built into this binary; run just build")
+	}
+	if access.filesOnly {
+		for _, line := range ignoredWorktrees() {
+			fmt.Println(line)
+		}
 	}
 	for _, line := range access.startupLines(origins, interfaceAddrs) {
 		fmt.Println(line)

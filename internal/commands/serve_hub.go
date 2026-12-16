@@ -32,6 +32,9 @@ type hub struct {
 
 // Close stops the sessions the hub started, agents first.
 func (h *hub) Close() {
+	if h.agents == nil {
+		return // files-only mode: nothing was started
+	}
 	h.agents.Shutdown()
 	if h.terminals != nil {
 		h.terminals.Shutdown()
@@ -42,29 +45,70 @@ func (h *hub) Close() {
 // remote server that does not run with --allow-remote-agent.
 const remoteHubReason = "agent hub is off: the server is reachable from the network; start lif-serve with --allow-remote-agent to serve agent sessions, worktrees, file changes and the editor"
 
+// filesOnlyReason is the error of every hub mutation and subscription in
+// files-only mode.
+const filesOnlyReason = "agent hub is off: lif-serve runs in files-only mode (agent.enabled is false); agent sessions, worktrees, file changes, the terminal and the editor are not served"
+
 // hubGate returns the GraphQL field middleware that refuses the hub fields of
-// a server that does not serve the hub, or nil when it serves them. A remote
-// server serves the hub only with --allow-remote-agent, and its terminal
-// fields follow --allow-remote-terminal on their own.
+// a server that does not serve the hub, or nil when it serves them. In
+// files-only mode every hub field is refused, the terminal ones included. A
+// remote server serves the hub only with --allow-remote-agent, and its
+// terminal fields follow --allow-remote-terminal on their own.
 func hubGate(access serveAccess) graphql.FieldMiddleware {
-	if access.agentEnabled() {
+	switch {
+	case access.filesOnly:
+		return graph.HubGate(filesOnlyReason, true)
+	case access.agentEnabled():
 		return nil
 	}
 	return graph.HubGate(remoteHubReason, false)
 }
 
-// startHub builds the managers of the hub for the core's store. projectRoot is
-// the directory above the store.
-func startHub(access serveAccess, projectRoot string) (*hub, error) {
+// resolveWorktreeRoot is the directory the worktrees of this project live in. It is
+// not created here.
+func resolveWorktreeRoot() (string, error) {
 	// Resolve worktree root directory (default: ~/.lif/worktrees/<project>/, or
 	// ~/.beans/worktrees/<project>/ when that legacy root exists)
 	projectName := cfg.GetProjectName()
 	if projectName == "" {
 		projectName = filepath.Base(cfg.ConfigDir())
 	}
-	worktreeRoot, _, err := cfg.ResolveWorktreePath(projectName)
+	root, _, err := cfg.ResolveWorktreePath(projectName)
 	if err != nil {
-		return nil, fmt.Errorf("failed to resolve worktree path: %w", err)
+		return "", fmt.Errorf("failed to resolve worktree path: %w", err)
+	}
+	return root, nil
+}
+
+// ignoredWorktrees names the worktrees of the project that files-only mode
+// leaves alone, one line each. It reads the worktrees from git and creates
+// nothing.
+func ignoredWorktrees() []string {
+	root, err := resolveWorktreeRoot()
+	if err != nil {
+		return nil
+	}
+	wts, err := newWorktreeManager(cfg, core.Root(), root).List()
+	if err != nil {
+		return nil
+	}
+	lines := make([]string, 0, len(wts))
+	for _, wt := range wts {
+		lines = append(lines, fmt.Sprintf("[lif] Worktree %s (%s) is ignored: files-only mode (agent.enabled: false) turns the hub off, and item edits go to the main store", wt.ID, wt.Path))
+	}
+	return lines
+}
+
+// startHub builds the managers of the hub for the core's store. projectRoot is
+// the directory above the store. In files-only mode it builds nothing: no
+// worktree directory, no watcher on worktree items, no managers.
+func startHub(access serveAccess, projectRoot string) (*hub, error) {
+	if access.filesOnly {
+		return &hub{}, nil
+	}
+	worktreeRoot, err := resolveWorktreeRoot()
+	if err != nil {
+		return nil, err
 	}
 	if err := os.MkdirAll(worktreeRoot, 0755); err != nil {
 		return nil, fmt.Errorf("failed to create worktree directory %s: %w", worktreeRoot, err)

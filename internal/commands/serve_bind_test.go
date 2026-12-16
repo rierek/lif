@@ -52,13 +52,14 @@ func serveTestBinary(t *testing.T) string {
 
 // serveProcess is a running lif-serve binary and what it printed at startup.
 type serveProcess struct {
-	out    *syncBuffer // everything the process printed so far
-	log    string      // the startup lines
-	port   int         // from the "Listening on" line: the port the listener really got
-	host   string      // host:port under which this machine reaches the server
-	token  string      // from the "Access token" line; empty when the server prints none
-	scheme string      // "https" when the server was started with --tls-cert, else "http"
-	home   string      // HOME of the process: worktrees live under it
+	out     *syncBuffer // everything the process printed so far
+	log     string      // the startup lines
+	port    int         // from the "Listening on" line: the port the listener really got
+	host    string      // host:port under which this machine reaches the server
+	token   string      // from the "Access token" line; empty when the server prints none
+	scheme  string      // "https" when the server was started with --tls-cert, else "http"
+	home    string      // HOME of the process: worktrees live under it
+	project string      // the project directory, with the store in .lif
 }
 
 var (
@@ -69,6 +70,13 @@ var (
 // startServeProcess runs the real lif-serve binary on an ephemeral port in a
 // throwaway project and returns once it has printed its last startup line.
 func startServeProcess(t *testing.T, args ...string) *serveProcess {
+	t.Helper()
+	return startServeProcessWith(t, nil, args...)
+}
+
+// startServeProcessWith is startServeProcess with a setup step that runs on
+// the project and the home directory before the server starts.
+func startServeProcessWith(t *testing.T, setup func(project, home string), args ...string) *serveProcess {
 	t.Helper()
 	bin := serveTestBinary(t)
 
@@ -87,6 +95,9 @@ func startServeProcess(t *testing.T, args ...string) *serveProcess {
 		}
 	}
 	home := t.TempDir()
+	if setup != nil {
+		setup(project, home)
+	}
 
 	var out syncBuffer
 	pr, pw, err := os.Pipe()
@@ -115,7 +126,7 @@ func startServeProcess(t *testing.T, args ...string) *serveProcess {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	p := &serveProcess{out: &out, log: out.String(), scheme: "http", home: home}
+	p := &serveProcess{out: &out, log: out.String(), scheme: "http", home: home, project: project}
 	if slices.Contains(args, "--tls-cert") {
 		p.scheme = "https"
 	}

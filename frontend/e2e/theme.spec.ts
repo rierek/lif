@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, filesOnly } from './fixtures';
 
 const stored = (page: Page) => page.evaluate(() => localStorage.getItem('lif-theme'));
 
@@ -88,6 +88,7 @@ test.describe('theme switch, light OS', () => {
   });
 
   test('the terminal follows the UI theme', async ({ lif, page }) => {
+    test.skip(filesOnly, 'needs the agent hub');
     await page.goto(`${lif.baseURL}/`);
     await expect(page.getByText('Workspaces')).toBeVisible({ timeout: 10_000 });
     await page.locator('nav button:has(span.truncate)').first().click();
@@ -139,6 +140,7 @@ test.describe('display.theme', () => {
   });
 
   test('the terminal paints with the base colour of the flavour', async ({ lif, page }) => {
+    test.skip(filesOnly, 'needs the agent hub');
     await page.goto(`${lif.baseURL}/`);
     await expect(page.getByText('Workspaces')).toBeVisible({ timeout: 10_000 });
     await page.locator('nav button:has(span.truncate)').first().click();

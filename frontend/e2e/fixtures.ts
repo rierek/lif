@@ -87,6 +87,21 @@ async function waitForServer(port: number, timeoutMs = 10_000): Promise<void> {
   throw new Error(`Server on port ${port} did not start within ${timeoutMs}ms`);
 }
 
+/** True when LIF_E2E_FILES_ONLY=1: specs that need the agent hub skip themselves. */
+export const filesOnly = process.env.LIF_E2E_FILES_ONLY === '1';
+
+/**
+ * LIF_E2E_FILES_ONLY=1 runs every test against a files-only server
+ * (agent.enabled: false in .lif.yml): no workspaces, agents or terminal.
+ */
+function applyFilesOnly(configPath: string, force = false): void {
+  if (!filesOnly && !force) return;
+  const yml = readFileSync(configPath, 'utf-8');
+  const out = yml.replace(/(agent:\n(?:\s+#.*\n)*\s+enabled: )true/, '$1false');
+  if (out === yml) throw new Error('agent.enabled not found in .lif.yml');
+  writeFileSync(configPath, out);
+}
+
 /**
  * Helper to run lif CLI commands against a specific lif path.
  */
@@ -167,6 +182,7 @@ type Fixtures = {
 };
 
 type Options = {
+  lifFilesOnly: boolean;
   /** YAML appended to .lif.yml before lif-serve starts, e.g. `test.use({ lifConfigExtra: 'display:\n  theme: frappe\n' })`. */
   lifConfigExtra: string;
 };
@@ -194,7 +210,10 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
 
   lifConfigExtra: ['', { option: true }],
 
-  lif: async ({ page, lifTemplate, lifConfigExtra }, use, testInfo) => {
+  /** Start this test's server in files-only mode, whatever LIF_E2E_FILES_ONLY says. */
+  lifFilesOnly: [false, { option: true }],
+
+  lif: async ({ page, lifTemplate, lifConfigExtra, lifFilesOnly }, use, testInfo) => {
     const { lif: lifBin, lifServe } = getBinaries();
 
     // Fresh git repo per test (needed for worktree operations)
@@ -208,6 +227,7 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     // Copy pre-initialized lif files from template (avoids expensive `lif init` per test)
     cpSync(join(lifTemplate, '.lif'), join(projectDir, '.lif'), { recursive: true });
     cpSync(join(lifTemplate, '.lif.yml'), join(projectDir, '.lif.yml'));
+    applyFilesOnly(join(projectDir, '.lif.yml'), lifFilesOnly);
     if (lifConfigExtra) appendFileSync(join(projectDir, '.lif.yml'), `\n${lifConfigExtra}`);
 
     const lifPath = join(projectDir, '.lif');
@@ -255,6 +275,7 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     const configPath = join(projectDir, '.lif.yml');
     const config = readFileSync(configPath, 'utf-8');
     writeFileSync(configPath, config.replace(/run: ""/g, 'run: "sleep 300"'));
+    applyFilesOnly(configPath);
 
     const lifPath = join(projectDir, '.lif');
     const port = BASE_PORT + testInfo.workerIndex * 100 + testInfo.parallelIndex;

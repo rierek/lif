@@ -1,7 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test, expect } from './fixtures';
+import { test, expect, filesOnly } from './fixtures';
 import { agentSession } from './agent-session';
+
+test.skip(filesOnly, 'needs the agent hub');
 
 test.describe('Agent chat', () => {
   test('Item IDs are autolinked in tool and info messages', async ({ page, lif }) => {

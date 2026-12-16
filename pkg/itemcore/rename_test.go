@@ -10,6 +10,7 @@ import (
 
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // freePort returns a loopback port that nothing listened on a moment ago.
@@ -685,7 +686,7 @@ func TestRebrand_samePrefixRejected(t *testing.T) {
 // project-name resolution mirrors serve.go:115-117 (GetProjectName() first,
 // basename(ConfigDir()) only as fallback).
 func TestGuard_activeWorktreeRefusesRebrand(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // the default worktree root lives under HOME
+	testhome.Set(t, t.TempDir()) // the default worktree root lives under HOME
 	c := newTestCore(t, "tp-", map[string]string{
 		"tp-aaaa--a.md": "---\n# tp-aaaa\ntitle: A\nstatus: todo\ntype: task\n---\n",
 	})
@@ -719,7 +720,7 @@ func TestGuard_activeWorktreeRefusesRebrand(t *testing.T) {
 // worktree marker there refuses the rebrand.
 func TestGuard_legacyWorktreeRootRefusesRebrand(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	c := newTestCore(t, "tp-", map[string]string{
 		"tp-aaaa--a.md": "---\n# tp-aaaa\ntitle: A\nstatus: todo\ntype: task\n---\n",
 	})
@@ -746,7 +747,7 @@ func TestGuard_legacyWorktreeRootRefusesRebrand(t *testing.T) {
 // not false-positive: an existing (but empty, or marker-less) worktree
 // directory must not block a rebrand.
 func TestGuard_activeWorktreeAllowsRebrand_whenDirEmpty(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // the default worktree root lives under HOME
+	testhome.Set(t, t.TempDir()) // the default worktree root lives under HOME
 	c := newTestCore(t, "tp-", map[string]string{
 		"tp-aaaa--a.md": "---\n# tp-aaaa\ntitle: A\nstatus: todo\ntype: task\n---\n",
 	})

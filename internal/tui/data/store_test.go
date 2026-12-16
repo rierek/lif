@@ -10,6 +10,7 @@ import (
 
 	"github.com/rierek/lif/internal/hooks"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 func openStore(t *testing.T, repo string) *Store {
@@ -358,7 +359,7 @@ func TestOpenPerformanceAt100Items(t *testing.T) {
 func hookRepo(t *testing.T, hooksYAML string) *Store {
 	t.Helper()
 	t.Setenv("LIF_NO_HOOKS", "")
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	repo := newTestRepo(t)
 	cfgFile := filepath.Join(repo, ".lif.yml")
 	if err := os.WriteFile(cfgFile, []byte(testLifYML+hooksYAML), 0o644); err != nil {

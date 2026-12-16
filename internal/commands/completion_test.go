@@ -19,6 +19,7 @@ import (
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
+	"github.com/rierek/lif/pkg/testhome"
 	"github.com/spf13/cobra"
 )
 
@@ -66,12 +67,39 @@ func TestMain(m *testing.M) {
 	// runs. Hook tests switch hooks on again with hookEnv.
 	os.Setenv("LIF_NO_HOOKS", "1")
 
+	// serveTestBinary runs go build after the home directory has moved.
+	if err := pinGoDirs(); err != nil {
+		fmt.Fprintln(os.Stderr, "go env:", err)
+		os.RemoveAll(binDir)
+		os.Exit(1)
+	}
+
 	// os.Exit below never runs deferred calls, so the build dir is
 	// removed explicitly on every path out of this function instead of
-	// relying on a defer that m.Run()'s exit code would skip.
-	code := m.Run()
+	// relying on a defer that the exit code would skip.
+	code := testhome.Run(m)
 	os.RemoveAll(binDir)
 	os.Exit(code)
+}
+
+// pinGoDirs sets the Go directories that default to a place under the home
+// directory to their current values.
+func pinGoDirs() error {
+	names := []string{"GOCACHE", "GOPATH", "GOMODCACHE"}
+	out, err := exec.Command("go", append([]string{"env"}, names...)...).Output()
+	if err != nil {
+		return err
+	}
+	values := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(values) != len(names) {
+		return fmt.Errorf("got %q for %v", out, names)
+	}
+	for i, name := range names {
+		if err := os.Setenv(name, values[i]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // writeFixtureStore creates a real .beans store on disk (not the

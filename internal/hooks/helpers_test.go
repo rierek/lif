@@ -14,6 +14,7 @@ import (
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemgraph"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 func TestMain(m *testing.M) {
@@ -31,7 +32,7 @@ func TestMain(m *testing.M) {
 func isolate(t *testing.T) (home string) {
 	t.Helper()
 	home = t.TempDir()
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	t.Setenv("LIF_NO_HOOKS", "")
 	return home
 }

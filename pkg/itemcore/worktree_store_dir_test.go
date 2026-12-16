@@ -7,6 +7,7 @@ import (
 
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // Inside a worktree an item store lives in the directory that carries the same
@@ -22,7 +23,7 @@ func storeDirNames() []struct{ own, other string } {
 
 func newCoreNamed(t *testing.T, name string) *Core {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	itemsDir := filepath.Join(t.TempDir(), name)
 	if err := os.MkdirAll(itemsDir, 0o755); err != nil {
 		t.Fatal(err)

@@ -11,13 +11,15 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 func setupTestCore(t *testing.T) (*Core, string) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir()) // keep the persisted search index out of the real ~/.beans
+	testhome.Set(t, t.TempDir()) // keep the persisted search index out of the real ~/.beans
 	tmpDir := t.TempDir()
 	itemsDir := filepath.Join(tmpDir, config.DefaultStoreDir)
 	if err := os.MkdirAll(itemsDir, 0755); err != nil {
@@ -36,7 +38,7 @@ func setupTestCore(t *testing.T) (*Core, string) {
 
 func setupTestCoreWithRequireIfMatch(t *testing.T) (*Core, string) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir()) // keep the persisted search index out of the real ~/.beans
+	testhome.Set(t, t.TempDir()) // keep the persisted search index out of the real ~/.beans
 	tmpDir := t.TempDir()
 	itemsDir := filepath.Join(tmpDir, config.DefaultStoreDir)
 	if err := os.MkdirAll(itemsDir, 0755); err != nil {
@@ -2393,7 +2395,7 @@ Bean content.
 // beans.require_fields_on policy.
 func setupTestCoreWithRequireFieldsOn(t *testing.T, fields map[string][]string) (*Core, string) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir()) // keep the persisted search index out of the real ~/.beans
+	testhome.Set(t, t.TempDir()) // keep the persisted search index out of the real ~/.beans
 	tmpDir := t.TempDir()
 	itemsDir := filepath.Join(tmpDir, config.DefaultStoreDir)
 	if err := os.MkdirAll(itemsDir, 0755); err != nil {

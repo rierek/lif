@@ -17,6 +17,7 @@ import (
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // Contract groups A, G, T and W (hooks, command level): every case runs the
@@ -45,7 +46,7 @@ func touchRoot(name string) string {
 func hookEnv(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	t.Setenv("LIF_NO_HOOKS", "")
 	t.Cleanup(func() { hookDispatch = nil })
 	return home
@@ -756,10 +757,7 @@ hooks:
     run: t
 `)
 	todoItems(t, dir, "ex-aaaa")
-	t.Setenv("HOME", "") // registers the restore; the next line is the real unset
-	if err := os.Unsetenv("HOME"); err != nil {
-		t.Fatal(err)
-	}
+	testhome.Unset(t)
 
 	_, stderr, err := runInProject(t, dir, "update", "ex-aaaa", "-s", "in-progress")
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/rierek/lif/internal/storeroot"
 	"github.com/rierek/lif/pkg/config"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // isolateHome points HOME at a temp directory, so a search index or a worktree
@@ -18,7 +19,7 @@ import (
 func isolateHome(t *testing.T) string {
 	t.Helper()
 	home := evalSymlinks(t, t.TempDir())
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	return home
 }
 

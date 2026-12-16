@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/rierek/lif/internal/tui/data"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 const taskTestCfg = "project:\n    name: tui-test\nlif:\n    path: .lif\n"
@@ -19,7 +21,7 @@ const taskTestCfg = "project:\n    name: tui-test\nlif:\n    path: .lif\n"
 // focused; tk-2 is todo.
 func taskModel(t *testing.T, extra string) model {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir()) // no global tasks
+	testhome.Set(t, t.TempDir()) // no global tasks
 	base := newTestStore(t, fixtureBeans()...)
 	if err := os.WriteFile(filepath.Join(base.RepoDir, ".lif.yml"), []byte(taskTestCfg+extra), 0o644); err != nil {
 		t.Fatal(err)

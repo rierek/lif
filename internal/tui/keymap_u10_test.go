@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // u10Roadmap is the shared start state: roadmap view, focused task, list layout.
@@ -43,7 +45,7 @@ var (
 
 // SC-01, AC1-4: the view keys, from every view.
 func TestViewKeysSwitchFromEveryView(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // P reloads the settings file
+	testhome.Set(t, t.TempDir()) // P reloads the settings file
 	starts := map[string]func(*testing.T) model{"roadmap": u10Roadmap, "flat": u10Flat, "ready": u10Ready}
 	for name, start := range starts {
 		for key, want := range map[rune]viewState{'M': stRoadmap, 'L': stFlat, 'R': stReady} {

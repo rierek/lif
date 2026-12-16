@@ -1,5 +1,7 @@
-import { test, expect } from './fixtures';
+import { test, expect, filesOnly } from './fixtures';
 import { agentSession } from './agent-session';
+
+test.skip(filesOnly, 'needs the agent hub');
 
 const planMessages = [
   { role: 'user' as const, content: 'Plan a refactor' },

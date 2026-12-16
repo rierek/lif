@@ -1,6 +1,5 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import { onDestroy } from 'svelte';
   import { pipe, subscribe as wonkaSubscribe } from 'wonka';
   import { worktreeStore, MAIN_WORKSPACE_ID, type WorktreeStatus } from '#lib/worktrees.svelte.js';
   import { WorkspaceStatusesDocument } from '#lib/graphql/generated.js';
@@ -101,22 +100,25 @@
       .map(([id]) => id)
   ));
 
-  const { unsubscribe: unsubStatuses } = pipe(
-    client.subscription(WorkspaceStatusesDocument, {}),
-    wonkaSubscribe((result) => {
-      if (!result.data?.workspaceStatuses) return;
-      const statuses = new Map<string, WorktreeStatus>();
-      for (const ws of result.data.workspaceStatuses) {
-        if (ws.id === MAIN_WORKSPACE_ID) {
-          mainHasChanges = ws.hasChanges;
-        } else {
-          statuses.set(ws.id, { hasChanges: ws.hasChanges, hasUnmergedCommits: ws.hasUnmergedCommits });
+  $effect(() => {
+    if (!configStore.agentEnabled) return;
+    const { unsubscribe } = pipe(
+      client.subscription(WorkspaceStatusesDocument, {}),
+      wonkaSubscribe((result) => {
+        if (!result.data?.workspaceStatuses) return;
+        const statuses = new Map<string, WorktreeStatus>();
+        for (const ws of result.data.workspaceStatuses) {
+          if (ws.id === MAIN_WORKSPACE_ID) {
+            mainHasChanges = ws.hasChanges;
+          } else {
+            statuses.set(ws.id, { hasChanges: ws.hasChanges, hasUnmergedCommits: ws.hasUnmergedCommits });
+          }
         }
-      }
-      worktreeStatuses = statuses;
-    })
-  );
-  onDestroy(unsubStatuses);
+        worktreeStatuses = statuses;
+      })
+    );
+    return unsubscribe;
+  });
 
   let confirmingRemoveId = $state<string | null>(null);
   let confirmingStatus = $state<WorktreeStatus | null>(null);

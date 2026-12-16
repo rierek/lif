@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test, expect } from './fixtures';
+import { test, expect, filesOnly } from './fixtures';
+
+test.skip(filesOnly, 'needs the agent hub');
 
 const GIT_ENV = {
   ...process.env,

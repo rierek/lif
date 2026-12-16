@@ -1081,7 +1081,7 @@ func TestStartupLinesNameTheRealBindAddress(t *testing.T) {
 			agent string
 		}{
 			{"loopback", mustAccess(t, "127.0.0.1", false), "[lif] Agent: enabled"},
-			{"network", mustAccess(t, "0.0.0.0", false), "[lif] Agent: disabled (the server is reachable from the network). Add --allow-remote-agent to enable it."},
+			{"network", mustAccess(t, "0.0.0.0", false), "[lif] Agent: disabled (the server is reachable from the network): agent sessions, worktrees, file changes and the editor are off. Add --allow-remote-agent to enable them."},
 			{"network, opted in", mustAccessOpts(t, "0.0.0.0", serveOptions{allowRemoteAgent: true}), "[lif] Agent: enabled (--allow-remote-agent). WARNING: a client with the access token can run commands through agent sessions as the user running lif-serve."},
 		}
 		for _, tt := range cases {

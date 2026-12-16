@@ -13,6 +13,8 @@ import {
  */
 export type Item = ItemFieldsFragment;
 
+const NO_ITEMS: Item[] = [];
+
 /**
  * Svelte 5 runes-style stateful store for items.
  * Frontend equivalent of itemcore on the backend.
@@ -42,9 +44,29 @@ export class ItemsStore {
   /** Subscription teardown function */
   #unsubscribe: (() => void) | null = null;
 
-  /** All non-archived items as a sorted array (derived) */
+  /**
+   * All non-archived items, sorted. Derived once per change of `items`: callers such as
+   * every Backlog row read it, and sorting it per call made the Backlog quadratic.
+   */
+  #all = $derived.by(() =>
+    sortItems(Array.from(this.items.values()).filter((b) => !b.path.startsWith('archive/')))
+  );
+
+  /** Children of each parent ID, in the order of `all`. */
+  #childrenByParent = $derived.by(() => {
+    const byParent = new Map<string, Item[]>();
+    for (const item of this.#all) {
+      if (!item.parentId) continue;
+      const list = byParent.get(item.parentId);
+      if (list) list.push(item);
+      else byParent.set(item.parentId, [item]);
+    }
+    return byParent;
+  });
+
+  /** All non-archived items as a sorted array (derived). Do not mutate. */
   get all(): Item[] {
-    return sortItems(Array.from(this.items.values()).filter((b) => !b.path.startsWith('archive/')));
+    return this.#all;
   }
 
   /** Count of items */
@@ -143,10 +165,10 @@ export class ItemsStore {
   }
 
   /**
-   * Get children of an item (items with this item as parent)
+   * Get children of an item (items with this item as parent). Shared array: do not mutate.
    */
   children(parentId: string): Item[] {
-    return this.all.filter((b) => b.parentId === parentId);
+    return this.#childrenByParent.get(parentId) ?? NO_ITEMS;
   }
 
   /**

@@ -45,7 +45,7 @@ What the new options do, in short; [Network and CORS](#network-and-cors) has the
 
 - `--require-token` asks for the access token on loopback too, and applies the terminal and agent rules of a server on the network. Use it behind a proxy.
 - `--public-url <url>` names the address clients use behind a proxy, for example `https://box.tailnet.ts.net/lif`. It implies `--require-token`. The value must be an absolute `http://` or `https://` URL without query or fragment; a trailing `/` is dropped.
-- `--allow-remote-agent` serves agent sessions although the server is reachable beyond this machine. Without it the server refuses them (see [Server-only capabilities](#server-only-capabilities)).
+- `--allow-remote-agent` serves agent sessions, worktrees, file changes and the editor although the server is reachable beyond this machine. Without it the server refuses them (see [Server-only capabilities](#server-only-capabilities)).
 - `--token-file <path>` keeps the token across restarts. A missing file is created with mode `0600` and a random token. An existing file must not be readable by group or others (`token file … is accessible by other users (mode 0644); run chmod 600 …`) and must hold at least 32 characters. The environment variable `LIF_SERVE_TOKEN` does the same without a file, with the same length rule; the flag wins. Both apply only when the server asks for a token: on loopback without `--require-token` they are ignored. Together with `--allow-remote-terminal` or `--allow-remote-agent` the server uses a token derived from the stored one (a keyed hash of the two flags), so a token that was valid without the opt-in does not open the server with it.
 - `--tls-cert` and `--tls-key` (PEM files, both or neither) serve HTTPS with TLS 1.2 or newer. Plain HTTP to that port is refused with 400.
 
@@ -74,7 +74,7 @@ The first line is the address the listener really got [9a66]. With `--host 0.0.0
 [lif] Open the UI: http://192.168.1.50:8080/?token=<token>
 [lif] GraphQL Playground: http://192.168.1.50:8080/playground?token=<token>
 [lif] Allowed origins: only this server's own origin
-[lif] Agent: disabled (the server is reachable from the network). Add --allow-remote-agent to enable it.
+[lif] Agent: disabled (the server is reachable from the network): agent sessions, worktrees, file changes and the editor are off. Add --allow-remote-agent to enable them.
 [lif] Terminal: disabled (the server is reachable from the network). Add --allow-remote-terminal to enable it.
 ```
 
@@ -90,7 +90,7 @@ Behind a proxy (`--public-url https://box.tailnet.ts.net/lif` on loopback) the s
 [lif] Open the UI: https://box.tailnet.ts.net/lif/?token=<token>
 [lif] GraphQL Playground: https://box.tailnet.ts.net/lif/playground?token=<token>
 [lif] Allowed origins: http://localhost:8080, http://127.0.0.1:8080, https://box.tailnet.ts.net
-[lif] Agent: disabled (the server is reachable from the network). Add --allow-remote-agent to enable it.
+[lif] Agent: disabled (the server is reachable from the network): agent sessions, worktrees, file changes and the editor are off. Add --allow-remote-agent to enable them.
 [lif] Terminal: disabled (the server is reachable from the network). Add --allow-remote-terminal to enable it.
 ```
 
@@ -118,7 +118,7 @@ What may use the server depends on the address it listens on.
 - The origin check still applies to requests that change state, and the UI the server serves passes it as its own origin: open `http://192.168.1.50:8080/?token=<token>` and no `--cors-origin` is needed.
 - A page of another origin cannot use a server on the network, and that is by design. Its preflight carries no credentials and gets 401, and a browser sends neither the cookie nor an `Authorization` header across origins. Only the UI the server serves, and scripts that send the Bearer header, work.
 - `/api/terminal` answers 403 `the terminal is disabled…`, and the GraphQL calls `writeTerminalInput`, `startRun` and `stopRun` fail with `terminal support not available`. `--allow-remote-terminal` turns the terminal on; the token is still required.
-- Agent sessions are off in the same way: every agent mutation fails with `agent manager not available`, the query `agentEnabled` returns `false`, and the UI hides the Agent button. `--allow-remote-agent` turns them on; the token is still required.
+- The hub is off in the same way: every worktree, file-change, editor and agent mutation or subscription fails with an error that names `--allow-remote-agent`, the hub queries answer empty (`agentEnabled` returns `false`, `worktrees` an empty list), `/api/attachments/…` answers 404, and the UI hides the whole hub. `--allow-remote-agent` turns it on; the token is still required.
 - **TLS.** `--tls-cert` and `--tls-key` make the server speak HTTPS itself. The own origin of the UI is then `https://` plus the `Host`, and the token cookie is `Secure`. Without TLS, or a proxy that ends it, the token travels in clear text beyond loopback.
 - **Behind a proxy.** A proxy connects from loopback, so on its own the server sees only local clients. Two flags make it safe. `--require-token` asks for the token on loopback. `--public-url <url>` also names the address clients use: the server adds its origin (`scheme://host[:port]`) to the origin list, which is also the list of host names it answers to, builds the links in the log and the playground endpoint from it, and sets `Secure` on the cookie when the URL is `https://`.
 - **A forwarded request without the flag.** On loopback without a token, a request that carries one of the headers `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` or `Tailscale-User-Login` gets 403 `this request came through a proxy, but lif-serve runs without an access token. Start it with --public-url <url> or --require-token.` Measured: Caddy (`reverse_proxy`) and `tailscale serve` send such a header. nginx adds none by default, so the server cannot detect it: with nginx the flag is mandatory, not a safety net. Tools that connect to loopback directly (`curl`, the UI dev server of the frontend) send none of these headers and keep working.
@@ -141,7 +141,7 @@ The frontend (SvelteKit) is embedded in the binary. No second server is needed.
 
 - `/planning` is the **Backlog**: two sections, Todo and Draft, with top-level items and their children nested.
 - `/planning/board` is the **Board**: three fixed columns Todo, In Progress, Completed. Dragging a card sets `status` and `order`.
-- `/workspace/<id>` is the workspace of a Git worktree: agent chat, changes, terminal. It appears only when `agent.enabled` is true. A **Run** button appears when `worktree.run` is set.
+- `/workspace/<id>` is the workspace of a Git worktree: agent chat, changes, terminal. It appears only when the hub is on (`agent.enabled` is true, see [Files-only mode](#files-only-mode)). A **Run** button appears when `worktree.run` is set.
 - The UI has a filter field (substring over title, type, status, ID, tags). It does not use [search syntax](../search-syntax/).
 - The UI keeps layout in `localStorage` under `lif-planning-chat`, `lif-changes-pane`, `lif-filter-text`, `lif-theme`, `lif-dark-flavour` and `lif-split-<panel>`. The selected item is mirrored as `?item=<id>`, so `http://localhost:8080/?item=<id>` is a deep link.
 - There is no settings page. The theme button at the right end of the toolbar switches between Auto, Light and Dark; see [Theme](#theme).
@@ -176,9 +176,21 @@ Only `lif-serve` provides worktrees, agent sessions, terminal sessions and start
 | `stopAgent(itemId:"...")` | `Error: graphql: agent manager not available` | `true` |
 | `writeTerminalInput(...)` | `Error: graphql: terminal support not available` | `true` |
 
-On loopback these calls need no credentials. Beyond loopback, or with `--require-token` or `--public-url`, they need the access token like every other call, and with the terminal off `writeTerminalInput` fails with `terminal support not available`. Agent sessions are refused there as well unless `--allow-remote-agent` is given: every agent mutation then fails with `agent manager not available`, and the UI hides the Agent button (the Changes and Terminal buttons stay). The startup line `Agent: …` tells which case applies. Config keys: `agent.enabled`, `agent.default_mode`, `agent.default_effort`, `worktree.base_ref`, `worktree.path`, `worktree.setup`, `worktree.run`, `worktree.integrate`, `worktree.fetch_timeout`; see [Configuration](../configuration/). `agent.enabled: false` only hides the agent parts of the UI; the server-side agent code stays reachable. An agent session in act mode, the default, runs commands without asking, so a client that can send an agent message can run commands even when the terminal is off. That is why `--allow-remote-agent` is a flag and not a config key. `createWorktree` runs the commands of `worktree.setup` in the new worktree, so it is a way to run commands as well, and it needs only the token.
+On loopback these calls need no credentials. Beyond loopback, or with `--require-token` or `--public-url`, they need the access token like every other call, and with the terminal off `writeTerminalInput` fails with `terminal support not available`. Worktree, file-change, editor and agent operations are refused there as well unless `--allow-remote-agent` is given: each call fails with an error that names the flag, and the UI hides the whole hub. The startup line `Agent: …` tells which case applies. Config keys: `agent.enabled`, `agent.default_mode`, `agent.default_effort`, `worktree.base_ref`, `worktree.path`, `worktree.setup`, `worktree.run`, `worktree.integrate`, `worktree.fetch_timeout`; see [Configuration](../configuration/). `agent.enabled: false` only hides the agent parts of the UI; the server-side agent code stays reachable. An agent session in act mode, the default, runs commands without asking, so a client that can send an agent message can run commands even when the terminal is off. That is why `--allow-remote-agent` is a flag and not a config key. `createWorktree` runs the commands of `worktree.setup` in the new worktree, so it is a way to run commands as well, and it needs only the token.
 
 Shells in workspaces get the environment variable `LIF_WORKSPACE_PORT` (legacy `BEANS_WORKSPACE_PORT`).
+
+## Files-only mode
+
+`agent.enabled: false` in `.lif.yml` puts `lif-serve` in files-only mode. The name of the key stays; it now turns off the whole hub: worktrees, agent sessions, the terminal, file changes and the editor. The server then:
+
+- builds no worktree, agent or terminal part, creates no worktree directory and does not watch the items of worktrees;
+- refuses every hub mutation and subscription, the terminal and run mutations included, with an error that names files-only mode and `agent.enabled`;
+- answers every hub query empty (`agentEnabled` is `false`, `worktrees` is an empty list);
+- has no `/api/terminal` and no `/api/attachments/…` route: they answer 404, like any other path under `/api/` without a route;
+- serves item operations (create, update, delete, list, `itemChanged`) as before, and the web UI hides the hub.
+
+Worktrees that already exist are ignored. Their link to an item is not followed, so an edit in the web UI goes to the item file of the main store even when a worktree holds a copy of it. The server prints one line for each existing worktree at startup. `--allow-remote-agent` and `--allow-remote-terminal` are accepted and have no effect; the server says so at startup, so existing service files keep starting.
 
 ## Limits
 

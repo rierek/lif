@@ -1,4 +1,6 @@
-import { test, expect } from './fixtures';
+import { test, expect, filesOnly } from './fixtures';
+
+test.skip(filesOnly, 'needs the agent hub');
 
 /**
  * Helper to create a workspace and return its name.

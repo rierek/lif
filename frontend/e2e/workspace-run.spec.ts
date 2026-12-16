@@ -1,4 +1,6 @@
-import { test, expect } from './fixtures';
+import { test, expect, filesOnly } from './fixtures';
+
+test.skip(filesOnly, 'needs the agent hub');
 
 test.describe('Workspace run experience', () => {
   test('Run button appears when run command is configured', async ({ lifWithRun, page }) => {

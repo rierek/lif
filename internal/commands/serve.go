@@ -5,7 +5,6 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
-	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -26,9 +25,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
-	"github.com/rierek/lif/internal/agent"
 	"github.com/rierek/lif/internal/cors"
-	"github.com/rierek/lif/internal/gitutil"
 	"github.com/rierek/lif/internal/graph"
 	"github.com/rierek/lif/internal/hooks"
 	"github.com/rierek/lif/internal/output"
@@ -37,7 +34,6 @@ import (
 	"github.com/rierek/lif/internal/web"
 	"github.com/rierek/lif/internal/worktree"
 	"github.com/rierek/lif/pkg/config"
-	"github.com/rierek/lif/pkg/forge"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -82,7 +78,8 @@ it. --host with any other address makes it reachable from the network
 MagicDNS name). The server then asks every client for an access token, printed
 at startup (random at every start; --token-file or LIF_SERVE_TOKEN keep one
 across restarts), and serves the terminal only with --allow-remote-terminal and
-agent sessions only with --allow-remote-agent. A proxy in front of the server
+agent sessions, worktrees, file changes and the editor only with
+--allow-remote-agent. A proxy in front of the server
 (tailscale serve, nginx, Caddy) connects from loopback, so tell the server:
 --public-url (or --require-token) gives it the same rules. Without TLS the
 token travels in clear text beyond loopback: --tls-cert and --tls-key serve
@@ -111,6 +108,7 @@ HTTPS.`,
 		return runServer(serveHost, port, origins, serveOptions{
 			allowRemoteTerminal: allowRemoteTerminal,
 			allowRemoteAgent:    allowRemoteAgent,
+			filesOnly:           !cfg.IsAgentEnabled(),
 			requireToken:        serveRequireToken,
 			tokenFile:           serveTokenFile,
 			envToken:            os.Getenv(serveTokenEnv),
@@ -240,238 +238,40 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 		}
 		c.Next()
 	})
-	// Resolve worktree root directory (default: ~/.lif/worktrees/<project>/, or
-	// ~/.beans/worktrees/<project>/ when that legacy root exists)
-	projectName := cfg.GetProjectName()
-	if projectName == "" {
-		projectName = filepath.Base(cfg.ConfigDir())
-	}
-	worktreeRoot, _, err := cfg.ResolveWorktreePath(projectName)
-	if err != nil {
-		return fmt.Errorf("failed to resolve worktree path: %w", err)
-	}
-	if err := os.MkdirAll(worktreeRoot, 0755); err != nil {
-		return fmt.Errorf("failed to create worktree directory %s: %w", worktreeRoot, err)
-	}
-	log.Printf("[lif] worktrees directory: %s", worktreeRoot)
-
-	// Warn if old in-repo worktrees directory exists
-	oldWorktreeDir := filepath.Join(core.Root(), ".worktrees")
-	if entries, err := os.ReadDir(oldWorktreeDir); err == nil && len(entries) > 0 {
-		log.Printf("[lif] WARNING: found old worktrees in %s — worktrees are now created in %s. You may want to recreate existing worktrees and remove the old directory.", oldWorktreeDir, worktreeRoot)
-	}
-
-	wtManager := newWorktreeManager(cfg, core.Root(), worktreeRoot)
-
-	// Watch existing worktrees for item changes
-	if existingWTs, err := wtManager.List(); err == nil {
-		for _, wt := range existingWTs {
-			if err := core.WatchWorktreeItems(wt.Path); err != nil {
-				fmt.Printf("[lif] warning: failed to watch worktree %s: %v\n", wt.ID, err)
-			}
-		}
-	}
-
-	// Create workspace port allocator and allocate port for central workspace
-	portAlloc := portalloc.NewDefault()
-	portAlloc.Allocate(graph.CentralSessionID)
-
-	// Restore persisted ports for existing worktrees (or allocate new ones)
-	if existingWTs, err := wtManager.List(); err == nil {
-		for _, wt := range existingWTs {
-			var port int
-			if savedPort := wtManager.GetPort(wt.ID); savedPort > 0 {
-				port = portAlloc.AllocateSpecific(wt.ID, savedPort)
-			} else {
-				port = portAlloc.Allocate(wt.ID)
-			}
-			// Persist the port (writes back the actual port, which may differ
-			// from the saved one if there was a conflict).
-			if err := wtManager.SavePort(wt.ID, port); err != nil {
-				log.Printf("[lif] warning: failed to save port for %s: %v", wt.ID, err)
-			}
-		}
-	}
-
-	// Create terminal session manager with workspace port injection. Left nil
-	// when the terminal is disabled: the GraphQL terminal and run operations
-	// then fail with "terminal support not available", as in `lif graphql`.
-	var termMgr *terminal.Manager
-	if access.terminalEnabled() {
-		termMgr = terminal.NewManager(workspaceEnvFunc(portAlloc))
-		defer termMgr.Shutdown()
-	}
-
-	// Create agent session manager (with conversation persistence)
-	agentMgr := agent.NewManager(core.Root(), func(itemID string) string {
-		// Central/planning agent gets a planning-focused prompt
-		if itemID == graph.CentralSessionID {
-			return centralAgentPrompt
-		}
-
-		// Item-specific agents get context about the item they're working on
-		b, err := core.Get(itemID)
-		if err != nil {
-			return ""
-		}
-		return itemAgentContext(b)
-	}, agent.DefaultMode(cfg.GetDefaultMode()))
-	if effort := cfg.GetDefaultEffort(); config.IsValidEffortLevel(effort) {
-		agentMgr.SetDefaultEffort(agent.EffortLevel(effort))
-	}
-	defer agentMgr.Shutdown()
-
-	// Inject a system prompt that tells the agent which worktree/directory it's in.
-	// This is separate from context (which goes in the first user message) because
-	// the system prompt persists across --resume, ensuring the agent always knows
-	// its workspace identity.
-	agentMgr.SetSystemPromptProvider(func(itemID string) string {
-		if itemID == graph.CentralSessionID {
-			return centralPlanningPrompt(filepath.Dir(core.Root()))
-		}
-		wtPath := wtManager.WorktreePath(itemID)
-		if wtPath == "" {
-			return ""
-		}
-		return fmt.Sprintf("You are a workspace agent working in a git worktree. Your worktree ID is %q and your working directory is: %s\nAll file modifications MUST be within this directory. NEVER modify files in the main repository or other worktrees.\nNEVER force-push to main. NEVER push to origin/main. The Integrate action is local-only.\nNEVER merge pull requests. After creating a PR, stop and report the URL. Do not run `gh pr merge` or any equivalent.\nNEVER assume CI checks are absent. Checks take time to register after a push. If `gh pr checks` returns empty, it means checks haven't started yet, not that none are configured.", itemID, wtPath)
-	})
-
-	// Post an info message to the workspace's agent chat when setup finishes.
-	wtManager.SetOnSetupDone(func(worktreeID string, success bool, output string) {
-		if success {
-			agentMgr.AddInfoMessage(worktreeID, "Workspace setup completed successfully.")
-		} else {
-			agentMgr.AddInfoMessage(worktreeID, fmt.Sprintf("Workspace setup failed:\n```\n%s\n```", output))
-		}
-	})
-
-	// Auto-generate workspace descriptions when the first user message is sent.
-	// Runs a cheap Claude call (Haiku) in the background to summarize what
-	// the workspace is doing, then stores it as worktree metadata.
-	agentMgr.SetOnFirstUserMessage(func(itemID string, message string) {
-		// Only generate for worktree agents, not central
-		if itemID == graph.CentralSessionID {
-			return
-		}
-		// Only if this worktree exists and doesn't already have a description
-		if wts, err := wtManager.List(); err == nil {
-			for _, wt := range wts {
-				if wt.ID == itemID && wt.Description == "" {
-					desc := agent.GenerateDescription(message)
-					if desc != "" {
-						if err := wtManager.UpdateDescription(itemID, desc); err != nil {
-							log.Printf("[lif] failed to save workspace description for %s: %v", itemID, err)
-						} else {
-							log.Printf("[lif] generated workspace description for %s: %q", itemID, desc)
-						}
-					}
-					break
-				}
-			}
-		}
-	})
-
-	// Update workspace activity timestamp when an agent completes a turn,
-	// so the sidebar sorts workspaces by most recently active.
-	agentMgr.SetOnTurnComplete(func(itemID string) {
-		if itemID == graph.CentralSessionID || wtManager == nil {
-			return
-		}
-		if err := wtManager.TouchLastActive(itemID); err != nil {
-			log.Printf("[lif] failed to update last_active_at for %s: %v", itemID, err)
-		}
-	})
-
-	// When item files change in a worktree, also notify the worktree manager
-	// so the worktree subscription re-emits with updated detected item IDs.
-	if wtManager != nil {
-		core.SetOnWorktreeItemsChanged(wtManager.Notify)
-	}
-
-	// Detect git forge (GitHub, GitLab, etc.) for PR integration
 	projectRoot := filepath.Dir(core.Root())
-	forgeProvider := forge.Detect(projectRoot)
-	if forgeProvider != nil {
-		fmt.Printf("[lif] detected forge: %s (using %s CLI)\n", forgeProvider.Name(), forgeProvider.CLIName())
+	h, err := startHub(access, projectRoot)
+	if err != nil {
+		return err
 	}
+	defer h.Close()
 
-	// Provide workspace context (PR status, git state) for quick reply generation.
-	agentMgr.SetQuickReplyContext(func(itemID string) string {
-		if itemID == graph.CentralSessionID || wtManager == nil {
-			return ""
-		}
-		var branch, wtPath string
-		if wts, err := wtManager.List(); err == nil {
-			for _, wt := range wts {
-				if wt.ID == itemID {
-					branch = wt.Branch
-					wtPath = wt.Path
-					break
-				}
-			}
-		}
-		if wtPath == "" {
-			return ""
-		}
-
-		var lines []string
-		if branch != "" {
-			lines = append(lines, fmt.Sprintf("Branch: %s", branch))
-		}
-		if gitutil.HasChanges(wtPath) {
-			lines = append(lines, "Has uncommitted changes: yes")
-		}
-		if gitutil.HasUnmergedCommits(wtPath, wtManager.BaseRef()) {
-			lines = append(lines, "Has commits not yet merged to base branch: yes")
-		}
-		if gitutil.HasUnpushedCommits(wtPath) {
-			lines = append(lines, "Has unpushed commits: yes")
-		}
-		if gitutil.HasConflicts(wtPath, wtManager.BaseRef()) {
-			lines = append(lines, "Has conflicts with base branch: yes")
-		}
-		if forgeProvider != nil && branch != "" {
-			if pr, _ := forgeProvider.FindPR(context.Background(), projectRoot, branch); pr != nil {
-				state := pr.State
-				if pr.IsDraft {
-					state = "draft"
-				}
-				lines = append(lines, fmt.Sprintf("Pull request: #%d (%s)", pr.Number, state))
-				if pr.Checks != "" {
-					lines = append(lines, fmt.Sprintf("CI checks: %s", pr.Checks))
-				}
-				if pr.ReviewApproved {
-					lines = append(lines, "Review: approved")
-				}
-			} else {
-				lines = append(lines, "Pull request: none")
-			}
-		}
-		return strings.Join(lines, "\n")
-	})
-
-	// Create GraphQL server with explicit transports. A remote server leaves
-	// the agent manager out unless --allow-remote-agent says otherwise: every
-	// agent mutation then fails with "agent manager not available" and the UI
-	// learns from agentEnabled to hide the agent. The manager itself stays: the
-	// attachment route and the callbacks above use it.
-	var resolverAgentMgr *agent.Manager
+	// Create GraphQL server with explicit transports. A remote server refuses
+	// the hub fields unless --allow-remote-agent says otherwise (see hubGate):
+	// every agent, worktree, file-change and editor operation then fails with
+	// the reason, and the UI learns from agentEnabled to hide the hub. The
+	// resolver gets only the managers a served field reads: the agent manager
+	// and the forge belong to the hub fields; the terminal fields (startRun,
+	// writeTerminalInput) read the worktree manager and the port allocator; no
+	// item field reads any of them.
+	resolver := &graph.Resolver{
+		CoreResolver: newResolver(),
+		TerminalMgr:  h.terminals,
+		ProjectRoot:  projectRoot,
+	}
 	if access.agentEnabled() {
-		resolverAgentMgr = agentMgr
+		resolver.AgentMgr = h.agents
+		resolver.Forge = h.forge
 	}
-	es := graph.NewExecutableSchema(graph.Config{
-		Resolvers: &graph.Resolver{
-			CoreResolver: newResolver(),
-			WorktreeMgr:  wtManager,
-			AgentMgr:     resolverAgentMgr,
-			TerminalMgr:  termMgr,
-			PortAlloc:    portAlloc,
-			Forge:        forgeProvider,
-			ProjectRoot:  projectRoot,
-		},
-	})
+	if access.agentEnabled() || access.terminalEnabled() {
+		resolver.WorktreeMgr = h.worktrees
+		resolver.PortAlloc = h.ports
+	}
+	es := graph.NewExecutableSchema(graph.Config{Resolvers: resolver})
 	gqlHandler := handler.New(es)
 	gqlHandler.SetErrorPresenter(presentGraphQLError)
+	if gate := hubGate(access); gate != nil {
+		gqlHandler.AroundFields(gate)
+	}
 
 	// Add transports in order (WebSocket first for upgrade handling)
 	gqlHandler.AddTransport(transport.Websocket{
@@ -491,33 +291,46 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	// GraphQL Playground
 	router.GET("/playground", gin.WrapH(playground.Handler("Lif GraphQL", access.graphqlEndpoint())))
 
-	// Serve agent chat image attachments
-	router.GET("/api/attachments/:beanId/:filename", func(c *gin.Context) {
-		itemID := c.Param("beanId")
-		filename := c.Param("filename")
-		path, err := agentMgr.AttachmentPath(itemID, filename)
-		if err != nil {
-			c.Status(http.StatusBadRequest)
-			return
-		}
-		if _, err := os.Stat(path); err != nil {
-			c.Status(http.StatusNotFound)
-			return
-		}
-		c.Header("Content-Disposition", "inline")
-		c.Header("X-Content-Type-Options", "nosniff")
-		c.File(path)
-	})
+	// Serve agent chat image attachments. Without the hub the route does not
+	// exist, and no valid token reaches it.
+	if access.agentEnabled() {
+		router.GET("/api/attachments/:beanId/:filename", func(c *gin.Context) {
+			itemID := c.Param("beanId")
+			filename := c.Param("filename")
+			path, err := h.agents.AttachmentPath(itemID, filename)
+			if err != nil {
+				c.Status(http.StatusBadRequest)
+				return
+			}
+			if _, err := os.Stat(path); err != nil {
+				c.Status(http.StatusNotFound)
+				return
+			}
+			c.Header("Content-Disposition", "inline")
+			c.Header("X-Content-Type-Options", "nosniff")
+			c.File(path)
+		})
+	}
 
-	// Terminal WebSocket endpoint
-	if access.terminalEnabled() {
-		RegisterTerminalRoute(router, termMgr, wtManager, checker.CheckOriginFunc(), filepath.Dir(core.Root()))
-	} else {
+	// Terminal WebSocket endpoint. In files-only mode the route does not exist
+	// and answers 404 like any other path under /api/.
+	switch {
+	case access.terminalEnabled():
+		RegisterTerminalRoute(router, h.terminals, h.worktrees, checker.CheckOriginFunc(), filepath.Dir(core.Root()))
+	case !access.filesOnly:
 		registerTerminalDisabled(router)
 	}
 
-	// Serve the embedded frontend SPA
-	router.NoRoute(gin.WrapH(web.Handler()))
+	// Serve the embedded frontend SPA. A path under /api/ without a route is
+	// no page of the UI: it answers 404 instead of index.html.
+	spa := gin.WrapH(web.Handler())
+	router.NoRoute(func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		spa(c)
+	})
 
 	// Create HTTP server
 	server := newHTTPServer(ln.Addr().String(), router)
@@ -534,6 +347,11 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	interfaceAddrs, _ := net.InterfaceAddrs() // none: a listener on all interfaces is shown as localhost
 	if !web.Built() {
 		fmt.Println("[lif] WARNING: the web UI is not built into this binary; run just build")
+	}
+	if access.filesOnly {
+		for _, line := range ignoredWorktrees() {
+			fmt.Println(line)
+		}
 	}
 	for _, line := range access.startupLines(origins, interfaceAddrs) {
 		fmt.Println(line)
@@ -597,7 +415,7 @@ func RegisterServeCmd(root *cobra.Command) {
 	serveCmd.Flags().IntVarP(&servePort, "port", "p", config.DefaultServerPort, "Port to listen on")
 	serveCmd.Flags().StringSliceVar(&corsOrigins, "cors-origin", nil, "Origins of web pages that may use the server besides its own UI (CORS, WebSocket, requests that change state). Default: none, only the server's own origin (the address it listens on). Port wildcards such as http://localhost:* let a page on any local port run mutations (project hooks) and open the terminal. * adds the CORS header for every origin and allows nothing else")
 	serveCmd.Flags().BoolVar(&allowRemoteTerminal, "allow-remote-terminal", false, "Serve the terminal even when the server listens beyond loopback")
-	serveCmd.Flags().BoolVar(&allowRemoteAgent, "allow-remote-agent", false, "Allow agent sessions even when the server is reachable beyond this machine")
+	serveCmd.Flags().BoolVar(&allowRemoteAgent, "allow-remote-agent", false, "Serve agent sessions, worktrees, file changes and the editor even when the server is reachable beyond this machine")
 	serveCmd.Flags().StringVar(&servePublicURL, "public-url", "", "Public URL of this server behind a proxy, e.g. https://box.tailnet.ts.net/lif (implies --require-token)")
 	serveCmd.Flags().BoolVar(&serveRequireToken, "require-token", false, "Require the access token even on loopback (use behind a proxy)")
 	serveCmd.Flags().StringVar(&serveTokenFile, "token-file", "", "File that holds the access token, created with mode 0600 when missing, so the token survives restarts (alternative: the LIF_SERVE_TOKEN environment variable); used only when the server requires a token")

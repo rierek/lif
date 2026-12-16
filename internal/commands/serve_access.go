@@ -525,7 +525,7 @@ func (a serveAccess) startupLines(origins []string, interfaceAddrs []net.Addr) [
 	case a.allowRemoteAgent:
 		add("Agent: enabled (--allow-remote-agent). WARNING: a client with the access token can run commands through agent sessions as the user running lif-serve.")
 	default:
-		add("Agent: disabled (the server is reachable from the network). Add --allow-remote-agent to enable it.")
+		add("Agent: disabled (the server is reachable from the network): agent sessions, worktrees, file changes and the editor are off. Add --allow-remote-agent to enable them.")
 	}
 	switch {
 	case !a.remote():

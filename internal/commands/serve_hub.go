@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/99designs/gqlgen/graphql"
+
 	"github.com/rierek/lif/internal/agent"
 	"github.com/rierek/lif/internal/gitutil"
 	"github.com/rierek/lif/internal/graph"
@@ -34,6 +36,21 @@ func (h *hub) Close() {
 	if h.terminals != nil {
 		h.terminals.Shutdown()
 	}
+}
+
+// remoteHubReason is the error of every hub mutation and subscription on a
+// remote server that does not run with --allow-remote-agent.
+const remoteHubReason = "agent hub is off: the server is reachable from the network; start lif-serve with --allow-remote-agent to serve agent sessions, worktrees, file changes and the editor"
+
+// hubGate returns the GraphQL field middleware that refuses the hub fields of
+// a server that does not serve the hub, or nil when it serves them. A remote
+// server serves the hub only with --allow-remote-agent, and its terminal
+// fields follow --allow-remote-terminal on their own.
+func hubGate(access serveAccess) graphql.FieldMiddleware {
+	if access.agentEnabled() {
+		return nil
+	}
+	return graph.HubGate(remoteHubReason, false)
 }
 
 // startHub builds the managers of the hub for the core's store. projectRoot is

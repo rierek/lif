@@ -79,7 +79,8 @@ it. --host with any other address makes it reachable from the network
 MagicDNS name). The server then asks every client for an access token, printed
 at startup (random at every start; --token-file or LIF_SERVE_TOKEN keep one
 across restarts), and serves the terminal only with --allow-remote-terminal and
-agent sessions only with --allow-remote-agent. A proxy in front of the server
+agent sessions, worktrees, file changes and the editor only with
+--allow-remote-agent. A proxy in front of the server
 (tailscale serve, nginx, Caddy) connects from loopback, so tell the server:
 --public-url (or --require-token) gives it the same rules. Without TLS the
 token travels in clear text beyond loopback: --tls-cert and --tls-key serve
@@ -244,11 +245,11 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	}
 	defer h.Close()
 
-	// Create GraphQL server with explicit transports. A remote server leaves
-	// the agent manager out unless --allow-remote-agent says otherwise: every
-	// agent mutation then fails with "agent manager not available" and the UI
-	// learns from agentEnabled to hide the agent. The manager itself stays: the
-	// attachment route and the callbacks above use it.
+	// Create GraphQL server with explicit transports. A remote server refuses
+	// the hub fields unless --allow-remote-agent says otherwise (see hubGate):
+	// every agent, worktree, file-change and editor operation then fails with
+	// the reason, and the UI learns from agentEnabled to hide the hub. The agent
+	// manager is left out of the resolver as well.
 	var resolverAgentMgr *agent.Manager
 	if access.agentEnabled() {
 		resolverAgentMgr = h.agents
@@ -266,6 +267,9 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	})
 	gqlHandler := handler.New(es)
 	gqlHandler.SetErrorPresenter(presentGraphQLError)
+	if gate := hubGate(access); gate != nil {
+		gqlHandler.AroundFields(gate)
+	}
 
 	// Add transports in order (WebSocket first for upgrade handling)
 	gqlHandler.AddTransport(transport.Websocket{
@@ -285,23 +289,26 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	// GraphQL Playground
 	router.GET("/playground", gin.WrapH(playground.Handler("Lif GraphQL", access.graphqlEndpoint())))
 
-	// Serve agent chat image attachments
-	router.GET("/api/attachments/:beanId/:filename", func(c *gin.Context) {
-		itemID := c.Param("beanId")
-		filename := c.Param("filename")
-		path, err := h.agents.AttachmentPath(itemID, filename)
-		if err != nil {
-			c.Status(http.StatusBadRequest)
-			return
-		}
-		if _, err := os.Stat(path); err != nil {
-			c.Status(http.StatusNotFound)
-			return
-		}
-		c.Header("Content-Disposition", "inline")
-		c.Header("X-Content-Type-Options", "nosniff")
-		c.File(path)
-	})
+	// Serve agent chat image attachments. Without the hub the route does not
+	// exist, and no valid token reaches it.
+	if access.agentEnabled() {
+		router.GET("/api/attachments/:beanId/:filename", func(c *gin.Context) {
+			itemID := c.Param("beanId")
+			filename := c.Param("filename")
+			path, err := h.agents.AttachmentPath(itemID, filename)
+			if err != nil {
+				c.Status(http.StatusBadRequest)
+				return
+			}
+			if _, err := os.Stat(path); err != nil {
+				c.Status(http.StatusNotFound)
+				return
+			}
+			c.Header("Content-Disposition", "inline")
+			c.Header("X-Content-Type-Options", "nosniff")
+			c.File(path)
+		})
+	}
 
 	// Terminal WebSocket endpoint
 	if access.terminalEnabled() {
@@ -310,8 +317,16 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 		registerTerminalDisabled(router)
 	}
 
-	// Serve the embedded frontend SPA
-	router.NoRoute(gin.WrapH(web.Handler()))
+	// Serve the embedded frontend SPA. A path under /api/ without a route is
+	// no page of the UI: it answers 404 instead of index.html.
+	spa := gin.WrapH(web.Handler())
+	router.NoRoute(func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+			c.Status(http.StatusNotFound)
+			return
+		}
+		spa(c)
+	})
 
 	// Create HTTP server
 	server := newHTTPServer(ln.Addr().String(), router)
@@ -391,7 +406,7 @@ func RegisterServeCmd(root *cobra.Command) {
 	serveCmd.Flags().IntVarP(&servePort, "port", "p", config.DefaultServerPort, "Port to listen on")
 	serveCmd.Flags().StringSliceVar(&corsOrigins, "cors-origin", nil, "Origins of web pages that may use the server besides its own UI (CORS, WebSocket, requests that change state). Default: none, only the server's own origin (the address it listens on). Port wildcards such as http://localhost:* let a page on any local port run mutations (project hooks) and open the terminal. * adds the CORS header for every origin and allows nothing else")
 	serveCmd.Flags().BoolVar(&allowRemoteTerminal, "allow-remote-terminal", false, "Serve the terminal even when the server listens beyond loopback")
-	serveCmd.Flags().BoolVar(&allowRemoteAgent, "allow-remote-agent", false, "Allow agent sessions even when the server is reachable beyond this machine")
+	serveCmd.Flags().BoolVar(&allowRemoteAgent, "allow-remote-agent", false, "Serve agent sessions, worktrees, file changes and the editor even when the server is reachable beyond this machine")
 	serveCmd.Flags().StringVar(&servePublicURL, "public-url", "", "Public URL of this server behind a proxy, e.g. https://box.tailnet.ts.net/lif (implies --require-token)")
 	serveCmd.Flags().BoolVar(&serveRequireToken, "require-token", false, "Require the access token even on loopback (use behind a proxy)")
 	serveCmd.Flags().StringVar(&serveTokenFile, "token-file", "", "File that holds the access token, created with mode 0600 when missing, so the token survives restarts (alternative: the LIF_SERVE_TOKEN environment variable); used only when the server requires a token")

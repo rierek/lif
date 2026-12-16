@@ -25,7 +25,7 @@ jobs:
         with:
           install_args: go
       - name: Install VHS (ttyd, ffmpeg, JetBrains Mono)
-        uses: charmbracelet/vhs-action@v2
+        uses: charmbracelet/vhs-action@v3
         with:
           version: v0.12.1
       - name: Generate TUI screenshots and GIFs

@@ -4,7 +4,9 @@ import { ConfigDocument, type ConfigQuery } from './graphql/generated';
 class ConfigStore {
   projectName = $state('');
   mainBranch = $state('main');
-  agentEnabled = $state(true);
+  /** False until the config has loaded, and false for good in files-only mode (agent.enabled: false). */
+  agentEnabled = $state(false);
+  loaded = $state(false);
   worktreeBaseRef = $state('main');
   worktreeRunCommand = $state('');
   worktreeIntegrateMode = $state<'local' | 'pr'>('local');
@@ -32,6 +34,7 @@ class ConfigStore {
       this.statuses = result.data.statuses;
       this.types = result.data.types;
       this.priorities = result.data.priorities;
+      this.loaded = true;
     }
   }
 }

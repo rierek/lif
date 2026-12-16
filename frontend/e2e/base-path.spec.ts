@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { connect, type AddressInfo, type Socket } from 'node:net';
 import { join } from 'node:path';
-import { test as lifTest, expect } from './fixtures';
+import { test as lifTest, expect, filesOnly } from './fixtures';
 import { agentSession } from './agent-session';
 import { BacklogPage } from './pages/backlog-page';
 
@@ -86,6 +86,7 @@ test.describe('under a sub-path behind a prefix-stripping proxy', () => {
     lif,
     base
   }) => {
+    test.skip(filesOnly, 'needs the agent hub');
     const backlog = new BacklogPage(page, base);
     const sockets: string[] = [];
     page.on('websocket', (ws) => sockets.push(ws.url()));
@@ -140,6 +141,7 @@ test.describe('under a sub-path behind a prefix-stripping proxy', () => {
   });
 
   test('an agent attachment is fetched under the prefix', async ({ page, lif, base }) => {
+    test.skip(filesOnly, 'needs the agent hub');
     // A 1x1 PNG
     const png = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==',

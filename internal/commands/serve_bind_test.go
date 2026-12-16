@@ -52,12 +52,14 @@ func serveTestBinary(t *testing.T) string {
 
 // serveProcess is a running lif-serve binary and what it printed at startup.
 type serveProcess struct {
-	out    *syncBuffer // everything the process printed so far
-	log    string      // the startup lines
-	port   int         // from the "Listening on" line: the port the listener really got
-	host   string      // host:port under which this machine reaches the server
-	token  string      // from the "Access token" line; empty when the server prints none
-	scheme string      // "https" when the server was started with --tls-cert, else "http"
+	out     *syncBuffer // everything the process printed so far
+	log     string      // the startup lines
+	port    int         // from the "Listening on" line: the port the listener really got
+	host    string      // host:port under which this machine reaches the server
+	token   string      // from the "Access token" line; empty when the server prints none
+	scheme  string      // "https" when the server was started with --tls-cert, else "http"
+	home    string      // HOME of the process: worktrees live under it
+	project string      // the project directory, with the store in .lif
 }
 
 var (
@@ -69,6 +71,13 @@ var (
 // throwaway project and returns once it has printed its last startup line.
 func startServeProcess(t *testing.T, args ...string) *serveProcess {
 	t.Helper()
+	return startServeProcessWith(t, nil, args...)
+}
+
+// startServeProcessWith is startServeProcess with a setup step that runs on
+// the project and the home directory before the server starts.
+func startServeProcessWith(t *testing.T, setup func(project, home string), args ...string) *serveProcess {
+	t.Helper()
 	bin := serveTestBinary(t)
 
 	project := t.TempDir()
@@ -76,8 +85,18 @@ func startServeProcess(t *testing.T, args ...string) *serveProcess {
 	if err := os.MkdirAll(store, 0755); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command("git", "-C", project, "init", "-q").CombinedOutput(); err != nil {
-		t.Skipf("git init: %v\n%s", err, out)
+	// One commit on main: a worktree needs a base branch to start from.
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main"},
+		{"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "init"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", project}, args...)...).CombinedOutput(); err != nil {
+			t.Skipf("git %s: %v\n%s", args[0], err, out)
+		}
+	}
+	home := t.TempDir()
+	if setup != nil {
+		setup(project, home)
 	}
 
 	var out syncBuffer
@@ -87,7 +106,7 @@ func startServeProcess(t *testing.T, args ...string) *serveProcess {
 	}
 	cmd := exec.Command(bin, append([]string{"--lif-path", store, "--port", "0"}, args...)...)
 	cmd.Dir = project
-	cmd.Env = append(os.Environ(), "HOME="+t.TempDir())
+	cmd.Env = append(os.Environ(), "HOME="+home)
 	cmd.Stdout, cmd.Stderr = pw, pw
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -107,7 +126,7 @@ func startServeProcess(t *testing.T, args ...string) *serveProcess {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	p := &serveProcess{out: &out, log: out.String(), scheme: "http"}
+	p := &serveProcess{out: &out, log: out.String(), scheme: "http", home: home, project: project}
 	if slices.Contains(args, "--tls-cert") {
 		p.scheme = "https"
 	}
@@ -497,7 +516,7 @@ func TestServeAgentGate(t *testing.T) {
 		want    bool
 	}{
 		{"loopback", nil, "[lif] Agent: enabled\n", true},
-		{"network", []string{"--host", "0.0.0.0"}, "[lif] Agent: disabled (the server is reachable from the network). Add --allow-remote-agent to enable it.", false},
+		{"network", []string{"--host", "0.0.0.0"}, "[lif] Agent: disabled (the server is reachable from the network): agent sessions, worktrees, file changes and the editor are off. Add --allow-remote-agent to enable them.", false},
 		{"network, opted in", []string{"--host", "0.0.0.0", "--allow-remote-agent"}, "[lif] Agent: enabled (--allow-remote-agent). WARNING:", true},
 		{"behind a proxy", []string{"--require-token"}, "[lif] Agent: disabled", false},
 	}
@@ -513,8 +532,8 @@ func TestServeAgentGate(t *testing.T) {
 				t.Errorf("{ agentEnabled }: status %d, body %q; want %s", status, body, want)
 			}
 			if !tt.want {
-				if _, body, _ := p.do(t, "POST", "/api/graphql", p.token, "", sendMessage); !strings.Contains(body, "agent manager not available") {
-					t.Errorf("sendAgentMessage with the agent refused: %s, want the error \"agent manager not available\"", body)
+				if _, body, _ := p.do(t, "POST", "/api/graphql", p.token, "", sendMessage); !strings.Contains(body, "--allow-remote-agent") {
+					t.Errorf("sendAgentMessage with the agent refused: %s, want the error that names --allow-remote-agent", body)
 				}
 			}
 		})

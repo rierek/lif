@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, filesOnly } from './fixtures';
 
 /** Open the main workspace: the changes toggle lives in its ViewToolbar. */
 async function openMainWorkspace(page: Page) {
@@ -66,6 +66,7 @@ test.describe('Persisted UI state keys', () => {
     backlogPage,
     page
   }) => {
+    test.skip(filesOnly, 'needs the agent hub');
     lif.create('Alpha Item', { status: 'todo', type: 'task' });
     await backlogPage.goto(1);
     await openMainWorkspace(page);
@@ -81,6 +82,7 @@ test.describe('Persisted UI state keys', () => {
   });
 
   test('a stored beans-changes-pane is ignored', async ({ lif, backlogPage, page }) => {
+    test.skip(filesOnly, 'needs the agent hub');
     lif.create('Alpha Item', { status: 'todo', type: 'task' });
     await backlogPage.goto(1);
 

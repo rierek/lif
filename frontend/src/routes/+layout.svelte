@@ -40,13 +40,16 @@
   });
 
   // Fall back to planning view if agents are disabled or the workspace's worktree is removed.
-  // Wait for worktreeStore to initialize before checking — otherwise a cold page load
-  // to a workspace route would redirect before the subscription delivers data.
+  // Wait for the config (and for worktreeStore) before checking — otherwise a cold page load
+  // to a workspace route would redirect before the data arrives. Without agents the
+  // worktreeStore never initializes, so the config alone decides.
   $effect(() => {
+    if (ui.isPlanning || !configStore.loaded) return;
     if (
-      !ui.isPlanning &&
-      worktreeStore.initialized &&
-      (!configStore.agentEnabled || (ui.activeView !== MAIN_WORKSPACE_ID && !worktreeStore.hasWorktree(ui.activeView)))
+      !configStore.agentEnabled ||
+      (worktreeStore.initialized &&
+        ui.activeView !== MAIN_WORKSPACE_ID &&
+        !worktreeStore.hasWorktree(ui.activeView))
     ) {
       ui.navigateTo('planning');
     }
@@ -58,18 +61,26 @@
     if (name) untrack(() => theme.setConfigured(name));
   });
 
+  // The hub stores subscribe only when the server runs the agent hub. In
+  // files-only mode (agent.enabled: false) nothing but items is subscribed.
+  $effect(() => {
+    if (!configStore.agentEnabled) return;
+    worktreeStore.subscribe();
+    agentStatusesStore.subscribe();
+    return () => {
+      worktreeStore.unsubscribe();
+      agentStatusesStore.unsubscribe();
+    };
+  });
+
   onMount(() => {
     theme.init();
     configStore.load();
     itemsStore.subscribe();
-    worktreeStore.subscribe();
-    agentStatusesStore.subscribe();
   });
 
   onDestroy(() => {
     itemsStore.unsubscribe();
-    worktreeStore.unsubscribe();
-    agentStatusesStore.unsubscribe();
   });
 </script>
 

@@ -49,6 +49,7 @@ type serveAccess struct {
 	requireToken        bool // --require-token, or implied by --public-url
 	allowRemoteTerminal bool
 	allowRemoteAgent    bool
+	filesOnly           bool   // agent.enabled is false: the hub is off, the allow flags have no effect
 	token               string // empty unless the server is remote
 	tokenSource         string // where a token the operator brought comes from; empty for a random one
 	tokenDerived        bool   // token is derived from the one in tokenSource (see deriveToken)
@@ -63,6 +64,7 @@ type serveAccess struct {
 type serveOptions struct {
 	allowRemoteTerminal bool
 	allowRemoteAgent    bool
+	filesOnly           bool // agent.enabled is false in the config
 	requireToken        bool
 	tokenFile           string   // --token-file
 	envToken            string   // LIF_SERVE_TOKEN
@@ -103,6 +105,7 @@ func newServeAccess(addr net.Addr, opts serveOptions) (serveAccess, error) {
 		requireToken:        opts.requireToken || opts.publicURL != nil,
 		allowRemoteTerminal: opts.allowRemoteTerminal,
 		allowRemoteAgent:    opts.allowRemoteAgent,
+		filesOnly:           opts.filesOnly,
 		scheme:              "http",
 		tailnetName:         opts.tailnetName,
 	}
@@ -121,7 +124,7 @@ func newServeAccess(addr net.Addr, opts serveOptions) (serveAccess, error) {
 		// US-16: the opt-in for a remote shell gives a new token, so a client
 		// that got the plain one before keeps out. The derived token is stable,
 		// as the token it comes from is.
-		if source != "" && (a.allowRemoteTerminal || a.allowRemoteAgent) {
+		if source != "" && !a.filesOnly && (a.allowRemoteTerminal || a.allowRemoteAgent) {
 			token = deriveToken(token, a.allowRemoteTerminal, a.allowRemoteAgent)
 			a.tokenDerived = true
 		}
@@ -232,9 +235,10 @@ func (a serveAccess) remote() bool {
 	return !a.loopback || a.requireToken
 }
 
-// terminalEnabled reports whether the terminal is served at all.
+// terminalEnabled reports whether the terminal is served at all. Files-only
+// mode turns the whole hub off, the terminal included.
 func (a serveAccess) terminalEnabled() bool {
-	return !a.remote() || a.allowRemoteTerminal
+	return !a.filesOnly && (!a.remote() || a.allowRemoteTerminal)
 }
 
 // agentEnabled reports whether agent sessions are served at all. An agent
@@ -242,7 +246,7 @@ func (a serveAccess) terminalEnabled() bool {
 // shell like the terminal, so a remote server refuses them unless the operator
 // asks for them with --allow-remote-agent.
 func (a serveAccess) agentEnabled() bool {
-	return !a.remote() || a.allowRemoteAgent
+	return !a.filesOnly && (!a.remote() || a.allowRemoteAgent)
 }
 
 // secure reports whether the token travels encrypted: the server speaks TLS
@@ -490,6 +494,9 @@ func (a serveAccess) startupLines(origins []string, interfaceAddrs []net.Addr) [
 		// carries it. Without it the server answers 401.
 		serverURL := cmp.Or(a.publicBase, a.scheme+"://"+net.JoinHostPort(a.networkHost(interfaceAddrs), port))
 		warning := "WARNING: anyone who can reach this port and has the access token can read and change items and run agent sessions as the user running lif-serve."
+		if a.filesOnly {
+			warning = "WARNING: anyone who can reach this port and has the access token can read and change items."
+		}
 		if !a.secure() {
 			warning += " There is no TLS, so the token travels in clear text."
 		}
@@ -519,15 +526,29 @@ func (a serveAccess) startupLines(origins []string, interfaceAddrs []net.Addr) [
 	if slices.ContainsFunc(origins, func(o string) bool { return strings.HasSuffix(o, ":*") }) {
 		add("NOTE: a web page from any port of these hosts, such as another local dev server, may change items (which runs project hooks) and use the terminal. List only the origins you need.")
 	}
+	if a.filesOnly {
+		for _, flag := range []struct {
+			name string
+			set  bool
+		}{{"--allow-remote-agent", a.allowRemoteAgent}, {"--allow-remote-terminal", a.allowRemoteTerminal}} {
+			if flag.set {
+				add("%s has no effect: files-only mode (agent.enabled: false) turns the hub off", flag.name)
+			}
+		}
+	}
 	switch {
+	case a.filesOnly:
+		add("Agent: disabled (files-only mode: agent.enabled is false): agent sessions, worktrees, file changes and the editor are off.")
 	case !a.remote():
 		add("Agent: enabled")
 	case a.allowRemoteAgent:
 		add("Agent: enabled (--allow-remote-agent). WARNING: a client with the access token can run commands through agent sessions as the user running lif-serve.")
 	default:
-		add("Agent: disabled (the server is reachable from the network). Add --allow-remote-agent to enable it.")
+		add("Agent: disabled (the server is reachable from the network): agent sessions, worktrees, file changes and the editor are off. Add --allow-remote-agent to enable them.")
 	}
 	switch {
+	case a.filesOnly:
+		add("Terminal: disabled (files-only mode: agent.enabled is false).")
 	case !a.remote():
 		add("Terminal: enabled")
 	case a.allowRemoteTerminal:

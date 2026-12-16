@@ -78,7 +78,7 @@ server:
 | | `setup`, `run` | empty; `setup` is a shell command run in each new worktree (for example `pnpm install`). Both run with `sh -c` and are outside the [hook trust](hooks/#trust): read them in a cloned repository before you create a worktree or start a run in `lif-serve`. |
 | | `integrate` | `local` (or `pr`). `local` squash-merges in the local repository and hides the PR buttons; `pr` pushes the branch and opens a PR. |
 | | `fetch_timeout` | 10 seconds; 0 disables the fetch |
-| `agent` | `enabled` | true |
+| `agent` | `enabled` | true. `false` is files-only mode: `lif-serve` turns the whole hub off (worktrees, agent sessions, terminal, file changes, editor) and ignores worktrees that already exist; see [Files-only mode](../web-server/#files-only-mode). |
 | | `default_mode` | `act` (or `plan`). `act` runs autonomously, `plan` is read-only. `yolo` is accepted as an alias for `act`; any other value falls back to `act`. |
 | | `default_effort` | empty = the tool's own default (`low`, `medium`, `high`, `max`) |
 | `server` | `port` | 8080 |

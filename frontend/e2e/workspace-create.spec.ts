@@ -1,4 +1,6 @@
-import { test, expect } from './fixtures';
+import { test, expect, filesOnly } from './fixtures';
+
+test.skip(filesOnly, 'needs the agent hub');
 
 test.describe('Workspace creation', () => {
   test('clicking + creates a workspace and navigates to it', async ({ lif, page }) => {

@@ -209,6 +209,27 @@ func TestRemoteOptInsDeriveANewTokenFromAPersistentOne(t *testing.T) {
 	}
 }
 
+// In files-only mode the allow flags have no effect, so they do not derive a
+// new token either.
+func TestFilesOnlyIgnoresTheAllowFlagsForTheToken(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "token")
+	plain := mustAccessOpts(t, "0.0.0.0", serveOptions{tokenFile: path, filesOnly: true})
+	flagged := mustAccessOpts(t, "0.0.0.0", serveOptions{tokenFile: path, filesOnly: true, allowRemoteTerminal: true, allowRemoteAgent: true})
+	if flagged.tokenDerived || flagged.token != plain.token {
+		t.Errorf("files-only token with the allow flags = %q (derived %v), want the plain %q", flagged.token, flagged.tokenDerived, plain.token)
+	}
+}
+
+// A remote files-only server does not claim that a token holder can run agent
+// sessions.
+func TestFilesOnlyWarningNamesNoAgentSessions(t *testing.T) {
+	a := mustAccessOpts(t, "10.0.0.9", serveOptions{filesOnly: true})
+	log := strings.Join(a.startupLines(nil, nil), "\n")
+	if !strings.Contains(log, "has the access token can read and change items.") || strings.Contains(log, "run agent sessions") {
+		t.Errorf("files-only warning:\n%s", log)
+	}
+}
+
 func TestStartupLinesForAPersistentToken(t *testing.T) {
 	lines := func(a serveAccess) []string { return a.startupLines(nil, nil) }
 	path := filepath.Join(t.TempDir(), "token")

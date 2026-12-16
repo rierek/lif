@@ -25,7 +25,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/vektah/gqlparser/v2/gqlerror"
 
-	"github.com/rierek/lif/internal/agent"
 	"github.com/rierek/lif/internal/cors"
 	"github.com/rierek/lif/internal/graph"
 	"github.com/rierek/lif/internal/hooks"
@@ -249,23 +248,25 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	// Create GraphQL server with explicit transports. A remote server refuses
 	// the hub fields unless --allow-remote-agent says otherwise (see hubGate):
 	// every agent, worktree, file-change and editor operation then fails with
-	// the reason, and the UI learns from agentEnabled to hide the hub. The agent
-	// manager is left out of the resolver as well.
-	var resolverAgentMgr *agent.Manager
-	if access.agentEnabled() {
-		resolverAgentMgr = h.agents
+	// the reason, and the UI learns from agentEnabled to hide the hub. The
+	// resolver gets only the managers a served field reads: the agent manager
+	// and the forge belong to the hub fields; the terminal fields (startRun,
+	// writeTerminalInput) read the worktree manager and the port allocator; no
+	// item field reads any of them.
+	resolver := &graph.Resolver{
+		CoreResolver: newResolver(),
+		TerminalMgr:  h.terminals,
+		ProjectRoot:  projectRoot,
 	}
-	es := graph.NewExecutableSchema(graph.Config{
-		Resolvers: &graph.Resolver{
-			CoreResolver: newResolver(),
-			WorktreeMgr:  h.worktrees,
-			AgentMgr:     resolverAgentMgr,
-			TerminalMgr:  h.terminals,
-			PortAlloc:    h.ports,
-			Forge:        h.forge,
-			ProjectRoot:  projectRoot,
-		},
-	})
+	if access.agentEnabled() {
+		resolver.AgentMgr = h.agents
+		resolver.Forge = h.forge
+	}
+	if access.agentEnabled() || access.terminalEnabled() {
+		resolver.WorktreeMgr = h.worktrees
+		resolver.PortAlloc = h.ports
+	}
+	es := graph.NewExecutableSchema(graph.Config{Resolvers: resolver})
 	gqlHandler := handler.New(es)
 	gqlHandler.SetErrorPresenter(presentGraphQLError)
 	if gate := hubGate(access); gate != nil {

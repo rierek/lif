@@ -114,6 +114,43 @@ func TestHubGateKeepsItemFeatures(t *testing.T) {
 	if len(got.Items) != 1 || got.Items[0].ID != created.CreateItem.ID {
 		t.Errorf("items = %+v, want the created item %s", got.Items, created.CreateItem.ID)
 	}
+	resp = run(t, exec, `mutation { deleteItem(id: "`+created.CreateItem.ID+`") }`)
+	if len(resp.Errors) > 0 {
+		t.Fatalf("deleteItem: %v", resp.Errors)
+	}
+}
+
+// TestHubGateLeavesIntrospectionToItself: __schema and __type are no hub
+// fields. The server has introspection off, and a gated server says so instead
+// of naming the hub.
+func TestHubGateLeavesIntrospectionToItself(t *testing.T) {
+	exec, _, _ := hubExec(t, true)
+	for _, op := range []string{`{ __schema { queryType { name } } }`, `{ __type(name: "Item") { name } }`} {
+		resp := run(t, exec, op)
+		if len(resp.Errors) != 1 || resp.Errors[0].Message != "introspection disabled" {
+			t.Errorf("%s: errors = %v, want \"introspection disabled\"", op, resp.Errors)
+		}
+	}
+}
+
+// TestHubGateRefusesUnclassifiedRootFields pins the fail-closed default: a root
+// field without an entry in rootFieldClasses is refused like a hub field.
+func TestHubGateRefusesUnclassifiedRootFields(t *testing.T) {
+	exec, _, _ := hubExec(t, true)
+	for _, key := range []string{"Mutation.createItem", "Query.items"} {
+		class, ok := rootFieldClasses[key]
+		if !ok {
+			t.Fatalf("%s is not in rootFieldClasses", key)
+		}
+		delete(rootFieldClasses, key)
+		t.Cleanup(func() { rootFieldClasses[key] = class })
+	}
+	for _, op := range []string{`mutation { createItem(input: {title: "Plan"}) { id } }`, `{ items { id } }`} {
+		resp := run(t, exec, op)
+		if len(resp.Errors) != 1 || resp.Errors[0].Message != testHubReason {
+			t.Errorf("%s: errors = %v, want %q", op, resp.Errors, testHubReason)
+		}
+	}
 }
 
 // TestHubGateTerminalFieldsFollowTheTerminalSwitch: with terminalIsHub unset

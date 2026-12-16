@@ -85,7 +85,7 @@ func TestServeRemoteHubRefusal(t *testing.T) {
 			before := p.worktreeEntries(t)
 
 			// Subscribe first: the item events below must arrive while it is open.
-			events := p.subscribe(t, `subscription { itemChanged { type itemId } }`)
+			events := p.subscribeItems(t)
 
 			resp := p.graphql(t, `mutation { createWorktree(name: "probe") { id path } }`)
 			if tt.wantHub {
@@ -149,6 +149,10 @@ func TestServeRemoteHubRefusal(t *testing.T) {
 			if status, _, _ := p.do(t, "GET", "/api/attachments/x/y.png", p.token, "", ""); !tt.wantHub && status != http.StatusNotFound {
 				t.Errorf("GET /api/attachments/x/y.png with the hub off: status %d, want 404", status)
 			}
+			// A path under /api/ without a route is no page of the UI, hub on or off.
+			if status, _, _ := p.do(t, "GET", "/api/nothing", p.token, "", ""); status != http.StatusNotFound {
+				t.Errorf("GET /api/nothing: status %d, want 404", status)
+			}
 
 			// The terminal route follows --allow-remote-terminal.
 			conn, _, err := p.dialWS(t, "/api/terminal", "http://"+p.host, p.token)
@@ -163,7 +167,8 @@ func TestServeRemoteHubRefusal(t *testing.T) {
 }
 
 // subscribe opens a subscription over graphql-transport-ws and returns the
-// channel of its first message: the first event, or the error.
+// channel of its messages: each event, or the error that ends it. It does not
+// wait for the server to register the subscription; subscribeItems does.
 func (p *serveProcess) subscribe(t *testing.T, query string) <-chan string {
 	t.Helper()
 	conn, _, err := p.dialWS(t, "/api/graphql", "http://"+p.host, p.token, "graphql-transport-ws")
@@ -190,7 +195,7 @@ func (p *serveProcess) subscribe(t *testing.T, query string) <-chan string {
 	if err := wsjson.Write(ctx, conn, sub); err != nil {
 		t.Fatal(err)
 	}
-	out := make(chan string, 1)
+	out := make(chan string, 16)
 	go func() {
 		for {
 			var m struct {
@@ -201,15 +206,30 @@ func (p *serveProcess) subscribe(t *testing.T, query string) <-chan string {
 				return
 			}
 			if m.Type == "next" || m.Type == "error" {
-				out <- string(m.Payload)
-				return
+				select {
+				case out <- string(m.Payload):
+				case <-ctx.Done():
+					return
+				}
 			}
 		}
 	}()
-	// The subscription is registered by the time the server has answered a ping.
-	if err := wsjson.Write(ctx, conn, map[string]any{"type": "ping"}); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(200 * time.Millisecond)
 	return out
+}
+
+// subscribeItems subscribes to itemChanged and returns once the server has
+// registered the subscription: the initial snapshot is sent after the
+// registration, so the events of any later write arrive on the channel.
+func (p *serveProcess) subscribeItems(t *testing.T) <-chan string {
+	t.Helper()
+	events := p.subscribe(t, `subscription { itemChanged(includeInitial: true) { type itemId } }`)
+	select {
+	case msg := <-events:
+		if !strings.Contains(msg, "INITIAL_SNAPSHOT") {
+			t.Fatalf("first itemChanged message = %s, want the initial snapshot", msg)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("no initial snapshot after the itemChanged subscription")
+	}
+	return events
 }

@@ -37,6 +37,12 @@ func TestServeFilesOnly(t *testing.T) {
 				if out, err := exec.Command("git", "-C", project, "worktree", "add", "-q", "-b", "lif/probe", worktree, "main").CombinedOutput(); err != nil {
 					t.Skipf("git worktree add: %v\n%s", err, out)
 				}
+				// git prints the resolved path (on macOS /var is a link to /private/var).
+				resolved, err := filepath.EvalSymlinks(worktree)
+				if err != nil {
+					t.Fatal(err)
+				}
+				worktree = resolved
 			}, tt.args...)
 
 			// Startup lines: the worktree is named, the reason is files-only
@@ -106,7 +112,7 @@ func TestServeFilesOnly(t *testing.T) {
 			}
 
 			// Item operations work, and the update lands in the main store file.
-			events := p.subscribe(t, `subscription { itemChanged { type itemId } }`)
+			events := p.subscribeItems(t)
 			resp := p.graphql(t, `mutation { createItem(input: {title: "Plan"}) { id } }`)
 			var created struct {
 				Data struct{ CreateItem struct{ ID string } }

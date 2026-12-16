@@ -3,6 +3,7 @@ package graph
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/99designs/gqlgen/graphql"
 
@@ -25,7 +26,7 @@ const (
 )
 
 // rootFieldClasses classifies every root field of the schema, keyed
-// "Object.field". A field that is missing here fails TestEveryRootFieldHasAClass,
+// "Object.field". A field that is missing here fails TestHubEveryRootFieldHasAClass,
 // and the gate treats it as a hub field, so a new hub operation never stays
 // callable by accident.
 var rootFieldClasses = map[string]fieldClass{
@@ -122,6 +123,9 @@ func HubGate(reason string, terminalIsHub bool) graphql.FieldMiddleware {
 		case "Query", "Mutation", "Subscription":
 		default:
 			return next(ctx)
+		}
+		if strings.HasPrefix(fc.Field.Name, "__") {
+			return next(ctx) // __schema and __type: introspection answers for itself
 		}
 		class, known := rootFieldClasses[fc.Object+"."+fc.Field.Name]
 		if !known {

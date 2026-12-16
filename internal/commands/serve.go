@@ -5,7 +5,6 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
-	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -28,7 +27,6 @@ import (
 
 	"github.com/rierek/lif/internal/agent"
 	"github.com/rierek/lif/internal/cors"
-	"github.com/rierek/lif/internal/gitutil"
 	"github.com/rierek/lif/internal/graph"
 	"github.com/rierek/lif/internal/hooks"
 	"github.com/rierek/lif/internal/output"
@@ -37,7 +35,6 @@ import (
 	"github.com/rierek/lif/internal/web"
 	"github.com/rierek/lif/internal/worktree"
 	"github.com/rierek/lif/pkg/config"
-	"github.com/rierek/lif/pkg/forge"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -240,215 +237,12 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 		}
 		c.Next()
 	})
-	// Resolve worktree root directory (default: ~/.lif/worktrees/<project>/, or
-	// ~/.beans/worktrees/<project>/ when that legacy root exists)
-	projectName := cfg.GetProjectName()
-	if projectName == "" {
-		projectName = filepath.Base(cfg.ConfigDir())
-	}
-	worktreeRoot, _, err := cfg.ResolveWorktreePath(projectName)
-	if err != nil {
-		return fmt.Errorf("failed to resolve worktree path: %w", err)
-	}
-	if err := os.MkdirAll(worktreeRoot, 0755); err != nil {
-		return fmt.Errorf("failed to create worktree directory %s: %w", worktreeRoot, err)
-	}
-	log.Printf("[lif] worktrees directory: %s", worktreeRoot)
-
-	// Warn if old in-repo worktrees directory exists
-	oldWorktreeDir := filepath.Join(core.Root(), ".worktrees")
-	if entries, err := os.ReadDir(oldWorktreeDir); err == nil && len(entries) > 0 {
-		log.Printf("[lif] WARNING: found old worktrees in %s — worktrees are now created in %s. You may want to recreate existing worktrees and remove the old directory.", oldWorktreeDir, worktreeRoot)
-	}
-
-	wtManager := newWorktreeManager(cfg, core.Root(), worktreeRoot)
-
-	// Watch existing worktrees for item changes
-	if existingWTs, err := wtManager.List(); err == nil {
-		for _, wt := range existingWTs {
-			if err := core.WatchWorktreeItems(wt.Path); err != nil {
-				fmt.Printf("[lif] warning: failed to watch worktree %s: %v\n", wt.ID, err)
-			}
-		}
-	}
-
-	// Create workspace port allocator and allocate port for central workspace
-	portAlloc := portalloc.NewDefault()
-	portAlloc.Allocate(graph.CentralSessionID)
-
-	// Restore persisted ports for existing worktrees (or allocate new ones)
-	if existingWTs, err := wtManager.List(); err == nil {
-		for _, wt := range existingWTs {
-			var port int
-			if savedPort := wtManager.GetPort(wt.ID); savedPort > 0 {
-				port = portAlloc.AllocateSpecific(wt.ID, savedPort)
-			} else {
-				port = portAlloc.Allocate(wt.ID)
-			}
-			// Persist the port (writes back the actual port, which may differ
-			// from the saved one if there was a conflict).
-			if err := wtManager.SavePort(wt.ID, port); err != nil {
-				log.Printf("[lif] warning: failed to save port for %s: %v", wt.ID, err)
-			}
-		}
-	}
-
-	// Create terminal session manager with workspace port injection. Left nil
-	// when the terminal is disabled: the GraphQL terminal and run operations
-	// then fail with "terminal support not available", as in `lif graphql`.
-	var termMgr *terminal.Manager
-	if access.terminalEnabled() {
-		termMgr = terminal.NewManager(workspaceEnvFunc(portAlloc))
-		defer termMgr.Shutdown()
-	}
-
-	// Create agent session manager (with conversation persistence)
-	agentMgr := agent.NewManager(core.Root(), func(itemID string) string {
-		// Central/planning agent gets a planning-focused prompt
-		if itemID == graph.CentralSessionID {
-			return centralAgentPrompt
-		}
-
-		// Item-specific agents get context about the item they're working on
-		b, err := core.Get(itemID)
-		if err != nil {
-			return ""
-		}
-		return itemAgentContext(b)
-	}, agent.DefaultMode(cfg.GetDefaultMode()))
-	if effort := cfg.GetDefaultEffort(); config.IsValidEffortLevel(effort) {
-		agentMgr.SetDefaultEffort(agent.EffortLevel(effort))
-	}
-	defer agentMgr.Shutdown()
-
-	// Inject a system prompt that tells the agent which worktree/directory it's in.
-	// This is separate from context (which goes in the first user message) because
-	// the system prompt persists across --resume, ensuring the agent always knows
-	// its workspace identity.
-	agentMgr.SetSystemPromptProvider(func(itemID string) string {
-		if itemID == graph.CentralSessionID {
-			return centralPlanningPrompt(filepath.Dir(core.Root()))
-		}
-		wtPath := wtManager.WorktreePath(itemID)
-		if wtPath == "" {
-			return ""
-		}
-		return fmt.Sprintf("You are a workspace agent working in a git worktree. Your worktree ID is %q and your working directory is: %s\nAll file modifications MUST be within this directory. NEVER modify files in the main repository or other worktrees.\nNEVER force-push to main. NEVER push to origin/main. The Integrate action is local-only.\nNEVER merge pull requests. After creating a PR, stop and report the URL. Do not run `gh pr merge` or any equivalent.\nNEVER assume CI checks are absent. Checks take time to register after a push. If `gh pr checks` returns empty, it means checks haven't started yet, not that none are configured.", itemID, wtPath)
-	})
-
-	// Post an info message to the workspace's agent chat when setup finishes.
-	wtManager.SetOnSetupDone(func(worktreeID string, success bool, output string) {
-		if success {
-			agentMgr.AddInfoMessage(worktreeID, "Workspace setup completed successfully.")
-		} else {
-			agentMgr.AddInfoMessage(worktreeID, fmt.Sprintf("Workspace setup failed:\n```\n%s\n```", output))
-		}
-	})
-
-	// Auto-generate workspace descriptions when the first user message is sent.
-	// Runs a cheap Claude call (Haiku) in the background to summarize what
-	// the workspace is doing, then stores it as worktree metadata.
-	agentMgr.SetOnFirstUserMessage(func(itemID string, message string) {
-		// Only generate for worktree agents, not central
-		if itemID == graph.CentralSessionID {
-			return
-		}
-		// Only if this worktree exists and doesn't already have a description
-		if wts, err := wtManager.List(); err == nil {
-			for _, wt := range wts {
-				if wt.ID == itemID && wt.Description == "" {
-					desc := agent.GenerateDescription(message)
-					if desc != "" {
-						if err := wtManager.UpdateDescription(itemID, desc); err != nil {
-							log.Printf("[lif] failed to save workspace description for %s: %v", itemID, err)
-						} else {
-							log.Printf("[lif] generated workspace description for %s: %q", itemID, desc)
-						}
-					}
-					break
-				}
-			}
-		}
-	})
-
-	// Update workspace activity timestamp when an agent completes a turn,
-	// so the sidebar sorts workspaces by most recently active.
-	agentMgr.SetOnTurnComplete(func(itemID string) {
-		if itemID == graph.CentralSessionID || wtManager == nil {
-			return
-		}
-		if err := wtManager.TouchLastActive(itemID); err != nil {
-			log.Printf("[lif] failed to update last_active_at for %s: %v", itemID, err)
-		}
-	})
-
-	// When item files change in a worktree, also notify the worktree manager
-	// so the worktree subscription re-emits with updated detected item IDs.
-	if wtManager != nil {
-		core.SetOnWorktreeItemsChanged(wtManager.Notify)
-	}
-
-	// Detect git forge (GitHub, GitLab, etc.) for PR integration
 	projectRoot := filepath.Dir(core.Root())
-	forgeProvider := forge.Detect(projectRoot)
-	if forgeProvider != nil {
-		fmt.Printf("[lif] detected forge: %s (using %s CLI)\n", forgeProvider.Name(), forgeProvider.CLIName())
+	h, err := startHub(access, projectRoot)
+	if err != nil {
+		return err
 	}
-
-	// Provide workspace context (PR status, git state) for quick reply generation.
-	agentMgr.SetQuickReplyContext(func(itemID string) string {
-		if itemID == graph.CentralSessionID || wtManager == nil {
-			return ""
-		}
-		var branch, wtPath string
-		if wts, err := wtManager.List(); err == nil {
-			for _, wt := range wts {
-				if wt.ID == itemID {
-					branch = wt.Branch
-					wtPath = wt.Path
-					break
-				}
-			}
-		}
-		if wtPath == "" {
-			return ""
-		}
-
-		var lines []string
-		if branch != "" {
-			lines = append(lines, fmt.Sprintf("Branch: %s", branch))
-		}
-		if gitutil.HasChanges(wtPath) {
-			lines = append(lines, "Has uncommitted changes: yes")
-		}
-		if gitutil.HasUnmergedCommits(wtPath, wtManager.BaseRef()) {
-			lines = append(lines, "Has commits not yet merged to base branch: yes")
-		}
-		if gitutil.HasUnpushedCommits(wtPath) {
-			lines = append(lines, "Has unpushed commits: yes")
-		}
-		if gitutil.HasConflicts(wtPath, wtManager.BaseRef()) {
-			lines = append(lines, "Has conflicts with base branch: yes")
-		}
-		if forgeProvider != nil && branch != "" {
-			if pr, _ := forgeProvider.FindPR(context.Background(), projectRoot, branch); pr != nil {
-				state := pr.State
-				if pr.IsDraft {
-					state = "draft"
-				}
-				lines = append(lines, fmt.Sprintf("Pull request: #%d (%s)", pr.Number, state))
-				if pr.Checks != "" {
-					lines = append(lines, fmt.Sprintf("CI checks: %s", pr.Checks))
-				}
-				if pr.ReviewApproved {
-					lines = append(lines, "Review: approved")
-				}
-			} else {
-				lines = append(lines, "Pull request: none")
-			}
-		}
-		return strings.Join(lines, "\n")
-	})
+	defer h.Close()
 
 	// Create GraphQL server with explicit transports. A remote server leaves
 	// the agent manager out unless --allow-remote-agent says otherwise: every
@@ -457,16 +251,16 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	// attachment route and the callbacks above use it.
 	var resolverAgentMgr *agent.Manager
 	if access.agentEnabled() {
-		resolverAgentMgr = agentMgr
+		resolverAgentMgr = h.agents
 	}
 	es := graph.NewExecutableSchema(graph.Config{
 		Resolvers: &graph.Resolver{
 			CoreResolver: newResolver(),
-			WorktreeMgr:  wtManager,
+			WorktreeMgr:  h.worktrees,
 			AgentMgr:     resolverAgentMgr,
-			TerminalMgr:  termMgr,
-			PortAlloc:    portAlloc,
-			Forge:        forgeProvider,
+			TerminalMgr:  h.terminals,
+			PortAlloc:    h.ports,
+			Forge:        h.forge,
 			ProjectRoot:  projectRoot,
 		},
 	})
@@ -495,7 +289,7 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	router.GET("/api/attachments/:beanId/:filename", func(c *gin.Context) {
 		itemID := c.Param("beanId")
 		filename := c.Param("filename")
-		path, err := agentMgr.AttachmentPath(itemID, filename)
+		path, err := h.agents.AttachmentPath(itemID, filename)
 		if err != nil {
 			c.Status(http.StatusBadRequest)
 			return
@@ -511,7 +305,7 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 
 	// Terminal WebSocket endpoint
 	if access.terminalEnabled() {
-		RegisterTerminalRoute(router, termMgr, wtManager, checker.CheckOriginFunc(), filepath.Dir(core.Root()))
+		RegisterTerminalRoute(router, h.terminals, h.worktrees, checker.CheckOriginFunc(), filepath.Dir(core.Root()))
 	} else {
 		registerTerminalDisabled(router)
 	}

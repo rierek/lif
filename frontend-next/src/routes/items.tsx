@@ -20,7 +20,6 @@ import { cn } from '@/lib/utils';
 const ItemDrawer = lazy(() => import('@/routes/item-drawer'));
 
 const TABLE = '[role="grid"][aria-label="Items"]';
-const SELECTED = `${TABLE} tr[aria-selected="true"]`;
 
 export function ItemsPage() {
   const navigate = useNavigate();
@@ -70,28 +69,36 @@ export function ItemsPage() {
   const closing = useRef(false);
   const closeItem = () => {
     if (!itemId || closing.current) return;
-    row.current = document.querySelector(SELECTED) ?? row.current; // a deep link had no row when it opened
     if (closeStep(history) === 'back') {
       closing.current = true;
       history.back();
     } else navigate({ to: '.', search: (prev) => ({ ...prev, item: undefined }), replace: true, state: true });
   };
 
-  // The row of the open item, kept to return the focus to it at close (the row is no longer selected then). A list hidden by
-  // the expanded drawer takes no focus: it waits for the end of the exit.
-  const row = useRef<Element | null>(null);
+  // At close the focus returns to the row of the item that was open, looked up by the id in its title cell (the row is no longer
+  // selected, and a virtual list may have dropped the node). A row that is not rendered (scrolled away, filtered out, no such item)
+  // gives the focus to the grid's tab stop, else to the table. A list hidden by the expanded drawer takes no focus: it waits for
+  // the end of the exit.
   const openId = useRef<string | null>(null);
+  const left = useRef<string | null>(null);
   const focusLater = useRef(false);
   const returnFocus = () => {
     const table = document.querySelector<HTMLElement>(TABLE);
-    const target = (row.current?.isConnected ? row.current : table) as HTMLElement | null;
+    const mark = left.current ? table?.querySelector(`[data-id="${CSS.escape(left.current)}"]`) : null;
+    let target = mark?.closest<HTMLElement>('tr') ?? table?.querySelector<HTMLElement>('tr[tabindex="0"]');
+    if (!target && table) {
+      table.tabIndex = -1; // a table takes the focus only by script
+      target = table;
+    }
     target?.focus();
     focusLater.current = !!target && document.activeElement !== target;
   };
   useEffect(() => {
     closing.current = false;
-    if (itemId) row.current = document.querySelector(SELECTED);
-    else if (openId.current) returnFocus();
+    if (!itemId && openId.current) {
+      left.current = openId.current;
+      returnFocus();
+    }
     openId.current = itemId;
   }, [itemId]);
   useEffect(() => {

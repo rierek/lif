@@ -57,6 +57,7 @@ test.describe('item drawer', () => {
     await page.goBack();
     await expect(app.items.drawer()).toBeHidden();
     expect(page.url()).toBe(list);
+    await expect(app.items.domRow('Drawer Alpha')).toBeFocused();
     await expect(new FindBarPage(page).search()).toHaveValue('Drawer');
   });
 
@@ -120,6 +121,20 @@ test.describe('item drawer', () => {
     await expect(app.items.drawer()).toBeHidden();
     await expect(app.items.domRow('Drawer Bravo')).toBeFocused();
   });
+
+  for (const [name, path] of [
+    ['filtered out', (a: string) => `/items?q=Bravo&item=${a}`],
+    ['of no item', () => '/items?item=nope-1']
+  ] as const) {
+    test(`on close with the item ${name} the focus lands in the table`, async ({ page, lif, app }) => {
+      const { a } = await seed(lif);
+      await app.goto(path(a));
+      await expect(app.items.drawer()).toBeVisible();
+      await app.items.closeButton().click();
+      await expect(app.items.drawer()).toBeHidden();
+      await expect(app.items.table().locator(':focus')).toHaveCount(1);
+    });
+  }
 
   test('item=<id> of no item shows that it does not exist, with the id and a working close button', async ({ page, lif, app }) => {
     await seed(lif);

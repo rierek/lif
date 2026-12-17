@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Drawer, DrawerContent, DrawerHeader } from '@/components/ui/drawer';
-import { useItem } from '@/lib/use-items';
+import { useItem, useStoreLoaded } from '@/lib/use-items';
 import { ItemDetails } from './item-details';
 
 export interface ItemDrawerProps {
@@ -29,6 +29,7 @@ const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse
  */
 export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedChange, onClose, onClosed }: ItemDrawerProps) {
   const item = useItem(id);
+  const loaded = useStoreLoaded();
   // The store holds no archived item, so a row that was never there says nothing: the content asks the server. An item that was
   // in the store and left it (deleted, archived) remounts the content, which asks again and shows what the server says now.
   const [seen, setSeen] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
     >
       <DrawerContent container={dock ?? undefined} width="28rem" initialFocus={title} finalFocus={false}>
         <DrawerHeader ref={title} tabIndex={-1} labels={LABELS}>
-          {item?.title ?? id}
+          {item?.title ?? (loaded ? id : 'Loading')}
         </DrawerHeader>
         <ItemDetails key={gone ? 'gone' : 'here'} id={id} />
       </DrawerContent>

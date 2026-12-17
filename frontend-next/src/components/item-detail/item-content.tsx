@@ -403,24 +403,25 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
         {item && (
           <section aria-labelledby={fileId} className="grid grid-cols-1 gap-1 @3xl:col-start-2 @3xl:row-start-(--file) @3xl:row-span-(--file-span) @3xl:self-start">
             <Heading id={fileId}>File</Heading>
-            <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs text-text-muted">
-              <dt>Created</dt>
-              <dd>{row?.createdAt ? <time dateTime={row.createdAt} title={formatStamp(row.createdAt)}>{relativeStamp(row.createdAt)}</time> : null}</dd>
-              <dt>Updated</dt>
-              <dd>{row?.updatedAt ? <time dateTime={row.updatedAt} title={formatStamp(row.updatedAt)}>{relativeStamp(row.updatedAt)}</time> : null}</dd>
-              <dt>Etag</dt>
-              <dd data-testid="etag" className="font-mono break-all">
-                {item.etag}
-              </dd>
-              <dt>Order</dt>
-              <dd data-testid="order" className="font-mono">
-                {row?.order}
-              </dd>
-              <dt>Path</dt>
-              <dd data-testid="path" className="font-mono break-all">
+            <div className="text-xs text-text-muted">
+              <p data-testid="file-times">
+                Created{' '}
+                {row?.createdAt ? <time dateTime={row.createdAt} title={formatStamp(row.createdAt)}>{relativeStamp(row.createdAt)}</time> : null}
+                {' · '}Updated{' '}
+                {row?.updatedAt ? <time dateTime={row.updatedAt} title={formatStamp(row.updatedAt)}>{relativeStamp(row.updatedAt)}</time> : null}
+                {row?.order ? (
+                  <>
+                    {' · '}Order{' '}
+                    <span data-testid="order" className="font-mono">
+                      {row.order}
+                    </span>
+                  </>
+                ) : null}
+              </p>
+              <p data-testid="path" className="font-mono break-all">
                 {item.path}
-              </dd>
-            </dl>
+              </p>
+            </div>
           </section>
         )}
       </article>

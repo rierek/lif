@@ -13,7 +13,9 @@ test.describe('item content', () => {
     }
     await expect(details.getByText('None', { exact: true })).toHaveCount(0);
     await expect(details.getByRole('heading', { name: 'File' })).toBeVisible();
-    await expect(details.getByTestId('etag')).not.toBeEmpty();
+    await expect(details.getByTestId('file-times')).toHaveText(/^Created .+ · Updated .+$/);
+    await expect(details.getByText('Etag')).toHaveCount(0); // a hash is no fact to read
+    await expect(details.getByTestId('order')).toHaveCount(0); // an empty order stays unnamed
     await expect(details.getByTestId('path')).toContainText(id);
     await expect(details.locator('time')).toHaveCount(2);
     await expect(details.getByTestId('blocked')).toHaveCount(0);
@@ -430,16 +432,25 @@ test.describe('item content', () => {
     await expect(app.items.details().getByTestId('blocked')).toHaveCount(0);
   });
 
+  test('the file facts are one muted line and the path; Order appears once the item has one', async ({ app, lif }) => {
+    const id = await lif.create('Placed');
+    await app.goto(`/items?item=${id}`);
+    const details = app.items.details();
+    await expect(details.getByTestId('order')).toHaveCount(0);
+    lif.run(['order', id, '--first']);
+    await expect(details.getByTestId('order')).not.toBeEmpty({ timeout: 5_000 });
+    await expect(details.getByTestId('file-times')).toContainText('Order');
+    await expect(details.getByTestId('path')).toContainText(id);
+  });
+
   test('a change on disk shows within 2 s: the body, extra keys, attachments', async ({ app, lif }) => {
     const id = await lif.create('Changing', { body: 'first body' });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('first body');
-    const etag = await details.getByTestId('etag').textContent();
     lif.run(['update', id, '--body', 'second body', '--set', 'note=added']);
     await expect(details).toContainText('second body', { timeout: 2_000 });
     await expect(details).toContainText('added');
-    await expect(details.getByTestId('etag')).not.toHaveText(etag!);
   });
 
   test('no mutation leaves the page while items are opened, read and closed', async ({ app, lif }) => {

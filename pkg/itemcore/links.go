@@ -858,6 +858,68 @@ func (c *Core) findAllBlockersLocked(itemID string) []*item.Item {
 	return allBlockers
 }
 
+// ActiveBlocking maps every item that actively blocks another item to the IDs
+// it blocks directly. A blocker is active when its status is not
+// completed/scrapped; both link directions count (the target's blocked_by and
+// the blocker's blocking), as in FindActiveBlockers. One O(N) pass, so filters
+// ask it once instead of calling FindActiveBlockers per item.
+func (c *Core) ActiveBlocking() map[string]map[string]bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.activeBlockingLocked()
+}
+
+// BlockedIDs returns the IDs for which IsBlocked is true: items with an active
+// blocker of their own or on any ancestor. One pass over the store.
+func (c *Core) BlockedIDs() map[string]bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	direct := make(map[string]bool)
+	for _, blocked := range c.activeBlockingLocked() {
+		for id := range blocked {
+			direct[id] = true
+		}
+	}
+	blocked := make(map[string]bool)
+	for id := range c.items {
+		c.walkParentChain(id, func(b *item.Item) {
+			if direct[b.ID] {
+				blocked[id] = true
+			}
+		})
+	}
+	return blocked
+}
+
+// activeBlockingLocked is ActiveBlocking without taking the lock. Must be
+// called with c.mu held.
+func (c *Core) activeBlockingLocked() map[string]map[string]bool {
+	blocking := make(map[string]map[string]bool)
+	add := func(blockerID, blockedID string) {
+		if blocking[blockerID] == nil {
+			blocking[blockerID] = make(map[string]bool)
+		}
+		blocking[blockerID][blockedID] = true
+	}
+	for _, b := range c.items {
+		for _, blockerID := range b.BlockedBy {
+			if blocker, ok := c.items[blockerID]; ok && !isResolvedStatus(blocker.Status) {
+				add(blocker.ID, b.ID)
+			}
+		}
+		if isResolvedStatus(b.Status) {
+			continue
+		}
+		for _, blockedID := range b.Blocking {
+			if _, ok := c.items[blockedID]; ok {
+				add(b.ID, blockedID)
+			}
+		}
+	}
+	return blocking
+}
+
 // findActiveBlockersLocked finds direct active blockers without acquiring the lock.
 // seen deduplicates results across repeated calls; pass nil to create a fresh map.
 // Must be called with c.mu held.
@@ -922,8 +984,16 @@ func (c *Core) IsDescendantOf(itemID, ancestorID string) bool {
 	if !ok || b.Parent == "" {
 		return false
 	}
-	found := false
+	found, done := false, false
 	c.walkParentChain(b.Parent, func(ancestor *item.Item) {
+		if done {
+			return
+		}
+		// A parent cycle leads back to the start: the item is no ancestor of itself.
+		if ancestor.ID == itemID {
+			done = true
+			return
+		}
 		if ancestor.ID == ancestorID {
 			found = true
 		}

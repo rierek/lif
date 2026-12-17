@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
-import { isFiltered } from '@/components/facets/facet-state';
+import { isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels } from '@/components/data-view-toolbar/data-view-toolbar';
 import type { Row } from '@/lib/live-store';

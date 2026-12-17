@@ -1,5 +1,5 @@
 import type { DataViewState } from '@/components/data-view/data-view';
-import { clearFilters, isFiltered } from '@/components/facets/facet-state';
+import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import { BUTTON } from './styles';
 
 /**

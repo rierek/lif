@@ -1,4 +1,4 @@
-import { FACET_FIELDS } from '@/components/facets/item-filter';
+import { FACET_FIELDS } from '@/components/find/item-filter';
 import { decode, encode, type DataViewState, type UrlBase } from '@/components/data-view/data-view';
 
 /** What the items view starts with: the default order (no sort), the tag column hidden. A state equal to it leaves the URL clean. */
@@ -29,7 +29,11 @@ function cleanFacets(facets: DataViewState['facets']): DataViewState['facets'] {
   return clean;
 }
 
+/**
+ * `relevance` was a sort key of the old control and may stand in a saved URL. It is no key any more: a search with no key
+ * is in relevance order, so the key is dropped rather than shown as a field it does not name.
+ */
 export const searchToView = (search: ViewSearch): DataViewState => {
   const state = decode(search.view ?? '', VIEW_BASE);
-  return { ...state, facets: cleanFacets(state.facets) };
+  return { ...state, facets: cleanFacets(state.facets), sort: state.sort.filter((key) => key.id !== 'relevance') };
 };

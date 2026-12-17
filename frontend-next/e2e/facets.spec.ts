@@ -50,12 +50,12 @@ test.describe('facets and filters', () => {
     await find(page).openField('Tags');
     await expect(find(page).valueButton('Only', 'beta')).toBeVisible();
     await find(page).valueButton('Only', 'alpha').click();
-    await page.keyboard.press('Escape');
+    await find(page).close();
     await expect(count(page)).toHaveText('2 of 3');
 
     await find(page).openField('Status');
     await find(page).valueButton('Only', 'draft').click();
-    await page.keyboard.press('Escape');
+    await find(page).close();
     await expect(count(page)).toHaveText('1 of 3');
     await expect(row(page, /\bB\b/)).toBeVisible();
   });
@@ -93,7 +93,7 @@ test.describe('facets and filters', () => {
     await expect(find(page).valueCount('Status', 'draft')).toHaveText('1');
     await expect(page.getByRole('button', { name: 'Only todo' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Not todo' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await find(page).close();
 
     // The counts follow the rows in view, whatever filter put them there.
     await find(page).search().fill('three');

@@ -47,7 +47,7 @@ test.describe('sort and the URL', () => {
     await page.goto(`${lif.baseURL}/items`);
     await find(page).openField('Status');
     await find(page).valueButton('Only', 'todo').click();
-    await page.keyboard.press('Escape');
+    await find(page).close();
     await find(page).sortBy('Title');
     await find(page).sortBy('-Title');
     await expect.poll(() => titles(page)).toEqual(['Bravo', 'alpha']);
@@ -68,7 +68,7 @@ test.describe('sort and the URL', () => {
     await expect.poll(() => titles(page)).toEqual(['alpha', 'Bravo', 'Charlie']);
     await find(page).openField('Status');
     await find(page).valueButton('Only', 'draft').click();
-    await page.keyboard.press('Escape');
+    await find(page).close();
     await expect.poll(() => titles(page)).toEqual(['Charlie']);
 
     await page.goBack();

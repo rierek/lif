@@ -21,8 +21,8 @@ export function StatusDot({ status, glyph = true }: { status: string; glyph?: bo
   const entry = useWorkflow().status(status);
   return (
     <span
-      role="img"
-      aria-label={entry.name}
+      // The dot alone sits beside the printed name: assistive technology reads the name once.
+      {...(glyph ? { role: 'img', 'aria-label': entry.name } : { 'aria-hidden': true })}
       title={entry.name}
       data-testid="status"
       data-known={entry.known}

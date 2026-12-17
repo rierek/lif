@@ -84,7 +84,7 @@ test.describe('item content', () => {
     const link = row.getByRole('link');
     await expect(link).toHaveAttribute('title', long);
     const dot = row.getByTestId('status');
-    await expect(dot).toHaveAccessibleName('in-progress');
+    await expect(dot).toHaveAttribute('aria-hidden', 'true'); // the printed name beside it is the one a screen reader reads
     await expect(row.getByTestId('entry-status')).toHaveText('in-progress'); // the name stands beside the dot, in small muted type
     const [rowBox, linkBox, dotBox] = await Promise.all([row.boundingBox(), link.boundingBox(), dot.boundingBox()]);
     const line = await link.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
@@ -286,7 +286,7 @@ test.describe('item content', () => {
     await expect(details.getByTestId('child')).toHaveCount(1, { timeout: 5_000 });
     await expect(details.getByRole('heading', { name: /^Children/ })).toContainText('(1)');
     lif.update(kid, { status: 'completed' });
-    await expect(details.getByTestId('child').getByTestId('status')).toHaveAccessibleName('completed');
+    await expect(details.getByTestId('child').getByTestId('entry-status')).toHaveText('completed');
   });
 
   test('blocked by and blocking say where the link is written; a done blocker is marked', async ({ app, lif }) => {

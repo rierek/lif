@@ -88,6 +88,9 @@ test.describe('shell layout', () => {
     await expect(app.theme.group()).toBeHidden();
     await app.theme.gear().click();
     await expect(app.theme.group()).toBeVisible();
+    // The focus goes into the popover first: Escape then has to bring it back to the gear.
+    await page.keyboard.press('Tab');
+    await expect(app.theme.group().getByRole('radio', { checked: true })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(app.theme.group()).toBeHidden();
     await expect(app.theme.gear()).toBeFocused();

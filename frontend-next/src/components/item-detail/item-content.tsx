@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { useQuery } from 'urql';
 import { ItemBodyDocument } from '@/graphql/generated';
 import { useBlocked, useBlockedSettled } from '@/lib/blocked';
@@ -418,8 +418,18 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
                   </>
                 ) : null}
               </p>
-              <p data-testid="path" className="font-mono break-all">
-                {item.path}
+              {/* The path breaks at its slashes; a single long name breaks only when nothing else fits. */}
+              <p data-testid="path" className="font-mono [overflow-wrap:anywhere]">
+                {item.path.split('/').map((part, at, all) => (
+                  <Fragment key={at}>
+                    {part}
+                    {at < all.length - 1 && (
+                      <>
+                        /<wbr />
+                      </>
+                    )}
+                  </Fragment>
+                ))}
               </p>
             </div>
           </section>

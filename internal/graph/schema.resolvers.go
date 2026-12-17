@@ -63,6 +63,21 @@ func (r *itemResolver) Blocking(ctx context.Context, obj *item.Item, filter *mod
 	return r.CoreResolver.ItemBlocking(ctx, obj, filter)
 }
 
+// BlockedItems is the resolver for the blockedItems field.
+func (r *itemResolver) BlockedItems(ctx context.Context, obj *item.Item, filter *model.ItemFilter) ([]*item.Item, error) {
+	return r.CoreResolver.ItemBlockedItems(ctx, obj, filter)
+}
+
+// ActiveBlockers is the resolver for the activeBlockers field.
+func (r *itemResolver) ActiveBlockers(ctx context.Context, obj *item.Item) ([]*item.Item, error) {
+	return r.CoreResolver.ItemActiveBlockers(ctx, obj)
+}
+
+// Attachments is the resolver for the attachments field.
+func (r *itemResolver) Attachments(ctx context.Context, obj *item.Item) ([]string, error) {
+	return r.CoreResolver.ItemAttachments(ctx, obj)
+}
+
 // Parent is the resolver for the parent field.
 func (r *itemResolver) Parent(ctx context.Context, obj *item.Item) (*item.Item, error) {
 	return r.CoreResolver.ItemParent(ctx, obj)

@@ -621,6 +621,12 @@ type Item {
   blockedBy(filter: ItemFilter): [Item!]!
   "Items this one is blocking (resolved from blockingIds)"
   blocking(filter: ItemFilter): [Item!]!
+  "Items that wait on this one, in both link directions: the items in its own blocking list and the items that list it in their blocked_by. Once each, default sort order. The reverse of blockedBy."
+  blockedItems(filter: ItemFilter): [Item!]!
+  "Items that keep this one blocked right now: the active (not completed or scrapped) blockers of the item and of its ancestors, once each, default sort order. An item is blocked exactly when this list is not empty."
+  activeBlockers: [Item!]!
+  "File names in .beans/attachments/<id>/, sorted, without sub-directories; empty when the folder is absent"
+  attachments: [String!]!
   "Parent item (resolved from parentId)"
   parent: Item
   "Child items (items with this as parent)"

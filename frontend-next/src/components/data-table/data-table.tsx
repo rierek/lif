@@ -57,6 +57,8 @@ export interface DataTableLabels {
   error: string
   /** Shown when rows exist and search and filters match none. */
   noResults: string
+  /** The name of the header checkbox that checks or unchecks every row of the current result (default: "Select all rows"). Optional, so a full set of labels written before it stays valid. */
+  checkAll?: string
 }
 
 const DEFAULT_LABELS: DataTableLabels = {
@@ -96,6 +98,19 @@ export interface DataTableProps<T> {
   /** Double-click or Shift+Enter on a row. */
   onOpen?: (row: T) => void
   rowActions?: (row: T) => RowAction<T>[]
+  /**
+   * Check several rows. The host owns the set: the keys (`rowKey`) of the checked rows. Setting `onCheckedChange` adds a first column of
+   * checkboxes and a header checkbox for the current result; the table changes the set only by calling `onCheckedChange` with the next one.
+   * A key stays checked while its row is filtered out or the list changes; the header, Mod+A and a Shift range act on the rows of the current
+   * result, also those not rendered in a `virtual` table. Escape clears the whole set. Space on a focused row then toggles it (Shift+Space
+   * checks the range from the last toggled row) and Enter still selects. `aria-selected` keeps marking only `selected`.
+   */
+  checked?: ReadonlySet<string>
+  onCheckedChange?: (checked: ReadonlySet<string>) => void
+  /** Which rows have a checkbox (default all rows but heading rows). */
+  checkable?: (row: T) => boolean
+  /** The accessible name of a row's checkbox (default: the row key). */
+  checkLabel?: (row: T) => string
   /** Show a row's actions button only while the row is hovered or has focus inside it, or its menu is open; on a touch screen it always shows. */
   actionsOnHover?: boolean
   /** Extra controls at the end of the toolbar, before the columns menu. */
@@ -134,6 +149,7 @@ export interface DataTableProps<T> {
 
 /** Rows rendered above and below the view; with a 600 px view of 37 px rows the table holds about 34 `tr`. */
 const OVERSCAN = 8
+const NONE: ReadonlySet<string> = new Set()
 
 // Sorting and column visibility; the core row model is built in. Everything else is the model file.
 const features = tableFeatures({ rowSortingFeature, columnVisibilityFeature, sortedRowModel: createSortedRowModel() })
@@ -147,8 +163,23 @@ const BUTTON = cn("rounded-md border border-border-strong px-3 py-1.5 text-sm te
 const MIN_REST = 160
 /** The row-actions column of a virtual table, in px: the 32 px button and 4 px of padding on each side. */
 const ACTIONS_WIDTH = 40
-const fixedMinWidth = <T,>(columns: readonly Column<T>[], actions: boolean): number =>
-  columns.reduce((sum, c) => sum + (c.width ?? MIN_REST), actions ? ACTIONS_WIDTH : 0)
+/** The checkbox column, in px: the 16 px box and 12 px of padding on each side. */
+const CHECK_WIDTH = 40
+const fixedMinWidth = <T,>(columns: readonly Column<T>[], actions: boolean, check: boolean): number =>
+  columns.reduce((sum, c) => sum + (c.width ?? MIN_REST), (actions ? ACTIONS_WIDTH : 0) + (check ? CHECK_WIDTH : 0))
+const CHECKBOX = cn("size-4 accent-brand", FOCUS)
+
+/** What a row needs of the checkboxes: its own state and the calls of the table. */
+interface RowCheck {
+  checked: boolean
+  /** A heading row or a row that `checkable` refuses has no checkbox. */
+  able: boolean
+  label: string
+  any: boolean
+  toggle: (range: boolean) => void
+  all: () => void
+  clear: () => void
+}
 const HEAD_FIXED = "overflow-hidden"
 const HEAD = "sticky top-0 z-10 border-b border-border bg-canvas px-3 py-2 text-left text-xs font-semibold text-text-muted"
 
@@ -283,6 +314,7 @@ function BodyRow<T>({
   labels,
   height,
   autoScroll,
+  check,
   onFocus,
   onMove,
   onSelect,
@@ -305,6 +337,8 @@ function BodyRow<T>({
   height: number | undefined
   /** Scroll the page to the row when it becomes the selected one. A virtual table scrolls its own window instead. */
   autoScroll: boolean
+  /** Set when the table has checkboxes. */
+  check: RowCheck | undefined
   onFocus: () => void
   /** A row key press: true when it moved focus. */
   onMove: (key: string, index: number) => boolean
@@ -312,6 +346,7 @@ function BodyRow<T>({
   onOpen?: (row: T) => void
 }) {
   const ref = useRef<HTMLTableRowElement>(null)
+  const box = useRef<HTMLInputElement>(null)
   const data = row.original
   // The name of the actions button is its own label and the first cell of the row, so each row's button has its own name.
   const ids = useId()
@@ -319,7 +354,28 @@ function BodyRow<T>({
     if (selected && autoScroll) ref.current?.scrollIntoView?.({ block: "nearest" })
   }, [selected, autoScroll])
   const onKeyDown = (e: KeyboardEvent<HTMLTableRowElement>) => {
-    if (e.target !== e.currentTarget) return
+    const own = e.target === e.currentTarget
+    // The keys of the row's own checkbox (it holds the row's tab stop) reach here too: Ctrl+A and Escape work from it; Space is the box's own.
+    if (!own && e.target !== box.current) return
+    if (check) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+        e.preventDefault()
+        check.all()
+        return
+      }
+      if (e.key === "Escape" && check.any) {
+        e.preventDefault()
+        check.clear()
+        return
+      }
+      // Space checks, Enter selects. A heading row and a row without a box have nothing to check: Space selects them.
+      if (own && e.key === " " && check.able) {
+        e.preventDefault()
+        check.toggle(e.shiftKey)
+        return
+      }
+    }
+    if (!own) return
     if (onMove(e.key, index)) {
       e.preventDefault()
     } else if (e.key === "Enter" || e.key === " ") {
@@ -339,7 +395,7 @@ function BodyRow<T>({
       style={height === undefined ? undefined : { height }}
       onClick={() => onSelect?.(data)}
       onDoubleClick={() => onOpen?.(data)}
-      className={cn("group/row cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : "hover:bg-inset")}
+      className={cn("group/row cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : check?.checked ? "bg-inset" : "hover:bg-inset")}
     >
       {heading !== undefined ? (
         <td colSpan={span} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis")}>
@@ -347,6 +403,25 @@ function BodyRow<T>({
         </td>
       ) : (
         <>
+        {check && (
+          <td className="select-none border-b border-border p-0 align-top" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            {check.able && (
+              // The label is the cell: the whole 40 px cell takes the tap, not only the 16 px box.
+              <label className="block cursor-pointer px-3 py-2">
+                <input
+                  ref={box}
+                  type="checkbox"
+                  aria-label={check.label}
+                  tabIndex={tabIndex}
+                  checked={check.checked}
+                  // Shift is on the click that changes the box, also from the keyboard (Shift+Space on the box).
+                  onChange={(e) => check.toggle((e.nativeEvent as MouseEvent).shiftKey === true)}
+                  className={cn(CHECKBOX, "mt-0.5 block")}
+                />
+              </label>
+            )}
+          </td>
+        )}
         {row.getVisibleCells().map((cell, index) => {
           const column = columns.get(cell.column.id)!
           return (
@@ -396,6 +471,10 @@ export function DataTable<T>({
   virtual,
   narrowed,
   heading,
+  checked,
+  onCheckedChange,
+  checkable,
+  checkLabel,
 }: DataTableProps<T>) {
   const labels = useMemo<DataTableLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
   const [focusKey, setFocusKey] = useState<string | null>(null)
@@ -485,6 +564,50 @@ export function DataTable<T>({
     tr.focus()
   }
   useEffect(focusWanted)
+  // Checkboxes. The set is the host's; a range and "all" are worked out on the sorted rows, so rows outside the virtual window count.
+  const checking = onCheckedChange !== undefined
+  const checkedKeys = checked ?? NONE
+  const ableRow = (row: Row<Features, Rec<T>>) => headingOf(row.original) === undefined && (checkable?.(row.original) ?? true)
+  const checkAnchor = useRef<string | null>(null)
+  const ableKeys = useMemo(() => (checking ? sorted.filter(ableRow).map((r) => r.id) : []), [checking, sorted, heading, checkable])
+  const emit = (next: Set<string>) => onCheckedChange?.(next)
+  const toggleCheck = (key: string, range: boolean) => {
+    const next = new Set(checkedKeys)
+    const from = range && checkAnchor.current !== null ? sorted.findIndex((r) => r.id === checkAnchor.current) : -1
+    const to = sorted.findIndex((r) => r.id === key)
+    if (from >= 0 && to >= 0) {
+      for (let i = Math.min(from, to); i <= Math.max(from, to); i++) if (ableRow(sorted[i]!)) next.add(sorted[i]!.id)
+    } else {
+      if (!next.delete(key)) next.add(key)
+      checkAnchor.current = key
+    }
+    emit(next)
+  }
+  const checkedHere = ableKeys.reduce((n, key) => n + (checkedKeys.has(key) ? 1 : 0), 0)
+  const checkAllHere = () => emit(new Set([...checkedKeys, ...ableKeys]))
+  const toggleAll = () => {
+    const next = new Set(checkedKeys)
+    if (ableKeys.length > 0 && checkedHere === ableKeys.length) {
+      for (const key of ableKeys) next.delete(key)
+      checkAnchor.current = null
+    } else for (const key of ableKeys) next.add(key)
+    emit(next)
+  }
+  const checkFor = (row: Row<Features, Rec<T>>): RowCheck | undefined =>
+    checking
+      ? {
+          checked: checkedKeys.has(row.id),
+          able: ableRow(row),
+          label: checkLabel ? checkLabel(row.original) : row.id,
+          any: checkedKeys.size > 0,
+          toggle: (range) => toggleCheck(row.id, range),
+          all: checkAllHere,
+          clear: () => {
+            checkAnchor.current = null
+            emit(new Set())
+          },
+        }
+      : undefined
   const move = (key: string, index: number) => {
     const to = moveIndex(key, index, sorted.length)
     if (to === null) return false
@@ -515,7 +638,7 @@ export function DataTable<T>({
   const padTop = windowItems?.length ? windowItems[0]!.start - headHeight : 0
   const padBottom = windowItems?.length ? virtualizer.getTotalSize() - (windowItems[windowItems.length - 1]!.end - headHeight) : 0
   const shown = windowItems ? windowItems.map((v) => ({ row: sorted[v.index]!, index: v.index })) : sorted.map((row, index) => ({ row, index }))
-  const spanAll = visible.length + (rowActions ? 1 : 0)
+  const spanAll = visible.length + (rowActions ? 1 : 0) + (checking ? 1 : 0)
 
   if (state === "loading") {
     return (
@@ -581,10 +704,11 @@ export function DataTable<T>({
         </div>
       ) : (
         <div ref={scrollRef} className={virtual ? "overflow-auto [overflow-anchor:none]" : "contents"} style={virtual ? { maxHeight: virtual.maxHeight } : undefined} onScroll={virtual ? (e) => (top.current = e.currentTarget.scrollTop) : undefined}>
-          <table role="grid" aria-label={label} aria-rowcount={sorted.length + 1} className={cn("isolate w-full border-separate border-spacing-0 text-sm text-text", virtual && "table-fixed")} style={virtual ? { minWidth: fixedMinWidth(visible, !!rowActions) } : undefined}>
+          <table role="grid" aria-label={label} aria-rowcount={sorted.length + 1} className={cn("isolate w-full border-separate border-spacing-0 text-sm text-text", virtual && "table-fixed")} style={virtual ? { minWidth: fixedMinWidth(visible, !!rowActions, checking) } : undefined}>
             {virtual && (
               // A virtual table mounts only some rows. Auto layout would measure the columns from them and move the edges while you scroll.
               <colgroup>
+                {checking && <col style={{ width: CHECK_WIDTH }} />}
                 {visible.map((c) => (
                   <col key={c.id} style={c.width === undefined ? undefined : { width: c.width }} />
                 ))}
@@ -593,6 +717,21 @@ export function DataTable<T>({
             )}
             <thead ref={headRef}>
               <tr aria-rowindex={1}>
+                {checking && (
+                  <th scope="col" className={cn(HEAD, "w-10", virtual && HEAD_FIXED)}>
+                    <input
+                      type="checkbox"
+                      aria-label={labels.checkAll ?? "Select all rows"}
+                      checked={ableKeys.length > 0 && checkedHere === ableKeys.length}
+                      ref={(el) => {
+                        if (el) el.indeterminate = checkedHere > 0 && checkedHere < ableKeys.length
+                      }}
+                      disabled={ableKeys.length === 0}
+                      onChange={toggleAll}
+                      className={cn(CHECKBOX, "block")}
+                    />
+                  </th>
+                )}
                 {table.getVisibleLeafColumns().map((leaf) => {
                   const column = byId.get(leaf.id)!
                   const at = view.sort.findIndex((k) => k.id === column.id)
@@ -640,6 +779,7 @@ export function DataTable<T>({
                   labels={labels}
                   height={virtual && heightOf(row.original)}
                   autoScroll={!virtual}
+                  check={checkFor(row)}
                   onFocus={() => {
                     wanted.current = null
                     setFocusKey(row.id)

@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Page objects: the only place that knows a selector. A spec asks them for locators and actions. */
 
@@ -24,7 +24,17 @@ export class ThemeControlPage {
   constructor(private page: Page) {}
 
   group = () => this.page.getByRole('radiogroup', { name: 'Theme' });
-  choose = (name: 'Light' | 'Dark' | 'System') => this.group().getByText(name, { exact: true }).click();
+  /** The gear button of the phone header; the choice sits behind it. */
+  gear = () => this.page.getByRole('button', { name: 'Settings' });
+  /** Opens the choice where it hides behind the gear (a phone); a sidebar shows it already. */
+  open = async () => {
+    if (!(await this.group().isVisible())) await this.gear().click();
+    await expect(this.group()).toBeVisible();
+  };
+  choose = async (name: 'Light' | 'Dark' | 'System') => {
+    await this.open();
+    await this.group().getByText(name, { exact: true }).click();
+  };
   /** The class `dark` on the root element, which the stylesheet reads. */
   isDark = () => this.page.locator('html').evaluate((el) => el.classList.contains('dark'));
   /** The page background as painted: 0 is black, 1 is white. A canvas turns any CSS colour (oklch included) into pixels. */

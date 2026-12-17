@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,6 +45,11 @@ func TestArchiveFilter(t *testing.T) {
 			}
 		}
 
+		// A held item keeps its UPDATED.
+		if got, ok := f.event(itemcore.ItemEvent{Type: itemcore.EventUpdated, Item: live, ItemID: "live"}); !ok || got.Type != model.ChangeTypeUpdated {
+			t.Errorf("update of a held item = %+v, %v; want UPDATED", got, ok)
+		}
+
 		// A held item that moves into the archive disappears from the client.
 		got, ok := f.event(itemcore.ItemEvent{Type: itemcore.EventUpdated, Item: moved, ItemID: "live"})
 		if !ok || got.Type != model.ChangeTypeDeleted || got.ItemID != "live" || got.Item != nil {
@@ -56,8 +62,8 @@ func TestArchiveFilter(t *testing.T) {
 
 		// Unarchived again: it arrives like a new item.
 		got, ok = f.event(itemcore.ItemEvent{Type: itemcore.EventUpdated, Item: live, ItemID: "live"})
-		if !ok || got.Type != model.ChangeTypeUpdated || got.Item != live {
-			t.Fatalf("unarchive = %+v, %v; want UPDATED with the item", got, ok)
+		if !ok || got.Type != model.ChangeTypeCreated || got.Item != live {
+			t.Fatalf("unarchive = %+v, %v; want CREATED with the item", got, ok)
 		}
 		if got, ok := f.event(itemcore.ItemEvent{Type: itemcore.EventDeleted, ItemID: "live"}); !ok || got.Type != model.ChangeTypeDeleted {
 			t.Errorf("DELETED of a held item = %+v, %v", got, ok)
@@ -107,7 +113,8 @@ func TestItemChangedArchive(t *testing.T) {
 		for _, b := range ev.Items {
 			s = append(s, b.ID)
 		}
-		return strings.Join(sortedStrings(s), ",")
+		slices.Sort(s)
+		return strings.Join(s, ",")
 	}
 	if ev, _ := recvWithin(t, plain, 5*time.Second, "plain snapshot"); ids(ev) != "gone,keep" {
 		t.Errorf("snapshot without includeArchived = %q, want gone,keep", ids(ev))
@@ -128,17 +135,6 @@ func TestItemChangedArchive(t *testing.T) {
 	if ev.Type != model.ChangeTypeUpdated || ev.ItemID != "gone" {
 		t.Errorf("full subscriber got %v %s, want UPDATED gone", ev.Type, ev.ItemID)
 	}
-}
-
-func sortedStrings(s []string) []string {
-	for i := range s {
-		for j := i + 1; j < len(s); j++ {
-			if s[j] < s[i] {
-				s[i], s[j] = s[j], s[i]
-			}
-		}
-	}
-	return s
 }
 
 // rowFields is the selection of one list row.

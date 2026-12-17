@@ -164,6 +164,29 @@ func TestCompressGzipsLargeResponses(t *testing.T) {
 	})
 }
 
+// A cache keys on Vary, so every compressible response names Accept-Encoding,
+// whatever the client offered and however small the body; other types do not.
+func TestCompressVaryOnEveryCompressibleResponse(t *testing.T) {
+	_, url := compressTestRouter(t)
+	for _, tc := range []struct {
+		name, path, accept string
+		want               bool
+	}{
+		{"small json, gzip offered", "/json/100", "gzip", true},
+		{"small json, nothing offered", "/json/100", "", true},
+		{"large json, nothing offered", "/json/5000", "", true},
+		{"refused gzip", "/json/5000", "gzip;q=0", true},
+		{"png", "/photo.png", "gzip", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp, _ := rawGet(t, url+tc.path, tc.accept, nil)
+			if got := resp.Header.Get("Vary") == "Accept-Encoding"; got != tc.want {
+				t.Errorf("Vary = %q, want Accept-Encoding: %v", resp.Header.Get("Vary"), tc.want)
+			}
+		})
+	}
+}
+
 func TestCompressLeavesAlone(t *testing.T) {
 	_, url := compressTestRouter(t)
 
@@ -177,6 +200,8 @@ func TestCompressLeavesAlone(t *testing.T) {
 		{"client that refuses gzip", "/json/5000", "gzip;q=0, br", nil},
 		{"type already compressed", "/photo.png", "gzip", nil},
 		{"range request", "/app.js", "gzip", http.Header{"Range": {"bytes=0-99"}}},
+		{"cross-site request (BREACH)", "/json/5000", "gzip", http.Header{"Sec-Fetch-Site": {"cross-site"}}},
+		{"refusal after another parameter", "/json/5000", "gzip;level=1;q=0", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -189,6 +214,13 @@ func TestCompressLeavesAlone(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("same-origin request keeps gzip", func(t *testing.T) {
+		resp, _ := rawGet(t, url+"/json/5000", "gzip", http.Header{"Sec-Fetch-Site": {"same-origin"}})
+		if resp.Header.Get("Content-Encoding") != "gzip" {
+			t.Errorf("Content-Encoding = %q, want gzip", resp.Header.Get("Content-Encoding"))
+		}
+	})
 
 	t.Run("no body status", func(t *testing.T) {
 		resp, _ := rawGet(t, url+"/nocontent", "gzip", nil)

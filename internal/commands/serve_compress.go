@@ -26,16 +26,29 @@ var gzipPool = sync.Pool{New: func() any { return gzip.NewWriter(nil) }}
 const gqlWebsocketCompression = coderws.CompressionNoContextTakeover
 
 // compressMiddleware gzips the responses of text-like content once they reach
-// gzipMinBytes, for a client that offers gzip. WebSocket upgrades, range
-// requests and responses that carry a Content-Encoding already pass untouched.
+// gzipMinBytes, for a client that offers gzip. WebSocket upgrades pass
+// untouched. Range requests, HEAD, cross-site requests and responses that
+// carry a Content-Encoding stay uncompressed.
+//
+// A cross-site request (Sec-Fetch-Site: cross-site) is never compressed: the
+// session cookie is SameSite=Lax, so a page of another site can make the browser
+// send it with a top-level GET, and the size of a compressed answer that mixes
+// attacker-chosen input with a secret leaks the secret (BREACH). The app's own
+// requests are same-origin and keep gzip; clients that send no Sec-Fetch-Site
+// header (curl, other tools) are not browsers and keep it too.
+//
+// Every compressible response says Vary: Accept-Encoding, compressed or not,
+// so a cache never hands the wrong form to the next client.
 func compressMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		r := c.Request
-		if !acceptsGzip(r) || r.Method == http.MethodHead || r.Header.Get("Upgrade") != "" || r.Header.Get("Range") != "" {
+		if r.Header.Get("Upgrade") != "" {
 			c.Next()
 			return
 		}
-		w := &gzipResponseWriter{ResponseWriter: c.Writer}
+		offer := acceptsGzip(r) && r.Method != http.MethodHead && r.Header.Get("Range") == "" &&
+			r.Header.Get("Sec-Fetch-Site") != "cross-site"
+		w := &gzipResponseWriter{ResponseWriter: c.Writer, offer: offer}
 		c.Writer = w
 		defer w.finish()
 		c.Next()
@@ -51,8 +64,12 @@ func acceptsGzip(r *http.Request) bool {
 			if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
 				continue
 			}
-			if q, ok := strings.CutPrefix(strings.ReplaceAll(params, " ", ""), "q="); ok {
-				if f, err := strconv.ParseFloat(q, 64); err == nil && f == 0 {
+			for _, p := range strings.Split(params, ";") {
+				key, q, _ := strings.Cut(strings.TrimSpace(p), "=")
+				if !strings.EqualFold(strings.TrimSpace(key), "q") {
+					continue
+				}
+				if f, err := strconv.ParseFloat(strings.TrimSpace(q), 64); err == nil && f == 0 {
 					return false
 				}
 			}
@@ -86,6 +103,7 @@ func compressibleType(contentType string) bool {
 // is and net/http sets its Content-Length.
 type gzipResponseWriter struct {
 	gin.ResponseWriter
+	offer   bool // the request allows gzip
 	pending []byte
 	decided bool
 	gz      *gzip.Writer // nil when the response goes out uncompressed
@@ -135,10 +153,15 @@ func (w *gzipResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWri
 func (w *gzipResponseWriter) decide(big bool) {
 	w.decided = true
 	h := w.Header()
-	if !big || h.Get("Content-Encoding") != "" || !compressibleType(h.Get("Content-Type")) || !bodyAllowed(w.Status()) {
+	if !compressibleType(h.Get("Content-Type")) {
 		return
 	}
-	h.Add("Vary", "Accept-Encoding")
+	if !strings.Contains(strings.ToLower(strings.Join(h.Values("Vary"), ",")), "accept-encoding") {
+		h.Add("Vary", "Accept-Encoding")
+	}
+	if !w.offer || !big || h.Get("Content-Encoding") != "" || !bodyAllowed(w.Status()) {
+		return
+	}
 	h.Set("Content-Encoding", "gzip")
 	h.Del("Content-Length")
 	if et := h.Get("Etag"); et != "" && !strings.HasPrefix(et, "W/") {

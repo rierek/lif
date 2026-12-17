@@ -68,6 +68,9 @@ func (f *archiveFilter) event(ev itemcore.ItemEvent) (*model.ItemChangeEvent, bo
 		delete(f.known, ev.ItemID)
 		return &model.ItemChangeEvent{Type: model.ChangeTypeDeleted, ItemID: ev.ItemID}, true
 	default:
+		if !held {
+			gql.Type = model.ChangeTypeCreated // an item back from the archive is new to this subscriber
+		}
 		f.known[ev.ItemID] = struct{}{}
 		return gql, true
 	}

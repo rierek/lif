@@ -94,7 +94,7 @@ GraphQL has no `ready` argument. `lif next` and `lif list --ready` build "ready"
 
 ## Subscriptions
 
-`itemChanged(includeInitial: Boolean = false)` delivers `ItemChangeEvent { type, item, items, itemId }`. `type` is `INITIAL_SNAPSHOT`, `CREATED`, `UPDATED` or `DELETED`. A subscriber that is too slow also receives an `INITIAL_SNAPSHOT`. Subscriptions run only over the WebSocket of `lif-serve`, not through `lif graphql`. The server group adds `worktreesChanged`, `agentSessionChanged`, `activeAgentStatuses`, `workspaceStatuses`. See [Live updates](../web-server/#live-updates).
+`itemChanged(includeInitial: Boolean = false, includeArchived: Boolean = false)` delivers `ItemChangeEvent { type, item, items, itemId }`. `type` is `INITIAL_SNAPSHOT`, `CREATED`, `UPDATED` or `DELETED`. A subscriber that is too slow also receives an `INITIAL_SNAPSHOT`. Items of the archive directory stay out of the snapshot and the events unless `includeArchived` is `true`; a subscriber that holds an item and sees it archived receives `DELETED` for it, and an item that comes back from the archive arrives as `CREATED`. Subscriptions run only over the WebSocket of `lif-serve`, not through `lif graphql`. The server group adds `worktreesChanged`, `agentSessionChanged`, `activeAgentStatuses`, `workspaceStatuses`. See [Live updates](../web-server/#live-updates).
 
 ## Examples
 

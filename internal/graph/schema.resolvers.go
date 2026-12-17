@@ -981,9 +981,10 @@ func (r *queryResolver) ListFiles(ctx context.Context, workspaceID *string, pref
 }
 
 // ItemChanged is the resolver for the itemChanged field.
-func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool) (<-chan *model.ItemChangeEvent, error) {
+func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error) {
 	// Subscribe to item events from itemcore
 	eventCh, unsubscribe := r.Core.Subscribe()
+	filter := newArchiveFilter(includeArchived != nil && *includeArchived)
 
 	// Create buffered output channel for GraphQL to reduce backpressure on the
 	// subscriber channel. Without buffering, the resolver blocks on sends to gqlgen's
@@ -1000,7 +1001,7 @@ func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *
 		// events for this subscriber, incremental updates would build on an
 		// incomplete history, so the client replaces its state wholesale.
 		sendSnapshot := func() bool {
-			items := r.Core.All()
+			items := filter.snapshot(r.Core.All())
 			cfg := r.Core.Config()
 			item.SortByStatusPriorityAndType(items, cfg.StatusNames(), cfg.PriorityNames(), cfg.TypeNames())
 
@@ -1020,6 +1021,9 @@ func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *
 			if !sendSnapshot() {
 				return
 			}
+		} else {
+			// No snapshot: the client holds the live items from elsewhere.
+			filter.snapshot(r.Core.All())
 		}
 
 		for {
@@ -1042,19 +1046,9 @@ func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *
 						continue
 					}
 
-					gqlEvent := &model.ItemChangeEvent{
-						ItemID: event.ItemID,
-						Item:   event.Item,
-					}
-
-					// Convert event type
-					switch event.Type {
-					case itemcore.EventCreated:
-						gqlEvent.Type = model.ChangeTypeCreated
-					case itemcore.EventUpdated:
-						gqlEvent.Type = model.ChangeTypeUpdated
-					case itemcore.EventDeleted:
-						gqlEvent.Type = model.ChangeTypeDeleted
+					gqlEvent, ok := filter.event(event)
+					if !ok {
+						continue
 					}
 
 					select {

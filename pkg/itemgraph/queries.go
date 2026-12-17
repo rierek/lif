@@ -2,6 +2,7 @@ package itemgraph
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/rierek/lif/internal/gitutil"
@@ -9,6 +10,9 @@ import (
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph/model"
 )
+
+// ErrUnknownRoot marks a descendantsOf filter whose root item does not exist.
+var ErrUnknownRoot = errors.New("unknown item")
 
 // Item returns a single item by ID, or nil if not found.
 func (r *CoreResolver) Item(ctx context.Context, id string) (*item.Item, error) {
@@ -52,7 +56,7 @@ func (r *CoreResolver) ItemIDs(ctx context.Context, filter *model.ItemFilter) ([
 func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, searched bool, err error) {
 	if filter != nil && filter.DescendantsOf != nil && *filter.DescendantsOf != "" {
 		if _, ok := r.Core.NormalizeID(*filter.DescendantsOf); !ok {
-			return nil, false, fmt.Errorf("descendantsOf: unknown item %q", *filter.DescendantsOf)
+			return nil, false, fmt.Errorf("descendantsOf: %w %q", ErrUnknownRoot, *filter.DescendantsOf)
 		}
 	}
 	if filter != nil && filter.Search != nil && *filter.Search != "" {

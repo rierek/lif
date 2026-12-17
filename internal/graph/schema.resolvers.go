@@ -8,6 +8,7 @@ package graph
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"log"
 	"os/exec"
@@ -23,6 +24,7 @@ import (
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
+	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
 )
 
@@ -1440,11 +1442,16 @@ func (r *subscriptionResolver) ItemIdsChanged(ctx context.Context, filter *model
 					return
 				}
 				// One read per batch: the set is recomputed from the store, so
-				// a burst costs one query and at most one message. A failing
-				// re-run (descendantsOf item deleted) leaves an empty set.
+				// a burst costs one query and at most one message. A deleted
+				// descendantsOf root leaves an empty set; any other failure
+				// is logged and keeps the last set.
 				ids, err := r.CoreResolver.ItemIDs(ctx, filter)
+				if errors.Is(err, itemgraph.ErrUnknownRoot) {
+					ids, err = []string{}, nil
+				}
 				if err != nil {
-					ids = []string{}
+					log.Printf("itemIdsChanged: recompute failed, keeping the last set: %v", err)
+					continue
 				}
 				if slices.Equal(ids, last) {
 					continue

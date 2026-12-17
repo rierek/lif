@@ -1,11 +1,12 @@
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { isFiltered, tagOptions } from '@/components/find/facet-state';
 import { toItemFilter } from '@/components/find/item-filter';
 import { FindBar } from '@/components/find/find-bar';
 import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';
 import { ItemsTable } from '@/components/items-table/items-table';
+import { useRoomBelow } from '@/components/items-table/use-fill-height';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { closeStep, OPENED_HERE } from '@/lib/history';
 import { orderRows, type OrderConfig } from '@/lib/order';
@@ -28,6 +29,8 @@ export function ItemsPage() {
   const itemId = search.item ?? null;
   const desk = useDesk();
   const [dock, setDock] = useState<HTMLElement | null>(null);
+  // The docked panel fills the column down to the end of the main area, so its bottom edge is on screen.
+  const room = useRoomBelow(dock);
   const [expanded, setExpanded] = useState(false);
   // The drawer loads on the first open and stays mounted after it; its content keeps the last item while the panel leaves.
   const [shown, setShown] = useState(itemId);
@@ -117,7 +120,7 @@ export function ItemsPage() {
   const filtered = isFiltered(state);
   const docked = desk && held;
   return (
-    <div className={docked ? cn('grid items-start gap-4', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_28rem]') : undefined}>
+    <div className={docked ? cn('grid items-start', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_28rem] gap-4') : undefined}>
       {/* Expanded, the list gives up its room but keeps its width and scroll; hidden, it leaves the tab order and the accessibility tree. */}
       <div className={cn('min-w-0', docked && expanded && 'invisible h-0 overflow-hidden')}>
         <FindBar
@@ -150,7 +153,9 @@ export function ItemsPage() {
           onOpen={openItem}
         />
       </div>
-      {docked && <aside ref={setDock} aria-label="Item" className="min-w-0" />}
+      {docked && (
+        <aside ref={setDock} aria-label="Item" className="min-w-0" style={room ? ({ '--dock-h': room } as CSSProperties) : undefined} />
+      )}
       {shown !== null && (
         <Suspense fallback={null}>
           <ItemDrawer

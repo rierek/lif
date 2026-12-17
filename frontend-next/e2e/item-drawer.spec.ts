@@ -184,6 +184,27 @@ test.describe('item drawer', () => {
     expect(errors).toEqual([]);
   });
 
+  test('the drawer ends inside the window and only its body scrolls, the header stays', async ({ page, lif, app }) => {
+    const body = Array.from({ length: 60 }, (_, n) => `Paragraph ${n + 1}: text that goes on and on.`).join('\n\n');
+    const id = await lif.create('Drawer Long', { body });
+    for (let n = 0; n < 30; n++) await lif.create(`Filler ${n}`);
+    await app.goto(`/items?item=${id}`);
+    const drawer = app.items.drawer();
+    await expect(app.items.drawerTitle('Drawer Long')).toBeVisible();
+    // The bottom edge is on screen (border and radius with it), at scroll 0 of the page and of the body.
+    await expect(async () => {
+      const box = (await drawer.boundingBox())!;
+      const room = page.viewportSize()!.height - (box.y + box.height);
+      expect(room).toBeGreaterThanOrEqual(0);
+      expect(room).toBeLessThanOrEqual(24);
+    }).toPass();
+    expect(await drawer.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await drawer.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const head = (await app.items.drawerTitle('Drawer Long').boundingBox())!;
+    const top = (await drawer.boundingBox())!.y;
+    expect(head.y - top).toBeLessThan(40);
+  });
+
   test.describe('docked column', () => {
     test.beforeEach(({}, testInfo) => {
       test.skip(testInfo.project.name === 'phone', 'the docked column and the usable list need md and above');

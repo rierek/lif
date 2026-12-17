@@ -235,9 +235,10 @@ const icon = { "aria-hidden": true, viewBox: "0 0 16 16", width: 16, height: 16,
 /**
  * The head of a drawer: the title, an expand control and the close button in one row. It stays at the top while the content scrolls and sits
  * in the padding of the panel, so the first field never touches the edge. The expand control shows for a docked panel and for one from the
- * left or right edge, not for one from the top or bottom. `labels` names both buttons; the item has no text of its own.
+ * left or right edge, not for one from the top or bottom. `labels` names both buttons; the item has no text of its own. `meta` is one
+ * quiet line under the row (an id, a status); it stays with the header while the content scrolls.
  */
-function DrawerHeader({ labels, className, ...props }: DrawerPrimitive.Title.Props & { labels: DrawerHeaderLabels }) {
+function DrawerHeader({ labels, meta, className, ...props }: DrawerPrimitive.Title.Props & { labels: DrawerHeaderLabels; meta?: React.ReactNode }) {
   const side = useContext(SideContext)
   const docked = useContext(DockedContext)
   const expand = useContext(ExpandContext)
@@ -246,7 +247,7 @@ function DrawerHeader({ labels, className, ...props }: DrawerPrimitive.Title.Pro
   return (
     <div
       className={cn(
-        "sticky z-10 mb-4 flex items-start justify-between gap-2 border-b border-border bg-drawer py-3",
+        "sticky z-10 mb-4 flex flex-wrap items-start justify-between gap-x-2 gap-y-1 border-b border-border bg-drawer py-3",
         docked ? "-top-4 -mx-(--drawer-px,1rem) -mt-4 px-(--drawer-px,1rem)" : "-top-6 -mx-(--drawer-px,1.5rem) -mt-6 px-(--drawer-px,1.5rem)",
       )}
     >
@@ -268,6 +269,7 @@ function DrawerHeader({ labels, className, ...props }: DrawerPrimitive.Title.Pro
           <path d="M3 3l10 10M13 3L3 13" />
         </svg>
       </DrawerPrimitive.Close>
+      {meta != null && <div className="basis-full">{meta}</div>}
     </div>
   )
 }

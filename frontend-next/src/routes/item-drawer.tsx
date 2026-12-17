@@ -20,6 +20,10 @@ export interface ItemDrawerProps {
   onClosed: () => void;
 }
 
+// The docked panel takes the height of its column (`--dock-h`, set by the page) instead of the FEK default of the window height less 2rem,
+// which ignores the header above the column. Expanded, the readable width grows to hold a main column and a side column (76rem).
+const DOCKED = 'h-(--dock-h) max-h-(--dock-h) data-expanded:[--drawer-px:max(1rem,calc((100cqw-76rem)/2))]';
+
 const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse' };
 
 /**
@@ -47,11 +51,14 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
       onOpenChange={(next) => !next && onClose()}
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
-      <DrawerContent container={dock ?? undefined} width="28rem" initialFocus={title} finalFocus={false}>
-        <DrawerHeader ref={title} tabIndex={-1} labels={LABELS}>
+      <DrawerContent container={dock ?? undefined} width="28rem" className={dock ? DOCKED : undefined} initialFocus={title} finalFocus={false}>
+        <DrawerHeader ref={title} tabIndex={-1} labels={LABELS} className="outline-none">
           {item?.title ?? (loaded ? id : 'Loading')}
         </DrawerHeader>
-        <ItemDetails key={gone ? 'gone' : 'here'} id={id} />
+        {/* The content lays itself out by the width it gets (`@3xl:`), the panel is a size container only while expanded. */}
+        <div className="@container">
+          <ItemDetails key={gone ? 'gone' : 'here'} id={id} />
+        </div>
       </DrawerContent>
     </Drawer>
   );

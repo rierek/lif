@@ -35,7 +35,9 @@ function setup(reply: Reply | ((vars: Record<string, unknown>) => Reply) = { dat
 }
 
 /** One call per method of the mutator, so a new method without `ifMatch` has to be added here and shows up. */
-const calls: Record<keyof Mutator, (m: Mutator, etag: string) => Promise<unknown>> = {
+/** `createItem` takes no etag: it has its own test below. */
+type Writes = Exclude<keyof Mutator, 'createItem'>;
+const calls: Record<Writes, (m: Mutator, etag: string) => Promise<unknown>> = {
   updateItem: (m, etag) => m.updateItem('x-1', etag, { title: 'new' }),
   updateItems: (m, etag) => m.updateItems([{ id: 'x-1', etag, patch: { status: 'done' } }]),
   completeItem: (m, etag) => m.completeItem('x-1', etag, { summary: 'done', commit: 'HEAD' }),
@@ -48,7 +50,7 @@ const calls: Record<keyof Mutator, (m: Mutator, etag: string) => Promise<unknown
   removeBlockedBy: (m, etag) => m.removeBlockedBy('x-1', etag, 'x-2')
 };
 
-describe.each(Object.keys(calls) as (keyof Mutator)[])('%s', (name) => {
+describe.each(Object.keys(calls) as Writes[])('%s', (name) => {
   it('sends the etag as ifMatch', async () => {
     const { mutation, mutator } = setup();
     await calls[name](mutator, 'e1');
@@ -101,6 +103,14 @@ describe('answers', () => {
     const { link, mutator } = setup({ error: new CombinedError({ networkError: new Error('offline') }) });
     await expect(mutator.updateItem('x-1', 'e1', {})).rejects.toBeInstanceOf(WriteError);
     expect(link.wrote).not.toHaveBeenCalled();
+  });
+});
+
+describe('createItem', () => {
+  it('sends the input as it is and no ifMatch', async () => {
+    const { mutation, mutator } = setup();
+    await mutator.createItem({ title: 'New parent', type: 'epic' });
+    expect(mutation.mock.calls[0][1]).toEqual({ input: { title: 'New parent', type: 'epic' } });
   });
 });
 

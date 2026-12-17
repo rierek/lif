@@ -3,6 +3,7 @@ import {
   AddBlockedByDocument,
   AddBlockingDocument,
   CompleteItemDocument,
+  CreateItemDocument,
   DeleteItemDocument,
   RemoveBlockedByDocument,
   RemoveBlockingDocument,
@@ -67,10 +68,12 @@ export interface ItemChange {
 
 /**
  * The item writes of the UI. Every method takes the etag of the row the change is based on and sends it as `ifMatch`.
- * `createItem` takes no `ifMatch`; the UI does not create items.
+ * `createItem` takes no `ifMatch`: a new item has no file to compare. The UI creates only a parent for the bulk bar.
  */
 export interface Mutator {
   updateItem(id: string, etag: string, patch: ItemPatch): Promise<ItemRowFragment>;
+  /** Creates an item. `title` and `type` are all the bar sends; the server sets the rest. */
+  createItem(input: { title: string; type: string }): Promise<ItemRowFragment>;
   /** Several items in one call. A refusal writes nothing; a failed write stops the rest. Both fail with a `BatchError`. */
   updateItems(changes: readonly ItemChange[]): Promise<ItemRowFragment[]>;
   /** Completes the item; the server writes the status and the summary section. `commit` is a git ref, empty for none. */
@@ -124,6 +127,7 @@ export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mut
 
   return {
     updateItem: (id, etag, patch) => send(UpdateItemDocument, etag, { id, input: { ...patch, ifMatch: etag } }),
+    createItem: (input) => send(CreateItemDocument, [], { input }),
     updateItems: (changes) =>
       send(
         UpdateItemsDocument,

@@ -82,6 +82,13 @@ mutation UpdateItems($changes: [ItemChangeInput!]!) {
   }
 }
 
+# A new item (the bar creates a parent from a title). It has no file yet, so there is nothing to compare: no ifMatch.
+mutation CreateItem($input: CreateItemInput!) {
+  createItem(input: $input) {
+    ...ItemRow
+  }
+}
+
 # The server writes the status and the section texts (D95); the client sends only what the person typed.
 mutation CompleteItem($id: ID!, $summary: String, $commit: String, $ifMatch: String!) {
   completeItem(id: $id, summary: $summary, commit: $commit, ifMatch: $ifMatch) {

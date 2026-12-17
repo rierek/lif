@@ -12,8 +12,8 @@ export function pruneChecked(checked: ReadonlySet<string>, rows: readonly Row[])
   return shown.length === checked.size ? checked : new Set(shown.map((row) => row.id));
 }
 
-/** The fields a bulk change sets to one value, and the two that add a tag to the rows or remove one. */
-export type BulkField = 'status' | 'type' | 'priority' | 'addTags' | 'removeTags';
+/** The fields a bulk change sets to one value (`parent`: an item ID, or `''` for none), and the two that add a tag to the rows or remove one. */
+export type BulkField = 'status' | 'type' | 'priority' | 'parent' | 'addTags' | 'removeTags';
 
 const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** The spelling of `tag` the row stores, or `undefined` (tags compare without case). */
@@ -27,6 +27,8 @@ function patchOf(row: Row, field: BulkField, value: string, defaultPriority: str
       const have = tagOf(row, value);
       return have === undefined ? null : { removeTags: [have] };
     }
+    case 'parent':
+      return (row.parentId ?? '') === value ? null : { parent: value };
     case 'priority':
       return (row.priority || defaultPriority) === value ? null : { priority: value };
     default:
@@ -46,8 +48,16 @@ export function bulkChanges(rows: readonly Row[], field: BulkField, value: strin
   });
 }
 
-/** What the bar tells after a bulk write. */
-export type BulkOutcome =
+/** An item the action created before it wrote the rows (a new parent). */
+export interface Created {
+  id: string;
+  title: string;
+}
+
+/** What the bar tells after a bulk write; `created` is the item the action made first, which exists whatever the write did. */
+export type BulkOutcome = Result & { created?: Created };
+
+type Result =
   | { kind: 'done'; count: number }
   /** The server refused the call and wrote nothing. `again`: a refusal is a conflict, so repeating the action on the current rows may work. */
   | { kind: 'refused'; failures: readonly BatchFailure[]; again: boolean }

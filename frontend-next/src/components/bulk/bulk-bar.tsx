@@ -5,8 +5,9 @@ import { useConnectionState } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { BulkReport } from './bulk-report';
 import { FieldAction } from './field-action';
+import { ParentAction } from './parent-action';
 import { TagAction } from './tag-action';
-import { useBulkRun, type Build } from './use-bulk-run';
+import { useBulkRun, type Build, type Create } from './use-bulk-run';
 
 const BUSY_TEXT = 'A bulk change is being written.';
 
@@ -18,7 +19,7 @@ interface Bulk {
   /** The part of `off` that lasts: the connection. A write running ends by itself, so a field that holds the focus stays enabled. */
   reason: string | null;
   defaultPriority: string;
-  run: (build: Build) => Promise<void>;
+  run: (build: Build, create?: Create) => Promise<void>;
 }
 const BulkContext = createContext<Bulk | null>(null);
 export function useBulk(): Bulk {
@@ -60,6 +61,7 @@ export function BulkBar({ rows, onClear }: { rows: readonly Row[]; onClear: () =
         <FieldAction field="priority" label="Priority" entries={workflow.priorities} />
         <TagAction field="addTags" label="Add tag" />
         <TagAction field="removeTags" label="Remove tag" />
+        <ParentAction />
       </BulkContext.Provider>
       {reason && (
         <span data-testid="bulk-blocked" className="text-xs text-text-muted">

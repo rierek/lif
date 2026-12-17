@@ -38,6 +38,24 @@ describe('bulkChanges with tags', () => {
   });
 });
 
+describe('bulkChanges with a parent', () => {
+  const rows = [row('a'), row('b', { parentId: 'p' }), row('c', { parentId: 'q' })];
+
+  it('moves the rows whose parent differs, each with its live etag', () => {
+    expect(bulkChanges(rows, 'parent', 'p')).toEqual([
+      { id: 'a', etag: 'e-a', patch: { parent: 'p' } },
+      { id: 'c', etag: 'e-c', patch: { parent: 'p' } }
+    ]);
+  });
+
+  it('clears the parent of the rows that have one (an empty value), not of those without', () => {
+    expect(bulkChanges(rows, 'parent', '')).toEqual([
+      { id: 'b', etag: 'e-b', patch: { parent: '' } },
+      { id: 'c', etag: 'e-c', patch: { parent: '' } }
+    ]);
+  });
+});
+
 describe('bulkChanges', () => {
   const rows = [row('a'), row('b', { status: 'in-progress' }), row('c', { type: 'bug' })];
 

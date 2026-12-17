@@ -117,6 +117,12 @@ export class BulkPage {
   /** The tag fields of the bar ("Add tag", "Remove tag") and one of their options by tag. */
   tagField = (name: 'Add tag' | 'Remove tag') => this.bar().getByRole('combobox', { name });
   tagOption = (tag: string) => this.page.getByRole('option', { name: new RegExp(`^${tag} changes`) });
+  /** The parent picker of the bar: its popup (named by the bar's button), its input, and its parts. */
+  parentPicker = () => this.page.getByRole('dialog', { name: 'Parent of the checked items' });
+  parentField = () => this.parentPicker().getByRole('combobox', { name: 'Parent' });
+  parentScope = () => this.parentPicker().getByTestId('picker-scope');
+  /** The line that says what the last action created. */
+  created = () => this.bar().getByTestId('bulk-created');
   /** The polite "Changed N items" line, and the alert of a refusal or a stop with its failed items. */
   done = () => this.bar().getByTestId('bulk-done');
   problem = () => this.bar().getByTestId('bulk-problem');

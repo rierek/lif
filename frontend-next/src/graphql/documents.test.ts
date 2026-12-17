@@ -18,6 +18,7 @@ const ALLOWED = {
   mutation: {
     updateItem: 'input',
     updateItems: 'changes',
+    createItem: 'none',
     completeItem: 'argument',
     scrapItem: 'argument',
     deleteItem: 'argument',

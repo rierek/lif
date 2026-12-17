@@ -1,0 +1,111 @@
+package itemgraph
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/itemcore"
+)
+
+// MaxBatchChanges is the most changes one UpdateItems call takes.
+const MaxBatchChanges = 5000
+
+// ItemChange is one change of a batch: the item and what to do with it. The
+// input carries its own IfMatch, so every item is checked against its own etag.
+type ItemChange struct {
+	ID    string
+	Input model.UpdateItemInput
+}
+
+// BatchFailure is one change that was refused or failed, with the ID as the
+// caller gave it.
+type BatchFailure struct {
+	ID  string
+	Err error
+}
+
+// BatchError is the failure of UpdateItems. After a refused check, Failures
+// lists every change that fails the check in input order, and nothing was
+// written. After a failed write, Failures holds that one change, Written the
+// items already written, in input order, and Skipped the IDs not written.
+type BatchError struct {
+	Failures []BatchFailure
+	Written  []*item.Item
+	Skipped  []string
+}
+
+func (e *BatchError) Error() string {
+	lines := make([]string, len(e.Failures))
+	for i, f := range e.Failures {
+		lines[i] = fmt.Sprintf("%s: %v", f.ID, f.Err)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// Unwrap returns the first failure, so a caller that classifies an error by
+// its type (a gate's block, a conflict, a policy violation) sees the cause.
+func (e *BatchError) Unwrap() error { return e.Failures[0].Err }
+
+// UpdateItems applies one change per item. It first checks every change,
+// without a write and without a gate: the item exists, its ID occurs once,
+// its IfMatch matches, and the parent, type, link and status-policy rules of
+// UpdateItem hold for the item with the change applied. If any change fails,
+// nothing is written and the error lists them all. Otherwise the changes are
+// written in input order through UpdateItem, which runs the gates, and the
+// first failed write stops the batch. opts apply to every change.
+func (r *CoreResolver) UpdateItems(ctx context.Context, changes []ItemChange, opts ...itemcore.UpdateOption) ([]*item.Item, error) {
+	if len(changes) == 0 {
+		return nil, itemcore.Invalid("changes must not be empty")
+	}
+	if len(changes) > MaxBatchChanges {
+		return nil, itemcore.Invalid("too many changes: %d, at most %d", len(changes), MaxBatchChanges)
+	}
+
+	ids := make([]string, len(changes))
+	count := make(map[string]int, len(changes))
+	for i, c := range changes {
+		ids[i], _ = r.Core.NormalizeID(c.ID)
+		count[ids[i]]++
+	}
+	var failures []BatchFailure
+	for i, c := range changes {
+		var err error
+		if count[ids[i]] > 1 {
+			err = itemcore.Invalid("%s occurs more than once in the call", c.ID)
+		} else {
+			err = r.checkUpdate(c, opts)
+		}
+		if err != nil {
+			failures = append(failures, BatchFailure{ID: c.ID, Err: err})
+		}
+	}
+	if failures != nil {
+		return nil, &BatchError{Failures: failures}
+	}
+
+	written := make([]*item.Item, 0, len(changes))
+	for i, c := range changes {
+		b, err := r.UpdateItem(ctx, c.ID, c.Input, opts...)
+		if err != nil {
+			return nil, &BatchError{
+				Failures: []BatchFailure{{ID: c.ID, Err: err}},
+				Written:  written,
+				Skipped:  ids[i+1:],
+			}
+		}
+		written = append(written, b)
+	}
+	return written, nil
+}
+
+// checkUpdate judges one change like the write would, short of the write.
+func (r *CoreResolver) checkUpdate(c ItemChange, opts []itemcore.UpdateOption) error {
+	p, err := r.applyUpdate(c.ID, c.Input)
+	if err != nil {
+		return err
+	}
+	return r.Core.CheckUpdate(p.prev, p.b, c.Input.IfMatch, opts...)
+}

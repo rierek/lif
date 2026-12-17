@@ -345,6 +345,20 @@ type Mutation {
   updateItem(id: ID!, input: UpdateItemInput!): Item!
 
   """
+  Update several items in one call, one change per item, each with its own
+  ifMatch. Every change is checked before the first write (the item exists,
+  its ID occurs once, the ifMatch matches, the parent, type, link and status
+  rules hold); one refusal writes nothing. Then the changes are written in
+  order, each as an updateItem, and each emits its own itemChanged event. The
+  call takes 1 to 5000 changes. On failure the error carries extensions.code
+  (the first failure's), extensions.failures [{id, code, message}] (every
+  refused change after a check, the failed write after a write),
+  extensions.written [{id, etag}] and extensions.skipped [ID] (the changes
+  not written, after a failed write).
+  """
+  updateItems(changes: [ItemChangeInput!]!): [Item!]!
+
+  """
   Delete an item by ID (automatically removes incoming links). A non-empty
   ifMatch that differs from the item's etag fails with CONFLICT before any
   file changes.
@@ -532,6 +546,15 @@ input CreateItemInput {
   blockedBy: [String!]
   "ID prefix for this item: the configured prefix or an entry of extra_prefixes; any other prefix is refused"
   prefix: String
+}
+
+"""
+One change of updateItems: the item and its update. The update's ifMatch is
+checked against this item.
+"""
+input ItemChangeInput {
+  id: ID!
+  input: UpdateItemInput!
 }
 
 """

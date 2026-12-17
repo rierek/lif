@@ -128,7 +128,19 @@ func (r *CoreResolver) UpdateItem(ctx context.Context, id string, input model.Up
 	return r.retryStale(id, input.IfMatch, func() (*item.Item, error) { return r.updateItem(ctx, id, input, opts...) })
 }
 
-func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.UpdateItemInput, opts ...itemcore.UpdateOption) (*item.Item, error) {
+// pendingUpdate is an update with all of its input applied and nothing
+// written: prev is the stored item, b the item as the write would leave it.
+type pendingUpdate struct {
+	prev, b *item.Item
+	reslug  bool // the title changed and the slug followed it: rename after the write
+}
+
+// applyUpdate applies input to a copy of the stored item and validates the
+// result: the title and body rules, parent, type change, and the blocking and
+// blocked-by links. It writes nothing and runs no gate. updateItem writes the
+// result; the batch write checks every change with it before the first write,
+// so both judge a change by the same rules.
+func (r *CoreResolver) applyUpdate(id string, input model.UpdateItemInput) (*pendingUpdate, error) {
 	b, err := r.Core.Get(id)
 	if err != nil {
 		return nil, err
@@ -279,6 +291,16 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 	if input.RemoveBlockedBy != nil {
 		r.RemoveBlockedByRelationships(b, input.RemoveBlockedBy)
 	}
+
+	return &pendingUpdate{prev: prev, b: b, reslug: reslug}, nil
+}
+
+func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.UpdateItemInput, opts ...itemcore.UpdateOption) (*item.Item, error) {
+	p, err := r.applyUpdate(id, input)
+	if err != nil {
+		return nil, err
+	}
+	prev, b, reslug := p.prev, p.b, p.reslug
 
 	// All input is applied and nothing is written yet: the gate point.
 	opts, err = r.beforeUpdate(prev, b, input.IfMatch, opts)

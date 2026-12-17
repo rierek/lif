@@ -113,6 +113,15 @@ func (r *mutationResolver) UpdateItem(ctx context.Context, id string, input mode
 	return r.CoreResolver.UpdateItem(ctx, id, input)
 }
 
+// UpdateItems is the resolver for the updateItems field.
+func (r *mutationResolver) UpdateItems(ctx context.Context, changes []*model.ItemChangeInput) ([]*item.Item, error) {
+	batch := make([]itemgraph.ItemChange, len(changes))
+	for i, c := range changes {
+		batch[i] = itemgraph.ItemChange{ID: c.ID, Input: *c.Input}
+	}
+	return r.CoreResolver.UpdateItems(ctx, batch)
+}
+
 // DeleteItem is the resolver for the deleteItem field.
 func (r *mutationResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
 	return r.CoreResolver.DeleteItem(ctx, id, ifMatch)

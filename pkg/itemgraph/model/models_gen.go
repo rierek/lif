@@ -235,6 +235,13 @@ type ItemChangeEvent struct {
 	ItemID string `json:"itemId"`
 }
 
+// One change of updateItems: the item and its update. The update's ifMatch is
+// checked against this item.
+type ItemChangeInput struct {
+	ID    string           `json:"id"`
+	Input *UpdateItemInput `json:"input"`
+}
+
 // Filter options for querying items
 type ItemFilter struct {
 	// Full-text search across slug, title, and body using Bleve query syntax.

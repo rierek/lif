@@ -1,0 +1,20 @@
+query ItemList {
+  items {
+    id
+    title
+    status
+    type
+    priority
+  }
+}
+
+query ItemDetail($id: ID!) {
+  item(id: $id) {
+    id
+    title
+    status
+    type
+    priority
+    body
+  }
+}

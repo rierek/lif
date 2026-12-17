@@ -90,6 +90,56 @@ func (r *CoreResolver) ItemBlocking(ctx context.Context, obj *item.Item, filter 
 	return filtered, nil
 }
 
+// ItemBlockedItems resolves the items that wait on this one: the reverse of
+// ItemBlockedBy. It combines both directions, the item's own blocking field AND
+// incoming blocked_by links (other items that list this item in their
+// blocked_by). Broken links are skipped.
+func (r *CoreResolver) ItemBlockedItems(ctx context.Context, obj *item.Item, filter *model.ItemFilter) ([]*item.Item, error) {
+	seen := make(map[string]bool)
+	var result []*item.Item
+
+	for _, targetID := range obj.Blocking {
+		if !seen[targetID] {
+			seen[targetID] = true
+			if target, err := r.Core.Get(targetID); err == nil {
+				result = append(result, target)
+			}
+		}
+	}
+
+	for _, link := range r.Core.FindIncomingLinks(obj.ID) {
+		if link.LinkType == "blocked_by" && !seen[link.FromItem.ID] {
+			seen[link.FromItem.ID] = true
+			result = append(result, link.FromItem)
+		}
+	}
+
+	filtered := ApplyFilter(result, filter, r.Core)
+	cfg := r.Core.Config()
+	cfg.Sorter().Sort(filtered, item.SortDefault, false)
+	return filtered, nil
+}
+
+// ItemActiveBlockers resolves the active blockers of the item and of its
+// ancestors (Core.FindAllBlockers): the items that make it blocked.
+func (r *CoreResolver) ItemActiveBlockers(ctx context.Context, obj *item.Item) ([]*item.Item, error) {
+	blockers := r.Core.FindAllBlockers(obj.ID)
+	if blockers == nil {
+		blockers = []*item.Item{}
+	}
+	r.Core.Config().Sorter().Sort(blockers, item.SortDefault, false)
+	return blockers, nil
+}
+
+// ItemAttachments lists the file names in the item's attachments folder.
+func (r *CoreResolver) ItemAttachments(ctx context.Context, obj *item.Item) ([]string, error) {
+	names, err := r.Core.AttachmentNames(obj.ID)
+	if names == nil {
+		names = []string{}
+	}
+	return names, err
+}
+
 // ItemParent resolves the parent item.
 func (r *CoreResolver) ItemParent(ctx context.Context, obj *item.Item) (*item.Item, error) {
 	if obj.Parent == "" {

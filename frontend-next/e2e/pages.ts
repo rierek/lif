@@ -10,6 +10,13 @@ export class ShellPage {
 
   /** Every href on the page. */
   hrefs = () => this.page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
+
+  /** The navigation that is on screen (the sidebar on the desk, the bottom bar on the phone), if any. */
+  navigation = () => this.page.getByRole('navigation', { name: 'Main' });
+  /** The sidebar and the bottom bar by position, to tell them apart when both exist in the DOM. */
+  sidebar = () => this.page.locator('aside');
+  bottomBar = () => this.page.locator('nav.fixed');
+  navLinkNames = () => this.navigation().getByRole('link').allTextContents();
 }
 
 /**

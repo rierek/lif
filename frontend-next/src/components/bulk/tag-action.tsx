@@ -29,11 +29,11 @@ export function TagAction({ field, label }: { field: 'addTags' | 'removeTags'; l
     </span>
   );
   return (
-    <div className="w-44" title={reason ?? undefined}>
-      {reason !== null && <ReasonText id={reasonId} text={reason} />}
+    <div className="w-44" title={off ?? undefined}>
+      {off !== null && <ReasonText id={reasonId} text={off} />}
       <Combobox
         aria-label={label}
-        aria-describedby={reason !== null ? reasonId : undefined}
+        aria-describedby={off !== null ? reasonId : undefined}
         items={options}
         itemLabel={text}
         itemKey={text}

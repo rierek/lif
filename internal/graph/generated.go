@@ -101,8 +101,20 @@ type ComplexityRoot struct {
 	}
 
 	ConfigValue struct {
-		Color func(childComplexity int) int
-		Name  func(childComplexity int) int
+		AllowedParents func(childComplexity int) int
+		Archive        func(childComplexity int) int
+		Color          func(childComplexity int) int
+		Emphasis       func(childComplexity int) int
+		Name           func(childComplexity int) int
+		Rank           func(childComplexity int) int
+		Roadmap        func(childComplexity int) int
+		Short          func(childComplexity int) int
+	}
+
+	CreateDefaults struct {
+		Priority func(childComplexity int) int
+		Status   func(childComplexity int) int
+		Type     func(childComplexity int) int
 	}
 
 	FileChange struct {
@@ -205,6 +217,7 @@ type ComplexityRoot struct {
 		AllFileChanges        func(childComplexity int, path *string) int
 		AllFileDiff           func(childComplexity int, filePath string, path *string) int
 		BranchStatus          func(childComplexity int, path *string) int
+		CreateDefaults        func(childComplexity int) int
 		FileChanges           func(childComplexity int, path *string) int
 		FileDiff              func(childComplexity int, filePath string, staged bool, path *string) int
 		HasDirtyItems         func(childComplexity int) int
@@ -332,6 +345,7 @@ type QueryResolver interface {
 	Statuses(ctx context.Context) ([]*model.ConfigValue, error)
 	Types(ctx context.Context) ([]*model.ConfigValue, error)
 	Priorities(ctx context.Context) ([]*model.ConfigValue, error)
+	CreateDefaults(ctx context.Context) (*model.CreateDefaults, error)
 	ListFiles(ctx context.Context, workspaceID *string, prefix string, limit *int) ([]*model.FileEntry, error)
 }
 type SubscriptionResolver interface {
@@ -578,18 +592,73 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.BranchStatus.HasConflicts(childComplexity), true
 
+	case "ConfigValue.allowedParents":
+		if e.ComplexityRoot.ConfigValue.AllowedParents == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConfigValue.AllowedParents(childComplexity), true
+	case "ConfigValue.archive":
+		if e.ComplexityRoot.ConfigValue.Archive == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConfigValue.Archive(childComplexity), true
 	case "ConfigValue.color":
 		if e.ComplexityRoot.ConfigValue.Color == nil {
 			break
 		}
 
 		return e.ComplexityRoot.ConfigValue.Color(childComplexity), true
+	case "ConfigValue.emphasis":
+		if e.ComplexityRoot.ConfigValue.Emphasis == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConfigValue.Emphasis(childComplexity), true
 	case "ConfigValue.name":
 		if e.ComplexityRoot.ConfigValue.Name == nil {
 			break
 		}
 
 		return e.ComplexityRoot.ConfigValue.Name(childComplexity), true
+	case "ConfigValue.rank":
+		if e.ComplexityRoot.ConfigValue.Rank == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConfigValue.Rank(childComplexity), true
+	case "ConfigValue.roadmap":
+		if e.ComplexityRoot.ConfigValue.Roadmap == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConfigValue.Roadmap(childComplexity), true
+	case "ConfigValue.short":
+		if e.ComplexityRoot.ConfigValue.Short == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConfigValue.Short(childComplexity), true
+
+	case "CreateDefaults.priority":
+		if e.ComplexityRoot.CreateDefaults.Priority == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CreateDefaults.Priority(childComplexity), true
+	case "CreateDefaults.status":
+		if e.ComplexityRoot.CreateDefaults.Status == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CreateDefaults.Status(childComplexity), true
+	case "CreateDefaults.type":
+		if e.ComplexityRoot.CreateDefaults.Type == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CreateDefaults.Type(childComplexity), true
 
 	case "FileChange.additions":
 		if e.ComplexityRoot.FileChange.Additions == nil {
@@ -1231,6 +1300,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.BranchStatus(childComplexity, args["path"].(*string)), true
+	case "Query.createDefaults":
+		if e.ComplexityRoot.Query.CreateDefaults == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.CreateDefaults(childComplexity), true
 	case "Query.fileChanges":
 		if e.ComplexityRoot.Query.FileChanges == nil {
 			break
@@ -1790,8 +1865,32 @@ func (ec *executionContext) childFields_ConfigValue(ctx context.Context, field g
 		return ec.fieldContext_ConfigValue_name(ctx, field)
 	case "color":
 		return ec.fieldContext_ConfigValue_color(ctx, field)
+	case "archive":
+		return ec.fieldContext_ConfigValue_archive(ctx, field)
+	case "short":
+		return ec.fieldContext_ConfigValue_short(ctx, field)
+	case "rank":
+		return ec.fieldContext_ConfigValue_rank(ctx, field)
+	case "emphasis":
+		return ec.fieldContext_ConfigValue_emphasis(ctx, field)
+	case "roadmap":
+		return ec.fieldContext_ConfigValue_roadmap(ctx, field)
+	case "allowedParents":
+		return ec.fieldContext_ConfigValue_allowedParents(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ConfigValue", field.Name)
+}
+
+func (ec *executionContext) childFields_CreateDefaults(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "status":
+		return ec.fieldContext_CreateDefaults_status(ctx, field)
+	case "type":
+		return ec.fieldContext_CreateDefaults_type(ctx, field)
+	case "priority":
+		return ec.fieldContext_CreateDefaults_priority(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CreateDefaults", field.Name)
 }
 
 func (ec *executionContext) childFields_FileChange(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -3884,6 +3983,213 @@ func (ec *executionContext) _ConfigValue_color(ctx context.Context, field graphq
 }
 func (ec *executionContext) fieldContext_ConfigValue_color(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _ConfigValue_archive(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConfigValue_archive(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Archive, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConfigValue_archive(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _ConfigValue_short(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConfigValue_short(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Short, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConfigValue_short(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _ConfigValue_rank(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConfigValue_rank(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Rank, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConfigValue_rank(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, errors.New("field of type Int does not have child fields"))
+}
+
+func (ec *executionContext) _ConfigValue_emphasis(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConfigValue_emphasis(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Emphasis, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConfigValue_emphasis(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _ConfigValue_roadmap(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConfigValue_roadmap(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Roadmap, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConfigValue_roadmap(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _ConfigValue_allowedParents(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConfigValue_allowedParents(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.AllowedParents, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalOString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConfigValue_allowedParents(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CreateDefaults_status(ctx context.Context, field graphql.CollectedField, obj *model.CreateDefaults) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CreateDefaults_status(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Status, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CreateDefaults_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CreateDefaults", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CreateDefaults_type(ctx context.Context, field graphql.CollectedField, obj *model.CreateDefaults) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CreateDefaults_type(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Type, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CreateDefaults_type(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CreateDefaults", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CreateDefaults_priority(ctx context.Context, field graphql.CollectedField, obj *model.CreateDefaults) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CreateDefaults_priority(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Priority, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CreateDefaults_priority(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CreateDefaults", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
 func (ec *executionContext) _FileChange_path(ctx context.Context, field graphql.CollectedField, obj *model.FileChange) (ret graphql.Marshaler) {
@@ -6962,6 +7268,38 @@ func (ec *executionContext) fieldContext_Query_priorities(_ context.Context, fie
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_createDefaults(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_createDefaults(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().CreateDefaults(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.CreateDefaults) graphql.Marshaler {
+			return ec.marshalNCreateDefaults2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCreateDefaults(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_createDefaults(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CreateDefaults(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_listFiles(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -9818,6 +10156,84 @@ func (ec *executionContext) _ConfigValue(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "archive":
+			out.Values[i] = ec._ConfigValue_archive(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "short":
+			out.Values[i] = ec._ConfigValue_short(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "rank":
+			out.Values[i] = ec._ConfigValue_rank(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "emphasis":
+			out.Values[i] = ec._ConfigValue_emphasis(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "roadmap":
+			out.Values[i] = ec._ConfigValue_roadmap(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "allowedParents":
+			out.Values[i] = ec._ConfigValue_allowedParents(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
+var createDefaultsImplementors = []string{"CreateDefaults"}
+
+func (ec *executionContext) _CreateDefaults(ctx context.Context, sel ast.SelectionSet, obj *model.CreateDefaults) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, createDefaultsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CreateDefaults")
+		case "status":
+			out.Values[i] = ec._CreateDefaults_status(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "type":
+			out.Values[i] = ec._CreateDefaults_type(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "priority":
+			out.Values[i] = ec._CreateDefaults_priority(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -11379,6 +11795,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "createDefaults":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_createDefaults(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "listFiles":
 			field := field
 
@@ -12285,6 +12723,16 @@ func (ec *executionContext) marshalNConfigValue2ᚖgithubᚗcomᚋrierekᚋlif�
 		return graphql.Null
 	}
 	return ec._ConfigValue(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNCreateDefaults2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCreateDefaults(ctx context.Context, sel ast.SelectionSet, v *model.CreateDefaults) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._CreateDefaults(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNCreateItemInput2githubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCreateItemInput(ctx context.Context, v any) (model.CreateItemInput, error) {

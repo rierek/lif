@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -449,5 +450,38 @@ func TestTP23_ShellFallbackWithoutPath(t *testing.T) {
 	out, _, err := runTask(t, set, "x", false, nil, "", nil)
 	if err != nil || out != "hi\n" {
 		t.Fatalf("out = %q, err = %v", out, err)
+	}
+}
+
+// Windows has no signals: a killed step exits with 1 there, which must not
+// show as the step's own exit code. On Unix the step dies of SIGKILL and takes
+// the signal branch, so the test passes there with or without the fix; it
+// guards the fix on Windows.
+func TestCancelledStepHasNoExitCode(t *testing.T) {
+	root := t.TempDir()
+	set := Set{Root: root, Project: map[string]config.Task{"x": steps(pick("touch ready; sleep 20",
+		"New-Item -ItemType File ready | Out-Null; Start-Sleep 20"))}}
+	plan, err := set.Plan("x", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cause := errors.New("timed out")
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+	go func() { // cancel once the step runs
+		for ctx.Err() == nil {
+			if _, err := os.Stat(filepath.Join(root, "ready")); err == nil {
+				cancel(cause)
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+	}()
+	err = RunContext(ctx, root, plan, nil, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}}, nil)
+	var se *StepError
+	if !errors.As(err, &se) || se.Code != 0 || !errors.Is(err, cause) {
+		t.Fatalf("err = %#v", err)
+	}
+	if want := `task "x": step 1 of 1: timed out`; err.Error() != want {
+		t.Fatalf("msg = %q; want %q", err.Error(), want)
 	}
 }

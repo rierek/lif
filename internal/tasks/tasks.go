@@ -224,7 +224,9 @@ func RunContext(ctx context.Context, root string, plan []Planned, args []string,
 			if errors.As(err, &ee) {
 				if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
 					se.Signal = ws.Signal()
-				} else if ee.ExitCode() > 0 {
+				} else if ee.ExitCode() > 0 && ctx.Err() == nil {
+					// Windows has no signals: a step killed when ctx ends
+					// exits with 1, which is not the step's own code.
 					se.Code = ee.ExitCode()
 				}
 			}

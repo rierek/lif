@@ -222,7 +222,7 @@ test.describe('item content', () => {
     const blocker = await lif.create('Blocker', { type: 'task' });
     const id = await lif.create('Bare', { type: 'epic', body: 'A short description.', blockedBy: blocker });
     await lif.create('Kid', { parent: id });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByText('A short description.')).toBeVisible();
     await app.page.addStyleTag({ content: '[role=dialog]{width:70rem!important;max-width:none!important}' });

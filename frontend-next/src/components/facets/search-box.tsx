@@ -1,10 +1,9 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { cn } from '@/lib/utils';
 import { clearFilters, isFiltered } from './facet-state';
+import { BUTTON, FOCUS } from './styles';
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
-const BUTTON = cn('rounded-md border border-border-strong px-3 py-1.5 text-sm text-text hover:bg-inset', FOCUS);
 
 export interface SearchBoxProps {
   value: string;
@@ -13,15 +12,33 @@ export interface SearchBoxProps {
   error?: string;
 }
 
-/** The search box of the items view. The text goes out through `useFound`, which debounces it. */
+/**
+ * The search box of the items view. The text goes out through `useFound`, which debounces it.
+ * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the
+ * cursor to the end. A `value` that is not one this box sent (Back, "Clear filters") replaces the text.
+ */
 export function SearchBox({ value, onChange, error }: SearchBoxProps) {
   const errorId = useId();
+  const [text, setText] = useState(value);
+  const sent = useRef<string[]>([]);
+  useEffect(() => {
+    const at = sent.current.indexOf(value);
+    if (at >= 0) sent.current.splice(0, at + 1);
+    else {
+      sent.current = [];
+      setText(value);
+    }
+  }, [value]);
   return (
     <div className="min-w-48 flex-1">
       <input
         type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          sent.current.push(e.target.value);
+          onChange(e.target.value);
+        }}
         placeholder="Search items"
         aria-label="Search items"
         aria-invalid={error !== undefined || undefined}
@@ -42,17 +59,28 @@ export function SearchBox({ value, onChange, error }: SearchBoxProps) {
   );
 }
 
-/** What the view shows when the server finds no item: the text, and a button that clears the filters. */
+/**
+ * What the view shows when the server finds no item: the text, a button that clears the search text only, and, while
+ * something else narrows the view, a button that clears the rest too.
+ */
 export function FoundNothing({ state, onChange }: { state: DataViewState; onChange: (state: DataViewState) => void }) {
   const text = state.search.trim();
+  const rest = isFiltered({ ...state, search: '' });
   return (
     <div data-testid="found-nothing" className="flex flex-col items-start gap-3 p-6 text-sm text-text">
       <p>{text === '' ? 'No item matches the filters.' : <>No item matches <q className="font-semibold">{text}</q>.</>}</p>
-      {isFiltered(state) && (
-        <button type="button" data-testid="clear-search" onClick={() => onChange(clearFilters(state))} className={BUTTON}>
-          {text === '' ? 'Clear filters' : 'Clear search'}
-        </button>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {text !== '' && (
+          <button type="button" data-testid="clear-search" onClick={() => onChange({ ...state, search: '' })} className={BUTTON}>
+            Clear search
+          </button>
+        )}
+        {rest && (
+          <button type="button" data-testid="found-nothing-clear-filters" onClick={() => onChange(clearFilters(state))} className={BUTTON}>
+            Clear filters
+          </button>
+        )}
+      </div>
     </div>
   );
 }

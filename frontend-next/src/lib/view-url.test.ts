@@ -19,4 +19,9 @@ describe('view URL', () => {
     const view = searchToView({ view: 'mode=nope&blocked=maybe&sort=-&scope=' });
     expect(view).toMatchObject({ mode: 'table', blocked: false, sort: [], scope: null });
   });
+
+  it('drops a facet field the server cannot filter on, and a value that is both only and not', () => {
+    const view = searchToView({ view: 'f.status=todo&f.status=draft&x.status=draft&f.color=red&x.color=blue&f.type=task&x.type=task' });
+    expect(view.facets).toEqual({ status: { include: ['todo'], exclude: [] } });
+  });
 });

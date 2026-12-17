@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_STATE } from '@/components/data-view/data-view';
-import { clearFilters, isFiltered, tagOptions, toggleFacet } from './facet-state';
+import { clearFilters, countValues, isFiltered, tagOptions, toggleFacet } from './facet-state';
 
 describe('toggleFacet', () => {
   it('adds and drops a value, and drops the field when it is empty', () => {
@@ -34,5 +34,20 @@ describe('isFiltered and clearFilters', () => {
 describe('tagOptions', () => {
   it('lists each tag once, sorted', () => {
     expect(tagOptions([{ tags: ['ui', 'api2'] }, { tags: [] }, { tags: ['api10', 'ui', 'api2'] }])).toEqual(['api2', 'api10', 'ui']);
+  });
+});
+
+describe('countValues', () => {
+  const rows = [
+    { status: 'a', type: 'x', priority: 'p', tags: ['ui', 'api'] },
+    { status: 'a', type: 'y', priority: '', tags: ['ui'] },
+    { status: 'b', type: 'x', priority: null, tags: [] }
+  ];
+  it('counts each value of the field over the rows, a tag once per row', () => {
+    expect(countValues(rows, 'status')).toEqual(new Map([['a', 2], ['b', 1]]));
+    expect(countValues(rows, 'tags')).toEqual(new Map([['ui', 2], ['api', 1]]));
+  });
+  it('leaves out a row without a value', () => {
+    expect(countValues(rows, 'priority')).toEqual(new Map([['p', 1]]));
   });
 });

@@ -29,9 +29,12 @@ export function useFound(filter: ItemFilter | undefined): Found {
   const { ids, error, pending } = useSyncExternalStore(idSets.subscribe, idSets.getState);
   const key = filter && JSON.stringify(filter);
   const search = useRef<string | undefined>(undefined);
+  const started = useRef(false);
   useEffect(() => {
     const next = key ? (JSON.parse(key) as ItemFilter) : undefined;
-    idSets.setFilter(next, next?.search !== search.current ? SEARCH_DEBOUNCE_MS : 0);
+    // The first filter (a `q` in the opening URL) goes out at once; only typing waits.
+    idSets.setFilter(next, started.current && next?.search !== search.current ? SEARCH_DEBOUNCE_MS : 0);
+    started.current = true;
     search.current = next?.search ?? undefined;
   }, [key]);
   useEffect(() => () => idSets.stop(), []);

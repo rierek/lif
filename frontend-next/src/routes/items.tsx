@@ -36,7 +36,8 @@ export function ItemsPage() {
   const searching = state.search.trim() !== '';
   const rows = useMemo(() => orderRows(found.rows, state.sort, searching, config), [found.rows, state.sort, searching, config]);
 
-  // Typing replaces the history entry; every other change is one Back step.
+  // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
+  // Every other change is one Back step.
   const change = (next: DataViewState, replace = false) => navigate({ to: '.', search: () => viewToSearch(next), replace });
 
   const fields = useMemo<FacetField[]>(
@@ -58,11 +59,12 @@ export function ItemsPage() {
   return (
     <>
       <div className="mb-3 grid gap-2">
-        <SearchBox value={state.search} onChange={(text) => change({ ...state, search: text }, true)} error={found.error} />
+        <SearchBox value={state.search} onChange={(text) => change({ ...state, search: text }, state.search !== '')} error={found.error} />
         <FacetBar
           state={state}
           onChange={change}
           fields={fields}
+          rows={found.rows}
           total={all.size}
           shown={found.rows.length}
           scopeLabel={state.scope === null ? undefined : (all.get(state.scope)?.title ?? state.scope)}

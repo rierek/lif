@@ -73,6 +73,28 @@ test.describe('facets and filters', () => {
     await expect(page.getByTestId('found-nothing')).toBeVisible();
   });
 
+  test('a value shows how many of the rows in view have it, and each choice is named for a screen reader', async ({ page, lif }) => {
+    await lif.create('One', { status: 'todo' });
+    await lif.create('Two', { status: 'todo' });
+    await lif.create('Three', { status: 'draft' });
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(count(page)).toHaveText('3 items');
+
+    await page.getByTestId('facet-status').click();
+    await expect(page.getByTestId('facet-status-count-todo').first()).toHaveText('2');
+    await expect(page.getByTestId('facet-status-count-draft').first()).toHaveText('1');
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Only todo' })).toBeVisible();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Not todo' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // The counts follow the rows in view, whatever filter put them there.
+    await page.getByTestId('search').fill('three');
+    await expect(count(page)).toHaveText('1 of 3');
+    await page.getByTestId('facet-status').click();
+    await expect(page.getByTestId('facet-status-count-todo').first()).toHaveText('0');
+    await expect(page.getByTestId('facet-status-count-draft').first()).toHaveText('1');
+  });
+
   test('a container scope shows its items under a removable chip with its title', async ({ page, lif }) => {
     const epic = await lif.create('The epic', { type: 'epic' });
     await lif.create('Child task', { parent: epic });

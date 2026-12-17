@@ -40,6 +40,28 @@ test.describe('search', () => {
     await expect(page.getByTestId('search')).toHaveValue('');
   });
 
+  test('the empty state clears the search text alone, and offers the other filters on their own button', async ({ page, lif }) => {
+    await lif.create('Something', { status: 'todo' });
+    await lif.create('Else', { status: 'draft' });
+    await page.goto(`${lif.baseURL}/items`);
+    await page.getByTestId('facet-status').click();
+    await page.getByTestId('facet-status-include-todo').click();
+    await page.keyboard.press('Escape');
+    await page.getByTestId('search').fill('zzzqqq');
+    await expect(page.getByTestId('found-nothing')).toBeVisible();
+
+    await page.getByTestId('clear-search').click();
+    await expect(page.getByTestId('search')).toHaveValue('');
+    await expect(row(page, /Something/)).toBeVisible();
+    await expect(row(page, /Else/)).toHaveCount(0);
+    await expect(shown(page)).toHaveText('1 of 2');
+
+    await page.getByTestId('search').fill('zzzqqq');
+    await page.getByTestId('found-nothing-clear-filters').click();
+    await expect(shown(page)).toHaveText('2 items');
+    await expect(page.getByTestId('search')).toHaveValue('');
+  });
+
   test('shows the server error for a text it cannot parse and keeps the last result', async ({ page, lif }) => {
     await lif.create('Needle one');
     await lif.create('Hay');
@@ -57,7 +79,36 @@ test.describe('search', () => {
     await expect(row(page, /Hay/)).toBeVisible();
   });
 
-  test('6,000 items: the rows follow the server answer within 50 ms', async ({ page, lif }, testInfo) => {
+  test('Back after a search returns to the view before it, however long the typing', async ({ page, lif }) => {
+    await lif.create('Bravo');
+    await lif.create('alpha');
+    await page.goto(`${lif.baseURL}/items`);
+    await page.getByTestId('sort').selectOption('title');
+    await page.getByTestId('search').pressSequentially('alph');
+    await expect(page.getByTestId('count')).toHaveText('1 of 2');
+    await page.goBack();
+    await expect(page.getByTestId('search')).toHaveValue('');
+    await expect(page.getByTestId('count')).toHaveText('2 items');
+    expect(new URL(page.url()).searchParams.getAll('sort')).toEqual(['title']);
+    await page.goBack();
+    await expect(page.getByTestId('sort')).toHaveValue('');
+  });
+
+  test('editing in the middle of the text keeps the cursor where it is', async ({ page, lif }) => {
+    await lif.create('Bravo');
+    await page.goto(`${lif.baseURL}/items`);
+    const box = page.getByTestId('search');
+    await box.fill('abcd');
+    await box.press('ArrowLeft');
+    await box.press('ArrowLeft');
+    await box.pressSequentially('XYZ');
+    await expect(box).toHaveValue('abXYZcd');
+    await box.pressSequentially('!', { delay: 150 });
+    await expect(box).toHaveValue('abXYZ!cd');
+  });
+
+  // Limit 60 ms (coordinator decision in beans-vd23): the table's own row model takes most of the time at 6,000 rows.
+  test('6,000 items: the rows follow the server answer within 60 ms', async ({ page, lif }, testInfo) => {
     lif.writeItems(6000);
     await lif.create('Odd one', { status: 'draft' });
     await lif.waitCount(6001);
@@ -98,7 +149,7 @@ test.describe('search', () => {
     const ms = render! - answer!;
     testInfo.annotations.push({ type: 'answer-to-rows-ms', description: ms.toFixed(1) });
     console.log(`search 6000: answer->rows ${ms.toFixed(1)} ms`);
-    expect(ms).toBeLessThanOrEqual(50);
+    expect(ms).toBeLessThanOrEqual(60);
     expect(await page.locator('tbody tr').count()).toBeLessThan(200);
   });
 });

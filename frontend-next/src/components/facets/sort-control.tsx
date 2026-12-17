@@ -1,5 +1,5 @@
 import type { DataViewState } from '@/components/data-view/data-view';
-import { BUTTON } from './facet-bar';
+import { BUTTON } from './styles';
 
 interface KeyText {
   title: string;
@@ -35,9 +35,11 @@ export function SortControl({ state, onChange }: { state: DataViewState; onChang
 
   const set = (key: string, down: boolean) => {
     const empty = key === '' || (key === 'relevance' && !down);
-    onChange({ ...state, sort: empty ? [] : [{ id: key, desc: down }] });
+    // The keys after the first stay: a URL can carry more than the control shows.
+    onChange({ ...state, sort: empty ? [] : [{ id: key, desc: down }, ...state.sort.slice(1).filter((k) => k.id !== key)] });
   };
-  const keys = [searching ? 'relevance' : '', ...Object.keys(KEYS).filter((key) => key !== 'relevance')];
+  // Manual order is per parent: it means nothing in a flat table, so the table offers the default order instead.
+  const keys = [searching ? 'relevance' : '', ...Object.keys(KEYS).filter((key) => key !== 'relevance' && !(key === 'order' && state.mode === 'table'))];
   if (!keys.includes(shown)) keys.push(shown);
   const label = (key: string) => (key === '' ? DEFAULT.title : (KEYS[key]?.title ?? key));
 

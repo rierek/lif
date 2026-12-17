@@ -1,8 +1,9 @@
 import { Menu } from '@base-ui/react/menu';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { cn } from '@/lib/utils';
-import { clearFilters, isFiltered, toggleFacet, type FacetKind } from './facet-state';
+import { clearFilters, countValues, isFiltered, toggleFacet, type Countable, type FacetKind } from './facet-state';
+import { BUTTON, FOCUS } from './styles';
 
 /** One filter field: the data-view column id and the values to pick from (the project's, in its order). */
 export interface FacetField {
@@ -16,14 +17,14 @@ export interface FacetBarProps {
   onChange: (state: DataViewState) => void;
   fields: readonly FacetField[];
   /** The rows in the store and the rows the view shows. */
+  /** The rows the view shows: each value of a menu says how many of them have it. */
+  rows: readonly Countable[];
   total: number;
   shown: number;
   /** What the scope chip names (the title of the scope item); the ID until the row is known. */
   scopeLabel?: string;
 }
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
-export const BUTTON = cn('inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border-strong px-3 py-1 text-sm text-text hover:bg-inset', FOCUS);
 const POPUP = 'max-h-[min(28rem,70vh)] min-w-52 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none';
 const ITEM = 'flex min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 outline-none data-highlighted:bg-inset';
 const GROUP_LABEL = 'px-2 pt-2 pb-1 text-xs font-semibold text-text-muted';
@@ -39,9 +40,11 @@ const GROUPS: readonly { kind: FacetKind; label: string }[] = [
   { kind: 'exclude', label: 'Not' }
 ];
 
-function FacetMenu({ field, state, onChange }: { field: FacetField; state: DataViewState; onChange: (s: DataViewState) => void }) {
+function FacetMenu({ field, state, rows, onChange }: { field: FacetField; state: DataViewState; rows: readonly Countable[]; onChange: (s: DataViewState) => void }) {
   const choice = state.facets[field.id] ?? { include: [], exclude: [] };
   const chosen = choice.include.length + choice.exclude.length;
+  // Display only: the count of the rows the view shows, not a filter of its own.
+  const counts = useMemo(() => countValues(rows, field.id), [rows, field.id]);
   // A value the menu does not list (from a URL, say) stays visible, so it can be taken off again.
   const options = [...field.options, ...[...choice.include, ...choice.exclude].filter((v) => !field.options.includes(v))];
   return (
@@ -64,6 +67,7 @@ function FacetMenu({ field, state, onChange }: { field: FacetField; state: DataV
                     checked={choice[kind].includes(value)}
                     onCheckedChange={() => onChange(toggleFacet(state, field.id, kind, value))}
                     className={ITEM}
+                    aria-label={`${label} ${value}`}
                     data-testid={`facet-${field.id}-${kind}-${value}`}
                   >
                     <span className="grid size-4 place-items-center">
@@ -72,6 +76,9 @@ function FacetMenu({ field, state, onChange }: { field: FacetField; state: DataV
                       </Menu.CheckboxItemIndicator>
                     </span>
                     <span className="min-w-0 flex-1 truncate">{value}</span>
+                    <span data-testid={`facet-${field.id}-count-${value}`} className="text-xs tabular-nums text-text-muted">
+                      {counts.get(value) ?? 0}
+                    </span>
                   </Menu.CheckboxItem>
                 ))}
               </Menu.Group>
@@ -96,12 +103,12 @@ function Toggle({ pressed, onClick, children, testId }: { pressed: boolean; onCl
  * chip, and "N of M" with a clear button while anything narrows the view. It only edits the data-view state; the server filter
  * follows from it (`toItemFilter`).
  */
-export function FacetBar({ state, onChange, fields, total, shown, scopeLabel }: FacetBarProps) {
+export function FacetBar({ state, onChange, fields, rows, total, shown, scopeLabel }: FacetBarProps) {
   const filtered = isFiltered(state);
   return (
     <div role="group" aria-label="Filters" className="flex flex-wrap items-center gap-2">
       {fields.map((field) => (
-        <FacetMenu key={field.id} field={field} state={state} onChange={onChange} />
+        <FacetMenu key={field.id} field={field} state={state} rows={rows} onChange={onChange} />
       ))}
       <Toggle pressed={state.blocked} onClick={() => onChange({ ...state, blocked: !state.blocked })} testId="filter-blocked">
         Blocked

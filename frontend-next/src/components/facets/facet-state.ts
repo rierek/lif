@@ -41,3 +41,22 @@ export function tagOptions(rows: Iterable<{ tags: readonly string[] }>): string[
   for (const row of rows) for (const tag of row.tags) tags.add(tag);
   return [...tags].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }
+
+/** The fields of a row a facet reads. */
+export interface Countable {
+  status: string;
+  type: string;
+  priority?: string | null;
+  tags: readonly string[];
+}
+
+/** How many of `rows` have each value of the facet `field` (a row counts once per tag). A row without a value is not counted. */
+export function countValues(rows: readonly Countable[], field: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const own = (row as unknown as Record<string, unknown>)[field];
+    const values = Array.isArray(own) ? (own as string[]) : [own];
+    for (const value of values) if (typeof value === 'string' && value !== '') counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return counts;
+}

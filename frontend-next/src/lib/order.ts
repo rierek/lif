@@ -36,7 +36,6 @@ const rankOf = (list: readonly string[]) => {
   const pos = new Map(list.map((name, i) => [name, i]));
   return (name: string) => pos.get(name) ?? list.length;
 };
-const first = (...results: number[]) => results.find((r) => r !== 0) ?? 0;
 
 /**
  * The priority that stands in for none: the wanted name if listed, else the first listed. The server has one more
@@ -46,14 +45,47 @@ function listedDefault(list: readonly string[], want: string): string {
   return list.includes(want) ? want : (list[0] ?? '');
 }
 
-/** Items with an order first, by it; the rest after. */
-function compareManual(a: Orderable, b: Orderable): number {
-  const [x, y] = [a.order ?? '', b.order ?? ''];
-  return x !== '' && y === '' ? -1 : x === '' && y !== '' ? 1 : cmp(x, y);
+/** A row with the values the comparisons read, computed once: a sort compares each row about log n times. */
+interface Keyed<T> {
+  item: T;
+  id: string;
+  status: number;
+  priority: number;
+  type: number;
+  title: string;
+  order: string;
+  parentId: string;
+  createdAt: number | null;
+  updatedAt: number | null;
 }
 
-const lower = (item: Orderable) => item.title.toLowerCase();
-const byTitle: Compare<Orderable> = (a, b) => cmp(lower(a), lower(b));
+/** Items with an order first, by it; the rest after. */
+function compareManual(a: Keyed<unknown>, b: Keyed<unknown>): number {
+  return a.order !== '' && b.order === '' ? -1 : a.order === '' && b.order !== '' ? 1 : cmp(a.order, b.order);
+}
+
+// The comparisons chain with `||`: each returns -1, 0 or 1, so the next runs only on a tie and nothing is allocated.
+const byTitle = (a: Keyed<unknown>, b: Keyed<unknown>) => cmp(a.title, b.title);
+const byPriority = (a: Keyed<unknown>, b: Keyed<unknown>) => cmp(a.priority, b.priority);
+const byStatus = (a: Keyed<unknown>, b: Keyed<unknown>) => cmp(a.status, b.status);
+const byRest = (a: Keyed<unknown>, b: Keyed<unknown>) => byPriority(a, b) || cmp(a.type, b.type) || byTitle(a, b);
+
+// Newest first; a missing time last.
+const newest = (get: (k: Keyed<unknown>) => number | null): Compare<Keyed<unknown>> => (a, b) => {
+  const [x, y] = [get(a), get(b)];
+  return x === null || y === null ? (x === y ? 0 : x === null ? 1 : -1) : cmp(y, x);
+};
+
+const COMPARES: Record<Exclude<OrderKey, 'order'>, Compare<Keyed<unknown>>> = {
+  default: (a, b) => byStatus(a, b) || compareManual(a, b) || byRest(a, b),
+  'default-flat': (a, b) => byStatus(a, b) || byRest(a, b),
+  priority: byPriority,
+  updated: newest((k) => k.updatedAt),
+  created: newest((k) => k.createdAt),
+  title: byTitle,
+  status: byStatus,
+  id: () => 0
+};
 
 /** A sorted copy of `items`; `desc` reverses the finished order. Every key ends on the ID. */
 export function sortItems<T extends Orderable>(items: readonly T[], key: OrderKey, desc: boolean, config: OrderConfig): T[] {
@@ -61,40 +93,37 @@ export function sortItems<T extends Orderable>(items: readonly T[], key: OrderKe
   const priority = rankOf(config.priorities);
   const type = rankOf(config.types);
   const fallback = listedDefault(config.priorities, config.defaultPriority);
-  const byPriority: Compare<Orderable> = (a, b) => cmp(priority(a.priority || fallback), priority(b.priority || fallback));
-  const byStatus: Compare<Orderable> = (a, b) => cmp(status(a.status), status(b.status));
-  const byRest: Compare<Orderable> = (a, b) => first(byPriority(a, b), cmp(type(a.type), type(b.type)), byTitle(a, b));
+  const time = (at: string | null | undefined) => (at ? Date.parse(at) : null);
 
-  // Newest first; a missing time last. Each time is parsed once.
-  const times = new Map<string, number>();
-  const time = (at: string | null | undefined) => (at ? (times.get(at) ?? times.set(at, Date.parse(at)).get(at)!) : null);
-  const newest = (get: (item: Orderable) => string | null | undefined): Compare<Orderable> => (a, b) => {
-    const [x, y] = [time(get(a)), time(get(b))];
-    return x === null || y === null ? (x === y ? 0 : x === null ? 1 : -1) : cmp(y, x);
-  };
+  const keyed: Keyed<T>[] = items.map((item) => ({
+    item,
+    id: item.id,
+    status: status(item.status),
+    priority: priority(item.priority || fallback),
+    type: type(item.type),
+    title: item.title.toLowerCase(),
+    order: item.order ?? '',
+    parentId: item.parentId ?? '',
+    createdAt: time(item.createdAt),
+    updatedAt: time(item.updatedAt)
+  }));
 
-  const compares: Record<Exclude<OrderKey, 'order'>, Compare<Orderable>> = {
-    default: (a, b) => first(byStatus(a, b), compareManual(a, b), byRest(a, b)),
-    'default-flat': (a, b) => first(byStatus(a, b), byRest(a, b)),
-    priority: byPriority,
-    updated: newest((item) => item.updatedAt),
-    created: newest((item) => item.createdAt),
-    title: byTitle,
-    status: byStatus,
-    id: () => 0
-  };
-
-  let out: T[];
+  let out: Keyed<T>[];
   if (key === 'order') {
     // Order is a fractional index per parent: siblings sort together, groups by their first member in the input.
-    const groups = new Map<string, T[]>();
-    for (const item of items) groups.set(item.parentId ?? '', [...(groups.get(item.parentId ?? '') ?? []), item]);
-    out = [...groups.values()].flatMap((group) => group.sort((a, b) => first(compareManual(a, b), byTitle(a, b), cmp(a.id, b.id))));
+    const groups = new Map<string, Keyed<T>[]>();
+    for (const k of keyed) {
+      const group = groups.get(k.parentId);
+      if (group) group.push(k);
+      else groups.set(k.parentId, [k]);
+    }
+    out = [...groups.values()].flatMap((group) => group.sort((a, b) => compareManual(a, b) || byTitle(a, b) || cmp(a.id, b.id)));
   } else {
-    const compare = compares[key];
-    out = [...items].sort((a, b) => first(compare(a, b), cmp(a.id, b.id)));
+    const compare = COMPARES[key];
+    out = keyed.sort((a, b) => compare(a, b) || cmp(a.id, b.id));
   }
-  return desc ? out.reverse() : out;
+  if (desc) out.reverse();
+  return out.map((k) => k.item);
 }
 
 /** What the view sorts by. */

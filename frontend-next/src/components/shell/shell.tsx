@@ -1,12 +1,19 @@
 import { Link, Outlet } from '@tanstack/react-router';
+import { ThemeControl } from '@/components/theme-control/theme-control';
+import { useApplyTheme } from '@/components/theme-control/theme-store';
 import { Surface } from '@/components/ui/surface';
 import { cn } from '@/lib/utils';
 import { DESTINATIONS } from './destinations';
+import { THEME } from './theme';
 
 const linkClass = 'flex min-h-11 items-center rounded-md px-3 text-text hover:bg-accent aria-[current=page]:bg-brand-soft aria-[current=page]:font-medium';
 
-/** Sidebar from 768 px up, bottom navigation below it. */
+/** Every choice of the theme control is a touch target of at least 44 px (the control itself is the kit's). */
+const touchChoices = '[&>label]:flex [&>label]:min-h-11 [&>label]:min-w-11 [&>label]:items-center [&>label]:justify-center';
+
+/** Sidebar from 768 px up, bottom navigation below it; the theme control sits in the sidebar or in the top bar. */
 export function Shell() {
+  useApplyTheme(THEME);
   return (
     <Surface className="min-h-dvh md:flex">
       <Surface
@@ -21,12 +28,14 @@ export function Shell() {
             </Link>
           ))}
         </nav>
+        <ThemeControl {...THEME} className="self-start" />
       </Surface>
       <div className="flex min-w-0 flex-1 flex-col">
         <Surface level="shell" render={<header className="flex min-h-12 items-center gap-2 border-b border-border px-3" />}>
           <span className="text-lg font-semibold md:hidden">lif</span>
           {/* Slot of the connection indicator; the indicator brings its own data-testid. */}
           <div data-slot="connection" className="ml-auto" />
+          <ThemeControl {...THEME} className={cn('md:hidden', touchChoices)} />
         </Surface>
         <main className="flex-1 p-4 pb-20 md:pb-4">
           <Outlet />

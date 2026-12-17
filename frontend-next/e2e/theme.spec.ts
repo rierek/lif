@@ -1,0 +1,64 @@
+import { test, expect } from './app';
+
+test.describe('theme control', () => {
+  test('is reachable and switches the theme without a reload', async ({ page, app }) => {
+    await app.goto('/items');
+    await expect(app.theme.group()).toBeVisible();
+    await page.evaluate(() => ((window as unknown as { kept: number }).kept = 1));
+
+    await app.theme.choose('Dark');
+    await expect.poll(app.theme.isDark).toBe(true);
+    expect(await app.theme.lightness()).toBeLessThan(0.3);
+
+    await app.theme.choose('Light');
+    await expect.poll(app.theme.isDark).toBe(false);
+    expect(await app.theme.lightness()).toBeGreaterThan(0.7);
+
+    expect(await page.evaluate(() => (window as unknown as { kept: number }).kept)).toBe(1);
+  });
+
+  test('paints the stored choice at DOMContentLoaded, before the app runs', async ({ page, app }, testInfo) => {
+    await app.goto('/items');
+    await app.theme.choose('Dark');
+    await expect.poll(app.theme.isDark).toBe(true);
+
+    // Without the app script only the inline script of index.html can have set the theme.
+    await page.route(/\.js(\?|$)/, (route) => route.abort());
+    await page.goto(app.url('/items'), { waitUntil: 'domcontentloaded' });
+    await testInfo.attach('dom-content-loaded.png', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(await app.theme.isDark()).toBe(true);
+    expect(await app.theme.lightness()).toBeLessThan(0.3);
+  });
+
+  test('keeps the choice over a reload', async ({ page, app }) => {
+    await app.goto('/items');
+    await app.theme.choose('Dark');
+    await page.reload();
+    await expect(app.theme.group()).toBeVisible();
+    expect(await app.theme.isDark()).toBe(true);
+    await expect(app.theme.group().getByRole('radio', { name: 'Dark' })).toBeChecked();
+  });
+
+  test('follows the emulated colour scheme while the choice is system', async ({ page, app }) => {
+    for (const scheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await app.goto('/items');
+      await expect(app.theme.group().getByRole('radio', { name: 'System' })).toBeChecked();
+      expect(await app.theme.isDark()).toBe(scheme === 'dark');
+    }
+
+    // A change of the system scheme with the page open follows too.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(app.theme.isDark).toBe(true);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect.poll(app.theme.isDark).toBe(false);
+  });
+
+  test('a stored light or dark choice wins over the emulated scheme', async ({ page, app }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await app.goto('/items');
+    await app.theme.choose('Light');
+    await page.reload();
+    expect(await app.theme.isDark()).toBe(false);
+  });
+});

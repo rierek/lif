@@ -40,9 +40,10 @@ test.describe('shell layout', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await app.goto('/items');
     const targets = [
-      ...(await app.shell.navigation().getByRole('link').all())
+      ...(await app.shell.navigation().getByRole('link').all()),
+      ...(await app.theme.group().locator('label').all())
     ];
-    expect(targets.length).toBeGreaterThanOrEqual(1);
+    expect(targets.length).toBeGreaterThanOrEqual(4);
     for (const target of targets) {
       const box = (await target.boundingBox())!;
       const name = (await target.textContent()) ?? '';

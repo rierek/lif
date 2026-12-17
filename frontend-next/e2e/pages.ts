@@ -19,6 +19,25 @@ export class ShellPage {
   navLinkNames = () => this.navigation().getByRole('link').allTextContents();
 }
 
+/** The light, dark and system choice of the shell. */
+export class ThemeControlPage {
+  constructor(private page: Page) {}
+
+  group = () => this.page.getByRole('radiogroup', { name: 'Theme' });
+  choose = (name: 'Light' | 'Dark' | 'System') => this.group().getByText(name, { exact: true }).click();
+  /** The class `dark` on the root element, which the stylesheet reads. */
+  isDark = () => this.page.locator('html').evaluate((el) => el.classList.contains('dark'));
+  /** The page background as painted: 0 is black, 1 is white. A canvas turns any CSS colour (oklch included) into pixels. */
+  lightness = () =>
+    this.page.evaluate(() => {
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.fillStyle = getComputedStyle(document.body).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    });
+}
+
 /**
  * The live-connection indicator of the shell. The shell must render it with
  * `data-testid="connection"` and the state in `data-state` (`live`, `stale`, `read-only`).
@@ -48,6 +67,7 @@ export class App {
   readonly shell: ShellPage;
   readonly connection: ConnectionIndicator;
   readonly items: ItemsPage;
+  readonly theme: ThemeControlPage;
 
   constructor(
     readonly page: Page,
@@ -56,6 +76,7 @@ export class App {
     this.shell = new ShellPage(page);
     this.connection = new ConnectionIndicator(page);
     this.items = new ItemsPage(page);
+    this.theme = new ThemeControlPage(page);
   }
 
   goto = (path = '/') => this.page.goto(`${this.base}${path}`);

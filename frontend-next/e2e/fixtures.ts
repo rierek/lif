@@ -1,12 +1,18 @@
 import { test as base } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
-import { connect } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// Own port range: the old frontend's e2e uses 22900+.
-const BASE_PORT = Number(process.env.LIF_E2E_BASE_PORT ?? 23900);
+/** A port the OS just gave out: two runs in two worktrees do not agree on a range. */
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+  const { port } = probe.address() as { port: number };
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
 
 const GIT_ENV = {
   ...process.env,
@@ -57,10 +63,11 @@ function createLifTemplate(lifBin: string): string {
  * Wait for a server to start accepting TCP connections, then verify HTTP.
  * Uses TCP connect first (faster than full HTTP fetch for early polls).
  */
-async function waitForServer(port: number, timeoutMs = 10_000): Promise<void> {
+async function waitForServer(port: number, server: ChildProcess, timeoutMs = 10_000): Promise<void> {
   const start = Date.now();
+  const alive = () => server.exitCode === null && server.signalCode === null;
   // First, wait for TCP port to open (much faster than HTTP fetch)
-  while (Date.now() - start < timeoutMs) {
+  while (alive() && Date.now() - start < timeoutMs) {
     const connected = await new Promise<boolean>((resolve) => {
       const socket = connect(port, '127.0.0.1');
       socket.once('connect', () => {
@@ -76,7 +83,7 @@ async function waitForServer(port: number, timeoutMs = 10_000): Promise<void> {
     await new Promise((r) => setTimeout(r, 25));
   }
   // Then verify HTTP is actually ready
-  while (Date.now() - start < timeoutMs) {
+  while (alive() && Date.now() - start < timeoutMs) {
     try {
       const res = await fetch(`http://localhost:${port}/`);
       if (res.ok) return;
@@ -85,7 +92,7 @@ async function waitForServer(port: number, timeoutMs = 10_000): Promise<void> {
     }
     await new Promise((r) => setTimeout(r, 50));
   }
-  throw new Error(`Server on port ${port} did not start within ${timeoutMs}ms`);
+  throw new Error(`Server on port ${port} did not start (${alive() ? `after ${timeoutMs}ms` : 'it exited'})`);
 }
 
 /**
@@ -198,18 +205,26 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
 
     const lifPath = join(projectDir, '.lif');
 
-    // Pick a unique port based on worker + test index
-    const port = BASE_PORT + testInfo.workerIndex * 100 + testInfo.parallelIndex;
-
-    // Start lif-serve
-    const server: ChildProcess = spawn(lifServe, ['--port', String(port), '--lif-path', lifPath, '--ui-dir', uiDir], {
-      cwd: projectDir,
-      env: { ...process.env, GIN_MODE: 'release' },
-      stdio: 'pipe'
-    });
-
+    // A free port per start. Another run may take it between the probe and the bind:
+    // then lif-serve exits at once and the next attempt picks another port.
+    let port = 0;
+    let server!: ChildProcess;
     try {
-      await waitForServer(port);
+      for (let attempt = 1; ; attempt++) {
+        port = await freePort();
+        server = spawn(lifServe, ['--port', String(port), '--lif-path', lifPath, '--ui-dir', uiDir], {
+          cwd: projectDir,
+          env: { ...process.env, GIN_MODE: 'release' },
+          stdio: 'pipe'
+        });
+        try {
+          await waitForServer(port, server);
+          break;
+        } catch (err) {
+          server.kill();
+          if (attempt === 3) throw err;
+        }
+      }
 
       // Set the base URL for this test's page
       await page.goto(`http://localhost:${port}/`);
@@ -219,7 +234,7 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
       const cli = new LifCLI(lifPath, projectDir, lifBin, `http://localhost:${port}`);
       await use(cli);
     } finally {
-      server.kill();
+      server?.kill();
       rmSync(projectDir, { recursive: true, force: true });
     }
   }

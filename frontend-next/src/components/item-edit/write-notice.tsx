@@ -8,7 +8,7 @@ export type OffReason = Exclude<DisabledReason, null> | 'saving';
 export const DISABLED_TEXT: Record<OffReason, string> = {
   'read-only': 'The server refuses changes.',
   stale: 'The list may be out of date. Changes are paused.',
-  'not-live': 'This item is not in the list (archived or deleted), so it cannot be changed here.',
+  'not-live': 'This item is not in the list, so it cannot be changed here.',
   conflict: 'This item changed on disk. Choose Reload or Keep mine first.',
   saving: 'A change to this item is being saved.'
 };

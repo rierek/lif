@@ -89,7 +89,10 @@ export class ItemsStore {
     this.#initialSyncDone = false;
 
     const { unsubscribe } = pipe(
-      client.subscription(ItemChangedDocument, { includeInitial: true }),
+      client.subscription(ItemChangedDocument, {
+        includeInitial: true,
+        includeArchived: true,
+      }),
       subscribe((result) => {
         if (result.error) {
           console.error('Subscription error:', result.error);

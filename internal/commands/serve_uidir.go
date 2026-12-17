@@ -11,7 +11,7 @@ import (
 // error, so the server fails at start.
 func newUIHandler(dir string) (http.Handler, error) {
 	if dir == "" {
-		return web.Handler(), nil
+		return web.Handler()
 	}
 	return web.HandlerForDir(dir)
 }

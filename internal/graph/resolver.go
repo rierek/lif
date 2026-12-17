@@ -9,6 +9,7 @@ import (
 	"github.com/rierek/lif/internal/terminal"
 	"github.com/rierek/lif/internal/ui"
 	"github.com/rierek/lif/internal/worktree"
+	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/forge"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
@@ -126,14 +127,49 @@ func forgePRToModel(pr *forge.PullRequest) *model.PullRequest {
 	}
 }
 
-// configValues maps one merged config list (statuses, types or priorities) to
-// the API model in config order. field returns an entry's name and raw colour;
-// the colour reaches the client normalised, see ui.NormalizeColor.
-func configValues[T any](list []T, field func(T) (name, color string)) []*model.ConfigValue {
+// statusValues, typeValues and priorityValues map one merged config list to
+// the API model in config order. Colours reach the client normalised, see
+// ui.NormalizeColor; short, roadmap and the rest come from the config
+// accessors, so the API cannot drift from what `lif` itself applies.
+func statusValues(cfg *config.Config) []*model.ConfigValue {
+	list := cfg.StatusList()
 	out := make([]*model.ConfigValue, len(list))
-	for i, v := range list {
-		name, color := field(v)
-		out[i] = &model.ConfigValue{Name: name, Color: ui.NormalizeColor(color)}
+	for i, s := range list {
+		out[i] = &model.ConfigValue{
+			Name:    s.Name,
+			Color:   ui.NormalizeColor(s.Color),
+			Archive: new(s.Archive),
+			Short:   new(cfg.ShortOfStatus(s.Name)),
+		}
+	}
+	return out
+}
+
+func typeValues(cfg *config.Config) []*model.ConfigValue {
+	list := cfg.TypeList()
+	out := make([]*model.ConfigValue, len(list))
+	for i, t := range list {
+		v := &model.ConfigValue{
+			Name:     t.Name,
+			Color:    ui.NormalizeColor(t.Color),
+			Short:    new(cfg.ShortOf(t.Name)),
+			Rank:     new(t.Rank),
+			Emphasis: new(t.Emphasis),
+			Roadmap:  new(cfg.IsRoadmapType(t.Name)),
+		}
+		if t.Parents != nil {
+			v.AllowedParents = append([]string{}, t.Parents...)
+		}
+		out[i] = v
+	}
+	return out
+}
+
+func priorityValues(cfg *config.Config) []*model.ConfigValue {
+	list := cfg.PriorityList()
+	out := make([]*model.ConfigValue, len(list))
+	for i, p := range list {
+		out[i] = &model.ConfigValue{Name: p.Name, Color: ui.NormalizeColor(p.Color)}
 	}
 	return out
 }

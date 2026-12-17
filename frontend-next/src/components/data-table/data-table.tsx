@@ -1,0 +1,642 @@
+import { Menu } from "@base-ui/react/menu"
+import {
+  columnVisibilityFeature,
+  createSortedRowModel,
+  rowSortingFeature,
+  tableFeatures,
+  useTable,
+  type ColumnDef,
+  type Row,
+  type SortFn,
+} from "@tanstack/react-table"
+import { useVirtualizer } from "@tanstack/react-virtual"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+
+import { cn } from "@/lib/utils"
+
+import {
+  cleared,
+  compareValues,
+  facets as computeFacets,
+  filterRows,
+  moveIndex,
+  withFacet,
+  withHidden,
+  withSortOnly,
+  withSortThen,
+  MAX_SORT,
+  type Column,
+  type Facet,
+  type RowAction,
+  type TableView,
+} from "./data-table-model"
+
+export { cleared, initialView } from "./data-table-model"
+export type { Column, RowAction, TableView, Value } from "./data-table-model"
+
+/** Every text of the table. The defaults are English; pass the texts of your language. */
+export interface DataTableLabels {
+  search: string
+  /** The count line, for example "12 rows"; it is announced when it changes. */
+  hits: (count: number) => string
+  /** The button that opens the menu to show and hide columns. */
+  columns: string
+  /** The name of a column header button; `filtered` is true while the column has a filter. */
+  columnMenu: (title: string, filtered: boolean, sort: { desc: boolean; rank: number | null } | null) => string
+  sort: string
+  sortAscending: string
+  sortDescending: string
+  /** Add the column as a further sort key. */
+  sortThen: string
+  sortClear: string
+  /** The title of the filter group of a column. */
+  filter: (title: string) => string
+  /** The facet value `""`. */
+  noValue: string
+  hideColumn: string
+  /** Clears the search and the filters. */
+  reset: string
+  /** The name of the button that opens the actions of a row. */
+  rowActions: string
+  loading: string
+  error: string
+  /** Shown when rows exist and search and filters match none. */
+  noResults: string
+}
+
+const DEFAULT_LABELS: DataTableLabels = {
+  search: "Search",
+  hits: (count) => `${count} ${count === 1 ? "row" : "rows"}`,
+  columns: "Columns",
+  columnMenu: (title, filtered, sort) =>
+    `${title}, column menu${sort ? `, sorted ${sort.desc ? "descending" : "ascending"}${sort.rank === null ? "" : `, key ${sort.rank}`}` : ""}${filtered ? ", filtered" : ""}`,
+  sort: "Sort",
+  sortAscending: "Ascending",
+  sortDescending: "Descending",
+  sortThen: "Then sort by this column",
+  sortClear: "Remove sort",
+  filter: (title) => `Filter ${title}`,
+  noValue: "No value",
+  hideColumn: "Hide column",
+  reset: "Reset filters",
+  rowActions: "Row actions",
+  loading: "Loading",
+  error: "The data could not be loaded.",
+  noResults: "No row matches.",
+}
+
+export interface DataTableProps<T> {
+  /** The accessible name of the table. */
+  label: string
+  rows: readonly T[]
+  columns: readonly Column<T>[]
+  rowKey: (row: T) => string
+  /** Controlled. The table changes it only through `onViewChange`; the host keeps it. */
+  view: TableView
+  onViewChange: (view: TableView) => void
+  /** The key of the selected row (`aria-selected`). */
+  selected?: string | null
+  /** Click, Enter or Space on a row. */
+  onSelect?: (row: T) => void
+  /** Double-click or Shift+Enter on a row. */
+  onOpen?: (row: T) => void
+  rowActions?: (row: T) => RowAction<T>[]
+  /** Extra controls at the end of the toolbar, before the columns menu. */
+  toolbar?: ReactNode
+  /** `loading` and `error` replace the table; `ready` shows it. */
+  state?: "loading" | "error" | "ready"
+  /** The content when `rows` is empty, with the first step. It replaces the toolbar and the table. */
+  empty: ReactNode
+  labels?: Partial<DataTableLabels>
+  className?: string
+  /**
+   * Render only the rows in view (plus a few more) for a long list. The table scrolls inside `maxHeight` (a CSS length) and every row
+   * is exactly `rowHeight` px high: a cell stays on one line and holds no content taller than `rowHeight` minus its 16 px of padding and 1 px border.
+   * Without it all rows render and the parent scrolls.
+   */
+  virtual?: { rowHeight: number; maxHeight: string }
+  /**
+   * The host has already searched and filtered `rows` (on a server, say). The table renders exactly these rows in the given order:
+   * it has no search box and no filter in the header menus, and `view.search` and `view.filter` do nothing. It sorts only by `view.sort`,
+   * so start with `sort: []` and the order changes when a person picks a sort in a header menu.
+   */
+  narrowed?: boolean
+}
+
+/** Rows rendered above and below the view; with a 600 px view of 37 px rows the table holds about 34 `tr`. */
+const OVERSCAN = 8
+
+// Sorting and column visibility; the core row model is built in. Everything else is the model file.
+const features = tableFeatures({ rowSortingFeature, columnVisibilityFeature, sortedRowModel: createSortedRowModel() })
+type Features = typeof features
+/** TanStack wants object rows; the table hands the caller its own `T` back. */
+type Rec<T> = T & object
+
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+const BUTTON = cn("rounded-md border border-border-strong px-3 py-1.5 text-sm text-text hover:bg-inset", FOCUS)
+const POPUP = "max-h-[min(28rem,70vh)] min-w-52 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none"
+const ITEM =
+  "flex min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 outline-none data-disabled:opacity-60 data-highlighted:bg-inset"
+const GROUP_LABEL = "px-2 pt-2 pb-1 text-xs font-semibold text-text-muted"
+const HEAD = "sticky top-0 z-10 border-b border-border bg-canvas px-3 py-2 text-left text-xs font-semibold text-text-muted"
+
+const Svg = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <svg viewBox="0 0 16 16" aria-hidden className={cn("size-3.5 shrink-0 fill-none stroke-current stroke-2", className)}>
+    {children}
+  </svg>
+)
+const Check = () => (
+  <Svg>
+    <path d="M3 8.5l3.5 3.5L13 4.5" />
+  </Svg>
+)
+const Arrow = ({ desc }: { desc: boolean }) => (
+  <Svg className="size-3">
+    <path d={desc ? "M8 3v10M4 9l4 4 4-4" : "M8 13V3M4 7l4-4 4 4"} />
+  </Svg>
+)
+const Kebab = () => (
+  <svg viewBox="0 0 16 16" aria-hidden className="size-4 fill-current">
+    <circle cx="8" cy="3" r="1.4" />
+    <circle cx="8" cy="8" r="1.4" />
+    <circle cx="8" cy="13" r="1.4" />
+  </svg>
+)
+
+/** The menu of one column header: sort, the facet filter with counts, hide. A pick of a filter value keeps the menu open. */
+function HeaderMenu<T>({
+  column,
+  facet,
+  chosen,
+  sort,
+  canHide,
+  labels,
+  onView,
+  view,
+}: {
+  column: Column<T>
+  facet: Facet | undefined
+  chosen: readonly string[]
+  sort: { rank: number | null; desc: boolean | null }
+  canHide: boolean
+  labels: DataTableLabels
+  view: TableView
+  onView: (view: TableView) => void
+}) {
+  // The radio shows a direction only when this column is the sole key; as one of several keys it has none, so a pick always applies.
+  const direction = view.sort.length === 1 && sort.desc !== null ? (sort.desc ? "desc" : "asc") : ""
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        aria-label={labels.columnMenu(column.title, chosen.length > 0, sort.desc === null ? null : { desc: sort.desc, rank: sort.rank })}
+        className={cn("-mx-1.5 -my-0.5 inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", FOCUS)}
+      >
+        {column.title}
+        {chosen.length > 0 && <span aria-hidden className="size-1.5 rounded-full bg-brand" />}
+        {sort.desc !== null && <Arrow desc={sort.desc} />}
+        {/* Generated content: the rank is in the button name, not in its visible text, which axe `label-content-name-mismatch` compares with the name. */}
+        {sort.rank !== null && <span aria-hidden data-rank={sort.rank} className="tabular-nums after:content-[attr(data-rank)]" />}
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner align="start" sideOffset={4} className="z-50">
+          <Menu.Popup className={POPUP}>
+            <Menu.Group>
+              <Menu.GroupLabel className={GROUP_LABEL}>{labels.sort}</Menu.GroupLabel>
+              <Menu.RadioGroup value={direction} onValueChange={(v) => onView(withSortOnly(view, column.id, v === "desc"))}>
+                <Menu.RadioItem value="asc" className={ITEM}>
+                  <span className="grid size-4 place-items-center"><Menu.RadioItemIndicator><Check /></Menu.RadioItemIndicator></span>
+                  {labels.sortAscending}
+                </Menu.RadioItem>
+                <Menu.RadioItem value="desc" className={ITEM}>
+                  <span className="grid size-4 place-items-center"><Menu.RadioItemIndicator><Check /></Menu.RadioItemIndicator></span>
+                  {labels.sortDescending}
+                </Menu.RadioItem>
+              </Menu.RadioGroup>
+              <Menu.Item
+                className={cn(ITEM, "pl-8")}
+                disabled={sort.desc === null && view.sort.length >= MAX_SORT}
+                onClick={() => onView(withSortThen(view, column.id))}
+              >
+                {labels.sortThen}
+              </Menu.Item>
+              {sort.desc !== null && (
+                <Menu.Item className={cn(ITEM, "pl-8")} onClick={() => onView(withSortOnly(view, column.id, null))}>
+                  {labels.sortClear}
+                </Menu.Item>
+              )}
+            </Menu.Group>
+            {facet && (
+              <>
+                <Menu.Separator className="my-1 h-px bg-border" />
+                <Menu.Group>
+                  <Menu.GroupLabel className={GROUP_LABEL}>{labels.filter(column.title)}</Menu.GroupLabel>
+                  {facet.options.map(([value, count]) => (
+                    <Menu.CheckboxItem
+                      key={value}
+                      checked={chosen.includes(value)}
+                      onCheckedChange={(on) => onView(withFacet(view, column.id, on ? [...chosen, value] : chosen.filter((c) => c !== value)))}
+                      className={ITEM}
+                    >
+                      <span className="grid size-4 place-items-center"><Menu.CheckboxItemIndicator><Check /></Menu.CheckboxItemIndicator></span>
+                      <span className="min-w-0 flex-1 truncate">{value === "" ? labels.noValue : value}</span>
+                      <span className="pl-3 text-xs text-text-muted tabular-nums">{count}</span>
+                    </Menu.CheckboxItem>
+                  ))}
+                </Menu.Group>
+              </>
+            )}
+            <Menu.Separator className="my-1 h-px bg-border" />
+            <Menu.Item className={cn(ITEM, "pl-8")} disabled={!canHide} onClick={() => onView(withHidden(view, column.id, true))}>
+              {labels.hideColumn}
+            </Menu.Item>
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
+
+/** Show and hide columns. The last visible column stays. */
+function ColumnsMenu<T>({ columns, view, labels, onView }: { columns: readonly Column<T>[]; view: TableView; labels: DataTableLabels; onView: (view: TableView) => void }) {
+  const visible = columns.filter((c) => !view.hidden.includes(c.id)).length
+  return (
+    <Menu.Root>
+      <Menu.Trigger className={BUTTON}>{labels.columns}</Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner align="end" sideOffset={4} className="z-50">
+          <Menu.Popup className={POPUP}>
+            {columns.map((c) => {
+              const shown = !view.hidden.includes(c.id)
+              return (
+                <Menu.CheckboxItem
+                  key={c.id}
+                  checked={shown}
+                  disabled={shown && visible < 2}
+                  onCheckedChange={(on) => onView(withHidden(view, c.id, !on))}
+                  className={ITEM}
+                >
+                  <span className="grid size-4 place-items-center"><Menu.CheckboxItemIndicator><Check /></Menu.CheckboxItemIndicator></span>
+                  {c.title}
+                </Menu.CheckboxItem>
+              )
+            })}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
+
+function BodyRow<T>({
+  row,
+  index,
+  columns,
+  selected,
+  tabIndex,
+  actions,
+  labels,
+  height,
+  autoScroll,
+  onFocus,
+  onMove,
+  onSelect,
+  onOpen,
+}: {
+  row: Row<Features, Rec<T>>
+  /** Position among all rows after filter and sort, from 0. */
+  index: number
+  columns: ReadonlyMap<string, Column<T>>
+  selected: boolean
+  tabIndex: 0 | -1
+  actions: RowAction<T>[] | undefined
+  labels: DataTableLabels
+  /** The fixed row height of a virtual table; the cells then keep to one line. */
+  height: number | undefined
+  /** Scroll the page to the row when it becomes the selected one. A virtual table scrolls its own window instead. */
+  autoScroll: boolean
+  onFocus: () => void
+  /** A row key press: true when it moved focus. */
+  onMove: (key: string, index: number) => boolean
+  onSelect?: (row: T) => void
+  onOpen?: (row: T) => void
+}) {
+  const ref = useRef<HTMLTableRowElement>(null)
+  const data = row.original
+  // The name of the actions button is its own label and the first cell of the row, so each row's button has its own name.
+  const ids = useId()
+  useEffect(() => {
+    if (selected && autoScroll) ref.current?.scrollIntoView?.({ block: "nearest" })
+  }, [selected, autoScroll])
+  const onKeyDown = (e: KeyboardEvent<HTMLTableRowElement>) => {
+    if (e.target !== e.currentTarget) return
+    if (onMove(e.key, index)) {
+      e.preventDefault()
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault()
+      ;(e.shiftKey && e.key === "Enter" ? onOpen : onSelect)?.(data)
+    }
+  }
+  return (
+    <tr
+      ref={ref}
+      tabIndex={tabIndex}
+      aria-rowindex={index + 2}
+      aria-selected={selected}
+      aria-keyshortcuts={onOpen ? "Shift+Enter" : undefined}
+      onFocus={onFocus}
+      onKeyDown={onKeyDown}
+      style={height === undefined ? undefined : { height }}
+      onClick={() => onSelect?.(data)}
+      onDoubleClick={() => onOpen?.(data)}
+      className={cn("cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : "hover:bg-inset")}
+    >
+      {row.getVisibleCells().map((cell, index) => {
+        const column = columns.get(cell.column.id)!
+        return (
+          <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
+            {column.cell ? column.cell(data) : String(cell.getValue() ?? "")}
+          </td>
+        )
+      })}
+      {actions && (
+        // Events of the menu bubble through its portal to the row: stop them here.
+        <td className={cn("border-b border-border px-1 text-right align-top", height === undefined ? "py-1" : "py-0")} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+          {actions.length > 0 && (
+            <Menu.Root>
+              <Menu.Trigger
+                id={`${ids}-actions`}
+                aria-label={labels.rowActions}
+                aria-labelledby={`${ids}-actions ${ids}-name`}
+                tabIndex={tabIndex}
+                className={cn("grid size-8 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset", FOCUS)}
+              >
+                <Kebab />
+              </Menu.Trigger>
+              <Menu.Portal>
+                <Menu.Positioner align="end" sideOffset={4} className="z-50">
+                  <Menu.Popup className={POPUP}>
+                    {actions.map((a) => (
+                      <Menu.Item key={a.id} className={ITEM} disabled={a.disabled?.(data)} onClick={() => a.run(data)}>
+                        {a.label}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Popup>
+                </Menu.Positioner>
+              </Menu.Portal>
+            </Menu.Root>
+          )}
+        </td>
+      )}
+    </tr>
+  )
+}
+
+/**
+ * A table with search, facet filters, multi-key sort and column visibility. The host owns the view (`view`, `onViewChange`);
+ * the table never keeps it. The table filters and searches the rows, and TanStack Table sorts them and holds the visible columns.
+ * Rows move by arrow keys (one tab stop): Enter or Space selects, Shift+Enter or a double-click opens.
+ * Without `virtual` the table does not scroll itself: the parent scrolls and the header sticks to its top. With `virtual` it scrolls inside its own `maxHeight`.
+ */
+export function DataTable<T>({
+  label,
+  rows,
+  columns,
+  rowKey,
+  view,
+  onViewChange,
+  selected,
+  onSelect,
+  onOpen,
+  rowActions,
+  toolbar,
+  state = "ready",
+  empty,
+  labels: custom,
+  className,
+  virtual,
+  narrowed,
+}: DataTableProps<T>) {
+  const labels = useMemo<DataTableLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
+  const [focusKey, setFocusKey] = useState<string | null>(null)
+  const byId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns])
+  const visible = useMemo(() => columns.filter((c) => !view.hidden.includes(c.id)), [columns, view.hidden])
+  const matched = useMemo(() => (narrowed ? rows : filterRows(rows, view, columns)), [narrowed, rows, view, columns])
+  const facets = useMemo(() => (narrowed ? [] : computeFacets(rows, view.filter, visible)), [narrowed, rows, view.filter, visible])
+  const defs = useMemo<ColumnDef<Features, Rec<T>>[]>(
+    () =>
+      columns.map((c) => {
+        const compare = compareValues(c)
+        const sortFn: SortFn<Features, Rec<T>> = (a, b, id) => compare(a.getValue<string | number>(id), b.getValue<string | number>(id))
+        return { id: c.id, accessorFn: (row) => c.value(row) ?? undefined, sortUndefined: "last", sortFn }
+      }),
+    [columns],
+  )
+  const table = useTable({
+    features,
+    data: matched as Rec<T>[],
+    columns: defs,
+    getRowId: rowKey,
+    // No pages: otherwise TanStack resets state while rendering each time `matched` is a new array.
+    autoResetAll: false,
+    state: {
+      sorting: view.sort,
+      columnVisibility: Object.fromEntries(view.hidden.map((id) => [id, false])),
+    },
+  })
+
+  // Hooks stay above the early returns below.
+  const sorted = table.getRowModel().rows
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const headRef = useRef<HTMLTableSectionElement>(null)
+  // The sticky header sits above the first row inside the scroll area: the virtual list starts below it. Only a virtual table measures it.
+  const [headHeight, setHeadHeight] = useState(0)
+  useLayoutEffect(() => {
+    const height = headRef.current?.offsetHeight ?? 0
+    if (virtual && height !== headHeight) setHeadHeight(height)
+  })
+  const virtualizer = useVirtualizer({
+    count: virtual ? sorted.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => virtual?.rowHeight ?? 0,
+    overscan: OVERSCAN,
+    scrollMargin: headHeight,
+    scrollPaddingStart: headHeight,
+  })
+  // The key of the row that gets focus as soon as it is rendered: a row that is scrolled to is not in the page yet. A key, not an index:
+  // a sort between the key press and the render cannot move the focus to another row.
+  const wanted = useRef<string | null>(null)
+  const focusWanted = () => {
+    if (wanted.current === null) return
+    const at = sorted.findIndex((r) => r.id === wanted.current)
+    if (at < 0) {
+      wanted.current = null
+      return
+    }
+    const tr = scrollRef.current?.querySelector<HTMLElement>(`tr[aria-rowindex="${at + 2}"]`)
+    if (!tr) return
+    wanted.current = null
+    tr.focus()
+  }
+  useEffect(focusWanted)
+  const move = (key: string, index: number) => {
+    const to = moveIndex(key, index, sorted.length)
+    if (to === null) return false
+    // Without `virtual` an arrow key on the first or last row has no neighbour and does nothing, so the page keeps its own scroll.
+    if (!virtual && to === index && key.startsWith("Arrow")) return false
+    wanted.current = sorted[to]!.id
+    if (virtual) virtualizer.scrollToIndex(to)
+    focusWanted()
+    return true
+  }
+  // The key last scrolled to: a new selection scrolls, and so does a selected row that arrives later; a re-sort or a scroll by the person does not.
+  const scrolledTo = useRef<string | null>(null)
+  useEffect(() => {
+    if (!virtual || selected == null) {
+      scrolledTo.current = null
+      return
+    }
+    if (scrolledTo.current === selected) return
+    const at = sorted.findIndex((r) => r.id === selected)
+    if (at < 0) {
+      scrolledTo.current = null
+      return
+    }
+    scrolledTo.current = selected
+    virtualizer.scrollToIndex(at)
+  }, [selected, sorted])
+  const windowItems = virtual ? virtualizer.getVirtualItems() : null
+  const padTop = windowItems?.length ? windowItems[0]!.start - headHeight : 0
+  const padBottom = windowItems?.length ? virtualizer.getTotalSize() - (windowItems[windowItems.length - 1]!.end - headHeight) : 0
+  const shown = windowItems ? windowItems.map((v) => ({ row: sorted[v.index]!, index: v.index })) : sorted.map((row, index) => ({ row, index }))
+  const spanAll = visible.length + (rowActions ? 1 : 0)
+
+  if (state === "loading") {
+    return (
+      <div role="status" className={cn("grid gap-2", className)}>
+        <span className="text-sm text-text-muted">{labels.loading}</span>
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} aria-hidden className="h-8 animate-pulse rounded-md bg-inset" />
+        ))}
+      </div>
+    )
+  }
+  if (state === "error") {
+    return (
+      <div role="alert" className={cn("rounded-md border border-border-strong bg-status-danger-soft px-4 py-3 text-sm text-text", className)}>
+        {labels.error}
+      </div>
+    )
+  }
+  if (rows.length === 0) return <div className={className}>{empty}</div>
+
+  const stopKey = [focusKey, selected].find((k) => k != null && sorted.some((r) => r.id === k)) ?? sorted[0]?.id
+  // A virtual table may hold its tab stop outside the window: the first row in view then takes it, so Tab still reaches the rows
+  // and does not scroll back to an overscan row.
+  const firstInView = virtualizer.range?.startIndex ?? 0
+  const stop = shown.some((s) => s.row.id === stopKey) ? stopKey : (shown.find((s) => s.index >= firstInView) ?? shown[0])?.row.id
+  const filtering = !narrowed && (view.search.trim() !== "" || visible.some((c) => c.facet && view.filter[c.id]?.length))
+  const reset = () => onViewChange(cleared(view))
+  const actionsFor = (row: T) => rowActions?.(row)
+  return (
+    <div className={cn("grid gap-3", className)}>
+      <div className="flex flex-wrap items-center gap-2">
+        {!narrowed && (
+          <input
+            type="search"
+            aria-label={labels.search}
+            placeholder={labels.search}
+            value={view.search}
+            onChange={(e) => onViewChange({ ...view, search: e.target.value })}
+            className={cn("w-56 rounded-md border border-border-strong bg-canvas px-3 py-1.5 text-sm text-text placeholder:text-text-muted", FOCUS)}
+          />
+        )}
+        <span role="status" className="text-sm text-text-muted">
+          {labels.hits(matched.length)}
+        </span>
+        {filtering && (
+          <button type="button" onClick={reset} className={BUTTON}>
+            {labels.reset}
+          </button>
+        )}
+        <div className="ms-auto flex flex-wrap items-center gap-2">
+          {toolbar}
+          <ColumnsMenu columns={columns} view={view} labels={labels} onView={onViewChange} />
+        </div>
+      </div>
+      {matched.length === 0 ? (
+        <div className="grid justify-items-start gap-2 rounded-md border border-border px-4 py-6 text-sm text-text">
+          {labels.noResults}
+          <button type="button" onClick={reset} className={BUTTON}>
+            {labels.reset}
+          </button>
+        </div>
+      ) : (
+        <div ref={scrollRef} className={virtual ? "overflow-auto" : "contents"} style={virtual ? { maxHeight: virtual.maxHeight } : undefined}>
+          <table role="grid" aria-label={label} aria-rowcount={sorted.length + 1} className="isolate w-full border-separate border-spacing-0 text-sm text-text">
+            <thead ref={headRef}>
+              <tr aria-rowindex={1}>
+                {table.getVisibleLeafColumns().map((leaf) => {
+                  const column = byId.get(leaf.id)!
+                  const at = view.sort.findIndex((k) => k.id === column.id)
+                  const desc = at < 0 ? null : view.sort[at]!.desc
+                  return (
+                    <th key={column.id} scope="col" aria-sort={at === 0 ? (desc ? "descending" : "ascending") : undefined} className={HEAD}>
+                      <HeaderMenu
+                        column={column}
+                        facet={facets.find((f) => f.id === column.id)}
+                        chosen={narrowed ? [] : (view.filter[column.id] ?? [])}
+                        sort={{ desc, rank: at >= 0 && view.sort.length > 1 ? at + 1 : null }}
+                        canHide={visible.length > 1}
+                        labels={labels}
+                        view={view}
+                        onView={onViewChange}
+                      />
+                    </th>
+                  )
+                })}
+                {rowActions && (
+                  <th scope="col" className={HEAD}>
+                    <span className="sr-only">{labels.rowActions}</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {padTop > 0 && (
+                <tr aria-hidden style={{ height: padTop }}>
+                  <td colSpan={spanAll} />
+                </tr>
+              )}
+              {shown.map(({ row, index }) => (
+                <BodyRow
+                  key={row.id}
+                  row={row}
+                  index={index}
+                  columns={byId}
+                  selected={row.id === selected}
+                  tabIndex={row.id === stop ? 0 : -1}
+                  actions={actionsFor(row.original)}
+                  labels={labels}
+                  height={virtual?.rowHeight}
+                  autoScroll={!virtual}
+                  onFocus={() => {
+                    wanted.current = null
+                    setFocusKey(row.id)
+                  }}
+                  onMove={move}
+                  onSelect={onSelect}
+                  onOpen={onOpen}
+                />
+              ))}
+              {padBottom > 0 && (
+                <tr aria-hidden style={{ height: padBottom }}>
+                  <td colSpan={spanAll} />
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}

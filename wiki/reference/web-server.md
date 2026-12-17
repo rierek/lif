@@ -38,7 +38,7 @@ lif-serve --host 0.0.0.0
 | `--allow-remote-agent` | none | off |
 | `--token-file` | none | unset (environment variable `LIF_SERVE_TOKEN`) |
 | `--tls-cert`, `--tls-key` | none | unset (plain HTTP) |
-| `--ui-dir` | none | unset (the embedded web UI; a build in `<dir>`, read at start, is served instead) |
+| `--ui-dir` | none | unset (the embedded web UI; a build in `<dir>` is served instead; only its `index.html` is read at start, so a rebuild needs a restart) |
 
 `--host` takes an IP address or a host name. The server binds the address first and then looks at what it really got. A loopback address (`127.0.0.1`, `::1`, `127.0.0.2`) keeps the safe defaults, and the server adds that address to the origin list, so its own URL always works. Anything else counts as the network: `0.0.0.0`, `::`, an empty value, a LAN address, a name that resolves to one. The value `tailscale` binds the first IPv4 address of this machine on your tailnet (the address `tailscale status --json` reports as `Self`). It fails with `--host tailscale: Tailscale is not running (state …)` or `--host tailscale: tailscale CLI not found` when it cannot get one. The links in the log then use the MagicDNS name of the machine. All access options (`--host`, `--allow-remote-terminal`, `--allow-remote-agent`, `--require-token`, `--public-url`, `--token-file`, `--tls-cert`, `--tls-key`) have no config key on purpose: a committed `.lif.yml` cannot open the server to the network for everyone who clones the repository.
 
@@ -165,7 +165,7 @@ The palette is generated from the colour table in `internal/ui/theme.go`: `go ge
 
 ## Live updates
 
-The server watches the store directory and pushes changes through the `itemChanged` subscription. The source is the file system, so `lif update` in another process and a manual edit of a file both appear without reloading. Measured: a change reached the subscriber about one second later, as `UPDATED`, `CREATED` or `DELETED`. Directories of worktree stores are watched too. The subscription is described on [GraphQL](../graphql/#subscriptions).
+The server watches the store directory and pushes changes through the `itemChanged` subscription. The source is the file system, so `lif update` in another process and a manual edit of a file both appear without reloading. Measured: a change reached the subscriber about one second later, as `UPDATED`, `CREATED` or `DELETED`. Archived items are left out unless the subscription passes `includeArchived: true`. `lif-serve` compresses large JSON, HTML, JavaScript and CSS answers with gzip and the GraphQL WebSocket with permessage-deflate; it does not compress a request that carries `Sec-Fetch-Site: cross-site`. Directories of worktree stores are watched too. The subscription is described on [GraphQL](../graphql/#subscriptions).
 
 ## Server-only capabilities
 

@@ -1115,7 +1115,7 @@ func TestSubscriptionItemChanged(t *testing.T) {
 	t.Run("includeInitial=true sends INITIAL_SNAPSHOT with all beans", func(t *testing.T) {
 		sr := resolver.Subscription()
 		includeInitial := true
-		ch, err := sr.ItemChanged(ctx, &includeInitial)
+		ch, err := sr.ItemChanged(ctx, &includeInitial, nil)
 		if err != nil {
 			t.Fatalf("ItemChanged() error = %v", err)
 		}
@@ -1144,7 +1144,7 @@ func TestSubscriptionItemChanged(t *testing.T) {
 	t.Run("includeInitial=false skips initial beans", func(t *testing.T) {
 		sr := resolver.Subscription()
 		includeInitial := false
-		ch, err := sr.ItemChanged(ctx, &includeInitial)
+		ch, err := sr.ItemChanged(ctx, &includeInitial, nil)
 		if err != nil {
 			t.Fatalf("ItemChanged() error = %v", err)
 		}

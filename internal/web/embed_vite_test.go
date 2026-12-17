@@ -156,3 +156,60 @@ func TestHandlerForDir(t *testing.T) {
 		}
 	})
 }
+
+// /index is the fallback page under another name: it gets its <base href> like
+// any other route, and a Vite build has no prerendered page to answer it.
+func TestIndexPathIsARouteNotARawFile(t *testing.T) {
+	h := mustHandler(t, viteBuild())
+	body := get(h, "/index").Body.String()
+	if !strings.Contains(body, `<base href="./">`) {
+		t.Errorf("/index has no <base href>: %s", body)
+	}
+}
+
+func TestUIFilesAreServedWithNosniff(t *testing.T) {
+	h := mustHandler(t, viteBuild())
+	for _, path := range []string{"/assets/index-abc.js", "/items/abc"} {
+		if got := get(h, path).Header().Get("X-Content-Type-Options"); got != "nosniff" {
+			t.Errorf("%s: X-Content-Type-Options = %q, want nosniff", path, got)
+		}
+	}
+}
+
+func TestHandlerForDirStaysInsideTheDir(t *testing.T) {
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("SECRET"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for name, data := range map[string]string{"index.html": string(viteBuild()["index.html"].Data), ".env": "TOKEN=1"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("[core]"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(dir, "leak.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "linked")); err != nil {
+		t.Fatal(err)
+	}
+	h, err := HandlerForDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/.env", "/.git/config", "/assets/../.env", "/leak.txt", "/linked/secret.txt"} {
+		rec := get(h, path)
+		if strings.Contains(rec.Body.String(), "SECRET") || strings.Contains(rec.Body.String(), "TOKEN") || strings.Contains(rec.Body.String(), "[core]") {
+			t.Errorf("%s leaked: %s", path, rec.Body.String())
+		}
+		if rec.Code == http.StatusOK && !strings.Contains(rec.Body.String(), "<base href") {
+			t.Errorf("%s: status 200 with a body that is not the app page", path)
+		}
+	}
+}

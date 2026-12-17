@@ -120,12 +120,13 @@ type Query {
 
   """
   Configured statuses in config order (built-ins merged with .lif.yml), each
-  with its display colour.
+  with its display colour, `archive` flag and `short` code.
   """
   statuses: [ConfigValue!]!
 
   """
-  Configured types in config order, each with its display colour.
+  Configured types in config order, each with its display colour, `rank`,
+  `short` code, `emphasis`, `roadmap` and `allowedParents`.
   """
   types: [ConfigValue!]!
 
@@ -133,6 +134,11 @@ type Query {
   Configured priorities in config order, each with its display colour.
   """
   priorities: [ConfigValue!]!
+
+  """
+  Status, type and priority a create form starts with, from the project file.
+  """
+  createDefaults: CreateDefaults!
 
   """
   List files tracked by git in a workspace directory.
@@ -143,7 +149,9 @@ type Query {
 }
 
 """
-A configured status, type or priority and its display colour.
+A configured status, type or priority with the fields a view needs to follow
+the project file. An optional field is null where the entry does not have it
+(`archive` on a type, `rank` on a status, ...).
 """
 type ConfigValue {
   name: String!
@@ -152,6 +160,50 @@ type ConfigValue {
   Catppuccin tone name (e.g. "green") or "#rrggbb"; empty when unset or invalid.
   """
   color: String!
+
+  """
+  Statuses: true when an item in this status belongs in the archive.
+  """
+  archive: Boolean
+
+  """
+  Statuses and types: the single-character code the narrow list view renders;
+  the configured one, else the upper-cased first letter of the name.
+  """
+  short: String
+
+  """
+  Types: hierarchy rank. A parent is valid when the child's rank is strictly
+  greater; 1 to 3 are container ranks, 4 is the leaf rank.
+  """
+  rank: Int
+
+  """
+  Types: true when the type carries bold emphasis (container types by default).
+  """
+  emphasis: Boolean
+
+  """
+  Types: false when the type is hidden from roadmap views.
+  """
+  roadmap: Boolean
+
+  """
+  Types: the complete set of allowed parent types when `parents:` is set in
+  the project file (an empty list means top level only); null lets the rank
+  rule decide.
+  """
+  allowedParents: [String!]
+}
+
+"""
+What a create form starts with. `priority` is `lif.default_priority`, else
+"normal", which is what the server gives an item created without one.
+"""
+type CreateDefaults {
+  status: String!
+  type: String!
+  priority: String!
 }
 
 type Subscription {
@@ -165,8 +217,17 @@ type Subscription {
   A client that cannot keep up also receives an INITIAL_SNAPSHOT: when the
   server has to drop events for a slow subscriber, it sends the full state
   again rather than letting the client build on an incomplete history.
+
+  Items of the archive directory stay out of the snapshot and the events
+  unless includeArchived is true. A subscriber that holds an item and sees it
+  archived receives a DELETED event for it.
+
+  Select only the row fields to keep frames small: id, title, status, type,
+  priority, tags, parentId, blockedByIds, blockingIds, order, createdAt,
+  updatedAt and etag. The body and the extra keys load with the open item
+  through item(id).
   """
-  itemChanged(includeInitial: Boolean = false): ItemChangeEvent!
+  itemChanged(includeInitial: Boolean = false, includeArchived: Boolean = false): ItemChangeEvent!
 
   """
   Subscribe to worktree changes. Emits the full list of active worktrees

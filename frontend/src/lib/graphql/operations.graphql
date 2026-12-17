@@ -105,8 +105,8 @@ fragment AgentActionFields on AgentAction {
 # Subscriptions
 # =============================================================================
 
-subscription ItemChanged($includeInitial: Boolean!) {
-  itemChanged(includeInitial: $includeInitial) {
+subscription ItemChanged($includeInitial: Boolean!, $includeArchived: Boolean!) {
+  itemChanged(includeInitial: $includeInitial, includeArchived: $includeArchived) {
     type
     itemId
     item {

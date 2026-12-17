@@ -9,9 +9,6 @@
 /dist/
 /.docs.local
 # Embedded frontend (generated from frontend/build)
-/frontend-next/node_modules/
-/frontend-next/dist/
-/frontend-next/test-results/
 /internal/web/dist/*
 !/internal/web/dist/.gitkeep
 /site/node_modules/

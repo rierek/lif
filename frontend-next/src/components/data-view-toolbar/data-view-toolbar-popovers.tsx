@@ -25,6 +25,9 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const FIELD =
   "min-h-9 w-full rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 const ROW = "flex min-h-9 items-center gap-2 rounded-md px-2 text-sm"
+/** Only and Not read as quiet text; with a pointer they show on the hovered or focused row, on touch they always show, and a chosen one stays. */
+const QUIET = cn("min-h-8 rounded-md px-1.5 text-xs underline underline-offset-2", FOCUS)
+const QUIET_HIDDEN = "text-text-muted [@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
 const SMALL = cn("grid size-8 shrink-0 place-items-center rounded-md border border-border-strong text-text hover:bg-inset disabled:opacity-40", FOCUS)
 
 interface PopupProps {
@@ -172,8 +175,11 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
           const name = value === "" ? labels.noValue : value
           const hits = `${uid}-${index}`
           return (
-            <li key={value} data-empty={count === 0 || undefined} className={cn(ROW, "justify-between")}>
-              <span className={cn("min-w-0 flex-1 truncate", count === 0 && "text-text-muted")}>{renderValue(column.id, value)}</span>
+            <li key={value} data-empty={count === 0 || undefined} className={cn(ROW, "group/row justify-between", "hover:bg-inset focus-within:bg-inset")}>
+              <label className={cn("flex min-w-0 flex-1 items-center gap-2 py-1", count === 0 && "text-text-muted")}>
+                <input type="checkbox" aria-label={name} aria-describedby={hits} checked={only} onChange={() => onChange(toggleOnly(state, column.id, value))} className={cn("size-4 shrink-0 accent-brand", FOCUS)} />
+                <span className={cn("min-w-0 truncate", not && "line-through")}>{renderValue(column.id, value)}</span>
+              </label>
               <span aria-hidden className="text-text-muted tabular-nums">
                 {count}
               </span>
@@ -186,7 +192,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
                 aria-label={labels.onlyValue(name)}
                 aria-describedby={hits}
                 onClick={() => onChange(toggleOnly(state, column.id, value))}
-                className={cn("min-h-8 rounded-md border px-2 text-xs", only ? "border-brand bg-brand text-brand-text" : "border-border-strong hover:bg-inset", FOCUS)}
+                className={cn(QUIET, only ? "font-semibold text-brand opacity-100" : QUIET_HIDDEN)}
               >
                 {labels.only}
               </button>
@@ -196,7 +202,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
                 aria-label={labels.notValue(name)}
                 aria-describedby={hits}
                 onClick={() => onChange(toggleNot(state, column.id, value))}
-                className={cn("min-h-8 rounded-md border px-2 text-xs", not ? "border-status-danger bg-status-danger-soft text-status-danger" : "border-border-strong hover:bg-inset", FOCUS)}
+                className={cn(QUIET, not ? "font-semibold text-status-danger opacity-100" : QUIET_HIDDEN)}
               >
                 {labels.not}
               </button>

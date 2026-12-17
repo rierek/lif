@@ -165,8 +165,17 @@ type Subscription {
   A client that cannot keep up also receives an INITIAL_SNAPSHOT: when the
   server has to drop events for a slow subscriber, it sends the full state
   again rather than letting the client build on an incomplete history.
+
+  Items of the archive directory stay out of the snapshot and the events
+  unless includeArchived is true. A subscriber that holds an item and sees it
+  archived receives a DELETED event for it.
+
+  Select only the row fields to keep frames small: id, title, status, type,
+  priority, tags, parentId, blockedByIds, blockingIds, order, createdAt,
+  updatedAt and etag. The body and the extra keys load with the open item
+  through item(id).
   """
-  itemChanged(includeInitial: Boolean = false): ItemChangeEvent!
+  itemChanged(includeInitial: Boolean = false, includeArchived: Boolean = false): ItemChangeEvent!
 
   """
   Subscribe to worktree changes. Emits the full list of active worktrees

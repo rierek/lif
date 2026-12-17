@@ -136,7 +136,7 @@ func (g gqlWebsocketImplementation) Accept(w http.ResponseWriter, r *http.Reques
 	}
 	// Origin is already verified above, so the coder/websocket layer doesn't
 	// need to check it again.
-	impl := transport.CoderWebsocketImplementation{AcceptOptions: coderws.AcceptOptions{InsecureSkipVerify: true}}
+	impl := transport.CoderWebsocketImplementation{AcceptOptions: coderws.AcceptOptions{InsecureSkipVerify: true, CompressionMode: gqlWebsocketCompression}}
 	return impl.Accept(w, r, options)
 }
 
@@ -222,6 +222,9 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	// Access guards come first: a refused request takes no WebSocket slot and
 	// reaches no handler.
 	router.Use(access.middleware(checker)...)
+
+	// Compress text-like responses for clients that offer gzip.
+	router.Use(compressMiddleware())
 
 	// Resource limits: bound each request body, and cap concurrent WebSocket
 	// connections across every upgrade endpoint.

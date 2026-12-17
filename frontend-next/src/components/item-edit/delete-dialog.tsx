@@ -1,13 +1,10 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Dialog } from '@/components/dialog/dialog';
 import { ItemDeleteInfoDocument, type ItemDeleteInfoQuery } from '@/graphql/generated';
 import { client, mutator } from '@/lib/client';
 import { ConflictError } from '@/lib/mutate';
 import { showTrashed } from '@/lib/trash-notice';
-
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
-const BUTTON = `min-h-10 rounded-md border border-border-strong px-3 py-1.5 text-sm text-text hover:bg-inset disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
-const PRIMARY = `min-h-10 rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
+import { BUTTON, PRIMARY } from './dialog-styles';
 
 type Info = NonNullable<ItemDeleteInfoQuery['item']>;
 
@@ -35,7 +32,6 @@ export function DeleteDialog({ id, returnTo, onClose, onDeleted }: { id: string;
   const [busy, setBusy] = useState(false);
   const done = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
-  const summary = useId();
 
   useEffect(() => {
     let current = true;
@@ -77,6 +73,7 @@ export function DeleteDialog({ id, returnTo, onClose, onDeleted }: { id: string;
       onOpenChange={(open) => !open && onClose()}
       title="Delete item"
       size="sm"
+      description={info ? 'The item and its attachments move to the trash; you can restore them there.' : undefined}
       initialFocus={cancel}
       // After a delete the item is gone and the drawer closes: the page puts the focus back on the list.
       finalFocus={() => (done.current ? false : returnTo.current)}
@@ -91,7 +88,7 @@ export function DeleteDialog({ id, returnTo, onClose, onDeleted }: { id: string;
         </>
       }
     >
-      <div className="flex flex-col gap-4 text-sm" aria-describedby={summary}>
+      <div className="flex flex-col gap-4 text-sm">
         {!info && !error && (
           <p role="status" data-testid="delete-loading" className="text-text-muted">
             Loading what this delete changes…
@@ -132,7 +129,6 @@ export function DeleteDialog({ id, returnTo, onClose, onDeleted }: { id: string;
                 </ul>
               </section>
             )}
-            <p id={summary}>The item and its attachments move to the trash; you can restore them there.</p>
           </>
         )}
         {(conflict || error) && (

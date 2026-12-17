@@ -66,6 +66,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
   // After a Delete the drawer closes once the row has left the store: the page puts the focus on the list at the close, and a row that is
   // still there would take it just before it goes.
   const [deleted, setDeleted] = useState<string | null>(null);
+  if (deleted && deleted !== id) setDeleted(null);
   useEffect(() => {
     if (deleted === id && gone) {
       setDeleted(null);

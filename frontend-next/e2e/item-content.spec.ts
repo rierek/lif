@@ -66,6 +66,29 @@ test.describe('item content', () => {
     await expect(app.items.drawerTitle('Mid')).toBeVisible();
   });
 
+  test('a long child title is cut and the chips stay on its line', async ({ app, lif }) => {
+    const parent = await lif.create('Holder', { type: 'epic' });
+    const long = `A child title that is far too long for one line of the drawer ${'and goes on '.repeat(12)}to the end`;
+    await lif.create(long, { parent, priority: 'high' });
+    await app.goto(`/items/${parent}/details`);
+    const row = app.items.details().getByTestId('child');
+    await expect(row).toHaveCount(1);
+    const link = row.getByRole('link');
+    await expect(link).toHaveAttribute('title', long);
+    const [rowBox, linkBox, chipBox] = await Promise.all([
+      row.boundingBox(),
+      link.boundingBox(),
+      row.getByTestId('status').boundingBox()
+    ]);
+    expect(linkBox!.height).toBeLessThan(40); // one text line, not a wrapped block
+    expect(rowBox!.height).toBeLessThan(48);
+    expect(chipBox!.y).toBeGreaterThanOrEqual(rowBox!.y);
+    expect(chipBox!.y + chipBox!.height).toBeLessThanOrEqual(rowBox!.y + rowBox!.height);
+    expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(chipBox!.x + 1);
+    expect(chipBox!.x + chipBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
+    expect(await link.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  });
+
   test('children follow the store while the drawer is open', async ({ app, lif }) => {
     const parent = await lif.create('Holder', { type: 'epic' });
     await app.goto(`/items?item=${parent}`);

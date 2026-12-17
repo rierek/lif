@@ -220,8 +220,12 @@ export function DataTableColumnsMenu<T>({ columns, view, labels: custom, onView 
   const labels = { ...DEFAULT_LABELS, ...custom }
   return (
     <>
-      <button {...props} className={BUTTON}>
-        {labels.columns}
+      {/* In a toolbar that is a container narrower than 42rem the word gives way to an icon; the name stays (title and screen reader). */}
+      <button {...props} title={labels.columns} className={cn(BUTTON, "@max-2xl:inline-flex @max-2xl:min-h-9 @max-2xl:items-center")}>
+        <svg viewBox="0 0 16 16" aria-hidden className="hidden size-3.5 shrink-0 fill-none stroke-current stroke-2 @max-2xl:block">
+          <path d="M2.5 3.5h11v9h-11zM6.2 3.5v9M9.8 3.5v9" />
+        </svg>
+        <span className="@max-2xl:sr-only">{labels.columns}</span>
       </button>
       {mod && <mod.ColumnsPopup popup={popup} columns={columns} view={view} onView={onView} />}
     </>

@@ -18,6 +18,35 @@ test.describe('the bar and the table', () => {
     expect(head.y - (search.y + search.height)).toBeLessThan(20);
   });
 
+  test('with the drawer open the bar stays one row: Filter, Sort and Columns are icons with their names', async ({ page, lif }, info) => {
+    test.skip(info.project.name !== 'desk', 'The docked drawer is a desk layout.');
+    const id = await lif.create('Alpha');
+    await lif.create('Beta');
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(page.getByRole('grid')).toBeVisible();
+    const bar = async () => {
+      const search = (await page.getByRole('searchbox').boundingBox())!;
+      const head = (await page.getByRole('columnheader').first().boundingBox())!;
+      return { search, head };
+    };
+    const closed = await bar();
+    await page.goto(`${lif.baseURL}/items?item=${id}`);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('grid')).toBeVisible();
+    const open = await bar();
+    // The pane is about half as wide, yet the table starts as far below the search box as before: no second row.
+    expect(Math.abs(open.head.y - open.search.y - (closed.head.y - closed.search.y))).toBeLessThan(2);
+    for (const name of ['Filter', 'Sort', 'Columns']) {
+      const button = page.getByRole('button', { name });
+      await expect(button).toHaveAttribute('title', name);
+      expect((await button.boundingBox())!.width).toBeLessThan(60); // the word takes no room
+    }
+    const right = (await page.getByRole('button', { name: 'Columns' }).boundingBox())!;
+    const pane = (await page.getByRole('grid').boundingBox())!;
+    expect(right.x + right.width).toBeLessThanOrEqual(pane.x + pane.width + 1);
+    await expect(page.locator('[data-slot="result"]')).toBeVisible();
+  });
+
   test('the Status column shows without section headings, and Columns in the bar hides it', async ({ page, lif }) => {
     await lif.create('Alpha');
     await page.goto(`${lif.baseURL}/items`);
@@ -33,7 +62,7 @@ test.describe('the bar and the table', () => {
     await expect(page.getByRole('columnheader', { name: 'Status' })).toBeHidden();
   });
 
-  test('on a phone Blocked, Blocking, the count and Columns share the second row, also with three digits', async ({ page, lif }, info) => {
+  test('on a phone Blocked sits beside the group; Blocking, the count and Columns share the second row, also with three digits', async ({ page, lif }, info) => {
     test.skip(info.project.name !== 'phone', 'phone width only');
     for (let n = 0; n < 100; n++) await lif.create(`Item ${n}`);
     await page.goto(`${lif.baseURL}/items`);
@@ -42,11 +71,12 @@ test.describe('the bar and the table', () => {
       const box = (await loc.boundingBox())!;
       return Math.round(box.y + box.height / 2);
     };
-    const blocked = await middle(page.getByTestId('filter-blocked'));
-    expect(await middle(page.getByTestId('filter-blocking'))).toBe(blocked);
-    expect(Math.abs((await middle(page.locator('[data-slot="result"]'))) - blocked)).toBeLessThan(6);
-    expect(Math.abs((await middle(page.getByRole('button', { name: 'Columns' }))) - blocked)).toBeLessThan(6);
-    expect(blocked).toBeGreaterThan(await middle(page.getByRole('searchbox')));
+    // Filter and Sort are icons here, so Blocked fits beside the group.
+    expect(Math.abs((await middle(page.getByTestId('filter-blocked'))) - (await middle(page.getByRole('searchbox'))))).toBeLessThan(6);
+    const blocking = await middle(page.getByTestId('filter-blocking'));
+    expect(Math.abs((await middle(page.locator('[data-slot="result"]'))) - blocking)).toBeLessThan(6);
+    expect(Math.abs((await middle(page.getByRole('button', { name: 'Columns' }))) - blocking)).toBeLessThan(6);
+    expect(blocking).toBeGreaterThan(await middle(page.getByRole('searchbox')));
   });
 
   test('showing a column and hiding it again leaves the URL clean', async ({ page, lif }) => {

@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -35,6 +36,22 @@ func (p *runningProcess) signal() {
 		_ = p.stdin.Close()
 	}
 	_ = p.cmd.Process.Signal(syscall.SIGINT)
+}
+
+// stop is signal() for a child that has to end. Windows has no SIGINT, so
+// there it kills the process.
+func (p *runningProcess) stop() {
+	if runtime.GOOS != "windows" {
+		p.signal()
+		return
+	}
+	if p.cmd == nil || p.cmd.Process == nil {
+		return
+	}
+	if p.stdin != nil {
+		_ = p.stdin.Close()
+	}
+	_ = p.cmd.Process.Kill()
 }
 
 // kill gracefully terminates the running process and waits for it to exit.
@@ -632,9 +649,9 @@ func (m *Manager) readOutput(itemID string, stdout io.Reader, workDir string, pr
 		// Nobody is draining stdout any more. On an oversized line the child is
 		// still alive and still writing, so spawnAndRun's cmd.Wait() would block
 		// forever on a full pipe and never run its cleanup. Terminate the child
-		// here. signal() not kill(): kill() waits on proc.done, which
+		// here. stop() not kill(): kill() waits on proc.done, which
 		// spawnAndRun only closes after this function returns.
-		proc.signal()
+		proc.stop()
 
 		// Only report the failure if this stream still belongs to the current
 		// process: a torn-down predecessor (Stop, then a new message) must not

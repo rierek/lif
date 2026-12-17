@@ -79,6 +79,10 @@ test.describe('facets and filters', () => {
 
     await page.getByTestId('filter-blocked').click();
     await expect(page.getByTestId('found-nothing')).toBeVisible();
+    await expect(page.getByTestId('found-nothing').getByRole('heading', { name: 'No items found' })).toBeVisible();
+    await page.getByTestId('found-nothing-clear-filters').click(); // filters alone: the one action clears them
+    await expect(row(page, /Blocker/)).toBeVisible();
+    await expect(row(page, /Free/)).toBeVisible();
   });
 
   test('a value shows how many of the rows in view have it, and each choice is named for a screen reader', async ({ page, lif }) => {
@@ -101,6 +105,30 @@ test.describe('facets and filters', () => {
     await find(page).openField('Status');
     await expect(find(page).valueCount('Status', 'todo')).toHaveText('0');
     await expect(find(page).valueCount('Status', 'draft')).toHaveText('1');
+  });
+
+  test('a value row is a checkbox; Only and Not show on the hovered row with a pointer and always on touch', async ({ page, lif }, info) => {
+    await lif.create('One', { status: 'todo' });
+    await lif.create('Two', { status: 'draft' });
+    await page.goto(`${lif.baseURL}/items`);
+    await find(page).openField('Status');
+    const opacity = (kind: 'Only' | 'Not', value: string) => find(page).valueButton(kind, value).evaluate((el) => getComputedStyle(el).opacity);
+    const touch = info.project.name === 'phone';
+    expect(await opacity('Not', 'draft')).toBe(touch ? '1' : '0');
+    if (!touch) {
+      await page.getByRole('checkbox', { name: 'draft' }).hover();
+      await expect.poll(() => opacity('Not', 'draft')).toBe('1');
+      expect(await opacity('Not', 'todo')).toBe('0');
+    }
+    await find(page).valueButton('Not', 'draft').click();
+    await expect(page.getByRole('checkbox', { name: 'draft' })).not.toBeChecked();
+    // A chosen Not stays at rest.
+    await page.getByRole('checkbox', { name: 'todo' }).hover();
+    expect(await opacity('Not', 'draft')).toBe('1');
+    // The checkbox chooses the value and takes the exclusion back.
+    await page.getByRole('checkbox', { name: 'draft' }).check();
+    await expect(find(page).valueButton('Only', 'draft')).toHaveAttribute('aria-pressed', 'true');
+    await expect(find(page).valueButton('Not', 'draft')).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('a hit the server found by the body counts, though no column holds the text', async ({ page, lif }) => {

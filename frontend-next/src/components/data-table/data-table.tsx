@@ -96,6 +96,8 @@ export interface DataTableProps<T> {
   /** Double-click or Shift+Enter on a row. */
   onOpen?: (row: T) => void
   rowActions?: (row: T) => RowAction<T>[]
+  /** Show a row's actions button only while the row is hovered or has focus inside it, or its menu is open; on a touch screen it always shows. */
+  actionsOnHover?: boolean
   /** Extra controls at the end of the toolbar, before the columns menu. */
   toolbar?: ReactNode
   /**
@@ -112,15 +114,22 @@ export interface DataTableProps<T> {
   /**
    * Render only the rows in view (plus a few more) for a long list. The table scrolls inside `maxHeight` (a CSS length) and every row
    * is exactly `rowHeight` px high: a cell stays on one line and holds no content taller than `rowHeight` minus its 16 px of padding and 1 px border.
+   * A `heading` row is `headingHeight` px high instead (default: `rowHeight`).
    * Without it all rows render and the parent scrolls.
    */
-  virtual?: { rowHeight: number; maxHeight: string }
+  virtual?: { rowHeight: number; headingHeight?: number; maxHeight: string }
   /**
    * The host has already searched and filtered `rows` (on a server, say). The table renders exactly these rows in the given order:
    * it has no search box and no filter in the header menus, and `view.search` and `view.filter` do nothing. It sorts only by `view.sort`,
    * so start with `sort: []` and the order changes when a person picks a sort in a header menu.
    */
   narrowed?: boolean
+  /**
+   * A heading row: for a row this returns content for, the table draws that content in one cell across the whole row, in place of the
+   * cells and the actions. Use it for group headings among the rows. The row still takes focus and the keys like any row; `onSelect` and
+   * `onOpen` also get the heading row, so ignore it there.
+   */
+  heading?: (row: T) => ReactNode | undefined
 }
 
 /** Rows rendered above and below the view; with a 600 px view of 37 px rows the table holds about 34 `tr`. */
@@ -206,21 +215,38 @@ function HeaderMenu<T>({
  * The Columns button and its menu: show and hide columns, the last visible column stays. The table renders it in its own toolbar row;
  * a host that turns that row off with `toolbarRow={false}` places it in its own bar. The menu changes only `view.hidden`.
  */
-export function DataTableColumnsMenu<T>({ columns, view, labels: custom, onView }: { columns: readonly Column<T>[]; view: TableView; labels?: Partial<DataTableLabels>; onView: (view: TableView) => void }) {
+export function DataTableColumnsMenu<T>({
+  columns,
+  view,
+  labels: custom,
+  onView,
+  elsewhere,
+}: {
+  columns: readonly Column<T>[]
+  view: TableView
+  labels?: Partial<DataTableLabels>
+  onView: (view: TableView) => void
+  /** Columns the host shows in another way (id: where), say in group headings: listed unchecked and disabled, with that hint. */
+  elsewhere?: Readonly<Record<string, string>>
+}) {
   const { mod, props, popup } = useMenuTrigger(loadTableMenus)
   const labels = { ...DEFAULT_LABELS, ...custom }
   return (
     <>
-      <button {...props} className={BUTTON}>
-        {labels.columns}
+      {/* In a toolbar that is a container narrower than 42rem the word gives way to an icon; the name stays (title and screen reader). */}
+      <button {...props} title={labels.columns} className={cn(BUTTON, "@max-2xl/toolbar:inline-flex @max-2xl/toolbar:min-h-9 @max-2xl/toolbar:items-center")}>
+        <svg viewBox="0 0 16 16" aria-hidden className="hidden size-3.5 shrink-0 fill-none stroke-current stroke-2 @max-2xl/toolbar:block">
+          <path d="M2.5 3.5h11v9h-11zM6.2 3.5v9M9.8 3.5v9" />
+        </svg>
+        <span className="@max-2xl/toolbar:sr-only">{labels.columns}</span>
       </button>
-      {mod && <mod.ColumnsPopup popup={popup} columns={columns} view={view} onView={onView} />}
+      {mod && <mod.ColumnsPopup popup={popup} columns={columns} view={view} onView={onView} elsewhere={elsewhere} />}
     </>
   )
 }
 
 /** The button that opens the actions of one row. */
-function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data }: { id: string; labelledBy: string; label: string; tabIndex: number; actions: RowAction<T>[]; data: T }) {
+function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data, quiet }: { id: string; labelledBy: string; label: string; tabIndex: number; actions: RowAction<T>[]; data: T; quiet: boolean }) {
   const { mod, props, popup } = useMenuTrigger(loadTableMenus)
   return (
     <>
@@ -230,7 +256,12 @@ function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data }: {
         aria-label={label}
         aria-labelledby={labelledBy}
         tabIndex={tabIndex}
-        className={cn("grid size-8 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset", FOCUS)}
+        className={cn(
+          "grid size-8 pointer-coarse:size-11 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset",
+          // Quiet: only on a hovered row, a row with focus inside, or while its menu is open. Where nothing hovers (touch) it stays.
+          quiet && "[@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 data-popup-open:opacity-100",
+          FOCUS
+        )}
       >
         <Kebab />
       </button>
@@ -246,6 +277,9 @@ function BodyRow<T>({
   selected,
   tabIndex,
   actions,
+  quietActions,
+  heading,
+  span,
   labels,
   height,
   autoScroll,
@@ -261,6 +295,11 @@ function BodyRow<T>({
   selected: boolean
   tabIndex: 0 | -1
   actions: RowAction<T>[] | undefined
+  /** The actions button shows only on a hovered row or one with focus inside. */
+  quietActions: boolean
+  /** The content of a heading row (`heading`), and the number of columns it spans. */
+  heading: ReactNode | undefined
+  span: number
   labels: DataTableLabels
   /** The fixed row height of a virtual table; the cells then keep to one line. */
   height: number | undefined
@@ -300,23 +339,31 @@ function BodyRow<T>({
       style={height === undefined ? undefined : { height }}
       onClick={() => onSelect?.(data)}
       onDoubleClick={() => onOpen?.(data)}
-      className={cn("cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : "hover:bg-inset")}
+      className={cn("group/row cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : "hover:bg-inset")}
     >
-      {row.getVisibleCells().map((cell, index) => {
-        const column = columns.get(cell.column.id)!
-        return (
-          <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
-            {column.cell ? column.cell(data) : String(cell.getValue() ?? "")}
-          </td>
-        )
-      })}
-      {actions && (
-        // Events of the menu bubble through its portal to the row: stop them here.
-        <td className={cn("border-b border-border px-1 text-right align-top", height === undefined ? "py-1" : "py-0")} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-          {actions.length > 0 && (
-            <RowActionsMenu id={`${ids}-actions`} labelledBy={`${ids}-actions ${ids}-name`} label={labels.rowActions} tabIndex={tabIndex} actions={actions} data={data} />
-          )}
+      {heading !== undefined ? (
+        <td colSpan={span} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis")}>
+          {heading}
         </td>
+      ) : (
+        <>
+        {row.getVisibleCells().map((cell, index) => {
+          const column = columns.get(cell.column.id)!
+          return (
+            <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
+              {column.cell ? column.cell(data) : String(cell.getValue() ?? "")}
+            </td>
+          )
+        })}
+        {actions && (
+          // Events of the menu bubble through its portal to the row: stop them here.
+          <td className={cn("border-b border-border px-1 text-right align-top", height === undefined ? "py-1" : "py-0")} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            {actions.length > 0 && (
+              <RowActionsMenu id={`${ids}-actions`} labelledBy={`${ids}-actions ${ids}-name`} label={labels.rowActions} tabIndex={tabIndex} actions={actions} data={data} quiet={quietActions} />
+            )}
+          </td>
+        )}
+        </>
       )}
     </tr>
   )
@@ -339,6 +386,7 @@ export function DataTable<T>({
   onSelect,
   onOpen,
   rowActions,
+  actionsOnHover = false,
   toolbar,
   toolbarRow = true,
   state = "ready",
@@ -347,6 +395,7 @@ export function DataTable<T>({
   className,
   virtual,
   narrowed,
+  heading,
 }: DataTableProps<T>) {
   const labels = useMemo<DataTableLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
   const [focusKey, setFocusKey] = useState<string | null>(null)
@@ -386,14 +435,40 @@ export function DataTable<T>({
     const height = headRef.current?.offsetHeight ?? 0
     if (virtual && height !== headHeight) setHeadHeight(height)
   })
+  // A heading row: `heading` returns content for it. `null` is no content, the same here and where the row is drawn.
+  const headingOf = (data: T) => heading?.(data) ?? undefined
+  const heightOf = (data: T) => (headingOf(data) !== undefined ? virtual?.headingHeight : undefined) ?? virtual?.rowHeight ?? 0
   const virtualizer = useVirtualizer({
     count: virtual ? sorted.length : 0,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => virtual?.rowHeight ?? 0,
+    estimateSize: (i) => heightOf(sorted[i]!.original),
     overscan: OVERSCAN,
     scrollMargin: headHeight,
     scrollPaddingStart: headHeight,
   })
+  // The virtualizer keeps measured sizes until told: a new row height (a narrower window) needs a new measure, and so do rows that change
+  // order while heading rows differ in height from the others (the headings in between change index, the sizes stay with the old index).
+  // On a new row height the same rows stay in view: the first row below the header keeps its place, from the last offset the person
+  // scrolled to (the browser's own scroll anchoring is off, see below).
+  const top = useRef(0)
+  const lastRowHeight = useRef(virtual?.rowHeight)
+  useLayoutEffect(() => {
+    const was = lastRowHeight.current
+    lastRowHeight.current = virtual?.rowHeight
+    const box = scrollRef.current
+    let anchor: { index: number; part: number } | undefined
+    if (box && was && virtual?.rowHeight && was !== virtual.rowHeight) {
+      const at = top.current + headHeight // the first row below the sticky header
+      const item = virtualizer.getVirtualItems().find((v) => v.end > at)
+      if (item) anchor = { index: item.index, part: (at - item.start) / item.size }
+    }
+    virtualizer.measure()
+    if (box && anchor) {
+      const [start] = virtualizer.getOffsetForIndex(anchor.index, "start") ?? [0] // where the row sits below the header
+      top.current = start + anchor.part * heightOf(sorted[anchor.index]!.original) // not waiting for the scroll event: a second change may come first
+      box.scrollTop = top.current
+    }
+  }, [virtual?.rowHeight, virtual?.headingHeight, virtual?.headingHeight && sorted])
   // The key of the row that gets focus as soon as it is rendered: a row that is scrolled to is not in the page yet. A key, not an index:
   // a sort between the key press and the render cannot move the focus to another row.
   const wanted = useRef<string | null>(null)
@@ -505,7 +580,7 @@ export function DataTable<T>({
           </button>
         </div>
       ) : (
-        <div ref={scrollRef} className={virtual ? "overflow-auto" : "contents"} style={virtual ? { maxHeight: virtual.maxHeight } : undefined}>
+        <div ref={scrollRef} className={virtual ? "overflow-auto [overflow-anchor:none]" : "contents"} style={virtual ? { maxHeight: virtual.maxHeight } : undefined} onScroll={virtual ? (e) => (top.current = e.currentTarget.scrollTop) : undefined}>
           <table role="grid" aria-label={label} aria-rowcount={sorted.length + 1} className={cn("isolate w-full border-separate border-spacing-0 text-sm text-text", virtual && "table-fixed")} style={virtual ? { minWidth: fixedMinWidth(visible, !!rowActions) } : undefined}>
             {virtual && (
               // A virtual table mounts only some rows. Auto layout would measure the columns from them and move the edges while you scroll.
@@ -559,8 +634,11 @@ export function DataTable<T>({
                   selected={row.id === selected}
                   tabIndex={row.id === stop ? 0 : -1}
                   actions={actionsFor(row.original)}
+                  quietActions={actionsOnHover}
+                  heading={headingOf(row.original)}
+                  span={spanAll}
                   labels={labels}
-                  height={virtual?.rowHeight}
+                  height={virtual && heightOf(row.original)}
                   autoScroll={!virtual}
                   onFocus={() => {
                     wanted.current = null

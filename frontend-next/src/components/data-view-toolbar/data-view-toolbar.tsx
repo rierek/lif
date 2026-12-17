@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, type ComponentProps, type ReactNode } from "react"
 
 import type { Column } from "@/components/data-table/data-table"
 import type { DataViewState } from "@/components/data-view/data-view"
@@ -19,6 +19,14 @@ export interface DataViewToolbarLabels {
   filterSet: (n: number) => string
   /** The name of the Sort trigger when `n` sort keys are set. */
   sortSet: (n: number) => string
+  /** With `defaultOrder`: the visible name of the Sort trigger, `order` being "Default" or the title of the first sort key. */
+  sortOrder: (order: string) => string
+  /** With `defaultOrder`: the name of the Sort trigger when `n` sort keys are set, `order` being the title of the first. */
+  sortOrderSet: (order: string, n: number) => string
+  /** With `defaultOrder`: how the view reads when no sort key is set. */
+  sortDefault: string
+  /** With `defaultOrder`: the muted line in the Sort popover. */
+  sortNote: (order: string) => string
   fields: string
   searchFields: string
   searchValues: string
@@ -57,6 +65,10 @@ export const DEFAULT_LABELS: DataViewToolbarLabels = {
   close: "Close",
   filterSet: (n) => `Filter, ${n} set`,
   sortSet: (n) => `Sort, ${n} ${n === 1 ? "key" : "keys"}`,
+  sortOrder: (order) => `Sort: ${order}`,
+  sortOrderSet: (order, n) => `Sort: ${order}, ${n} ${n === 1 ? "key" : "keys"}`,
+  sortDefault: "Default",
+  sortNote: (order) => `Default order: ${order}`,
   fields: "Fields",
   searchFields: "Search fields",
   searchValues: "Search values",
@@ -101,12 +113,17 @@ export interface DataViewToolbarProps<T> {
   searched?: boolean
   /** The number of rows in all. Default: `rows.length`. */
   total?: number
+  /**
+   * How the view is ordered when no sort key is set, as a phrase ("status, then priority, type and title"). With it the Sort button names the order ("Sort: Default", then "Sort: <title of the first key>")
+   * and the Sort popover says the default in a muted line above the add button. Default: the button says "Sort" and the popover has no line.
+   */
+  defaultOrder?: string
   labels?: Partial<DataViewToolbarLabels>
   /** Content before the group, on its row. */
   before?: ReactNode
-  /** Content at the end of the group, inside its border (a column menu, say). */
+  /** Content at the end of the group, inside its border: switches (`DataViewToolbarToggle`), a column menu. */
   menu?: ReactNode
-  /** Content right after the group: host toggles such as Blocked, Blocking or a scope chip. */
+  /** Content right after the group, outside its border: a scope chip, say. */
   extra?: ReactNode
   /** Content after that, at the end of the row. */
   after?: ReactNode
@@ -118,7 +135,14 @@ export interface DataViewToolbarProps<T> {
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 /** A cell of the button group. */
 const CELL = cn("inline-flex min-h-9 items-center gap-1.5 px-3 text-sm text-text hover:bg-inset data-popup-open:bg-inset", FOCUS)
+/** Narrower than 28rem the cells give up some padding so the group, with two host switches, fits a phone. */
+const CELL_TIGHT = "@max-md/toolbar:px-2"
 const BADGE = "rounded-full bg-brand px-1.5 text-xs font-semibold text-brand-text"
+
+/** A switch for the `menu` slot: a cell of the group that stays pressed (`aria-pressed`), neutral tint and bold text when on. */
+export function DataViewToolbarToggle({ pressed, className, ...props }: { pressed: boolean } & Omit<ComponentProps<"button">, "aria-pressed">) {
+  return <button type="button" aria-pressed={pressed} className={cn(CELL, CELL_TIGHT, pressed && "bg-inset font-semibold", className)} {...props} />
+}
 
 const loadPopovers = () => import("./data-view-toolbar-popovers")
 
@@ -136,6 +160,7 @@ export function DataViewToolbar<T>({
   shown,
   searched,
   total,
+  defaultOrder,
   labels: given,
   before,
   menu,
@@ -149,6 +174,8 @@ export function DataViewToolbar<T>({
   const filterPopup = usePopupTrigger(loadPopovers)
   const sortPopup = usePopupTrigger(loadPopovers)
   const chips = chipsOf(state, columns)
+  const firstKey = state.sort.length > 0 ? (columns.find((c) => c.id === state.sort[0].id)?.title ?? state.sort[0].id) : labels.sortDefault
+  const sortName = defaultOrder === undefined ? labels.sort : labels.sortOrder(firstKey)
   const counted = useMemo(() => shown ?? shownCount(rows, state, columns, searched), [shown, rows, state, columns, searched])
   const text = (field: string, value: string): ReactNode => renderValue?.(field, value) ?? (value === "" ? labels.noValue : value)
   const FilterPopover = filterPopup.mod?.FilterPopover
@@ -170,7 +197,7 @@ export function DataViewToolbar<T>({
   }
 
   return (
-    <div ref={root} className={cn("@container flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
+    <div ref={root} className={cn("@container/toolbar flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         {before}
         <div role="group" aria-label={labels.group} className="inline-flex items-stretch divide-x divide-border overflow-hidden rounded-md border border-border-strong bg-canvas">
@@ -180,13 +207,13 @@ export function DataViewToolbar<T>({
             placeholder={labels.search}
             value={state.search}
             onChange={(e) => onChange({ ...state, search: e.target.value })}
-            className="min-h-9 w-48 min-w-0 bg-transparent px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
+            className="min-h-9 w-48 min-w-0 bg-transparent @max-2xl/toolbar:w-36 @max-md/toolbar:w-32 px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
           />
-          <button {...filterPopup.props} aria-label={chips.length > 0 ? labels.filterSet(chips.length) : undefined} className={CELL}>
+          <button {...filterPopup.props} aria-label={chips.length > 0 ? labels.filterSet(chips.length) : undefined} title={labels.filter} className={CELL}>
             <Icon>
               <path d="M2 3h12L9.5 8.5V13l-3 1V8.5z" />
             </Icon>
-            {labels.filter}
+            <span className="@max-2xl/toolbar:sr-only">{labels.filter}</span>
             {chips.length > 0 && " "}
             {chips.length > 0 && (
               <span aria-hidden className={BADGE} data-slot="filter-count">
@@ -194,11 +221,11 @@ export function DataViewToolbar<T>({
               </span>
             )}
           </button>
-          <button {...sortPopup.props} aria-label={state.sort.length > 0 ? labels.sortSet(state.sort.length) : undefined} className={CELL}>
+          <button {...sortPopup.props} aria-label={state.sort.length > 0 ? (defaultOrder === undefined ? labels.sortSet(state.sort.length) : labels.sortOrderSet(firstKey, state.sort.length)) : undefined} title={sortName} className={CELL}>
             <Icon>
               <path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5" />
             </Icon>
-            {labels.sort}
+            <span className="@max-2xl/toolbar:sr-only">{sortName}</span>
             {state.sort.length > 0 && " "}
             {state.sort.length > 0 && (
               <span aria-hidden className={BADGE} data-slot="sort-count">
@@ -218,15 +245,15 @@ export function DataViewToolbar<T>({
               onChange(clearAll(state))
             }}
             title={labels.clearAll}
-            className={cn("inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 whitespace-nowrap text-text-muted hover:text-text @max-md:min-w-9 @md:underline", FOCUS, !hasFilter(state, columns) && "invisible")}
+            className={cn("inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 whitespace-nowrap text-text-muted hover:text-text @max-2xl/toolbar:min-w-9 @2xl/toolbar:underline", FOCUS, !hasFilter(state, columns) && "invisible")}
           >
-            {/* Under 28rem the bar has no room for the word: a cross stands for it and the name stays for screen readers. */}
-            <span className="@md:hidden">
+            {/* Under 42rem the bar has no room for the word: a cross stands for it and the name stays for screen readers. */}
+            <span className="@2xl/toolbar:hidden">
               <Icon>
                 <path d="m4 4 8 8M12 4l-8 8" />
               </Icon>
             </span>
-            <span className="@max-md:sr-only">{labels.clearAll}</span>
+            <span className="@max-2xl/toolbar:sr-only">{labels.clearAll}</span>
           </button>
           <span role="status" data-slot="result" className="whitespace-nowrap text-text-muted">
             {labels.result(counted, total ?? rows.length)}
@@ -262,7 +289,7 @@ export function DataViewToolbar<T>({
       {FilterPopover && (
         <FilterPopover {...filterPopup.popup} rows={rows} searched={searched} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} renderValue={text} />
       )}
-      {SortPopover && <SortPopover {...sortPopup.popup} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} />}
+      {SortPopover && <SortPopover {...sortPopup.popup} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} defaultOrder={defaultOrder} />}
     </div>
   )
 }

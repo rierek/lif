@@ -22,10 +22,11 @@ test.describe('items table', () => {
     await page.goto(`${lif.baseURL}/items`);
 
     const table = page.getByRole('grid', { name: 'Items' });
-    // A phone starts with Status and Title only; Columns shows the rest (see the phone test below).
+    // A phone starts with Title only; Columns shows the rest (see the phone test below). The section headings carry the status, so no Status column.
     const phone = testInfo.project.name === 'phone';
-    for (const column of phone ? ['Status', 'Title'] : ['Status', 'Type', 'Priority', 'ID', 'Title'])
+    for (const column of phone ? ['Title'] : ['Type', 'Priority', 'ID', 'Title'])
       await expect(table.getByRole('columnheader', { name: new RegExp(column) })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: /Status/ })).toHaveCount(0);
 
     const configured = (await lif.graphql<{ statuses: { name: string }[] }>('{ statuses { name } }')).statuses.map((s) => s.name);
     await expect.poll(() => sectionNames(page).then((n) => Promise.all(n))).toEqual([...configured, 'limbo']);
@@ -34,13 +35,24 @@ test.describe('items table', () => {
     await expect(page.getByTestId('section').last()).toHaveAttribute('data-count', '1');
   });
 
+  test('the default priority leaves its cell empty, another one keeps dot and word', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the phone list hides the Priority column');
+    await lif.create('Plain one', { status: 'todo', type: 'task' });
+    await lif.create('Urgent one', { status: 'todo', type: 'task', priority: 'high' });
+    await page.goto(`${lif.baseURL}/items`);
+    const table = page.getByRole('grid', { name: 'Items' });
+    await expect(table.getByRole('row', { name: /Urgent one/ }).getByTestId('priority')).toHaveText('high');
+    await expect(table.getByRole('row', { name: /Plain one/ })).toBeVisible();
+    await expect(table.getByRole('row', { name: /Plain one/ }).getByTestId('priority')).toHaveCount(0);
+  });
+
   test('the dot of a status takes the colour of the tone from the API', async ({ page, lif }) => {
     await lif.create('Doing', { status: 'in-progress', type: 'task' });
     await page.goto(`${lif.baseURL}/items`);
     const configured = (await lif.graphql<{ statuses: { name: string; color: string }[] }>('{ statuses { name color } }')).statuses;
     const peach = configured.find((s) => s.name === 'in-progress')!.color;
     expect(peach).toBe('peach');
-    const dot = page.getByRole('row', { name: /Doing/ }).getByTestId('status').locator('span');
+    const dot = page.locator('[data-testid=section][data-status=in-progress]').getByTestId('status').locator('span');
     // Latte peach (light theme) is #fe640b.
     await expect(dot).toHaveCSS('background-color', 'rgb(254, 100, 11)');
   });
@@ -103,7 +115,7 @@ test.describe('items table', () => {
     expect(row - frame).toBeLessThanOrEqual(50);
   });
 
-  test('a phone shows status and title without sideways scroll; Columns shows the rest and the table then scrolls inside itself', async ({ page, lif }, testInfo) => {
+  test('a phone shows the title without sideways scroll; Columns shows the rest and the table then scrolls inside itself', async ({ page, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone width only');
     await lif.create('Phone item', { status: 'todo', type: 'task' });
     await page.goto(`${lif.baseURL}/items`);
@@ -128,5 +140,85 @@ test.describe('items table', () => {
     // The choice is in the URL, so it holds on a reload.
     await page.reload();
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
+  });
+
+  test('the row menu button shows on the hovered row and on a row with focus, not at rest', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a touch screen always shows it');
+    const parent = await lif.create('Menu parent', { status: 'todo', type: 'epic' });
+    await lif.create('Menu child', { status: 'todo', type: 'task', parent });
+    await page.goto(`${lif.baseURL}/items`);
+    const row = page.getByRole('row', { name: /Menu parent/ });
+    const button = row.getByRole('button', { name: /Row actions/ });
+    await expect(row).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('opacity', '0');
+    await row.hover();
+    await expect(button).toHaveCSS('opacity', '1');
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('opacity', '0');
+    await row.focus();
+    await expect(button).toHaveCSS('opacity', '1');
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Scope to this item' })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('opacity', '1'); // an open menu keeps its button
+  });
+
+  test('a phone row is one column: the title on up to two lines, a muted line of facts, 44 px to tap', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone width only');
+    const long = 'A long title that cannot fit on one line of a phone and needs a second line to read in full, and then some more words that run over';
+    const parent = await lif.create('Phone parent', { status: 'todo', type: 'epic', priority: 'high' });
+    const child = await lif.create(long, { status: 'todo', type: 'task', parent });
+    await page.goto(`${lif.baseURL}/items`);
+    const row = page.getByRole('row', { name: /Phone parent/ });
+    await expect(row).toBeVisible();
+    // The facts of the hidden columns: ID and type; a priority other than the default follows.
+    await expect(row.getByTestId('meta')).toHaveText(`${parent} · epic · high`);
+    await expect(page.getByRole('row', { name: /A long title/ }).getByTestId('meta')).toHaveText(`${child} · task`);
+    // At most two lines: the title is clamped, the row keeps its height.
+    const title = (await page.getByRole('row', { name: /A long title/ }).getByTestId('title').boundingBox())!;
+    expect(title.height).toBeGreaterThan(30);
+    expect(title.height).toBeLessThanOrEqual(41);
+    const box = (await row.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const menu = (await row.getByRole('button', { name: /Row actions/ }).boundingBox())!;
+    expect(menu.width).toBeGreaterThanOrEqual(44);
+    expect(menu.height).toBeGreaterThanOrEqual(44);
+    await expect(row.getByRole('button', { name: /Row actions/ })).toHaveCSS('opacity', '1'); // nothing hovers on a touch screen: the control stays
+    // The meta line lives in the title cell only while the columns are hidden: showing ID takes it off the line.
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'ID' }).click();
+    await page.keyboard.press('Escape');
+    await expect(row.getByTestId('meta')).toHaveText('epic · high');
+  });
+
+  test('the Columns menu lists Status as taken while it shows in the headings, and on a phone under the title', async ({ page, lif }, testInfo) => {
+    const phone = testInfo.project.name === 'phone';
+    await lif.create('Phone status', { status: 'todo', type: 'task' });
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(page.getByRole('row', { name: /Phone status/ })).toBeVisible();
+    const status = () => page.getByRole('menuitemcheckbox', { name: /^Status/ });
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await expect(status()).toHaveAttribute('aria-checked', 'false');
+    await expect(status()).toHaveAttribute('aria-disabled', 'true');
+    await expect(status()).toContainText('Shown in the group headings');
+    await page.keyboard.press('Escape');
+    // Searched, the headings are gone: a desk shows the column, a phone the status in the line under the title.
+    await page.getByRole('searchbox').fill('status');
+    const row = page.getByRole('row', { name: /Phone status/ });
+    await expect(row).toBeVisible();
+    await page.getByRole('button', { name: 'Columns' }).click();
+    if (phone) {
+      await expect(page.getByRole('columnheader', { name: /Status/ })).toBeHidden();
+      await expect(row.getByTestId('meta')).toContainText('todo');
+      await expect(status()).toHaveAttribute('aria-disabled', 'true');
+      await expect(status()).toContainText('Shown under the title');
+    } else {
+      await expect(page.getByRole('columnheader', { name: /Status/ })).toBeVisible();
+      await expect(status()).toHaveAttribute('aria-checked', 'true');
+      await expect(status()).not.toHaveAttribute('aria-disabled', 'true');
+    }
   });
 });

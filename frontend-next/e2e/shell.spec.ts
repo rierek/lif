@@ -60,6 +60,11 @@ test.describe('shell layout', () => {
   test('touch targets of the shell are at least 44 px at phone width', async ({ page, app }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await app.goto('/items');
+    const gear = app.theme.gear();
+    const gearBox = (await gear.boundingBox())!;
+    expect(gearBox.width).toBeGreaterThanOrEqual(MIN_TOUCH);
+    expect(gearBox.height).toBeGreaterThanOrEqual(MIN_TOUCH);
+    await app.theme.open();
     const targets = [
       ...(await app.shell.navigation().getByRole('link').all()),
       ...(await app.theme.group().locator('label').all())
@@ -71,6 +76,24 @@ test.describe('shell layout', () => {
       expect(box.width, name).toBeGreaterThanOrEqual(MIN_TOUCH);
       expect(box.height, name).toBeGreaterThanOrEqual(MIN_TOUCH);
     }
+  });
+
+  test('the phone header shows the name, the connection and one gear; the theme is behind it', async ({ page, app }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await app.goto('/items');
+    const header = page.getByRole('banner');
+    await expect(header.getByText('lif', { exact: true })).toBeVisible();
+    await expect(header.getByTestId('connection')).toBeVisible();
+    await expect(header.getByRole('button')).toHaveCount(1);
+    await expect(app.theme.group()).toBeHidden();
+    await app.theme.gear().click();
+    await expect(app.theme.group()).toBeVisible();
+    // The focus goes into the popover first: Escape then has to bring it back to the gear.
+    await page.keyboard.press('Tab');
+    await expect(app.theme.group().getByRole('radio', { checked: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(app.theme.group()).toBeHidden();
+    await expect(app.theme.gear()).toBeFocused();
   });
 });
 

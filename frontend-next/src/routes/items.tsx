@@ -8,7 +8,7 @@ import { FoundNothing } from '@/components/find/found-nothing';
 import { DataTableColumnsMenu } from '@/components/data-table/data-table';
 import { toTableView } from '@/components/data-view/data-view';
 import { TrashUndo } from '@/components/trash/trash-undo';
-import { ItemsTable, itemsColumns } from '@/components/items-table/items-table';
+import { ItemsTable, itemsColumns, statusElsewhere } from '@/components/items-table/items-table';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { closeStep, OPENED_HERE } from '@/lib/history';
@@ -130,6 +130,7 @@ export function ItemsPage() {
   }, [all]);
 
   const filtered = isFiltered(state);
+  const status = statusElsewhere(state, filtered, narrow);
   const docked = desk && held;
   return (
     <div className={docked ? cn('grid items-start', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_28rem] gap-4') : undefined}>
@@ -143,7 +144,7 @@ export function ItemsPage() {
           total={all.size}
           scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
           error={found.error}
-          after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} onView={(view) => change({ ...state, hidden: view.hidden })} />}
+          after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} elsewhere={status ? { status } : undefined} onView={(view) => change({ ...state, hidden: view.hidden })} />}
         />
         <ItemsTable
           rows={rows}
@@ -156,7 +157,7 @@ export function ItemsPage() {
           onScope={(id) => change({ ...state, scope: id })}
           empty={
             filtered ? (
-              <FoundNothing state={state} onChange={change} />
+              <FoundNothing state={state} total={all.size} onChange={change} />
             ) : (
               <p className="p-4 text-text-muted">
                 No items yet. Create one with <code className="font-mono">lif create</code>.
@@ -165,6 +166,7 @@ export function ItemsPage() {
           }
           selected={itemId}
           onOpen={openItem}
+          narrow={narrow}
         />
       </div>
       {docked && (

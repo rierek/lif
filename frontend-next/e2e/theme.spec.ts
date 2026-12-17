@@ -3,7 +3,7 @@ import { test, expect } from './app';
 test.describe('theme control', () => {
   test('is reachable and switches the theme without a reload', async ({ page, app }) => {
     await app.goto('/items');
-    await expect(app.theme.group()).toBeVisible();
+    await app.theme.open();
     await page.evaluate(() => ((window as unknown as { kept: number }).kept = 1));
 
     await app.theme.choose('Dark');
@@ -34,7 +34,7 @@ test.describe('theme control', () => {
     await app.goto('/items');
     await app.theme.choose('Dark');
     await page.reload();
-    await expect(app.theme.group()).toBeVisible();
+    await app.theme.open();
     expect(await app.theme.isDark()).toBe(true);
     await expect(app.theme.group().getByRole('radio', { name: 'Dark' })).toBeChecked();
   });
@@ -43,6 +43,7 @@ test.describe('theme control', () => {
     for (const scheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await app.goto('/items');
+      await app.theme.open();
       await expect(app.theme.group().getByRole('radio', { name: 'System' })).toBeChecked();
       expect(await app.theme.isDark()).toBe(scheme === 'dark');
     }

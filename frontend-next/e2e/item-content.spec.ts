@@ -17,7 +17,9 @@ test.describe('item content', () => {
     await expect(details.getByRole('button', { name: 'Change parent' })).toBeVisible();
     await expect(details.getByRole('button', { name: 'Remove parent' })).toHaveCount(0);
     await expect(details.getByRole('heading', { name: 'File' })).toBeVisible();
-    await expect(details.getByTestId('etag')).not.toBeEmpty();
+    await expect(details.getByTestId('file-times')).toHaveText(/^Created .+ · Updated .+$/);
+    await expect(details.getByText('Etag')).toHaveCount(0); // a hash is no fact to read
+    await expect(details.getByTestId('order')).toHaveCount(0); // an empty order stays unnamed
     await expect(details.getByTestId('path')).toContainText(id);
     await expect(details.locator('time')).toHaveCount(2);
     await expect(details.getByTestId('blocked')).toHaveCount(0);
@@ -77,7 +79,7 @@ test.describe('item content', () => {
     await expect(app.items.drawerTitle('Mid')).toBeVisible();
   });
 
-  test('a long child title takes two lines at most; status is the dot, no chips take the row', async ({ app, lif }) => {
+  test('a long child title takes two lines at most; ID and status name stay small beside it', async ({ app, lif }) => {
     const parent = await lif.create('Holder', { type: 'epic' });
     const long = `A child title that is far too long for one line of the drawer ${'and goes on '.repeat(12)}to the end`;
     await lif.create(long, { parent, priority: 'high', status: 'in-progress' });
@@ -87,14 +89,14 @@ test.describe('item content', () => {
     const link = row.getByRole('link');
     await expect(link).toHaveAttribute('title', long);
     const dot = row.getByTestId('status');
-    await expect(dot).toHaveAccessibleName('in-progress');
-    await expect(row).not.toContainText('in-progress'); // the status word is the dot's name and tooltip only
+    await expect(dot).toHaveAttribute('aria-hidden', 'true'); // the printed name beside it is the one a screen reader reads
+    await expect(row.getByTestId('entry-status')).toHaveText('in-progress'); // the name stands beside the dot, in small muted type
     const [rowBox, linkBox, dotBox] = await Promise.all([row.boundingBox(), link.boundingBox(), dot.boundingBox()]);
     const line = await link.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
     expect(linkBox!.height).toBeLessThanOrEqual(line * 2 + 1); // two lines at most
     expect(rowBox!.height).toBeLessThan(line * 2 + 16);
     expect(dotBox!.x + dotBox!.width).toBeLessThanOrEqual(linkBox!.x + 1); // the dot sits left of the title
-    expect(linkBox!.width).toBeGreaterThan(rowBox!.width * 0.8); // and the title gets the room
+    expect(linkBox!.width).toBeGreaterThan(80); // and the title still gets the room beside ID and status name
     expect(await link.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true); // cut with an ellipsis
   });
 
@@ -294,15 +296,18 @@ test.describe('item content', () => {
     }
   });
 
-  test('only the empty relation groups are named; the status glyph stands beside the dot', async ({ app, lif }) => {
+  test('only the empty relation groups are named; a child shows ID and status name beside the dot', async ({ app, lif }) => {
     const holder = await lif.create('Holder', { type: 'milestone' });
     const id = await lif.create('Some', { type: 'epic', parent: holder });
     await lif.create('Kid', { parent: id });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByTestId('no-relations')).toHaveText('Not blocking, not blocked.');
-    const glyph = details.getByTestId('child').getByTestId('status-glyph');
-    await expect(glyph).toHaveText(/\S/); // a shape of the status, not colour alone
+    const kid = details.getByTestId('child');
+    await expect(kid.getByTestId('status-glyph')).toHaveCount(0);
+    await expect(kid.getByTestId('entry-id')).toHaveText(/^\S+-\S+$/);
+    await expect(kid.getByTestId('entry-status')).toHaveText(/\S/); // the name, not colour alone
+    await expect(kid.locator('a')).toHaveCSS('font-size', '14px');
   });
 
   test('children follow the store while the drawer is open', async ({ app, lif }) => {
@@ -314,7 +319,7 @@ test.describe('item content', () => {
     await expect(details.getByTestId('child')).toHaveCount(1, { timeout: 5_000 });
     await expect(details.getByRole('heading', { name: /^Children/ })).toContainText('(1)');
     lif.update(kid, { status: 'completed' });
-    await expect(details.getByTestId('child').getByTestId('status')).toHaveAccessibleName('completed');
+    await expect(details.getByTestId('child').getByTestId('entry-status')).toHaveText('completed');
   });
 
   test('blocked by and blocking say where the link is written; a done blocker is marked', async ({ app, lif }) => {
@@ -333,6 +338,12 @@ test.describe('item content', () => {
     await expect(entry('Own blocker').getByTestId('listed-other')).toHaveCount(0);
     await expect(entry('Blocks subject').getByTestId('listed-other')).toHaveAccessibleName('Listed on the other item');
     await expect(entry('Done blocker')).toHaveAttribute('data-done', 'true');
+    // Each group heading counts its entries; an entry reads ID, title, status name at the size of a property value.
+    await expect(details.getByRole('heading', { name: /^Blocked by/ })).toContainText('(3)');
+    await expect(details.getByRole('heading', { name: /^Blocking/ })).toContainText('(2)');
+    await expect(entry('Done blocker').getByTestId('entry-status')).toHaveText('completed');
+    await expect(entry('Done blocker').getByTestId('entry-id')).toHaveText(done);
+    await expect(entry('Done blocker').locator('a')).toHaveCSS('font-size', '14px');
     await expect(entry('Own blocker')).toHaveAttribute('data-done', 'false');
     const blocking = details.locator('section', { has: app.page.getByRole('heading', { name: 'Blocking' }) });
     await expect(blocking.getByTestId('relation').filter({ hasText: 'Later work' }).getByTestId('listed-other')).toHaveCount(0);
@@ -472,16 +483,25 @@ test.describe('item content', () => {
     await expect(app.items.details().getByTestId('blocked')).toHaveCount(0);
   });
 
+  test('the file facts are one muted line and the path; Order appears once the item has one', async ({ app, lif }) => {
+    const id = await lif.create('Placed');
+    await app.goto(`/items?item=${id}`);
+    const details = app.items.details();
+    await expect(details.getByTestId('order')).toHaveCount(0);
+    lif.run(['order', id, '--first']);
+    await expect(details.getByTestId('order')).not.toBeEmpty({ timeout: 5_000 });
+    await expect(details.getByTestId('file-times')).toContainText('Order');
+    await expect(details.getByTestId('path')).toContainText(id);
+  });
+
   test('a change on disk shows within 2 s: the body, extra keys, attachments', async ({ app, lif }) => {
     const id = await lif.create('Changing', { body: 'first body' });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('first body');
-    const etag = await details.getByTestId('etag').textContent();
     lif.run(['update', id, '--body', 'second body', '--set', 'note=added']);
     await expect(details).toContainText('second body', { timeout: 2_000 });
     await expect(details).toContainText('added');
-    await expect(details.getByTestId('etag')).not.toHaveText(etag!);
   });
 
   test('no mutation leaves the page while items are opened, read and closed', async ({ app, lif }) => {

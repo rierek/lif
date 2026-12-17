@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import { BatchError } from '@/lib/mutate';
-import { bulkChanges, checkedRows, outcomeOf, pruneChecked } from './bulk-model';
+import { bulkChanges, checkedRows, linkedTo, linkIndex, outcomeOf, pruneChecked } from './bulk-model';
 
-const row = (id: string, rest: Partial<Row> = {}) => ({ id, etag: `e-${id}`, status: 'todo', type: 'task', priority: '', tags: [], ...rest }) as Row;
+const row = (id: string, rest: Partial<Row> = {}) => ({ id, etag: `e-${id}`, status: 'todo', type: 'task', priority: '', tags: [], blockingIds: [], blockedByIds: [], ...rest }) as Row;
 
 describe('pruneChecked', () => {
   it('drops the keys of rows the list no longer shows', () => {
@@ -53,6 +53,47 @@ describe('bulkChanges with a parent', () => {
       { id: 'b', etag: 'e-b', patch: { parent: '' } },
       { id: 'c', etag: 'e-c', patch: { parent: '' } }
     ]);
+  });
+});
+
+describe('bulkChanges with links', () => {
+  // x blocks a (stored on a), b (stored on x) and c (stored on both); d has no link.
+  const x = row('x', { blockingIds: ['b', 'c'] });
+  const a = row('a', { blockedByIds: ['x'] });
+  const b = row('b');
+  const c = row('c', { blockedByIds: ['x'] });
+  const d = row('d');
+  const live = [x, a, b, c, d];
+  const links = linkIndex(live);
+  const ids = (changes: { id: string }[]) => changes.map((change) => change.id);
+
+  it('adds a link to the rows with none, skipping those linked on their own file, on X, or on both', () => {
+    expect(bulkChanges([a, b, c, d], 'addBlockedBy', 'x', '', links)).toEqual([{ id: 'd', etag: 'e-d', patch: { addBlockedBy: ['x'] } }]);
+    expect(bulkChanges([d, b], 'addBlocking', 'x', '', links)).toEqual([{ id: 'd', etag: 'e-d', patch: { addBlocking: ['x'] } }]);
+  });
+
+  it('adds no link between rows that are linked the other way round', () => {
+    // x blocks b: b blocking x would close a cycle, so the pair counts as linked in either direction.
+    expect(ids(bulkChanges([b], 'addBlocking', 'x', '', links))).toEqual([]);
+    expect(ids(bulkChanges([a], 'addBlocking', 'x', '', links))).toEqual([]);
+  });
+
+  it('never links X to itself when X is checked too', () => {
+    expect(ids(bulkChanges([x, d], 'addBlockedBy', 'x', '', links))).toEqual(['d']);
+    expect(ids(bulkChanges([x, a], 'removeBlockedBy', 'x', '', links))).toEqual(['a']);
+  });
+
+  it('removes a link from the rows that have it in that direction, whichever file declares it', () => {
+    expect(ids(bulkChanges([a, b, c, d], 'removeBlockedBy', 'x', '', links))).toEqual(['a', 'b', 'c']);
+    expect(ids(bulkChanges([x, a], 'removeBlocking', 'a', '', links))).toEqual(['x']);
+    expect(bulkChanges([a], 'removeBlocking', 'x', '', links)).toEqual([]);
+    expect(bulkChanges([d], 'removeBlockedBy', 'x', '', links)).toEqual([]);
+  });
+
+  it('lists the items linked to the checked rows in one direction, with how many rows each is linked to', () => {
+    expect([...linkedTo([a, b, d], 'blockedBy', links)]).toEqual([['x', 2]]);
+    expect([...linkedTo([x], 'blocking', links)]).toEqual([['b', 1], ['c', 1], ['a', 1]]);
+    expect(linkedTo([d], 'blockedBy', links).size).toBe(0);
   });
 });
 

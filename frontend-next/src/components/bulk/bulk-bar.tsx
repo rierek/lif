@@ -5,6 +5,7 @@ import { useConnectionState } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { BulkReport } from './bulk-report';
 import { FieldAction } from './field-action';
+import { LinkAction } from './link-action';
 import { ParentAction } from './parent-action';
 import { TagAction } from './tag-action';
 import { useBulkRun, type Build, type Create } from './use-bulk-run';
@@ -62,6 +63,8 @@ export function BulkBar({ rows, onClear }: { rows: readonly Row[]; onClear: () =
         <TagAction field="addTags" label="Add tag" />
         <TagAction field="removeTags" label="Remove tag" />
         <ParentAction />
+        <LinkAction direction="blockedBy" label="Blocked by" />
+        <LinkAction direction="blocking" label="Blocking" />
       </BulkContext.Provider>
       {reason && (
         <span data-testid="bulk-blocked" className="text-xs text-text-muted">

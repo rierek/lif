@@ -121,6 +121,8 @@ export class BulkPage {
   parentPicker = () => this.page.getByRole('dialog', { name: 'Parent of the checked items' });
   parentField = () => this.parentPicker().getByRole('combobox', { name: 'Parent' });
   parentScope = () => this.parentPicker().getByTestId('picker-scope');
+  /** The popup of "Blocked by" or "Blocking": its Add and Remove fields (named "Add blocked by", "Remove blocking" ...). */
+  linkPicker = (label: 'Blocked by' | 'Blocking') => this.page.getByRole('dialog', { name: `Links ${label} of the checked items` });
   /** The line that says what the last action created. */
   created = () => this.bar().getByTestId('bulk-created');
   /** The polite "Changed N items" line, and the alert of a refusal or a stop with its failed items. */

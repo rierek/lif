@@ -12,15 +12,69 @@ export function pruneChecked(checked: ReadonlySet<string>, rows: readonly Row[])
   return shown.length === checked.size ? checked : new Set(shown.map((row) => row.id));
 }
 
-/** The fields a bulk change sets to one value (`parent`: an item ID, or `''` for none), and the two that add a tag to the rows or remove one. */
-export type BulkField = 'status' | 'type' | 'priority' | 'parent' | 'addTags' | 'removeTags';
+/** The links a change adds or removes: `value` is the ID of the other item X. */
+export type LinkField = 'addBlockedBy' | 'removeBlockedBy' | 'addBlocking' | 'removeBlocking';
+
+/** The fields a bulk change sets to one value (`parent`: an item ID, or `''` for none), the two that add a tag to the rows or remove one, and the link changes. */
+export type BulkField = 'status' | 'type' | 'priority' | 'parent' | 'addTags' | 'removeTags' | LinkField;
+
+/**
+ * Who is linked to whom, whichever file declares the link: a row's `blockedByIds` and `blockingIds` are what its own file says; the other
+ * side of a link lives in the file of the other item, so the index reads every live row once and records both sides.
+ */
+export interface LinkIndex {
+  /** The IDs a row is blocked by. */
+  blockedBy: ReadonlyMap<string, ReadonlySet<string>>;
+  /** The IDs a row blocks. */
+  blocking: ReadonlyMap<string, ReadonlySet<string>>;
+}
+const NO_LINKS: LinkIndex = { blockedBy: new Map(), blocking: new Map() };
+
+export function linkIndex(live: Iterable<Row>): LinkIndex {
+  const blockedBy = new Map<string, Set<string>>();
+  const blocking = new Map<string, Set<string>>();
+  const put = (map: Map<string, Set<string>>, id: string, other: string) => {
+    const set = map.get(id);
+    if (set) set.add(other);
+    else map.set(id, new Set([other]));
+  };
+  for (const row of live) {
+    for (const x of row.blockedByIds) {
+      put(blockedBy, row.id, x);
+      put(blocking, x, row.id);
+    }
+    for (const x of row.blockingIds) {
+      put(blocking, row.id, x);
+      put(blockedBy, x, row.id);
+    }
+  }
+  return { blockedBy, blocking };
+}
+
+/** The IDs linked to any of the rows in one direction, each with the rows it is linked to. */
+export function linkedTo(rows: readonly Row[], direction: 'blockedBy' | 'blocking', links: LinkIndex): Map<string, number> {
+  const count = new Map<string, number>();
+  for (const row of rows) for (const id of links[direction].get(row.id) ?? []) count.set(id, (count.get(id) ?? 0) + 1);
+  return count;
+}
 
 const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** The spelling of `tag` the row stores, or `undefined` (tags compare without case). */
 export const tagOf = (row: Row, tag: string) => row.tags.find((have) => sameTag(have, tag));
 
-function patchOf(row: Row, field: BulkField, value: string, defaultPriority: string): ItemPatch | null {
+const linked = (links: LinkIndex, a: string, b: string) => links.blockedBy.get(a)?.has(b) || links.blocking.get(a)?.has(b);
+
+function patchOf(row: Row, field: BulkField, value: string, defaultPriority: string, links: LinkIndex): ItemPatch | null {
   switch (field) {
+    // An item is not linked to itself, and a pair with any link between them (either direction, either file) gets no second one.
+    case 'addBlockedBy':
+    case 'addBlocking':
+      return row.id === value || linked(links, row.id, value) ? null : { [field]: [value] };
+    // Removal names the direction the link has; the server removes it from the file that declares it.
+    case 'removeBlockedBy':
+      return links.blockedBy.get(row.id)?.has(value) ? { removeBlockedBy: [value] } : null;
+    case 'removeBlocking':
+      return links.blocking.get(row.id)?.has(value) ? { removeBlocking: [value] } : null;
     case 'addTags':
       return tagOf(row, value) === undefined ? { addTags: [value] } : null;
     case 'removeTags': {
@@ -39,11 +93,12 @@ function patchOf(row: Row, field: BulkField, value: string, defaultPriority: str
 /**
  * The changes that set `field` to `value` on the rows: one per row that lacks it, each based on the etag of its live row.
  * A row without a priority has the default one. `addTags` adds the tag to the rows without it, `removeTags` removes it from the
- * rows with it; both ignore case, and removal names the tag as the row stores it.
+ * rows with it; both ignore case, and removal names the tag as the row stores it. The link fields take the other item X as `value` and
+ * need the `links` of the live rows (`linkIndex`): adding skips X itself and any row already linked with X; removing takes the rows that have X in that direction.
  */
-export function bulkChanges(rows: readonly Row[], field: BulkField, value: string, defaultPriority = ''): ItemChange[] {
+export function bulkChanges(rows: readonly Row[], field: BulkField, value: string, defaultPriority = '', links: LinkIndex = NO_LINKS): ItemChange[] {
   return rows.flatMap((row) => {
-    const patch = patchOf(row, field, value, defaultPriority);
+    const patch = patchOf(row, field, value, defaultPriority, links);
     return patch ? [{ id: row.id, etag: row.etag, patch }] : [];
   });
 }

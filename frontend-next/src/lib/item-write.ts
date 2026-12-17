@@ -1,39 +1,9 @@
 import type { Draft, ItemPatch, LiveStore, Row } from '@/lib/live-store';
 import { ConflictError, type Mutator } from '@/lib/mutate';
+import { mergePatch, without, type ListKey } from '@/lib/patch-merge';
 
-/** The add and remove lists of a patch: a later change of one list cancels the earlier opposite one. */
-const LISTS = [
-  ['addTags', 'removeTags'],
-  ['addBlocking', 'removeBlocking'],
-  ['addBlockedBy', 'removeBlockedBy']
-] as const;
-
-type ListKey = (typeof LISTS)[number][number];
-const LIST_KEYS = new Set<string>(LISTS.flat());
-
-const without = (list: readonly string[] | null | undefined, drop: readonly string[] | null | undefined) =>
-  (list ?? []).filter((v) => !(drop ?? []).includes(v));
-
-/**
- * The patch that has the effect of `a`, then `b`. A later scalar wins. The add and remove lists add up, and a value that one
- * list adds and the other removes is in neither: a tag added and then removed is no change, and neither is a tag removed and added again.
- */
-export function mergePatch(a: ItemPatch, b: ItemPatch): ItemPatch {
-  const out: Record<string, unknown> = {};
-  for (const source of [a, b]) {
-    for (const [key, value] of Object.entries(source)) {
-      if (value !== undefined && !LIST_KEYS.has(key)) out[key] = value;
-    }
-  }
-  for (const [add, remove] of LISTS) {
-    const merged = {
-      [add]: [...without(a[add], b[remove]), ...without(b[add], a[remove]).filter((v) => !(a[add] ?? []).includes(v))],
-      [remove]: [...without(a[remove], b[add]), ...without(b[remove], a[add]).filter((v) => !(a[remove] ?? []).includes(v))]
-    } as Record<ListKey, string[]>;
-    for (const key of [add, remove]) if (merged[key].length > 0) out[key] = merged[key];
-  }
-  return out as ItemPatch;
-}
+// The live store merges drafts with it and loads with the first page; the writer module loads with the drawer.
+export { mergePatch };
 
 const isEmpty = (patch: ItemPatch) => Object.values(patch).every((v) => v === undefined);
 

@@ -83,7 +83,7 @@ export function ItemsTable() {
         selected={selected}
         onSelect={(line) => line.kind === 'item' && navigate({ to: '/items/$id', params: { id: line.row.id } })}
         labels={labels}
-        empty={<p className="p-4 text-text-muted">No items yet. Create one with `lif create`.</p>}
+        empty={<p className="p-4 text-text-muted">No items yet. Create one with <code className="font-mono">lif create</code>.</p>}
       />
     </div>
   );

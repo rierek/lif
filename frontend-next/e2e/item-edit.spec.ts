@@ -1,0 +1,153 @@
+import type { Page, Route } from '@playwright/test';
+import { test, expect } from './app';
+
+// Field edits of the open drawer: the status menu, the conflict banner, a refused write, the read-only state.
+
+/** Answers every UpdateItem write itself. */
+const refuse = (page: Page, respond: (route: Route) => Promise<void>) =>
+  page.route(
+    (url) => url.pathname.endsWith('/api/graphql'),
+    async (route) => {
+      if (route.request().method() === 'POST' && /UpdateItem/.test(route.request().postData() ?? '')) await respond(route);
+      else await route.fallback();
+    }
+  );
+
+/** Holds the live events of the server back until `release`: a foreign write reaches the file, the page does not see it yet. */
+async function holdFeed(page: Page) {
+  let held = false;
+  const buffer: (() => void)[] = [];
+  await page.routeWebSocket(
+    () => true,
+    (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((message) => server.send(message));
+      server.onMessage((message) => (held ? buffer.push(() => ws.send(message)) : ws.send(message)));
+    }
+  );
+  return {
+    hold: () => {
+      held = true;
+    },
+    release: () => {
+      held = false;
+      buffer.splice(0).forEach((send) => send());
+    }
+  };
+}
+
+const metaOf = (lif: { run: (args: string[]) => string }, id: string) => () => lif.run(['show', id, '--meta']);
+
+test.describe('status menu', () => {
+  test('offers every status but the archive ones in configuration order, the current checked; a pick shows at once and is in the file', async ({ lif, app }) => {
+    const id = await lif.create('Edit status', { status: 'todo' });
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Edit status')).toBeVisible();
+    await app.edit.menuButton('Status').click();
+    await expect(app.edit.menu('Status').getByRole('menuitemradio')).toHaveText(['in-progress', 'todo', 'draft']);
+    await expect(app.edit.choice('Status', 'todo')).toHaveAttribute('aria-checked', 'true');
+    await app.edit.choice('Status', 'in-progress').click();
+    await expect(app.edit.menuButton('Status')).toContainText('in-progress');
+    await expect.poll(metaOf(lif, id)).toContain('status: in-progress');
+    await expect(app.edit.banner()).toBeHidden();
+  });
+
+  test('works by keyboard: Enter opens, arrows move, Enter picks; Escape closes the menu and keeps the drawer', async ({ page, lif, app }) => {
+    const id = await lif.create('Edit keys', { status: 'todo' });
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Edit keys')).toBeVisible();
+    await app.edit.menuButton('Status').focus();
+    await page.keyboard.press('Enter');
+    await expect(app.edit.menu('Status')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(app.edit.menu('Status')).toBeHidden();
+    await expect(app.items.drawer()).toBeVisible();
+
+    await expect(app.edit.menuButton('Status')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(app.edit.menu('Status')).toBeVisible();
+    await expect(app.edit.choice('Status', 'in-progress')).toBeFocused(); // a keyboard open starts on the first choice
+    await page.keyboard.press('ArrowDown');
+    await expect(app.edit.choice('Status', 'todo')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(app.edit.choice('Status', 'draft')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(app.edit.menu('Status')).toBeHidden();
+    await expect.poll(metaOf(lif, id)).toContain('status: draft');
+    await expect(app.items.drawer()).toBeVisible();
+  });
+
+  test('a foreign write in between shows the banner; Show differences lists both values; Keep mine writes the pending one', async ({ page, lif, app }) => {
+    const id = await lif.create('Edit conflict', { status: 'todo' });
+    const feed = await holdFeed(page);
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Edit conflict')).toBeVisible();
+    await expect(app.edit.menuButton('Status')).toBeEnabled();
+    feed.hold();
+    lif.update(id, { status: 'draft' }); // the file moves on; the page does not hear of it
+    await app.edit.pick('Status', 'in-progress');
+    await expect(app.edit.banner()).toContainText('This item changed on disk since you opened it.');
+    await expect(app.edit.banner()).toContainText('Your change is not saved yet.');
+    await expect(app.edit.menuButton('Status')).toHaveAttribute('aria-disabled', 'true');
+    feed.release();
+
+    await app.edit.bannerButton('Show differences').click();
+    await expect(app.edit.differences()).toHaveCount(1);
+    await expect(app.edit.differences().getByTestId('difference-disk')).toHaveText('draft');
+    await expect(app.edit.differences().getByTestId('difference-pending')).toHaveText('in-progress');
+
+    await app.edit.bannerButton('Keep mine').click();
+    await expect(app.edit.banner()).toBeHidden();
+    await expect.poll(metaOf(lif, id)).toContain('status: in-progress');
+    await expect(app.edit.menuButton('Status')).toContainText('in-progress');
+    await expect(app.edit.menuButton('Status')).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('Reload drops the pending change and shows the stored value', async ({ page, lif, app }) => {
+    const id = await lif.create('Edit reload', { status: 'todo' });
+    const feed = await holdFeed(page);
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Edit reload')).toBeVisible();
+    await expect(app.edit.menuButton('Status')).toBeEnabled();
+    feed.hold();
+    lif.update(id, { status: 'draft' });
+    await app.edit.pick('Status', 'in-progress');
+    await expect(app.edit.banner()).toBeVisible();
+    feed.release();
+    await app.edit.bannerButton('Reload').click();
+    await expect(app.edit.banner()).toBeHidden();
+    await expect(app.edit.menuButton('Status')).toContainText('draft');
+    expect(metaOf(lif, id)()).toContain('status: draft');
+  });
+
+  test('another refusal shows the server message below the header and the stored value again', async ({ page, lif, app }) => {
+    const id = await lif.create('Edit refused', { status: 'todo' });
+    await refuse(page, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: null, errors: [{ message: 'status "in-progress" is not allowed here', extensions: { code: 'VALIDATION_ERROR' } }] })
+      })
+    );
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Edit refused')).toBeVisible();
+    await app.edit.pick('Status', 'in-progress');
+    await expect(app.edit.notice()).toContainText('status "in-progress" is not allowed here');
+    await expect(app.edit.menuButton('Status')).toContainText('todo');
+    expect(metaOf(lif, id)()).toContain('status: todo');
+    await app.edit.notice().getByRole('button', { name: 'Dismiss' }).click();
+    await expect(app.edit.notice()).toBeHidden();
+  });
+
+  test('a write answered with 403 turns the view read-only and disables the controls with the reason', async ({ page, lif, app }) => {
+    const id = await lif.create('Edit forbidden', { status: 'todo' });
+    await refuse(page, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'forbidden' }] }) }));
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Edit forbidden')).toBeVisible();
+    await app.edit.pick('Status', 'in-progress');
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'read-only');
+    await expect(app.edit.menuButton('Status')).toHaveAttribute('aria-disabled', 'true');
+    await expect(app.edit.menuButton('Status')).toHaveAttribute('title', /refuses changes/);
+    await expect(app.edit.menuButton('Status')).toContainText('todo');
+  });
+});

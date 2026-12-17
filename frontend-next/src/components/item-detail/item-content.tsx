@@ -14,8 +14,10 @@ import {
   extraEntries,
   formatStamp,
   linkedTo,
+  nextAsk,
   relations,
   relativeStamp,
+  type Asked,
   type Relation
 } from './item-detail-model';
 import { Description } from './description';
@@ -167,25 +169,12 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   // every ancestor (a blocker of an ancestor blocks this item; a finished one is inherited) and the status of each blocker the answer names.
   const outer = `${blocked}|${linked}|${chain.map((a) => `${a.id}:${a.row?.status}:${a.row?.blockedByIds}:${a.row?.blockingIds}`).join(';')}`;
   const active = item ? item.activeBlockers.map((b) => `${b.id}:${rows.get(b.id)?.status}`).join(';') : null;
-  const asked = useRef<{ outer: string; active: string | null } | null>(null);
+  const asked = useRef<Asked | null>(null);
   useEffect(() => {
-    if (!ready) return;
-    const last = asked.current;
-    const stale = item !== undefined && stored !== undefined && stored.etag !== item.etag;
-    if (!last && !stale) {
-      asked.current = { outer, active }; // the query that started with the first render
-      return;
-    }
-    // The first answer brings the blockers and, for an archived item, its parent and so the ancestors: that is no change.
-    const first = last?.active === null && active !== null;
-    if (first && !stale) {
-      asked.current = { outer, active };
-      return;
-    }
-    if (last && last.outer === outer && last.active === active && !stale) return;
-    asked.current = { outer, active };
-    refetch({ requestPolicy: 'network-only' });
-  }, [ready, stored?.etag, item?.etag, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
+    const { ask, last } = nextAsk(asked.current, { ready, outer, active, etag: stored?.etag, answer: item, answerEtag: item?.etag });
+    asked.current = last;
+    if (ask) refetch({ requestPolicy: 'network-only' });
+  }, [ready, stored?.etag, item, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const config = useMemo<OrderConfig>(
     () => ({

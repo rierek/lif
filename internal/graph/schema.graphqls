@@ -365,6 +365,17 @@ type Mutation {
   emptyTrash(before: Time): Int!
 
   """
+  Complete an item. The summary is appended under "Summary of Changes"; the
+  commit is a git ref, stored as its full SHA in the configured commit field.
+  """
+  completeItem(id: ID!, summary: String, commit: String, ifMatch: String): Item!
+
+  """
+  Scrap an item. The reason is appended under "Reason for Scrapping".
+  """
+  scrapItem(id: ID!, reason: String!, ifMatch: String): Item!
+
+  """
   Set or clear the parent of an item (validates type hierarchy)
   """
   setParent(id: ID!, parentId: String, ifMatch: String): Item!

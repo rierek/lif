@@ -362,6 +362,24 @@ test.describe('item content', () => {
     expect(asks).toHaveLength(1);
   });
 
+  test('one stored change reaches the open drawer as one new ask', async ({ app, lif }) => {
+    const gate = await lif.create('Gate');
+    const parent = await lif.create('Held parent', { type: 'epic', blockedBy: gate });
+    const child = await lif.create('Inner task', { parent });
+    await app.goto(`/items?item=${child}`);
+    const blockers = app.items.details().getByTestId('blocker');
+    await expect(blockers).toHaveCount(1);
+    await app.page.waitForTimeout(1_000); // the opening asks have settled
+    const asks: string[] = [];
+    app.page.on('request', (request) => {
+      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+    });
+    lif.update(gate, { status: 'completed' });
+    await expect(blockers).toHaveCount(0, { timeout: 5_000 });
+    await app.page.waitForTimeout(1_500);
+    expect(asks.length).toBeLessThanOrEqual(1);
+  });
+
   test('the drawer fills without a live connection', async ({ app, lif }) => {
     const id = await lif.create('Offline body', { body: 'Text that arrives by query.' });
     await app.page.routeWebSocket(() => true, (socket) => socket.close());

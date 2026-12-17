@@ -105,3 +105,29 @@ export function relativeStamp(iso: string, now = Date.now()): string {
   const [unit, size] = UNITS.find(([, size]) => Math.abs(seconds) >= size) ?? ['second', 1];
   return relative.format(unit === 'second' ? 0 : Math.trunc(seconds / size), unit);
 }
+
+/** What the drawer's last ask was based on. */
+export interface Asked {
+  /** The state of the store that the answer depends on besides the item: blocked set, links here, ancestors. */
+  outer: string;
+  /** The active blockers of the answer and the status of each in the store; `null` before the first answer. */
+  active: string | null;
+  /** The etag of the stored row when the ask went out. */
+  etag: string | undefined;
+  /** The answer on screen when the ask was noted. */
+  answer: unknown;
+}
+
+/** One ask or none: the new `last` and whether to send. `ready` is false while the server's blocked answer for the store on screen is out. */
+export function nextAsk(last: Asked | null, now: Asked & { ready: boolean; answerEtag: string | undefined }): { ask: boolean; last: Asked | null } {
+  if (!now.ready) return { ask: false, last };
+  const stale = now.etag !== undefined && now.answerEtag !== undefined && now.etag !== now.answerEtag;
+  const noted: Asked = { outer: now.outer, active: now.active, etag: now.etag, answer: now.answer };
+  // The query that started with the first render; the first answer brings the blockers and, for an archived item, its parent: no change.
+  if (!last) return { ask: stale, last: noted };
+  if (last.answer === undefined && now.answer !== undefined && !stale) return { ask: false, last: noted };
+  // A later answer brings its own active blockers: they move the key, they are no reason to ask again.
+  if (now.answer !== last.answer && now.outer === last.outer && !stale) return { ask: false, last: noted };
+  const changed = last.outer !== now.outer || last.active !== now.active || (stale && last.etag !== now.etag);
+  return changed ? { ask: true, last: noted } : { ask: false, last };
+}

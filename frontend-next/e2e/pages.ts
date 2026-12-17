@@ -76,6 +76,34 @@ export class ItemsPage {
   /** The row of the open item. */
   selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
   details = (): Locator => this.page.getByTestId('details');
+
+  /** The Complete and Scrap row of the drawer, and its two buttons. */
+  actions = () => this.drawer().getByTestId('item-actions');
+  completeButton = () => this.actions().getByRole('button', { name: 'Complete' });
+  scrapButton = () => this.actions().getByRole('button', { name: 'Scrap' });
+}
+
+/** The field controls of the open drawer and what a refused or conflicting write shows. */
+export class ItemEditPage {
+  constructor(private page: Page) {}
+
+  private drawer = () => this.page.getByRole('dialog');
+  /** The button of a field menu in the header: `Status`. */
+  menuButton = (field: string) => this.drawer().getByTestId(`${field.toLowerCase()}-menu`);
+  /** The open menu of a field and its choices. */
+  menu = (field: string) => this.page.getByRole('menu', { name: field });
+  choice = (field: string, name: string) => this.menu(field).getByRole('menuitemradio', { name, exact: true });
+  /** Opens the menu of a field and picks a choice. */
+  async pick(field: string, name: string) {
+    await this.menuButton(field).click();
+    await this.choice(field, name).click();
+  }
+
+  /** The message of a refused write, below the header. */
+  notice = () => this.drawer().getByTestId('write-notice');
+  banner = () => this.drawer().getByTestId('conflict-banner');
+  bannerButton = (name: 'Reload' | 'Show differences' | 'Hide differences' | 'Keep mine') => this.banner().getByRole('button', { name });
+  differences = () => this.banner().getByTestId('conflict-difference');
 }
 
 /** The app at `base`, with its page objects. */
@@ -84,6 +112,7 @@ export class App {
   readonly connection: ConnectionIndicator;
   readonly items: ItemsPage;
   readonly theme: ThemeControlPage;
+  readonly edit: ItemEditPage;
 
   constructor(
     readonly page: Page,
@@ -93,6 +122,7 @@ export class App {
     this.connection = new ConnectionIndicator(page);
     this.items = new ItemsPage(page);
     this.theme = new ThemeControlPage(page);
+    this.edit = new ItemEditPage(page);
   }
 
   goto = (path = '/') => this.page.goto(`${this.base}${path}`);

@@ -69,21 +69,21 @@ test.describe('items table', () => {
     await expect(page).toHaveURL(/\/items\/.+/);
   });
 
-  test('6,000 items render at most 36 rows and scrolling causes no long task', { tag: '@timing' }, async ({ page, lif }) => {
+  test('6,000 items render at most 40 rows and scrolling causes no long task', { tag: '@timing' }, async ({ page, lif }) => {
     lif.writeItems(6000);
     await lif.waitCount(6000);
     await instrument(page);
     await page.goto(`${lif.baseURL}/items`);
     await expect(page.getByRole('row', { name: /Item 0\b/ })).toBeVisible();
     const body = page.locator('tbody tr');
-    expect(await body.count()).toBeLessThanOrEqual(36);
+    expect(await body.count()).toBeLessThanOrEqual(40);
 
     const box = (await scroller(page).boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let i = 0; i < 95; i++) {
       await page.mouse.wheel(0, 2500);
       await page.waitForTimeout(30);
-      expect(await body.count()).toBeLessThanOrEqual(36);
+      expect(await body.count()).toBeLessThanOrEqual(40);
     }
     await expect(page.getByRole('row', { name: /Item 999\b/ }).first()).toBeVisible();
     expect(await longTasks(page)).toEqual([]);

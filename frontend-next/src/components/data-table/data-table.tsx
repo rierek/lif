@@ -98,6 +98,11 @@ export interface DataTableProps<T> {
   rowActions?: (row: T) => RowAction<T>[]
   /** Extra controls at the end of the toolbar, before the columns menu. */
   toolbar?: ReactNode
+  /**
+   * Render the table's own toolbar row: search, row count, reset, `toolbar` and the Columns menu. Default `true`. A host with its own bar
+   * (`DataViewToolbar`) sets `false` and places `DataTableColumnsMenu` in it; the "no results" block stays.
+   */
+  toolbarRow?: boolean
   /** `loading` and `error` replace the table; `ready` shows it. */
   state?: "loading" | "error" | "ready"
   /** The content when `rows` is empty, with the first step. It replaces the toolbar and the table. */
@@ -129,6 +134,13 @@ type Rec<T> = T & object
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 const BUTTON = cn("rounded-md border border-border-strong px-3 py-1.5 text-sm text-text hover:bg-inset", FOCUS)
+/** The narrowest a column without a `width` may get in a virtual table, in px. Below it the table keeps its width and the scroll area scrolls sideways. */
+const MIN_REST = 160
+/** The row-actions column of a virtual table, in px (`w-12`). */
+const ACTIONS_WIDTH = 48
+const fixedMinWidth = <T,>(columns: readonly Column<T>[], actions: boolean): number =>
+  columns.reduce((sum, c) => sum + (c.width ?? MIN_REST), actions ? ACTIONS_WIDTH : 0)
+const HEAD_FIXED = "overflow-hidden"
 const HEAD = "sticky top-0 z-10 border-b border-border bg-canvas px-3 py-2 text-left text-xs font-semibold text-text-muted"
 
 const Svg = ({ children, className }: { children: ReactNode; className?: string }) => (
@@ -177,9 +189,9 @@ function HeaderMenu<T>({
       <button
         {...props}
         aria-label={labels.columnMenu(column.title, chosen.length > 0, sort.desc === null ? null : { desc: sort.desc, rank: sort.rank })}
-        className={cn("-mx-1.5 -my-0.5 inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", FOCUS)}
+        className={cn("-mx-1.5 -my-0.5 inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", FOCUS)}
       >
-        {column.title}
+        <span className="truncate">{column.title}</span>
         {chosen.length > 0 && <span aria-hidden className="size-1.5 rounded-full bg-brand" />}
         {sort.desc !== null && <Arrow desc={sort.desc} />}
         {/* Generated content: the rank is in the button name, not in its visible text, which axe `label-content-name-mismatch` compares with the name. */}
@@ -190,9 +202,13 @@ function HeaderMenu<T>({
   )
 }
 
-/** Show and hide columns. The last visible column stays. */
-function ColumnsMenu<T>({ columns, view, labels, onView }: { columns: readonly Column<T>[]; view: TableView; labels: DataTableLabels; onView: (view: TableView) => void }) {
+/**
+ * The Columns button and its menu: show and hide columns, the last visible column stays. The table renders it in its own toolbar row;
+ * a host that turns that row off with `toolbarRow={false}` places it in its own bar. The menu changes only `view.hidden`.
+ */
+export function DataTableColumnsMenu<T>({ columns, view, labels: custom, onView }: { columns: readonly Column<T>[]; view: TableView; labels?: Partial<DataTableLabels>; onView: (view: TableView) => void }) {
   const { mod, props, popup } = useMenuTrigger(loadTableMenus)
+  const labels = { ...DEFAULT_LABELS, ...custom }
   return (
     <>
       <button {...props} className={BUTTON}>
@@ -289,7 +305,7 @@ function BodyRow<T>({
       {row.getVisibleCells().map((cell, index) => {
         const column = columns.get(cell.column.id)!
         return (
-          <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
+          <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
             {column.cell ? column.cell(data) : String(cell.getValue() ?? "")}
           </td>
         )
@@ -324,6 +340,7 @@ export function DataTable<T>({
   onOpen,
   rowActions,
   toolbar,
+  toolbarRow = true,
   state = "ready",
   empty,
   labels: custom,
@@ -454,6 +471,7 @@ export function DataTable<T>({
   const actionsFor = (row: T) => rowActions?.(row)
   return (
     <div className={cn("grid gap-3", className)}>
+      {toolbarRow && (
       <div className="flex flex-wrap items-center gap-2">
         {!narrowed && (
           <input
@@ -475,9 +493,10 @@ export function DataTable<T>({
         )}
         <div className="ms-auto flex flex-wrap items-center gap-2">
           {toolbar}
-          <ColumnsMenu columns={columns} view={view} labels={labels} onView={onViewChange} />
+          <DataTableColumnsMenu columns={columns} view={view} labels={labels} onView={onViewChange} />
         </div>
       </div>
+      )}
       {matched.length === 0 ? (
         <div className="grid justify-items-start gap-2 rounded-md border border-border px-4 py-6 text-sm text-text">
           {labels.noResults}
@@ -487,7 +506,16 @@ export function DataTable<T>({
         </div>
       ) : (
         <div ref={scrollRef} className={virtual ? "overflow-auto" : "contents"} style={virtual ? { maxHeight: virtual.maxHeight } : undefined}>
-          <table role="grid" aria-label={label} aria-rowcount={sorted.length + 1} className="isolate w-full border-separate border-spacing-0 text-sm text-text">
+          <table role="grid" aria-label={label} aria-rowcount={sorted.length + 1} className={cn("isolate w-full border-separate border-spacing-0 text-sm text-text", virtual && "table-fixed")} style={virtual ? { minWidth: fixedMinWidth(visible, !!rowActions) } : undefined}>
+            {virtual && (
+              // A virtual table mounts only some rows. Auto layout would measure the columns from them and move the edges while you scroll.
+              <colgroup>
+                {visible.map((c) => (
+                  <col key={c.id} style={c.width === undefined ? undefined : { width: c.width }} />
+                ))}
+                {rowActions && <col style={{ width: ACTIONS_WIDTH }} />}
+              </colgroup>
+            )}
             <thead ref={headRef}>
               <tr aria-rowindex={1}>
                 {table.getVisibleLeafColumns().map((leaf) => {
@@ -495,7 +523,7 @@ export function DataTable<T>({
                   const at = view.sort.findIndex((k) => k.id === column.id)
                   const desc = at < 0 ? null : view.sort[at]!.desc
                   return (
-                    <th key={column.id} scope="col" aria-sort={at === 0 ? (desc ? "descending" : "ascending") : undefined} className={HEAD}>
+                    <th key={column.id} scope="col" aria-sort={at === 0 ? (desc ? "descending" : "ascending") : undefined} className={cn(HEAD, virtual && HEAD_FIXED)}>
                       <HeaderMenu
                         column={column}
                         facet={facets.find((f) => f.id === column.id)}
@@ -510,7 +538,7 @@ export function DataTable<T>({
                   )
                 })}
                 {rowActions && (
-                  <th scope="col" className={HEAD}>
+                  <th scope="col" className={cn(HEAD, virtual && HEAD_FIXED)}>
                     <span className="sr-only">{labels.rowActions}</span>
                   </th>
                 )}

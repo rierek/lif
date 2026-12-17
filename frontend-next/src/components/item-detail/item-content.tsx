@@ -286,7 +286,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
                 {extra.map(({ key, value }) => (
                   <div key={key} className="contents">
                     <dt className="font-mono text-xs">{key}</dt>
-                    <dd className="whitespace-pre-wrap break-all">{value}</dd>
+                    <dd className="whitespace-pre-wrap wrap-anywhere">{value}</dd>
                   </div>
                 ))}
               </dl>

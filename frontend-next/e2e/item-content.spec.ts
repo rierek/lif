@@ -87,6 +87,27 @@ test.describe('item content', () => {
     expect(await link.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   });
 
+  test('an extra-key value wraps at spaces; one long token breaks inside the drawer', async ({ app, lif }) => {
+    const id = await lif.create('Extras', { extra: { goal: 'leaving '.repeat(40).trim(), token: 'x'.repeat(300) } });
+    await app.goto(`/items/${id}/details`);
+    const details = app.items.details();
+    const [goal, token] = [details.locator('dd', { hasText: 'leaving' }), details.locator('dd', { hasText: /^x{300}$/ })];
+    await expect(goal).toHaveCount(1);
+    // Every word sits on one line: no word is split across two line boxes.
+    const split = await goal.evaluate((dd) => {
+      const text = dd.firstChild as Text;
+      return [...text.data.matchAll(/\S+/g)].filter((m) => {
+        const range = document.createRange();
+        range.setStart(text, m.index!);
+        range.setEnd(text, m.index! + m[0].length);
+        return range.getClientRects().length > 1;
+      }).length;
+    });
+    expect(split).toBe(0);
+    expect(await token.evaluate((dd) => dd.scrollWidth <= dd.clientWidth)).toBe(true);
+    expect(await app.page.getByRole('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+
   test('a long parent and active blocker are cut, the dialog never scrolls sideways', async ({ app, lif }) => {
     const long = (what: string) => `${what} title that is far too long for one line ${'and goes on '.repeat(25)}to the end`;
     const parent = await lif.create(long('Parent'), { type: 'epic' });

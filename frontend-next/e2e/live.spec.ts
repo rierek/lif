@@ -1,39 +1,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { instrument, mark } from './perf';
 import { PREFIX, startStrippingProxy } from './proxy';
 
-// Measurement hooks in the page, installed before the app runs:
-// - `window.__loaf`: long animation frames (start, duration);
-// - mark `lif:first-row`: the first table row reached the DOM;
-// - `window.__gaps`: the largest gap between two 10 ms timer ticks (input would wait that long).
-async function instrument(page: Page) {
-  await page.addInitScript(() => {
-    const w = window as unknown as { __loaf: { start: number; duration: number }[]; __gaps: number[] };
-    w.__loaf = [];
-    w.__gaps = [];
-    new PerformanceObserver((list) =>
-      list.getEntries().forEach((e) => w.__loaf.push({ start: e.startTime, duration: e.duration }))
-    ).observe({ type: 'long-animation-frame', buffered: true });
-    new MutationObserver((_records, observer) => {
-      if (document.querySelector('tbody tr')) {
-        performance.mark('lif:first-row');
-        observer.disconnect();
-      }
-    }).observe(document, { childList: true, subtree: true });
-    let last = performance.now();
-    setInterval(() => {
-      const now = performance.now();
-      w.__gaps.push(now - last);
-      last = now;
-    }, 10);
-  });
-}
-
-const mark = (page: Page, name: string) =>
-  page.evaluate((n) => performance.getEntriesByName(n).at(-1)?.startTime ?? null, name);
-
-// The list renders a window of rows; `aria-rowcount` says how many there are (header included).
-const rowCount = async (page: Page) => Number((await page.locator('table').getAttribute('aria-rowcount')) ?? 1) - 1;
+// The table renders a window of rows; its count line ("N items") says how many items there are.
+const rowCount = async (page: Page) =>
+  Number(/^(\d+) items?$/.exec((await page.getByRole('status').filter({ hasText: /items?$/ }).textContent()) ?? '')?.[1] ?? -1);
 
 test.describe('live store', () => {
   test('a snapshot of 6,000 items reaches the map in 10 ms and a row in 30 ms', async ({ page, lif }, testInfo) => {

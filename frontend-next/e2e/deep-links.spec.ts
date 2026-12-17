@@ -1,17 +1,16 @@
 import type { Page } from '@playwright/test';
 import { test as lifTest, expect } from './fixtures';
+import { App } from './pages';
 import { PREFIX, startStrippingProxy } from './proxy';
 
-/** `base` is the address of lif-serve behind the proxy: http://127.0.0.1:<port>/lif */
-const test = lifTest.extend<{ base: string }>({
-  base: async ({ lif }, use) => {
+/** `app.base` is the address of lif-serve behind the proxy: http://127.0.0.1:<port>/lif */
+const test = lifTest.extend<{ app: App }>({
+  app: async ({ lif, page }, use) => {
     const proxy = await startStrippingProxy(Number(new URL(lif.baseURL).port));
-    await use(`http://127.0.0.1:${proxy.port}${PREFIX}`);
+    await use(new App(page, `http://127.0.0.1:${proxy.port}${PREFIX}`));
     await proxy.close();
   }
 });
-
-const drawerTitle = (page: Page, title: string) => page.getByRole('dialog').getByText(title, { exact: true });
 
 /** Collects every response of 400 or more and every failed request. */
 function watchRequests(page: Page) {
@@ -26,60 +25,58 @@ function watchRequests(page: Page) {
 }
 
 test.describe('deep links behind a stripping proxy under /lif', () => {
-  test('depth 0: a reload at /items shows the list; the app root redirects there', async ({ page, lif, base }) => {
+  test('depth 0: a reload at /items shows the list; the app root redirects there', async ({ page, lif, app }) => {
     await lif.create('Depth Zero', { status: 'todo', type: 'task' });
     const { bad, seen } = watchRequests(page);
 
-    await page.goto(`${base}/items`);
+    await app.goto('/items');
     await page.reload();
-    await expect(page.getByRole('row', { name: /Depth Zero/ })).toBeVisible();
+    await expect(app.items.row(/Depth Zero/)).toBeVisible();
     expect(seen.some((u) => u.includes(`${PREFIX}/assets/`))).toBe(true);
 
-    await page.goto(`${base}/`);
-    await expect(page).toHaveURL(`${base}/items`);
+    await app.goto('/');
+    await expect(page).toHaveURL(app.url('/items'));
     expect(bad).toEqual([]);
   });
 
-  test('depth 1: a reload at /items/<id> shows the list with the drawer open', async ({ page, lif, base }) => {
+  test('depth 1: a reload at /items/<id> shows the list with the drawer open', async ({ page, lif, app }) => {
     const id = await lif.create('Depth One', { status: 'todo', type: 'task' });
     const { bad } = watchRequests(page);
 
-    await page.goto(`${base}/items/${id}`);
+    await app.goto(`/items/${id}`);
     await page.reload({ waitUntil: 'networkidle' });
 
-    await expect(page).toHaveURL(`${base}/items/${id}`);
-    await expect(drawerTitle(page, 'Depth One')).toBeVisible();
-    // The modal drawer hides the list from the accessibility tree: match the DOM.
-    await expect(page.locator('tbody tr', { hasText: 'Depth One' })).toBeVisible();
+    await expect(page).toHaveURL(app.url(`/items/${id}`));
+    await expect(app.items.drawerTitle('Depth One')).toBeVisible();
+    await expect(app.items.domRow('Depth One')).toBeVisible();
     expect(bad).toEqual([]);
   });
 
-  test('depth 2: a reload at /items/<id>/details shows the detail pane', async ({ page, lif, base }) => {
+  test('depth 2: a reload at /items/<id>/details shows the detail pane', async ({ page, lif, app }) => {
     const id = await lif.create('Depth Two', { status: 'todo', type: 'task' });
     const { bad } = watchRequests(page);
 
-    await page.goto(`${base}/items/${id}/details`);
+    await app.goto(`/items/${id}/details`);
     await page.reload({ waitUntil: 'networkidle' });
 
-    await expect(page).toHaveURL(`${base}/items/${id}/details`);
-    await expect(drawerTitle(page, 'Depth Two')).toBeVisible();
-    await expect(page.getByTestId('details')).toContainText('todo');
+    await expect(page).toHaveURL(app.url(`/items/${id}/details`));
+    await expect(app.items.drawerTitle('Depth Two')).toBeVisible();
+    await expect(app.items.details()).toContainText('todo');
     expect(bad).toEqual([]);
   });
 
-  test('selecting a row opens the drawer under the prefix', async ({ page, lif, base }) => {
+  test('selecting a row opens the drawer under the prefix', async ({ page, lif, app }) => {
     const id = await lif.create('Row Title', { status: 'todo', type: 'task' });
-    await page.goto(`${base}/items`);
-    await page.getByRole('row', { name: /Row Title/ }).click();
-    await expect(drawerTitle(page, 'Row Title')).toBeVisible();
-    await expect(page).toHaveURL(`${base}/items/${id}`);
+    await app.goto('/items');
+    await app.items.select(/Row Title/);
+    await expect(app.items.drawerTitle('Row Title')).toBeVisible();
+    await expect(page).toHaveURL(app.url(`/items/${id}`));
   });
 
-  test('the app links to no terminal, attachment or agent route', async ({ page, lif, base }) => {
+  test('the app links to no terminal, attachment or agent route', async ({ lif, app }) => {
     const id = await lif.create('No Agent', { status: 'todo', type: 'task' });
-    await page.goto(`${base}/items/${id}/details`);
-    await expect(page.getByTestId('details')).toBeVisible();
-    const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
-    expect(hrefs.filter((h) => /terminal|attachment|agent/i.test(h))).toEqual([]);
+    await app.goto(`/items/${id}/details`);
+    await expect(app.items.details()).toBeVisible();
+    expect((await app.shell.hrefs()).filter((h) => /terminal|attachment|agent/i.test(h))).toEqual([]);
   });
 });

@@ -3,9 +3,12 @@ package web
 import (
 	"bytes"
 	"embed"
+	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
+	"os"
 	"strings"
 )
 
@@ -37,20 +40,42 @@ func hasIndex(fsys fs.FS) bool {
 }
 
 // Handler returns an http.Handler that serves the embedded SPA, see handlerFor.
-func Handler() http.Handler {
+// An embedded index.html that rewriteFor cannot handle is an error, as with
+// HandlerForDir: the server fails at start.
+func Handler() (http.Handler, error) {
 	fsys, err := DistFS()
 	if err != nil {
-		// This shouldn't happen with embed, but handle gracefully
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			http.Error(w, "frontend not available", http.StatusInternalServerError)
-		})
+		return nil, err
 	}
 	return handlerFor(fsys)
 }
 
+// HandlerForDir serves the web UI build in dir instead of the embedded one
+// (lif-serve --ui-dir). A dir without index.html, or with an index.html that
+// rewriteFor cannot handle, is an error: the server refuses to start rather
+// than serve a page that breaks behind a path prefix.
+//
+// The files are read through an os.Root, so a symlink in dir cannot lead out
+// of it. The root stays open for the life of the process.
+func HandlerForDir(dir string) (http.Handler, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("--ui-dir %s: %w", dir, err)
+	}
+	fsys := root.FS()
+	if !hasIndex(fsys) {
+		return nil, fmt.Errorf("--ui-dir %s: no index.html", dir)
+	}
+	h, err := handlerFor(fsys)
+	if err != nil {
+		return nil, fmt.Errorf("--ui-dir %s: %w", dir, err)
+	}
+	return h, nil
+}
+
 // maxRouteDepth is the number of slashes below which no route of the app
 // lies (/workspace/<id> has one). Deeper paths are not routes, and answering
-// them would let a short request ask for a long page (see rewriteIndex).
+// them would let a short request ask for a long page (see rewriteFor).
 const maxRouteDepth = 8
 
 // handlerFor serves the single-page app of fsys: a file of the build under its
@@ -62,14 +87,29 @@ const maxRouteDepth = 8
 // trailing slash, Caddy handle_path). The server cannot know that prefix, so
 // no page may name an asset or the app root by an absolute path. The pages the
 // build prerendered are relative already; index.html is rewritten per request
-// to point at the app root from the URL it answers (see rewriteIndex).
-func handlerFor(fsys fs.FS) http.Handler {
+// to point at the app root from the URL it answers (see rewriteFor).
+func handlerFor(fsys fs.FS) (http.Handler, error) {
 	fileServer := http.FileServer(http.FS(fsys))
 	index, err := fs.ReadFile(fsys, "index.html")
 	built := err == nil
+	var rewrite func([]byte, int) []byte
+	if built {
+		if rewrite, err = rewriteFor(index); err != nil {
+			return nil, err
+		}
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
+
+		// A build holds no hidden file; one in the folder of --ui-dir (.git,
+		// .env, an editor swap file) is not for the browser.
+		for _, segment := range strings.Split(p, "/") {
+			if strings.HasPrefix(segment, ".") {
+				http.NotFound(w, r)
+				return
+			}
+		}
 
 		// Without a frontend build every route of the app answers with the
 		// notice; only paths that name a file (missing assets) stay 404.
@@ -82,6 +122,7 @@ func handlerFor(fsys fs.FS) http.Handler {
 
 		// A file of the build. A directory is no route and is never listed.
 		if info, err := fs.Stat(fsys, p); err == nil && info.Mode().IsRegular() {
+			w.Header().Set("X-Content-Type-Options", "nosniff")
 			fileServer.ServeHTTP(w, r)
 			return
 		}
@@ -93,8 +134,9 @@ func handlerFor(fsys fs.FS) http.Handler {
 		}
 
 		// A page the build prerendered. Not for a path with a trailing slash:
-		// its relative links are written for the URL without one.
-		if p != "" && !strings.HasSuffix(p, "/") {
+		// its relative links are written for the URL without one, and not for
+		// /index, which is the fallback page itself and gets its base below.
+		if p != "" && p != "index" && !strings.HasSuffix(p, "/") {
 			if page, err := fs.ReadFile(fsys, p+".html"); err == nil {
 				serveHTML(w, page)
 				return
@@ -108,14 +150,15 @@ func handlerFor(fsys fs.FS) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		serveHTML(w, rewriteIndex(index, depth))
-	})
+		serveHTML(w, rewrite(index, depth))
+	}), nil
 }
 
 // serveHTML answers 200 explicitly: behind gin's NoRoute the status is 404
 // until a handler says otherwise.
 func serveHTML(w http.ResponseWriter, body []byte) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	// The page names assets by hashed file names, which change with a new
 	// build: ask the server every time.
 	w.Header().Set("Cache-Control", "no-cache")
@@ -123,16 +166,43 @@ func serveHTML(w http.ResponseWriter, body []byte) {
 	_, _ = w.Write(body)
 }
 
-// rewriteIndex turns the fallback page of the build, which names the app root
-// by absolute paths, into one for a URL that has depth slashes below the app
-// root: assets are "./_app/…" at the root and "../_app/…" one level down. The
-// client needs the root as a path too, SvelteKit's base (empty in the build).
-// It gets it from the page location, as the prerendered pages do.
-func rewriteIndex(index []byte, depth int) []byte {
-	root := "."
-	if depth > 0 {
-		root = strings.TrimSuffix(strings.Repeat("../", depth), "/")
+// rewriteFor names the rewrite that fits the build whose fallback page is
+// index: a SvelteKit build (absolute "/_app/" assets) or a Vite build with
+// base './' (relative assets, literal <head>). Any other page is an error.
+func rewriteFor(index []byte) (func([]byte, int) []byte, error) {
+	switch {
+	case bytes.Contains(index, []byte(`"/_app/`)):
+		return rewriteSvelteKitIndex, nil
+	case bytes.Contains(index, []byte("<head>")):
+		return rewriteViteIndex, nil
 	}
+	return nil, errors.New(`index.html is no SvelteKit build and has no literal "<head>" for the <base href>`)
+}
+
+// rootPath is the path from a URL that has depth slashes below the app root
+// to the app root, "." at the root and ".." one level down.
+func rootPath(depth int) string {
+	if depth == 0 {
+		return "."
+	}
+	return strings.TrimSuffix(strings.Repeat("../", depth), "/")
+}
+
+// rewriteSvelteKitIndex turns the fallback page of the build, which names the
+// app root by absolute paths, into one for a URL that has depth slashes below
+// the app root: assets are "./_app/…" at the root and "../_app/…" one level
+// down. The client needs the root as a path too, SvelteKit's base (empty in
+// the build). It gets it from the page location, as the prerendered pages do.
+func rewriteSvelteKitIndex(index []byte, depth int) []byte {
+	root := rootPath(depth)
 	index = bytes.ReplaceAll(index, []byte(`"/_app/`), []byte(`"`+root+`/_app/`))
 	return bytes.ReplaceAll(index, []byte(`base: ""`), []byte(`base: new URL("`+root+`", location).pathname.slice(0, -1)`))
+}
+
+// rewriteViteIndex handles a Vite build with base './': a <base href> makes
+// its relative assets and the router (document.baseURI) point at the app root.
+// Fragment links (href="#x") resolve against that base, so they name the app
+// root, not the page; the client handles in-page anchors itself.
+func rewriteViteIndex(index []byte, depth int) []byte {
+	return bytes.Replace(index, []byte("<head>"), []byte(`<head><base href="`+rootPath(depth)+`/">`), 1)
 }

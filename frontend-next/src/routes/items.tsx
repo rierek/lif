@@ -7,9 +7,7 @@ import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';
 import { DataTableColumnsMenu } from '@/components/data-table/data-table';
 import { toTableView } from '@/components/data-view/data-view';
-import { BulkBar } from '@/components/bulk/bulk-bar';
-import { pruneChecked } from '@/components/bulk/bulk-model';
-import { DISABLED_TEXT } from '@/components/item-edit/write-notice';
+import { checkedRows, pruneChecked } from '@/components/bulk/bulk-model';
 import { TrashUndo } from '@/components/trash/trash-undo';
 import { ItemsTable, itemsColumns, statusElsewhere } from '@/components/items-table/items-table';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
@@ -24,7 +22,8 @@ import { searchToView, viewToSearch } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 import { cn } from '@/lib/utils';
 
-// The drawer and its content stay out of the first load.
+// The drawer and its content stay out of the first load, and so does the bulk bar (its menus).
+const BulkBar = lazy(() => import('@/components/bulk/bulk-bar').then((m) => ({ default: m.BulkBar })));
 const ItemDrawer = lazy(() => import('@/routes/item-drawer'));
 
 const NONE: ReadonlySet<string> = new Set();
@@ -52,8 +51,7 @@ export function ItemsPage() {
   const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
-  const connection = useConnectionState();
-  const live = connection === 'live';
+  const live = useConnectionState() === 'live';
 
   const filter = useMemo(() => toItemFilter(state), [state]);
   const found = useFound(filter);
@@ -157,7 +155,9 @@ export function ItemsPage() {
           after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} elsewhere={status ? { status } : undefined} onView={(view) => change({ ...state, hidden: view.hidden })} />}
         />
         {checked.size > 0 && (
-          <BulkBar count={checked.size} onClear={() => setChecked(NONE)} blocked={live ? undefined : DISABLED_TEXT[connection]} />
+          <Suspense fallback={null}>
+            <BulkBar rows={checkedRows(checked, rows)} onClear={() => setChecked(NONE)} />
+          </Suspense>
         )}
         <ItemsTable
           rows={rows}

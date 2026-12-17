@@ -1,14 +1,40 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useMemo } from 'react';
+import { DISABLED_TEXT } from '@/components/item-edit/write-notice';
+import type { Row } from '@/lib/live-store';
+import { useConnectionState } from '@/lib/use-items';
+import { useWorkflow } from '@/lib/workflow';
+import { BulkReport } from './bulk-report';
+import { FieldAction } from './field-action';
+import { useBulkRun, type Build } from './use-bulk-run';
 
-/** Why the field actions of the bar are off (stale connection, read-only server), or `undefined` when they are on. */
-const BlockedContext = createContext<string | undefined>(undefined);
-export const useBulkBlocked = () => useContext(BlockedContext);
+const BUSY_TEXT = 'A bulk change is being written.';
+
+interface Bulk {
+  /** The checked rows the list shows. */
+  rows: readonly Row[];
+  /** Why the actions are off (stale connection, read-only server, a write running), or `null`. */
+  off: string | null;
+  defaultPriority: string;
+  run: (build: Build) => Promise<void>;
+}
+const BulkContext = createContext<Bulk | null>(null);
+export function useBulk(): Bulk {
+  const bulk = useContext(BulkContext);
+  if (!bulk) throw new Error('useBulk outside of the BulkBar');
+  return bulk;
+}
 
 /**
- * The bar above the list while rows are checked: the count, Clear, and the field actions (`children`, each reads `useBulkBlocked`).
- * Clear stays on when the writes are off; the reason shows next to the actions.
+ * The bar above the list while rows are checked: the count, Clear, the field actions and what the last write did.
+ * `rows` are the checked rows the list shows.
  */
-export function BulkBar({ count, onClear, blocked, children }: { count: number; onClear: () => void; blocked?: string; children?: ReactNode }) {
+export function BulkBar({ rows, onClear }: { rows: readonly Row[]; onClear: () => void }) {
+  const workflow = useWorkflow();
+  const connection = useConnectionState();
+  const { busy, outcome, run, again, dismiss } = useBulkRun(rows);
+  const reason = connection === 'live' ? null : DISABLED_TEXT[connection];
+  const off = reason ?? (busy ? BUSY_TEXT : null);
+  const bulk = useMemo(() => ({ rows, off, defaultPriority: workflow.defaults.priority, run }), [rows, off, workflow, run]);
   return (
     <section
       aria-label="Bulk changes"
@@ -16,7 +42,7 @@ export function BulkBar({ count, onClear, blocked, children }: { count: number; 
       className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-border bg-inset px-3 py-2 text-sm text-text"
     >
       <span data-testid="bulk-count" className="font-medium">
-        {count} selected
+        {rows.length} selected
       </span>
       <button
         type="button"
@@ -25,14 +51,17 @@ export function BulkBar({ count, onClear, blocked, children }: { count: number; 
       >
         Clear
       </button>
-      <BlockedContext.Provider value={blocked}>
-        <div className="flex flex-wrap items-center gap-2">{children}</div>
-      </BlockedContext.Provider>
-      {blocked && (
+      <BulkContext.Provider value={bulk}>
+        <FieldAction field="status" label="Status" entries={workflow.statuses.filter((entry) => !entry.archive)} />
+        <FieldAction field="type" label="Type" entries={workflow.types} />
+        <FieldAction field="priority" label="Priority" entries={workflow.priorities} />
+      </BulkContext.Provider>
+      {reason && (
         <span data-testid="bulk-blocked" className="text-xs text-text-muted">
-          {blocked}
+          {reason}
         </span>
       )}
+      <BulkReport outcome={outcome} rows={rows} onAgain={again} onDismiss={dismiss} />
     </section>
   );
 }

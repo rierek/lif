@@ -2,7 +2,7 @@ import { CombinedError, type Client } from 'urql';
 import { describe, expect, it, vi } from 'vitest';
 import type { ItemRowFragment } from '@/graphql/generated';
 import { StaleError } from '@/lib/connection';
-import { ConflictError, WriteError, createMutator, type Mutator } from '@/lib/mutate';
+import { BatchError, ConflictError, WriteError, createMutator, type Mutator } from '@/lib/mutate';
 
 const row = (title: string, etag: string): ItemRowFragment => ({
   id: 'x-1',
@@ -37,6 +37,7 @@ function setup(reply: Reply | ((vars: Record<string, unknown>) => Reply) = { dat
 /** One call per method of the mutator, so a new method without `ifMatch` has to be added here and shows up. */
 const calls: Record<keyof Mutator, (m: Mutator, etag: string) => Promise<unknown>> = {
   updateItem: (m, etag) => m.updateItem('x-1', etag, { title: 'new' }),
+  updateItems: (m, etag) => m.updateItems([{ id: 'x-1', etag, patch: { status: 'done' } }]),
   completeItem: (m, etag) => m.completeItem('x-1', etag, { summary: 'done', commit: 'HEAD' }),
   scrapItem: (m, etag) => m.scrapItem('x-1', etag, 'not needed'),
   setParent: (m, etag) => m.setParent('x-1', etag, 'x-2'),
@@ -51,8 +52,8 @@ describe.each(Object.keys(calls) as (keyof Mutator)[])('%s', (name) => {
   it('sends the etag as ifMatch', async () => {
     const { mutation, mutator } = setup();
     await calls[name](mutator, 'e1');
-    const vars = mutation.mock.calls[0][1] as { ifMatch?: string; input?: { ifMatch?: string } };
-    expect(name === 'updateItem' ? vars.input?.ifMatch : vars.ifMatch).toBe('e1');
+    const vars = mutation.mock.calls[0][1] as { ifMatch?: string; input?: { ifMatch?: string }; changes?: { input: { ifMatch?: string } }[] };
+    expect(name === 'updateItem' ? vars.input?.ifMatch : name === 'updateItems' ? vars.changes?.[0].input.ifMatch : vars.ifMatch).toBe('e1');
   });
 
   it('sends nothing without an etag', async () => {
@@ -100,6 +101,48 @@ describe('answers', () => {
     const { link, mutator } = setup({ error: new CombinedError({ networkError: new Error('offline') }) });
     await expect(mutator.updateItem('x-1', 'e1', {})).rejects.toBeInstanceOf(WriteError);
     expect(link.wrote).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateItems', () => {
+  const changes = [
+    { id: 'x-1', etag: 'e1', patch: { status: 'done' } },
+    { id: 'x-2', etag: 'e2', patch: { addTags: ['a'] } }
+  ];
+  const batch = (extensions: Record<string, unknown>) =>
+    new CombinedError({ graphQLErrors: [{ message: 'etag mismatch', extensions: { code: 'CONFLICT', ...extensions } }], response: { status: 200 } });
+
+  it('sends one change per item, each with its own etag, and refuses one without', async () => {
+    const { mutation, mutator } = setup();
+    await mutator.updateItems(changes);
+    expect(mutation.mock.calls[0][1]).toEqual({
+      changes: [
+        { id: 'x-1', input: { status: 'done', ifMatch: 'e1' } },
+        { id: 'x-2', input: { addTags: ['a'], ifMatch: 'e2' } }
+      ]
+    });
+    await expect(mutator.updateItems([changes[0], { ...changes[1], etag: '' }])).rejects.toThrow(TypeError);
+    expect(mutation).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports every refusal of a check, with nothing written', async () => {
+    const failures = [{ id: 'x-2', code: 'CONFLICT', message: 'etag mismatch' }];
+    const { mutator } = setup({ error: batch({ failures }) });
+    const error = await mutator.updateItems(changes).catch((e) => e);
+    expect(error).toBeInstanceOf(BatchError);
+    expect(error).toMatchObject({ code: 'CONFLICT', failures, written: [], skipped: [] });
+  });
+
+  it('reports a stop midway: what was written, where it stopped, what was skipped', async () => {
+    const failures = [{ id: 'x-2', code: 'FILE_ERROR', message: 'disk full' }];
+    const written = [{ id: 'x-1', etag: 'n1' }];
+    const { mutator } = setup({ error: batch({ code: 'FILE_ERROR', failures, written, skipped: ['x-3'] }) });
+    await expect(mutator.updateItems(changes)).rejects.toMatchObject({ failures, written, skipped: ['x-3'] });
+  });
+
+  it('leaves an error without those lists to the single-write handling', async () => {
+    const { mutator } = setup({ error: failure('CONFLICT') });
+    await expect(mutator.updateItems(changes)).rejects.toBeInstanceOf(ConflictError);
   });
 });
 

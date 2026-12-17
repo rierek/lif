@@ -9,6 +9,7 @@ import {
   ScrapItemDocument,
   SetParentDocument,
   UpdateItemDocument,
+  UpdateItemsDocument,
   type ItemRowFragment
 } from '@/graphql/generated';
 import type { Connection } from '@/lib/connection';
@@ -33,12 +34,45 @@ export class WriteError extends Error {
   }
 }
 
+/** One refused or failed change of `updateItems`: `id` is the ID as sent. */
+export interface BatchFailure {
+  id: string;
+  code: string;
+  message: string;
+}
+
+/**
+ * `updateItems` failed. After a check nothing was written and `written` is empty; after a failed write `written` holds the items
+ * written (with the etag each now has) and `skipped` the IDs not tried.
+ */
+export class BatchError extends WriteError {
+  constructor(
+    message: string,
+    code: string | undefined,
+    readonly failures: readonly BatchFailure[],
+    readonly written: readonly { id: string; etag: string }[],
+    readonly skipped: readonly string[]
+  ) {
+    super(message, code);
+    this.name = 'BatchError';
+  }
+}
+
+/** One item of `updateItems`: the patch is based on the row with `etag`. */
+export interface ItemChange {
+  id: string;
+  etag: string;
+  patch: ItemPatch;
+}
+
 /**
  * The item writes of the UI. Every method takes the etag of the row the change is based on and sends it as `ifMatch`.
  * `createItem` takes no `ifMatch`; the UI does not create items.
  */
 export interface Mutator {
   updateItem(id: string, etag: string, patch: ItemPatch): Promise<ItemRowFragment>;
+  /** Several items in one call. A refusal writes nothing; a failed write stops the rest. Both fail with a `BatchError`. */
+  updateItems(changes: readonly ItemChange[]): Promise<ItemRowFragment[]>;
   /** Completes the item; the server writes the status and the summary section. `commit` is a git ref, empty for none. */
   completeItem(id: string, etag: string, text: { summary?: string; commit?: string }): Promise<ItemRowFragment>;
   /** Scraps the item; the server writes the status and the reason section. */
@@ -62,17 +96,26 @@ export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | un
   if (!error) return;
   const first = error.graphQLErrors[0];
   const code = first?.extensions?.code;
+  const batch = batchOf(first?.extensions);
+  if (batch) throw new BatchError(first.message, typeof code === 'string' ? code : undefined, ...batch);
   if (code === 'CONFLICT') throw new ConflictError(first.message);
   throw new WriteError(first?.message ?? error.message, typeof code === 'string' ? code : undefined);
+}
+
+/** The lists `updateItems` puts into `extensions`, or `undefined` for any other error. */
+function batchOf(extensions: Record<string, unknown> | undefined): [BatchFailure[], { id: string; etag: string }[], string[]] | undefined {
+  if (!Array.isArray(extensions?.failures)) return undefined;
+  const list = (value: unknown) => (Array.isArray(value) ? value : []);
+  return [list(extensions.failures), list(extensions.written), list(extensions.skipped)];
 }
 
 export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mutator {
   async function send<Data extends Record<string, unknown>, Vars extends object>(
     document: TypedDocumentNode<Data, Vars>,
-    etag: string,
+    etag: string | readonly string[],
     variables: Vars
   ): Promise<Data[keyof Data]> {
-    if (!etag) throw new TypeError('a write needs the etag of the item');
+    if ([etag].flat().some((e) => !e)) throw new TypeError('a write needs the etag of the item');
     link.assertWritable();
     const result = await client.mutation(document, variables).toPromise();
     raise(link, result.error);
@@ -81,6 +124,12 @@ export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mut
 
   return {
     updateItem: (id, etag, patch) => send(UpdateItemDocument, etag, { id, input: { ...patch, ifMatch: etag } }),
+    updateItems: (changes) =>
+      send(
+        UpdateItemsDocument,
+        changes.map((change) => change.etag),
+        { changes: changes.map(({ id, etag, patch }) => ({ id, input: { ...patch, ifMatch: etag } })) }
+      ),
     completeItem: (id, etag, { summary, commit }) =>
       send(CompleteItemDocument, etag, { id, summary: summary || null, commit: commit || null, ifMatch: etag }),
     scrapItem: (id, etag, reason) => send(ScrapItemDocument, etag, { id, reason, ifMatch: etag }),

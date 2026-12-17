@@ -75,6 +75,13 @@ mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
   }
 }
 
+# Several items in one call, each change with its own ifMatch. One refusal writes nothing (extensions.failures); a failed write stops the rest.
+mutation UpdateItems($changes: [ItemChangeInput!]!) {
+  updateItems(changes: $changes) {
+    ...ItemRow
+  }
+}
+
 # The server writes the status and the section texts (D95); the client sends only what the person typed.
 mutation CompleteItem($id: ID!, $summary: String, $commit: String, $ifMatch: String!) {
   completeItem(id: $id, summary: $summary, commit: $commit, ifMatch: $ifMatch) {

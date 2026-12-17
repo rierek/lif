@@ -2,8 +2,8 @@ import { Menu } from '@base-ui/react/menu';
 import { useId, useState, type ReactNode } from 'react';
 import { ReasonText } from '@/components/item-edit/write-notice';
 
-const POPUP = 'z-50 max-h-[min(28rem,70vh)] min-w-44 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none';
-const ITEM = 'flex min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 outline-none data-highlighted:bg-inset';
+export const POPUP = 'z-50 max-h-[min(28rem,70vh)] min-w-44 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none';
+export const ITEM = 'flex min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 outline-none data-highlighted:bg-inset';
 const TRIGGER =
   'inline-flex min-h-6 items-center gap-1 rounded-sm px-1 text-xs text-text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-70';
 

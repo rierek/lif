@@ -110,6 +110,15 @@ export class BulkPage {
   clear = () => this.bar().getByRole('button', { name: 'Clear' });
   box = (title: string) => this.page.getByRole('checkbox', { name: `Select ${title}`, exact: true });
   headerBox = () => this.page.getByRole('checkbox', { name: 'Select all rows' });
+  /** A field button of the bar ("Status") and one value of its open menu; the menuitem's name is the value and its preview. */
+  action = (name: string) => this.bar().getByRole('button', { name, exact: true });
+  menu = (name: string) => this.page.getByRole('menu', { name });
+  choice = (value: string) => this.page.getByRole('menuitem', { name: new RegExp(`^${value} changes`) });
+  /** The polite "Changed N items" line, and the alert of a refusal or a stop with its failed items. */
+  done = () => this.bar().getByTestId('bulk-done');
+  problem = () => this.bar().getByTestId('bulk-problem');
+  failures = () => this.bar().getByTestId('bulk-failure');
+  again = () => this.bar().getByRole('button', { name: 'Apply again' });
 }
 
 /** The field controls of the open drawer and what a refused or conflicting write shows. */

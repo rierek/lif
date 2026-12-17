@@ -14,9 +14,10 @@ const files = (dir: string): string[] =>
  */
 const ALLOWED = {
   query: ['item', 'items', 'itemIds', 'statuses', 'types', 'priorities', 'createDefaults', 'trashedItems'],
-  /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `createItem` takes none. `deleteItem` takes it as an argument. The two trash verbs take none: a restore names an ID in the trash (no file to compare) and emptying is global. */
+  /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `updateItems` takes one `input` with it per change (the `changes` argument). `createItem` takes none. `deleteItem` takes it as an argument. The two trash verbs take none: a restore names an ID in the trash (no file to compare) and emptying is global. */
   mutation: {
     updateItem: 'input',
+    updateItems: 'changes',
     completeItem: 'argument',
     scrapItem: 'argument',
     deleteItem: 'argument',
@@ -65,7 +66,7 @@ it('sends every mutation with an ifMatch', () => {
         expect(variable?.type.kind, `${op.name?.value}: $ifMatch must be required`).toBe(Kind.NON_NULL_TYPE);
       } else {
         // The input type carries it; the mutator adds it and mutate.test.ts fails when it does not.
-        expect(field.arguments?.some((a) => a.name.value === 'input'), `${op.name?.value} (${field.name.value}) is not an allowed mutation`).toBe(true);
+        expect(field.arguments?.some((a) => a.name.value === how), `${op.name?.value} (${field.name.value}) is not an allowed mutation`).toBe(true);
       }
     }
   }

@@ -2,11 +2,12 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { test, expect } from './fixtures';
 
 // `pnpm dev` has no lif-serve in front of the page: the Vite dev server must give the page its own <base>.
-test('a deep link opens in the dev server and reaches the API through its proxy', async ({ page, lif }) => {
+test('a deep link opens in the dev server and reaches the API through its proxy', async ({ page, lif }, testInfo) => {
   const id = await lif.create('Dev Deep');
   const port = 24900 + (Number(new URL(lif.baseURL).port) % 100);
   const vite: ChildProcess = spawn('pnpm', ['exec', 'vite', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], {
-    env: { ...process.env, LIF_DEV_API: lif.baseURL },
+    // Its own Vite cache: two dev servers (desk and phone project) must not share one.
+    env: { ...process.env, LIF_DEV_API: lif.baseURL, LIF_VITE_CACHE: testInfo.outputPath('vite-cache') },
     stdio: 'pipe'
   });
   try {

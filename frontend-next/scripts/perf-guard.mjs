@@ -5,7 +5,7 @@
 //   - the table shows a different number of rows than the store holds, in sections or sorted flat.
 // Exit 2: the guard could not run (no build, no binary, no server).
 // Usage: node scripts/perf-guard.mjs   (after `pnpm build`)
-// Env: LIF_DIST (served folder, default dist), PERF_RENDER_MS (render limit in ms, default 28).
+// Env: LIF_DIST (served folder, default dist), PERF_RENDER_MS (render limit in ms, above 0, default 28; empty counts as unset).
 // Both binaries are always built fresh into a temp folder.
 import { mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { loadavg, tmpdir } from 'node:os';
@@ -24,9 +24,11 @@ const dist = resolve(process.env.LIF_DIST ?? join(app, 'dist'));
  * 50 %; a GitHub runner is slower per thread, so CI sets PERF_RENDER_MS once a first CI measurement exists (beans-fn1y).
  * `frameMs` is the budget of one frame.
  */
-const limits = { renderMs: Number(process.env.PERF_RENDER_MS ?? 28), frameMs: 100 };
-if (!Number.isFinite(limits.renderMs)) {
-  console.error(`PERF_RENDER_MS must be a number, got "${process.env.PERF_RENDER_MS}"`);
+// An empty PERF_RENDER_MS counts as unset (CI passes an empty value when its variable is not set).
+const renderMs = Number(process.env.PERF_RENDER_MS?.trim() || 28);
+const limits = { renderMs, frameMs: 100 };
+if (!(limits.renderMs > 0 && Number.isFinite(limits.renderMs))) {
+  console.error(`PERF_RENDER_MS must be a number above 0, got "${process.env.PERF_RENDER_MS}"`);
   process.exit(2);
 }
 const ITEMS = 2100;

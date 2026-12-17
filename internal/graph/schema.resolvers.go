@@ -88,6 +88,11 @@ func (r *itemResolver) Children(ctx context.Context, obj *item.Item, filter *mod
 	return r.CoreResolver.ItemChildren(ctx, obj, filter)
 }
 
+// IncomingLinks is the resolver for the incomingLinks field.
+func (r *itemResolver) IncomingLinks(ctx context.Context, obj *item.Item) ([]*itemcore.IncomingLink, error) {
+	return r.CoreResolver.ItemIncomingLinks(ctx, obj)
+}
+
 // ImplicitStatus is the resolver for the implicitStatus field.
 func (r *itemResolver) ImplicitStatus(ctx context.Context, obj *item.Item) (*string, error) {
 	return r.CoreResolver.ItemImplicitStatus(ctx, obj)
@@ -109,8 +114,11 @@ func (r *mutationResolver) UpdateItem(ctx context.Context, id string, input mode
 }
 
 // DeleteItem is the resolver for the deleteItem field.
-func (r *mutationResolver) DeleteItem(ctx context.Context, id string) (bool, error) {
-	return r.CoreResolver.DeleteItem(ctx, id)
+func (r *mutationResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
+	if cfg := r.Core.Config(); cfg != nil && cfg.Items.RequireIfMatch && (ifMatch == nil || *ifMatch == "") {
+		return false, &itemcore.ETagRequiredError{}
+	}
+	return r.CoreResolver.DeleteItem(ctx, id, ifMatch)
 }
 
 // SetParent is the resolver for the setParent field.

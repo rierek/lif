@@ -322,23 +322,13 @@ func (r *CoreResolver) renameToTitleSlug(b *item.Item) error {
 	return nil
 }
 
-// DeleteItem removes an item and its incoming links.
-func (r *CoreResolver) DeleteItem(ctx context.Context, id string) (bool, error) {
-	// Verify item exists
-	if _, ok := r.Core.NormalizeID(id); !ok {
-		return false, itemcore.ErrNotFound
-	}
-
-	// Remove incoming links first
-	if _, err := r.Core.RemoveLinksTo(id); err != nil {
+// DeleteItem removes an item and its incoming links. A non-empty ifMatch that
+// differs from the etag of the item file fails with an ETagMismatchError
+// before any file changes.
+func (r *CoreResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
+	if err := r.Core.Delete(id, ifMatch); err != nil {
 		return false, err
 	}
-
-	// Delete the item
-	if err := r.Core.Delete(id); err != nil {
-		return false, err
-	}
-
 	return true, nil
 }
 

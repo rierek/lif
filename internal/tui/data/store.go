@@ -334,7 +334,7 @@ func isEmptyUpdate(in model.UpdateItemInput) bool {
 
 // Delete removes an item and the links that point at it.
 func (s *Store) Delete(id string) error {
-	if _, err := s.Resolver.DeleteItem(context.Background(), id); err != nil {
+	if _, err := s.Resolver.DeleteItem(context.Background(), id, nil); err != nil {
 		return wrapErr(id, err)
 	}
 	return nil

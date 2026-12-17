@@ -53,6 +53,7 @@ Main fields of `Item`:
 | `status`, `type`, `priority`, `tags`, `order` | Classification. |
 | `createdAt`, `updatedAt` | Timestamps (`Time`). |
 | `parent`, `children`, `blocking`, `blockedBy` | Relationships; the lists take their own `filter`. |
+| `incomingLinks` | The items that link to this one, archived ones included: `kind` (`parent`, `blocking` or `blocked_by`) and `item`. A delete removes these links. |
 | `etag` | Hash of the file; pass it as `ifMatch`. |
 | `isDirty` | Unsaved changes in memory. |
 | `implicitStatus`, `implicitStatusFrom` | Status derived from children or blockers. |
@@ -83,7 +84,7 @@ GraphQL has no `ready` argument. `lif next` and `lif list --ready` build "ready"
 
 - `createItem(input: CreateItemInput!)`: `title`, `type`, `status`, `priority`, `tags`, `body`, `parent`, `blocking`, `blockedBy`, `prefix`.
 - `updateItem(id, input: UpdateItemInput!)`: the same fields, plus `addTags`/`removeTags`, `bodyMod`, `order`, `ifMatch`. Only supplied fields change.
-- `deleteItem(id)`: removes incoming links in other items automatically.
+- `deleteItem(id, ifMatch)`: removes incoming links in other items automatically. An `ifMatch` that differs from the etag of the item file fails with `CONFLICT` before any file changes; with `require_if_match` set, a missing `ifMatch` is refused like an update.
 - `setParent(id, parentId, ifMatch)`: checks the type hierarchy.
 - `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`: each with `ifMatch`.
 - `archiveItem(id)`: moves an item with an archive status to `archive/`.

@@ -340,9 +340,11 @@ type Mutation {
   updateItem(id: ID!, input: UpdateItemInput!): Item!
 
   """
-  Delete an item by ID (automatically removes incoming links)
+  Delete an item by ID (automatically removes incoming links). A non-empty
+  ifMatch that differs from the item's etag fails with CONFLICT before any
+  file changes.
   """
-  deleteItem(id: ID!): Boolean!
+  deleteItem(id: ID!, ifMatch: String): Boolean!
 
   """
   Set or clear the parent of an item (validates type hierarchy)
@@ -631,6 +633,8 @@ type Item {
   parent: Item
   "Child items (items with this as parent)"
   children(filter: ItemFilter): [Item!]!
+  "Items that link to this one, archived ones included, one entry per link; a delete of this item removes these links"
+  incomingLinks: [IncomingLink!]!
 
   # Implicit status fields
   "Terminal status (scrapped or completed) inherited from the nearest terminal ancestor, if any"
@@ -704,6 +708,14 @@ input ItemFilter {
   excludeImplicitTerminal: Boolean
   "Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error."
   descendantsOf: ID
+}
+
+"A link that points at an item, seen from the item it points at"
+type IncomingLink {
+  "Which field of the linking item holds the link: parent, blocking or blocked_by"
+  kind: String!
+  "The linking item"
+  item: Item!
 }
 
 """

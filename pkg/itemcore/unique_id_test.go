@@ -41,7 +41,7 @@ func TestCreateGeneratesUnusedID(t *testing.T) {
 		if b.ID != free {
 			t.Fatalf("ID = %q, want the only free ID %q", b.ID, free)
 		}
-		if err := core.Delete(b.ID); err != nil {
+		if err := core.Delete(b.ID, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

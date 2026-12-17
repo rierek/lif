@@ -541,7 +541,11 @@ func (c *Core) CheckAllLinks() *LinkCheckResult {
 func (c *Core) RemoveLinksTo(targetID string) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.removeLinksToLocked(targetID)
+}
 
+// removeLinksToLocked is RemoveLinksTo with c.mu held for writing.
+func (c *Core) removeLinksToLocked(targetID string) (int, error) {
 	removed := 0
 	for _, b := range c.items {
 		changed := false

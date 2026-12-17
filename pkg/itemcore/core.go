@@ -1334,9 +1334,15 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	return nil
 }
 
-// Delete removes an item by ID. A short ID resolves under any allowed prefix
-// (lif.prefix or lif.extra_prefixes).
-func (c *Core) Delete(id string) error {
+// Delete removes an item by ID and the links that point at it. A short ID
+// resolves under any allowed prefix (lif.prefix or lif.extra_prefixes).
+//
+// A non-empty ifMatch is checked against the etag of the item file before any
+// file changes, under the same lock on that file that Update takes, so a
+// delete of an item that another process changed since the caller read it
+// fails with an ETagMismatchError and leaves the item, its attachments and
+// the linking items alone. A nil or empty ifMatch deletes without a check.
+func (c *Core) Delete(id string, ifMatch *string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -1345,9 +1351,34 @@ func (c *Core) Delete(id string) error {
 		return err
 	}
 	targetItem := c.items[targetID]
+	path := filepath.Join(c.root, targetItem.Path)
+
+	if ifMatch != nil && *ifMatch != "" {
+		lock, err := filelock.Acquire(path, itemLockTimeout)
+		switch {
+		case err == nil:
+			defer lock.Release()
+		case os.IsNotExist(err):
+			return &ETagMismatchError{Provided: *ifMatch}
+		case errors.Is(err, filelock.ErrTimeout):
+			return fmt.Errorf("item %s is locked by another process (waited %s): %w", targetID, itemLockTimeout, err)
+		default:
+			return fmt.Errorf("locking item %s: %w", targetID, err)
+		}
+		current := targetItem.ETag()
+		if content, err := os.ReadFile(path); err == nil {
+			current = item.ETagOf(content)
+		}
+		if current != *ifMatch {
+			return &ETagMismatchError{Provided: *ifMatch, Current: current}
+		}
+	}
+
+	if _, err := c.removeLinksToLocked(targetID); err != nil {
+		return err
+	}
 
 	// Remove from disk
-	path := filepath.Join(c.root, targetItem.Path)
 	if err := os.Remove(path); err != nil {
 		return err
 	}

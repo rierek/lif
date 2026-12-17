@@ -73,7 +73,7 @@ warned and those references will be removed after confirmation. Use -f to skip a
 		var deleted []*item.Item
 		var totalLinksRemoved int
 		for _, target := range targets {
-			_, err := resolver.DeleteItem(ctx, target.item.ID)
+			_, err := resolver.DeleteItem(ctx, target.item.ID, nil)
 			if err != nil {
 				return cmdError(deleteJSON, output.ErrFileError, "failed to delete item %s: %v", target.item.ID, err)
 			}

@@ -16,6 +16,7 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/introspection"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph/model"
 	gqlparser "github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -131,6 +132,11 @@ type ComplexityRoot struct {
 		Path func(childComplexity int) int
 	}
 
+	IncomingLink struct {
+		FromItem func(childComplexity int) int
+		LinkType func(childComplexity int) int
+	}
+
 	Item struct {
 		ActiveBlockers     func(childComplexity int) int
 		Attachments        func(childComplexity int) int
@@ -147,6 +153,7 @@ type ComplexityRoot struct {
 		ID                 func(childComplexity int) int
 		ImplicitStatus     func(childComplexity int) int
 		ImplicitStatusFrom func(childComplexity int) int
+		IncomingLinks      func(childComplexity int) int
 		IsDirty            func(childComplexity int) int
 		Order              func(childComplexity int) int
 		Parent             func(childComplexity int) int
@@ -176,7 +183,7 @@ type ComplexityRoot struct {
 		ClearAgentSession          func(childComplexity int, itemID string) int
 		CreateItem                 func(childComplexity int, input model.CreateItemInput) int
 		CreateWorktree             func(childComplexity int, name string) int
-		DeleteItem                 func(childComplexity int, id string) int
+		DeleteItem                 func(childComplexity int, id string, ifMatch *string) int
 		DiscardFileChange          func(childComplexity int, filePath string, staged bool, path *string) int
 		ExecuteAgentAction         func(childComplexity int, itemID string, actionID string) int
 		OpenInEditor               func(childComplexity int, workspaceID string) int
@@ -300,13 +307,14 @@ type ItemResolver interface {
 	Attachments(ctx context.Context, obj *item.Item) ([]string, error)
 	Parent(ctx context.Context, obj *item.Item) (*item.Item, error)
 	Children(ctx context.Context, obj *item.Item, filter *model.ItemFilter) ([]*item.Item, error)
+	IncomingLinks(ctx context.Context, obj *item.Item) ([]*itemcore.IncomingLink, error)
 	ImplicitStatus(ctx context.Context, obj *item.Item) (*string, error)
 	ImplicitStatusFrom(ctx context.Context, obj *item.Item) (*string, error)
 }
 type MutationResolver interface {
 	CreateItem(ctx context.Context, input model.CreateItemInput) (*item.Item, error)
 	UpdateItem(ctx context.Context, id string, input model.UpdateItemInput) (*item.Item, error)
-	DeleteItem(ctx context.Context, id string) (bool, error)
+	DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error)
 	SetParent(ctx context.Context, id string, parentID *string, ifMatch *string) (*item.Item, error)
 	AddBlocking(ctx context.Context, id string, targetID string, ifMatch *string) (*item.Item, error)
 	RemoveBlocking(ctx context.Context, id string, targetID string, ifMatch *string) (*item.Item, error)
@@ -722,6 +730,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.FileEntry.Path(childComplexity), true
 
+	case "IncomingLink.item":
+		if e.ComplexityRoot.IncomingLink.FromItem == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IncomingLink.FromItem(childComplexity), true
+	case "IncomingLink.kind":
+		if e.ComplexityRoot.IncomingLink.LinkType == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IncomingLink.LinkType(childComplexity), true
+
 	case "Item.activeBlockers":
 		if e.ComplexityRoot.Item.ActiveBlockers == nil {
 			break
@@ -832,6 +853,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Item.ImplicitStatusFrom(childComplexity), true
+	case "Item.incomingLinks":
+		if e.ComplexityRoot.Item.IncomingLinks == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Item.IncomingLinks(childComplexity), true
 	case "Item.isDirty":
 		if e.ComplexityRoot.Item.IsDirty == nil {
 			break
@@ -1012,7 +1039,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.DeleteItem(childComplexity, args["id"].(string)), true
+		return e.ComplexityRoot.Mutation.DeleteItem(childComplexity, args["id"].(string), args["ifMatch"].(*string)), true
 	case "Mutation.discardFileChange":
 		if e.ComplexityRoot.Mutation.DiscardFileChange == nil {
 			break
@@ -1990,6 +2017,16 @@ func (ec *executionContext) childFields_FileEntry(ctx context.Context, field gra
 	return nil, fmt.Errorf("no field named %q was found under type FileEntry", field.Name)
 }
 
+func (ec *executionContext) childFields_IncomingLink(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kind":
+		return ec.fieldContext_IncomingLink_kind(ctx, field)
+	case "item":
+		return ec.fieldContext_IncomingLink_item(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type IncomingLink", field.Name)
+}
+
 func (ec *executionContext) childFields_Item(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
@@ -2044,6 +2081,8 @@ func (ec *executionContext) childFields_Item(ctx context.Context, field graphql.
 		return ec.fieldContext_Item_parent(ctx, field)
 	case "children":
 		return ec.fieldContext_Item_children(ctx, field)
+	case "incomingLinks":
+		return ec.fieldContext_Item_incomingLinks(ctx, field)
 	case "implicitStatus":
 		return ec.fieldContext_Item_implicitStatus(ctx, field)
 	case "implicitStatusFrom":
@@ -2457,6 +2496,14 @@ func (ec *executionContext) field_Mutation_deleteItem_args(ctx context.Context, 
 		return nil, err
 	}
 	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "ifMatch",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ifMatch"] = arg1
 	return args, nil
 }
 
@@ -4505,6 +4552,61 @@ func (ec *executionContext) fieldContext_FileEntry_path(_ context.Context, field
 	return graphql.NewScalarFieldContext("FileEntry", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _IncomingLink_kind(ctx context.Context, field graphql.CollectedField, obj *itemcore.IncomingLink) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IncomingLink_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LinkType, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IncomingLink_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IncomingLink", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _IncomingLink_item(ctx context.Context, field graphql.CollectedField, obj *itemcore.IncomingLink) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IncomingLink_item(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FromItem, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *item.Item) graphql.Marshaler {
+			return ec.marshalNItem2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemᚐItem(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IncomingLink_item(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "IncomingLink",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Item(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Item_id(ctx context.Context, field graphql.CollectedField, obj *item.Item) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5205,6 +5307,38 @@ func (ec *executionContext) fieldContext_Item_children(ctx context.Context, fiel
 	return fc, nil
 }
 
+func (ec *executionContext) _Item_incomingLinks(ctx context.Context, field graphql.CollectedField, obj *item.Item) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Item_incomingLinks(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Item().IncomingLinks(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*itemcore.IncomingLink) graphql.Marshaler {
+			return ec.marshalNIncomingLink2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemcoreᚐIncomingLinkᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Item_incomingLinks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Item",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_IncomingLink(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Item_implicitStatus(ctx context.Context, field graphql.CollectedField, obj *item.Item) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5459,7 +5593,7 @@ func (ec *executionContext) _Mutation_deleteItem(ctx context.Context, field grap
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().DeleteItem(ctx, fc.Args["id"].(string))
+			return ec.Resolvers.Mutation().DeleteItem(ctx, fc.Args["id"].(string), fc.Args["ifMatch"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
@@ -10730,6 +10864,49 @@ func (ec *executionContext) _FileEntry(ctx context.Context, sel ast.SelectionSet
 	return out
 }
 
+var incomingLinkImplementors = []string{"IncomingLink"}
+
+func (ec *executionContext) _IncomingLink(ctx context.Context, sel ast.SelectionSet, obj *itemcore.IncomingLink) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, incomingLinkImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("IncomingLink")
+		case "kind":
+			out.Values[i] = ec._IncomingLink_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "item":
+			out.Values[i] = ec._IncomingLink_item(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var itemImplementors = []string{"Item"}
 
 func (ec *executionContext) _Item(ctx context.Context, sel ast.SelectionSet, obj *item.Item) graphql.Marshaler {
@@ -11240,6 +11417,44 @@ func (ec *executionContext) _Item(ctx context.Context, sel ast.SelectionSet, obj
 					}
 				}()
 				res = ec._Item_children(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.IsDeferred() {
+				deferredFieldSet.AddField(field)
+				fieldIndex := len(deferredFieldSet.Values) - 1
+				deferredFieldSet.Concurrently(fieldIndex, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, deferredFieldSet)
+				})
+
+				for _, deferrable := range field.Deferrables {
+					view, ok := deferLabelToView[deferrable.Label]
+					if !ok {
+						view = deferredFieldSet.NewView()
+						deferLabelToView[deferrable.Label] = view
+					}
+					view.AddIndices(fieldIndex)
+				}
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "incomingLinks":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Item_incomingLinks(ctx, field, obj)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -13362,6 +13577,32 @@ func (ec *executionContext) marshalNID2ᚕstringᚄ(ctx context.Context, sel ast
 func (ec *executionContext) unmarshalNImageInput2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐImageInput(ctx context.Context, v any) (*model.ImageInput, error) {
 	res, err := ec.unmarshalInputImageInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNIncomingLink2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemcoreᚐIncomingLinkᚄ(ctx context.Context, sel ast.SelectionSet, v []*itemcore.IncomingLink) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNIncomingLink2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemcoreᚐIncomingLink(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNIncomingLink2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemcoreᚐIncomingLink(ctx context.Context, sel ast.SelectionSet, v *itemcore.IncomingLink) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._IncomingLink(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNInt2int(ctx context.Context, v any) (int, error) {

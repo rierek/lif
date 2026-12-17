@@ -1039,7 +1039,7 @@ func TestMutationDeleteItem(t *testing.T) {
 		core.Create(b)
 
 		mr := resolver.Mutation()
-		got, err := mr.DeleteItem(ctx, "delete-me")
+		got, err := mr.DeleteItem(ctx, "delete-me", nil)
 		if err != nil {
 			t.Fatalf("DeleteItem() error = %v", err)
 		}
@@ -1072,7 +1072,7 @@ func TestMutationDeleteItem(t *testing.T) {
 
 		// Delete target - should remove the link from linker
 		mr := resolver.Mutation()
-		_, err := mr.DeleteItem(ctx, "target-bean")
+		_, err := mr.DeleteItem(ctx, "target-bean", nil)
 		if err != nil {
 			t.Fatalf("DeleteItem() error = %v", err)
 		}
@@ -1090,7 +1090,7 @@ func TestMutationDeleteItem(t *testing.T) {
 
 	t.Run("delete nonexistent bean", func(t *testing.T) {
 		mr := resolver.Mutation()
-		_, err := mr.DeleteItem(ctx, "nonexistent")
+		_, err := mr.DeleteItem(ctx, "nonexistent", nil)
 		if err == nil {
 			t.Error("DeleteItem() expected error for nonexistent bean")
 		}
@@ -3361,5 +3361,82 @@ func TestMutationUpdateItemPreservesExtra(t *testing.T) {
 	}
 	if !strings.Contains(string(fileContent), "release: 0-4-1") {
 		t.Errorf("bean file does not contain extra key on disk.\nFile content:\n%s", string(fileContent))
+	}
+}
+
+func TestMutationDeleteItemIfMatch(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("require_if_match refuses a delete without etag", func(t *testing.T) {
+		resolver, core := setupTestResolverWithRequireIfMatch(t)
+		b := &item.Item{ID: "del-req", Title: "Req", Status: "todo", Type: "task"}
+		core.Create(b)
+
+		var required *itemcore.ETagRequiredError
+		if _, err := resolver.Mutation().DeleteItem(ctx, "del-req", nil); !errors.As(err, &required) {
+			t.Fatalf("DeleteItem() without etag = %v, want ETagRequiredError", err)
+		}
+		if _, err := core.Get("del-req"); err != nil {
+			t.Errorf("item deleted by a refused delete: %v", err)
+		}
+		etag := b.ETag()
+		if got, err := resolver.Mutation().DeleteItem(ctx, "del-req", &etag); err != nil || !got {
+			t.Fatalf("DeleteItem() with etag = %v, %v", got, err)
+		}
+	})
+
+	t.Run("stale etag is a mismatch and keeps the item", func(t *testing.T) {
+		resolver, core := setupTestResolver(t)
+		core.Create(&item.Item{ID: "del-stale", Title: "Stale", Status: "todo", Type: "task"})
+
+		stale := "stale"
+		var mismatch *itemcore.ETagMismatchError
+		if _, err := resolver.Mutation().DeleteItem(ctx, "del-stale", &stale); !errors.As(err, &mismatch) {
+			t.Fatalf("DeleteItem() with stale etag = %v, want ETagMismatchError", err)
+		}
+		if _, err := core.Get("del-stale"); err != nil {
+			t.Errorf("item deleted by a refused delete: %v", err)
+		}
+	})
+}
+
+func TestItemIncomingLinks(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	ctx := context.Background()
+
+	target := &item.Item{ID: "inc-target", Title: "Target", Status: "todo", Type: "task"}
+	core.Create(target)
+	core.Create(&item.Item{ID: "inc-child", Title: "Child", Status: "todo", Type: "task", Parent: "inc-target"})
+	core.Create(&item.Item{ID: "inc-blocker", Title: "Blocker", Status: "todo", Type: "task", Blocking: []string{"inc-target"}})
+	core.Create(&item.Item{ID: "inc-waiter", Title: "Waiter", Status: "todo", Type: "task", BlockedBy: []string{"inc-target"}})
+	core.Create(&item.Item{ID: "inc-archived", Title: "Archived", Status: "completed", Type: "task", Parent: "inc-target"})
+	if err := core.Archive("inc-archived"); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := resolver.Item().IncomingLinks(ctx, target)
+	if err != nil {
+		t.Fatalf("IncomingLinks() error = %v", err)
+	}
+	kinds := map[string]string{}
+	for _, l := range got {
+		kinds[l.FromItem.ID] = l.LinkType
+	}
+	want := map[string]string{
+		"inc-child": "parent", "inc-archived": "parent",
+		"inc-blocker": "blocking", "inc-waiter": "blocked_by",
+	}
+	if len(kinds) != len(want) {
+		t.Fatalf("IncomingLinks() = %v, want %v", kinds, want)
+	}
+	for id, kind := range want {
+		if kinds[id] != kind {
+			t.Errorf("link from %s = %q, want %q", id, kinds[id], kind)
+		}
+	}
+
+	none, err := resolver.Item().IncomingLinks(ctx, &item.Item{ID: "nobody-links-here"})
+	if err != nil || none == nil || len(none) != 0 {
+		t.Errorf("IncomingLinks() of an unlinked item = %v, %v; want empty non-nil list", none, err)
 	}
 }

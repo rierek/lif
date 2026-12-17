@@ -35,6 +35,17 @@ test.describe('items table', () => {
     await expect(page.getByTestId('section').last()).toHaveAttribute('data-count', '1');
   });
 
+  test('the default priority leaves its cell empty, another one keeps dot and word', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the phone list hides the Priority column');
+    await lif.create('Plain one', { status: 'todo', type: 'task' });
+    await lif.create('Urgent one', { status: 'todo', type: 'task', priority: 'high' });
+    await page.goto(`${lif.baseURL}/items`);
+    const table = page.getByRole('grid', { name: 'Items' });
+    await expect(table.getByRole('row', { name: /Urgent one/ }).getByTestId('priority')).toHaveText('high');
+    await expect(table.getByRole('row', { name: /Plain one/ })).toBeVisible();
+    await expect(table.getByRole('row', { name: /Plain one/ }).getByTestId('priority')).toHaveCount(0);
+  });
+
   test('the dot of a status takes the colour of the tone from the API', async ({ page, lif }) => {
     await lif.create('Doing', { status: 'in-progress', type: 'task' });
     await page.goto(`${lif.baseURL}/items`);

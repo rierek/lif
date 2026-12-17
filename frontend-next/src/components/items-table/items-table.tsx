@@ -26,6 +26,9 @@ const sectionHeading = (line: Line) =>
   ) : undefined;
 const ofItem = <V,>(get: (line: Line & { kind: 'item' }) => V, other: V) => (line: Line) => (line.kind === 'item' ? get(line) : other);
 
+/** A row without a priority has the project's default; both read as the default. */
+const isDefaultPriority = (row: Row, workflow: Workflow) => (row.priority || workflow.defaults.priority) === workflow.defaults.priority;
+
 /** The table's columns. The page also hands them to the Columns menu in its bar. */
 export function itemsColumns(workflow: Workflow): Column<Line>[] {
   return [
@@ -51,7 +54,8 @@ export function itemsColumns(workflow: Workflow): Column<Line>[] {
         width: 120,
         order: names(workflow.priorities),
         value: ofItem((l) => l.row.priority, null),
-        cell: ofItem((l) => <PriorityBadge priority={l.row.priority} />, null)
+        // The default priority is the norm: its cell stays empty so a different one stands out.
+        cell: ofItem((l) => (isDefaultPriority(l.row, workflow) ? null : <PriorityBadge priority={l.row.priority} />), null)
       },
       { id: 'id', title: 'ID', width: 130, scale: 'nominal', value: ofItem((l) => l.row.id, null) },
       {
@@ -129,7 +133,7 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
       [
         hidden.has('id') && row.id,
         hidden.has('type') && row.type,
-        hidden.has('priority') && (row.priority || workflow.defaults.priority) !== workflow.defaults.priority && row.priority,
+        hidden.has('priority') && !isDefaultPriority(row, workflow) && row.priority,
         !sections && hidden.has('status') && row.status
       ]
         .filter(Boolean)
@@ -137,7 +141,7 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
     return columns.map((column) =>
       column.id === 'title' ? { ...column, cell: ofItem((l) => <TitleCell id={l.row.id} title={l.row.title} meta={meta(l.row)} />, null) } : column
     );
-  }, [narrow, columns, view.hidden, sections, workflow.defaults.priority]);
+  }, [narrow, columns, view.hidden, sections, workflow]);
   const lines = useMemo(
     () => (sections ? buildLines(workflow, rows) : rows.map((row): Line => ({ kind: 'item', row }))),
     [workflow, rows, sections]

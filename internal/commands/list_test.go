@@ -270,6 +270,25 @@ func TestFilterByWhereEmptyWheresReturnsAllItems(t *testing.T) {
 	}
 }
 
+// drainPipe reads r in the background and returns a func that waits for the
+// end of the stream. A Windows pipe holds only a few KB, so a writer that
+// fills it before anyone reads would block for good.
+func drainPipe(r io.Reader) func() ([]byte, error) {
+	type result struct {
+		data []byte
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		data, err := io.ReadAll(r)
+		done <- result{data, err}
+	}()
+	return func() ([]byte, error) {
+		res := <-done
+		return res.data, res.err
+	}
+}
+
 // captureListStdout redirects os.Stdout for the duration of fn and returns
 // everything written to it. listCmd's --json path encodes directly to
 // os.Stdout via output.SuccessMultiple, so this is the only way to observe it.
@@ -281,13 +300,15 @@ func captureListStdout(t *testing.T, fn func()) []byte {
 		t.Fatalf("os.Pipe: %v", err)
 	}
 
+	drained := drainPipe(r)
+
 	orig := os.Stdout
 	os.Stdout = w
 	fn()
 	os.Stdout = orig
 	w.Close()
 
-	data, err := io.ReadAll(r)
+	data, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}

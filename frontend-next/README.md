@@ -1,6 +1,6 @@
 # frontend-next
 
-The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and the FEK items `theme`, `surface` and `drawer`. The old UI in `../frontend` is untouched.
+The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and the FEK items `theme`, `surface`, `drawer` and `markdown` (with its dependencies `media` and `dialog`, in `src/components/markdown`, `media` and `dialog`). The old UI in `../frontend` is untouched.
 
 - `pnpm dev` | `build` | `typecheck` | `lint` | `test` | `codegen`. `lint` fails on a root-absolute `/api` or `/assets` path in `src/`.
 - `pnpm codegen` regenerates `src/graphql/generated.ts` from `../internal/graph/schema.graphqls` (the server has introspection off).

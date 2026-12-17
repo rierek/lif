@@ -1,6 +1,6 @@
 import { test as base } from '@playwright/test';
 import { type ChildProcess, execFileSync } from 'node:child_process';
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startServe } from '../scripts/harness.mjs';
@@ -83,7 +83,20 @@ class LifCLI {
   /** Creates an item and waits until the server (file watcher) serves it: `item(id)` returns the new state. */
   async create(
     title: string,
-    opts: { type?: string; status?: string; priority?: string; tags?: string[]; parent?: string; blockedBy?: string } = {}
+    opts: {
+      type?: string;
+      status?: string;
+      priority?: string;
+      tags?: string[];
+      parent?: string;
+      blockedBy?: string;
+      blocking?: string;
+      body?: string;
+      /** Extra front matter keys, written as `key=value`. */
+      extra?: Record<string, string>;
+      /** Files in `attachments/<id>/`: name to content. */
+      attachments?: Record<string, string>;
+    } = {}
   ): Promise<string> {
     const args = ['create', '--json', title, '-t', opts.type ?? 'task'];
     if (opts.status) args.push('-s', opts.status);
@@ -91,9 +104,16 @@ class LifCLI {
     for (const tag of opts.tags ?? []) args.push('--tag', tag);
     if (opts.parent) args.push('--parent', opts.parent);
     if (opts.blockedBy) args.push('--blocked-by', opts.blockedBy);
+    if (opts.blocking) args.push('--blocking', opts.blocking);
+    if (opts.body) args.push('--body', opts.body);
+    for (const [key, value] of Object.entries(opts.extra ?? {})) args.push('--set', `${key}=${value}`);
     const output = this.run(args);
     const json = JSON.parse(output);
     const id = json.id as string;
+    for (const [name, content] of Object.entries(opts.attachments ?? {})) {
+      mkdirSync(join(this.lifPath, 'attachments', id), { recursive: true });
+      writeFileSync(join(this.lifPath, 'attachments', id, name), content);
+    }
     await this.waitServed(id, title);
     return id;
   }

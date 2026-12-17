@@ -1,19 +1,28 @@
-import { useQuery } from 'urql';
-import { ItemBodyDocument } from '@/graphql/generated';
-import { useItem } from '@/lib/use-items';
-import { StatusBadge } from '@/lib/workflow-badge';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useMemo } from 'react';
+import { ItemContent, type ItemNav } from '@/components/item-detail/item-content';
+import { searchToView, viewToSearch } from '@/lib/view-url';
 
-/** The content of the item drawer. Its fields are `beans-nz85`; the slice 1 summary line and the body stay until then. */
+/**
+ * The drawer content, with the navigation of this router: items open at `?item=<id>`, the view state stays. A switch replaces the
+ * entry and keeps its mark, so one Back still closes the drawer; a scope is a view change and drops the mark like the page's own.
+ */
 export function ItemDetails({ id }: { id: string }) {
-  const item = useItem(id);
-  // The body is not a row field: it loads with the open item only.
-  const [{ data }] = useQuery({ query: ItemBodyDocument, variables: { id } });
-  return (
-    <section data-testid="details" className="grid gap-2 pt-4">
-      <p>
-        {item && <StatusBadge status={item.status} />} · {item?.type} · {item?.priority}
-      </p>
-      <pre className="whitespace-pre-wrap">{data?.item?.body}</pre>
-    </section>
+  const navigate = useNavigate();
+  const router = useRouter();
+  const nav = useMemo<ItemNav>(
+    () => ({
+      href: (to) => router.buildLocation({ to: '.', search: (prev) => ({ ...prev, item: to }) }).href,
+      open: (to) => void navigate({ to: '.', search: (prev) => ({ ...prev, item: to }), replace: true, state: true }),
+      scope: (to) =>
+        void navigate({
+          to: '.',
+          search: (prev) => ({ ...viewToSearch({ ...searchToView(prev), scope: to }), item: prev.item }),
+          replace: true,
+          state: () => ({})
+        })
+    }),
+    [navigate, router]
   );
+  return <ItemContent id={id} nav={nav} />;
 }

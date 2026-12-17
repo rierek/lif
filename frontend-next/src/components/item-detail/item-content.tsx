@@ -1,0 +1,287 @@
+import { useEffect, useId, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useQuery } from 'urql';
+import { MarkdownView } from '@/components/markdown/markdown';
+import { ItemBodyDocument } from '@/graphql/generated';
+import { useBlocked } from '@/lib/blocked';
+import { useItem, useSnapshot } from '@/lib/use-items';
+import { PriorityBadge, StatusBadge, TypeBadge } from '@/lib/workflow-badge';
+import { useWorkflow } from '@/lib/workflow';
+import type { OrderConfig } from '@/lib/order';
+import {
+  ancestors,
+  blockers,
+  children as childRows,
+  extraEntries,
+  formatStamp,
+  linkedTo,
+  relations,
+  type Relation
+} from './item-detail-model';
+
+/** What the host of the content decides: where an item opens and what scoping the list means. */
+export interface ItemNav {
+  /** The address of an item, for the link (copy, open in a new tab). */
+  href: (id: string) => string;
+  /** Open an item in the same drawer. */
+  open: (id: string) => void;
+  /** Scope the list to an item; the drawer stays open on the item it shows. */
+  scope: (id: string) => void;
+}
+
+const MARKDOWN_LABELS = {
+  copyCode: 'Copy code',
+  copied: 'Copied',
+  tocTitle: 'Contents',
+  diagramLoading: 'Drawing the diagram',
+  diagramError: 'The diagram failed'
+};
+
+function ItemLink({ nav, id, children }: { nav: ItemNav; id: string; children: ReactNode }) {
+  const go = (event: MouseEvent) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; // the browser opens it
+    event.preventDefault();
+    nav.open(id);
+  };
+  return (
+    <a href={nav.href(id)} onClick={go} className="underline-offset-2 hover:underline">
+      {children}
+    </a>
+  );
+}
+
+const None = () => <p className="text-text-muted">None</p>;
+
+function Group({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="grid gap-1">
+      <h3 id={id} className="text-sm font-semibold">
+        {title}
+        {count !== undefined && <span className="ml-1 font-normal text-text-muted">({count})</span>}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function RelationList({ nav, entries }: { nav: ItemNav; entries: Relation[] }) {
+  if (entries.length === 0) return <None />;
+  return (
+    <ul className="grid gap-1">
+      {entries.map((entry) => (
+        <li key={entry.id} data-testid="relation" data-done={entry.done} className="flex flex-wrap items-center gap-2">
+          <ItemLink nav={nav} id={entry.id}>
+            <span className={entry.done ? 'line-through' : undefined}>{entry.title}</span>
+          </ItemLink>
+          <StatusBadge status={entry.status} />
+          {entry.done && <span className="text-text-muted">done</span>}
+          <span className="text-xs text-text-muted">{entry.here ? 'listed here' : 'listed on the other item'}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The whole item, read only. Mount it with the id of the open item; the host gives the navigation and shows the title in its own header. */
+export function ItemContent({ id, nav }: { id: string; nav: ItemNav }) {
+  return <Content key={id} id={id} nav={nav} />;
+}
+
+function Content({ id, nav }: { id: string; nav: ItemNav }) {
+  const row = useItem(id);
+  const { rows } = useSnapshot();
+  const workflow = useWorkflow();
+  const blocked = useBlocked(id);
+  // The body and the other single-item fields are not row fields: one query with the open item, again when it changes.
+  const [{ data, error }, refetch] = useQuery({ query: ItemBodyDocument, variables: { id }, requestPolicy: 'network-only' });
+  const item = data?.item ?? undefined;
+  const missing = data !== undefined && data.item === null;
+
+  const linked = useMemo(() => linkedTo(rows, id), [rows, id]);
+  const relationKey = `${blocked}|${linked}`;
+  const asked = useRef(relationKey);
+  useEffect(() => {
+    // The live row is ahead of the answer (its etag differs), or a link to this item or its blocked state changed.
+    const stale = item !== undefined && row !== undefined && row.etag !== item.etag;
+    if (!stale && asked.current === relationKey) return;
+    asked.current = relationKey;
+    refetch({ requestPolicy: 'network-only' });
+  }, [row?.etag, item?.etag, relationKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const config = useMemo<OrderConfig>(
+    () => ({
+      statuses: workflow.statuses.map((e) => e.name),
+      priorities: workflow.priorities.map((e) => e.name),
+      types: workflow.types.map((e) => e.name),
+      defaultPriority: workflow.defaults.priority
+    }),
+    [workflow]
+  );
+  const chain = useMemo(() => ancestors(rows, id), [rows, id]);
+  const kids = useMemo(() => childRows(rows, id, config), [rows, id, config]);
+  const isArchive = (status: string) => workflow.status(status).archive;
+  const parent = chain.at(-1);
+  const implicit = item?.implicitStatus ? rows.get(item.implicitStatusFrom ?? '') : undefined;
+
+  return (
+    <article data-testid="details" className="grid gap-4 p-4">
+      <header className="grid gap-2">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-xs text-text-muted">{id}</span>
+          {row && <StatusBadge status={row.status} />}
+          {item?.implicitStatus && (
+            <span data-testid="implicit-status" className="text-text-muted">
+              {item.implicitStatus} from {implicit?.title ?? item.implicitStatusFrom}
+            </span>
+          )}
+          {row && <TypeBadge type={row.type} />}
+          {row?.priority && <PriorityBadge priority={row.priority} />}
+          {blocked && (
+            <span data-testid="blocked" className="rounded-sm border border-border-strong px-1 text-xs text-text-muted">
+              Blocked
+            </span>
+          )}
+        </p>
+        {row && row.tags.length > 0 && (
+          <ul aria-label="Tags" className="flex flex-wrap gap-1">
+            {row.tags.map((tag) => (
+              <li key={tag} className="rounded-sm border border-border px-1 text-xs">
+                {tag}
+              </li>
+            ))}
+          </ul>
+        )}
+        {blocked && item && (
+          <ul aria-label="Active blockers" className="grid gap-1">
+            {blockers(item.activeBlockers, item.blockedBy, rows).map((blocker) => (
+              <li key={blocker.id} data-testid="blocker" className="flex flex-wrap items-center gap-2">
+                <ItemLink nav={nav} id={blocker.id}>
+                  {blocker.title}
+                </ItemLink>
+                <StatusBadge status={blocker.status} />
+                {blocker.fromParent && <span className="text-xs text-text-muted">from a parent</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </header>
+
+      <Group title="Parent">
+        {!row?.parentId || !parent ? (
+          <None />
+        ) : (
+          <div className="grid gap-1">
+            {chain.length > 1 && (
+              <nav aria-label="Ancestors">
+                <ol className="flex flex-wrap gap-1">
+                  {chain.slice(0, -1).map((ancestor) => (
+                    <li key={ancestor.id} className="after:ml-1 after:text-text-muted after:content-['/']">
+                      {ancestor.row ? (
+                        <button type="button" className="underline-offset-2 hover:underline" onClick={() => nav.scope(ancestor.id)}>
+                          {ancestor.row.title}
+                        </button>
+                      ) : (
+                        <span>{ancestor.id}</span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )}
+            {parent.row ? (
+              <p className="flex flex-wrap items-center gap-2">
+                <ItemLink nav={nav} id={parent.id}>
+                  {parent.row.title}
+                </ItemLink>
+                <StatusBadge status={parent.row.status} />
+              </p>
+            ) : (
+              <p>{parent.id}</p>
+            )}
+          </div>
+        )}
+      </Group>
+
+      <Group title="Children" count={kids.length}>
+        {kids.length === 0 ? (
+          <None />
+        ) : (
+          <ul className="grid gap-1">
+            {kids.map((child) => (
+              <li key={child.id} data-testid="child" className="flex flex-wrap items-center gap-2">
+                <ItemLink nav={nav} id={child.id}>
+                  {child.title}
+                </ItemLink>
+                <StatusBadge status={child.status} />
+                <TypeBadge type={child.type} />
+                {child.priority && <PriorityBadge priority={child.priority} />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Group>
+
+      {error && <p role="alert">The item could not be loaded: {error.message}</p>}
+      {missing && <p role="alert">This item does not exist.</p>}
+      {!data && !error && <p role="status">Loading</p>}
+      {item && (
+        <>
+          <Group title="Blocked by">
+            <RelationList nav={nav} entries={relations(item.blockedBy, row?.blockedByIds ?? [], rows, isArchive)} />
+          </Group>
+          <Group title="Blocking">
+            <RelationList nav={nav} entries={relations(item.blockedItems, row?.blockingIds ?? [], rows, isArchive)} />
+          </Group>
+          <Group title="Extra keys">
+            {extraEntries(item.extra).length === 0 ? (
+              <None />
+            ) : (
+              <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1">
+                {extraEntries(item.extra).map(({ key, value }) => (
+                  <div key={key} className="contents">
+                    <dt className="font-mono text-xs">{key}</dt>
+                    <dd className="whitespace-pre-wrap break-all">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </Group>
+          <Group title="Description">
+            {item.body.trim() === '' ? <None /> : <MarkdownView value={item.body} labels={MARKDOWN_LABELS} />}
+          </Group>
+          <Group title="Attachments">
+            {item.attachments.length === 0 ? (
+              <None />
+            ) : (
+              <ul className="grid gap-1">
+                {item.attachments.map((name) => (
+                  <li key={name}>{name}</li>
+                ))}
+              </ul>
+            )}
+          </Group>
+          <Group title="File">
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1">
+              <dt>Created</dt>
+              <dd>{row ? <time dateTime={row.createdAt ?? undefined}>{row.createdAt ? formatStamp(row.createdAt) : ''}</time> : null}</dd>
+              <dt>Updated</dt>
+              <dd>{row ? <time dateTime={row.updatedAt ?? undefined}>{row.updatedAt ? formatStamp(row.updatedAt) : ''}</time> : null}</dd>
+              <dt>Etag</dt>
+              <dd data-testid="etag" className="font-mono break-all">
+                {item.etag}
+              </dd>
+              <dt>Order</dt>
+              <dd data-testid="order" className="font-mono">
+                {row?.order}
+              </dd>
+              <dt>Path</dt>
+              <dd data-testid="path" className="font-mono break-all">
+                {item.path}
+              </dd>
+            </dl>
+          </Group>
+        </>
+      )}
+    </article>
+  );
+}

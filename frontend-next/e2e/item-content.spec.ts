@@ -66,7 +66,7 @@ test.describe('item content', () => {
     await expect(app.items.drawerTitle('Mid')).toBeVisible();
   });
 
-  test('a long child title is cut and the chips stay on its line', async ({ app, lif }) => {
+  test('a long child title is cut to one line; the chips drop below it on the narrow drawer', async ({ app, lif }) => {
     const parent = await lif.create('Holder', { type: 'epic' });
     const long = `A child title that is far too long for one line of the drawer ${'and goes on '.repeat(12)}to the end`;
     await lif.create(long, { parent, priority: 'high' });
@@ -75,18 +75,32 @@ test.describe('item content', () => {
     await expect(row).toHaveCount(1);
     const link = row.getByRole('link');
     await expect(link).toHaveAttribute('title', long);
-    const [rowBox, linkBox, chipBox] = await Promise.all([
-      row.boundingBox(),
-      link.boundingBox(),
-      row.getByTestId('status').boundingBox()
-    ]);
+    const [rowBox, linkBox, chipBox] = await Promise.all([row.boundingBox(), link.boundingBox(), row.getByTestId('status').boundingBox()]);
+    const em = await row.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(linkBox!.height).toBeLessThan(40); // one text line, not a wrapped block
-    expect(rowBox!.height).toBeLessThan(48);
-    expect(chipBox!.y).toBeGreaterThanOrEqual(rowBox!.y);
+    expect(linkBox!.width).toBeGreaterThan(em * 6); // 12ch is the least the title gets
+    expect(rowBox!.height).toBeLessThan(70); // title line plus chip line
+    // The 320 px drawer cannot hold three chips and 12ch of title: the chips sit whole below the title, inside the row.
+    expect(chipBox!.y).toBeGreaterThanOrEqual(linkBox!.y + linkBox!.height - 1);
     expect(chipBox!.y + chipBox!.height).toBeLessThanOrEqual(rowBox!.y + rowBox!.height);
-    expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(chipBox!.x + 1);
     expect(chipBox!.x + chipBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
     expect(await link.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  });
+
+  test('a long parent and active blocker are cut, the dialog never scrolls sideways', async ({ app, lif }) => {
+    const long = (what: string) => `${what} title that is far too long for one line ${'and goes on '.repeat(25)}to the end`;
+    const parent = await lif.create(long('Parent'), { type: 'epic' });
+    const blocker = await lif.create(long('Blocker'));
+    const subject = await lif.create('Subject', { parent, blockedBy: blocker });
+    await app.goto(`/items/${subject}/details`);
+    const details = app.items.details();
+    for (const what of ['Parent', 'Blocker']) {
+      const link = details.locator(`a[title^="${what} title"]`).first();
+      await expect(link).toBeVisible();
+      expect(await link.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    }
+    const dialog = app.page.getByRole('dialog');
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
   test('children follow the store while the drawer is open', async ({ app, lif }) => {

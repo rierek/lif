@@ -2,7 +2,7 @@ import { definitions, linkOf, obsidianParser } from '@/components/markdown/markd
 import { isAllowedSrc, mediaKind, type MediaKind } from '@/components/media/media-kind';
 
 /** The address of a placeholder link; the number is the index into the list `remoteMedia` returned. */
-export const REMOTE_PREFIX = '#remote-media-';
+export const REMOTE_PREFIX = '#remote_media_';
 
 /** An image, video or PDF embed whose address lies on another origin than the app: it loads only when the reader asks. */
 export interface RemoteMedium {

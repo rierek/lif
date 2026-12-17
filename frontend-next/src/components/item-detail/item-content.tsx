@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { useQuery } from 'urql';
 import { ItemBodyDocument } from '@/graphql/generated';
 import { useBlocked, useBlockedSettled } from '@/lib/blocked';
@@ -59,6 +59,12 @@ function Group({ title, count, children }: { title: string; count?: number; chil
     </section>
   );
 }
+
+/** The empty relation groups as one muted line: "Not blocking, not blocked." */
+const sentence = (parts: string[]) => {
+  const text = parts.join(', ');
+  return `${text[0].toUpperCase()}${text.slice(1)}.`;
+};
 
 const OTHER_SIDE = 'Listed on the other item';
 
@@ -197,18 +203,48 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   const blockers_ = item ? blockers(item.activeBlockers, item.blockedBy, rows) : [];
   const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows, isArchive) : [];
   const blockedBy = item ? relations(item.blockedBy, row?.blockedByIds ?? [], rows, isArchive) : [];
-  const noRelations = item !== undefined && kids.length === 0 && blocking.length === 0 && blockedBy.length === 0;
-  const propsId = `${useId()}-properties`;
+    const propsId = `${useId()}-properties`;
   const fileId = `${useId()}-file`;
   const hasProps = (row?.parentId && parent) || (row && row.tags.length > 0) || extra.length > 0;
 
-  // Narrow: one column in the order of `order-*` (state, properties, relations, description, attachments, file). From the `@3xl` width of the
-  // container on: the main column (reading width) beside the side column; the two wrappers stop being `contents` and group their children.
+  // One column, in reading order (also the DOM and Tab order): state, properties, relations, description, attachments, file. From the `@3xl`
+  // width of the container on, the properties and the file move to the side column by grid placement; the rest stays in the main column.
+  // `main` is the number of main-column items: the properties span those rows plus a flexible last row, the file sits below them.
+  const showHeader = !stored && item !== undefined;
+  const showState = blocked || !!item?.implicitStatus;
+  const showDescription = item !== undefined && item.body.trim() !== '';
+  const showAttachments = item !== undefined && item.attachments.length > 0;
+  const emptyGroups = [kids.length === 0 && 'no children', blocking.length === 0 && 'not blocking', blockedBy.length === 0 && 'not blocked'].filter(
+    (text): text is string => !!text
+  );
+  const main = [
+    showHeader,
+    showState,
+    !!error,
+    missing,
+    !data && !error,
+    kids.length > 0,
+    blocking.length > 0,
+    blockedBy.length > 0,
+    item !== undefined && emptyGroups.length > 0,
+    showDescription,
+    showAttachments
+  ].filter(Boolean).length;
+  const layout = {
+    '--main': main + 1,
+    '--file': hasProps ? main + 2 : 1,
+    '--rows': `${main > 0 ? `repeat(${main}, auto) ` : ''}1fr auto`
+  } as CSSProperties;
+
   return (
-    <article data-testid="details" className="grid grid-cols-1 gap-5 @3xl:grid-cols-[minmax(0,75ch)_20rem] @3xl:justify-center @3xl:gap-x-8">
-      <div className="contents @3xl:grid @3xl:grid-cols-1 @3xl:content-start @3xl:gap-5">
+    <div className="@container">
+      <article
+        data-testid="details"
+        style={layout}
+        className="grid grid-cols-1 gap-5 @3xl:grid-cols-[minmax(0,75ch)_20rem] @3xl:justify-center @3xl:gap-x-8 @3xl:[grid-template-rows:var(--rows)]"
+      >
         {!stored && item && (
-          <header className="order-[-3] grid grid-cols-1 gap-1">
+          <header className="grid grid-cols-1 gap-1">
             <h2 data-testid="title" className="text-base font-semibold">
               {item.title}
             </h2>
@@ -216,7 +252,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
           </header>
         )}
         {(blocked || item?.implicitStatus) && (
-          <section aria-label="State" className="order-[-2] grid grid-cols-1 gap-1">
+          <section aria-label="State" className="grid grid-cols-1 gap-1">
             {item?.implicitStatus && (
               <p data-testid="implicit-status" className="text-xs text-text-muted">
                 {item.implicitStatus} from {implicit?.title ?? item.implicitStatusFrom}
@@ -243,57 +279,8 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
           </section>
         )}
 
-        {error && <p role="alert">The item could not be loaded: {error.message}</p>}
-        {missing && <p role="alert">This item does not exist.</p>}
-        {!data && !error && <p role="status">Loading</p>}
-
-        {kids.length > 0 && (
-          <Group title="Children" count={kids.length}>
-            <ul>
-              {kids.map((child) => (
-                <li key={child.id} data-testid="child" className={rowClass}>
-                  <StatusDot status={child.status} />
-                  <ItemLink nav={nav} id={child.id} title={child.title}>
-                    {child.title}
-                  </ItemLink>
-                </li>
-              ))}
-            </ul>
-          </Group>
-        )}
-        {blocking.length > 0 && (
-          <Group title="Blocking">
-            <RelationList nav={nav} entries={blocking} />
-          </Group>
-        )}
-        {blockedBy.length > 0 && (
-          <Group title="Blocked by">
-            <RelationList nav={nav} entries={blockedBy} />
-          </Group>
-        )}
-        {noRelations && <p className="text-sm text-text-muted">No children, not blocking, not blocked.</p>}
-
-        {item && item.body.trim() !== '' && (
-          <Group title="Description">
-            <Description title={row?.title ?? item.title} source={item.body} />
-          </Group>
-        )}
-        {item && item.attachments.length > 0 && (
-          <Group title="Attachments">
-            <ul className="grid gap-1">
-              {item.attachments.map((name) => (
-                <li key={name} className="wrap-anywhere">
-                  {name}
-                </li>
-              ))}
-            </ul>
-          </Group>
-        )}
-      </div>
-
-      <div className="contents @3xl:grid @3xl:grid-cols-1 @3xl:content-start @3xl:gap-5">
         {hasProps && (
-          <section aria-labelledby={propsId} className="order-[-1] grid grid-cols-1 gap-1">
+          <section aria-labelledby={propsId} className="grid grid-cols-1 gap-1 @3xl:col-start-2 @3xl:row-start-1 @3xl:row-span-(--main) @3xl:self-start">
             <Heading id={propsId}>Properties</Heading>
             <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
               {row?.parentId && parent && (
@@ -346,10 +333,61 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
             </dl>
           </section>
         )}
+        {error && <p role="alert">The item could not be loaded: {error.message}</p>}
+        {missing && <p role="alert">This item does not exist.</p>}
+        {!data && !error && <p role="status">Loading</p>}
+
+        {kids.length > 0 && (
+          <Group title="Children" count={kids.length}>
+            <ul>
+              {kids.map((child) => (
+                <li key={child.id} data-testid="child" className={rowClass}>
+                  <StatusDot status={child.status} />
+                  <ItemLink nav={nav} id={child.id} title={child.title}>
+                    {child.title}
+                  </ItemLink>
+                </li>
+              ))}
+            </ul>
+          </Group>
+        )}
+        {blocking.length > 0 && (
+          <Group title="Blocking">
+            <RelationList nav={nav} entries={blocking} />
+          </Group>
+        )}
+        {blockedBy.length > 0 && (
+          <Group title="Blocked by">
+            <RelationList nav={nav} entries={blockedBy} />
+          </Group>
+        )}
+        {item !== undefined && emptyGroups.length > 0 && (
+          <p data-testid="no-relations" className="text-sm text-text-muted">
+            {emptyGroups.length === 3 ? 'No children, not blocking, not blocked.' : sentence(emptyGroups)}
+          </p>
+        )}
+
+        {item && item.body.trim() !== '' && (
+          <Group title="Description">
+            <Description title={row?.title ?? item.title} source={item.body} />
+          </Group>
+        )}
+        {item && item.attachments.length > 0 && (
+          <Group title="Attachments">
+            <ul className="grid gap-1">
+              {item.attachments.map((name) => (
+                <li key={name} className="wrap-anywhere">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </Group>
+        )}
+
         {item && (
-          <section aria-labelledby={fileId} className="order-last grid grid-cols-1 gap-1">
+          <section aria-labelledby={fileId} className="grid grid-cols-1 gap-1 @3xl:col-start-2 @3xl:row-start-(--file) @3xl:self-start">
             <Heading id={fileId}>File</Heading>
-            <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs text-text-muted">
+            <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs text-text-muted">
               <dt>Created</dt>
               <dd>{row?.createdAt ? <time dateTime={row.createdAt} title={formatStamp(row.createdAt)}>{relativeStamp(row.createdAt)}</time> : null}</dd>
               <dt>Updated</dt>
@@ -369,7 +407,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
             </dl>
           </section>
         )}
-      </div>
-    </article>
+      </article>
+    </div>
   );
 }

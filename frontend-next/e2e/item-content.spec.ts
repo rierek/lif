@@ -210,6 +210,44 @@ test.describe('item content', () => {
     ]);
     expect(side!.x).toBeGreaterThan(main!.x + 300); // the side column sits right of the main column
     expect(side!.y).toBeLessThan(main!.y + 40); // and starts at the top with it
+    const file = await details.getByRole('heading', { name: 'File' }).boundingBox();
+    expect(Math.abs(file!.x - side!.x)).toBeLessThan(2); // the file block is in the side column too
+    expect(file!.y).toBeGreaterThan(side!.y + 40);
+    const labels = await details.locator('dt').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
+    expect(new Set(labels).size).toBe(1); // one label width in Properties and File
+  });
+
+  test('narrow: the DOM and Tab order is the visual order, top to bottom', async ({ app, lif }) => {
+    const long = Array.from({ length: 40 }, (_, n) => `Line ${n + 1} of the description.`).join('\n\n');
+    const parent = await lif.create('Holder', { type: 'milestone' });
+    const blocker = await lif.create('Open blocker');
+    const id = await lif.create('Order', { type: 'epic', body: long, parent, blockedBy: blocker, tags: ['one'], extra: { goal: `${'long words '.repeat(15)}end` } });
+    await lif.create('Kid', { parent: id });
+    await app.goto(`/items/${id}/details`);
+    const details = app.items.details();
+    await expect(details.getByRole('button', { name: 'Read full description' })).toBeVisible();
+    const focusable = details.locator('a[href], button');
+    const names = await focusable.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim() || el.getAttribute('aria-label') || ''));
+    expect(names).toEqual(['Open blocker', 'Holder', 'Show more', 'Kid', 'Open blocker', 'Read full description']);
+    const ys = await focusable.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+    expect(ys).toEqual([...ys].sort((x, y) => x - y)); // what Tab reaches next is what lies below
+    // The real Tab key walks the same line.
+    await focusable.first().focus();
+    for (const expected of names.slice(1)) {
+      await app.page.keyboard.press('Tab');
+      expect((await app.page.evaluate(() => (document.activeElement?.textContent ?? '').trim()))).toBe(expected);
+    }
+  });
+
+  test('only the empty relation groups are named; the status glyph stands beside the dot', async ({ app, lif }) => {
+    const holder = await lif.create('Holder', { type: 'milestone' });
+    const id = await lif.create('Some', { type: 'epic', parent: holder });
+    await lif.create('Kid', { parent: id });
+    await app.goto(`/items/${id}/details`);
+    const details = app.items.details();
+    await expect(details.getByTestId('no-relations')).toHaveText('Not blocking, not blocked.');
+    const glyph = details.getByTestId('child').getByTestId('status-glyph');
+    await expect(glyph).toHaveText(/\S/); // a shape of the status, not colour alone
   });
 
   test('children follow the store while the drawer is open', async ({ app, lif }) => {

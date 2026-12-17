@@ -21,7 +21,7 @@ export function ItemDetails() {
   );
   // Interim: the drawer shell of beans-1osa puts ItemHeaderMeta in its header under the title; then drop it here.
   return (
-    <div className="@container grid grid-cols-1 gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <ItemHeaderMeta id={id} />
       <ItemContent id={id} nav={nav} />
     </div>

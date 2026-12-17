@@ -23,7 +23,7 @@ export interface FacetBarProps {
 }
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
-const BUTTON = cn('inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border-strong px-3 py-1 text-sm text-text hover:bg-inset', FOCUS);
+export const BUTTON = cn('inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border-strong px-3 py-1 text-sm text-text hover:bg-inset', FOCUS);
 const POPUP = 'max-h-[min(28rem,70vh)] min-w-52 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none';
 const ITEM = 'flex min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 outline-none data-highlighted:bg-inset';
 const GROUP_LABEL = 'px-2 pt-2 pb-1 text-xs font-semibold text-text-muted';

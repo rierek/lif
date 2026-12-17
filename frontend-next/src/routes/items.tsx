@@ -4,8 +4,10 @@ import { FacetBar, type FacetField } from '@/components/facets/facet-bar';
 import { isFiltered, tagOptions } from '@/components/facets/facet-state';
 import { toItemFilter } from '@/components/facets/item-filter';
 import { FoundNothing, SearchBox } from '@/components/facets/search-box';
+import { SortControl } from '@/components/facets/sort-control';
 import { ItemsTable } from '@/components/items-table/items-table';
 import type { DataViewState } from '@/components/data-view/data-view';
+import { orderRows, type OrderConfig } from '@/lib/order';
 import { useFound } from '@/lib/use-find';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { searchToView, viewToSearch } from '@/lib/view-url';
@@ -21,6 +23,18 @@ export function ItemsPage() {
 
   const filter = useMemo(() => toItemFilter(state), [state]);
   const found = useFound(filter);
+
+  const config = useMemo<OrderConfig>(
+    () => ({
+      statuses: workflow.statuses.map((e) => e.name),
+      priorities: workflow.priorities.map((e) => e.name),
+      types: workflow.types.map((e) => e.name),
+      defaultPriority: workflow.defaults.priority
+    }),
+    [workflow]
+  );
+  const searching = state.search.trim() !== '';
+  const rows = useMemo(() => orderRows(found.rows, state.sort, searching, config), [found.rows, state.sort, searching, config]);
 
   // Typing replaces the history entry; every other change is one Back step.
   const change = (next: DataViewState, replace = false) => navigate({ to: '.', search: () => viewToSearch(next), replace });
@@ -53,9 +67,10 @@ export function ItemsPage() {
           shown={found.rows.length}
           scopeLabel={state.scope === null ? undefined : (all.get(state.scope)?.title ?? state.scope)}
         />
+        <SortControl state={state} onChange={change} />
       </div>
       <ItemsTable
-        rows={found.rows}
+        rows={rows}
         loading={all.size === 0 && !live}
         filtered={filtered}
         state={state}

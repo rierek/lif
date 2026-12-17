@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import type { Row } from '@/lib/live-store';
+import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
 import { StatusBadge, TypeBadge, PriorityBadge } from '@/lib/workflow-badge';
 import { useWorkflow, type Entry } from '@/lib/workflow';
@@ -14,11 +15,11 @@ const names = (entries: readonly Entry[]) => entries.map((entry) => entry.name);
 const ofItem = <V,>(get: (line: Line & { kind: 'item' }) => V, other: V) => (line: Line) => (line.kind === 'item' ? get(line) : other);
 
 export interface ItemsTableProps {
-  /** The rows to show, in the order the server gave them when `filtered`. */
+  /** The rows to show, in the order of the view (`orderRows`). */
   rows: readonly Row[];
   /** The store holds no row yet. */
   loading: boolean;
-  /** A search, facet, flag or scope narrows `rows`; the table then keeps their order and draws no sections. */
+  /** A search, facet, flag or scope narrows `rows`; the table then draws no sections. */
   filtered: boolean;
   state: DataViewState;
   onStateChange: (state: DataViewState) => void;
@@ -40,9 +41,13 @@ export function ItemsTable({ rows, loading, filtered, state, onStateChange, scop
   const selected = useParams({ strict: false }).id ?? null;
 
   const sections = state.sort.length === 0 && !filtered;
+  // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.
+  const own = isOwnSort(state.sort);
+  const view = useMemo(() => (own ? { ...state, sort: [] } : state), [own, state]);
+  const change = (next: DataViewState) => onStateChange(own && next.sort.length === 0 ? { ...next, sort: state.sort } : next);
   const lines = useMemo(
-    () => (filtered ? rows.map((row): Line => ({ kind: 'item', row })) : buildLines(workflow, rows, sections)),
-    [workflow, rows, filtered, sections]
+    () => (sections ? buildLines(workflow, rows) : rows.map((row): Line => ({ kind: 'item', row }))),
+    [workflow, rows, sections]
   );
 
   const columns = useMemo<Column<Line>[]>(
@@ -103,8 +108,8 @@ export function ItemsTable({ rows, loading, filtered, state, onStateChange, scop
         rows={lines}
         columns={columns}
         rowKey={lineKey}
-        viewState={state}
-        onViewStateChange={onStateChange}
+        viewState={view}
+        onViewStateChange={change}
         narrowed
         virtual={{ rowHeight: ROW_HEIGHT, maxHeight: 'min(calc(100vh - 12rem), 600px)' }}
         state={loading ? 'loading' : 'ready'}

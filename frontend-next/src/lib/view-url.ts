@@ -4,9 +4,7 @@ import { decode, encode, type DataViewState, type UrlBase } from '@/components/d
 export const VIEW_BASE: UrlBase = { sort: [], hidden: ['tags'] };
 
 /** The router keeps the data-view query string whole under one key, so repeated parameters (`f.status=a&f.status=b`) survive. */
-export interface ViewSearch {
-  view?: string;
-}
+export type ViewSearch = { view?: string };
 
 export const parseSearch = (search: string): Record<string, unknown> => ({ view: search.replace(/^\?/, '') });
 

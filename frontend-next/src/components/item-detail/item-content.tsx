@@ -47,14 +47,15 @@ function ItemLink({ nav, id, title, children }: { nav: ItemNav; id: string; titl
     nav.open(id);
   };
   return (
-    <a href={nav.href(id)} onClick={go} title={title} className="min-w-0 flex-1 truncate underline-offset-2 hover:underline">
+    <a href={nav.href(id)} onClick={go} title={title} className="min-w-[12ch] flex-1 truncate underline-offset-2 hover:underline">
       {children}
     </a>
   );
 }
 
-// A related item is one line: the title takes the room and cuts with an ellipsis, the chips stay whole on the right.
-const rowClass = 'flex items-center gap-2 border-b border-border py-1 last:border-b-0';
+// A related item is one line: the title takes the room and cuts with an ellipsis, the chips stay whole on the right;
+// the chips drop below the title only when it would get narrower than 12ch.
+const rowClass = 'flex flex-wrap items-center gap-x-2 border-b border-border py-1 last:border-b-0';
 const Chips = ({ children }: { children: ReactNode }) => <span className="flex shrink-0 items-center gap-2">{children}</span>;
 
 const None = () => <p className="text-text-muted">None</p>;
@@ -159,7 +160,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
 
   return (
     <article data-testid="details" className="grid grid-cols-1 gap-4 p-4">
-      <header className="grid gap-2">
+      <header className="grid grid-cols-1 gap-2">
         {!stored && item && (
           <h2 data-testid="title" className="text-base font-semibold">
             {item.title}
@@ -211,7 +212,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
         {!row?.parentId || !parent ? (
           <None />
         ) : (
-          <div className="grid gap-1">
+          <div className="grid grid-cols-1 gap-1">
             {chain.length > 1 && (
               <nav aria-label="Ancestors">
                 <ol className="flex flex-wrap gap-1">

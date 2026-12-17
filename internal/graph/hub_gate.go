@@ -43,6 +43,7 @@ var rootFieldClasses = map[string]fieldClass{
 	"Query.statuses":              itemField,
 	"Query.types":                 itemField,
 	"Query.priorities":            itemField,
+	"Query.createDefaults":        itemField,
 	"Query.agentEnabled":          hubField,
 	"Query.worktrees":             hubField,
 	"Query.agentSession":          hubField,

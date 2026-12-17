@@ -1,6 +1,6 @@
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { basepath } from '@/lib/paths';
-import { Shell } from '@/routes/shell';
+import { Shell } from '@/components/shell/shell';
 import { ItemsPage } from '@/routes/items';
 
 const rootRoute = createRootRoute({ component: Shell });

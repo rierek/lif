@@ -11,12 +11,16 @@
     "test": "vitest run",
     "codegen": "graphql-codegen --config codegen.ts",
     "size": "node scripts/size.mjs",
-    "test:e2e": "bash e2e/run.sh"
+    "test:e2e": "bash e2e/run.sh",
+    "verify": "pnpm codegen && git diff --exit-code -- src/graphql && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e && pnpm size"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/geist": "^5.3.1",
     "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-table": "9.3.1",
+    "@tanstack/react-virtual": "3.15.1",
+    "@tanstack/virtual-core": "3.21.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "graphql": "^17.1.0",

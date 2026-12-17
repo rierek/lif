@@ -13,7 +13,7 @@ const files = (dir: string): string[] =>
  * made on purpose.
  */
 const ALLOWED = {
-  query: ['item', 'items', 'statuses', 'types', 'priorities'],
+  query: ['item', 'items', 'statuses', 'types', 'priorities', 'createDefaults'],
   /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `createItem`/`deleteItem` take none. */
   mutation: {
     updateItem: 'input',

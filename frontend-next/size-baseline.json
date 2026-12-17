@@ -1,0 +1,9 @@
+{
+  "bytes": 114687,
+  "allowedStepBytes": 2000,
+  "budgetBytes": 200000,
+  "forbiddenChunks": [
+    "editor",
+    "graph"
+  ]
+}

@@ -1,0 +1,49 @@
+# Quality gates of the new web UI (frontend-next/). The old frontend is built
+# and tested by test.yml, which this file leaves alone.
+# Locally: `just verify-web-next` runs the same steps.
+
+name: frontend-next
+
+on:
+  push:
+    paths:
+      - "frontend-next/**"
+      - "internal/graph/schema.graphqls"
+      - "pkg/**"
+      - ".github/workflows/frontend-next.yml"
+  pull_request:
+    paths:
+      - "frontend-next/**"
+      - "internal/graph/schema.graphqls"
+      - "pkg/**"
+      - ".github/workflows/frontend-next.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend-next
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Codegen, typecheck, lint, test, build, e2e
+        run: pnpm verify

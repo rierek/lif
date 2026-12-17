@@ -67,7 +67,7 @@ func TestDelete_movesIntoTrash(t *testing.T) {
 	if e.ID != "tp-aaaa" || e.Title != "Target" || e.Type != "epic" || e.Path != "tp-aaaa--target.md" || e.DeletedAt.Before(before) {
 		t.Errorf("entry = %+v", e)
 	}
-	want := []RemovedLink{{"tp-bbbb", "blocking"}, {"tp-cccc", "parent"}, {"tp-dddd", "blocked_by"}}
+	want := []RemovedLink{{From: "tp-bbbb", Kind: "blocking"}, {From: "tp-cccc", Kind: "parent"}, {From: "tp-dddd", Kind: "blocked_by"}}
 	if len(e.Links) != len(want) {
 		t.Fatalf("entry links = %v, want %v", e.Links, want)
 	}
@@ -155,7 +155,7 @@ func TestRestore_bringsBackFileAttachmentsAndLinks(t *testing.T) {
 	if child, _ = c.Get("tp-cccc"); child.Parent != "tp-aaaa" {
 		t.Errorf("parent link not written to disk, got %q", child.Parent)
 	}
-	if len(notRestored) != 1 || notRestored[0] != (RemovedLink{"tp-dddd", "blocked_by"}) {
+	if len(notRestored) != 1 || notRestored[0] != (RemovedLink{From: "tp-dddd", Kind: "blocked_by"}) {
 		t.Errorf("notRestored = %v, want the link of the deleted waiter", notRestored)
 	}
 
@@ -193,7 +193,7 @@ func TestRestore_keepsAnotherParent(t *testing.T) {
 	if child.Parent != "tp-bbbb" {
 		t.Errorf("restore overwrote the new parent: %q", child.Parent)
 	}
-	if !containsLink(notRestored, RemovedLink{"tp-cccc", "parent"}) {
+	if !containsLink(notRestored, RemovedLink{From: "tp-cccc", Kind: "parent"}) {
 		t.Errorf("notRestored = %v, want the parent link", notRestored)
 	}
 }

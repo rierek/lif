@@ -37,10 +37,13 @@ var ErrRestoreConflict = errors.New("cannot restore")
 
 // RemovedLink is a link that a delete removed from a linking item: From is
 // the linking item and Kind the field that held the link (parent, blocking or
-// blocked_by, as in IncomingLink.LinkType).
+// blocked_by, as in IncomingLink.LinkType). To is set only on a link of a
+// restored item that Restore dropped because its target is gone: From is then
+// the restored item and To the item it pointed at.
 type RemovedLink struct {
 	From string `json:"from"`
 	Kind string `json:"kind"`
+	To   string `json:"to,omitempty"`
 }
 
 // TrashEntry describes an item in the trash.
@@ -108,7 +111,7 @@ func (c *Core) prepareTrashLocked(b *item.Item) (*pendingTrash, error) {
 	dir := filepath.Join(root, b.ID)
 	if err := os.Mkdir(dir, 0755); err != nil {
 		if os.IsExist(err) {
-			return nil, fmt.Errorf("the trash already holds %s: restore it or empty the trash first", b.ID)
+			return nil, fmt.Errorf("the trash already holds %s: restore it, or remove it with 'lif trash empty %s', first", b.ID, b.ID)
 		}
 		return nil, fmt.Errorf("creating trash folder: %w", err)
 	}
@@ -275,7 +278,7 @@ func checkTrashFolder(f trashFolder) (file, attachments string, err error) {
 	switch {
 	case !filepath.IsLocal(f.Path):
 		return "", "", bad("its path leaves the store")
-	case first == TrashDir:
+	case strings.EqualFold(first, TrashDir):
 		return "", "", bad("its path is inside the trash")
 	case !strings.HasSuffix(f.Path, ".md"):
 		return "", "", bad("its path is not an item file")
@@ -295,6 +298,30 @@ func checkTrashFolder(f trashFolder) (file, attachments string, err error) {
 		return "", "", bad("the attachments are not a plain folder")
 	}
 	return file, att, nil
+}
+
+// checkRealParents refuses a rel path inside root whose existing parent
+// folders include a link. A parent that does not exist yet is fine: Restore
+// creates it as a real folder.
+func checkRealParents(root, rel string) error {
+	dir := root
+	for _, part := range strings.Split(filepath.ToSlash(filepath.Dir(rel)), "/") {
+		if part == "." {
+			continue
+		}
+		dir = filepath.Join(dir, part)
+		fi, err := os.Lstat(dir)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("the folder %s is a link", part)
+		}
+	}
+	return nil
 }
 
 func exists(path string) bool {
@@ -350,6 +377,15 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 		return nil, nil, fmt.Errorf("%w %s: %s/%s is in use", ErrRestoreConflict, f.ID, AttachmentsDir, f.ID)
 	}
 
+	// A folder of a cloned store may be a link out of it: MkdirAll and Rename would follow it.
+	if err := checkRealParents(c.root, f.Path); err != nil {
+		return nil, nil, fmt.Errorf("the trash entry of %s is not usable: %w", f.ID, err)
+	}
+	if hasAttachments {
+		if err := checkRealParents(c.root, filepath.Join(AttachmentsDir, f.ID)); err != nil {
+			return nil, nil, fmt.Errorf("the trash entry of %s is not usable: %w", f.ID, err)
+		}
+	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
 		return nil, nil, fmt.Errorf("creating directory: %w", err)
 	}
@@ -435,24 +471,24 @@ func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
 
 // dropStaleLinksLocked removes the links of the restored item b that point at
 // items that are gone, and returns them as links that did not come back. They
-// are the same kind of loss as a linking item that is gone: b is the linking
-// item, so From is b.
+// are reported with From = b and To = the missing item.
 func (c *Core) dropStaleLinksLocked(b *item.Item) []RemovedLink {
 	var lost []RemovedLink
-	gone := func(id string) bool { _, ok := c.items[id]; return !ok }
+	// An item in the trash is not gone: restoring it makes the link valid again.
+	gone := func(id string) bool { _, ok := c.items[id]; return !ok && !c.inTrash(id) }
 	if b.Parent != "" && gone(b.Parent) {
-		lost = append(lost, RemovedLink{From: b.ID, Kind: "parent"})
+		lost = append(lost, RemovedLink{From: b.ID, Kind: "parent", To: b.Parent})
 		b.Parent = ""
 	}
 	for _, id := range slices.Clone(b.Blocking) {
 		if gone(id) {
-			lost = append(lost, RemovedLink{From: b.ID, Kind: "blocking"})
+			lost = append(lost, RemovedLink{From: b.ID, Kind: "blocking", To: id})
 			b.RemoveBlocking(id)
 		}
 	}
 	for _, id := range slices.Clone(b.BlockedBy) {
 		if gone(id) {
-			lost = append(lost, RemovedLink{From: b.ID, Kind: "blocked_by"})
+			lost = append(lost, RemovedLink{From: b.ID, Kind: "blocked_by", To: id})
 			b.RemoveBlockedBy(id)
 		}
 	}

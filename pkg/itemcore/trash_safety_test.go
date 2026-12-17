@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -112,11 +113,12 @@ func rewriteRecord(t *testing.T, c *Core, id string, edit func(*TrashEntry)) {
 
 func TestRestore_refusesAnUnsafeRecord(t *testing.T) {
 	cases := map[string]func(c *Core, e *TrashEntry){
-		"path climbs out of the store": func(c *Core, e *TrashEntry) { e.Path = "../tp-aaaa--target.md" },
-		"absolute path":                func(c *Core, e *TrashEntry) { e.Path = filepath.Join(filepath.Dir(c.Root()), "tp-aaaa--target.md") },
-		"path inside the trash":        func(c *Core, e *TrashEntry) { e.Path = TrashDir + "/tp-aaaa--target.md" },
-		"path of another ID":           func(c *Core, e *TrashEntry) { e.Path = "tp-bbbb--blocker.md" },
-		"not an item file":             func(c *Core, e *TrashEntry) { e.Path = "tp-aaaa--target.txt" },
+		"path climbs out of the store":      func(c *Core, e *TrashEntry) { e.Path = "../tp-aaaa--target.md" },
+		"absolute path":                     func(c *Core, e *TrashEntry) { e.Path = filepath.Join(filepath.Dir(c.Root()), "tp-aaaa--target.md") },
+		"path inside the trash":             func(c *Core, e *TrashEntry) { e.Path = TrashDir + "/tp-aaaa--target.md" },
+		"path inside the trash, other case": func(c *Core, e *TrashEntry) { e.Path = ".TRASH/tp-aaaa--target.md" },
+		"path of another ID":                func(c *Core, e *TrashEntry) { e.Path = "tp-bbbb--blocker.md" },
+		"not an item file":                  func(c *Core, e *TrashEntry) { e.Path = "tp-aaaa--target.txt" },
 	}
 	for name, edit := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -271,7 +273,7 @@ func TestRestore_skipsLinksThatWouldCloseACycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !containsLink(notRestored, RemovedLink{"tp-wwww", "blocked_by"}) {
+	if !containsLink(notRestored, RemovedLink{From: "tp-wwww", Kind: "blocked_by"}) {
 		t.Errorf("notRestored = %v, want W's blocked_by link", notRestored)
 	}
 	if w, _ := c.Get("tp-wwww"); w.IsBlockedBy("tp-xxxx") {
@@ -292,7 +294,7 @@ func TestRestore_skipsAParentThatTheTypeRulesRefuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !containsLink(notRestored, RemovedLink{"tp-kkkk", "parent"}) {
+	if !containsLink(notRestored, RemovedLink{From: "tp-kkkk", Kind: "parent"}) {
 		t.Errorf("notRestored = %v, want K's parent link", notRestored)
 	}
 	if k, _ := c.Get("tp-kkkk"); k.Parent != "" {
@@ -314,6 +316,9 @@ func TestRestore_dropsLinksToItemsThatAreGone(t *testing.T) {
 		if err := c.Delete(id, nil); err != nil {
 			t.Fatal(err)
 		}
+		if err := c.PurgeTrashed(id); err != nil {
+			t.Fatal(err)
+		}
 	}
 	b, notRestored, err := c.Restore("tp-tttt")
 	if err != nil {
@@ -322,7 +327,84 @@ func TestRestore_dropsLinksToItemsThatAreGone(t *testing.T) {
 	if b.Parent != "" || len(b.BlockedBy) != 0 {
 		t.Errorf("restored item still points at gone items: parent=%q blocked_by=%v", b.Parent, b.BlockedBy)
 	}
-	if !containsLink(notRestored, RemovedLink{"tp-tttt", "parent"}) || !containsLink(notRestored, RemovedLink{"tp-tttt", "blocked_by"}) {
-		t.Errorf("notRestored = %v, want T's parent and blocked_by links", notRestored)
+	// From is the restored item, To the item that is gone.
+	if !containsLink(notRestored, RemovedLink{From: "tp-tttt", Kind: "parent", To: "tp-eeee"}) ||
+		!containsLink(notRestored, RemovedLink{From: "tp-tttt", Kind: "blocked_by", To: "tp-bbbb"}) {
+		t.Errorf("notRestored = %v, want T's parent and blocked_by links with their targets", notRestored)
+	}
+}
+
+func TestRestore_keepsLinksToItemsInTheTrash(t *testing.T) {
+	c := newTestCore(t, "tp-", map[string]string{
+		"tp-pppp--p.md": "---\n# tp-pppp\ntitle: P\nstatus: todo\ntype: epic\n---\n",
+		"tp-cccc--c.md": "---\n# tp-cccc\ntitle: C\nstatus: todo\ntype: task\nparent: tp-pppp\n---\n",
+	})
+	for _, id := range []string{"tp-cccc", "tp-pppp"} {
+		if err := c.Delete(id, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, lost, err := c.Restore("tp-cccc"); err != nil || len(lost) != 0 {
+		t.Fatalf("Restore C: lost=%v err=%v, want the link kept: P is in the trash, not gone", lost, err)
+	}
+	if _, _, err := c.Restore("tp-pppp"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := c.Get("tp-cccc"); got.Parent != "tp-pppp" {
+		t.Errorf("parent of C = %q, want tp-pppp", got.Parent)
+	}
+}
+
+func TestRestore_refusesALinkedParentFolder(t *testing.T) {
+	c := newTrashCore(t)
+	if err := c.Delete("tp-aaaa", nil); err != nil {
+		t.Fatal(err)
+	}
+	out := outsideDir(t, c)
+	if err := os.Symlink(out, filepath.Join(c.Root(), "sub")); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	rewriteRecord(t, c, "tp-aaaa", func(e *TrashEntry) { e.Path = "sub/tp-aaaa--target.md" })
+	if _, _, err := c.Restore("tp-aaaa"); err == nil {
+		t.Fatal("Restore went through a linked folder")
+	}
+	if _, err := os.Stat(filepath.Join(out, "tp-aaaa--target.md")); !os.IsNotExist(err) {
+		t.Errorf("a file appeared outside the store: %v", err)
+	}
+}
+
+func TestDelete_keepsTheItemRecoverableWhenALinkCannotBeRemoved(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes do not block writes here")
+	}
+	c := newTrashCore(t)
+	// The waiter links to the target; its file is read-only, so the link cannot be removed.
+	waiter := filepath.Join(c.Root(), "tp-dddd--waiter.md")
+	if err := os.Chmod(waiter, 0444); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := os.OpenFile(waiter, os.O_WRONLY, 0); err == nil {
+		f.Close()
+		t.Skip("the file is writable anyway (running as root?)")
+	}
+	err := c.Delete("tp-aaaa", nil)
+	if err == nil || !strings.Contains(err.Error(), "in the trash") {
+		t.Fatalf("Delete err = %v, want one that says the item is in the trash", err)
+	}
+	if _, gone := c.Get("tp-aaaa"); gone == nil {
+		t.Error("the item is still in memory after the move")
+	}
+	if _, serr := os.Stat(trashPath(c, "tp-aaaa", trashMetaFile)); serr != nil {
+		t.Fatalf("the record is gone: %v", serr)
+	}
+	// Restore repairs the link.
+	if err := os.Chmod(waiter, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.Restore("tp-aaaa"); err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := c.Get("tp-dddd"); len(w.BlockedBy) != 1 || w.BlockedBy[0] != "tp-aaaa" {
+		t.Errorf("blocked_by of the waiter = %v, want the link back", w.BlockedBy)
 	}
 }

@@ -258,6 +258,7 @@ type ComplexityRoot struct {
 	RemovedLink struct {
 		From func(childComplexity int) int
 		Kind func(childComplexity int) int
+		To   func(childComplexity int) int
 	}
 
 	RestoreResult struct {
@@ -1600,6 +1601,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.RemovedLink.Kind(childComplexity), true
+	case "RemovedLink.to":
+		if e.ComplexityRoot.RemovedLink.To == nil {
+			break
+		}
+
+		return e.ComplexityRoot.RemovedLink.To(childComplexity), true
 
 	case "RestoreResult.item":
 		if e.ComplexityRoot.RestoreResult.Item == nil {
@@ -2248,6 +2255,8 @@ func (ec *executionContext) childFields_RemovedLink(ctx context.Context, field g
 		return ec.fieldContext_RemovedLink_from(ctx, field)
 	case "kind":
 		return ec.fieldContext_RemovedLink_kind(ctx, field)
+	case "to":
+		return ec.fieldContext_RemovedLink_to(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type RemovedLink", field.Name)
 }
@@ -8203,6 +8212,29 @@ func (ec *executionContext) fieldContext_RemovedLink_kind(_ context.Context, fie
 	return graphql.NewScalarFieldContext("RemovedLink", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _RemovedLink_to(ctx context.Context, field graphql.CollectedField, obj *itemcore.RemovedLink) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_RemovedLink_to(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.To, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalOID2string(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_RemovedLink_to(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("RemovedLink", field, false, false, errors.New("field of type ID does not have child fields"))
+}
+
 func (ec *executionContext) _RestoreResult_item(ctx context.Context, field graphql.CollectedField, obj *itemgraph.RestoreResult) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -13149,6 +13181,11 @@ func (ec *executionContext) _RemovedLink(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "to":
+			out.Values[i] = ec._RemovedLink_to(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -14781,6 +14818,18 @@ func (ec *executionContext) unmarshalOFileAttachmentInput2ᚕᚖgithubᚗcomᚋr
 		}
 	}
 	return res, nil
+}
+
+func (ec *executionContext) unmarshalOID2string(ctx context.Context, v any) (string, error) {
+	res, err := graphql.UnmarshalID(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOID2string(ctx context.Context, sel ast.SelectionSet, v string) graphql.Marshaler {
+	_ = sel
+	_ = ctx
+	res := graphql.MarshalID(v)
+	return res
 }
 
 func (ec *executionContext) unmarshalOID2ᚖstring(ctx context.Context, v any) (*string, error) {

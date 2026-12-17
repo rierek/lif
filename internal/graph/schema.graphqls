@@ -742,6 +742,8 @@ type RemovedLink {
   from: ID!
   "Which field of the linking item held the link: parent, blocking or blocked_by"
   kind: String!
+  "Set when a restored item's own link was dropped because its target is gone: the item it pointed at (from is then the restored item)"
+  to: ID
 }
 
 "The outcome of a restore"

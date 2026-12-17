@@ -42,5 +42,6 @@ export async function emptyTrash(before: string): Promise<number> {
 /** One sentence per link: which item lost which kind of link. Used by the Undo notice and the Trash page. */
 export function lostLinksText(lost: readonly LostLink[]): string {
   const kinds: Record<string, string> = { parent: 'parent', blocking: 'blocking', blocked_by: 'blocked-by' };
-  return lost.map((l) => `the ${kinds[l.kind] ?? l.kind} link of ${l.from}`).join(', ');
+  // `to` is set when the restored item's own link pointed at an item that is gone.
+  return lost.map((l) => `the ${kinds[l.kind] ?? l.kind} link ${l.to ? `to ${l.to}` : `of ${l.from}`}`).join(', ');
 }

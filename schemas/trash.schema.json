@@ -8,6 +8,9 @@
         },
         "kind": {
           "type": "string"
+        },
+        "to": {
+          "type": "string"
         }
       },
       "type": "object",

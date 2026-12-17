@@ -58,6 +58,18 @@ export class ItemsPage {
   row = (title: string | RegExp) => this.page.getByRole('row', { name: title });
   select = (title: string | RegExp) => this.row(title).click();
 
+  /** The items table by its name, and the status sections in it. */
+  table = () => this.page.getByRole('grid', { name: 'Items' });
+  sections = () => this.page.getByTestId('section');
+  /** The names the badges of a row show, as `{ status, type, priority }`. */
+  badges = async (title: string | RegExp) => {
+    const row = this.row(title);
+    const [status, type, priority] = await Promise.all(
+      ['status', 'type', 'priority'].map((id) => row.getByTestId(id).textContent())
+    );
+    return { status: status?.trim(), type: type?.trim(), priority: priority?.trim() };
+  };
+
   drawerTitle = (title: string) => this.page.getByRole('dialog').getByText(title, { exact: true });
   details = (): Locator => this.page.getByTestId('details');
 }

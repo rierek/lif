@@ -9,93 +9,84 @@ const sectionNames = async (page: Page) => (await sections(page).all()).map((s) 
 const scroller = (page: Page) => page.getByRole('grid', { name: 'Items' }).locator('xpath=..');
 const longTasks = (page: Page) => page.evaluate(() => (window as unknown as { __longtasks: number[] }).__longtasks);
 
-for (const [name, viewport] of [
-  ['desk', { width: 1280, height: 800 }],
-  ['phone', { width: 390, height: 844 }]
-] as const) {
-  test.describe(`items table at ${name} width`, () => {
-    test.use({ viewport });
+// The desk and phone projects of playwright.config.ts run every test at their width.
+test.describe('items table', () => {
+  test('columns, sections of every configured status and an extra one for an unknown status', async ({ page, lif }) => {
+    await lif.create('Fresh task', { status: 'todo', type: 'task', priority: 'high' });
+    const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    writeFileSync(
+      join(lif.lifPath, 'zzz1--stray.md'),
+      `---\n# zzz1\ntitle: Stray\nstatus: limbo\ntype: task\ncreated_at: ${now}\nupdated_at: ${now}\n---\n\nbody\n`
+    );
+    await lif.waitServed('zzz1', 'Stray');
+    await page.goto(`${lif.baseURL}/items`);
 
-    test('columns, sections of every configured status and an extra one for an unknown status', async ({ page, lif }) => {
-      await lif.create('Fresh task', { status: 'todo', type: 'task', priority: 'high' });
-      const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-      writeFileSync(
-        join(lif.lifPath, 'zzz1--stray.md'),
-        `---\n# zzz1\ntitle: Stray\nstatus: limbo\ntype: task\ncreated_at: ${now}\nupdated_at: ${now}\n---\n\nbody\n`
-      );
-      await lif.waitServed('zzz1', 'Stray');
-      await page.goto(`${lif.baseURL}/items`);
+    const table = page.getByRole('grid', { name: 'Items' });
+    for (const column of ['Status', 'Type', 'Priority', 'ID', 'Title'])
+      await expect(table.getByRole('columnheader', { name: new RegExp(column) })).toBeVisible();
 
-      const table = page.getByRole('grid', { name: 'Items' });
-      for (const column of ['Status', 'Type', 'Priority', 'ID', 'Title'])
-        await expect(table.getByRole('columnheader', { name: new RegExp(column) })).toBeVisible();
-
-      const configured = (await lif.graphql<{ statuses: { name: string }[] }>('{ statuses { name } }')).statuses.map((s) => s.name);
-      await expect.poll(() => sectionNames(page).then((n) => Promise.all(n))).toEqual([...configured, 'limbo']);
-      await expect(table.getByRole('row', { name: /Fresh task/ })).toBeVisible();
-      await expect(table.getByRole('row', { name: /Stray/ })).toBeVisible();
-      await expect(page.getByTestId('section').last()).toHaveAttribute('data-count', '1');
-    });
-
-    test('the dot of a status takes the colour of the tone from the API', async ({ page, lif }) => {
-      await lif.create('Doing', { status: 'in-progress', type: 'task' });
-      await page.goto(`${lif.baseURL}/items`);
-      const configured = (await lif.graphql<{ statuses: { name: string; color: string }[] }>('{ statuses { name color } }')).statuses;
-      const peach = configured.find((s) => s.name === 'in-progress')!.color;
-      expect(peach).toBe('peach');
-      const dot = page.getByRole('row', { name: /Doing/ }).getByTestId('status').locator('span');
-      // Latte peach (light theme) is #fe640b.
-      await expect(dot).toHaveCSS('background-color', 'rgb(254, 100, 11)');
-    });
-
-    test('a sort from a column header lists the items flat', async ({ page, lif }) => {
-      await lif.create('Sort me', { status: 'todo', type: 'task' });
-      await page.goto(`${lif.baseURL}/items`);
-      await expect(sections(page).first()).toBeVisible();
-      await page.getByRole('button', { name: /^Title, column menu/ }).click();
-      await page.getByRole('menuitemradio', { name: 'Ascending' }).click();
-      await expect(sections(page)).toHaveCount(0);
-      await expect(page.getByRole('row', { name: /Sort me/ })).toBeVisible();
-    });
-
-    test('6,000 items render at most 36 rows and scrolling causes no long task', async ({ page, lif }) => {
-      lif.writeItems(6000);
-      await lif.waitCount(6000);
-      await instrument(page);
-      await page.goto(`${lif.baseURL}/items`);
-      await expect(page.getByRole('row', { name: /Item 0\b/ })).toBeVisible();
-      const body = page.locator('tbody tr');
-      expect(await body.count()).toBeLessThanOrEqual(36);
-
-      const box = (await scroller(page).boundingBox())!;
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      for (let i = 0; i < 95; i++) {
-        await page.mouse.wheel(0, 2500);
-        await page.waitForTimeout(30);
-        expect(await body.count()).toBeLessThanOrEqual(36);
-      }
-      await expect(page.getByRole('row', { name: /Item 999\b/ }).first()).toBeVisible();
-      expect(await longTasks(page)).toEqual([]);
-    });
-
-    test('2,100 items show their first row within 50 ms of the snapshot', async ({ page, lif }) => {
-      lif.writeItems(2100);
-      await lif.waitCount(2100);
-      await instrument(page);
-      await page.goto(`${lif.baseURL}/items`);
-      await expect.poll(() => mark(page, 'lif:first-row'), { timeout: 20_000 }).not.toBeNull();
-      const frame = (await mark(page, 'lif:snapshot-frame'))!;
-      const row = (await mark(page, 'lif:first-row'))!;
-      console.log(`snapshot 2100 (${name}): frame->row ${(row - frame).toFixed(1)} ms`);
-      expect(row - frame).toBeLessThanOrEqual(50);
-    });
+    const configured = (await lif.graphql<{ statuses: { name: string }[] }>('{ statuses { name } }')).statuses.map((s) => s.name);
+    await expect.poll(() => sectionNames(page).then((n) => Promise.all(n))).toEqual([...configured, 'limbo']);
+    await expect(table.getByRole('row', { name: /Fresh task/ })).toBeVisible();
+    await expect(table.getByRole('row', { name: /Stray/ })).toBeVisible();
+    await expect(page.getByTestId('section').last()).toHaveAttribute('data-count', '1');
   });
-}
 
-test.describe('items table at phone width', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test('the dot of a status takes the colour of the tone from the API', async ({ page, lif }) => {
+    await lif.create('Doing', { status: 'in-progress', type: 'task' });
+    await page.goto(`${lif.baseURL}/items`);
+    const configured = (await lif.graphql<{ statuses: { name: string; color: string }[] }>('{ statuses { name color } }')).statuses;
+    const peach = configured.find((s) => s.name === 'in-progress')!.color;
+    expect(peach).toBe('peach');
+    const dot = page.getByRole('row', { name: /Doing/ }).getByTestId('status').locator('span');
+    // Latte peach (light theme) is #fe640b.
+    await expect(dot).toHaveCSS('background-color', 'rgb(254, 100, 11)');
+  });
 
-  test('the page does not scroll sideways; the table scrolls inside itself', async ({ page, lif }) => {
+  test('a sort from a column header lists the items flat', async ({ page, lif }) => {
+    await lif.create('Sort me', { status: 'todo', type: 'task' });
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(sections(page).first()).toBeVisible();
+    await page.getByRole('button', { name: /^Title, column menu/ }).click();
+    await page.getByRole('menuitemradio', { name: 'Ascending' }).click();
+    await expect(sections(page)).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /Sort me/ })).toBeVisible();
+  });
+
+  test('6,000 items render at most 36 rows and scrolling causes no long task', async ({ page, lif }) => {
+    lif.writeItems(6000);
+    await lif.waitCount(6000);
+    await instrument(page);
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(page.getByRole('row', { name: /Item 0\b/ })).toBeVisible();
+    const body = page.locator('tbody tr');
+    expect(await body.count()).toBeLessThanOrEqual(36);
+
+    const box = (await scroller(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (let i = 0; i < 95; i++) {
+      await page.mouse.wheel(0, 2500);
+      await page.waitForTimeout(30);
+      expect(await body.count()).toBeLessThanOrEqual(36);
+    }
+    await expect(page.getByRole('row', { name: /Item 999\b/ }).first()).toBeVisible();
+    expect(await longTasks(page)).toEqual([]);
+  });
+
+  test('2,100 items show their first row within 50 ms of the snapshot', async ({ page, lif }, testInfo) => {
+    lif.writeItems(2100);
+    await lif.waitCount(2100);
+    await instrument(page);
+    await page.goto(`${lif.baseURL}/items`);
+    await expect.poll(() => mark(page, 'lif:first-row'), { timeout: 20_000 }).not.toBeNull();
+    const frame = (await mark(page, 'lif:snapshot-frame'))!;
+    const row = (await mark(page, 'lif:first-row'))!;
+    console.log(`snapshot 2100 (${testInfo.project.name}): frame->row ${(row - frame).toFixed(1)} ms`);
+    expect(row - frame).toBeLessThanOrEqual(50);
+  });
+
+  test('on a phone the page does not scroll sideways; the table scrolls inside itself', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone width only');
     await lif.create('Phone item', { status: 'todo', type: 'task' });
     await page.goto(`${lif.baseURL}/items`);
     await expect(page.getByRole('row', { name: /Phone item/ })).toBeVisible();

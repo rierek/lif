@@ -57,21 +57,27 @@ test.describe('system Back', () => {
   test('closes the detail and shows the list at the same scroll position', async ({ page, lif, app }) => {
     for (let i = 0; i < 40; i++) await lif.create(`Scroll ${String(i).padStart(2, '0')}`, { status: 'todo', type: 'task' });
     await app.goto('/items');
-    await expect(app.items.domRow('Scroll 39')).toBeVisible();
+    await expect(app.items.domRow('Scroll 00')).toBeVisible();
 
-    await page.evaluate(() => window.scrollTo(0, 400));
-    const scrolled = await page.evaluate(() => window.scrollY);
+    // The table scrolls inside itself (virtual rows): 40 items are more than its view holds.
+    const scroller = app.items.table().locator('xpath=..');
+    const scrolled = await scroller.evaluate((el) => {
+      el.scrollTop = 400;
+      return el.scrollTop;
+    });
     expect(scrolled).toBeGreaterThan(100);
 
-    // Open the row under the pointer, not a row the click would scroll into view.
-    await page.mouse.click(330, 120);
+    // Open the row under the pointer (the middle of the table's view), not a row the click would scroll into view.
+    const box = (await scroller.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page).toHaveURL(/\/items\/[^/]+$/);
     await expect(page.getByRole('dialog')).toBeVisible();
 
     await page.goBack();
     await expect(page).toHaveURL(app.url('/items'));
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
+    // The scroll offset of an element is rounded by the layout: an offset may read back one pixel off.
+    await expect.poll(() => scroller.evaluate((el, was) => Math.abs(el.scrollTop - was), scrolled)).toBeLessThanOrEqual(1);
   });
 
   test('after a deep link shows the list, not the page before', async ({ page, lif, app }) => {

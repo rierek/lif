@@ -142,6 +142,30 @@ test.describe('items table', () => {
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
   });
 
+  test('the row menu button shows on the hovered row and on a row with focus, not at rest', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a touch screen always shows it');
+    const parent = await lif.create('Menu parent', { status: 'todo', type: 'epic' });
+    await lif.create('Menu child', { status: 'todo', type: 'task', parent });
+    await page.goto(`${lif.baseURL}/items`);
+    const row = page.getByRole('row', { name: /Menu parent/ });
+    const button = row.getByRole('button', { name: /Row actions/ });
+    await expect(row).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('opacity', '0');
+    await row.hover();
+    await expect(button).toHaveCSS('opacity', '1');
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('opacity', '0');
+    await row.focus();
+    await expect(button).toHaveCSS('opacity', '1');
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Scope to this item' })).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(button).toHaveCSS('opacity', '1'); // an open menu keeps its button
+  });
+
   test('a phone row is one column: the title on up to two lines, a muted line of facts, 44 px to tap', async ({ page, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone width only');
     const long = 'A long title that cannot fit on one line of a phone and needs a second line to read in full, and then some more words that run over';
@@ -162,6 +186,7 @@ test.describe('items table', () => {
     const menu = (await row.getByRole('button', { name: /Row actions/ }).boundingBox())!;
     expect(menu.width).toBeGreaterThanOrEqual(44);
     expect(menu.height).toBeGreaterThanOrEqual(44);
+    await expect(row.getByRole('button', { name: /Row actions/ })).toHaveCSS('opacity', '1'); // nothing hovers on a touch screen: the control stays
     // The meta line lives in the title cell only while the columns are hidden: showing ID takes it off the line.
     await page.getByRole('button', { name: 'Columns' }).click();
     await page.getByRole('menuitemcheckbox', { name: 'ID' }).click();

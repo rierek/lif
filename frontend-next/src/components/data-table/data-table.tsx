@@ -96,6 +96,8 @@ export interface DataTableProps<T> {
   /** Double-click or Shift+Enter on a row. */
   onOpen?: (row: T) => void
   rowActions?: (row: T) => RowAction<T>[]
+  /** Show a row's actions button only while the row is hovered or has focus inside it, or its menu is open; on a touch screen it always shows. */
+  actionsOnHover?: boolean
   /** Extra controls at the end of the toolbar, before the columns menu. */
   toolbar?: ReactNode
   /**
@@ -227,7 +229,7 @@ export function DataTableColumnsMenu<T>({ columns, view, labels: custom, onView 
 }
 
 /** The button that opens the actions of one row. */
-function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data }: { id: string; labelledBy: string; label: string; tabIndex: number; actions: RowAction<T>[]; data: T }) {
+function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data, quiet }: { id: string; labelledBy: string; label: string; tabIndex: number; actions: RowAction<T>[]; data: T; quiet: boolean }) {
   const { mod, props, popup } = useMenuTrigger(loadTableMenus)
   return (
     <>
@@ -237,7 +239,12 @@ function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data }: {
         aria-label={label}
         aria-labelledby={labelledBy}
         tabIndex={tabIndex}
-        className={cn("grid size-8 pointer-coarse:size-11 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset", FOCUS)}
+        className={cn(
+          "grid size-8 pointer-coarse:size-11 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset",
+          // Quiet: only on a hovered row, a row with focus inside, or while its menu is open. Where nothing hovers (touch) it stays.
+          quiet && "[@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 data-popup-open:opacity-100",
+          FOCUS
+        )}
       >
         <Kebab />
       </button>
@@ -253,6 +260,7 @@ function BodyRow<T>({
   selected,
   tabIndex,
   actions,
+  quietActions,
   heading,
   span,
   labels,
@@ -270,6 +278,8 @@ function BodyRow<T>({
   selected: boolean
   tabIndex: 0 | -1
   actions: RowAction<T>[] | undefined
+  /** The actions button shows only on a hovered row or one with focus inside. */
+  quietActions: boolean
   /** The content of a heading row (`heading`), and the number of columns it spans. */
   heading: ReactNode | undefined
   span: number
@@ -312,7 +322,7 @@ function BodyRow<T>({
       style={height === undefined ? undefined : { height }}
       onClick={() => onSelect?.(data)}
       onDoubleClick={() => onOpen?.(data)}
-      className={cn("cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : "hover:bg-inset")}
+      className={cn("group/row cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : "hover:bg-inset")}
     >
       {heading !== undefined ? (
         <td colSpan={span} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis")}>
@@ -332,7 +342,7 @@ function BodyRow<T>({
           // Events of the menu bubble through its portal to the row: stop them here.
           <td className={cn("border-b border-border px-1 text-right align-top", height === undefined ? "py-1" : "py-0")} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
             {actions.length > 0 && (
-              <RowActionsMenu id={`${ids}-actions`} labelledBy={`${ids}-actions ${ids}-name`} label={labels.rowActions} tabIndex={tabIndex} actions={actions} data={data} />
+              <RowActionsMenu id={`${ids}-actions`} labelledBy={`${ids}-actions ${ids}-name`} label={labels.rowActions} tabIndex={tabIndex} actions={actions} data={data} quiet={quietActions} />
             )}
           </td>
         )}
@@ -359,6 +369,7 @@ export function DataTable<T>({
   onSelect,
   onOpen,
   rowActions,
+  actionsOnHover = false,
   toolbar,
   toolbarRow = true,
   state = "ready",
@@ -583,6 +594,7 @@ export function DataTable<T>({
                   selected={row.id === selected}
                   tabIndex={row.id === stop ? 0 : -1}
                   actions={actionsFor(row.original)}
+                  quietActions={actionsOnHover}
                   heading={heading?.(row.original) ?? undefined}
                   span={spanAll}
                   labels={labels}

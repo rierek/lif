@@ -161,6 +161,7 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
         toolbarRow={false}
         virtual={{ rowHeight: narrow ? NARROW_ROW_HEIGHT : ROW_HEIGHT, headingHeight: ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
+        actionsOnHover
         rowActions={(line) =>
           line.kind === 'item' && scopable.has(line.row.id)
             ? [{ id: 'scope', label: 'Scope to this item', run: () => onScope(line.row.id) }]

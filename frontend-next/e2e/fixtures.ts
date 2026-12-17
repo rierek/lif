@@ -1,6 +1,6 @@
 import { test as base } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -195,7 +195,7 @@ type Fixtures = {
 };
 
 type Options = {
-  /** YAML appended to .lif.yml before lif-serve starts, e.g. `test.use({ lifConfigExtra: 'display:\n  theme: frappe\n' })`. */
+  /** YAML added to .lif.yml before lif-serve starts (it replaces the block of a top-level key that is already there), e.g. `test.use({ lifConfigExtra: 'display:\n  theme: frappe\n' })`. */
   lifConfigExtra: string;
 };
 
@@ -236,7 +236,15 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     // Copy pre-initialized lif files from template (avoids expensive `lif init` per test)
     cpSync(join(lifTemplate, '.lif'), join(projectDir, '.lif'), { recursive: true });
     cpSync(join(lifTemplate, '.lif.yml'), join(projectDir, '.lif.yml'));
-    if (lifConfigExtra) appendFileSync(join(projectDir, '.lif.yml'), `\n${lifConfigExtra}`);
+    if (lifConfigExtra) {
+      // `lif init` wrote every top-level key already, and YAML refuses a key twice: a key the test sets replaces its block.
+      const file = join(projectDir, '.lif.yml');
+      let yml = readFileSync(file, 'utf-8');
+      for (const key of lifConfigExtra.match(/^[A-Za-z_]\w*(?=:)/gm) ?? []) {
+        yml = yml.replace(new RegExp(`^${key}:[^\\n]*\\n(?:[ \\t][^\\n]*\\n|\\n)*`, 'm'), '');
+      }
+      writeFileSync(file, `${yml}\n${lifConfigExtra}`);
+    }
 
     const lifPath = join(projectDir, '.lif');
 

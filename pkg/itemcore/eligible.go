@@ -33,6 +33,8 @@ func (c *Core) ParentRule(ids, types []string) *ParentRule {
 		}
 	}
 	excluded := make(map[string]bool, len(ids))
+	// ponytail: c.All() clones the whole store per build, O(n) per call and O(n²) in
+	// nested filters (2.3 ms at 3,000 items); build the index under the read lock if it hurts.
 	children := childIndex(c.All())
 	for _, id := range ids {
 		excluded[id] = true

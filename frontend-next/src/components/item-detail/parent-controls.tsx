@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { disabledText } from '@/components/item-edit/write-notice';
 import { useItemWrite } from '@/lib/use-item-write';
 
@@ -8,11 +8,27 @@ const ParentPicker = lazy(() => import('@/components/item-picker/parent-picker')
 const BUTTON =
   'rounded-sm text-xs underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-70 aria-disabled:no-underline';
 
-/** `Change parent` and `Remove parent` of the open item; a pick or a removal is one write through the item writer. */
+/**
+ * `Change parent` and `Remove parent` of the open item; a pick or a removal is one write through the item writer.
+ * Keyboard focus moves with the person: into the picker when it opens, back to `Change parent` when it closes or the parent goes.
+ */
 export function ParentControls({ id, parentId }: { id: string; parentId: string | null | undefined }) {
   const write = useItemWrite(id);
   const [picking, setPicking] = useState(false);
   const off = disabledText(write.disabledReason);
+  const change = useRef<HTMLButtonElement>(null);
+  const giveBack = useRef(false);
+  // The picker is gone from the page when it closes; focus returns to the button that opened it.
+  useEffect(() => {
+    if (!picking && giveBack.current) {
+      giveBack.current = false;
+      change.current?.focus();
+    }
+  }, [picking]);
+  const close = () => {
+    giveBack.current = true;
+    setPicking(false);
+  };
   // A control that is off stays in the page order and names its reason; it does nothing.
   const guard = (run: () => void) => () => {
     if (off === null) run();
@@ -21,30 +37,36 @@ export function ParentControls({ id, parentId }: { id: string; parentId: string 
 
   return (
     <div className="mt-1 grid gap-2">
-      {picking && off === null ? (
+      {picking ? (
         <>
           <Suspense fallback={<p role="status" className="text-xs text-text-muted">Loading</p>}>
             <ParentPicker
               parentFor={{ items: id }}
               label="New parent"
               exclude={parentId ? [parentId] : undefined}
+              off={off}
+              autoFocus
               onPick={(parent) => {
-                setPicking(false);
+                close();
                 void write.write({ parent });
               }}
             />
           </Suspense>
-          <button type="button" className={`${BUTTON} justify-self-start`} onClick={() => setPicking(false)}>
+          <button type="button" className={`${BUTTON} justify-self-start`} onClick={close}>
             Cancel
           </button>
         </>
       ) : (
         <p className="flex flex-wrap gap-x-3 gap-y-1">
-          <button {...props('Change parent')} onClick={guard(() => setPicking(true))}>
+          <button ref={change} {...props('Change parent')} onClick={guard(() => setPicking(true))}>
             Change parent
           </button>
           {parentId && (
-            <button {...props('Remove parent')} onClick={guard(() => void write.write({ parent: '' }))}>
+            <button {...props('Remove parent')} onClick={guard(() => {
+                // This button goes with the parent; keep focus on the one that stays.
+                change.current?.focus();
+                void write.write({ parent: '' });
+              })}>
               Remove parent
             </button>
           )}

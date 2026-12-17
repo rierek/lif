@@ -24,13 +24,17 @@ export interface ItemPickerProps {
   fetchIds?: FetchIds;
   onOpenChange?: (open: boolean) => void;
   disabled?: boolean;
+  /** Focuses the input when the picker mounts, for one opened on request. */
+  autoFocus?: boolean;
+  /** The id of a note that describes the field; it is read with the field while the list is open. */
+  describedBy?: string;
 }
 
 /**
  * Finds one item among thousands by typing. The server selects the IDs (`itemIds`, once per typed text after the pause); the rows
  * come from the live store, so a title that changed shows at once. The list shows the first 50 and says how many more there are.
  */
-export function ItemPicker({ filter, label, exclude, onPick, onCreate, labels, fetchIds = fetchItemIds, onOpenChange, disabled }: ItemPickerProps) {
+export function ItemPicker({ filter, label, exclude, onPick, onCreate, labels, fetchIds = fetchItemIds, onOpenChange, disabled, autoFocus, describedBy }: ItemPickerProps) {
   const labelId = useId();
   const loadItems = async (query: string, signal: AbortSignal): Promise<readonly Row[]> => {
     const text = query.trim();
@@ -45,6 +49,8 @@ export function ItemPicker({ filter, label, exclude, onPick, onCreate, labels, f
       </span>
       <Combobox<Row>
         aria-labelledby={labelId}
+        aria-describedby={describedBy}
+        autoFocus={autoFocus}
         loadItems={loadItems}
         value={null}
         onValueChange={(row) => row && onPick(row.id)}

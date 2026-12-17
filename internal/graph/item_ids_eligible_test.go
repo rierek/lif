@@ -93,4 +93,8 @@ func TestQueryItemIDsEligibleFilters(t *testing.T) {
 			t.Errorf("items(%s: unknown) returned no error", field)
 		}
 	}
+	// An empty ID in the list is as unknown as any other, not an empty answer.
+	if _, err := q.ItemIds(ctx, &model.ItemFilter{EligibleParentFor: []string{"t", ""}}); err == nil || !strings.Contains(err.Error(), "eligibleParentFor") {
+		t.Errorf("empty ID in eligibleParentFor: error = %v, want one naming the field", err)
+	}
 }

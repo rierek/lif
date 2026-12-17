@@ -549,6 +549,7 @@ func (c *Core) RemoveLinksTo(targetID string) (int, error) {
 		// Remove parent link
 		if b.Parent == targetID {
 			b.Parent = ""
+			b.Order = "" // a new root keeps no order among its old siblings (D96)
 			changed = true
 			removed++
 		}

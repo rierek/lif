@@ -90,6 +90,9 @@ func (r *CoreResolver) checkFilterIDs(filter *model.ItemFilter) error {
 		}
 	}
 	for _, id := range filter.EligibleParentFor {
+		if id == "" {
+			return fmt.Errorf("eligibleParentFor: %w %q", ErrUnknownRoot, id)
+		}
 		if err := known("eligibleParentFor", id); err != nil {
 			return err
 		}

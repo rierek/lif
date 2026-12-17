@@ -52,7 +52,7 @@ func BenchmarkEligible(b *testing.B) {
 		}
 	}
 	r := &CoreResolver{Core: core}
-	needle := "needle"
+	needle, taskType := "needle", "task"
 	ctx := context.Background()
 	if _, err := r.ItemIDs(ctx, &model.ItemFilter{Search: &needle}); err != nil { // lazy index build
 		b.Fatal(err)
@@ -63,7 +63,7 @@ func BenchmarkEligible(b *testing.B) {
 		"parent+search":      {EligibleParentFor: []string{task}, Search: &needle},
 		"link":               {EligibleLinkFor: &task},
 		"link+search":        {EligibleLinkFor: &task, Search: &needle},
-		"parentForType+text": {EligibleParentForType: &needle, Search: &needle},
+		"parentForType+text": {EligibleParentForType: &taskType, Search: &needle},
 	} {
 		b.Run(name, func(b *testing.B) {
 			for range b.N {

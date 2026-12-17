@@ -52,6 +52,8 @@ test.describe('parent picker', () => {
 
     await expect(drawer.getByTestId('picker-scope')).toContainText('Shows: epic');
     await expect(drawer.getByTestId('picker-scope')).toContainText('Not shown: 302 items that cannot hold this item');
+    // An open list hides the page from assistive technology; the note is still the description of the input.
+    await expect(input).toHaveAccessibleDescription(/Shows: epic\. Not shown: 302 items/);
   });
 
   test('a pick sets the parent in the file; Remove parent clears it', async ({ page, lif, app }) => {
@@ -76,7 +78,7 @@ test.describe('parent picker', () => {
     await drawer.getByRole('button', { name: 'Change parent' }).focus();
     await page.keyboard.press('Enter');
     const input = drawer.getByRole('combobox', { name: 'New parent' });
-    await input.focus();
+    await expect(input).toBeFocused(); // the picker takes focus when it opens
     await page.keyboard.type('rollout');
     await expect(page.getByRole('option')).toHaveCount(2);
     await page.keyboard.press('Escape');
@@ -88,6 +90,17 @@ test.describe('parent picker', () => {
     await page.keyboard.press('Enter');
     await expect(drawer.getByTestId('parent')).toContainText('rollout epic');
     await expect.poll(metaOf(lif, child)).toMatch(/parent: \S+/);
+    await expect(drawer.getByRole('button', { name: 'Change parent' })).toBeFocused(); // the picker is gone; focus did not fall to the page
+    await page.keyboard.press('Tab');
+    await expect(drawer.getByRole('button', { name: 'Remove parent' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(drawer.getByTestId('parent')).toContainText('No parent');
+    await expect(drawer.getByRole('button', { name: 'Change parent' })).toBeFocused(); // Remove parent went away with the parent
+    await page.keyboard.press('Enter');
+    await expect(input).toBeFocused();
+    await page.getByRole('button', { name: 'Cancel' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(drawer.getByRole('button', { name: 'Change parent' })).toBeFocused();
   });
 
   test('a refused write shows the server message and keeps the stored parent', async ({ page, lif, app }) => {

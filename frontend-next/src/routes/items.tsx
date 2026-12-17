@@ -1,6 +1,6 @@
 import { Outlet, useNavigate } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { useSnapshot } from '@/lib/use-items';
+import { useConnectionState, useSnapshot } from '@/lib/use-items';
 
 // A fixed window of fixed-height rows keeps 6,000 items cheap to render.
 // ponytail: stand-in until the FEK data-table (beans-de57) brings real virtualization.
@@ -10,6 +10,7 @@ const OVERSCAN = 10;
 
 export function ItemsPage() {
   const { rows } = useSnapshot();
+  const stale = useConnectionState() === 'stale';
   const navigate = useNavigate();
   const [scrollTop, setScrollTop] = useState(0);
   const list = useMemo(() => [...rows.values()], [rows]);
@@ -30,7 +31,7 @@ export function ItemsPage() {
               <th>Priority</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody data-stale={stale || undefined} className={stale ? 'opacity-60' : undefined}>
             {start > 0 && <tr aria-hidden style={{ height: start * ROW_HEIGHT }} />}
             {visible.map((item) => (
               <tr

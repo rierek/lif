@@ -1,5 +1,4 @@
-import type { Client } from 'urql';
-import { ChangeType, ItemChangedDocument, type ItemRowFragment } from '@/graphql/generated';
+import { ChangeType, type ItemRowFragment } from '@/graphql/generated';
 
 export type Row = ItemRowFragment;
 
@@ -82,11 +81,3 @@ export function createLiveStore(schedule: Schedule = (run) => requestAnimationFr
 export type LiveStore = ReturnType<typeof createLiveStore>;
 
 export const liveStore = createLiveStore();
-
-/** Opens the `itemChanged` subscription; urql carries it, graphql-ws reconnects it. Returns the unsubscribe. */
-export function startLiveStore(client: Client, store: LiveStore = liveStore): () => void {
-  const { unsubscribe } = client.subscription(ItemChangedDocument, {}).subscribe((result) => {
-    if (result.data) store.push(result.data.itemChanged);
-  });
-  return unsubscribe;
-}

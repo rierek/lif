@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './app';
 
-/** The page event that `showTrashed` sends; the drawer delete (a later task) is its sender. */
+/** The page event that `showTrashed` sends; the delete dialog of the drawer is its sender. */
 const showTrashed = (page: Page, id: string, title: string) =>
   page.evaluate((detail) => window.dispatchEvent(new CustomEvent('lif:trashed', { detail })), { id, title });
 

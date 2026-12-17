@@ -40,6 +40,7 @@ const calls: Record<keyof Mutator, (m: Mutator, etag: string) => Promise<unknown
   completeItem: (m, etag) => m.completeItem('x-1', etag, { summary: 'done', commit: 'HEAD' }),
   scrapItem: (m, etag) => m.scrapItem('x-1', etag, 'not needed'),
   setParent: (m, etag) => m.setParent('x-1', etag, 'x-2'),
+  deleteItem: (m, etag) => m.deleteItem('x-1', etag),
   addBlocking: (m, etag) => m.addBlocking('x-1', etag, 'x-2'),
   removeBlocking: (m, etag) => m.removeBlocking('x-1', etag, 'x-2'),
   addBlockedBy: (m, etag) => m.addBlockedBy('x-1', etag, 'x-2'),

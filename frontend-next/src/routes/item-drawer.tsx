@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Drawer, DrawerContent, DrawerHeader } from '@/components/ui/drawer';
 import { useItem, useStoreLoaded } from '@/lib/use-items';
 import { ItemHeaderMeta } from '@/components/item-detail/header-meta';
@@ -63,6 +63,15 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
   if (item && seen !== id) setSeen(id);
   const gone = seen === id && !item;
   const title = useRef<HTMLHeadingElement>(null);
+  // After a Delete the drawer closes once the row has left the store: the page puts the focus on the list at the close, and a row that is
+  // still there would take it just before it goes.
+  const [deleted, setDeleted] = useState<string | null>(null);
+  useEffect(() => {
+    if (deleted === id && gone) {
+      setDeleted(null);
+      onClose();
+    }
+  }, [deleted, id, gone, onClose]);
   return (
     <Drawer
       open={open}
@@ -79,7 +88,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
           {item?.title ?? (loaded ? id : 'Loading')}
         </DrawerHeader>
         <ItemConflict id={id} />
-        <ItemDetails key={gone ? 'gone' : 'here'} id={id} heading={title} onScope={onScope} />
+        <ItemDetails key={gone ? 'gone' : 'here'} id={id} heading={title} onScope={onScope} onDeleted={() => setDeleted(id)} />
       </DrawerContent>
     </Drawer>
   );

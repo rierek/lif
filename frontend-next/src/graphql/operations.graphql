@@ -83,6 +83,29 @@ mutation ScrapItem($id: ID!, $reason: String!, $ifMatch: String!) {
   }
 }
 
+# What a delete of the item changes, asked once when the delete dialog opens: the etag is what the delete sends as ifMatch.
+query ItemDeleteInfo($id: ID!) {
+  item(id: $id) {
+    id
+    title
+    path
+    etag
+    attachments
+    incomingLinks {
+      kind
+      item {
+        id
+        title
+      }
+    }
+  }
+}
+
+# Moves the item, its attachments and the links to it into the trash (restore brings them back).
+mutation DeleteItem($id: ID!, $ifMatch: String!) {
+  deleteItem(id: $id, ifMatch: $ifMatch)
+}
+
 mutation SetParent($id: ID!, $parentId: String, $ifMatch: String!) {
   setParent(id: $id, parentId: $parentId, ifMatch: $ifMatch) {
     ...ItemRow

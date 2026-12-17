@@ -3,6 +3,7 @@ import {
   AddBlockedByDocument,
   AddBlockingDocument,
   CompleteItemDocument,
+  DeleteItemDocument,
   RemoveBlockedByDocument,
   RemoveBlockingDocument,
   ScrapItemDocument,
@@ -34,7 +35,7 @@ export class WriteError extends Error {
 
 /**
  * The item writes of the UI. Every method takes the etag of the row the change is based on and sends it as `ifMatch`.
- * `createItem` takes no `ifMatch`. `deleteItem` does since beans-21id; no UI document sends it yet, the delete dialog (beans-acxn) adds it.
+ * `createItem` takes no `ifMatch`; the UI does not create items.
  */
 export interface Mutator {
   updateItem(id: string, etag: string, patch: ItemPatch): Promise<ItemRowFragment>;
@@ -42,6 +43,8 @@ export interface Mutator {
   completeItem(id: string, etag: string, text: { summary?: string; commit?: string }): Promise<ItemRowFragment>;
   /** Scraps the item; the server writes the status and the reason section. */
   scrapItem(id: string, etag: string, reason: string): Promise<ItemRowFragment>;
+  /** Moves the item into the trash. The server fails with a conflict when `etag` is not the item file's. */
+  deleteItem(id: string, etag: string): Promise<void>;
   setParent(id: string, etag: string, parentId: string | null): Promise<ItemRowFragment>;
   addBlocking(id: string, etag: string, targetId: string): Promise<ItemRowFragment>;
   removeBlocking(id: string, etag: string, targetId: string): Promise<ItemRowFragment>;
@@ -62,19 +65,18 @@ export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | un
   if (code === 'CONFLICT') throw new ConflictError(first.message);
   throw new WriteError(first?.message ?? error.message, typeof code === 'string' ? code : undefined);
 }
-type Row = { [field: string]: ItemRowFragment };
 
 export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mutator {
-  async function send<Data extends Row, Vars extends object>(
+  async function send<Data extends Record<string, unknown>, Vars extends object>(
     document: TypedDocumentNode<Data, Vars>,
     etag: string,
     variables: Vars
-  ): Promise<ItemRowFragment> {
+  ): Promise<Data[keyof Data]> {
     if (!etag) throw new TypeError('a write needs the etag of the item');
     link.assertWritable();
     const result = await client.mutation(document, variables).toPromise();
     raise(link, result.error);
-    return Object.values(result.data as Data)[0];
+    return Object.values(result.data as Data)[0] as Data[keyof Data];
   }
 
   return {
@@ -82,6 +84,7 @@ export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mut
     completeItem: (id, etag, { summary, commit }) =>
       send(CompleteItemDocument, etag, { id, summary: summary || null, commit: commit || null, ifMatch: etag }),
     scrapItem: (id, etag, reason) => send(ScrapItemDocument, etag, { id, reason, ifMatch: etag }),
+    deleteItem: async (id, etag) => void (await send(DeleteItemDocument, etag, { id, ifMatch: etag })),
     setParent: (id, etag, parentId) => send(SetParentDocument, etag, { id, parentId, ifMatch: etag }),
     addBlocking: (id, etag, targetId) => send(AddBlockingDocument, etag, { id, targetId, ifMatch: etag }),
     removeBlocking: (id, etag, targetId) => send(RemoveBlockingDocument, etag, { id, targetId, ifMatch: etag }),

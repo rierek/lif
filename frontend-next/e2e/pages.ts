@@ -81,6 +81,7 @@ export class ItemsPage {
   actions = () => this.drawer().getByTestId('item-actions');
   completeButton = () => this.actions().getByRole('button', { name: 'Complete' });
   scrapButton = () => this.actions().getByRole('button', { name: 'Scrap' });
+  deleteButton = () => this.actions().getByRole('button', { name: 'Delete' });
 }
 
 /** The field controls of the open drawer and what a refused or conflicting write shows. */

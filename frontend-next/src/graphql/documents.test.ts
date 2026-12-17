@@ -14,11 +14,12 @@ const files = (dir: string): string[] =>
  */
 const ALLOWED = {
   query: ['item', 'items', 'statuses', 'types', 'priorities', 'createDefaults', 'trashedItems'],
-  /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `createItem` takes none. `deleteItem` takes `ifMatch` since beans-21id but no UI document sends it yet (beans-acxn adds it, with a line here). The two trash verbs take none: a restore names an ID in the trash (no file to compare) and emptying is global. */
+  /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `createItem` takes none. `deleteItem` takes it as an argument. The two trash verbs take none: a restore names an ID in the trash (no file to compare) and emptying is global. */
   mutation: {
     updateItem: 'input',
     completeItem: 'argument',
     scrapItem: 'argument',
+    deleteItem: 'argument',
     setParent: 'argument',
     addBlocking: 'argument',
     removeBlocking: 'argument',

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -933,20 +934,24 @@ func TestResolveItemsPath(t *testing.T) {
 		cfg.SetConfigDir("/project/root")
 
 		got, err := cfg.ResolveItemsPath()
-		want := "/project/root/custom-beans"
+		want := filepath.FromSlash("/project/root/custom-beans")
 		if err != nil || got != want {
 			t.Errorf("ResolveItemsPath() = %q, %v, want %q", got, err, want)
 		}
 	})
 
 	t.Run("returns absolute path unchanged", func(t *testing.T) {
+		// A path without a drive letter is not absolute on Windows.
+		want := "/absolute/path/to/beans"
+		if runtime.GOOS == "windows" {
+			want = `C:\absolute\path\to\beans`
+		}
 		cfg := &Config{
-			Items: ItemsConfig{Path: "/absolute/path/to/beans"},
+			Items: ItemsConfig{Path: want},
 		}
 		cfg.SetConfigDir("/project/root")
 
 		got, err := cfg.ResolveItemsPath()
-		want := "/absolute/path/to/beans"
 		if err != nil || got != want {
 			t.Errorf("ResolveItemsPath() = %q, %v, want %q", got, err, want)
 		}

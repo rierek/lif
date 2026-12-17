@@ -462,7 +462,7 @@ func TestFullPath(t *testing.T) {
 	}
 
 	got := core.FullPath(b)
-	want := "/path/to/.beans/abc1--test.md"
+	want := filepath.FromSlash("/path/to/.beans/abc1--test.md")
 
 	if got != want {
 		t.Errorf("FullPath() = %q, want %q", got, want)

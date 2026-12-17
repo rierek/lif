@@ -157,7 +157,7 @@ func bodyTOC(body string) string {
 func contextPriority(p string) string { return data.EffectivePriority(p) }
 
 // contextBeanTable renders an already-resolved, already-sorted bean slice
-// (idx.Children -- NewIndex sorts via sortBeans at build time, no re-sort
+// (idx.Children -- NewIndex sorts via sortSiblings at build time, no re-sort
 // needed here) as a Markdown table: ID | Type | Status | Prio | Title.
 func contextBeanTable(beans []*item.Item) string {
 	var out strings.Builder

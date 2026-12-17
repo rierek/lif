@@ -227,7 +227,7 @@ edges, in all formats. The nodes shown stay the same, and nothing is written;
 		}
 
 		all := core.All()
-		item.SortByStatusPriorityAndType(all, cfg.StatusNames(), cfg.PriorityNames(), cfg.TypeNames())
+		cfg.Sorter().Sort(all, item.SortDefault, false)
 
 		fullEdges := buildGraphEdges(all)
 		edges := filterGraphEdges(fullEdges, graphRelation)

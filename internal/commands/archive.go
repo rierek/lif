@@ -43,7 +43,7 @@ Relationships (parent, blocking) are preserved in archived items.`,
 		}
 
 		// Sort items for consistent display
-		item.SortByStatusPriorityAndType(archiveItems, cfg.StatusNames(), cfg.PriorityNames(), cfg.TypeNames())
+		cfg.Sorter().Sort(archiveItems, item.SortDefault, false)
 
 		// Archive all items with archive status
 		var archived []string

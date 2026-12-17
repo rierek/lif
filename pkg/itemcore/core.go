@@ -979,13 +979,15 @@ func (c *Core) newIDLocked(prefix string) (string, error) {
 }
 
 // suffixTakenLocked reports whether prefix+suffix, or suffix under any other
-// allowed prefix, is already used, so a short ID stays unambiguous.
+// allowed prefix, is already used by an item, a file of the store or an item
+// in the trash, so a short ID stays unambiguous and a trashed item can be
+// restored under its own ID.
 func (c *Core) suffixTakenLocked(prefix, suffix string) bool {
-	if c.idInUseLocked(prefix + suffix) {
+	if c.idInUseLocked(prefix+suffix) || c.inTrash(prefix+suffix) {
 		return true
 	}
 	for _, p := range c.config.AllowedPrefixes() {
-		if p != prefix && c.idInUseLocked(p+suffix) {
+		if p != prefix && (c.idInUseLocked(p+suffix) || c.inTrash(p+suffix)) {
 			return true
 		}
 	}
@@ -1334,8 +1336,9 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	return nil
 }
 
-// Delete removes an item by ID and the links that point at it. A short ID
-// resolves under any allowed prefix (lif.prefix or lif.extra_prefixes).
+// Delete moves an item into the trash (see trash.go) and removes the links
+// that point at it. A short ID resolves under any allowed prefix
+// (lif.prefix or lif.extra_prefixes). Only EmptyTrash removes files for good.
 //
 // A non-empty ifMatch is checked against the etag of the item file before any
 // file changes, under the same lock on that file that Update takes, so a
@@ -1374,20 +1377,16 @@ func (c *Core) Delete(id string, ifMatch *string) error {
 		}
 	}
 
+	trashed, err := c.prepareTrashLocked(targetItem)
+	if err != nil {
+		return err
+	}
 	if _, err := c.removeLinksToLocked(targetID); err != nil {
+		trashed.discard()
 		return err
 	}
-
-	// Remove from disk
-	if err := os.Remove(path); err != nil {
-		return err
-	}
-
-	// The attachment directory goes with the item. Leaving it behind makes
-	// every deletion a `lif check` orphan finding, and under the current
-	// sink that directory carries the container's design documents rather
-	// than a review JSON. Git holds the history for whoever needs it.
-	if err := os.RemoveAll(filepath.Join(c.root, AttachmentsDir, targetID)); err != nil {
+	if err := trashed.moveIn(path, filepath.Join(c.root, AttachmentsDir, targetID)); err != nil {
+		trashed.discard()
 		return err
 	}
 

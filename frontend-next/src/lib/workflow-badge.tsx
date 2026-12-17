@@ -15,3 +15,20 @@ export const TypeBadge = ({ type }: { type: string }) => <Badge entry={useWorkfl
 export const PriorityBadge = ({ priority }: { priority: string }) => (
   <Badge entry={useWorkflow().priority(priority)} testId="priority" />
 );
+
+/** The status as a colour dot alone; the name is its accessible name and its tooltip. */
+export function StatusDot({ status }: { status: string }) {
+  const entry = useWorkflow().status(status);
+  return (
+    <span
+      role="img"
+      aria-label={entry.name}
+      title={entry.name}
+      data-testid="status"
+      data-known={entry.known}
+      data-color={entry.color}
+      className="mt-[0.45rem] size-2 shrink-0 rounded-full"
+      style={{ backgroundColor: colorValue(entry.color) }}
+    />
+  );
+}

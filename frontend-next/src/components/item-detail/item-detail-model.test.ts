@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import type { OrderConfig } from '@/lib/order';
-import { ancestors, blockers, children, extraEntries, linkedTo, relations } from './item-detail-model';
+import { ancestors, blockers, children, extraEntries, linkedTo, relations, relativeStamp } from './item-detail-model';
 
 const row = (id: string, rest: Partial<Row> = {}): Row =>
   ({ id, title: id, status: 'todo', type: 'task', priority: 'normal', order: '', blockingIds: [], blockedByIds: [], parentId: null, ...rest }) as Row;
@@ -92,5 +92,15 @@ describe('extraEntries', () => {
   it('is empty without extra', () => {
     expect(extraEntries(null)).toEqual([]);
     expect(extraEntries(undefined)).toEqual([]);
+  });
+});
+
+describe('relativeStamp', () => {
+  const now = Date.parse('2026-12-17T12:00:00Z');
+  it('names the largest whole unit, past and near', () => {
+    expect(relativeStamp('2026-12-17T11:59:40Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(0, 'second'));
+    expect(relativeStamp('2026-12-17T11:00:00Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-1, 'hour'));
+    expect(relativeStamp('2026-12-14T12:00:00Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-3, 'day'));
+    expect(relativeStamp('2024-12-17T12:00:00Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-2, 'year'));
   });
 });

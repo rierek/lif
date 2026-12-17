@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Drawer, DrawerContent, DrawerHeader } from '@/components/ui/drawer';
 import { useItem, useStoreLoaded } from '@/lib/use-items';
+import { ItemHeaderMeta } from '@/components/item-detail/header-meta';
 import { ItemDetails } from './item-details';
 
 export interface ItemDrawerProps {
@@ -52,7 +53,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
       <DrawerContent container={dock ?? undefined} width="28rem" className={dock ? DOCKED : undefined} initialFocus={title} finalFocus={false}>
-        <DrawerHeader ref={title} tabIndex={-1} labels={LABELS} className="outline-none">
+        <DrawerHeader ref={title} tabIndex={-1} labels={LABELS} meta={<ItemHeaderMeta id={id} />} className="outline-none">
           {item?.title ?? (loaded ? id : 'Loading')}
         </DrawerHeader>
         {/* The content lays itself out by the width it gets (`@3xl:`), the panel is a size container only while expanded. */}

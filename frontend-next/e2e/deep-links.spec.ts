@@ -48,7 +48,7 @@ test.describe('deep links behind a stripping proxy under /lif', () => {
 
     await expect(page).toHaveURL(app.url(`/items?item=${id}`));
     await expect(app.items.drawerTitle('Depth One')).toBeVisible();
-    await expect(app.items.details()).toContainText('todo');
+    await expect(page.getByTestId('item-meta')).toContainText('todo');
     await expect(app.items.domRow('Depth One')).toBeVisible();
     expect(bad).toEqual([]);
   });

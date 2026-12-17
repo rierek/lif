@@ -185,9 +185,9 @@ test.describe('item drawer', () => {
   });
 
   test('the drawer ends inside the window and only its body scrolls, the header stays', async ({ page, lif, app }) => {
-    const body = Array.from({ length: 60 }, (_, n) => `Paragraph ${n + 1}: text that goes on and on.`).join('\n\n');
-    const id = await lif.create('Drawer Long', { body });
-    for (let n = 0; n < 30; n++) await lif.create(`Filler ${n}`);
+    const id = await lif.create('Drawer Long', { type: 'epic' });
+    // Children make the body long whatever the description preview cuts.
+    for (let n = 0; n < 30; n++) await lif.create(`Child ${n}`, { parent: id });
     await app.goto(`/items?item=${id}`);
     const drawer = app.items.drawer();
     await expect(app.items.drawerTitle('Drawer Long')).toBeVisible();

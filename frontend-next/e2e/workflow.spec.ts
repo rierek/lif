@@ -20,7 +20,7 @@ async function writeItem(lif: { lifPath: string; waitServed(id: string, title: s
 }
 
 type Page = import('@playwright/test').Page;
-const badge = (page: Page) => page.getByTestId('details').getByTestId('status');
+const badge = (page: Page) => page.getByTestId('item-meta').getByTestId('status');
 /** Before this marker every status reads as unknown, so an "unknown" assertion proves nothing. */
 const workflowLoaded = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-workflow', 'ready');
 

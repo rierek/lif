@@ -89,3 +89,19 @@ const stamp = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: '2-di
 
 /** Local date and time to the minute. */
 export const formatStamp = (iso: string): string => stamp.format(new Date(iso));
+
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 31_536_000],
+  ['month', 2_592_000],
+  ['day', 86_400],
+  ['hour', 3_600],
+  ['minute', 60]
+];
+
+/** How long ago `iso` was ("3 days ago"), in the largest whole unit; under a minute reads "now". */
+export function relativeStamp(iso: string, now = Date.now()): string {
+  const seconds = (Date.parse(iso) - now) / 1000;
+  const [unit, size] = UNITS.find(([, size]) => Math.abs(seconds) >= size) ?? ['second', 1];
+  return relative.format(unit === 'second' ? 0 : Math.trunc(seconds / size), unit);
+}

@@ -51,7 +51,7 @@ test.describe('files-only server', () => {
     await expect(page.locator('tbody tr', { hasText: 'Files only' })).toBeVisible();
     await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
     await page.goto(`${lif.baseURL}/items?item=${id}`);
-    await expect(page.getByTestId('details')).toContainText('todo');
+    await expect(page.getByTestId('item-meta')).toContainText('todo');
 
     expect(roots).toContain('subscription.itemChanged');
     await expect.poll(() => roots).toContain('query.item');

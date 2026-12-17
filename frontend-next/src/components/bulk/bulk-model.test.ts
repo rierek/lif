@@ -3,7 +3,7 @@ import type { Row } from '@/lib/live-store';
 import { BatchError } from '@/lib/mutate';
 import { bulkChanges, checkedRows, outcomeOf, pruneChecked } from './bulk-model';
 
-const row = (id: string, rest: Partial<Row> = {}) => ({ id, etag: `e-${id}`, status: 'todo', type: 'task', priority: '', ...rest }) as Row;
+const row = (id: string, rest: Partial<Row> = {}) => ({ id, etag: `e-${id}`, status: 'todo', type: 'task', priority: '', tags: [], ...rest }) as Row;
 
 describe('pruneChecked', () => {
   it('drops the keys of rows the list no longer shows', () => {
@@ -18,6 +18,23 @@ describe('pruneChecked', () => {
 
   it('checkedRows keeps the list order, not the order of checking', () => {
     expect(checkedRows(new Set(['b', 'a']), [row('a'), row('b'), row('c')]).map((r) => r.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('bulkChanges with tags', () => {
+  const rows = [row('a', { tags: ['ui'] }), row('b', { tags: ['UI', 'x'] }), row('c')];
+
+  it('adds a tag to the rows without it, ignoring case, each with its live etag', () => {
+    expect(bulkChanges(rows, 'addTags', 'ui')).toEqual([{ id: 'c', etag: 'e-c', patch: { addTags: ['ui'] } }]);
+    expect(bulkChanges(rows, 'addTags', 'x').map((c) => c.id)).toEqual(['a', 'c']);
+  });
+
+  it('removes a tag from the rows with it, naming it as the row stores it', () => {
+    expect(bulkChanges(rows, 'removeTags', 'ui')).toEqual([
+      { id: 'a', etag: 'e-a', patch: { removeTags: ['ui'] } },
+      { id: 'b', etag: 'e-b', patch: { removeTags: ['UI'] } }
+    ]);
+    expect(bulkChanges(rows, 'removeTags', 'nope')).toEqual([]);
   });
 });
 

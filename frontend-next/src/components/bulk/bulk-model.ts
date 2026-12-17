@@ -1,4 +1,4 @@
-import type { Row } from '@/lib/live-store';
+import type { ItemPatch, Row } from '@/lib/live-store';
 import { BatchError, type BatchFailure, type ItemChange } from '@/lib/mutate';
 
 /** The checked rows the list shows, in the order of the list. The table keeps the keys of rows that left the view; the bar counts and changes only these. */
@@ -12,19 +12,38 @@ export function pruneChecked(checked: ReadonlySet<string>, rows: readonly Row[])
   return shown.length === checked.size ? checked : new Set(shown.map((row) => row.id));
 }
 
-/** The fields a bulk change sets to one value. */
-export type BulkField = 'status' | 'type' | 'priority';
+/** The fields a bulk change sets to one value, and the two that add a tag to the rows or remove one. */
+export type BulkField = 'status' | 'type' | 'priority' | 'addTags' | 'removeTags';
 
-const valueOf = (row: Row, field: BulkField, defaultPriority: string) => (field === 'priority' ? row.priority || defaultPriority : row[field]);
+const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/** The spelling of `tag` the row stores, or `undefined` (tags compare without case). */
+export const tagOf = (row: Row, tag: string) => row.tags.find((have) => sameTag(have, tag));
+
+function patchOf(row: Row, field: BulkField, value: string, defaultPriority: string): ItemPatch | null {
+  switch (field) {
+    case 'addTags':
+      return tagOf(row, value) === undefined ? { addTags: [value] } : null;
+    case 'removeTags': {
+      const have = tagOf(row, value);
+      return have === undefined ? null : { removeTags: [have] };
+    }
+    case 'priority':
+      return (row.priority || defaultPriority) === value ? null : { priority: value };
+    default:
+      return row[field] === value ? null : { [field]: value };
+  }
+}
 
 /**
  * The changes that set `field` to `value` on the rows: one per row that lacks it, each based on the etag of its live row.
- * A row without a priority has the default one.
+ * A row without a priority has the default one. `addTags` adds the tag to the rows without it, `removeTags` removes it from the
+ * rows with it; both ignore case, and removal names the tag as the row stores it.
  */
 export function bulkChanges(rows: readonly Row[], field: BulkField, value: string, defaultPriority = ''): ItemChange[] {
-  return rows
-    .filter((row) => valueOf(row, field, defaultPriority) !== value)
-    .map((row) => ({ id: row.id, etag: row.etag, patch: { [field]: value } }));
+  return rows.flatMap((row) => {
+    const patch = patchOf(row, field, value, defaultPriority);
+    return patch ? [{ id: row.id, etag: row.etag, patch }] : [];
+  });
 }
 
 /** What the bar tells after a bulk write. */

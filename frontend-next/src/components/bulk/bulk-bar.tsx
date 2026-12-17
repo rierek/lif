@@ -5,6 +5,7 @@ import { useConnectionState } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { BulkReport } from './bulk-report';
 import { FieldAction } from './field-action';
+import { TagAction } from './tag-action';
 import { useBulkRun, type Build } from './use-bulk-run';
 
 const BUSY_TEXT = 'A bulk change is being written.';
@@ -14,6 +15,8 @@ interface Bulk {
   rows: readonly Row[];
   /** Why the actions are off (stale connection, read-only server, a write running), or `null`. */
   off: string | null;
+  /** The part of `off` that lasts: the connection. A write running ends by itself, so a field that holds the focus stays enabled. */
+  reason: string | null;
   defaultPriority: string;
   run: (build: Build) => Promise<void>;
 }
@@ -34,7 +37,7 @@ export function BulkBar({ rows, onClear }: { rows: readonly Row[]; onClear: () =
   const { busy, outcome, run, again, dismiss } = useBulkRun(rows);
   const reason = connection === 'live' ? null : DISABLED_TEXT[connection];
   const off = reason ?? (busy ? BUSY_TEXT : null);
-  const bulk = useMemo(() => ({ rows, off, defaultPriority: workflow.defaults.priority, run }), [rows, off, workflow, run]);
+  const bulk = useMemo(() => ({ rows, off, reason, defaultPriority: workflow.defaults.priority, run }), [rows, off, reason, workflow, run]);
   return (
     <section
       aria-label="Bulk changes"
@@ -55,6 +58,8 @@ export function BulkBar({ rows, onClear }: { rows: readonly Row[]; onClear: () =
         <FieldAction field="status" label="Status" entries={workflow.statuses.filter((entry) => !entry.archive)} />
         <FieldAction field="type" label="Type" entries={workflow.types} />
         <FieldAction field="priority" label="Priority" entries={workflow.priorities} />
+        <TagAction field="addTags" label="Add tag" />
+        <TagAction field="removeTags" label="Remove tag" />
       </BulkContext.Provider>
       {reason && (
         <span data-testid="bulk-blocked" className="text-xs text-text-muted">

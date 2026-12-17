@@ -1,0 +1,77 @@
+import { useSyncExternalStore } from 'react';
+import type { Client } from 'urql';
+import { BlockedIdsDocument } from '@/graphql/generated';
+import { liveStore, type LiveStore } from '@/lib/live-store';
+
+type FetchIds = () => Promise<readonly string[]>;
+
+const NONE: ReadonlySet<string> = new Set();
+
+const same = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((id) => b.has(id));
+
+/**
+ * The IDs the server judges blocked. The app never works the blocked rule out itself: `refresh` asks the server.
+ * Calls that arrive while a fetch runs collapse into one more fetch afterwards, so a burst costs two requests at most.
+ * A failed fetch keeps the last set; the next change (or the snapshot after a reconnect) asks again.
+ */
+export function createBlockedStore() {
+  let ids = NONE;
+  let running = false;
+  let again = false;
+  const listeners = new Set<() => void>();
+  return {
+    getIds: (): ReadonlySet<string> => ids,
+    subscribe(fn: () => void): () => void {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    async refresh(fetchIds: FetchIds): Promise<void> {
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      try {
+        do {
+          again = false;
+          const next = new Set(await fetchIds());
+          if (!same(ids, next)) {
+            ids = next;
+            listeners.forEach((fn) => fn());
+          }
+        } while (again);
+      } catch {
+        // keep the last set
+      } finally {
+        running = false;
+      }
+    }
+  };
+}
+
+export const blockedStore = createBlockedStore();
+
+/** Refreshes the set once per live-store publish (at most once per frame) and once now. Returns the stop. */
+export function startBlockedStore(client: Client, live: LiveStore = liveStore, store = blockedStore): () => void {
+  const fetchIds = () => fetchBlocked(client);
+  let version = live.getSnapshot().version;
+  const stop = live.subscribe(() => {
+    const next = live.getSnapshot().version;
+    if (next === version) return;
+    version = next;
+    void store.refresh(fetchIds);
+  });
+  void store.refresh(fetchIds);
+  return stop;
+}
+
+/** Whether the server judges the item blocked; the component re-renders only when this answer changes. */
+export function useBlocked(id: string): boolean {
+  return useSyncExternalStore(blockedStore.subscribe, () => blockedStore.getIds().has(id));
+}
+
+async function fetchBlocked(client: Client): Promise<readonly string[]> {
+  const result = await client.query(BlockedIdsDocument, {}, { requestPolicy: 'network-only' });
+  if (!result.data) throw result.error ?? new Error('blocked: no data');
+  return result.data.items.map((item) => item.id);
+}

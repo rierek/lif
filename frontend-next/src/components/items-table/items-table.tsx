@@ -4,6 +4,7 @@ import { DataTable, initialView, type Column, type TableView } from '@/component
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { StatusBadge, TypeBadge, PriorityBadge } from '@/lib/workflow-badge';
 import { useWorkflow, type Entry } from '@/lib/workflow';
+import { TitleCell } from './title-cell';
 import { buildLines, lineKey, type Line } from './model';
 
 const ROW_HEIGHT = 37;
@@ -57,7 +58,7 @@ export function ItemsTable() {
         id: 'title',
         title: 'Title',
         value: ofItem((l) => l.row.title, null),
-        cell: ofItem((l) => <span className="block max-w-[60ch] truncate">{l.row.title}</span>, null)
+        cell: ofItem((l) => <TitleCell id={l.row.id} title={l.row.title} />, null)
       }
     ],
     [workflow]

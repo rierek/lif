@@ -40,26 +40,29 @@ func hasIndex(fsys fs.FS) bool {
 }
 
 // Handler returns an http.Handler that serves the embedded SPA, see handlerFor.
-func Handler() http.Handler {
+// An embedded index.html that rewriteFor cannot handle is an error, as with
+// HandlerForDir: the server fails at start.
+func Handler() (http.Handler, error) {
 	fsys, err := DistFS()
-	if err == nil {
-		var h http.Handler
-		if h, err = handlerFor(fsys); err == nil {
-			return h
-		}
+	if err != nil {
+		return nil, err
 	}
-	// This shouldn't happen with embed, but handle gracefully
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "frontend not available", http.StatusInternalServerError)
-	})
+	return handlerFor(fsys)
 }
 
 // HandlerForDir serves the web UI build in dir instead of the embedded one
 // (lif-serve --ui-dir). A dir without index.html, or with an index.html that
 // rewriteFor cannot handle, is an error: the server refuses to start rather
 // than serve a page that breaks behind a path prefix.
+//
+// The files are read through an os.Root, so a symlink in dir cannot lead out
+// of it. The root stays open for the life of the process.
 func HandlerForDir(dir string) (http.Handler, error) {
-	fsys := os.DirFS(dir)
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("--ui-dir %s: %w", dir, err)
+	}
+	fsys := root.FS()
 	if !hasIndex(fsys) {
 		return nil, fmt.Errorf("--ui-dir %s: no index.html", dir)
 	}
@@ -99,6 +102,15 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
 
+		// A build holds no hidden file; one in the folder of --ui-dir (.git,
+		// .env, an editor swap file) is not for the browser.
+		for _, segment := range strings.Split(p, "/") {
+			if strings.HasPrefix(segment, ".") {
+				http.NotFound(w, r)
+				return
+			}
+		}
+
 		// Without a frontend build every route of the app answers with the
 		// notice; only paths that name a file (missing assets) stay 404.
 		if !built && !strings.Contains(p, ".") {
@@ -110,6 +122,7 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 
 		// A file of the build. A directory is no route and is never listed.
 		if info, err := fs.Stat(fsys, p); err == nil && info.Mode().IsRegular() {
+			w.Header().Set("X-Content-Type-Options", "nosniff")
 			fileServer.ServeHTTP(w, r)
 			return
 		}
@@ -121,8 +134,9 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 		}
 
 		// A page the build prerendered. Not for a path with a trailing slash:
-		// its relative links are written for the URL without one.
-		if p != "" && !strings.HasSuffix(p, "/") {
+		// its relative links are written for the URL without one, and not for
+		// /index, which is the fallback page itself and gets its base below.
+		if p != "" && p != "index" && !strings.HasSuffix(p, "/") {
 			if page, err := fs.ReadFile(fsys, p+".html"); err == nil {
 				serveHTML(w, page)
 				return
@@ -144,6 +158,7 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 // until a handler says otherwise.
 func serveHTML(w http.ResponseWriter, body []byte) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	// The page names assets by hashed file names, which change with a new
 	// build: ask the server every time.
 	w.Header().Set("Cache-Control", "no-cache")

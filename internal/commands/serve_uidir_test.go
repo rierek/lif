@@ -91,7 +91,7 @@ func TestServeUIDirFailsAtStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tt := range []struct{ name, dir, want string }{
-		{"missing directory", filepath.Join(t.TempDir(), "nope"), "no index.html"},
+		{"missing directory", filepath.Join(t.TempDir(), "nope"), "no such file or directory"},
 		{"index without a literal <head>", badHead, `literal "<head>"`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

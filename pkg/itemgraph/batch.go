@@ -72,14 +72,18 @@ func (r *CoreResolver) UpdateItems(ctx context.Context, changes []ItemChange, op
 		ids[i], _ = r.Core.NormalizeID(c.ID)
 		count[ids[i]]++
 	}
-	changes = r.foldLinkRemovals(changes, ids)
+	changes, carried := r.foldLinkRemovals(changes, ids)
+	// Each change is judged as if the ones before it were written, so a rule
+	// that spans changes (a cycle of two crossing links, a type change of a
+	// parent and of its child) refuses the batch here, not at the second write.
+	projection := &CoreResolver{Core: r.Core.Projection()}
 	var failures []BatchFailure
 	for i, c := range changes {
 		var err error
 		if count[ids[i]] > 1 {
 			err = itemcore.Invalid("%s occurs more than once in the call", c.ID)
 		} else {
-			err = r.checkUpdate(c, opts)
+			err = r.checkUpdate(projection, c, ids, opts)
 		}
 		if err != nil {
 			failures = append(failures, BatchFailure{ID: c.ID, Err: err})
@@ -96,25 +100,52 @@ func (r *CoreResolver) UpdateItems(ctx context.Context, changes []ItemChange, op
 	written := make([]*item.Item, 0, len(changes))
 	for i, c := range changes {
 		b, err := r.updateItemIn(ctx, c.ID, c.Input, inCall, opts...)
-		if err != nil {
-			return nil, &BatchError{
-				Failures: []BatchFailure{{ID: c.ID, Err: err}},
-				Written:  written,
-				Skipped:  ids[i+1:],
-			}
+		if b != nil {
+			// Written, even if the edit of a link's other file failed after it.
+			written = append(written, b)
 		}
-		written = append(written, b)
+		if err != nil {
+			if len(carried[i]) > 0 && b == nil {
+				err = fmt.Errorf("%w (the link with %s is still declared in this item's file)", err, strings.Join(carried[i], ", "))
+			}
+			skipped := make([]string, 0, len(changes)-i-1)
+			for _, later := range changes[i+1:] {
+				skipped = append(skipped, later.ID)
+			}
+			return nil, &BatchError{Failures: []BatchFailure{{ID: c.ID, Err: err}}, Written: written, Skipped: skipped}
+		}
 	}
 	return written, nil
 }
 
-// checkUpdate judges one change like the write would, short of the write.
-func (r *CoreResolver) checkUpdate(c ItemChange, opts []itemcore.UpdateOption) error {
-	p, err := r.applyUpdate(c.ID, c.Input)
+// checkUpdate judges one change like the write would, short of the write, and
+// on success projects the change, and the removal of its links from the other
+// files, into projection for the checks that follow. The etag and status
+// policy are those of the stored item.
+func (r *CoreResolver) checkUpdate(projection *CoreResolver, c ItemChange, ids []string, opts []itemcore.UpdateOption) error {
+	p, err := projection.applyUpdate(c.ID, c.Input)
 	if err != nil {
 		return err
 	}
-	return r.Core.CheckUpdate(p.prev, p.b, c.Input.IfMatch, opts...)
+	if err := r.Core.CheckUpdate(p.prev, p.b, c.Input.IfMatch, opts...); err != nil {
+		return err
+	}
+	projection.Core.Project(p.b)
+	for _, e := range projection.removedEdges(p.b.ID, c.Input) {
+		other := e.Waiting
+		if e.Waiting == p.b.ID {
+			other = e.Blocker
+		}
+		if slices.Contains(ids, other) {
+			continue // its own change carries the removal
+		}
+		if o, err := projection.Core.Get(other); err == nil {
+			o.BlockedBy = slices.DeleteFunc(o.BlockedBy, func(x string) bool { return x == e.Blocker && other == e.Waiting })
+			o.Blocking = slices.DeleteFunc(o.Blocking, func(x string) bool { return x == e.Waiting && other == e.Blocker })
+			projection.Core.Project(o)
+		}
+	}
+	return nil
 }
 
 // foldLinkRemovals moves the removal of a link from the file of the other
@@ -123,13 +154,15 @@ func (r *CoreResolver) checkUpdate(c ItemChange, opts []itemcore.UpdateOption) e
 // sent, which an edit made on the side would have changed. A link whose other
 // item has no change in the call is removed from that file after the write of
 // the change that removes it (see updateItemIn). The caller's changes stay
-// untouched.
-func (r *CoreResolver) foldLinkRemovals(changes []ItemChange, ids []string) []ItemChange {
+// untouched. carried[j] names the items whose link removal change j now
+// carries.
+func (r *CoreResolver) foldLinkRemovals(changes []ItemChange, ids []string) (out []ItemChange, carried [][]string) {
 	index := make(map[string]int, len(ids))
 	for i, id := range ids {
 		index[id] = i
 	}
-	out := slices.Clone(changes)
+	out = slices.Clone(changes)
+	carried = make([][]string, len(changes))
 	for i, c := range changes {
 		for _, e := range r.removedEdges(ids[i], c.Input) {
 			// The change at i removes the edge from its own file; the other
@@ -137,11 +170,13 @@ func (r *CoreResolver) foldLinkRemovals(changes []ItemChange, ids []string) []It
 			if e.Blocker == ids[i] {
 				if j, ok := index[e.Waiting]; ok && j != i {
 					out[j].Input.RemoveBlockedBy = append(slices.Clone(out[j].Input.RemoveBlockedBy), e.Blocker)
+					carried[j] = append(carried[j], changes[i].ID)
 				}
 			} else if j, ok := index[e.Blocker]; ok && j != i {
 				out[j].Input.RemoveBlocking = append(slices.Clone(out[j].Input.RemoveBlocking), e.Waiting)
+				carried[j] = append(carried[j], changes[i].ID)
 			}
 		}
 	}
-	return out
+	return out, carried
 }

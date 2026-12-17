@@ -26,9 +26,31 @@ function getBinaries() {
   const lif = process.env.LIF_BINARY;
   const lifServe = process.env.LIF_SERVE_BINARY;
   if (!lif || !lifServe) {
-    throw new Error('LIF_BINARY and LIF_SERVE_BINARY must be set — run tests via e2e/run.sh');
+    throw new Error('LIF_BINARY and LIF_SERVE_BINARY must be set — e2e/global-setup.ts sets them');
   }
   return { lif, lifServe };
+}
+
+/**
+ * Stop a test server and delete its project directory. Windows refuses to
+ * delete open files and a running process's working directory, so there we
+ * wait for the exit (capped, so teardown cannot hang) and retry the removal
+ * briefly. Elsewhere the directory can go at once, which saves the up to 5 s
+ * lif serve takes to shut down after SIGTERM.
+ */
+async function stopServerAndRemove(server: ChildProcess, projectDir: string): Promise<void> {
+  if (process.platform !== 'win32') {
+    server.kill();
+    rmSync(projectDir, { recursive: true, force: true });
+    return;
+  }
+  const exited = new Promise<void>((resolve) => {
+    if (server.exitCode !== null || server.signalCode !== null) resolve();
+    else server.once('exit', () => resolve());
+  });
+  server.kill();
+  await Promise.race([exited, new Promise<void>((resolve) => setTimeout(resolve, 5_000))]);
+  rmSync(projectDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 
 /**
@@ -253,8 +275,7 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
       const cli = new LifCLI(lifPath, projectDir, lifBin, `http://localhost:${port}`);
       await use(cli);
     } finally {
-      server.kill();
-      rmSync(projectDir, { recursive: true, force: true });
+      await stopServerAndRemove(server, projectDir);
     }
   },
 
@@ -294,8 +315,7 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
       const cli = new LifCLI(lifPath, projectDir, lifBin, `http://localhost:${port}`);
       await use(cli);
     } finally {
-      server.kill();
-      rmSync(projectDir, { recursive: true, force: true });
+      await stopServerAndRemove(server, projectDir);
     }
   },
 

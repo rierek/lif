@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from './fixtures';
+import { FindBarPage } from './pages';
 
 // Status names here exist only in the fixture's .lif.yml: the app must learn them from the config API.
 
@@ -22,6 +23,8 @@ type Page = import('@playwright/test').Page;
 const badge = (page: Page) => page.getByTestId('details').getByTestId('status');
 /** Before this marker every status reads as unknown, so an "unknown" assertion proves nothing. */
 const workflowLoaded = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-workflow', 'ready');
+
+const find = (page: Page) => new FindBarPage(page);
 
 test.describe('a custom workflow in .lif.yml', () => {
   test.use({ lifConfigExtra: workflow('review') });
@@ -76,7 +79,7 @@ test('the items table draws no row before the workflow has loaded', async ({ pag
   });
   await page.goto(`${lif.baseURL}/items`);
   // The ID set and the snapshot arrive on the socket while the workflow request waits.
-  await expect(page.getByTestId('count')).toHaveText('1 item');
+  await expect(find(page).count()).toHaveText('1 item');
   await expect(page.locator('html')).not.toHaveAttribute('data-workflow', 'ready');
   await expect(page.getByRole('row', { name: /Held back/ })).toHaveCount(0);
   release();

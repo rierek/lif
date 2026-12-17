@@ -3,7 +3,7 @@ import { useMemo, useState } from "react"
 import { DataTable, type DataTableProps, type TableView } from "@/components/data-table/data-table"
 import { fitState, initialState, toTableView, withoutExcluded, withTableView, type DataViewState } from "./data-view-model"
 
-export { EMPTY_STATE, initialState, MODES } from "./data-view-model"
+export { EMPTY_STATE, initialState, MAX_SORT, MODES, toTableView, withoutExcluded } from "./data-view-model"
 export type { DataViewState, FacetChoice, Mode } from "./data-view-model"
 export { decode, encode } from "./data-view-url"
 export type { UrlBase } from "./data-view-url"

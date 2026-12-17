@@ -98,3 +98,52 @@ export class App {
   goto = (path = '/') => this.page.goto(`${this.base}${path}`);
   url = (path: string) => `${this.base}${path}`;
 }
+
+/** The search, filter and sort bar of the items page (the FEK data-view toolbar and the lif switches next to it). */
+export class FindBarPage {
+  constructor(private page: Page) {}
+
+  search = () => this.page.getByRole('searchbox', { name: 'Search items' });
+  /** "N items", or "N of M" while something narrows the view. */
+  count = () => this.page.locator('[data-slot="result"]');
+  private group = () => this.page.getByRole('group', { name: 'Filter and sort' });
+  filterButton = () => this.group().getByRole('button', { name: /^Filter/ });
+  sortButton = () => this.group().getByRole('button', { name: /^Sort/ });
+  private popup = (name: string) => this.page.getByRole('dialog', { name });
+  blocked = () => this.page.getByTestId('filter-blocked');
+  blocking = () => this.page.getByTestId('filter-blocking');
+  scope = () => this.page.getByTestId('scope');
+  clearAll = () => this.page.getByRole('button', { name: 'Clear all' });
+  chips = () => this.page.locator('[data-slot="chip"]');
+
+  /** Opens the Filter popover on the values of `field` (`Status`, `Type`, `Priority`, `Tags`). */
+  async openField(field: string) {
+    await this.filterButton().click();
+    await this.popup('Filter').getByRole('list', { name: 'Fields' }).getByRole('button', { name: new RegExp(`^${field}`) }).click();
+  }
+  /** The Only or Not button of a value in the open popover. */
+  valueButton = (kind: 'Only' | 'Not', value: string) => this.page.getByRole('button', { name: `${kind} ${value}`, exact: true });
+  /** The number shown beside a value in the open popover. */
+  valueCount = (field: string, value: string) =>
+    this.page
+      .getByRole('list', { name: field, exact: true })
+      .getByRole('listitem')
+      .filter({ has: this.valueButton('Only', value) })
+      .locator(':scope > span[aria-hidden]');
+  close = () => this.page.keyboard.press('Escape');
+
+  /** The sort keys of the open Sort popover are set one by one: `keys` are field titles, a leading `-` means descending. */
+  async sortBy(...keys: string[]) {
+    await this.sortButton().click();
+    const popup = this.popup('Sort');
+    const set = await popup.getByRole('listitem').count();
+    for (let i = set; i < keys.length; i++) await popup.getByRole('button', { name: 'Add sort key' }).click();
+    for (let i = 0; i < keys.length; i++) {
+      const desc = keys[i]!.startsWith('-');
+      await popup.getByRole('combobox', { name: `Field of sort key ${i + 1}` }).selectOption({ label: keys[i]!.replace(/^-/, '') });
+      const direction = popup.getByRole('button', { name: new RegExp(`^Direction of sort key ${i + 1}`) });
+      if (((await direction.getAttribute('aria-label')) ?? '').endsWith('descending') !== desc) await direction.click();
+    }
+    await this.close();
+  }
+}

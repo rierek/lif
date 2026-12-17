@@ -1,9 +1,12 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { FindBarPage } from './pages';
 import { instrument } from './perf';
 
 const row = (page: Page, title: string | RegExp) => page.getByRole('row', { name: title });
-const shown = (page: Page) => page.getByTestId('count');
+const shown = (page: Page) => find(page).count();
+
+const find = (page: Page) => new FindBarPage(page);
 
 test.describe('search', () => {
   test('narrows to the server result, follows live changes and shows all again when cleared', async ({ page, lif }) => {
@@ -12,7 +15,7 @@ test.describe('search', () => {
     await page.goto(`${lif.baseURL}/items`);
     await expect(row(page, /Hay/)).toBeVisible();
 
-    await page.getByTestId('search').fill('needle');
+    await find(page).search().fill('needle');
     await expect(row(page, /Needle one/)).toBeVisible();
     await expect(row(page, /Hay/)).toHaveCount(0);
     await expect(shown(page)).toHaveText('1 of 2');
@@ -25,56 +28,56 @@ test.describe('search', () => {
     await expect(row(page, /Hay needle/)).toBeVisible({ timeout: 15_000 });
     await expect(shown(page)).toHaveText('3 of 3');
 
-    await page.getByTestId('search').fill('');
+    await find(page).search().fill('');
     await expect(shown(page)).toHaveText('3 items');
-    await expect(page.getByTestId('search')).toHaveValue('');
+    await expect(find(page).search()).toHaveValue('');
   });
 
   test('shows an empty state with the text and a button that clears it', async ({ page, lif }) => {
     await lif.create('Something');
     await page.goto(`${lif.baseURL}/items`);
-    await page.getByTestId('search').fill('zzzqqq');
+    await find(page).search().fill('zzzqqq');
     await expect(page.getByTestId('found-nothing')).toContainText('zzzqqq');
     await page.getByTestId('clear-search').click();
     await expect(row(page, /Something/)).toBeVisible();
-    await expect(page.getByTestId('search')).toHaveValue('');
+    await expect(find(page).search()).toHaveValue('');
   });
 
   test('the empty state clears the search text alone, and offers the other filters on their own button', async ({ page, lif }) => {
     await lif.create('Something', { status: 'todo' });
     await lif.create('Else', { status: 'draft' });
     await page.goto(`${lif.baseURL}/items`);
-    await page.getByTestId('facet-status').click();
-    await page.getByTestId('facet-status-include-todo').click();
+    await find(page).openField('Status');
+    await find(page).valueButton('Only', 'todo').click();
     await page.keyboard.press('Escape');
-    await page.getByTestId('search').fill('zzzqqq');
+    await find(page).search().fill('zzzqqq');
     await expect(page.getByTestId('found-nothing')).toBeVisible();
 
     await page.getByTestId('clear-search').click();
-    await expect(page.getByTestId('search')).toHaveValue('');
+    await expect(find(page).search()).toHaveValue('');
     await expect(row(page, /Something/)).toBeVisible();
     await expect(row(page, /Else/)).toHaveCount(0);
     await expect(shown(page)).toHaveText('1 of 2');
 
-    await page.getByTestId('search').fill('zzzqqq');
+    await find(page).search().fill('zzzqqq');
     await page.getByTestId('found-nothing-clear-filters').click();
     await expect(shown(page)).toHaveText('2 items');
-    await expect(page.getByTestId('search')).toHaveValue('');
+    await expect(find(page).search()).toHaveValue('');
   });
 
   test('shows the server error for a text it cannot parse and keeps the last result', async ({ page, lif }) => {
     await lif.create('Needle one');
     await lif.create('Hay');
     await page.goto(`${lif.baseURL}/items`);
-    await page.getByTestId('search').fill('needle');
+    await find(page).search().fill('needle');
     await expect(row(page, /Hay/)).toHaveCount(0);
 
-    await page.getByTestId('search').fill('"unclosed');
+    await find(page).search().fill('"unclosed');
     await expect(page.getByTestId('search-error')).toContainText('invalid search query');
     await expect(row(page, /Needle one/)).toBeVisible();
     await expect(row(page, /Hay/)).toHaveCount(0);
 
-    await page.getByTestId('search').fill('hay');
+    await find(page).search().fill('hay');
     await expect(page.getByTestId('search-error')).toHaveCount(0);
     await expect(row(page, /Hay/)).toBeVisible();
   });
@@ -83,21 +86,23 @@ test.describe('search', () => {
     await lif.create('Bravo');
     await lif.create('alpha');
     await page.goto(`${lif.baseURL}/items`);
-    await page.getByTestId('sort').selectOption('title');
-    await page.getByTestId('search').pressSequentially('alph');
-    await expect(page.getByTestId('count')).toHaveText('1 of 2');
+    await find(page).sortBy('Title');
+    await find(page).search().pressSequentially('alph');
+    await expect(find(page).count()).toHaveText('1 of 2');
     await page.goBack();
-    await expect(page.getByTestId('search')).toHaveValue('');
-    await expect(page.getByTestId('count')).toHaveText('2 items');
+    await expect(find(page).search()).toHaveValue('');
+    await expect(find(page).count()).toHaveText('2 items');
     expect(new URL(page.url()).searchParams.getAll('sort')).toEqual(['title']);
+    // Adding the sort key and choosing its field are two steps.
     await page.goBack();
-    await expect(page.getByTestId('sort')).toHaveValue('');
+    await page.goBack();
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort');
   });
 
   test('editing in the middle of the text keeps the cursor where it is', async ({ page, lif }) => {
     await lif.create('Bravo');
     await page.goto(`${lif.baseURL}/items`);
-    const box = page.getByTestId('search');
+    const box = find(page).search();
     await box.fill('abcd');
     await box.press('ArrowLeft');
     await box.press('ArrowLeft');
@@ -115,7 +120,7 @@ test.describe('search', () => {
     await lif.waitCount(6001);
     await instrument(page);
     // From the answer of the server to the commit that shows its result: the first message with an ID set after the load,
-    // and the next change of the count (`data-shown`) in the page.
+    // and the next change of the result line that names the 6000 rows found.
     await page.addInitScript(() => {
       const Native = window.WebSocket;
       let armed = false;
@@ -131,16 +136,17 @@ test.describe('search', () => {
         }
       };
       new MutationObserver(() => {
-        if (!performance.getEntriesByName('lif:found-render').length && performance.getEntriesByName('lif:found-answer').length) {
+        const result = document.querySelector('[data-slot="result"]')?.textContent ?? '';
+        if (!performance.getEntriesByName('lif:found-render').length && performance.getEntriesByName('lif:found-answer').length && result.startsWith('6000 of')) {
           performance.mark('lif:found-render');
         }
-      }).observe(document, { attributes: true, attributeFilter: ['data-shown'], subtree: true });
+      }).observe(document, { childList: true, characterData: true, subtree: true });
       addEventListener('load', () => {
         armed = true;
       });
     });
     await page.goto(`${lif.baseURL}/items?x.status=draft`);
-    await expect(shown(page)).toHaveAttribute('data-shown', '6000', { timeout: 20_000 });
+    await expect(shown(page)).toHaveText(/^6000 of/, { timeout: 20_000 });
     const [answer, render] = await page.evaluate(() => [
       performance.getEntriesByName('lif:found-answer').at(-1)?.startTime ?? null,
       performance.getEntriesByName('lif:found-render').at(-1)?.startTime ?? null

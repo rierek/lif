@@ -26,7 +26,7 @@ import {
 } from "./data-table-model"
 import { useMenuTrigger } from "./menu-trigger"
 
-export { cleared, initialView } from "./data-table-model"
+export { cleared, facets, filterRows, initialView } from "./data-table-model"
 export type { Column, RowAction, TableView, Value } from "./data-table-model"
 
 /** Every text of the table. The defaults are English; pass the texts of your language. */

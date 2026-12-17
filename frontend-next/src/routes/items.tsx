@@ -1,10 +1,10 @@
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { FacetBar, type FacetField } from '@/components/facets/facet-bar';
 import { isFiltered, tagOptions } from '@/components/facets/facet-state';
 import { toItemFilter } from '@/components/facets/item-filter';
-import { FoundNothing, SearchBox } from '@/components/facets/search-box';
-import { SortControl } from '@/components/facets/sort-control';
+import { FindBar } from '@/components/find/find-bar';
+import { findColumns } from '@/components/find/find-columns';
+import { FoundNothing } from '@/components/find/found-nothing';
 import { ItemsTable } from '@/components/items-table/items-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { closeStep, OPENED_HERE } from '@/lib/history';
@@ -83,15 +83,7 @@ export function ItemsPage() {
     openId.current = itemId;
   }, [itemId]);
 
-  const fields = useMemo<FacetField[]>(
-    () => [
-      { id: 'status', title: 'Status', options: workflow.statuses.map((e) => e.name) },
-      { id: 'type', title: 'Type', options: workflow.types.map((e) => e.name) },
-      { id: 'priority', title: 'Priority', options: workflow.priorities.map((e) => e.name), none: workflow.defaults.priority },
-      { id: 'tags', title: 'Tags', options: tagOptions(all.values()) }
-    ],
-    [workflow, all]
-  );
+  const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
   const scopable = useMemo(() => {
     const parents = new Set<string>();
     for (const row of all.values()) if (row.parentId) parents.add(row.parentId);
@@ -104,19 +96,15 @@ export function ItemsPage() {
     <div className={docked ? cn('grid items-start gap-4', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_28rem]') : undefined}>
       {/* Expanded, the list gives up its room but keeps its width and scroll; hidden, it leaves the tab order and the accessibility tree. */}
       <div className={cn('min-w-0', docked && expanded && 'invisible h-0 overflow-hidden')}>
-      <div className="mb-3 grid gap-2">
-        <SearchBox value={state.search} onChange={(text) => change({ ...state, search: text }, state.search !== '')} error={found.error} />
-        <FacetBar
-          state={state}
-          onChange={change}
-          fields={fields}
-          rows={found.rows}
-          total={all.size}
-          shown={found.rows.length}
-          scopeLabel={state.scope === null ? undefined : (all.get(state.scope)?.title ?? state.scope)}
-        />
-        <SortControl state={state} onChange={change} />
-      </div>
+      <FindBar
+        state={state}
+        onChange={change}
+        columns={columns}
+        rows={found.rows}
+        total={all.size}
+        scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
+        error={found.error}
+      />
       <ItemsTable
         rows={rows}
         loading={!workflow.ready || (all.size === 0 && !live)}

@@ -2,6 +2,10 @@ import { useRef, useState } from 'react';
 import { Drawer, DrawerContent, DrawerHeader } from '@/components/ui/drawer';
 import { useItem, useStoreLoaded } from '@/lib/use-items';
 import { ItemHeaderMeta } from '@/components/item-detail/header-meta';
+import { ConflictBanner } from '@/components/item-edit/conflict-banner';
+import { conflictBannerProps } from '@/components/item-edit/conflict-banner-model';
+import { WriteNotice } from '@/components/item-edit/write-notice';
+import { useItemWrite } from '@/lib/use-item-write';
 import { ItemDetails } from './item-details';
 
 export interface ItemDrawerProps {
@@ -28,6 +32,22 @@ export interface ItemDrawerProps {
 const DOCKED = 'h-(--dock-h) max-h-(--dock-h) data-expanded:[--drawer-px:max(1rem,calc((100cqw-76rem)/2))]';
 
 const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse' };
+
+/** Below the header: the banner of a foreign change over a pending one, or the message of a refused write; nothing otherwise. */
+function ItemConflict({ id }: { id: string }) {
+  const { view, keepMine, reload, dismiss } = useItemWrite(id);
+  const props = conflictBannerProps(view, { keepMine: () => void keepMine(), reload });
+  return (
+    <>
+      <WriteNotice view={view} onDismiss={dismiss} />
+      {props && (
+        <div className="mb-4">
+          <ConflictBanner {...props} />
+        </div>
+      )}
+    </>
+  );
+}
 
 /**
  * The drawer of the open item, loaded on the first open and kept mounted after it. The page owns the URL: it sets `open` by `item`
@@ -58,6 +78,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
         <DrawerHeader ref={title} tabIndex={-1} labels={LABELS} meta={<ItemHeaderMeta id={id} />} className="not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
           {item?.title ?? (loaded ? id : 'Loading')}
         </DrawerHeader>
+        <ItemConflict id={id} />
         <ItemDetails key={gone ? 'gone' : 'here'} id={id} onScope={onScope} />
       </DrawerContent>
     </Drawer>

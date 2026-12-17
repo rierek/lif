@@ -1,4 +1,5 @@
 import { ChangeType, type ItemRowFragment, type UpdateItemInput } from '@/graphql/generated';
+import { mergePatch } from '@/lib/patch-merge';
 
 export type Row = ItemRowFragment;
 
@@ -80,8 +81,9 @@ export function createLiveStore(schedule: Schedule = frameOrTimer) {
     /** Starts a draft from the row on screen, or returns the one that exists. `undefined` when the item is not in the store. */
     beginDraft(id: string): Draft | undefined {
       const existing = drafts.get(id);
-      if (existing) return existing;
       const row = snapshot.rows.get(id);
+      // A draft without a change holds nothing the user wrote: it starts again from the row on screen.
+      if (existing && (Object.keys(existing.patch).length > 0 || !row)) return existing;
       if (!row) return undefined;
       const draft: Draft = { id, baseEtag: row.etag, patch: {} };
       drafts.set(id, draft);
@@ -92,7 +94,14 @@ export function createLiveStore(schedule: Schedule = frameOrTimer) {
     editDraft(id: string, patch: ItemPatch): void {
       const draft = drafts.get(id);
       if (!draft) throw new Error(`no draft for ${id}`);
-      drafts.set(id, { ...draft, patch: { ...draft.patch, ...patch } });
+      drafts.set(id, { ...draft, patch: mergePatch(draft.patch, patch) });
+      listeners.forEach((fn) => fn());
+    },
+    /** Moves the draft onto another base etag (the person chose to keep their change over a foreign one). */
+    rebaseDraft(id: string, etag: string): void {
+      const draft = drafts.get(id);
+      if (!draft) return;
+      drafts.set(id, { ...draft, baseEtag: etag });
       listeners.forEach((fn) => fn());
     },
     /** Drops the draft (the user cancels the edit). */
@@ -101,13 +110,15 @@ export function createLiveStore(schedule: Schedule = frameOrTimer) {
     },
     /**
      * A save of `saved` succeeded and the server answered with `etag`. That draft is done and goes. An edit made while the save ran
-     * stays and moves its base to `etag`: the server holds the saved part now, so the next save must not conflict with it.
+     * stays and moves its base to `etag`: the server holds the saved part now, so the next save must not conflict with it. `rest` is
+     * the part of that edit the save did not carry; without it the whole draft stays.
      */
-    settleDraft(id: string, saved: Draft, etag: string): void {
+    settleDraft(id: string, saved: Draft, etag: string, rest?: ItemPatch): void {
       const draft = drafts.get(id);
       if (!draft) return;
-      if (draft === saved) drafts.delete(id);
-      else drafts.set(id, { ...draft, baseEtag: etag });
+      const patch = rest ?? draft.patch;
+      if (draft === saved || Object.keys(patch).length === 0) drafts.delete(id);
+      else drafts.set(id, { ...draft, baseEtag: etag, patch });
       listeners.forEach((fn) => fn());
     },
     push(event: ChangeEvent): void {

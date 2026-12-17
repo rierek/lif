@@ -545,14 +545,25 @@ func (c *Core) CheckAllLinks() *LinkCheckResult {
 // Returns the number of links removed.
 func (c *Core) RemoveLinksTo(targetID string) (int, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.removeLinksToLocked(targetID)
+	n, err := c.removeLinksToLocked(targetID)
+	events := c.takeVanishedLocked()
+	c.mu.Unlock()
+	c.fanOut(events)
+	return n, err
 }
 
 // removeLinksToLocked is RemoveLinksTo with c.mu held for writing.
 func (c *Core) removeLinksToLocked(targetID string) (int, error) {
 	removed := 0
 	for _, b := range c.items {
+		if b.Parent != targetID && !slices.Contains(b.Blocking, targetID) && !slices.Contains(b.BlockedBy, targetID) {
+			continue
+		}
+		// Another process deleted this item and the watcher has not said so yet:
+		// saving it here would undo that delete.
+		if c.dropVanishedLocked(b.ID) {
+			continue
+		}
 		changed := false
 
 		// Remove parent link

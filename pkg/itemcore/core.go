@@ -150,6 +150,7 @@ type Core struct {
 	items         map[string]*item.Item // ID -> Item
 	dirty         map[string]bool       // IDs of items modified in runtime but not yet persisted to disk
 	worktreeLinks map[string]string     // item ID -> worktree path (items linked to a worktree)
+	vanished      []string              // IDs dropped by dropVanishedLocked, not yet published as DELETED
 
 	// incoming is the reverse link index: target item ID -> the links pointing
 	// at it. Derived state, rebuilt lazily from items — every mutation of items
@@ -1000,6 +1001,12 @@ func (c *Core) idInUseLocked(id string) bool {
 	if _, ok := c.items[id]; ok {
 		return true
 	}
+	return c.idFileOnDisk(id)
+}
+
+// idFileOnDisk reports whether a file of the store (top level or one directory
+// down) carries id, whatever the core holds in memory.
+func (c *Core) idFileOnDisk(id string) bool {
 	prefix := id + "--"
 	var subdirs []string
 	entries, _ := os.ReadDir(c.root)
@@ -1352,12 +1359,14 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 func (c *Core) Delete(id string, ifMatch *string) error {
 	c.mu.Lock()
 	targetID, err := c.deleteLocked(id, ifMatch)
+	events := c.takeVanishedLocked()
 	c.mu.Unlock()
 	// targetID is set once the item has left the store, also when removing the
 	// links failed afterwards.
 	if targetID != "" {
-		c.fanOut([]ItemEvent{{Type: EventDeleted, ItemID: targetID}})
+		events = append(events, ItemEvent{Type: EventDeleted, ItemID: targetID})
 	}
+	c.fanOut(events)
 	return err
 }
 

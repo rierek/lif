@@ -47,10 +47,11 @@ test.describe('the bar and the table', () => {
     await expect(page.locator('[data-slot="result"]')).toBeVisible();
   });
 
-  test('the Status column shows without section headings, and Columns in the bar hides it', async ({ page, lif }) => {
+  test('the Status column shows without section headings, and Columns in the bar hides it', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a phone never shows Status as a column: items-table.spec covers it');
     await lif.create('Alpha');
     await page.goto(`${lif.baseURL}/items`);
-    // The section headings carry the status; the menu still offers the column.
+    // The section headings carry the status; the menu lists the column as taken.
     await expect(page.getByTestId('section').first()).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(0);
     await page.getByRole('searchbox').fill('Alpha');

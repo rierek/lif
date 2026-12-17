@@ -77,6 +77,7 @@ func (m model) openDeleteConfirm() model {
 	m.delTitle = b.Title
 	m.delChildren = 0
 	m.delLinks = 0
+	m.delETag = b.ETag()
 	if m.idx != nil {
 		m.delChildren = len(m.idx.Children[b.ID])
 		m.delLinks = countLinkedBeans(m.idx, b.ID)
@@ -107,16 +108,15 @@ func countLinkedBeans(idx *data.Index, id string) int {
 }
 
 // keyDeleteConfirm drives the open Delete-Confirm: enter fires
-// data.Store.Delete (NO --if-match -- the beans CLI's `delete` subcommand
-// takes no etag at all, mutations.go Delete's own doc-stamp; m.beanETag(id)
-// is still consulted here, but ONLY for its ok bool, the same vanished-
-// target guard shape as every other overlay's applyXSelection/
-// applyEditorFinished), esc/n cancels without mutating anything (Port devd
-// keyDelete's own esc/n cancel, DD2-174). Cursor-clamping after a successful
-// delete needs NO new logic here: applyMutationResult's unconditional reload
-// (design decision d) runs applyLoaded's EXISTING oldPos-fallback path
-// (update.go, T8/E1) exactly like any other reload that drops the cursored
-// bean.
+// data.Store.Delete with the etag the dialog was opened on (delETag), so an
+// item that changed on disk since then fails with the conflict error and is
+// not deleted; the item moves to the trash and can be restored. m.beanETag(id)
+// is consulted only for its ok bool, the vanished-target guard every other
+// overlay has. esc/n cancels without mutating anything (Port devd keyDelete's
+// own esc/n cancel, DD2-174). Cursor-clamping after a successful delete needs
+// NO new logic here: applyMutationResult's unconditional reload (design
+// decision d) runs applyLoaded's EXISTING oldPos-fallback path (update.go,
+// T8/E1) exactly like any other reload that drops the cursored bean.
 func (m model) keyDeleteConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case keybind.Matches(msg, keys.Cancel):
@@ -135,8 +135,8 @@ func (m model) keyDeleteConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
 			return m, toastCmd
 		}
-		store := m.store
-		return m, mutateCmd(store, func() error { return store.Delete(id) })
+		store, etag := m.store, m.delETag
+		return m, mutateCmd(store, func() error { return store.Delete(id, etag) })
 	}
 	return m, nil
 }
@@ -181,8 +181,9 @@ func (m model) deleteBox() string {
 	default:
 		b.WriteString(fmt.Sprintf("%d items lose their blocking/blocked-by link to this item\n", m.delLinks))
 	}
-	b.WriteString("\n" + lipgloss.NewStyle().Foreground(theme.Red).Render("Irreversible.") + "\n")
+	b.WriteString("\n" + lipgloss.NewStyle().Foreground(theme.Red).Render("Moves to the trash.") + "\n")
+	b.WriteString("Restore it with: lif trash restore " + m.mutTarget + "\n")
 	w := clampModalWidth(48, m.width)
-	b.WriteString("\n" + wrapText(renderBindings([]keybind.Binding{relabelKeys(keys.Confirm, "delete permanently"), relabelKeys(keys.Cancel, "cancel")}), modalContentWidth(w)))
+	b.WriteString("\n" + wrapText(renderBindings([]keybind.Binding{relabelKeys(keys.Confirm, "move to trash"), relabelKeys(keys.Cancel, "cancel")}), modalContentWidth(w)))
 	return modalBox(b.String(), w, theme.Red)
 }

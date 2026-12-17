@@ -35,7 +35,7 @@ func TestItemIdsChangedDeletedRootSendsEmptySet(t *testing.T) {
 	if got, ok := recvWithin(t, ch, 2*time.Second, "first set"); !ok || !slices.Equal(got, []string{"kid"}) {
 		t.Fatalf("first set = %v, want [kid]", got)
 	}
-	if err := core.Delete("root"); err != nil {
+	if err := core.Delete("root", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, ok := recvWithin(t, ch, 2*time.Second, "set after delete"); !ok || len(got) != 0 {

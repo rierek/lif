@@ -7,6 +7,7 @@ import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';
 import { DataTableColumnsMenu } from '@/components/data-table/data-table';
 import { toTableView } from '@/components/data-view/data-view';
+import { TrashUndo } from '@/components/trash/trash-undo';
 import { ItemsTable, itemsColumns } from '@/components/items-table/items-table';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
 import type { DataViewState } from '@/components/data-view/data-view';
@@ -184,6 +185,7 @@ export function ItemsPage() {
           />
         </Suspense>
       )}
+      <TrashUndo />
     </div>
   );
 }

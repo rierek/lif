@@ -153,6 +153,17 @@ func (r *CoreResolver) ItemParent(ctx context.Context, obj *item.Item) (*item.It
 	return parent, err
 }
 
+// ItemIncomingLinks lists the links that point at obj: parent, blocking and
+// blocked_by links of every item, archived ones included.
+func (r *CoreResolver) ItemIncomingLinks(ctx context.Context, obj *item.Item) ([]*itemcore.IncomingLink, error) {
+	found := r.Core.FindIncomingLinks(obj.ID)
+	links := make([]*itemcore.IncomingLink, len(found))
+	for i := range found {
+		links[i] = &found[i]
+	}
+	return links, nil
+}
+
 // ItemChildren resolves the child items.
 func (r *CoreResolver) ItemChildren(ctx context.Context, obj *item.Item, filter *model.ItemFilter) ([]*item.Item, error) {
 	incoming := r.Core.FindIncomingLinks(obj.ID)

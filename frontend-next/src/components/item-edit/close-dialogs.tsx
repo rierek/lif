@@ -3,12 +3,10 @@ import { Dialog } from '@/components/dialog/dialog';
 import { mutator } from '@/lib/client';
 import { ConflictError } from '@/lib/mutate';
 import { useItemWrite } from '@/lib/use-item-write';
+import { BUTTON, FOCUS, PRIMARY } from './dialog-styles';
 
 export type CloseKind = 'complete' | 'scrap';
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
-const BUTTON = `min-h-10 rounded-md border border-border-strong px-3 py-1.5 text-sm text-text hover:bg-inset disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
-const PRIMARY = `min-h-10 rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
 const FIELD = `w-full rounded-md border border-border-strong bg-transparent px-3 py-2 text-sm text-text placeholder:text-text-muted ${FOCUS}`;
 
 const COPY = {
@@ -79,8 +77,6 @@ export function CloseDialog({ id, kind, returnTo, heading, onClose }: { id: stri
       onOpenChange={(open) => !open && onClose()}
       title={title}
       size="sm"
-      // Above the drawer (z-40) that holds the buttons; the FEK dialog sets no z-index of its own. Remove with beans-abou.
-      className="z-50"
       // Base UI would focus the first tabbable child of the non-tabbable heading (the title button); focus the heading itself and return false.
       finalFocus={() => {
         if (!done.current) return returnTo.current;

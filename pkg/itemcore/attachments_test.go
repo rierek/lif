@@ -263,7 +263,7 @@ func TestDelete_removesAttachments(t *testing.T) {
 	})
 	writeAttachment(t, c, "tp-aaaa", "DESIGN.md", "# Design\n")
 
-	if err := c.Delete("tp-aaaa"); err != nil {
+	if err := c.Delete("tp-aaaa", nil); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(c.Root(), AttachmentsDir, "tp-aaaa")); !os.IsNotExist(err) {

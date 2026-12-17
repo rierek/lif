@@ -275,6 +275,20 @@ func TestCreateDefaultsFallBack(t *testing.T) {
 	}
 }
 
+// A default_priority the list lacks is not what an item without a priority
+// counts as: createDefaults answers with the sorter's resolved priority, the
+// one rule the client filter and order read.
+func TestCreateDefaultsPriorityIsTheSorters(t *testing.T) {
+	resolver, _ := loadFixtureResolver(t, "beans:\n  prefix: x-\n  default_priority: nonesuch\n")
+	got, err := resolver.Query().CreateDefaults(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Priority != "normal" {
+		t.Errorf("createDefaults.priority = %q, want normal: the sorter's fallback for an unlisted default_priority", got.Priority)
+	}
+}
+
 // Editing the project file changes the answer after a reload: types are
 // renamed, added, removed and reordered (types_exclusive); statuses and
 // priorities are appended, and a built-in priority is overridden.

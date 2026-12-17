@@ -156,8 +156,9 @@ type ConfigValue struct {
 	AllowedParents []string `json:"allowedParents,omitempty"`
 }
 
-// What a create form starts with. `priority` is `lif.default_priority`, else
-// "normal", which is what the server gives an item created without one.
+// What a create form starts with. `priority` is the one the sorter counts an item
+// without a priority as: `lif.default_priority` when listed, else "normal", else
+// the first listed priority.
 type CreateDefaults struct {
 	Status   string `json:"status"`
 	Type     string `json:"type"`

@@ -81,6 +81,10 @@ func NewSorter(statusNames, priorityNames, typeNames []string, defaultPriority s
 	}
 }
 
+// DefaultPriority is the priority an item without one counts as: the one
+// NewSorter resolved (see listedDefault).
+func (s *Sorter) DefaultPriority() string { return s.defaultPriority }
+
 // Sort orders items in place by key. desc reverses the finished ordering, so
 // every key gains a direction; with SortOrder the reversal also flips the
 // parent groups.

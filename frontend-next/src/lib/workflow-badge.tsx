@@ -16,7 +16,7 @@ export const PriorityBadge = ({ priority }: { priority: string }) => (
   <Badge entry={useWorkflow().priority(priority)} testId="priority" />
 );
 
-/** The status as a colour dot alone; the name is its accessible name and its tooltip. */
+/** The status as a colour dot and its glyph (symbol, else short), so the meaning does not hang on colour; the name is the accessible name and the tooltip. */
 export function StatusDot({ status }: { status: string }) {
   const entry = useWorkflow().status(status);
   return (
@@ -27,8 +27,12 @@ export function StatusDot({ status }: { status: string }) {
       data-testid="status"
       data-known={entry.known}
       data-color={entry.color}
-      className="mt-[0.45rem] size-2 shrink-0 rounded-full"
-      style={{ backgroundColor: colorValue(entry.color) }}
-    />
+      className="inline-flex h-5 shrink-0 items-center gap-1"
+    >
+      <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: colorValue(entry.color) }} />
+      <span aria-hidden data-testid="status-glyph" className="min-w-[1ch] text-center text-[0.625rem] leading-none text-text-muted">
+        {entry.symbol || entry.short}
+      </span>
+    </span>
   );
 }

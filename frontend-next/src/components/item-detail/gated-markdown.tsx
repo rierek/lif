@@ -15,7 +15,7 @@ const LABELS = {
 
 // The placeholder is a link of the text, drawn as a quiet button.
 const PLACEHOLDER =
-  "[&_a[href^='#remote-media-']]:my-1 [&_a[href^='#remote-media-']]:inline-flex [&_a[href^='#remote-media-']]:rounded-sm [&_a[href^='#remote-media-']]:border [&_a[href^='#remote-media-']]:border-border-strong [&_a[href^='#remote-media-']]:px-2 [&_a[href^='#remote-media-']]:py-0.5 [&_a[href^='#remote-media-']]:text-xs [&_a[href^='#remote-media-']]:text-text-muted [&_a[href^='#remote-media-']]:no-underline [&_a[href^='#remote-media-']]:hover:text-text";
+  "[&_a[href^='#remote_media_']]:my-1 [&_a[href^='#remote_media_']]:inline-flex [&_a[href^='#remote_media_']]:rounded-sm [&_a[href^='#remote_media_']]:border [&_a[href^='#remote_media_']]:border-border-strong [&_a[href^='#remote_media_']]:px-2 [&_a[href^='#remote_media_']]:py-0.5 [&_a[href^='#remote_media_']]:text-xs [&_a[href^='#remote_media_']]:text-text-muted [&_a[href^='#remote_media_']]:no-underline [&_a[href^='#remote_media_']]:hover:text-text";
 
 // Headings of a description stay below the title of the item (16px): they structure the text, they do not compete with it.
 const HEADINGS =

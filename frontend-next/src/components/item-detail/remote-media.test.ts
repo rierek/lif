@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gateRemote, remoteMedia } from './remote-media';
+import { slugOf } from '@/components/markdown/markdown-format';
+import { gateRemote, REMOTE_PREFIX, remoteMedia } from './remote-media';
 
 const origin = 'http://app.test';
 
@@ -18,10 +19,10 @@ describe('remote media', () => {
     const found = remoteMedia(source, origin);
     expect(found.map((m) => m.key)).toEqual(['https://x.example/a.png#0', 'https://x.example/a.png#1']);
     expect(gateRemote(source, found, new Set())).toBe(
-      'Before [Load image from x.example](#remote-media-0) and [Load image from x.example](#remote-media-1) after'
+      'Before [Load image from x.example](#remote_media_0) and [Load image from x.example](#remote_media_1) after'
     );
     expect(gateRemote(source, found, new Set([found[1]!.key]))).toBe(
-      'Before [Load image from x.example](#remote-media-0) and ![b](https://x.example/a.png) after'
+      'Before [Load image from x.example](#remote_media_0) and ![b](https://x.example/a.png) after'
     );
   });
 
@@ -29,6 +30,14 @@ describe('remote media', () => {
     const source = '[![a](https://x.example/a.png)](https://z.example/)\n\n```\n![no](https://x.example/n.png)\n```';
     const found = remoteMedia(source, origin);
     expect(found).toHaveLength(1);
-    expect(gateRemote(source, found, new Set())).toMatch(/^\[Load image from x\.example\]\(#remote-media-0\)\n\n```/);
+    expect(gateRemote(source, found, new Set())).toMatch(/^\[Load image from x\.example\]\(#remote_media_0\)\n\n```/);
+  });
+});
+
+describe('placeholder address', () => {
+  it('is a fragment that no heading slug can be', () => {
+    const fragment = `${REMOTE_PREFIX}0`.slice(1);
+    expect(slugOf(fragment)).not.toBe(fragment);
+    expect(slugOf('remote media 0')).not.toBe(fragment);
   });
 });

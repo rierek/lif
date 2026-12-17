@@ -56,10 +56,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
         <DrawerHeader ref={title} tabIndex={-1} labels={LABELS} meta={<ItemHeaderMeta id={id} />} className="outline-none">
           {item?.title ?? (loaded ? id : 'Loading')}
         </DrawerHeader>
-        {/* The content lays itself out by the width it gets (`@3xl:`), the panel is a size container only while expanded. */}
-        <div className="@container">
-          <ItemDetails key={gone ? 'gone' : 'here'} id={id} />
-        </div>
+        <ItemDetails key={gone ? 'gone' : 'here'} id={id} />
       </DrawerContent>
     </Drawer>
   );

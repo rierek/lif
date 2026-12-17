@@ -61,3 +61,21 @@ func TestNewSorterEmptyDefaultPriorityIsNormal(t *testing.T) {
 		t.Errorf("order = %v, want [c b a]", got)
 	}
 }
+
+func TestListedDefault(t *testing.T) {
+	for _, tt := range []struct {
+		list []string
+		want string
+		got  string
+	}{
+		{[]string{"high", "normal", "low"}, "low", "low"},
+		{[]string{"high", "normal", "low"}, "ghost", "normal"},
+		{[]string{"high", "normal", "low"}, "", "normal"},
+		{[]string{"urgent", "later"}, "ghost", "urgent"},
+		{nil, "ghost", "normal"},
+	} {
+		if got := listedDefault(tt.list, tt.want); got != tt.got {
+			t.Errorf("listedDefault(%v, %q) = %q, want %q", tt.list, tt.want, got, tt.got)
+		}
+	}
+}

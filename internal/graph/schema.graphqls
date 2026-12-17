@@ -15,6 +15,12 @@ type Query {
   items(filter: ItemFilter): [Item!]!
 
   """
+  The IDs of the items `items(filter:)` selects, without the item data. With
+  `filter.search` they come in relevance order, otherwise in `items` order.
+  """
+  itemIds(filter: ItemFilter): [ID!]!
+
+  """
   List active git worktrees created by items
   """
   worktrees: [Worktree!]!
@@ -165,8 +171,17 @@ type Subscription {
   A client that cannot keep up also receives an INITIAL_SNAPSHOT: when the
   server has to drop events for a slow subscriber, it sends the full state
   again rather than letting the client build on an incomplete history.
+
+  Items of the archive directory stay out of the snapshot and the events
+  unless includeArchived is true. A subscriber that holds an item and sees it
+  archived receives a DELETED event for it.
+
+  Select only the row fields to keep frames small: id, title, status, type,
+  priority, tags, parentId, blockedByIds, blockingIds, order, createdAt,
+  updatedAt and etag. The body and the extra keys load with the open item
+  through item(id).
   """
-  itemChanged(includeInitial: Boolean = false): ItemChangeEvent!
+  itemChanged(includeInitial: Boolean = false, includeArchived: Boolean = false): ItemChangeEvent!
 
   """
   Subscribe to worktree changes. Emits the full list of active worktrees
@@ -192,6 +207,13 @@ type Subscription {
   The main workspace uses ID "__central__".
   """
   workspaceStatuses: [WorkspaceStatus!]!
+
+  """
+  Subscribe to the ID set `itemIds(filter:)` returns. Emits the current set
+  first, then a new set whenever a change alters it (once per change batch at
+  most). A change that leaves the set as it was emits nothing.
+  """
+  itemIdsChanged(filter: ItemFilter): [ID!]!
 }
 
 """
@@ -609,6 +631,8 @@ input ItemFilter {
   noBlockedBy: Boolean
   "Exclude items that inherit a terminal status (scrapped or completed) from an ancestor"
   excludeImplicitTerminal: Boolean
+  "Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error."
+  descendantsOf: ID
 }
 
 """

@@ -614,10 +614,13 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 	}
 	// Capture searchIndex reference while holding lock
 	idx := c.searchIndex
+	// The index holds one document per item, so the store size is a limit no
+	// hit list can exceed: a body-only hit is never cut off.
+	limit := max(len(c.items), 1)
 	c.mu.Unlock()
 
 	// Perform search outside the lock (Bleve is thread-safe)
-	ids, err := idx.Search(query, search.DefaultSearchLimit)
+	ids, err := idx.Search(query, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -1384,7 +1387,7 @@ func (c *Core) Archive(id string) error {
 	}
 
 	// Check if already archived
-	if c.isArchivedPath(targetItem.Path) {
+	if IsArchivedPath(targetItem.Path) {
 		c.mu.Unlock()
 		return nil // Already archived, nothing to do
 	}
@@ -1437,7 +1440,7 @@ func (c *Core) Unarchive(id string) error {
 	}
 
 	// Check if not archived
-	if !c.isArchivedPath(targetItem.Path) {
+	if !IsArchivedPath(targetItem.Path) {
 		return nil // Not archived, nothing to do
 	}
 
@@ -1469,11 +1472,12 @@ func (c *Core) IsArchived(id string) bool {
 		return false
 	}
 
-	return c.isArchivedPath(b.Path)
+	return IsArchivedPath(b.Path)
 }
 
-// isArchivedPath returns true if the path indicates an archived item.
-func (c *Core) isArchivedPath(path string) bool {
+// IsArchivedPath returns true if the store-relative path lies in the archive
+// directory.
+func IsArchivedPath(path string) bool {
 	return strings.HasPrefix(path, ArchiveDir+string(filepath.Separator)) ||
 		strings.HasPrefix(path, ArchiveDir+"/")
 }
@@ -1501,7 +1505,7 @@ func (c *Core) LoadAndUnarchive(id string) (*item.Item, error) {
 	}
 
 	// If already in main directory, just return it
-	if !c.isArchivedPath(b.Path) {
+	if !IsArchivedPath(b.Path) {
 		return b.Clone(), nil
 	}
 
@@ -1596,7 +1600,7 @@ func (c *Core) ValidatePrefixConsistency() string {
 	// a foreign/legacy ID scheme we don't otherwise understand.
 	prefixesSeen := make(map[string]bool)
 	for itemID, b := range c.items {
-		if c.isArchivedPath(b.Path) {
+		if IsArchivedPath(b.Path) {
 			continue
 		}
 		if p, ok := c.config.PrefixOf(itemID); ok {

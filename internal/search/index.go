@@ -2,6 +2,7 @@
 package search
 
 import (
+	"fmt"
 	"github.com/blevesearch/bleve/v2"
 	"github.com/blevesearch/bleve/v2/mapping"
 	"github.com/rierek/lif/pkg/item"
@@ -109,7 +110,8 @@ func (idx *Index) DeleteItem(id string) error {
 // DefaultSearchLimit is the default maximum number of search results.
 const DefaultSearchLimit = 1000
 
-// Search executes a search query and returns matching item IDs.
+// Search executes a search query and returns matching item IDs. A query that
+// does not parse returns an error naming the query text.
 // The limit parameter controls the maximum number of results (0 uses DefaultSearchLimit).
 func (idx *Index) Search(queryStr string, limit int) ([]string, error) {
 	if limit <= 0 {
@@ -122,7 +124,12 @@ func (idx *Index) Search(queryStr string, limit int) ([]string, error) {
 	// - Wildcards: "auth*"
 	// - Phrases: "\"user login\""
 	// - Field-specific: "title:login"
-	query := bleve.NewQueryStringQuery(queryStr)
+	// Only a syntax error is "invalid search query"; a failure of the index
+	// itself keeps its own text.
+	query, err := bleve.NewQueryStringQuery(queryStr).Parse()
+	if err != nil {
+		return nil, fmt.Errorf("invalid search query %q: %w", queryStr, err)
+	}
 
 	searchRequest := bleve.NewSearchRequest(query)
 	searchRequest.Size = limit

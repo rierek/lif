@@ -139,6 +139,36 @@
       ]
     },
     {
+      "name": "default-flat asc",
+      "key": "default-flat",
+      "desc": false,
+      "expected": [
+        "a3",
+        "a1",
+        "a2",
+        "a8",
+        "a4",
+        "a6",
+        "a7",
+        "a5"
+      ]
+    },
+    {
+      "name": "default-flat desc",
+      "key": "default-flat",
+      "desc": true,
+      "expected": [
+        "a5",
+        "a7",
+        "a6",
+        "a4",
+        "a8",
+        "a2",
+        "a1",
+        "a3"
+      ]
+    },
+    {
       "name": "order asc",
       "key": "order",
       "desc": false,

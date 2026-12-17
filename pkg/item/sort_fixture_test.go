@@ -68,7 +68,7 @@ func TestOrderFixture(t *testing.T) {
 	}
 	keys := map[string]string{
 		"default": SortDefault, "order": SortOrder, "priority": SortPriority, "updated": SortUpdated,
-		"created": SortCreated, "title": SortTitle, "status": SortStatus, "id": SortID,
+		"created": SortCreated, "title": SortTitle, "status": SortStatus, "id": SortID, "default-flat": SortDefaultFlat,
 	}
 	s := NewSorter(fx.Config.Statuses, fx.Config.Priorities, fx.Config.Types, fx.Config.DefaultPriority)
 

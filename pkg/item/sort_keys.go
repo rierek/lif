@@ -48,6 +48,20 @@ func newRankTable(names []string) rankTable {
 	return t
 }
 
+// listedDefault is want when list has it, else "normal", else list[0]; "normal"
+// for an empty list.
+func listedDefault(list []string, want string) string {
+	for _, v := range []string{want, "normal"} {
+		if slices.Contains(list, v) {
+			return v
+		}
+	}
+	if len(list) > 0 {
+		return list[0]
+	}
+	return "normal"
+}
+
 func (t rankTable) rank(v string) int {
 	if r, ok := t.pos[v]; ok {
 		return r
@@ -56,13 +70,14 @@ func (t rankTable) rank(v string) int {
 }
 
 // NewSorter builds a Sorter over the configured lists. An item without a
-// priority counts as defaultPriority, "normal" when that is empty.
+// priority counts as defaultPriority when the priority list has it, else as
+// "normal", else as the first listed priority.
 func NewSorter(statusNames, priorityNames, typeNames []string, defaultPriority string) *Sorter {
 	return &Sorter{
 		status:          newRankTable(statusNames),
 		priority:        newRankTable(priorityNames),
 		typ:             newRankTable(typeNames),
-		defaultPriority: cmp.Or(defaultPriority, "normal"),
+		defaultPriority: listedDefault(priorityNames, defaultPriority),
 	}
 }
 

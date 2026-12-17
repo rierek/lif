@@ -81,7 +81,11 @@ type enums struct {
 
 func newEnums(cfg *config.Config, statuses, types, priorities []string) *enums {
 	e := &enums{cfg: cfg, statuses: statuses, types: types, priorities: priorities}
-	e.sorter = item.NewSorter(statuses, priorities, types, cfg.GetDefaultPriority())
+	if cfg != nil {
+		e.sorter = cfg.Sorter()
+	} else {
+		e.sorter = item.NewSorter(statuses, priorities, types, "")
+	}
 	return e
 }
 

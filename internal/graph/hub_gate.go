@@ -32,6 +32,7 @@ const (
 var rootFieldClasses = map[string]fieldClass{
 	"Query.item":                  itemField,
 	"Query.items":                 itemField,
+	"Query.itemIds":               itemField,
 	"Query.hasDirtyItems":         itemField,
 	"Query.projectName":           itemField,
 	"Query.mainBranch":            itemField,
@@ -83,6 +84,7 @@ var rootFieldClasses = map[string]fieldClass{
 	"Mutation.executeAgentAction":         hubField,
 
 	"Subscription.itemChanged":         itemField,
+	"Subscription.itemIdsChanged":      itemField,
 	"Subscription.worktreesChanged":    hubField,
 	"Subscription.agentSessionChanged": hubField,
 	"Subscription.activeAgentStatuses": hubField,

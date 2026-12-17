@@ -2,12 +2,17 @@ package itemgraph
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/rierek/lif/internal/gitutil"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph/model"
 )
+
+// ErrUnknownRoot marks a descendantsOf filter whose root item does not exist.
+var ErrUnknownRoot = errors.New("unknown item")
 
 // Item returns a single item by ID, or nil if not found.
 func (r *CoreResolver) Item(ctx context.Context, id string) (*item.Item, error) {
@@ -20,26 +25,56 @@ func (r *CoreResolver) Item(ctx context.Context, id string) (*item.Item, error) 
 
 // Items returns a filtered, sorted list of items.
 func (r *CoreResolver) Items(ctx context.Context, filter *model.ItemFilter) ([]*item.Item, error) {
-	var items []*item.Item
+	result, _, err := r.filtered(filter)
+	if err != nil {
+		return nil, err
+	}
+	r.sortItems(result)
+	return result, nil
+}
 
-	// If search filter is provided, start with search results
-	if filter != nil && filter.Search != nil && *filter.Search != "" {
-		searchResults, err := r.Core.Search(*filter.Search)
-		if err != nil {
-			return nil, err
+// ItemIDs returns the IDs of the items Items would return. With a search
+// text they come in relevance order (Bleve hits, then substring hits);
+// without one they come in the order Items uses.
+func (r *CoreResolver) ItemIDs(ctx context.Context, filter *model.ItemFilter) ([]string, error) {
+	result, searched, err := r.filtered(filter)
+	if err != nil {
+		return nil, err
+	}
+	if !searched {
+		r.sortItems(result)
+	}
+	ids := make([]string, len(result))
+	for i, b := range result {
+		ids[i] = b.ID
+	}
+	return ids, nil
+}
+
+// filtered returns the items matching filter, unsorted. searched reports
+// that filter.Search was set, so the order is the search relevance order.
+func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, searched bool, err error) {
+	if filter != nil && filter.DescendantsOf != nil && *filter.DescendantsOf != "" {
+		if _, ok := r.Core.NormalizeID(*filter.DescendantsOf); !ok {
+			return nil, false, fmt.Errorf("descendantsOf: %w %q", ErrUnknownRoot, *filter.DescendantsOf)
 		}
-		items = searchResults
+	}
+	if filter != nil && filter.Search != nil && *filter.Search != "" {
+		items, err = r.Core.Search(*filter.Search)
+		if err != nil {
+			return nil, false, err
+		}
+		searched = true
 	} else {
 		items = r.Core.All()
 	}
+	return ApplyFilter(items, filter, r.Core), searched, nil
+}
 
-	result := ApplyFilter(items, filter, r.Core)
-
-	// Sort using the same logic as CLI and TUI
+// sortItems sorts using the same logic as CLI and TUI.
+func (r *CoreResolver) sortItems(items []*item.Item) {
 	cfg := r.Core.Config()
-	cfg.Sorter().Sort(result, item.SortDefault, false)
-
-	return result, nil
+	cfg.Sorter().Sort(items, item.SortDefault, false)
 }
 
 // ProjectName returns the configured project name.

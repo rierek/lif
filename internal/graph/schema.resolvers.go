@@ -8,10 +8,12 @@ package graph
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"log"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +24,7 @@ import (
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
+	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
 )
 
@@ -515,6 +518,11 @@ func (r *queryResolver) Items(ctx context.Context, filter *model.ItemFilter) ([]
 	return r.CoreResolver.Items(ctx, filter)
 }
 
+// ItemIds is the resolver for the itemIds field.
+func (r *queryResolver) ItemIds(ctx context.Context, filter *model.ItemFilter) ([]string, error) {
+	return r.CoreResolver.ItemIDs(ctx, filter)
+}
+
 // Worktrees is the resolver for the worktrees field.
 func (r *queryResolver) Worktrees(ctx context.Context) ([]*model.Worktree, error) {
 	if r.WorktreeMgr == nil {
@@ -981,9 +989,10 @@ func (r *queryResolver) ListFiles(ctx context.Context, workspaceID *string, pref
 }
 
 // ItemChanged is the resolver for the itemChanged field.
-func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool) (<-chan *model.ItemChangeEvent, error) {
+func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error) {
 	// Subscribe to item events from itemcore
 	eventCh, unsubscribe := r.Core.Subscribe()
+	filter := newArchiveFilter(includeArchived != nil && *includeArchived)
 
 	// Create buffered output channel for GraphQL to reduce backpressure on the
 	// subscriber channel. Without buffering, the resolver blocks on sends to gqlgen's
@@ -1000,7 +1009,7 @@ func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *
 		// events for this subscriber, incremental updates would build on an
 		// incomplete history, so the client replaces its state wholesale.
 		sendSnapshot := func() bool {
-			items := r.Core.All()
+			items := filter.snapshot(r.Core.All())
 			cfg := r.Core.Config()
 			cfg.Sorter().Sort(items, item.SortDefault, false)
 
@@ -1020,6 +1029,9 @@ func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *
 			if !sendSnapshot() {
 				return
 			}
+		} else {
+			// No snapshot: the client holds the live items from elsewhere.
+			filter.snapshot(r.Core.All())
 		}
 
 		for {
@@ -1042,19 +1054,9 @@ func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *
 						continue
 					}
 
-					gqlEvent := &model.ItemChangeEvent{
-						ItemID: event.ItemID,
-						Item:   event.Item,
-					}
-
-					// Convert event type
-					switch event.Type {
-					case itemcore.EventCreated:
-						gqlEvent.Type = model.ChangeTypeCreated
-					case itemcore.EventUpdated:
-						gqlEvent.Type = model.ChangeTypeUpdated
-					case itemcore.EventDeleted:
-						gqlEvent.Type = model.ChangeTypeDeleted
+					gqlEvent, ok := filter.event(event)
+					if !ok {
+						continue
 					}
 
 					select {
@@ -1390,6 +1392,68 @@ func (r *subscriptionResolver) WorkspaceStatuses(ctx context.Context) (<-chan []
 					return
 				}
 				emit()
+			}
+		}
+	}()
+
+	return out, nil
+}
+
+// ItemIdsChanged is the resolver for the itemIdsChanged field.
+func (r *subscriptionResolver) ItemIdsChanged(ctx context.Context, filter *model.ItemFilter) (<-chan []string, error) {
+	// Subscribe before the first read so no change between the two is lost.
+	eventCh, unsubscribe := r.Core.Subscribe()
+
+	last, err := r.CoreResolver.ItemIDs(ctx, filter)
+	if err != nil {
+		unsubscribe()
+		return nil, err
+	}
+
+	out := make(chan []string, 4)
+	go func() {
+		defer unsubscribe()
+		defer close(out)
+
+		send := func(ids []string) bool {
+			select {
+			case out <- ids:
+				return true
+			case <-ctx.Done():
+				return false
+			}
+		}
+		if !send(last) {
+			return
+		}
+
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case _, ok := <-eventCh:
+				if !ok {
+					return
+				}
+				// One read per batch: the set is recomputed from the store, so
+				// a burst costs one query and at most one message. A deleted
+				// descendantsOf root leaves an empty set; any other failure
+				// is logged and keeps the last set.
+				ids, err := r.CoreResolver.ItemIDs(ctx, filter)
+				if errors.Is(err, itemgraph.ErrUnknownRoot) {
+					ids, err = []string{}, nil
+				}
+				if err != nil {
+					log.Printf("itemIdsChanged: recompute failed, keeping the last set: %v", err)
+					continue
+				}
+				if slices.Equal(ids, last) {
+					continue
+				}
+				last = ids
+				if !send(ids) {
+					return
+				}
 			}
 		}
 	}()

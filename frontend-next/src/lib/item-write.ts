@@ -125,6 +125,8 @@ export interface ItemWriter {
   reload(id: string): void;
   /** Sends the draft on top of the stored row, overwriting the foreign change. */
   keepMine(id: string): Promise<void>;
+  /** Takes `keys` out of the draft and out of what waits for the write in flight; the rest of the change stays. */
+  drop(id: string, keys: readonly (keyof ItemPatch)[]): void;
   /** Drops the draft and the message of a failure or of an item that is gone. */
   dismiss(id: string): void;
 }
@@ -176,6 +178,7 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
 
   async function send(id: string, draft: Draft): Promise<void> {
     const s = slot(id);
+    const sentOn = row(id)?.etag;
     s.inflight = true;
     s.again = false;
     s.waiting = NO_PATCH;
@@ -185,7 +188,8 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
       const saved = await mutator.updateItem(id, draft.baseEtag, draft.patch);
       s.inflight = false;
       const now = row(id);
-      s.landed = now && now.etag !== saved.etag ? { patch: draft.patch, stale: now.etag, etag: saved.etag } : undefined;
+      // Only a row that is still the one the write started on waits for the live event of the write; any other etag is a foreign change.
+      s.landed = now && now.etag !== saved.etag && now.etag === sentOn ? { patch: draft.patch, stale: now.etag, etag: saved.etag } : undefined;
       store.settleDraft(id, draft, saved.etag, s.waiting); // notifies
       const next = store.getDraft(id);
       s.waiting = NO_PATCH;
@@ -258,6 +262,21 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
       return writer.save(id);
     },
     reload: (id) => writer.dismiss(id),
+    drop(id, keys) {
+      const draft = store.getDraft(id);
+      if (!draft) return;
+      const s = slot(id);
+      const omit = (patch: ItemPatch): ItemPatch => Object.fromEntries(Object.entries(patch).filter(([key]) => !keys.includes(key as keyof ItemPatch)));
+      s.waiting = omit(s.waiting);
+      const rest = omit(draft.patch);
+      // The draft in flight stays as a shell: its save settles it.
+      if (isEmpty(rest) && !s.inflight) {
+        s.conflicted = false;
+        s.again = false;
+        store.discardDraft(id); // notifies
+      } else store.setDraftPatch(id, rest);
+      notify();
+    },
     async keepMine(id) {
       const s = slot(id);
       const r = row(id);

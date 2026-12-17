@@ -1,3 +1,4 @@
+import { FIELD_LABELS } from '@/components/item-edit/conflict-banner-model';
 import type { DisabledReason } from '@/lib/use-item-write';
 import type { WriteView } from '@/lib/item-write';
 
@@ -21,6 +22,13 @@ const DISMISS = 'shrink-0 rounded-sm text-xs underline-offset-2 hover:underline 
 
 const shown = (value: unknown) => (Array.isArray(value) ? value.join(', ') : String(value ?? ''));
 
+/** The reason a control is off as text for assistive technology: the control names it with `aria-describedby`. */
+export const ReasonText = ({ id, text }: { id: string; text: string }) => (
+  <span id={id} className="sr-only">
+    {text}
+  </span>
+);
+
 /** What the person must read below the header: a refused write, or the loss of the item under a pending change. The stored value shows again; Dismiss closes the message. */
 export function WriteNotice({ view, onDismiss }: { view: WriteView; onDismiss: () => void }) {
   if (view.state === 'failed') {
@@ -41,7 +49,7 @@ export function WriteNotice({ view, onDismiss }: { view: WriteView; onDismiss: (
         <ul className="mt-2 select-text">
           {Object.entries(view.patch).map(([field, value]) => (
             <li key={field} data-testid="gone-change">
-              <span className="text-text-muted">{field}: </span>
+              <span className="text-text-muted">{FIELD_LABELS[field] ?? field}: </span>
               {shown(value)}
             </li>
           ))}

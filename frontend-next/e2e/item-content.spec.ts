@@ -218,6 +218,26 @@ test.describe('item content', () => {
     expect(new Set(labels).size).toBe(1); // one label width in Properties and File
   });
 
+  test('wide, archived item without properties: the main items stay in column 1, the file alone in column 2', async ({ app, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'a phone sheet is never wide');
+    const blocker = await lif.create('Blocker', { type: 'task' });
+    const id = await lif.create('Old bare', { status: 'completed', body: 'A short description.', blockedBy: blocker });
+    lif.run(['archive']);
+    // A running server drops an item that moves into the archive; one that starts with it serves it, as after a restart.
+    await lif.stopServer();
+    await lif.startServer();
+    await lif.waitServed(id, 'Old bare');
+    await app.goto(`/items?item=${id}`);
+    const details = app.items.details();
+    await expect(details.getByText('A short description.')).toBeVisible();
+    await app.page.addStyleTag({ content: '[role=dialog]{width:70rem!important;max-width:none!important}' });
+    await expect(details.getByRole('heading', { name: 'Properties' })).toHaveCount(0);
+    const x = async (name: string | RegExp) => (await details.getByRole('heading', { name }).boundingBox())!.x;
+    const [blockedBy, description, file] = await Promise.all([x('Blocked by'), x('Description'), x('File')]);
+    expect(Math.abs(description - blockedBy)).toBeLessThan(2);
+    expect(file).toBeGreaterThan(blockedBy + 300); // only the file sits in the side column
+  });
+
   test('narrow: the DOM and Tab order is the visual order, top to bottom', async ({ app, lif }) => {
     const long = Array.from({ length: 40 }, (_, n) => `Line ${n + 1} of the description.`).join('\n\n');
     const parent = await lif.create('Holder', { type: 'milestone' });
@@ -229,8 +249,9 @@ test.describe('item content', () => {
     await expect(details.getByRole('button', { name: 'Read full description' })).toBeVisible();
     // The tag chips and the field of the tag picker take part: a chip's remove button and the input have no text of their own.
     const focusable = details.locator('a[href], button, input:not([aria-hidden="true"], [type="hidden"])');
-    const nameOf = (el: Element | null) => (el?.textContent ?? '').trim() || el?.getAttribute('aria-label') || (el?.tagName === 'INPUT' ? 'Tags' : '');
-    const names: string[] = await focusable.evaluateAll((els, fn) => els.map(new Function('return ' + fn)()), nameOf.toString());
+    const names: string[] = await focusable.evaluateAll((els) =>
+      els.map((el) => (el.textContent ?? '').trim() || el.getAttribute('aria-label') || (el.tagName === 'INPUT' ? 'Tags' : ''))
+    );
     expect(names).toEqual(['Open blocker', 'Holder', 'Remove one', 'Tags', 'Show more', 'Kid', 'Open blocker', 'Read full description']);
     const ys = await focusable.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
     ys.forEach((y, n) => expect(y, names[n]).toBeGreaterThanOrEqual((ys[n - 1] ?? 0) - 8)); // what Tab reaches next is what lies below (a chip and its field share a row)
@@ -239,7 +260,11 @@ test.describe('item content', () => {
     // The chips are walked with the arrow keys, so Tab passes their remove buttons.
     for (const expected of names.slice(1).filter((name) => !name.startsWith('Remove '))) {
       await app.page.keyboard.press('Tab');
-      expect(await app.page.evaluate((fn) => new Function('return ' + fn)()(document.activeElement), nameOf.toString())).toBe(expected);
+      const focused = await app.page.evaluate(() => {
+        const el = document.activeElement;
+        return (el?.textContent ?? '').trim() || el?.getAttribute('aria-label') || (el?.tagName === 'INPUT' ? 'Tags' : '');
+      });
+      expect(focused).toBe(expected);
     }
   });
 
@@ -359,7 +384,7 @@ test.describe('item content', () => {
     lif.update(gate, { status: 'completed' });
     await expect(blockers).toHaveCount(0, { timeout: 5_000 });
     await app.page.waitForTimeout(1_500);
-    expect(asks.length).toBeLessThanOrEqual(1);
+    expect(asks).toHaveLength(1);
   });
 
   test('the drawer fills without a live connection', async ({ app, lif }) => {

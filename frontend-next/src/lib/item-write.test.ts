@@ -243,6 +243,45 @@ describe('writer', () => {
     expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
   });
 
+  it('does not keep a value over a foreign change that reached the store before the answer of our write', async () => {
+    const t = setup();
+    const done = t.writer.write('x-1', { status: 'done' });
+    t.answer();
+    t.foreign({ title: 'foreign' }); // its live event comes before the promise of our write continues
+    await done;
+    expect(t.writer.pending('x-1')).toEqual({});
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+  });
+
+  it('drop takes only the given keys out of the draft and out of what waits behind the write in flight', async () => {
+    const t = setup();
+    const first = t.writer.write('x-1', { status: 'done' });
+    void t.writer.write('x-1', { priority: 'high' });
+    t.writer.edit('x-1', { title: 'typed' });
+    t.writer.drop('x-1', ['title']);
+    expect(t.writer.pending('x-1')).toEqual({ status: 'done', priority: 'high' });
+    t.answer();
+    await vi.waitFor(() => expect(t.updateItem).toHaveBeenCalledTimes(2));
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e2', { priority: 'high' });
+    t.answer();
+    await first;
+    expect(t.store.getDraft('x-1')).toBeUndefined();
+  });
+
+  it('drop of the only key removes the draft; during a conflict the other changes stay and the conflict with them', () => {
+    const t = setup();
+    t.writer.edit('x-1', { title: 'typed' });
+    t.writer.drop('x-1', ['title']);
+    expect(t.store.getDraft('x-1')).toBeUndefined();
+    t.writer.edit('x-1', { status: 'done' });
+    t.writer.edit('x-1', { title: 'typed' });
+    t.foreign({ status: 'draft' });
+    expect(t.writer.view('x-1').state).toBe('conflict');
+    t.writer.drop('x-1', ['title']);
+    expect(t.store.getDraft('x-1')?.patch).toEqual({ status: 'done' });
+    expect(t.writer.view('x-1').state).toBe('conflict');
+  });
+
   it('reports gone with the pending patch when the item leaves the store; dismiss drops it', () => {
     const t = setup();
     t.writer.edit('x-1', { title: 'mine' });

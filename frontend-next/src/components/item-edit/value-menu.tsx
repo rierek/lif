@@ -1,5 +1,6 @@
 import { Menu } from '@base-ui/react/menu';
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { ReasonText } from '@/components/item-edit/write-notice';
 
 const POPUP = 'z-50 max-h-[min(28rem,70vh)] min-w-44 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none';
 const ITEM = 'flex min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 outline-none data-highlighted:bg-inset';
@@ -20,10 +21,12 @@ const Check = () => (
 
 /**
  * A field of the item as a button that opens a menu of choices, the current one checked. A pick calls `onPick` with its value.
- * While `disabledReason` holds a text, the button stays in the page order but does nothing and names the reason in its tooltip.
+ * While `disabledReason` holds a text the button stays the same element, so the focus stays on it: it is `aria-disabled`, opens
+ * nothing, and names the reason (tooltip, and `aria-describedby` for assistive technology).
  */
 export function ValueMenu({
   label,
+  face,
   value,
   choices,
   onPick,
@@ -33,6 +36,8 @@ export function ValueMenu({
 }: {
   /** The name of the field, for assistive technology and the menu: "Status". */
   label: string;
+  /** The text the button shows, so its name contains it. */
+  face: string;
   value: string;
   choices: readonly ValueChoice[];
   onPick: (value: string) => void;
@@ -41,18 +46,22 @@ export function ValueMenu({
   /** The button's face: the current value. */
   children: ReactNode;
 }) {
-  if (disabledReason !== null) {
-    return (
-      <button type="button" aria-disabled="true" title={disabledReason} aria-label={`${label}: ${value}. ${disabledReason}`} data-testid={testId} className={TRIGGER}>
-        {children}
-      </button>
-    );
-  }
+  const [open, setOpen] = useState(false);
+  const reasonId = useId();
+  const off = disabledReason !== null;
   return (
-    <Menu.Root>
-      <Menu.Trigger aria-label={`${label}: ${value}`} data-testid={testId} className={TRIGGER}>
+    <Menu.Root open={open && !off} onOpenChange={(next) => setOpen(next && !off)}>
+      <Menu.Trigger
+        aria-label={`${label}: ${face}`}
+        aria-disabled={off || undefined}
+        aria-describedby={off ? reasonId : undefined}
+        title={disabledReason ?? undefined}
+        data-testid={testId}
+        className={TRIGGER}
+      >
         {children}
       </Menu.Trigger>
+      {off && <ReasonText id={reasonId} text={disabledReason} />}
       <Menu.Portal>
         <Menu.Positioner align="start" sideOffset={4} className="z-50">
           <Menu.Popup aria-label={label} className={POPUP}>

@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { Combobox } from '@/components/combobox/combobox';
 import { tagOptions } from '@/components/find/facet-state';
-import { disabledText } from '@/components/item-edit/write-notice';
+import { ReasonText, disabledText } from '@/components/item-edit/write-notice';
 import type { ItemPatch } from '@/lib/live-store';
 import { useItemWrite } from '@/lib/use-item-write';
 import { useSnapshot } from '@/lib/use-items';
@@ -40,10 +40,13 @@ export function ItemTags({ id, labelledBy }: { id: string; labelledBy: string })
   const write = useItemWrite(id);
   const { rows } = useSnapshot();
   const options = useMemo(() => tagOptions(rows.values()), [rows]);
+  const reasonId = useId();
   if (!write.shown) return null;
   const reason = disabledText(write.disabledReason);
   return (
-    <div title={reason ?? undefined}>
+    // A disabled field cannot take the focus or the tooltip: the group carries the name and the reason.
+    <div role="group" aria-labelledby={labelledBy} aria-describedby={reason === null ? undefined : reasonId} title={reason ?? undefined}>
+      {reason !== null && <ReasonText id={reasonId} text={reason} />}
       <TagPicker tags={write.shown.tags} options={options} onPick={(patch) => void write.write(patch)} disabled={reason !== null} labelledBy={labelledBy} />
     </div>
   );

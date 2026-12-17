@@ -151,6 +151,54 @@ test.describe('status menu', () => {
     await expect(app.edit.menuButton('Status')).toHaveAttribute('aria-disabled', 'true');
     await expect(app.edit.menuButton('Status')).toHaveAttribute('title', /refuses changes/);
     await expect(app.edit.menuButton('Status')).toContainText('todo');
+    // The reason is also the description of the control and of the tag field's group, not only a tooltip.
+    await expect(app.edit.menuButton('Status')).toHaveAccessibleDescription(/refuses changes/);
+    await expect(app.items.drawer().getByRole('group', { name: 'Tags' })).toHaveAccessibleDescription(/refuses changes/);
+    await expect(app.edit.tags()).toBeDisabled();
+  });
+
+  test('keyboard focus stays on the status button when a conflict appears and goes to the heading when it is resolved', async ({ page, lif, app }) => {
+    const id = await lif.create('Edit focus', { status: 'todo' });
+    const feed = await holdFeed(page);
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Edit focus')).toBeVisible();
+    await expect(app.edit.menuButton('Status')).toBeEnabled();
+    feed.hold();
+    lif.update(id, { status: 'draft' });
+    await app.edit.menuButton('Status').focus();
+    await page.keyboard.press('Enter');
+    await expect(app.edit.choice('Status', 'in-progress')).toBeFocused(); // a keyboard open starts on the first choice
+    await page.keyboard.press('Enter');
+    await expect(app.edit.menu('Status')).toBeHidden();
+    feed.release();
+    await expect(app.edit.banner()).toBeVisible();
+    await expect(app.edit.menuButton('Status')).toHaveAttribute('aria-disabled', 'true');
+    await expect(app.edit.menuButton('Status')).toBeFocused(); // the same element, not swapped for another
+    await expect(app.edit.menu('Status')).toBeHidden(); // a disabled button opens nothing
+    await expect(app.edit.menuButton('Status')).toHaveAccessibleDescription(/changed on disk/);
+
+    await page.waitForTimeout(500); // the watcher may report the one foreign write in two events; Keep mine on the first would conflict again
+    await app.edit.bannerButton('Keep mine').focus();
+    await page.keyboard.press('Enter');
+    await expect(app.edit.banner()).toBeHidden();
+    await expect(app.items.drawerTitle('Edit focus')).toBeFocused();
+    await expect(app.edit.menuButton('Status')).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('Reload also leaves the focus on the heading', async ({ page, lif, app }) => {
+    const id = await lif.create('Edit focus reload', { status: 'todo' });
+    const feed = await holdFeed(page);
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Edit focus reload')).toBeVisible();
+    await expect(app.edit.menuButton('Status')).toBeEnabled();
+    feed.hold();
+    lif.update(id, { status: 'draft' });
+    await app.edit.pick('Status', 'in-progress');
+    feed.release();
+    await app.edit.bannerButton('Reload').focus();
+    await page.keyboard.press('Enter');
+    await expect(app.edit.banner()).toBeHidden();
+    await expect(app.items.drawerTitle('Edit focus reload')).toBeFocused();
   });
 });
 
@@ -172,6 +220,7 @@ test.describe('type and priority menus', () => {
     await expect(app.edit.choice('Priority', 'high')).toHaveAttribute('aria-checked', 'true');
     await app.edit.choice('Priority', 'No priority').click();
     await expect(app.edit.menuButton('Priority')).toContainText('No priority');
+    await expect(app.edit.menuButton('Priority')).toHaveAccessibleName('Priority: No priority');
     // The file keeps no priority line: `lif show` reports the configured default for an item without one.
     await expect.poll(() => readFileSync(join(lif.lifPath, readdirSync(lif.lifPath).find((f) => f.startsWith(id))!), 'utf-8')).not.toMatch(/^priority:/m);
 

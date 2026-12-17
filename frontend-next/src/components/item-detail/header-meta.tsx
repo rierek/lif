@@ -72,6 +72,7 @@ function FieldMenu({ field, label, entries, none, write, row, children }: { fiel
     <ValueMenu
       label={label}
       testId={`${field}-menu`}
+      face={row[field] || none || ''}
       value={row[field]}
       choices={choices}
       onPick={(value) => void write.write({ [field]: value })}

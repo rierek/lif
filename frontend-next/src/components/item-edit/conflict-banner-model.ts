@@ -15,7 +15,17 @@ export const CONFLICT_TEXTS: ConflictBannerTexts = {
 };
 
 /** The labels of the fields the writer names; a field the table lacks shows under its own name. */
-const FIELD_LABELS: Record<string, string> = { title: 'Title', status: 'Status', type: 'Type', priority: 'Priority', tags: 'Tags', parent: 'Parent', body: 'Description' };
+export const FIELD_LABELS: Record<string, string> = {
+  title: 'Title',
+  status: 'Status',
+  type: 'Type',
+  priority: 'Priority',
+  tags: 'Tags',
+  addTags: 'Add tags',
+  removeTags: 'Remove tags',
+  parent: 'Parent',
+  body: 'Description'
+};
 
 const toDifference = ({ field, disk, pending }: Difference) => ({ key: field, label: FIELD_LABELS[field] ?? field, disk, pending });
 

@@ -32,12 +32,27 @@ export interface ItemDrawerProps {
 // which ignores the header above the column. Expanded, the readable width grows to hold a main column and a side column (76rem).
 const DOCKED = 'h-(--dock-h) max-h-(--dock-h) data-expanded:[--drawer-px:max(1rem,calc((100cqw-76rem)/2))]';
 
+// A field with its own Escape: a text input, a textarea, a select or an editable region. The docked drawer holds the same rule inside.
+const isTextField = (target: EventTarget | null | undefined) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.closest('textarea, select, input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset])') !== null);
+
 const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse' };
 
 /** Below the header: the banner of a foreign change over a pending one, or the message of a refused write; nothing otherwise. */
-function ItemConflict({ id }: { id: string }) {
+function ItemConflict({ id, onResolved }: { id: string; onResolved: () => void }) {
   const { view, keepMine, reload, dismiss } = useItemWrite(id);
-  const props = conflictBannerProps(view, { keepMine: () => void keepMine(), reload });
+  // The button that was pressed leaves with the banner: the focus goes to the heading first, so it never falls to the page.
+  const props = conflictBannerProps(view, {
+    keepMine: () => {
+      onResolved();
+      void keepMine();
+    },
+    reload: () => {
+      onResolved();
+      reload();
+    }
+  });
   return (
     <>
       <WriteNotice view={view} onDismiss={dismiss} />
@@ -74,7 +89,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
       disablePointerDismissal={desk}
       onOpenChange={(next, details) => {
         // A field with its own Escape (the title field, a combobox) handled the key: it is none of the drawer's. The docked drawer has the same rule inside.
-        if (!next && details.reason === 'escape-key' && (details.event?.defaultPrevented || details.event?.target instanceof HTMLInputElement)) return details.cancel();
+        if (!next && details.reason === 'escape-key' && (details.event?.defaultPrevented || isTextField(details.event?.target))) return details.cancel();
         if (!next) onClose();
       }}
       onOpenChangeComplete={(next) => !next && onClosed()}
@@ -83,7 +98,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
         <DrawerHeader ref={title} tabIndex={-1} aria-label={item?.title} labels={LABELS} meta={<ItemHeaderMeta id={id} />} className="not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
           <TitleField id={id} fallback={loaded ? id : 'Loading'} />
         </DrawerHeader>
-        <ItemConflict id={id} />
+        <ItemConflict id={id} onResolved={() => title.current?.focus()} />
         <ItemDetails key={gone ? 'gone' : 'here'} id={id} heading={title} onScope={onScope} />
       </DrawerContent>
     </Drawer>

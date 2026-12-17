@@ -104,6 +104,13 @@ export function createLiveStore(schedule: Schedule = frameOrTimer) {
       drafts.set(id, { ...draft, baseEtag: etag });
       listeners.forEach((fn) => fn());
     },
+    /** Replaces the change of the draft; the base etag stays. */
+    setDraftPatch(id: string, patch: ItemPatch): void {
+      const draft = drafts.get(id);
+      if (!draft) return;
+      drafts.set(id, { ...draft, patch });
+      listeners.forEach((fn) => fn());
+    },
     /** Drops the draft (the user cancels the edit). */
     discardDraft(id: string): void {
       if (drafts.delete(id)) listeners.forEach((fn) => fn());

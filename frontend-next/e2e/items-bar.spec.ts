@@ -54,9 +54,26 @@ test.describe('the bar and the table', () => {
     await page.getByRole('button', { name: 'Columns' }).click();
     await page.getByRole('menuitemcheckbox', { name: 'Priority' }).click();
     await expect.poll(() => priority.isVisible()).toBe(!shown);
-    await expect(page).toHaveURL(/hide/);
+    await expect(page).toHaveURL(/(hide|show)=/);
     await page.getByRole('menuitemcheckbox', { name: 'Priority' }).click();
     await expect.poll(() => priority.isVisible()).toBe(shown);
-    await expect(page).not.toHaveURL(/hide/);
+    await expect(page).not.toHaveURL(/(hide|show)=/);
+  });
+
+  test('a column shown on a phone is a difference from its default: a wide window keeps every wide default', async ({ page, lif }, info) => {
+    test.skip(info.project.name !== 'phone', 'phone width only');
+    await lif.create('Alpha');
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(page.getByRole('grid')).toBeVisible();
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'ID' }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('columnheader', { name: 'ID' })).toBeVisible();
+    // Only the one column is in the URL, not the whole list of the phone default.
+    expect(new URL(page.url()).search).toBe('?show=id');
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const column of ['Status', 'Type', 'Priority', 'ID', 'Title'])
+      await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
   });
 });

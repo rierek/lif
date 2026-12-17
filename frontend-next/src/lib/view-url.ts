@@ -3,7 +3,7 @@ import { decode, encode, type DataViewState, type UrlBase } from '@/components/d
 
 /**
  * What the items view starts with: the default order (no sort), the tag column hidden, and on a narrow window also Type, Priority and ID,
- * so the title fits. A state equal to it leaves the URL clean; a column choice in the URL wins on every width.
+ * so the title fits. A state equal to it leaves the URL clean; a column choice is written against it (`viewToSearch`).
  */
 export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narrow ? ['type', 'priority', 'id', 'tags'] : ['tags'] });
 
@@ -40,13 +40,26 @@ export const stringifySearch = (search: Record<string, unknown>): string => {
   return text === '' ? '' : `?${text}`;
 };
 
-/** The view part of a search; `item` is left out, so a caller adds it from the current URL. */
+/**
+ * The columns are written as the person's choice against the default of the width, not as a full list: `hide=<id>` for a column
+ * the default shows and the person hid, `show=<id>` for one the default hides and the person showed. The default changes with the
+ * width (narrow hides more), so a choice stays what it was when the width changes. Showing a column and hiding it again writes nothing.
+ * `item` is left out, so a caller adds it from the current URL.
+ */
 export const viewToSearch = (state: DataViewState, narrow = false): ViewSearch => {
   const base = viewBase(narrow);
-  // The same columns hidden in another order (show one, hide it again: it lands last) are the start view: the URL stays clean.
-  const sameColumns = state.hidden.length === base.hidden.length && state.hidden.every((id) => base.hidden.includes(id));
-  return { view: encode(sameColumns ? { ...state, hidden: base.hidden } : state, base).toString() || undefined };
+  const params = encode({ ...state, hidden: base.hidden }, base);
+  for (const id of state.hidden) if (!base.hidden.includes(id)) params.append('hide', id);
+  for (const id of base.hidden) if (!state.hidden.includes(id)) params.append('show', id);
+  return { view: params.toString() || undefined };
 };
+
+/** The hidden columns of a query: the default of the width, less `show`, plus `hide`. An empty `hide=` (an old link) hides nothing. */
+function readHidden(params: URLSearchParams, base: UrlBase): string[] {
+  const shown = params.getAll('show');
+  const hidden = params.getAll('hide').filter((id) => id !== '');
+  return [...new Set([...base.hidden.filter((id) => !shown.includes(id)), ...hidden])];
+}
 
 /**
  * A typed or stale URL can hold what the page never writes: a field the server cannot filter on, or a value that is both
@@ -69,6 +82,11 @@ function cleanFacets(facets: DataViewState['facets']): DataViewState['facets'] {
  * is in relevance order, so the key is dropped rather than shown as a field it does not name.
  */
 export const searchToView = (search: ViewSearch, narrow = false): DataViewState => {
-  const state = decode(search.view ?? '', viewBase(narrow));
+  const base = viewBase(narrow);
+  const params = new URLSearchParams(search.view ?? '');
+  const hidden = readHidden(params, base);
+  params.delete('hide');
+  params.delete('show');
+  const state = { ...decode(params.toString(), base), hidden };
   return { ...state, facets: cleanFacets(state.facets), sort: state.sort.filter((key) => key.id !== 'relevance') };
 };

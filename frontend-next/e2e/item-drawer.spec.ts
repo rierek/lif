@@ -37,6 +37,28 @@ test.describe('item drawer', () => {
     await expect(app.items.drawerTitle('Drawer Alpha')).toBeFocused();
   });
 
+  test('the title takes a focus ring only when the focus is visible: Enter on a row shows it, a click does not', async ({ page, lif, app }, testInfo) => {
+    await seed(lif);
+    await app.goto('/items');
+    const title = app.items.drawerTitle('Drawer Alpha');
+    const visible = () => title.evaluate((el) => el.matches(':focus-visible'));
+
+    await app.items.domRow('Drawer Alpha').focus();
+    await page.keyboard.press('Enter');
+    await expect(title).toBeFocused();
+    expect(await visible()).toBe(true);
+    await expect(title).not.toHaveCSS('outline-style', 'none');
+
+    await app.items.closeButton().click();
+    await expect(app.items.drawer()).toBeHidden();
+    await app.items.select(/Drawer Alpha/);
+    await expect(title).toBeFocused();
+    if (testInfo.project.name === 'desk') {
+      expect(await visible()).toBe(false);
+      await expect(title).toHaveCSS('outline-style', 'none');
+    }
+  });
+
   test('Enter on a focused row opens the drawer', async ({ page, lif, app }) => {
     await seed(lif);
     await app.goto('/items');
@@ -221,13 +243,31 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       await expect(type).toBeHidden();
-      await expect(page).not.toHaveURL(/view=/); // a default, not a choice: nothing is written
+      await expect(page).not.toHaveURL(/[?&](show|hide)=/); // a default, not a choice: nothing is written
       expect((await title.boundingBox())!.width).toBeGreaterThanOrEqual(300);
       expect(await sideways()).toBe(false);
 
       await app.items.closeButton().click();
       await expect(app.items.drawer()).toBeHidden();
       await expect(type).toBeVisible();
+    });
+
+    test('a column shown while the drawer is docked stays a choice: only show=id in the URL, the other columns return at close', async ({ page, lif, app }) => {
+      const { a } = await seed(lif);
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      await expect(page.getByRole('columnheader', { name: 'Type' })).toBeHidden();
+      await page.getByRole('button', { name: 'Columns' }).click();
+      await page.getByRole('menuitemcheckbox', { name: 'ID' }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('columnheader', { name: 'ID' })).toBeVisible();
+
+      await app.items.closeButton().click();
+      await expect(app.items.drawer()).toBeHidden();
+      for (const column of ['Type', 'Priority', 'ID']) await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
+      const params = new URL(page.url()).searchParams;
+      expect(params.getAll('show')).toEqual(['id']);
+      expect(params.getAll('hide')).toEqual([]);
     });
 
     test('selecting another row replaces item and adds no entry', async ({ page, lif, app }) => {

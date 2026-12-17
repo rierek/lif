@@ -55,7 +55,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
       <DrawerContent container={dock ?? undefined} width="28rem" className={dock ? DOCKED : undefined} initialFocus={title} finalFocus={false}>
-        <DrawerHeader ref={title} tabIndex={-1} labels={LABELS} meta={<ItemHeaderMeta id={id} />} className="outline-none">
+        <DrawerHeader ref={title} tabIndex={-1} labels={LABELS} meta={<ItemHeaderMeta id={id} />} className="not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
           {item?.title ?? (loaded ? id : 'Loading')}
         </DrawerHeader>
         <ItemDetails key={gone ? 'gone' : 'here'} id={id} onScope={onScope} />

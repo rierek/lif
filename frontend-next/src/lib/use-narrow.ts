@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 /** A width of the items area below this is narrow: Tailwind's `md`, 48rem. */
 const NARROW_REM = 48;
@@ -14,7 +15,8 @@ export function useNarrowArea(area: HTMLElement | null): boolean {
     if (!area) return;
     const fit = () => setNarrow(area.clientWidth < NARROW_REM * parseFloat(getComputedStyle(document.documentElement).fontSize));
     fit();
-    const watch = new ResizeObserver(fit);
+    // flushSync: the columns change before the frame is painted, so no frame shows the old set in the new width.
+    const watch = new ResizeObserver(() => flushSync(fit));
     watch.observe(area);
     return () => watch.disconnect();
   }, [area]);

@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { isFiltered, tagOptions } from '@/components/find/facet-state';
 import { toItemFilter } from '@/components/find/item-filter';
 import { FindBar } from '@/components/find/find-bar';
@@ -67,8 +67,12 @@ export function ItemsPage() {
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step.
   // A view change keeps the open item. It also drops the mark of the open: the entry below is no longer the page as it was.
-  const change = (next: DataViewState, replace = false) =>
-    navigate({ to: '.', search: (prev) => ({ ...viewToSearch(next, narrow), item: prev.item }), replace, state: () => ({}) });
+  const change = useCallback(
+    (next: DataViewState, replace = false) =>
+      navigate({ to: '.', search: (prev) => ({ ...viewToSearch(next, narrow), item: prev.item }), replace, state: () => ({}) }),
+    [navigate, narrow]
+  );
+  const scopeTo = useCallback((scope: string) => change({ ...state, scope }, true), [change, state]);
 
   // Opening from the closed state pushes an entry (marked); switching replaces it, so one Back closes however many items were read.
   const openItem = (id: string) =>
@@ -174,7 +178,7 @@ export function ItemsPage() {
             dock={dock}
             expanded={expanded}
             onExpandedChange={setExpanded}
-            onScope={(scope) => change({ ...state, scope }, true)}
+            onScope={scopeTo}
             onClose={closeItem}
             onClosed={() => setHeld(false)}
           />

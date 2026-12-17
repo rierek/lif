@@ -81,7 +81,12 @@ func SortByStatusPriorityAndType(items []*Item, statusNames, priorityNames, type
 		if ti != tj {
 			return ti < tj
 		}
-		// Final: title (case-insensitive) for stable, user-friendly ordering
-		return strings.ToLower(items[i].Title) < strings.ToLower(items[j].Title)
+		// Title (case-insensitive) for user-friendly ordering, then the ID so
+		// equal titles keep one order whatever the input order was.
+		titleI, titleJ := strings.ToLower(items[i].Title), strings.ToLower(items[j].Title)
+		if titleI != titleJ {
+			return titleI < titleJ
+		}
+		return items[i].ID < items[j].ID
 	})
 }

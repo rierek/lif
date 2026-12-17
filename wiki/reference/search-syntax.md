@@ -123,9 +123,8 @@ lif graphql --json -v '{"s":"login"}' 'query($s:String){ items(filter:{search:$s
 ## Limits
 
 - No AND, OR, NOT, no grouping. Use `+term` and `-term`.
-- Boost `term^2` is accepted but changes only the score. The result order is the default sort order of `lif list` (status, manual order, priority, type, title), not the relevance order.
+- Boost `term^2` is accepted but changes only the score. The result order is the default sort order of `lif list` (status, manual order, priority, type, title, ID), not the relevance order.
 - Ranges (`title:>5`) never match; no numeric or date field is indexed.
-- At most 1000 hits are returned. The cap applies before the other filters, so a filter can miss items beyond the first 1000 hits.
 - An invalid query prints `Error: querying items: <message>` and exits with 1, also with `--json`. No JSON error envelope.
 - Archived items are searched too.
 - The index is built in memory on every `lif list --search` call. A long-running process (`lif-serve`) updates it incrementally.

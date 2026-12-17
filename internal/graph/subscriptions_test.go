@@ -3,6 +3,10 @@ package graph
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -198,4 +202,109 @@ func TestItemChangedResyncsAfterOverflow(t *testing.T) {
 			}
 		}
 	}
+}
+
+// noValueWithin fails when ch delivers a value within d.
+func noValueWithin[T any](t *testing.T, ch <-chan T, d time.Duration, what string) {
+	t.Helper()
+	select {
+	case v, ok := <-ch:
+		if ok {
+			t.Fatalf("unexpected %s: %v", what, v)
+		}
+		t.Fatalf("channel closed while expecting no %s", what)
+	case <-time.After(d):
+	}
+}
+
+func TestItemIdsChanged(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Create reaches subscribers through the file watcher.
+	if err := core.StartWatching(); err != nil {
+		t.Fatalf("StartWatching() error = %v", err)
+	}
+	defer core.Unwatch()
+
+	createTestItem(t, core, "t1", "Todo one", "todo")
+	filter := &model.ItemFilter{Status: []string{"todo"}}
+
+	ch, err := resolver.Subscription().ItemIdsChanged(ctx, filter)
+	if err != nil {
+		t.Fatalf("ItemIdsChanged() error = %v", err)
+	}
+
+	got, _ := recvWithin(t, ch, time.Second, "the initial set")
+	if !slices.Equal(got, []string{"t1"}) {
+		t.Fatalf("initial set = %v, want [t1]", got)
+	}
+
+	// The create above may still be in flight through the watcher; it must not
+	// send a second copy of the initial set.
+	// A change outside the filter leaves the set alone.
+	createTestItem(t, core, "d1", "Done one", "completed")
+	noValueWithin(t, ch, 300*time.Millisecond, "set for a change outside the filter")
+
+	// A change inside the filter sends the new ordered set.
+	createTestItem(t, core, "t2", "Todo two", "todo")
+	got, _ = recvWithin(t, ch, time.Second, "the set after a matching create")
+	if !slices.Equal(got, []string{"t1", "t2"}) {
+		t.Fatalf("set after create = %v, want [t1 t2]", got)
+	}
+
+	// Moving an item out of the filter shrinks the set.
+	if err := core.Archive("t1"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = recvWithin(t, ch, time.Second, "the set after an archive")
+	if !slices.Equal(got, []string{"t2"}) {
+		t.Fatalf("set after archive = %v, want [t2]", got)
+	}
+}
+
+func TestItemIdsChangedInvalidFilterIsError(t *testing.T) {
+	resolver, _ := setupTestResolver(t)
+	_, err := resolver.Subscription().ItemIdsChanged(context.Background(), &model.ItemFilter{Search: stringPtr(`"abc`)})
+	if err == nil || !strings.Contains(err.Error(), `"abc`) {
+		t.Fatalf("error = %v, want one naming the search text", err)
+	}
+}
+
+// TestItemIdsChangedBurstIsOneSet: files written inside one debounce window
+// reach the subscriber as one watcher batch and so as one new set.
+func TestItemIdsChangedBurstIsOneSet(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	if err := core.StartWatching(); err != nil {
+		t.Fatalf("StartWatching() error = %v", err)
+	}
+	defer core.Unwatch()
+
+	ch, err := resolver.Subscription().ItemIdsChanged(ctx, nil)
+	if err != nil {
+		t.Fatalf("ItemIdsChanged() error = %v", err)
+	}
+	if got, _ := recvWithin(t, ch, time.Second, "the initial set"); len(got) != 0 {
+		t.Fatalf("initial set = %v, want empty", got)
+	}
+
+	const n = 30
+	for i := range n {
+		id := fmt.Sprintf("bu-%02d", i)
+		file := filepath.Join(core.Root(), id+"--burst.md")
+		body := fmt.Sprintf("---\n# %s\ntitle: Burst %d\nstatus: todo\ntype: task\n---\n", id, i)
+		if err := os.WriteFile(file, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, _ := recvWithin(t, ch, 2*time.Second, "the set after the burst")
+	if len(got) != n {
+		t.Fatalf("set after burst has %d IDs, want %d (burst split into several batches?)", len(got), n)
+	}
+	noValueWithin(t, ch, 500*time.Millisecond, "second set for the same burst")
 }

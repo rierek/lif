@@ -261,6 +261,8 @@ type ItemFilter struct {
 	NoBlockedBy *bool `json:"noBlockedBy,omitempty"`
 	// Exclude items that inherit a terminal status (scrapped or completed) from an ancestor
 	ExcludeImplicitTerminal *bool `json:"excludeImplicitTerminal,omitempty"`
+	// Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error.
+	DescendantsOf *string `json:"descendantsOf,omitempty"`
 }
 
 type Mutation struct {

@@ -96,14 +96,14 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   const { rows } = useSnapshot();
   const workflow = useWorkflow();
   const blocked = useBlocked(id);
-  // Not before the snapshot and the first blocked answer are in: asking earlier would ask twice, as both change the key below.
+  // The first query goes at once, so the drawer also fills without a live connection. Only the refetch below waits for the snapshot and the
+  // first blocked answer: both change the key, and a refetch before them would ask twice.
   const ready = useBlockedSettled();
   // The body and the other single-item fields are not row fields: one query with the open item, again when it changes.
   const [{ data, error }, refetch] = useQuery({
     query: ItemBodyDocument,
     variables: { id },
-    requestPolicy: 'network-only',
-    pause: !ready
+    requestPolicy: 'network-only'
   });
   const item = data?.item ?? undefined;
   const missing = data !== undefined && data.item === null;
@@ -120,16 +120,18 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   useEffect(() => {
     if (!ready) return;
     const last = asked.current;
-    if (!last) {
-      asked.current = { outer, active }; // the query that starts with this render
-      return;
-    }
-    const first = last.active === null && active !== null; // the first answer brings the blockers; that is no change
     const stale = item !== undefined && stored !== undefined && stored.etag !== item.etag;
-    if (last.outer === outer && (first || last.active === active) && !stale) {
-      if (first) asked.current = { outer, active };
+    if (!last && !stale) {
+      asked.current = { outer, active }; // the query that started with the first render
       return;
     }
+    // The first answer brings the blockers and, for an archived item, its parent and so the ancestors: that is no change.
+    const first = last?.active === null && active !== null;
+    if (first && !stale) {
+      asked.current = { outer, active };
+      return;
+    }
+    if (last && last.outer === outer && last.active === active && !stale) return;
     asked.current = { outer, active };
     refetch({ requestPolicy: 'network-only' });
   }, [ready, stored?.etag, item?.etag, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps

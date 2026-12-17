@@ -155,6 +155,14 @@ test.describe('item content', () => {
     expect(asks).toHaveLength(1);
   });
 
+  test('the drawer fills without a live connection', async ({ app, lif }) => {
+    const id = await lif.create('Offline body', { body: 'Text that arrives by query.' });
+    await app.page.routeWebSocket(() => true, (socket) => socket.close());
+    await app.goto(`/items/${id}/details`);
+    await expect(app.items.details().getByTestId('title')).toHaveText('Offline body');
+    await expect(app.items.details().getByText('Text that arrives by query.')).toBeVisible();
+  });
+
   test('an archived item shows its badges, title and file facts', async ({ app, lif }) => {
     const parent = await lif.create('Old parent', { type: 'epic' });
     const id = await lif.create('Old task', { status: 'completed', priority: 'high', tags: ['kept'], parent });
@@ -163,9 +171,16 @@ test.describe('item content', () => {
     await lif.stopServer();
     await lif.startServer();
     await lif.waitServed(id, 'Old task');
+    const asks: string[] = [];
+    app.page.on('request', (request) => {
+      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+    });
     await app.goto(`/items/${id}/details`);
     const details = app.items.details();
     await expect(details.getByTestId('title')).toHaveText('Old task');
+    await expect(details.getByText('Old parent').first()).toBeVisible();
+    await app.page.waitForTimeout(1_500);
+    expect(asks).toHaveLength(1);
     await expect(details.getByRole('list', { name: 'Tags' })).toContainText('kept');
     await expect(details.getByText('completed').first()).toBeVisible();
     await expect(details.locator('time').first()).toHaveAttribute('datetime', /\d{4}-/);

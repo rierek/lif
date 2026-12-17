@@ -29,6 +29,7 @@ export LIF_BINARY="$RUN_DIR/lif"
 export LIF_SERVE_BINARY="$RUN_DIR/lif-serve"
 export LIF_UI_DIR="$RUN_DIR/ui"
 export LIF_E2E_OUT="$RUN_DIR/results"
+export LIF_VITE_CACHE="$RUN_DIR/vite-cache"
 node "$APP_DIR/scripts/harness.mjs" build "$RUN_DIR"
 # The hooks of a developer machine would warn on every item the tests create.
 export LIF_NO_HOOKS=1

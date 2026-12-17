@@ -25,6 +25,10 @@ const dist = resolve(process.env.LIF_DIST ?? join(app, 'dist'));
  * `frameMs` is the budget of one frame.
  */
 const limits = { renderMs: Number(process.env.PERF_RENDER_MS ?? 28), frameMs: 100 };
+if (!Number.isFinite(limits.renderMs)) {
+  console.error(`PERF_RENDER_MS must be a number, got "${process.env.PERF_RENDER_MS}"`);
+  process.exit(2);
+}
 const ITEMS = 2100;
 const BURST = 200;
 const RUNS = 5;
@@ -124,12 +128,12 @@ try {
   }
 } catch (err) {
   console.error(err.message);
-  process.exitCode = 2;
+  process.exitCode = 2; // also when a failure was recorded before: an exception outranks exit 1
 } finally {
   server?.kill();
   rmSync(work, { recursive: true, force: true });
 }
 if (failures.length) {
   console.error(failures.join('\n'));
-  process.exitCode = 1;
+  process.exitCode ||= 1;
 }

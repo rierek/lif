@@ -12,7 +12,8 @@
     "codegen": "graphql-codegen --config codegen.ts",
     "size": "node scripts/size.mjs",
     "perf": "node scripts/perf-guard.mjs",
-    "test:e2e": "bash e2e/run.sh",
+    "test:e2e": "bash e2e/run.sh --project=desk --project=phone",
+    "test:timing": "bash e2e/run.sh --project=perf --no-deps",
     "verify": "pnpm codegen && git diff --exit-code -- src/graphql && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e && pnpm size"
   },
   "dependencies": {

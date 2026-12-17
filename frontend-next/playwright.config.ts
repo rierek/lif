@@ -20,7 +20,8 @@ export default defineConfig({
     { name: 'desk', grepInvert: TIMING, use: DESK },
     { name: 'phone', grepInvert: TIMING, use: PHONE },
     // A test with a time or frame limit carries `{ tag: '@timing' }` and runs here: one at a time, after the
-    // functional projects (under parallel load a limit of a few ms or frames flakes). A spec that needs a
+    // functional projects (under parallel load a limit of a few ms or frames flakes). `pnpm test:e2e` runs only
+    // desk and phone; `pnpm test:timing` runs this project. A spec that needs a
     // phone viewport sets it itself (`test.use({ viewport })`).
     { name: 'perf', grep: TIMING, workers: 1, dependencies: ['desk', 'phone'], use: DESK }
   ]

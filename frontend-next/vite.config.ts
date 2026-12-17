@@ -28,6 +28,8 @@ const firstLoadGuard = (): Plugin => ({
 export default defineConfig({
   // Relative asset URLs: lif-serve injects <base href> per request (internal/web/embed.go).
   base: './',
+  // A run of the e2e suite gives its dev servers their own optimizer cache (run.sh), so two runs at once do not share one.
+  cacheDir: process.env.LIF_VITE_CACHE || undefined,
   plugins: [devBase(), react(), tailwindcss(), firstLoadGuard()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // No `build.manifest`: it would put `.vite/manifest.json` into dist/, the folder lif-serve --ui-dir serves.

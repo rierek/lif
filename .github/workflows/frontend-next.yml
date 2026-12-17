@@ -63,9 +63,15 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - name: Codegen, typecheck, lint, test, build, e2e, size
         run: pnpm verify
-      # The render limit (28 ms) comes from a 32-core dev machine and is not measured on a runner yet.
-      # The step reports and does not fail the job until a first CI run sets PERF_RENDER_MS (beans-fn1y);
-      # then set that value in `env` and remove continue-on-error.
+      # Both steps below are report only until a first CI run measures the runner (beans-fn1y):
+      # the render limit (28 ms) and the @timing limits come from a 32-core dev machine.
+      # continue-on-error hides everything they find: a wrong row count or sort check, a long frame,
+      # a missed time limit, and exit 2 (the guard itself broke: build, server start, browser).
+      # Read their log in the run. Once the runner limits are set (PERF_RENDER_MS in `env`, the
+      # @timing limits), remove continue-on-error from both and they gate.
+      - name: Timing specs (report only)
+        continue-on-error: true
+        run: pnpm test:timing
       - name: Render guard (report only)
         continue-on-error: true
         run: pnpm perf

@@ -27,6 +27,14 @@ describe('view URL', () => {
     expect(searchToView(written, false).hidden).toEqual(['type', 'id', 'tags']);
   });
 
+  it('writes nothing when a column is shown and hidden again, whatever the order of the hidden list', () => {
+    const narrow = searchToView({}, true);
+    // Priority shown, then hidden again: the table puts it last.
+    const again = { ...narrow, hidden: ['type', 'id', 'tags', 'priority'] };
+    expect(viewToSearch(again, true).view).toBeUndefined();
+    expect(viewToSearch({ ...searchToView({}), hidden: ['tags'] }).view).toBeUndefined();
+  });
+
   it('falls back to the default for a parameter it cannot read', () => {
     const view = searchToView({ view: 'mode=nope&blocked=maybe&sort=-&scope=' });
     expect(view).toMatchObject({ mode: 'table', blocked: false, sort: [], scope: null });

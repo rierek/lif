@@ -41,7 +41,12 @@ export const stringifySearch = (search: Record<string, unknown>): string => {
 };
 
 /** The view part of a search; `item` is left out, so a caller adds it from the current URL. */
-export const viewToSearch = (state: DataViewState, narrow = false): ViewSearch => ({ view: encode(state, viewBase(narrow)).toString() || undefined });
+export const viewToSearch = (state: DataViewState, narrow = false): ViewSearch => {
+  const base = viewBase(narrow);
+  // The same columns hidden in another order (show one, hide it again: it lands last) are the start view: the URL stays clean.
+  const sameColumns = state.hidden.length === base.hidden.length && state.hidden.every((id) => base.hidden.includes(id));
+  return { view: encode(sameColumns ? { ...state, hidden: base.hidden } : state, base).toString() || undefined };
+};
 
 /**
  * A typed or stale URL can hold what the page never writes: a field the server cannot filter on, or a value that is both

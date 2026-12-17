@@ -12,7 +12,7 @@
     "codegen": "graphql-codegen --config codegen.ts",
     "size": "node scripts/size.mjs",
     "test:e2e": "bash e2e/run.sh",
-    "verify": "pnpm codegen && git diff --exit-code -- src/graphql && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e"
+    "verify": "pnpm codegen && git diff --exit-code -- src/graphql && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e && pnpm size"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

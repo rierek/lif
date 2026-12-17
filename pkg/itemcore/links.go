@@ -911,6 +911,26 @@ func (c *Core) walkParentChain(itemID string, visitor func(b *item.Item)) {
 	}
 }
 
+// IsDescendantOf returns true if ancestorID is on the parent chain above
+// itemID (its parent, that item's parent, and so on). An item is not its own
+// descendant.
+func (c *Core) IsDescendantOf(itemID, ancestorID string) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	b, ok := c.items[itemID]
+	if !ok || b.Parent == "" {
+		return false
+	}
+	found := false
+	c.walkParentChain(b.Parent, func(ancestor *item.Item) {
+		if ancestor.ID == ancestorID {
+			found = true
+		}
+	})
+	return found
+}
+
 // ImplicitStatus walks the parent chain and returns the terminal status
 // (scrapped or completed) of the nearest terminal ancestor, along with
 // that ancestor's ID. Returns empty strings if no terminal ancestor exists.

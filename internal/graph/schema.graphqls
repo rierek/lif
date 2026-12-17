@@ -15,6 +15,12 @@ type Query {
   items(filter: ItemFilter): [Item!]!
 
   """
+  The IDs of the items `items(filter:)` selects, without the item data. With
+  `filter.search` they come in relevance order, otherwise in `items` order.
+  """
+  itemIds(filter: ItemFilter): [ID!]!
+
+  """
   List active git worktrees created by items
   """
   worktrees: [Worktree!]!
@@ -609,6 +615,8 @@ input ItemFilter {
   noBlockedBy: Boolean
   "Exclude items that inherit a terminal status (scrapped or completed) from an ancestor"
   excludeImplicitTerminal: Boolean
+  "Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error."
+  descendantsOf: ID
 }
 
 """

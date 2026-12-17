@@ -619,7 +619,7 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 	// Perform search outside the lock (Bleve is thread-safe)
 	ids, err := idx.Search(query, search.DefaultSearchLimit)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("invalid search query %q: %w", query, err)
 	}
 
 	// Read from items map (needs read lock only)

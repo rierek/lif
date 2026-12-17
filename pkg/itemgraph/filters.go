@@ -59,6 +59,10 @@ func ApplyFilter(items []*item.Item, filter *model.ItemFilter, core *itemcore.Co
 		result = filterByParentID(result, *filter.ParentID)
 	}
 
+	if filter.DescendantsOf != nil && *filter.DescendantsOf != "" {
+		result = filterByDescendantsOf(result, *filter.DescendantsOf, core)
+	}
+
 	// Blocking filters
 	if filter.HasBlocking != nil && *filter.HasBlocking {
 		result = filterByHasBlocking(result)
@@ -269,6 +273,23 @@ func filterByParentID(items []*item.Item, parentID string) []*item.Item {
 	var result []*item.Item
 	for _, b := range items {
 		if b.Parent == parentID {
+			result = append(result, b)
+		}
+	}
+	return result
+}
+
+// filterByDescendantsOf keeps the items below rootID in the parent tree
+// (children, grandchildren, ...), not rootID itself. rootID may be a short ID;
+// an unknown root selects nothing.
+func filterByDescendantsOf(items []*item.Item, rootID string, core *itemcore.Core) []*item.Item {
+	root, ok := core.NormalizeID(rootID)
+	if !ok {
+		return nil
+	}
+	var result []*item.Item
+	for _, b := range items {
+		if core.IsDescendantOf(b.ID, root) {
 			result = append(result, b)
 		}
 	}

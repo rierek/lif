@@ -515,6 +515,11 @@ func (r *queryResolver) Items(ctx context.Context, filter *model.ItemFilter) ([]
 	return r.CoreResolver.Items(ctx, filter)
 }
 
+// ItemIds is the resolver for the itemIds field.
+func (r *queryResolver) ItemIds(ctx context.Context, filter *model.ItemFilter) ([]string, error) {
+	return r.CoreResolver.ItemIDs(ctx, filter)
+}
+
 // Worktrees is the resolver for the worktrees field.
 func (r *queryResolver) Worktrees(ctx context.Context) ([]*model.Worktree, error) {
 	if r.WorktreeMgr == nil {

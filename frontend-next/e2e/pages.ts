@@ -14,7 +14,7 @@ export class ShellPage {
 
 /**
  * The live-connection indicator of the shell. The shell must render it with
- * `data-testid="connection"` and the state in `data-state` (`live`, `reconnecting`, `offline`).
+ * `data-testid="connection"` and the state in `data-state` (`live`, `stale`, `read-only`).
  */
 export class ConnectionIndicator {
   constructor(private page: Page) {}

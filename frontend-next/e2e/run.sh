@@ -29,8 +29,11 @@ export LIF_BINARY="$RUN_DIR/lif"
 export LIF_SERVE_BINARY="$RUN_DIR/lif-serve"
 export LIF_UI_DIR="$RUN_DIR/ui"
 export LIF_E2E_OUT="$RUN_DIR/results"
-mise exec -- go build -o "$LIF_BINARY" "$PROJECT_ROOT/cmd/lif"
-mise exec -- go build -o "$LIF_SERVE_BINARY" "$PROJECT_ROOT/cmd/lif-serve"
+# mise pins Go on a dev machine; CI has Go on the PATH.
+GO=(go)
+if command -v mise >/dev/null; then GO=(mise exec -- go); fi
+"${GO[@]}" build -o "$LIF_BINARY" "$PROJECT_ROOT/cmd/lif"
+"${GO[@]}" build -o "$LIF_SERVE_BINARY" "$PROJECT_ROOT/cmd/lif-serve"
 
 cd "$APP_DIR"
 

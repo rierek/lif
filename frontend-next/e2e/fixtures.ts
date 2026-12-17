@@ -96,8 +96,19 @@ class LifCLI {
     readonly lifPath: string,
     readonly projectDir: string,
     private binaryPath: string,
-    readonly baseURL: string
+    readonly baseURL: string,
+    private readonly server: { stop(): Promise<void>; start(): Promise<void> }
   ) {}
+
+  /** Stops lif-serve and waits until it has exited. The store files stay. */
+  stopServer(): Promise<void> {
+    return this.server.stop();
+  }
+
+  /** Starts lif-serve again on the same port. */
+  startServer(): Promise<void> {
+    return this.server.start();
+  }
 
   run(args: string[]): string {
     return execFileSync(this.binaryPath, ['--lif-path', this.lifPath, ...args], {
@@ -232,25 +243,38 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     // Pick a unique port based on worker + test index
     const port = BASE_PORT + testInfo.workerIndex * 100 + testInfo.parallelIndex;
 
-    // Start lif-serve
-    const server: ChildProcess = spawn(lifServe, ['--port', String(port), '--lif-path', lifPath, '--ui-dir', uiDir], {
-      cwd: projectDir,
-      env: { ...process.env, GIN_MODE: 'release' },
-      stdio: 'pipe'
-    });
+    // Start lif-serve; the process is replaceable so a test can stop and restart it on the same port.
+    let server: ChildProcess | undefined;
+    const control = {
+      async start() {
+        server = spawn(lifServe, ['--port', String(port), '--lif-path', lifPath, '--ui-dir', uiDir], {
+          cwd: projectDir,
+          env: { ...process.env, GIN_MODE: 'release' },
+          stdio: 'pipe'
+        });
+        await waitForServer(port);
+      },
+      async stop() {
+        const old = server;
+        if (!old || old.exitCode !== null) return;
+        const exited = new Promise((resolve) => old.once('exit', resolve));
+        old.kill();
+        await exited;
+      }
+    };
 
     try {
-      await waitForServer(port);
+      await control.start();
 
       // Set the base URL for this test's page
       await page.goto(`http://localhost:${port}/`);
       // Navigate away so tests start fresh with goto()
       await page.goto('about:blank');
 
-      const cli = new LifCLI(lifPath, projectDir, lifBin, `http://localhost:${port}`);
+      const cli = new LifCLI(lifPath, projectDir, lifBin, `http://localhost:${port}`, control);
       await use(cli);
     } finally {
-      server.kill();
+      server?.kill();
       rmSync(projectDir, { recursive: true, force: true });
     }
   }

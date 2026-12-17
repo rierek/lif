@@ -41,7 +41,7 @@ curl -s -X POST http://localhost:8080/api/graphql \
 
 One schema file holds the item operations and, next to them, operations for `lif-serve` only: worktrees, agent sessions, terminal, file changes and diffs, run and stop, open in editor. In the CLI mode the mutations of that group fail (`worktree support not available`, `agent manager not available`, `terminal support not available`). Some query-only fields of the group still answer in the CLI when they need no manager, such as `{ agentEnabled }`.
 
-Item operations: `item`, `items`, `createItem`, `updateItem`, `deleteItem`, `setParent`, `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`, `archiveItem`, `saveItem`, `saveDirtyItems`, and the subscription `itemChanged`.
+Item operations: `item`, `items`, `createItem`, `updateItem`, `deleteItem`, `completeItem`, `scrapItem`, `setParent`, `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`, `archiveItem`, `saveItem`, `saveDirtyItems`, and the subscription `itemChanged`.
 
 `status`, `type` and `priority` are plain `String` fields, not enums. Valid values come from the [configuration](../configuration/). Custom scalars: `Time`, `Map`.
 
@@ -84,6 +84,8 @@ GraphQL has no `ready` argument. `lif next` and `lif list --ready` build "ready"
 - `createItem(input: CreateItemInput!)`: `title`, `type`, `status`, `priority`, `tags`, `body`, `parent`, `blocking`, `blockedBy`, `prefix`.
 - `updateItem(id, input: UpdateItemInput!)`: the same fields, plus `addTags`/`removeTags`, `bodyMod`, `order`, `ifMatch`. Only supplied fields change.
 - `deleteItem(id)`: removes incoming links in other items automatically.
+- `completeItem(id, summary, commit, ifMatch)`: sets the status `completed`, as `lif complete` does. A `summary` is appended under `## Summary of Changes`. A `commit` is a git ref in the project; the server writes its full SHA into the configured commit field and answers `VALIDATION_ERROR` when it does not resolve. A stale `ifMatch` answers `CONFLICT`, a status policy that is not met answers `POLICY_VIOLATION`; nothing is written in either case.
+- `scrapItem(id, reason, ifMatch)`: sets the status `scrapped`, as `lif scrap` does. The `reason` is required and is appended under `## Reason for Scrapping`. `ifMatch` and the status policy behave as in `completeItem`.
 - `setParent(id, parentId, ifMatch)`: checks the type hierarchy.
 - `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`: each with `ifMatch`.
 - `archiveItem(id)`: moves an item with an archive status to `archive/`.

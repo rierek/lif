@@ -70,6 +70,19 @@ mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
   }
 }
 
+# The server writes the status and the section texts (D95); the client sends only what the person typed.
+mutation CompleteItem($id: ID!, $summary: String, $commit: String, $ifMatch: String!) {
+  completeItem(id: $id, summary: $summary, commit: $commit, ifMatch: $ifMatch) {
+    ...ItemRow
+  }
+}
+
+mutation ScrapItem($id: ID!, $reason: String!, $ifMatch: String!) {
+  scrapItem(id: $id, reason: $reason, ifMatch: $ifMatch) {
+    ...ItemRow
+  }
+}
+
 mutation SetParent($id: ID!, $parentId: String, $ifMatch: String!) {
   setParent(id: $id, parentId: $parentId, ifMatch: $ifMatch) {
     ...ItemRow

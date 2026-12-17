@@ -14,10 +14,13 @@ import {
   extraEntries,
   formatStamp,
   linkedTo,
+  nextAsk,
   relations,
   relativeStamp,
+  type Asked,
   type Relation
 } from './item-detail-model';
+import { ItemTags } from '@/components/item-edit/tag-picker';
 import { Description } from './description';
 import { ItemMeta } from './header-meta';
 
@@ -118,10 +121,10 @@ function Value({ value }: { value: string }) {
   );
 }
 
-function Prop({ label, testId, children }: { label: string; testId?: string; children: ReactNode }) {
+function Prop({ label, testId, labelId, children }: { label: string; testId?: string; labelId?: string; children: ReactNode }) {
   return (
     <div className="contents">
-      <dt data-testid={testId && `${testId}-key`} className="pt-0.5 text-xs text-text-muted wrap-anywhere">
+      <dt id={labelId} data-testid={testId && `${testId}-key`} className="pt-0.5 text-xs text-text-muted wrap-anywhere">
         {label}
       </dt>
       <dd data-testid={testId} className="min-w-0">
@@ -167,25 +170,12 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   // every ancestor (a blocker of an ancestor blocks this item; a finished one is inherited) and the status of each blocker the answer names.
   const outer = `${blocked}|${linked}|${chain.map((a) => `${a.id}:${a.row?.status}:${a.row?.blockedByIds}:${a.row?.blockingIds}`).join(';')}`;
   const active = item ? item.activeBlockers.map((b) => `${b.id}:${rows.get(b.id)?.status}`).join(';') : null;
-  const asked = useRef<{ outer: string; active: string | null } | null>(null);
+  const asked = useRef<Asked | null>(null);
   useEffect(() => {
-    if (!ready) return;
-    const last = asked.current;
-    const stale = item !== undefined && stored !== undefined && stored.etag !== item.etag;
-    if (!last && !stale) {
-      asked.current = { outer, active }; // the query that started with the first render
-      return;
-    }
-    // The first answer brings the blockers and, for an archived item, its parent and so the ancestors: that is no change.
-    const first = last?.active === null && active !== null;
-    if (first && !stale) {
-      asked.current = { outer, active };
-      return;
-    }
-    if (last && last.outer === outer && last.active === active && !stale) return;
-    asked.current = { outer, active };
-    refetch({ requestPolicy: 'network-only' });
-  }, [ready, stored?.etag, item?.etag, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
+    const { ask, last } = nextAsk(asked.current, { ready, outer, active, etag: stored?.etag, answer: item, answerEtag: item?.etag });
+    asked.current = last;
+    if (ask) refetch({ requestPolicy: 'network-only' });
+  }, [ready, stored?.etag, item, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const config = useMemo<OrderConfig>(
     () => ({
@@ -207,7 +197,9 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   const blockedBy = item ? relations(item.blockedBy, row?.blockedByIds ?? [], rows, isArchive) : [];
   const propsId = `${useId()}-properties`;
   const fileId = `${useId()}-file`;
-  const hasProps = (row?.parentId && parent) || (row && row.tags.length > 0) || extra.length > 0;
+  const tagsId = `${useId()}-tags`;
+  // An item of the live store has its tags in the picker, also when it has none; an archived one only lists them.
+  const hasProps = (row?.parentId && parent) || stored || (row && row.tags.length > 0) || extra.length > 0;
 
   // One column, in reading order (also the DOM and Tab order): state, properties, relations, description, attachments, file. From the `@3xl`
   // width of the container on, the properties and the file move to the side column by grid placement; the rest stays in the main column.
@@ -317,7 +309,12 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
                   )}
                 </Prop>
               )}
-              {row && row.tags.length > 0 && (
+              {stored && (
+                <Prop label="Tags" testId="tags" labelId={tagsId}>
+                  <ItemTags id={id} labelledBy={tagsId} />
+                </Prop>
+              )}
+              {!stored && row && row.tags.length > 0 && (
                 <Prop label="Tags">
                   <ul aria-label="Tags" className="flex flex-wrap gap-1">
                     {row.tags.map((tag) => (

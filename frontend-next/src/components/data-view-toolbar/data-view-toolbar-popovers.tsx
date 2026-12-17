@@ -101,6 +101,7 @@ interface Common<T> {
 
 interface FilterProps<T> extends Common<T> {
   rows: readonly T[]
+  searched?: boolean
   renderValue: (field: string, value: string) => ReactNode
 }
 
@@ -110,7 +111,7 @@ const choiceSize = (state: DataViewState, id: string) => {
 }
 
 /** One popover: a searchable list of fields; a field opens its values with a count each, and Only and Not per value. */
-export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, rows, onChange, labels, counted, total, renderValue }: FilterProps<T>) {
+export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, rows, searched, onChange, labels, counted, total, renderValue }: FilterProps<T>) {
   const [field, setField] = useState<string | null>(null)
   const [term, setTerm] = useState("")
   const uid = useId()
@@ -151,7 +152,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
     )
   }
 
-  const values = fieldValues(rows, state, columns, column.id).filter((v) => (v.value === "" ? labels.noValue : v.value).toLowerCase().includes(needle))
+  const values = fieldValues(rows, state, columns, column.id, searched).filter((v) => (v.value === "" ? labels.noValue : v.value).toLowerCase().includes(needle))
   const choice = Object.hasOwn(state.facets, column.id) ? state.facets[column.id] : undefined
   return (
     <Popup open={open} onOpenChange={onOpenChange} onClosed={back} trigger={trigger} title={column.title} labels={labels} result={labels.result(counted, total)}>

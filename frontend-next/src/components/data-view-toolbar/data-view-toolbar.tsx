@@ -94,6 +94,11 @@ export interface DataViewToolbarProps<T> {
   rows: readonly T[]
   /** The number of rows that pass, when the host counts (a server does, or `blocked` and `scope` narrow the rows). Default: search, include and exclude values applied to `rows`. */
   shown?: number
+  /**
+   * The host has already applied the search text to `rows` (a server did, with its own syntax), so the toolbar does not apply it again to count:
+   * the value counts and "N of M" read the rows as given. The box still shows and edits `state.search`. Such a host also passes `total` (the rows before the search), because `rows.length` is then only the rows found. Default: the search is applied to `rows`.
+   */
+  searched?: boolean
   /** The number of rows in all. Default: `rows.length`. */
   total?: number
   labels?: Partial<DataViewToolbarLabels>
@@ -129,6 +134,7 @@ export function DataViewToolbar<T>({
   columns,
   rows,
   shown,
+  searched,
   total,
   labels: given,
   before,
@@ -143,7 +149,7 @@ export function DataViewToolbar<T>({
   const filterPopup = usePopupTrigger(loadPopovers)
   const sortPopup = usePopupTrigger(loadPopovers)
   const chips = chipsOf(state, columns)
-  const counted = useMemo(() => shown ?? shownCount(rows, state, columns), [shown, rows, state, columns])
+  const counted = useMemo(() => shown ?? shownCount(rows, state, columns, searched), [shown, rows, state, columns, searched])
   const text = (field: string, value: string): ReactNode => renderValue?.(field, value) ?? (value === "" ? labels.noValue : value)
   const FilterPopover = filterPopup.mod?.FilterPopover
   const SortPopover = sortPopup.mod?.SortPopover
@@ -244,7 +250,7 @@ export function DataViewToolbar<T>({
         </span>
       </div>
       {FilterPopover && (
-        <FilterPopover {...filterPopup.popup} rows={rows} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} renderValue={text} />
+        <FilterPopover {...filterPopup.popup} rows={rows} searched={searched} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} renderValue={text} />
       )}
       {SortPopover && <SortPopover {...sortPopup.popup} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} />}
     </div>

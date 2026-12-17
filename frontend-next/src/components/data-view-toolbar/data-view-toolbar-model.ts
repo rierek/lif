@@ -70,13 +70,14 @@ export function chipsOf<T>(state: DataViewState, columns: readonly Column<T>[]):
  * The values of one field with their counts: the rows that match the search and the other fields' choices and carry the value.
  * The field's own choice does not count, so a value you excluded still shows what you would get back. The list holds every value
  * of all rows, with count 0 where nothing matches, and every chosen value even when no row has it. A hidden column has no values.
+ * With `searched` the host has already applied the search to `rows`, so the text in `state.search` is not applied again.
  */
-export function fieldValues<T>(rows: readonly T[], state: DataViewState, columns: readonly Column<T>[], id: string): FieldValue[] {
+export function fieldValues<T>(rows: readonly T[], state: DataViewState, columns: readonly Column<T>[], id: string, searched = false): FieldValue[] {
   const [column] = filterable(columns, state.hidden).filter((c) => c.id === id)
   if (!column) return []
   const rest = Object.fromEntries(Object.entries(state.facets).filter(([key]) => key !== id))
   const { filter } = toTableView({ ...state, facets: rest })
-  const kept = filterRows(withoutExcluded(rows, rest, columns), { search: state.search, filter, sort: [], hidden: state.hidden }, columns)
+  const kept = filterRows(withoutExcluded(rows, rest, columns), { search: searched ? "" : state.search, filter, sort: [], hidden: state.hidden }, columns)
   const hits = new Map(countFacets(kept, {}, [column])[0]?.options)
   const chosen = own(state.facets, id)
   const values = (countFacets(rows, {}, [column])[0]?.options ?? []).map(([value]) => value)
@@ -84,9 +85,12 @@ export function fieldValues<T>(rows: readonly T[], state: DataViewState, columns
   return values.map((value) => ({ value, count: hits.get(value) ?? 0 }))
 }
 
-/** How many rows the state lets through: search, include and exclude values. The host's `blocked`, `blocking` and `scope` are not applied here. */
-export const shownCount = <T>(rows: readonly T[], state: DataViewState, columns: readonly Column<T>[]): number =>
-  filterRows(withoutExcluded(rows, state.facets, columns), toTableView(state), columns).length
+/**
+ * How many rows the state lets through: search, include and exclude values. The host's `blocked`, `blocking` and `scope` are not applied here.
+ * With `searched` the host has already applied the search to `rows`, so the text in `state.search` is not applied again.
+ */
+export const shownCount = <T>(rows: readonly T[], state: DataViewState, columns: readonly Column<T>[], searched = false): number =>
+  filterRows(withoutExcluded(rows, state.facets, columns), { ...toTableView(state), ...(searched && { search: "" }) }, columns).length
 
 /** The columns a sort key may still pick: every column that no other key uses. `index` is the key being edited (or `state.sort.length` for a new one). */
 export const freeSortColumns = <T>(state: DataViewState, columns: readonly Column<T>[], index: number): Column<T>[] =>

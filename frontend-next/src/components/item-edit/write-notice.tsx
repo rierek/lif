@@ -1,16 +1,20 @@
 import type { DisabledReason } from '@/lib/use-item-write';
 import type { WriteView } from '@/lib/item-write';
 
-/** The tooltip of a control that is off, by the reason. */
-export const DISABLED_TEXT: Record<Exclude<DisabledReason, null>, string> = {
-  'read-only': 'The server refuses changes: this view is read-only.',
-  stale: 'The list may be out of date; changes wait until it is live again.',
+/** Why a control is off: the reasons of `useItemWrite`, and a save of this item that is still running. */
+export type OffReason = Exclude<DisabledReason, null> | 'saving';
+
+/** The one text per reason, for the controls of the fields and for Complete and Scrap. The connection texts are those of the indicator. */
+export const DISABLED_TEXT: Record<OffReason, string> = {
+  'read-only': 'The server refuses changes.',
+  stale: 'The list may be out of date. Changes are paused.',
   'not-live': 'This item is not in the list (archived or deleted), so it cannot be changed here.',
-  conflict: 'This item changed on disk. Choose Reload or Keep mine first.'
+  conflict: 'This item changed on disk. Choose Reload or Keep mine first.',
+  saving: 'A change to this item is being saved.'
 };
 
 /** The text of a control's tooltip while it is off, or `null` when it is on. */
-export const disabledText = (reason: DisabledReason): string | null => (reason === null ? null : DISABLED_TEXT[reason]);
+export const disabledText = (reason: OffReason | null): string | null => (reason === null ? null : DISABLED_TEXT[reason]);
 
 /** What the person must read below the header: a refused write. The stored value shows again; Dismiss closes the message. */
 export function WriteNotice({ view, onDismiss }: { view: WriteView; onDismiss: () => void }) {

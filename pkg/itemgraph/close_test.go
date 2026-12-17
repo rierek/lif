@@ -9,9 +9,15 @@ import (
 )
 
 func TestCompleteInput(t *testing.T) {
-	in := CompleteInput("")
-	if in.Status == nil || *in.Status != "completed" || in.BodyMod != nil {
-		t.Fatalf("empty summary: want status only, got %+v", in)
+	for _, blank := range []string{"", "   ", "\n \n"} {
+		in := CompleteInput(blank)
+		if in.Status == nil || *in.Status != "completed" || in.BodyMod != nil {
+			t.Fatalf("CompleteInput(%q): want status only, got %+v", blank, in)
+		}
+	}
+	in := CompleteInput("    code first\nthen text")
+	if got := *in.BodyMod.Append; got != "## Summary of Changes\n\n    code first\nthen text" {
+		t.Errorf("indented summary section = %q", got)
 	}
 	in = CompleteInput("Did it.")
 	if got := *in.BodyMod.Append; got != "## Summary of Changes\n\nDid it." {

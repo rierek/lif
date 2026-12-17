@@ -53,7 +53,7 @@ the first item is written, so an unknown ID leaves the whole batch alone.`,
 		if err != nil {
 			return cmdError(scrapJSON, output.ErrValidation, "%s", err)
 		}
-		status := *input.Status
+		status := itemgraph.StatusScrapped
 
 		if err := preflightStatusPolicy(targets, status, nil); err != nil {
 			return mutationError(scrapJSON, err)

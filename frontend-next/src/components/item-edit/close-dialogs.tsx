@@ -1,8 +1,8 @@
-import { useId, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { Dialog } from '@/components/dialog/dialog';
 import { mutator } from '@/lib/client';
-import { liveStore } from '@/lib/live-store';
 import { ConflictError } from '@/lib/mutate';
+import { useItemWrite } from '@/lib/use-item-write';
 
 export type CloseKind = 'complete' | 'scrap';
 
@@ -32,12 +32,17 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 /**
- * Complete or Scrap of the open item: the person types the text, the server writes status and section (D95). A refusal keeps the dialog and
- * the typed text open; a conflict says so and relabels the button, which sends again with the etag of the row as it is by then.
+ * Complete or Scrap of the open item: the person types the text, the server trims it and writes status and section (D95). The write is
+ * based on the version of the item as the dialog opened. A refusal keeps the dialog and the typed text open; a conflict says so and
+ * relabels the button, which sends again with the version of the row as it is by then. After a success the focus goes to `heading`:
+ * the buttons that held it are gone.
  */
-export function CloseDialog({ id, kind, returnTo, onClose }: { id: string; kind: CloseKind; returnTo: RefObject<HTMLElement | null>; onClose: () => void }) {
+export function CloseDialog({ id, kind, returnTo, heading, onClose }: { id: string; kind: CloseKind; returnTo: RefObject<HTMLElement | null>; heading: RefObject<HTMLElement | null>; onClose: () => void }) {
   const { title, action } = COPY[kind];
   const form = useId();
+  const { row } = useItemWrite(id);
+  const [openedOn] = useState(() => row?.etag);
+  const done = useRef(false);
   const [summary, setSummary] = useState('');
   const [commit, setCommit] = useState('');
   const [reason, setReason] = useState('');
@@ -49,8 +54,7 @@ export function CloseDialog({ id, kind, returnTo, onClose }: { id: string; kind:
   async function send(event: FormEvent) {
     event.preventDefault();
     if (blank || busy) return;
-    // The newest etag at the moment of sending: after a conflict the live row may have moved on.
-    const etag = liveStore.getSnapshot().rows.get(id)?.etag;
+    const etag = conflict ? row?.etag : openedOn;
     if (!etag) {
       setError('The item is not in the live list.');
       return;
@@ -58,8 +62,9 @@ export function CloseDialog({ id, kind, returnTo, onClose }: { id: string; kind:
     setBusy(true);
     setError(null);
     try {
-      if (kind === 'complete') await mutator.completeItem(id, etag, { summary: summary.trim(), commit: commit.trim() });
-      else await mutator.scrapItem(id, etag, reason.trim());
+      if (kind === 'complete') await mutator.completeItem(id, etag, { summary, commit });
+      else await mutator.scrapItem(id, etag, reason);
+      done.current = true;
       onClose();
     } catch (err) {
       setConflict(err instanceof ConflictError);
@@ -74,9 +79,9 @@ export function CloseDialog({ id, kind, returnTo, onClose }: { id: string; kind:
       onOpenChange={(open) => !open && onClose()}
       title={title}
       size="sm"
-      // Above the drawer (z-40) that holds the buttons; the FEK dialog sets no z-index of its own.
+      // Above the drawer (z-40) that holds the buttons; the FEK dialog sets no z-index of its own. Remove with beans-abou.
       className="z-50"
-      finalFocus={returnTo}
+      finalFocus={() => (done.current ? heading.current : returnTo.current)}
       footer={
         <>
           <button type="button" onClick={onClose} className={BUTTON}>

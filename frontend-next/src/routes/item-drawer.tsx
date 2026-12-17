@@ -79,7 +79,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
           {item?.title ?? (loaded ? id : 'Loading')}
         </DrawerHeader>
         <ItemConflict id={id} />
-        <ItemDetails key={gone ? 'gone' : 'here'} id={id} onScope={onScope} />
+        <ItemDetails key={gone ? 'gone' : 'here'} id={id} heading={title} onScope={onScope} />
       </DrawerContent>
     </Drawer>
   );

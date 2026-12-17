@@ -115,10 +115,17 @@ func (r *mutationResolver) DeleteItem(ctx context.Context, id string) (bool, err
 
 // CompleteItem is the resolver for the completeItem field.
 func (r *mutationResolver) CompleteItem(ctx context.Context, id string, summary *string, commit *string, ifMatch *string) (*item.Item, error) {
-	input := itemgraph.CompleteInput(strings.TrimSpace(ptrValue(summary)))
+	var text, ref string
+	if summary != nil {
+		text = *summary
+	}
+	if commit != nil {
+		ref = strings.TrimSpace(*commit)
+	}
+	input := itemgraph.CompleteInput(text)
 	input.IfMatch = ifMatch
 	var opts []itemcore.UpdateOption
-	if ref := strings.TrimSpace(ptrValue(commit)); ref != "" {
+	if ref != "" {
 		// Resolved before any write: an unknown ref must leave the item alone.
 		sha, err := gitutil.ResolveCommit(r.ProjectRoot, ref)
 		if err != nil {
@@ -131,19 +138,12 @@ func (r *mutationResolver) CompleteItem(ctx context.Context, id string, summary 
 
 // ScrapItem is the resolver for the scrapItem field.
 func (r *mutationResolver) ScrapItem(ctx context.Context, id string, reason string, ifMatch *string) (*item.Item, error) {
-	input, err := itemgraph.ScrapInput(strings.TrimSpace(reason))
+	input, err := itemgraph.ScrapInput(reason)
 	if err != nil {
 		return nil, err
 	}
 	input.IfMatch = ifMatch
 	return r.CoreResolver.UpdateItem(ctx, id, input)
-}
-
-func ptrValue(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // SetParent is the resolver for the setParent field.

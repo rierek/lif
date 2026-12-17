@@ -35,6 +35,8 @@ test.describe('complete and scrap', () => {
     await dialog.getByLabel('Commit').fill('HEAD');
     await dialog.getByRole('button', { name: 'Complete', exact: true }).click();
     await expect(dialog).toBeHidden();
+    // The row leaves the live list; the focus goes to the drawer heading, not to the button that is gone.
+    await expect(app.items.drawer().getByRole('heading', { name: 'Close me' })).toBeFocused();
 
     const shown = lif.run(['show', id]);
     expect(shown).toContain('status: completed');
@@ -96,27 +98,25 @@ test.describe('complete and scrap', () => {
     expect(lif.run(['show', id])).toContain('status: todo');
   });
 
-  test('a conflict keeps the text, relabels the button, and sends again with the newest etag', async ({ page, lif, app }) => {
+  test('a conflict keeps the text, relabels the button, and sends again with the newest etag', async ({ lif, app }) => {
     const id = await lif.create('Contested', { status: 'todo' });
     await app.goto(`/items?item=${id}`);
     await expect(app.items.completeButton()).toBeEnabled();
-    await answerOnce(page, 'CompleteItem', {
-      body: { data: null, errors: [{ message: 'etag mismatch', extensions: { code: 'CONFLICT' } }] }
-    });
 
     await app.items.completeButton().click();
-    const dialog = page.getByRole('dialog', { name: 'Complete item' });
+    const dialog = app.page.getByRole('dialog', { name: 'Complete item' });
     await dialog.getByLabel('Summary').fill('Kept text.');
+
+    // The file changes while the dialog is open; the live row takes the new etag, but the dialog sends the one it was opened on.
+    lif.run(['update', id, '--title', 'Contested again']);
+    await expect(app.items.domRow('Contested again')).toBeVisible();
     await dialog.getByRole('button', { name: 'Complete', exact: true }).click();
 
     await expect(dialog.getByRole('alert')).toHaveText('This item changed on disk since you opened it.');
     await expect(dialog.getByLabel('Summary')).toHaveValue('Kept text.');
+    expect(lif.run(['show', id])).toContain('status: todo');
     const anyway = dialog.getByRole('button', { name: 'Complete anyway' });
     await expect(anyway).toBeVisible();
-
-    // The file changes meanwhile; the live row takes the new etag, and the second send must carry it.
-    lif.run(['update', id, '--title', 'Contested again']);
-    await expect(app.items.domRow('Contested again')).toBeVisible();
     await anyway.click();
     await expect(dialog).toBeHidden();
     const shown = lif.run(['show', id]);
@@ -138,8 +138,8 @@ test.describe('complete and scrap', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
     await expect(app.connection.root()).toHaveAttribute('data-state', 'read-only');
-    await expect(app.items.completeButton()).toBeDisabled();
-    await expect(app.items.scrapButton()).toBeDisabled();
-    await expect(app.items.scrapButton()).toHaveAttribute('title', 'The server does not accept changes.');
+    await expect(app.items.completeButton()).toHaveAttribute('aria-disabled', 'true');
+    await expect(app.items.scrapButton()).toHaveAttribute('aria-disabled', 'true');
+    await expect(app.items.scrapButton()).toHaveAttribute('title', 'The server refuses changes.');
   });
 });

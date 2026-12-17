@@ -15,11 +15,11 @@ const (
 )
 
 // CompleteInput is the update of `lif complete`: status completed, and the
-// summary appended under "## Summary of Changes" when it is not empty.
+// summary appended under "## Summary of Changes" unless it is blank.
 func CompleteInput(summary string) model.UpdateItemInput {
 	status := StatusCompleted
 	input := model.UpdateItemInput{Status: &status}
-	if summary != "" {
+	if strings.TrimSpace(summary) != "" {
 		section := "## Summary of Changes\n\n" + summary
 		input.BodyMod = &model.BodyModification{Append: &section}
 	}

@@ -11,11 +11,11 @@
 
 An open issue without a status label is new. I use these labels:
 
-- `status: in progress`: I am working on it.
+- `status: in progress`: I am looking into it or working on the fix.
 - `status: waiting for input`: I need something from you.
-- `status: planned`: accepted, not started.
+- `status: planned`: the fix is accepted and has an owner (you or me), but work has not started.
 
-I close an issue with a closing comment when it is done. A reproduced bug without a planned fix stays open.
+I close an issue with a closing comment when it is done. For a fix, the comment names the release that carries it. A reproduced bug without a planned fix stays open. I say so in a comment.
 
 ## Fixing a bug yourself
 

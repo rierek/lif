@@ -42,7 +42,7 @@ export default function ItemDrawer({ id, open, dock, expanded, onExpandedChange,
     >
       <DrawerContent container={dock ?? undefined} width="28rem" initialFocus={title} finalFocus={false}>
         <DrawerHeader ref={title} tabIndex={-1} labels={LABELS}>
-          {item?.title ?? (missing ? 'Item not found' : 'Loading')}
+          {item?.title ?? (missing ? 'Item not found' : id)}
         </DrawerHeader>
         {missing ? (
           <p className="text-text-muted">

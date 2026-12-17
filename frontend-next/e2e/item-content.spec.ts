@@ -84,8 +84,8 @@ test.describe('item content', () => {
     const later = await lif.create('Later work');
     const subject = await lif.create('Subject', { blockedBy: own, blocking: later });
     lif.run(['update', subject, '--blocked-by', done]);
-    const waiting = await lif.create('Waits on subject', { blockedBy: subject });
-    const incoming = await lif.create('Blocks subject', { blocking: subject });
+    await lif.create('Waits on subject', { blockedBy: subject });
+    await lif.create('Blocks subject', { blocking: subject });
     await app.goto(`/items?item=${subject}`);
     const details = app.items.details();
     const blockedBy = details.locator('section', { has: app.page.getByRole('heading', { name: 'Blocked by' }) });
@@ -97,10 +97,104 @@ test.describe('item content', () => {
     const blocking = details.locator('section', { has: app.page.getByRole('heading', { name: 'Blocking' }) });
     await expect(blocking.getByTestId('relation').filter({ hasText: 'Later work' })).toContainText('listed here');
     await expect(blocking.getByTestId('relation').filter({ hasText: 'Waits on subject' })).toContainText('listed on the other item');
-    // Every item the server's filters return for this item is in the list.
-    const viaFilter = await lif.graphql<{ items: { id: string }[] }>(`{ items(filter: { blockingId: "${subject}" }) { id } }`);
-    expect(viaFilter.items.map((i) => i.id)).toContain(incoming);
-    expect(waiting).toBeTruthy();
+    // The server's filters name the same items: those that block the subject, and those it blocks.
+    const titles = async (filter: string) =>
+      (await lif.graphql<{ items: { title: string }[] }>(`{ items(filter: { ${filter}: "${subject}" }) { title } }`)).items.map((i) => i.title);
+    const listed = async (section: typeof blockedBy) => section.getByTestId('relation').locator('a').allTextContents();
+    expect(await titles('blockingId')).toContain('Blocks subject');
+    expect(await titles('blockedById')).toEqual(['Waits on subject']);
+    expect(await listed(blockedBy)).toEqual(expect.arrayContaining(await titles('blockingId')));
+    expect(await listed(blocking)).toEqual(expect.arrayContaining(await titles('blockedById')));
+  });
+
+  test('a completed blocker leaves the active blockers while another stays', async ({ app, lif }) => {
+    const first = await lif.create('Blocker A');
+    const second = await lif.create('Blocker B');
+    const subject = await lif.create('Held', { blockedBy: first });
+    lif.run(['update', subject, '--blocked-by', second]);
+    await app.goto(`/items/${subject}/details`);
+    const blockers = app.items.details().getByTestId('blocker');
+    await expect(blockers).toHaveCount(2);
+    lif.update(first, { status: 'completed' });
+    await expect(blockers).toHaveCount(1, { timeout: 5_000 });
+    await expect(blockers).toContainText('Blocker B');
+    await expect(app.items.details().getByTestId('blocked')).toBeVisible();
+  });
+
+  test('an ancestor that gains a blocker adds it to an item that is blocked already', async ({ app, lif }) => {
+    const gate = await lif.create('Gate one');
+    const parent = await lif.create('Held parent', { type: 'epic', blockedBy: gate });
+    const subject = await lif.create('Held child', { parent });
+    const other = await lif.create('Gate two');
+    await app.goto(`/items/${subject}/details`);
+    const blockers = app.items.details().getByTestId('blocker');
+    await expect(blockers).toHaveCount(1);
+    lif.run(['update', parent, '--blocked-by', other]);
+    await expect(blockers).toHaveCount(2, { timeout: 5_000 });
+    await expect(blockers.filter({ hasText: 'Gate two' })).toContainText('from a parent');
+  });
+
+  test('a deep link asks for the item once', async ({ app, lif }) => {
+    const gate = await lif.create('Gate');
+    const subject = await lif.create('Held', { blockedBy: gate });
+    // The blocked answer comes late, as on a slow link: a view that asks before it has it would ask twice.
+    await app.page.route(
+      (url) => url.search.includes('operationName=BlockedIds'),
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        await route.continue();
+      }
+    );
+    const asks: string[] = [];
+    app.page.on('request', (request) => {
+      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+    });
+    await app.goto(`/items/${subject}/details`);
+    await expect(app.items.details().getByTestId('blocker')).toHaveCount(1);
+    await app.page.waitForTimeout(1_500);
+    expect(asks).toHaveLength(1);
+  });
+
+  test('the drawer fills without a live connection', async ({ app, lif }) => {
+    const id = await lif.create('Offline body', { body: 'Text that arrives by query.' });
+    await app.page.routeWebSocket(() => true, (socket) => socket.close());
+    await app.goto(`/items/${id}/details`);
+    await expect(app.items.details().getByTestId('title')).toHaveText('Offline body');
+    await expect(app.items.details().getByText('Text that arrives by query.')).toBeVisible();
+  });
+
+  test('an archived item shows its badges, title and file facts', async ({ app, lif }) => {
+    const parent = await lif.create('Old parent', { type: 'epic' });
+    const id = await lif.create('Old task', { status: 'completed', priority: 'high', tags: ['kept'], parent });
+    lif.run(['archive']);
+    // A running server drops an item that moves into the archive; one that starts with it serves it, as after a restart.
+    await lif.stopServer();
+    await lif.startServer();
+    await lif.waitServed(id, 'Old task');
+    const asks: string[] = [];
+    app.page.on('request', (request) => {
+      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+    });
+    await app.goto(`/items/${id}/details`);
+    const details = app.items.details();
+    await expect(details.getByTestId('title')).toHaveText('Old task');
+    await expect(details.getByText('Old parent').first()).toBeVisible();
+    await app.page.waitForTimeout(1_500);
+    expect(asks).toHaveLength(1);
+    await expect(details.getByRole('list', { name: 'Tags' })).toContainText('kept');
+    await expect(details.getByText('completed').first()).toBeVisible();
+    await expect(details.locator('time').first()).toHaveAttribute('datetime', /\d{4}-/);
+    await expect(details.getByTestId('path')).toContainText(id);
+  });
+
+  test('an item under a finished parent says which status it inherits, also when that happens while open', async ({ app, lif }) => {
+    const parent = await lif.create('Wrapping epic', { type: 'epic' });
+    const child = await lif.create('Inner task', { parent });
+    await app.goto(`/items/${child}/details`);
+    const implicit = app.items.details().getByTestId('implicit-status');
+    await expect(implicit).toHaveCount(0);
+    lif.update(parent, { status: 'completed' });
+    await expect(implicit).toHaveText('completed from Wrapping epic', { timeout: 5_000 });
   });
 
   test('Blocked appears with the active blockers, one from a parent is labelled; it goes when the blocker completes', async ({ app, lif }) => {

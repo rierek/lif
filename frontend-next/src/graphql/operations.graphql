@@ -26,8 +26,7 @@ fragment ItemRef on Item {
 
 query ItemBody($id: ID!) {
   item(id: $id) {
-    id
-    etag
+    ...ItemRow
     body
     extra
     path

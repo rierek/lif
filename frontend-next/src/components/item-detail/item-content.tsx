@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, type MouseEvent, type ReactNode } fr
 import { useQuery } from 'urql';
 import { MarkdownView } from '@/components/markdown/markdown';
 import { ItemBodyDocument } from '@/graphql/generated';
-import { useBlocked } from '@/lib/blocked';
+import { useBlocked, useBlockedSettled } from '@/lib/blocked';
+import type { Row } from '@/lib/live-store';
 import { useItem, useSnapshot } from '@/lib/use-items';
 import { PriorityBadge, StatusBadge, TypeBadge } from '@/lib/workflow-badge';
 import { useWorkflow } from '@/lib/workflow';
@@ -27,6 +28,9 @@ export interface ItemNav {
   /** Scope the list to an item; the drawer stays open on the item it shows. */
   scope: (id: string) => void;
 }
+
+/** A longer body shows as plain text. */
+const BODY_MAX = 30000;
 
 const MARKDOWN_LABELS = {
   copyCode: 'Copy code',
@@ -88,25 +92,49 @@ export function ItemContent({ id, nav }: { id: string; nav: ItemNav }) {
 }
 
 function Content({ id, nav }: { id: string; nav: ItemNav }) {
-  const row = useItem(id);
+  const stored = useItem(id);
   const { rows } = useSnapshot();
   const workflow = useWorkflow();
   const blocked = useBlocked(id);
+  // The first query goes at once, so the drawer also fills without a live connection. Only the refetch below waits for the snapshot and the
+  // first blocked answer: both change the key, and a refetch before them would ask twice.
+  const ready = useBlockedSettled();
   // The body and the other single-item fields are not row fields: one query with the open item, again when it changes.
-  const [{ data, error }, refetch] = useQuery({ query: ItemBodyDocument, variables: { id }, requestPolicy: 'network-only' });
+  const [{ data, error }, refetch] = useQuery({
+    query: ItemBodyDocument,
+    variables: { id },
+    requestPolicy: 'network-only'
+  });
   const item = data?.item ?? undefined;
   const missing = data !== undefined && data.item === null;
+  // The store holds no archived item; its row fields come with the answer.
+  const row: Row | undefined = stored ?? item;
 
+  const chain = useMemo(() => ancestors(rows, id, row?.parentId), [rows, id, row?.parentId]);
   const linked = useMemo(() => linkedTo(rows, id), [rows, id]);
-  const relationKey = `${blocked}|${linked}`;
-  const asked = useRef(relationKey);
+  // What the answer depends on besides the item's own etag: the server's blocked state, links that point here, the status and links of
+  // every ancestor (a blocker of an ancestor blocks this item; a finished one is inherited) and the status of each blocker the answer names.
+  const outer = `${blocked}|${linked}|${chain.map((a) => `${a.id}:${a.row?.status}:${a.row?.blockedByIds}:${a.row?.blockingIds}`).join(';')}`;
+  const active = item ? item.activeBlockers.map((b) => `${b.id}:${rows.get(b.id)?.status}`).join(';') : null;
+  const asked = useRef<{ outer: string; active: string | null } | null>(null);
   useEffect(() => {
-    // The live row is ahead of the answer (its etag differs), or a link to this item or its blocked state changed.
-    const stale = item !== undefined && row !== undefined && row.etag !== item.etag;
-    if (!stale && asked.current === relationKey) return;
-    asked.current = relationKey;
+    if (!ready) return;
+    const last = asked.current;
+    const stale = item !== undefined && stored !== undefined && stored.etag !== item.etag;
+    if (!last && !stale) {
+      asked.current = { outer, active }; // the query that started with the first render
+      return;
+    }
+    // The first answer brings the blockers and, for an archived item, its parent and so the ancestors: that is no change.
+    const first = last?.active === null && active !== null;
+    if (first && !stale) {
+      asked.current = { outer, active };
+      return;
+    }
+    if (last && last.outer === outer && last.active === active && !stale) return;
+    asked.current = { outer, active };
     refetch({ requestPolicy: 'network-only' });
-  }, [row?.etag, item?.etag, relationKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, stored?.etag, item?.etag, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const config = useMemo<OrderConfig>(
     () => ({
@@ -117,15 +145,20 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
     }),
     [workflow]
   );
-  const chain = useMemo(() => ancestors(rows, id), [rows, id]);
   const kids = useMemo(() => childRows(rows, id, config), [rows, id, config]);
   const isArchive = (status: string) => workflow.status(status).archive;
+  const extra = useMemo(() => (item ? extraEntries(item.extra) : []), [item]);
   const parent = chain.at(-1);
   const implicit = item?.implicitStatus ? rows.get(item.implicitStatusFrom ?? '') : undefined;
 
   return (
     <article data-testid="details" className="grid gap-4 p-4">
       <header className="grid gap-2">
+        {!stored && item && (
+          <h2 data-testid="title" className="text-base font-semibold">
+            {item.title}
+          </h2>
+        )}
         <p className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs text-text-muted">{id}</span>
           {row && <StatusBadge status={row.status} />}
@@ -226,18 +259,18 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
       {!data && !error && <p role="status">Loading</p>}
       {item && (
         <>
-          <Group title="Blocked by">
-            <RelationList nav={nav} entries={relations(item.blockedBy, row?.blockedByIds ?? [], rows, isArchive)} />
-          </Group>
           <Group title="Blocking">
             <RelationList nav={nav} entries={relations(item.blockedItems, row?.blockingIds ?? [], rows, isArchive)} />
           </Group>
+          <Group title="Blocked by">
+            <RelationList nav={nav} entries={relations(item.blockedBy, row?.blockedByIds ?? [], rows, isArchive)} />
+          </Group>
           <Group title="Extra keys">
-            {extraEntries(item.extra).length === 0 ? (
+            {extra.length === 0 ? (
               <None />
             ) : (
               <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1">
-                {extraEntries(item.extra).map(({ key, value }) => (
+                {extra.map(({ key, value }) => (
                   <div key={key} className="contents">
                     <dt className="font-mono text-xs">{key}</dt>
                     <dd className="whitespace-pre-wrap break-all">{value}</dd>
@@ -247,7 +280,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
             )}
           </Group>
           <Group title="Description">
-            {item.body.trim() === '' ? <None /> : <MarkdownView value={item.body} labels={MARKDOWN_LABELS} />}
+            {item.body.trim() === '' ? <None /> : <MarkdownView value={item.body} labels={MARKDOWN_LABELS} maxLength={BODY_MAX} />}
           </Group>
           <Group title="Attachments">
             {item.attachments.length === 0 ? (

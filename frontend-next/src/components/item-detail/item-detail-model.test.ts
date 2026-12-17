@@ -50,6 +50,10 @@ describe('ancestors', () => {
     const rows = store(row('x', { parentId: 'y' }), row('y', { parentId: 'x' }));
     expect(ancestors(rows, 'x').map((a) => a.id)).toEqual(['y']);
   });
+  it('starts at the parent it is given, for an item the store lacks', () => {
+    const rows = store(row('p', { parentId: 'g' }), row('g'));
+    expect(ancestors(rows, 'archived', 'p').map((a) => a.id)).toEqual(['g', 'p']);
+  });
   it('is empty for an item without parent', () => {
     expect(ancestors(store(row('x')), 'x')).toEqual([]);
   });

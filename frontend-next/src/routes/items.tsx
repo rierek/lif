@@ -77,7 +77,7 @@ export function ItemsPage() {
 
   // At close the focus returns to the row of the item that was open, looked up by the id in its title cell (the row is no longer
   // selected, and a virtual list may have dropped the node). A row that is not rendered (scrolled away, filtered out, no such item)
-  // gives the focus to the grid's tab stop, else to the table. A list hidden by the expanded drawer takes no focus: it waits for
+  // gives the focus to the grid's tab stop, else to the table, else (no grid) to the search box. A list hidden by the expanded drawer takes no focus: it waits for
   // the end of the exit.
   const openId = useRef<string | null>(null);
   const left = useRef<string | null>(null);
@@ -90,6 +90,8 @@ export function ItemsPage() {
       table.tabIndex = -1; // a table takes the focus only by script
       target = table;
     }
+    // No grid is drawn when the search or a filter leaves no row: the search box is the way on.
+    target ??= document.querySelector<HTMLElement>('input[aria-label="Search items"]');
     target?.focus();
     focusLater.current = !!target && document.activeElement !== target;
   };

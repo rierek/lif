@@ -136,6 +136,15 @@ test.describe('item drawer', () => {
     });
   }
 
+  test('on close with a search that finds nothing the focus lands in the search box', async ({ page, lif, app }) => {
+    await seed(lif);
+    await app.goto('/items?q=zzzzzz&item=nope-1');
+    await expect(app.items.drawer()).toBeVisible();
+    await app.items.closeButton().click();
+    await expect(app.items.drawer()).toBeHidden();
+    await expect(new FindBarPage(page).search()).toBeFocused();
+  });
+
   test('item=<id> of no item shows that it does not exist, with the id and a working close button', async ({ page, lif, app }) => {
     await seed(lif);
     await app.goto('/items?item=nope-1');

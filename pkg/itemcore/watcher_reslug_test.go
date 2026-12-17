@@ -183,3 +183,35 @@ func TestHandleWorktreeChangesReslugKeepsItem(t *testing.T) {
 		}
 	}
 }
+
+// A worktree-only item moved into archive/ in the worktree is gone from the
+// live store, not kept as a ghost pointing at a vanished file.
+func TestHandleWorktreeChangesArchiveMoveDropsItem(t *testing.T) {
+	core, _ := startedCore(t)
+
+	wtDir := t.TempDir()
+	itemsDir := filepath.Join(wtDir, config.DefaultStoreDir)
+	if err := os.MkdirAll(filepath.Join(itemsDir, ArchiveDir), 0755); err != nil {
+		t.Fatal(err)
+	}
+	wt := &worktreeWatcher{worktreePath: wtDir, itemsDir: itemsDir}
+	content := []byte("---\ntitle: before\nstatus: todo\ntype: task\n---\n")
+
+	oldPath := filepath.Join(itemsDir, "wa1--before.md")
+	if err := os.WriteFile(oldPath, content, 0644); err != nil {
+		t.Fatal(err)
+	}
+	core.handleWorktreeChanges(wt, map[string]fsnotify.Op{oldPath: fsnotify.Create})
+	if _, err := core.Get("wa1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(oldPath, filepath.Join(itemsDir, ArchiveDir, "wa1--before.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	core.handleWorktreeChanges(wt, map[string]fsnotify.Op{oldPath: fsnotify.Rename})
+
+	if _, err := core.Get("wa1"); err == nil {
+		t.Fatal("item archived in the worktree is still in the live store")
+	}
+}

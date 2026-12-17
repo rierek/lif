@@ -389,8 +389,8 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 	}
 }
 
-// worktreeHasItem reports whether a file for the item ID exists below dir,
-// whatever its slug.
+// worktreeHasItem reports whether a live file for the item ID exists below
+// dir, whatever its slug. Dot-directories and archive/ do not count.
 func worktreeHasItem(dir, id string) bool {
 	found := false
 	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
@@ -398,7 +398,8 @@ func worktreeHasItem(dir, id string) bool {
 			return nil
 		}
 		if d.IsDir() {
-			if path != dir && strings.HasPrefix(d.Name(), ".") {
+			// archive/ is not a live location: an item moved there is gone.
+			if path != dir && (strings.HasPrefix(d.Name(), ".") || path == filepath.Join(dir, ArchiveDir)) {
 				return filepath.SkipDir
 			}
 			return nil

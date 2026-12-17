@@ -1,7 +1,10 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
-import { DataTable, initialView, type Column, type TableView } from '@/components/data-table/data-table';
-import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import { useMemo } from 'react';
+import type { ReactNode } from 'react';
+import type { Column } from '@/components/data-table/data-table';
+import { DataView, type DataViewState } from '@/components/data-view/data-view';
+import type { Row } from '@/lib/live-store';
+import { useConnectionState } from '@/lib/use-items';
 import { StatusBadge, TypeBadge, PriorityBadge } from '@/lib/workflow-badge';
 import { useWorkflow, type Entry } from '@/lib/workflow';
 import { buildLines, lineKey, type Line } from './model';
@@ -10,17 +13,37 @@ const ROW_HEIGHT = 37;
 const names = (entries: readonly Entry[]) => entries.map((entry) => entry.name);
 const ofItem = <V,>(get: (line: Line & { kind: 'item' }) => V, other: V) => (line: Line) => (line.kind === 'item' ? get(line) : other);
 
-/** All items in the FEK data-table: virtual rows, sections by configured status until a person sorts. */
-export function ItemsTable() {
-  const { rows, last } = useSnapshot();
+export interface ItemsTableProps {
+  /** The rows to show, in the order the server gave them when `filtered`. */
+  rows: readonly Row[];
+  /** The store holds no row yet. */
+  loading: boolean;
+  /** A search, facet, flag or scope narrows `rows`; the table then keeps their order and draws no sections. */
+  filtered: boolean;
+  state: DataViewState;
+  onStateChange: (state: DataViewState) => void;
+  /** The IDs a person can scope the view to (items with children). */
+  scopable: ReadonlySet<string>;
+  onScope: (id: string) => void;
+  /** What the table shows for no row. */
+  empty: ReactNode;
+}
+
+/**
+ * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows.
+ * The host (the items page) has already searched and filtered `rows`.
+ */
+export function ItemsTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, empty }: ItemsTableProps) {
   const workflow = useWorkflow();
   const stale = useConnectionState() === 'stale';
   const navigate = useNavigate();
   const selected = useParams({ strict: false }).id ?? null;
-  const [view, setView] = useState<TableView>({ ...initialView([]), sort: [] });
 
-  const sections = view.sort.length === 0;
-  const lines = useMemo(() => buildLines(workflow, rows.values(), sections), [workflow, rows, sections]);
+  const sections = state.sort.length === 0 && !filtered;
+  const lines = useMemo(
+    () => (filtered ? rows.map((row): Line => ({ kind: 'item', row })) : buildLines(workflow, rows, sections)),
+    [workflow, rows, filtered, sections]
+  );
 
   const columns = useMemo<Column<Line>[]>(
     () => [
@@ -58,29 +81,42 @@ export function ItemsTable() {
         title: 'Title',
         value: ofItem((l) => l.row.title, null),
         cell: ofItem((l) => <span className="block max-w-[60ch] truncate">{l.row.title}</span>, null)
+      },
+      // The tag facet of the page needs a column; it is hidden until a person shows it.
+      {
+        id: 'tags',
+        title: 'Tags',
+        hidden: true,
+        value: ofItem((l) => l.row.tags.join(', '), null),
+        facet: (line) => (line.kind === 'item' ? line.row.tags : [])
       }
     ],
     [workflow]
   );
 
-  const count = rows.size;
-  const labels = useMemo(() => ({ hits: () => `${count} ${count === 1 ? 'item' : 'items'}` }), [count]);
+  // The facet bar of the page shows the count.
+  const labels = useMemo(() => ({ hits: () => '' }), []);
   return (
     <div data-stale={stale || undefined} className={stale ? 'opacity-60' : undefined}>
-      <DataTable
+      <DataView
         label="Items"
         rows={lines}
         columns={columns}
         rowKey={lineKey}
-        view={view}
-        onViewChange={setView}
+        viewState={state}
+        onViewStateChange={onStateChange}
         narrowed
         virtual={{ rowHeight: ROW_HEIGHT, maxHeight: 'min(calc(100vh - 12rem), 600px)' }}
-        state={last === 'connecting' ? 'loading' : 'ready'}
+        state={loading ? 'loading' : 'ready'}
+        rowActions={(line) =>
+          line.kind === 'item' && scopable.has(line.row.id)
+            ? [{ id: 'scope', label: 'Scope to this item', run: () => onScope(line.row.id) }]
+            : []
+        }
         selected={selected}
-        onSelect={(line) => line.kind === 'item' && navigate({ to: '/items/$id', params: { id: line.row.id } })}
+        onSelect={(line) => line.kind === 'item' && navigate({ to: '/items/$id', params: { id: line.row.id }, search: (prev) => prev })}
         labels={labels}
-        empty={<p className="p-4 text-text-muted">No items yet. Create one with `lif create`.</p>}
+        empty={empty}
       />
     </div>
   );

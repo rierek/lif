@@ -1,10 +1,75 @@
-import { Outlet } from '@tanstack/react-router';
+import { Outlet, useNavigate, useSearch } from '@tanstack/react-router';
+import { useMemo } from 'react';
+import { FacetBar, type FacetField } from '@/components/facets/facet-bar';
+import { isFiltered, tagOptions } from '@/components/facets/facet-state';
+import { toItemFilter } from '@/components/facets/item-filter';
+import { FoundNothing, SearchBox } from '@/components/facets/search-box';
 import { ItemsTable } from '@/components/items-table/items-table';
+import type { DataViewState } from '@/components/data-view/data-view';
+import { useFound } from '@/lib/use-find';
+import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import { searchToView, viewToSearch } from '@/lib/view-url';
+import { useWorkflow } from '@/lib/workflow';
 
 export function ItemsPage() {
+  const navigate = useNavigate();
+  const search = useSearch({ from: '/items' });
+  const state = useMemo(() => searchToView(search), [search]);
+  const { rows: all } = useSnapshot();
+  const workflow = useWorkflow();
+  const live = useConnectionState() === 'live';
+
+  const filter = useMemo(() => toItemFilter(state), [state]);
+  const found = useFound(filter);
+
+  // Typing replaces the history entry; every other change is one Back step.
+  const change = (next: DataViewState, replace = false) => navigate({ to: '.', search: () => viewToSearch(next), replace });
+
+  const fields = useMemo<FacetField[]>(
+    () => [
+      { id: 'status', title: 'Status', options: workflow.statuses.map((e) => e.name) },
+      { id: 'type', title: 'Type', options: workflow.types.map((e) => e.name) },
+      { id: 'priority', title: 'Priority', options: workflow.priorities.map((e) => e.name) },
+      { id: 'tags', title: 'Tags', options: tagOptions(all.values()) }
+    ],
+    [workflow, all]
+  );
+  const scopable = useMemo(() => {
+    const parents = new Set<string>();
+    for (const row of all.values()) if (row.parentId) parents.add(row.parentId);
+    return parents;
+  }, [all]);
+
+  const filtered = isFiltered(state);
   return (
     <>
-      <ItemsTable />
+      <div className="mb-3 grid gap-2">
+        <SearchBox value={state.search} onChange={(text) => change({ ...state, search: text }, true)} error={found.error} />
+        <FacetBar
+          state={state}
+          onChange={change}
+          fields={fields}
+          total={all.size}
+          shown={found.rows.length}
+          scopeLabel={state.scope === null ? undefined : (all.get(state.scope)?.title ?? state.scope)}
+        />
+      </div>
+      <ItemsTable
+        rows={found.rows}
+        loading={all.size === 0 && !live}
+        filtered={filtered}
+        state={state}
+        onStateChange={change}
+        scopable={scopable}
+        onScope={(id) => change({ ...state, scope: id })}
+        empty={
+          filtered ? (
+            <FoundNothing state={state} onChange={change} />
+          ) : (
+            <p className="p-4 text-text-muted">No items yet. Create one with `lif create`.</p>
+          )
+        }
+      />
       <Outlet />
     </>
   );

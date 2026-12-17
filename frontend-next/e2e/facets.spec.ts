@@ -1,0 +1,93 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './fixtures';
+
+const row = (page: Page, title: string | RegExp) => page.getByRole('row', { name: title });
+const count = (page: Page) => page.getByTestId('count');
+
+test.describe('facets and filters', () => {
+  test('a status value is kept (Only) or hidden (Not), and the choice shows and goes into the URL', async ({ page, lif }) => {
+    await lif.create('Todo task', { status: 'todo' });
+    await lif.create('Doing task', { status: 'in-progress' });
+    await lif.create('Draft task', { status: 'draft' });
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(count(page)).toHaveText('3 items');
+
+    await page.getByTestId('facet-status').click();
+    await page.getByTestId('facet-status-exclude-draft').click();
+    await expect(page.getByTestId('facet-status-exclude-draft')).toHaveAttribute('aria-checked', 'true');
+    await expect(row(page, /Draft task/)).toHaveCount(0);
+    await expect(row(page, /Todo task/)).toBeVisible();
+    await expect(count(page)).toHaveText('2 of 3');
+    await expect(page.getByTestId('facet-status')).toHaveAttribute('data-chosen', '1');
+    expect(new URL(page.url()).searchParams.getAll('x.status')).toEqual(['draft']);
+
+    // Only: a value is in one list at a time.
+    await page.getByTestId('facet-status-include-draft').click();
+    await expect(page.getByTestId('facet-status-exclude-draft')).toHaveAttribute('aria-checked', 'false');
+    await expect(row(page, /Draft task/)).toBeVisible();
+    await expect(row(page, /Todo task/)).toHaveCount(0);
+    await expect(count(page)).toHaveText('1 of 3');
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('clear-filters').click();
+    await expect(count(page)).toHaveText('3 items');
+  });
+
+  test('tag values come from the store; several filters show the intersection', async ({ page, lif }) => {
+    await lif.create('A', { status: 'todo', tags: ['alpha'] });
+    await lif.create('B', { status: 'draft', tags: ['alpha', 'beta'] });
+    await lif.create('C', { status: 'draft', tags: ['gamma'] });
+    await page.goto(`${lif.baseURL}/items`);
+
+    await page.getByTestId('facet-tags').click();
+    await expect(page.getByTestId('facet-tags-include-beta')).toBeVisible();
+    await page.getByTestId('facet-tags-include-alpha').click();
+    await page.keyboard.press('Escape');
+    await expect(count(page)).toHaveText('2 of 3');
+
+    await page.getByTestId('facet-status').click();
+    await page.getByTestId('facet-status-include-draft').click();
+    await page.keyboard.press('Escape');
+    await expect(count(page)).toHaveText('1 of 3');
+    await expect(row(page, /\bB\b/)).toBeVisible();
+  });
+
+  test('blocked and blocking go to the server as isBlocked and hasBlocking', async ({ page, lif }) => {
+    const first = await lif.create('Blocker');
+    await lif.create('Waits', { blockedBy: first });
+    await lif.create('Free');
+    await page.goto(`${lif.baseURL}/items`);
+
+    await page.getByTestId('filter-blocked').click();
+    await expect(page.getByTestId('filter-blocked')).toHaveAttribute('aria-pressed', 'true');
+    await expect(row(page, /Waits/)).toBeVisible();
+    await expect(row(page, /Blocker|Free/)).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get('blocked')).toBe('1');
+
+    await page.getByTestId('filter-blocked').click();
+    await page.getByTestId('filter-blocking').click();
+    await expect(row(page, /Blocker/)).toBeVisible();
+    await expect(row(page, /Waits|Free/)).toHaveCount(0);
+
+    await page.getByTestId('filter-blocked').click();
+    await expect(page.getByTestId('found-nothing')).toBeVisible();
+  });
+
+  test('a container scope shows its items under a removable chip with its title', async ({ page, lif }) => {
+    const epic = await lif.create('The epic', { type: 'epic' });
+    await lif.create('Child task', { parent: epic });
+    await lif.create('Stray task');
+    await page.goto(`${lif.baseURL}/items`);
+
+    await row(page, /The epic/).getByRole('button', { name: 'Row actions' }).click();
+    await page.getByRole('menuitem', { name: 'Scope to this item' }).click();
+    await expect(page.getByTestId('scope')).toContainText('The epic');
+    await expect(row(page, /Child task/)).toBeVisible();
+    await expect(row(page, /Stray task/)).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get('scope')).toBe(epic);
+
+    await page.getByRole('button', { name: 'Clear scope' }).click();
+    await expect(page.getByTestId('scope')).toHaveCount(0);
+    await expect(row(page, /Stray task/)).toBeVisible();
+  });
+});

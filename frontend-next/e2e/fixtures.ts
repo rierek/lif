@@ -119,10 +119,16 @@ class LifCLI {
   }
 
   /** Creates an item and waits until the server (file watcher) serves it: `item(id)` returns the new state. */
-  async create(title: string, opts: { type?: string; status?: string; priority?: string } = {}): Promise<string> {
+  async create(
+    title: string,
+    opts: { type?: string; status?: string; priority?: string; tags?: string[]; parent?: string; blockedBy?: string } = {}
+  ): Promise<string> {
     const args = ['create', '--json', title, '-t', opts.type ?? 'task'];
     if (opts.status) args.push('-s', opts.status);
     if (opts.priority) args.push('-p', opts.priority);
+    for (const tag of opts.tags ?? []) args.push('--tag', tag);
+    if (opts.parent) args.push('--parent', opts.parent);
+    if (opts.blockedBy) args.push('--blocked-by', opts.blockedBy);
     const output = this.run(args);
     const json = JSON.parse(output);
     const id = json.id as string;

@@ -31,7 +31,7 @@ describe('orderRows by several keys', () => {
   const rows = items.filter((item) => item.id !== '');
   const ids = (sort: { id: string; desc: boolean }[]) => orderRows(rows, sort, false, fixture.config).map((item) => item.id);
 
-  it.each(fixture.cases.filter((c) => c.key !== 'order'))('one key gives the order of sortItems: $name', ({ key, desc, expected }) => {
+  it.each(fixture.cases.filter((c) => c.key !== 'order' && c.key !== 'updated' && c.key !== 'created'))('one key gives the order of sortItems: $name', ({ key, desc, expected }) => {
     expect(ids([{ id: key, desc }])).toEqual(expected);
   });
 
@@ -49,6 +49,15 @@ describe('orderRows by several keys', () => {
     expect(asc.some((g) => g.length > 1)).toBe(true);
     for (const g of asc) expect(g).toEqual([...g].sort());
     for (const g of desc) expect(g).toEqual([...g].sort().reverse());
+  });
+
+  it.each(['updated', 'created'] as const)('sorts by %s from old to new, and from new to old when descending', (id) => {
+    const at = (row: Orderable) => Date.parse((id === 'updated' ? row.updatedAt : row.createdAt) ?? '');
+    const dated = rows.filter((row) => !Number.isNaN(at(row)));
+    const order = (desc: boolean) => orderRows(dated, [{ id, desc }], false, fixture.config).map(at);
+    expect(dated.length).toBeGreaterThan(2);
+    expect(order(false)).toEqual([...order(false)].sort((a, b) => a - b));
+    expect(order(true)).toEqual([...order(false)].reverse());
   });
 
   it('sorts by a key of its own that the Go side does not know, and leaves an unknown key to the table', () => {

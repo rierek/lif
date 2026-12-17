@@ -135,7 +135,21 @@ export interface SortKey {
 const byType = (a: Keyed<unknown>, b: Keyed<unknown>) => cmp(a.type, b.type);
 const byTags = (a: Keyed<unknown>, b: Keyed<unknown>) => cmp(a.tags, b.tags);
 const byId = (a: Keyed<unknown>, b: Keyed<unknown>) => cmp(a.id, b.id);
-const KEY_COMPARES: Record<string, Compare<Keyed<unknown>> | undefined> = { ...COMPARES, id: byId, type: byType, tags: byTags, order: undefined };
+// A time key reads like any other key: ascending is old to new (the order keys `updated` and `created` of the Go side are newest first).
+// A missing time sorts last when ascending.
+const oldest = (get: (k: Keyed<unknown>) => number | null): Compare<Keyed<unknown>> => (a, b) => {
+  const [x, y] = [get(a), get(b)];
+  return x === null || y === null ? (x === y ? 0 : x === null ? 1 : -1) : cmp(x, y);
+};
+const KEY_COMPARES: Record<string, Compare<Keyed<unknown>> | undefined> = {
+  ...COMPARES,
+  updated: oldest((k) => k.updatedAt),
+  created: oldest((k) => k.createdAt),
+  id: byId,
+  type: byType,
+  tags: byTags,
+  order: undefined
+};
 
 /** Can the page sort by this key? The manual order (`order`) needs its own grouping and stands alone. */
 const hasCompare = (id: string) => KEY_COMPARES[id] !== undefined;

@@ -64,7 +64,7 @@ test.describe('live store', () => {
     expect(frames.join('')).not.toContain('SECRET-BODY-TEXT');
     expect(bodyRequests).toEqual([]);
 
-    await page.goto(`${lif.baseURL}/items/${id}/details`);
+    await page.goto(`${lif.baseURL}/items?item=${id}`);
     await expect(page.getByTestId('details')).toContainText('SECRET-BODY-TEXT');
     expect(bodyRequests).toHaveLength(1);
   });

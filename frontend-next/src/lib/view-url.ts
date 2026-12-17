@@ -4,13 +4,31 @@ import { decode, encode, type DataViewState, type UrlBase } from '@/components/d
 /** What the items view starts with: the default order (no sort), the tag column hidden. A state equal to it leaves the URL clean. */
 export const VIEW_BASE: UrlBase = { sort: [], hidden: ['tags'] };
 
-/** The router keeps the data-view query string whole under one key, so repeated parameters (`f.status=a&f.status=b`) survive. */
-export type ViewSearch = { view?: string };
+/**
+ * The router keeps the data-view query string whole under `view`, so repeated parameters (`f.status=a&f.status=b`) survive.
+ * `item` is the open item of the drawer; it is not a view parameter and travels beside it.
+ */
+export type ViewSearch = { view?: string; item?: string };
 
-export const parseSearch = (search: string): Record<string, unknown> => ({ view: search.replace(/^\?/, '') });
+/** Splits the `item` parameter off the query string; the rest stays byte for byte (a view string is compared and re-encoded elsewhere). */
+export const parseSearch = (search: string): Record<string, unknown> => {
+  let item: string | undefined;
+  const rest: string[] = [];
+  for (const part of search.replace(/^\?/, '').split('&')) {
+    if (part === '') continue;
+    if (part.startsWith('item=')) item ??= decodeURIComponent(part.slice(5).replace(/\+/g, ' '));
+    else rest.push(part);
+  }
+  return { view: rest.join('&'), ...(item ? { item } : {}) };
+};
 
-export const stringifySearch = (search: Record<string, unknown>): string => (typeof search.view === 'string' && search.view !== '' ? `?${search.view}` : '');
+export const stringifySearch = (search: Record<string, unknown>): string => {
+  const parts = [typeof search.view === 'string' ? search.view : '', typeof search.item === 'string' && search.item !== '' ? `item=${encodeURIComponent(search.item)}` : ''];
+  const text = parts.filter((part) => part !== '').join('&');
+  return text === '' ? '' : `?${text}`;
+};
 
+/** The view part of a search; `item` is left out, so a caller adds it from the current URL. */
 export const viewToSearch = (state: DataViewState): ViewSearch => ({ view: encode(state, VIEW_BASE).toString() || undefined });
 
 /**

@@ -108,11 +108,13 @@ test.describe('system Back', () => {
       return el.scrollTop;
     });
     expect(scrolled).toBeGreaterThan(100);
+    // The scroll event of the script's own scroll reaches the virtual list with the next frame: let it, as a person's scroll would have.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
     // Open the row under the pointer (the middle of the table's view), not a row the click would scroll into view.
     const box = (await scroller.boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page).toHaveURL(/\/items\/[^/]+$/);
+    await expect(page).toHaveURL(/\/items\?item=[^&]+$/);
     await expect(page.getByRole('dialog')).toBeVisible();
 
     await page.goBack();
@@ -122,33 +124,9 @@ test.describe('system Back', () => {
     await expect.poll(() => scroller.evaluate((el, was) => Math.abs(el.scrollTop - was), scrolled)).toBeLessThanOrEqual(1);
   });
 
-  test('after a deep link shows the list, not the page before', async ({ page, lif, app }) => {
-    const id = await lif.create('Deep Back', { status: 'todo', type: 'task' });
-    await page.goto('about:blank');
-    await app.goto(`/items/${id}`);
-    await expect(app.items.drawerTitle('Deep Back')).toBeVisible();
-
-    await page.goBack();
-    await expect(page).toHaveURL(app.url('/items'));
-    await expect(app.items.domRow('Deep Back')).toBeVisible();
-    await expect(page.getByRole('dialog')).toBeHidden();
-  });
-
-  test('after a deep link to the detail pane steps through the item to the list', async ({ page, lif, app }) => {
-    const id = await lif.create('Deep Pane', { status: 'todo', type: 'task' });
-    await page.goto('about:blank');
-    await app.goto(`/items/${id}/details`);
-    await expect(app.items.details()).toBeVisible();
-
-    await page.goBack();
-    await expect(page).toHaveURL(app.url(`/items/${id}`));
-    await page.goBack();
-    await expect(page).toHaveURL(app.url('/items'));
-  });
-
   test('closing the drawer with Escape returns to the list without growing the history', async ({ page, lif, app }) => {
     const id = await lif.create('Escape Me', { status: 'todo', type: 'task' });
-    await app.goto(`/items/${id}`);
+    await app.goto(`/items?item=${id}`);
     await expect(app.items.drawerTitle('Escape Me')).toBeVisible();
     const before = await page.evaluate(() => history.length);
 

@@ -39,29 +39,17 @@ test.describe('deep links behind a stripping proxy under /lif', () => {
     expect(bad).toEqual([]);
   });
 
-  test('depth 1: a reload at /items/<id> shows the list with the drawer open', async ({ page, lif, app }) => {
+  test('a reload at /items?item=<id> shows the list with the drawer open', async ({ page, lif, app }) => {
     const id = await lif.create('Depth One', { status: 'todo', type: 'task' });
     const { bad } = watchRequests(page);
 
-    await app.goto(`/items/${id}`);
+    await app.goto(`/items?item=${id}`);
     await page.reload({ waitUntil: 'networkidle' });
 
-    await expect(page).toHaveURL(app.url(`/items/${id}`));
+    await expect(page).toHaveURL(app.url(`/items?item=${id}`));
     await expect(app.items.drawerTitle('Depth One')).toBeVisible();
-    await expect(app.items.domRow('Depth One')).toBeVisible();
-    expect(bad).toEqual([]);
-  });
-
-  test('depth 2: a reload at /items/<id>/details shows the detail pane', async ({ page, lif, app }) => {
-    const id = await lif.create('Depth Two', { status: 'todo', type: 'task' });
-    const { bad } = watchRequests(page);
-
-    await app.goto(`/items/${id}/details`);
-    await page.reload({ waitUntil: 'networkidle' });
-
-    await expect(page).toHaveURL(app.url(`/items/${id}/details`));
-    await expect(app.items.drawerTitle('Depth Two')).toBeVisible();
     await expect(app.items.details()).toContainText('todo');
+    await expect(app.items.domRow('Depth One')).toBeVisible();
     expect(bad).toEqual([]);
   });
 
@@ -70,12 +58,12 @@ test.describe('deep links behind a stripping proxy under /lif', () => {
     await app.goto('/items');
     await app.items.select(/Row Title/);
     await expect(app.items.drawerTitle('Row Title')).toBeVisible();
-    await expect(page).toHaveURL(app.url(`/items/${id}`));
+    await expect(page).toHaveURL(app.url(`/items?item=${id}`));
   });
 
   test('the app links to no terminal, attachment or agent route', async ({ lif, app }) => {
     const id = await lif.create('No Agent', { status: 'todo', type: 'task' });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     await expect(app.items.details()).toBeVisible();
     expect((await app.shell.hrefs()).filter((h) => /terminal|attachment|agent/i.test(h))).toEqual([]);
   });

@@ -17,7 +17,7 @@ test('a deep link opens in the dev server and reaches the API through its proxy'
     }
     const failed: string[] = [];
     page.on('response', (r) => r.status() >= 400 && failed.push(`${r.status()} ${r.url()}`));
-    await page.goto(`http://127.0.0.1:${port}/items/${id}/details`);
+    await page.goto(`http://127.0.0.1:${port}/items?item=${id}`);
     await expect(page.getByRole('dialog').getByText('Dev Deep')).toBeVisible();
     expect(await page.evaluate(() => document.baseURI)).toBe(`http://127.0.0.1:${port}/`);
     expect(failed).toEqual([]);

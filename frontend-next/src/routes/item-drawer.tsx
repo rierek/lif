@@ -1,18 +1,53 @@
-import { Outlet, useParams, useRouter } from '@tanstack/react-router';
-import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
-import { closeDetail } from '@/lib/history';
-import { basepath } from '@/lib/paths';
-import { useItem } from '@/lib/use-items';
+import { useRef } from 'react';
+import { Drawer, DrawerContent, DrawerHeader } from '@/components/ui/drawer';
+import { useItem, useStoreLoaded } from '@/lib/use-items';
+import { ItemDetails } from './item-details';
 
-export function ItemDrawer() {
-  const { id } = useParams({ from: '/items/$id' });
+export interface ItemDrawerProps {
+  /** The item the drawer shows; it stays while the panel leaves. */
+  id: string;
+  /** Whether the panel is open: `item` is in the URL. */
+  open: boolean;
+  /** The column the drawer docks in (desk). `null` is the modal edge drawer under `md`. */
+  dock: HTMLElement | null;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
+  /** Take `item` out of the URL (`closeItem` of the items page). */
+  onClose: () => void;
+}
+
+const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse' };
+
+/**
+ * The drawer of the open item, loaded on the first open and kept mounted after it. The page owns the URL: it sets `open` by `item`
+ * and closes by removing `item`, so every user close (button, Escape, outside press, swipe) acts through `onClose` and nothing here
+ * moves history.
+ */
+export default function ItemDrawer({ id, open, dock, expanded, onExpandedChange, onClose }: ItemDrawerProps) {
   const item = useItem(id);
-  const { history } = useRouter();
+  const missing = useStoreLoaded() && !item;
+  const title = useRef<HTMLHeadingElement>(null);
   return (
-    <Drawer open onOpenChange={(open) => !open && closeDetail(history, basepath)}>
-      <DrawerContent>
-        <DrawerTitle>{item?.title ?? 'Loading'}</DrawerTitle>
-        <Outlet />
+    <Drawer
+      open={open}
+      modal={!dock}
+      expanded={expanded}
+      onExpandedChange={onExpandedChange}
+      // A docked drawer sits beside the list: a click on a row is no outside press, it switches the item.
+      disablePointerDismissal={!!dock}
+      onOpenChange={(next) => !next && onClose()}
+    >
+      <DrawerContent container={dock ?? undefined} width="28rem" initialFocus={title} finalFocus={false}>
+        <DrawerHeader ref={title} tabIndex={-1} labels={LABELS}>
+          {item?.title ?? (missing ? 'Item not found' : 'Loading')}
+        </DrawerHeader>
+        {missing ? (
+          <p className="text-text-muted">
+            No item <code className="font-mono">{id}</code> in the store.
+          </p>
+        ) : (
+          <ItemDetails id={id} />
+        )}
       </DrawerContent>
     </Drawer>
   );

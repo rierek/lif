@@ -1,0 +1,224 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './app';
+
+// The item drawer and its URL (`/items?item=<id>`): open, switch, close, history, focus, not-found.
+// The docked column (a list that stays usable beside the drawer) exists from md up: those tests skip on the phone project.
+
+const historyLength = (page: Page) => page.evaluate(() => history.length);
+const itemParam = (page: Page) => new URL(page.url()).searchParams.get('item');
+
+async function seed(lif: { create: (title: string, opts?: { status?: string; type?: string }) => Promise<string> }) {
+  const a = await lif.create('Drawer Alpha', { status: 'todo', type: 'task' });
+  const b = await lif.create('Drawer Bravo', { status: 'todo', type: 'task' });
+  return { a, b };
+}
+
+test.describe('item drawer', () => {
+  test('a load with item=<id> shows the list and the drawer on that item, the row selected', async ({ lif, app }) => {
+    const { a } = await seed(lif);
+    await app.goto(`/items?item=${a}`);
+    await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+    await expect(app.items.domRow('Drawer Bravo')).toBeVisible();
+    await expect(app.items.selectedRow()).toContainText('Drawer Alpha');
+    await expect(app.items.selectedRow()).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('a row click opens the drawer with one new history entry and focus in the drawer', async ({ page, lif, app }) => {
+    await seed(lif);
+    await app.goto('/items');
+    await expect(app.items.domRow('Drawer Alpha')).toBeVisible();
+    const before = await historyLength(page);
+
+    await app.items.select(/Drawer Alpha/);
+    await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+    expect(itemParam(page)).not.toBeNull();
+    expect(await historyLength(page)).toBe(before + 1);
+    await expect(app.items.drawerTitle('Drawer Alpha')).toBeFocused();
+  });
+
+  test('Enter on a focused row opens the drawer', async ({ page, lif, app }) => {
+    await seed(lif);
+    await app.goto('/items');
+    await app.items.domRow('Drawer Alpha').focus();
+    await page.keyboard.press('Enter');
+    await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+    expect(itemParam(page)).not.toBeNull();
+  });
+
+  test('Back after an open closes the drawer in one step and keeps search and sort', async ({ page, lif, app }) => {
+    await seed(lif);
+    await app.goto('/items?q=Drawer');
+    await expect(app.items.domRow('Drawer Alpha')).toBeVisible();
+    const list = page.url();
+
+    await app.items.select(/Drawer Alpha/);
+    await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+    await page.goBack();
+    await expect(app.items.drawer()).toBeHidden();
+    expect(page.url()).toBe(list);
+    await expect(page.getByTestId('search')).toHaveValue('Drawer');
+  });
+
+  for (const how of ['button', 'Escape'] as const) {
+    test(`closing with ${how} after an open from the list steps back one entry`, async ({ page, lif, app }) => {
+      await seed(lif);
+      await app.goto('/items');
+      await app.items.select(/Drawer Alpha/);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+
+      if (how === 'button') await app.items.closeButton().click();
+      else await page.keyboard.press('Escape');
+      await expect(app.items.drawer()).toBeHidden();
+      expect(itemParam(page)).toBeNull();
+      await page.goForward();
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+    });
+
+    test(`closing with ${how} after a load with item replaces the entry`, async ({ page, lif, app }) => {
+      const { a } = await seed(lif);
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      const before = await historyLength(page);
+
+      if (how === 'button') await app.items.closeButton().click();
+      else await page.keyboard.press('Escape');
+      await expect(app.items.drawer()).toBeHidden();
+      await expect(page).toHaveURL(app.url('/items'));
+      expect(await historyLength(page)).toBe(before);
+    });
+  }
+
+  test('on close focus returns to the item row', async ({ page, lif, app }) => {
+    await seed(lif);
+    await app.goto('/items');
+    await app.items.select(/Drawer Bravo/);
+    await expect(app.items.drawerTitle('Drawer Bravo')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(app.items.drawer()).toBeHidden();
+    await expect(app.items.domRow('Drawer Bravo')).toBeFocused();
+  });
+
+  test('item=<id> of no item shows Item not found with the id and a working close button', async ({ page, lif, app }) => {
+    await seed(lif);
+    await app.goto('/items?item=nope-1');
+    await expect(app.items.drawer().getByText('Item not found')).toBeVisible();
+    await expect(app.items.drawer()).toContainText('nope-1');
+    await app.items.closeButton().click();
+    await expect(app.items.drawer()).toBeHidden();
+    expect(itemParam(page)).toBeNull();
+    await expect(app.items.domRow('Drawer Alpha')).toBeVisible();
+  });
+
+  test('an open item that is deleted shows Item not found without a console error', async ({ page, lif, app }) => {
+    const { a } = await seed(lif);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await app.goto(`/items?item=${a}`);
+    await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+
+    lif.run(['delete', '-f', a]);
+    await expect(app.items.drawer().getByText('Item not found')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test.describe('docked column', () => {
+    test.beforeEach(({}, testInfo) => {
+      test.skip(testInfo.project.name === 'phone', 'the docked column and the usable list need md and above');
+    });
+
+    test('selecting another row replaces item and adds no entry', async ({ page, lif, app }) => {
+      const { a, b } = await seed(lif);
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      const before = await historyLength(page);
+
+      await app.items.select(/Drawer Bravo/);
+      await expect(app.items.drawerTitle('Drawer Bravo')).toBeVisible();
+      expect(itemParam(page)).toBe(b);
+      expect(await historyLength(page)).toBe(before);
+      await expect(app.items.selectedRow()).toContainText('Drawer Bravo');
+    });
+
+    test('Escape in a text field does not close the drawer', async ({ page, lif, app }) => {
+      const { a } = await seed(lif);
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      await page.getByTestId('search').focus();
+      await page.keyboard.press('Escape');
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      expect(itemParam(page)).toBe(a);
+    });
+
+    test('the list takes input beside the drawer; view changes keep item, drawer changes keep the view', async ({ page, lif, app }) => {
+      const { a } = await seed(lif);
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+
+      await page.getByTestId('search').fill('Bravo');
+      await expect(app.items.row(/Drawer Alpha/)).toHaveCount(0);
+      await expect(app.items.row(/Drawer Bravo/)).toBeVisible();
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      expect(itemParam(page)).toBe(a);
+      expect(new URL(page.url()).searchParams.get('q')).toBe('Bravo');
+
+      await app.items.closeButton().click();
+      await expect(app.items.drawer()).toBeHidden();
+      expect(new URL(page.url()).searchParams.get('q')).toBe('Bravo');
+    });
+
+    test('the drawer is a 28 rem column beside the list', async ({ lif, app }) => {
+      const { a } = await seed(lif);
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      await expect.poll(async () => (await app.items.drawer().boundingBox())?.width).toBe(448);
+      const list = (await app.items.table().locator('xpath=..').boundingBox())!;
+      const drawer = (await app.items.drawer().boundingBox())!;
+      expect(list.x + list.width).toBeLessThanOrEqual(drawer.x);
+      expect(list.width).toBeGreaterThan(300);
+    });
+
+    test('expand widens the drawer over the list, which leaves the tab order and the tree; expand again restores it', async ({ page, lif, app }) => {
+      const { a } = await seed(lif);
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Expand' }).click();
+      await expect(page.getByRole('button', { name: 'Collapse' })).toBeVisible();
+      await expect.poll(async () => (await app.items.drawer().boundingBox())?.width).toBeGreaterThan(800);
+      await expect(app.items.table()).toBeHidden();
+      await expect(page.getByRole('row')).toHaveCount(0);
+      expect(await page.evaluate(() => !!document.querySelector('tbody tr[tabindex="0"]:not([hidden])') && getComputedStyle(document.querySelector('tbody tr[tabindex="0"]')!).visibility)).toBe('hidden');
+
+      await page.getByRole('button', { name: 'Collapse' }).click();
+      await expect(app.items.table()).toBeVisible();
+      await expect.poll(async () => (await app.items.drawer().boundingBox())?.width).toBe(448);
+    });
+
+    test('closing while expanded ends the expanded state for the next open', async ({ page, lif, app }) => {
+      const { a, b } = await seed(lif);
+      await app.goto(`/items?item=${a}`);
+      await page.getByRole('button', { name: 'Expand' }).click();
+      await expect(app.items.table()).toBeHidden();
+
+      await app.items.closeButton().click();
+      await expect(app.items.drawer()).toBeHidden();
+      await expect(app.items.table()).toBeVisible();
+
+      await app.items.select(/Drawer Bravo/);
+      await expect(app.items.drawerTitle('Drawer Bravo')).toBeVisible();
+      expect(itemParam(page)).toBe(b);
+      await expect(app.items.table()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Expand' })).toBeVisible();
+    });
+
+    test('a loaded item is the selected row; Escape from the list closes the drawer', async ({ page, lif, app }) => {
+      const { a } = await seed(lif);
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.selectedRow()).toContainText('Drawer Alpha');
+      await app.items.domRow('Drawer Bravo').focus();
+      await page.keyboard.press('Escape');
+      await expect(app.items.drawer()).toBeHidden();
+    });
+  });
+});

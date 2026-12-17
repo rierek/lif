@@ -18,9 +18,14 @@ test.describe('the bar and the table', () => {
     expect(head.y - (search.y + search.height)).toBeLessThan(20);
   });
 
-  test('Columns in the bar hides the Status column', async ({ page, lif }) => {
+  test('the Status column shows without section headings, and Columns in the bar hides it', async ({ page, lif }) => {
     await lif.create('Alpha');
     await page.goto(`${lif.baseURL}/items`);
+    // The section headings carry the status; the menu still offers the column.
+    await expect(page.getByTestId('section').first()).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(0);
+    await page.getByRole('searchbox').fill('Alpha');
+    await expect(page.getByRole('row', { name: /Alpha/ })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible();
     await page.getByRole('button', { name: 'Columns' }).click();
     await page.getByRole('menuitemcheckbox', { name: 'Status' }).click();
@@ -73,7 +78,7 @@ test.describe('the bar and the table', () => {
     expect(new URL(page.url()).search).toBe('?show=id');
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    for (const column of ['Status', 'Type', 'Priority', 'ID', 'Title'])
+    for (const column of ['Type', 'Priority', 'ID', 'Title'])
       await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
 
     // A change at this width keeps the choice made on the phone, and the phone shows it again.

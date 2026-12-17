@@ -14,7 +14,7 @@ test.describe('slice 1: open the new UI and see items live', () => {
     await expect(app.connection.root()).toHaveAttribute('data-state', 'live');
 
     // 2: the table shows status, type and priority of the fixture store.
-    // A phone starts with Status and Title; `show=` shows the columns a phone hides.
+    // A phone starts with Title; `show=` shows the columns a phone hides.
     await app.goto('/items?show=type&show=priority&show=id');
     await expect(app.items.table()).toBeVisible();
     await expect(app.items.row(/Walk one/)).toBeVisible();
@@ -44,7 +44,7 @@ test.describe('slice 1: open the new UI and see items live', () => {
     await page.emulateMedia({ colorScheme: 'light' });
     await app.goto('/items');
     await expect(app.items.row(/Themed/)).toBeVisible();
-    const dot = app.items.row(/Themed/).getByTestId('status').locator('span');
+    const dot = page.locator('[data-testid=section][data-status=in-progress]').getByTestId('status').locator('span');
 
     await app.theme.choose('Light');
     await expect.poll(app.theme.isDark).toBe(false);

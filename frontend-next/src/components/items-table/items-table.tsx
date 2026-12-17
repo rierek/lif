@@ -15,6 +15,13 @@ const ROW_HEIGHT = 37;
 /** The scroll box height until the page has measured the room below it. */
 const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
 const names = (entries: readonly Entry[]) => entries.map((entry) => entry.name);
+/** The heading of a status section; it spans the row, so it needs no column of its own. */
+const sectionHeading = (line: Line) =>
+  line.kind === 'section' ? (
+    <span data-testid="section" data-status={line.status.name} data-count={line.count} className="font-semibold">
+      <StatusBadge status={line.status.name} /> <span className="text-text-muted">{line.count}</span>
+    </span>
+  ) : undefined;
 const ofItem = <V,>(get: (line: Line & { kind: 'item' }) => V, other: V) => (line: Line) => (line.kind === 'item' ? get(line) : other);
 
 /** The table's columns. The page also hands them to the Columns menu in its bar. */
@@ -26,14 +33,7 @@ export function itemsColumns(workflow: Workflow): Column<Line>[] {
         width: 140,
         order: names(workflow.statuses),
         value: ofItem((l) => l.row.status, null),
-        cell: (line) =>
-          line.kind === 'section' ? (
-            <span data-testid="section" data-status={line.status.name} data-count={line.count} className="font-semibold">
-              <StatusBadge status={line.status.name} /> <span className="text-text-muted">{line.count}</span>
-            </span>
-          ) : (
-            <StatusBadge status={line.row.status} />
-          )
+        cell: ofItem((l) => <StatusBadge status={l.row.status} />, null)
       },
       {
         id: 'type',
@@ -105,8 +105,18 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
   const sections = state.sort.length === 0 && !filtered;
   // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.
   const own = isOwnSort(state.sort);
-  const view = useMemo(() => (own ? { ...state, sort: [] } : state), [own, state]);
-  const change = (next: DataViewState) => onStateChange(own && next.sort.length === 0 ? { ...next, sort: state.sort } : next);
+  // The section headings carry the status, so the Status column shows only where there are none. The state keeps what a person chose.
+  const dropped = sections && !state.hidden.includes('status');
+  const view = useMemo(
+    () => ({ ...state, sort: own ? [] : state.sort, hidden: dropped ? [...state.hidden, 'status'] : state.hidden }),
+    [own, state, dropped]
+  );
+  const change = (next: DataViewState) =>
+    onStateChange({
+      ...next,
+      sort: own && next.sort.length === 0 ? state.sort : next.sort,
+      hidden: dropped ? next.hidden.filter((id) => id !== 'status') : next.hidden
+    });
   const lines = useMemo(
     () => (sections ? buildLines(workflow, rows) : rows.map((row): Line => ({ kind: 'item', row }))),
     [workflow, rows, sections]
@@ -119,6 +129,7 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
         rows={lines}
         columns={columns}
         rowKey={lineKey}
+        heading={sectionHeading}
         viewState={view}
         onViewStateChange={change}
         narrowed

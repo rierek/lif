@@ -22,10 +22,11 @@ test.describe('items table', () => {
     await page.goto(`${lif.baseURL}/items`);
 
     const table = page.getByRole('grid', { name: 'Items' });
-    // A phone starts with Status and Title only; Columns shows the rest (see the phone test below).
+    // A phone starts with Title only; Columns shows the rest (see the phone test below). The section headings carry the status, so no Status column.
     const phone = testInfo.project.name === 'phone';
-    for (const column of phone ? ['Status', 'Title'] : ['Status', 'Type', 'Priority', 'ID', 'Title'])
+    for (const column of phone ? ['Title'] : ['Type', 'Priority', 'ID', 'Title'])
       await expect(table.getByRole('columnheader', { name: new RegExp(column) })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: /Status/ })).toHaveCount(0);
 
     const configured = (await lif.graphql<{ statuses: { name: string }[] }>('{ statuses { name } }')).statuses.map((s) => s.name);
     await expect.poll(() => sectionNames(page).then((n) => Promise.all(n))).toEqual([...configured, 'limbo']);
@@ -40,7 +41,7 @@ test.describe('items table', () => {
     const configured = (await lif.graphql<{ statuses: { name: string; color: string }[] }>('{ statuses { name color } }')).statuses;
     const peach = configured.find((s) => s.name === 'in-progress')!.color;
     expect(peach).toBe('peach');
-    const dot = page.getByRole('row', { name: /Doing/ }).getByTestId('status').locator('span');
+    const dot = page.locator('[data-testid=section][data-status=in-progress]').getByTestId('status').locator('span');
     // Latte peach (light theme) is #fe640b.
     await expect(dot).toHaveCSS('background-color', 'rgb(254, 100, 11)');
   });
@@ -103,7 +104,7 @@ test.describe('items table', () => {
     expect(row - frame).toBeLessThanOrEqual(50);
   });
 
-  test('a phone shows status and title without sideways scroll; Columns shows the rest and the table then scrolls inside itself', async ({ page, lif }, testInfo) => {
+  test('a phone shows the title without sideways scroll; Columns shows the rest and the table then scrolls inside itself', async ({ page, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone width only');
     await lif.create('Phone item', { status: 'todo', type: 'task' });
     await page.goto(`${lif.baseURL}/items`);

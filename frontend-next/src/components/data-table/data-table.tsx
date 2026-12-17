@@ -121,6 +121,12 @@ export interface DataTableProps<T> {
    * so start with `sort: []` and the order changes when a person picks a sort in a header menu.
    */
   narrowed?: boolean
+  /**
+   * A heading row: for a row this returns content for, the table draws that content in one cell across the whole row, in place of the
+   * cells and the actions. Use it for group headings among the rows. The row still takes focus and the keys like any row; `onSelect` and
+   * `onOpen` also get the heading row, so ignore it there.
+   */
+  heading?: (row: T) => ReactNode | undefined
 }
 
 /** Rows rendered above and below the view; with a 600 px view of 37 px rows the table holds about 34 `tr`. */
@@ -246,6 +252,8 @@ function BodyRow<T>({
   selected,
   tabIndex,
   actions,
+  heading,
+  span,
   labels,
   height,
   autoScroll,
@@ -261,6 +269,9 @@ function BodyRow<T>({
   selected: boolean
   tabIndex: 0 | -1
   actions: RowAction<T>[] | undefined
+  /** The content of a heading row (`heading`), and the number of columns it spans. */
+  heading: ReactNode | undefined
+  span: number
   labels: DataTableLabels
   /** The fixed row height of a virtual table; the cells then keep to one line. */
   height: number | undefined
@@ -302,21 +313,29 @@ function BodyRow<T>({
       onDoubleClick={() => onOpen?.(data)}
       className={cn("cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : "hover:bg-inset")}
     >
-      {row.getVisibleCells().map((cell, index) => {
-        const column = columns.get(cell.column.id)!
-        return (
-          <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
-            {column.cell ? column.cell(data) : String(cell.getValue() ?? "")}
-          </td>
-        )
-      })}
-      {actions && (
-        // Events of the menu bubble through its portal to the row: stop them here.
-        <td className={cn("border-b border-border px-1 text-right align-top", height === undefined ? "py-1" : "py-0")} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-          {actions.length > 0 && (
-            <RowActionsMenu id={`${ids}-actions`} labelledBy={`${ids}-actions ${ids}-name`} label={labels.rowActions} tabIndex={tabIndex} actions={actions} data={data} />
-          )}
+      {heading !== undefined ? (
+        <td colSpan={span} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis")}>
+          {heading}
         </td>
+      ) : (
+        <>
+        {row.getVisibleCells().map((cell, index) => {
+          const column = columns.get(cell.column.id)!
+          return (
+            <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
+              {column.cell ? column.cell(data) : String(cell.getValue() ?? "")}
+            </td>
+          )
+        })}
+        {actions && (
+          // Events of the menu bubble through its portal to the row: stop them here.
+          <td className={cn("border-b border-border px-1 text-right align-top", height === undefined ? "py-1" : "py-0")} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+            {actions.length > 0 && (
+              <RowActionsMenu id={`${ids}-actions`} labelledBy={`${ids}-actions ${ids}-name`} label={labels.rowActions} tabIndex={tabIndex} actions={actions} data={data} />
+            )}
+          </td>
+        )}
+        </>
       )}
     </tr>
   )
@@ -347,6 +366,7 @@ export function DataTable<T>({
   className,
   virtual,
   narrowed,
+  heading,
 }: DataTableProps<T>) {
   const labels = useMemo<DataTableLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
   const [focusKey, setFocusKey] = useState<string | null>(null)
@@ -559,6 +579,8 @@ export function DataTable<T>({
                   selected={row.id === selected}
                   tabIndex={row.id === stop ? 0 : -1}
                   actions={actionsFor(row.original)}
+                  heading={heading?.(row.original) ?? undefined}
+                  span={spanAll}
                   labels={labels}
                   height={virtual?.rowHeight}
                   autoScroll={!virtual}

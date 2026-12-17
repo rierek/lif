@@ -61,13 +61,15 @@ export class ItemsPage {
   /** The items table by its name, and the status sections in it. */
   table = () => this.page.getByRole('grid', { name: 'Items' });
   sections = () => this.page.getByTestId('section');
-  /** The names the badges of a row show, as `{ status, type, priority }`. */
+  /** The names the badges of a row show, as `{ status, type, priority }`; a grouped table shows the status in the heading above the row. */
   badges = async (title: string | RegExp) => {
     const row = this.row(title);
-    const [status, type, priority] = await Promise.all(
-      ['status', 'type', 'priority'].map((id) => row.getByTestId(id).textContent())
-    );
-    return { status: status?.trim(), type: type?.trim(), priority: priority?.trim() };
+    const heading = row.locator('xpath=preceding-sibling::tr[.//*[@data-testid="section"]][1]').getByTestId('section');
+    const [status, type, priority] = await Promise.all([
+      heading.getAttribute('data-status'),
+      ...['type', 'priority'].map((id) => row.getByTestId(id).textContent())
+    ]);
+    return { status, type: type?.trim(), priority: priority?.trim() };
   };
 
   drawer = () => this.page.getByRole('dialog');

@@ -4,8 +4,8 @@ import { ItemBodyDocument } from '@/graphql/generated';
 import { useBlocked, useBlockedSettled } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
 import { useItem, useSnapshot } from '@/lib/use-items';
-import { StatusDot } from '@/lib/workflow-badge';
 import { useWorkflow } from '@/lib/workflow';
+import { StatusDot } from '@/lib/workflow-badge';
 import type { OrderConfig } from '@/lib/order';
 import {
   ancestors,
@@ -46,6 +46,28 @@ function ItemLink({ nav, id, title, children }: { nav: ItemNav; id: string; titl
 
 // A related item is a status dot and its title; the title gets the room (two lines at most, the full title in the tooltip).
 const rowClass = 'flex items-start gap-2 py-1';
+// A relation entry: dot, muted ID, title, status name, at the size of a property value.
+const entryClass = `${rowClass} text-sm leading-5`;
+const mutedSmall = 'shrink-0 text-xs leading-5 text-text-muted';
+
+/** The content of a relation entry; the caller owns the `li` and any trailing mark. */
+function RelatedEntry({ nav, id, title, status, done }: { nav: ItemNav; id: string; title: string; status: string; done?: boolean }) {
+  const name = useWorkflow().status(status).name;
+  return (
+    <>
+      <StatusDot status={status} glyph={false} />
+      <span data-testid="entry-id" title={id} className="min-w-0 max-w-[30%] truncate font-mono text-xs leading-5 text-text-muted">
+        {id}
+      </span>
+      <ItemLink nav={nav} id={id} title={title}>
+        <span className={done ? 'text-text-muted line-through' : undefined}>{title}</span>
+      </ItemLink>
+      <span data-testid="entry-status" className={mutedSmall}>
+        {name}
+      </span>
+    </>
+  );
+}
 // Every main-column item: pinned to column 1, so the main items stack there whatever the side column holds (properties or none).
 const mainCol = '@3xl:col-start-1';
 
@@ -74,18 +96,15 @@ function RelationList({ nav, entries }: { nav: ItemNav; entries: Relation[] }) {
   return (
     <ul>
       {entries.map((entry) => (
-        <li key={entry.id} data-testid="relation" data-done={entry.done} className={rowClass}>
-          <StatusDot status={entry.status} />
-          <ItemLink nav={nav} id={entry.id} title={entry.title}>
-            <span className={entry.done ? 'text-text-muted line-through' : undefined}>{entry.title}</span>
-          </ItemLink>
+        <li key={entry.id} data-testid="relation" data-done={entry.done} className={entryClass}>
+          <RelatedEntry nav={nav} id={entry.id} title={entry.title} status={entry.status} done={entry.done} />
           {!entry.here && (
             <svg
               role="img"
               aria-label={OTHER_SIDE}
               data-testid="listed-other"
               viewBox="0 0 16 16"
-              className="mt-1 size-3.5 shrink-0 text-text-muted"
+              className="mt-[3px] size-3.5 shrink-0 text-text-muted"
               fill="none"
               stroke="currentColor"
               strokeWidth="1.5"
@@ -269,12 +288,9 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
             {blockers_.length > 0 && (
               <ul aria-label="Active blockers">
                 {blockers_.map((blocker) => (
-                  <li key={blocker.id} data-testid="blocker" className={rowClass}>
-                    <StatusDot status={blocker.status} />
-                    <ItemLink nav={nav} id={blocker.id} title={blocker.title}>
-                      {blocker.title}
-                    </ItemLink>
-                    {blocker.fromParent && <span className="shrink-0 text-xs text-text-muted">from a parent</span>}
+                  <li key={blocker.id} data-testid="blocker" className={entryClass}>
+                    <RelatedEntry nav={nav} id={blocker.id} title={blocker.title} status={blocker.status} />
+                    {blocker.fromParent && <span className={mutedSmall}>from a parent</span>}
                   </li>
                 ))}
               </ul>
@@ -344,23 +360,20 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
           <Group title="Children" count={kids.length}>
             <ul>
               {kids.map((child) => (
-                <li key={child.id} data-testid="child" className={rowClass}>
-                  <StatusDot status={child.status} />
-                  <ItemLink nav={nav} id={child.id} title={child.title}>
-                    {child.title}
-                  </ItemLink>
+                <li key={child.id} data-testid="child" className={entryClass}>
+                  <RelatedEntry nav={nav} id={child.id} title={child.title} status={child.status} />
                 </li>
               ))}
             </ul>
           </Group>
         )}
         {blocking.length > 0 && (
-          <Group title="Blocking">
+          <Group title="Blocking" count={blocking.length}>
             <RelationList nav={nav} entries={blocking} />
           </Group>
         )}
         {blockedBy.length > 0 && (
-          <Group title="Blocked by">
+          <Group title="Blocked by" count={blockedBy.length}>
             <RelationList nav={nav} entries={blockedBy} />
           </Group>
         )}

@@ -72,7 +72,7 @@ test.describe('item content', () => {
     await expect(app.items.drawerTitle('Mid')).toBeVisible();
   });
 
-  test('a long child title takes two lines at most; status is the dot, no chips take the row', async ({ app, lif }) => {
+  test('a long child title takes two lines at most; ID and status name stay small beside it', async ({ app, lif }) => {
     const parent = await lif.create('Holder', { type: 'epic' });
     const long = `A child title that is far too long for one line of the drawer ${'and goes on '.repeat(12)}to the end`;
     await lif.create(long, { parent, priority: 'high', status: 'in-progress' });
@@ -83,13 +83,13 @@ test.describe('item content', () => {
     await expect(link).toHaveAttribute('title', long);
     const dot = row.getByTestId('status');
     await expect(dot).toHaveAccessibleName('in-progress');
-    await expect(row).not.toContainText('in-progress'); // the status word is the dot's name and tooltip only
+    await expect(row.getByTestId('entry-status')).toHaveText('in-progress'); // the name stands beside the dot, in small muted type
     const [rowBox, linkBox, dotBox] = await Promise.all([row.boundingBox(), link.boundingBox(), dot.boundingBox()]);
     const line = await link.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
     expect(linkBox!.height).toBeLessThanOrEqual(line * 2 + 1); // two lines at most
     expect(rowBox!.height).toBeLessThan(line * 2 + 16);
     expect(dotBox!.x + dotBox!.width).toBeLessThanOrEqual(linkBox!.x + 1); // the dot sits left of the title
-    expect(linkBox!.width).toBeGreaterThan(rowBox!.width * 0.8); // and the title gets the room
+    expect(linkBox!.width).toBeGreaterThan(80); // and the title still gets the room beside ID and status name
     expect(await link.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true); // cut with an ellipsis
   });
 
@@ -261,15 +261,18 @@ test.describe('item content', () => {
     }
   });
 
-  test('only the empty relation groups are named; the status glyph stands beside the dot', async ({ app, lif }) => {
+  test('only the empty relation groups are named; a child shows ID and status name beside the dot', async ({ app, lif }) => {
     const holder = await lif.create('Holder', { type: 'milestone' });
     const id = await lif.create('Some', { type: 'epic', parent: holder });
     await lif.create('Kid', { parent: id });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByTestId('no-relations')).toHaveText('Not blocking, not blocked.');
-    const glyph = details.getByTestId('child').getByTestId('status-glyph');
-    await expect(glyph).toHaveText(/\S/); // a shape of the status, not colour alone
+    const kid = details.getByTestId('child');
+    await expect(kid.getByTestId('status-glyph')).toHaveCount(0);
+    await expect(kid.getByTestId('entry-id')).toHaveText(/^\S+-\S+$/);
+    await expect(kid.getByTestId('entry-status')).toHaveText(/\S/); // the name, not colour alone
+    await expect(kid.locator('a')).toHaveCSS('font-size', '14px');
   });
 
   test('children follow the store while the drawer is open', async ({ app, lif }) => {
@@ -300,6 +303,12 @@ test.describe('item content', () => {
     await expect(entry('Own blocker').getByTestId('listed-other')).toHaveCount(0);
     await expect(entry('Blocks subject').getByTestId('listed-other')).toHaveAccessibleName('Listed on the other item');
     await expect(entry('Done blocker')).toHaveAttribute('data-done', 'true');
+    // Each group heading counts its entries; an entry reads ID, title, status name at the size of a property value.
+    await expect(details.getByRole('heading', { name: /^Blocked by/ })).toContainText('(3)');
+    await expect(details.getByRole('heading', { name: /^Blocking/ })).toContainText('(2)');
+    await expect(entry('Done blocker').getByTestId('entry-status')).toHaveText('completed');
+    await expect(entry('Done blocker').getByTestId('entry-id')).toHaveText(done);
+    await expect(entry('Done blocker').locator('a')).toHaveCSS('font-size', '14px');
     await expect(entry('Own blocker')).toHaveAttribute('data-done', 'false');
     const blocking = details.locator('section', { has: app.page.getByRole('heading', { name: 'Blocking' }) });
     await expect(blocking.getByTestId('relation').filter({ hasText: 'Later work' }).getByTestId('listed-other')).toHaveCount(0);

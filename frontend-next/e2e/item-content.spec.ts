@@ -232,6 +232,11 @@ test.describe('item content', () => {
     expect(Math.abs(blockedBy - children)).toBeLessThan(2);
     expect(Math.abs(description - children)).toBeLessThan(2);
     expect(file).toBeGreaterThan(children + 300); // only the file sits in the side column
+    // the file spans the main rows, so Children starts right under State, not under File's height
+    const y = async (name: string | RegExp) => (await details.getByRole('heading', { name }).boundingBox())!.y;
+    // the stretched State box would hide a gap, so measure from its last row
+    const last = (await details.getByTestId('blocker').last().boundingBox())!;
+    expect(await y(/^Children/)).toBeLessThan(last.y + last.height + 40);
   });
 
   test('narrow: the DOM and Tab order is the visual order, top to bottom', async ({ app, lif }) => {

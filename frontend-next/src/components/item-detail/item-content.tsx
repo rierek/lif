@@ -235,6 +235,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   const layout = {
     '--main': main + 1,
     '--file': hasProps ? main + 2 : 1,
+    '--file-span': hasProps ? 1 : main + 1,
     '--rows': `${main > 0 ? `repeat(${main}, auto) ` : ''}1fr auto`
   } as CSSProperties;
 
@@ -387,7 +388,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
         )}
 
         {item && (
-          <section aria-labelledby={fileId} className="grid grid-cols-1 gap-1 @3xl:col-start-2 @3xl:row-start-(--file) @3xl:self-start">
+          <section aria-labelledby={fileId} className="grid grid-cols-1 gap-1 @3xl:col-start-2 @3xl:row-start-(--file) @3xl:row-span-(--file-span) @3xl:self-start">
             <Heading id={fileId}>File</Heading>
             <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs text-text-muted">
               <dt>Created</dt>

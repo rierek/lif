@@ -16,10 +16,33 @@ fragment ItemRow on Item {
   blockedByIds
 }
 
+# What the open item shows beyond its row. Rows never carry these: they load with the open item only, and again
+# whenever its etag changes. `blockedItems` is the reverse of `blockedBy` (both link directions).
+fragment ItemRef on Item {
+  id
+  title
+  status
+}
+
 query ItemBody($id: ID!) {
   item(id: $id) {
     id
+    etag
     body
+    extra
+    path
+    attachments
+    implicitStatus
+    implicitStatusFrom
+    blockedBy {
+      ...ItemRef
+    }
+    blockedItems {
+      ...ItemRef
+    }
+    activeBlockers {
+      ...ItemRef
+    }
   }
 }
 

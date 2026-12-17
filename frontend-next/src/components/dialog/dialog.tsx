@@ -1,0 +1,105 @@
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
+import { cva } from "class-variance-authority"
+import { useMemo, type ReactElement, type ReactNode, type Ref } from "react"
+
+import { cn } from "@/lib/utils"
+
+type DialogSize = "sm" | "md" | "lg" | "full"
+
+type DialogLabels = {
+  /** The accessible name of the close button. */
+  close: string
+}
+
+const DEFAULT_LABELS: DialogLabels = { close: "Close" }
+
+// Narrow screens: every size fills the viewport edge to edge.
+const popupVariants = cva(
+  [
+    "fixed top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-border bg-modal text-text outline-none",
+    "max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0",
+    "transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
+  ],
+  {
+    variants: {
+      size: {
+        sm: "max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-sm",
+        md: "max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-lg",
+        lg: "max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-3xl",
+        full: "h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)]",
+      },
+    },
+    defaultVariants: { size: "md" },
+  },
+)
+
+type DialogProps = Omit<DialogPrimitive.Root.Props, "children" | "modal"> & {
+  /** The element that opens the dialog, for example `<button>Open</button>`. Focus returns to it on close. Omit it to open the dialog from code with `open`. */
+  trigger?: ReactElement
+  /** The accessible name and the heading. Required. */
+  title: ReactNode
+  /** The accessible description. */
+  description?: ReactNode
+  /** Width of the dialog; `full` also fills the height. On a narrow screen every size fills the viewport. */
+  size?: DialogSize
+  /** Content below the body that stays in place, usually the buttons. */
+  footer?: ReactNode
+  labels?: Partial<DialogLabels>
+  className?: string
+  /** Extra classes for the body, merged after its own, for example `p-0` for a preview that fills it. */
+  bodyClassName?: string
+  /** Ref to the scrolling body element, to restore `scrollTop` or move focus when the content switches views. */
+  bodyRef?: Ref<HTMLDivElement>
+  /** Content at the start of the header, before the title, for a back control the consumer owns. */
+  headerStart?: ReactNode
+  /** The element that gets focus on open (Base UI `initialFocus`). By default the first tabbable element. */
+  initialFocus?: DialogPrimitive.Popup.Props["initialFocus"]
+  /** The element that gets focus on close (Base UI `finalFocus`). By default the opener. */
+  finalFocus?: DialogPrimitive.Popup.Props["finalFocus"]
+  /** The body. It scrolls; the header and the footer stay in place. */
+  children?: ReactNode
+}
+
+/**
+ * A centred modal: scrim, header with title and close button, a scrolling body and an optional footer.
+ * A dialog never opens a dialog: switch views inside one dialog instead.
+ */
+function Dialog({ trigger, title, description, size = "md", footer, labels: custom, className, bodyClassName, bodyRef, headerStart, initialFocus, finalFocus, children, ...root }: DialogProps) {
+  const labels = useMemo<DialogLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
+  return (
+    <DialogPrimitive.Root {...root}>
+      {trigger && <DialogPrimitive.Trigger render={trigger} />}
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Backdrop className="fixed inset-0 min-h-dvh bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
+        <DialogPrimitive.Popup className={cn(popupVariants({ size }), className)} initialFocus={initialFocus} finalFocus={finalFocus}>
+          <header className="flex shrink-0 items-start gap-4 border-b border-border px-6 py-4">
+            {headerStart}
+            <div className="min-w-0 flex-1">
+              <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>
+              {description && <DialogPrimitive.Description className="mt-1 text-sm text-text-muted">{description}</DialogPrimitive.Description>}
+            </div>
+            <DialogPrimitive.Close
+              aria-label={labels.close}
+              className="-m-1 rounded-md p-1 text-text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <path d="M3 3l10 10M13 3L3 13" />
+              </svg>
+            </DialogPrimitive.Close>
+          </header>
+          <div
+            ref={bodyRef}
+            // A scrolling area needs a keyboard stop of its own when the content has none (axe: scrollable-region-focusable).
+            tabIndex={0}
+            className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring", bodyClassName)}
+          >{children}</div>
+          {footer && <footer className="flex shrink-0 justify-end gap-2 border-t border-border px-6 py-4">{footer}</footer>}
+        </DialogPrimitive.Popup>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  )
+}
+
+export { Dialog }
+export type { DialogLabels, DialogProps, DialogSize }
+

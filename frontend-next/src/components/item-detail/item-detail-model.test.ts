@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import type { Row } from '@/lib/live-store';
+import type { OrderConfig } from '@/lib/order';
+import { ancestors, blockers, children, extraEntries, linkedTo, relations } from './item-detail-model';
+
+const row = (id: string, rest: Partial<Row> = {}): Row =>
+  ({ id, title: id, status: 'todo', type: 'task', priority: 'normal', order: '', blockingIds: [], blockedByIds: [], parentId: null, ...rest }) as Row;
+const store = (...rows: Row[]) => new Map(rows.map((r) => [r.id, r]));
+const config: OrderConfig = { statuses: ['todo', 'done'], priorities: ['high', 'normal'], types: ['task'], defaultPriority: 'normal' };
+
+describe('relations', () => {
+  const isArchive = (status: string) => status === 'done';
+  it('says where the link is written and marks an archive status as done', () => {
+    const refs = [
+      { id: 'a', title: 'A', status: 'todo' },
+      { id: 'b', title: 'B', status: 'done' }
+    ];
+    expect(relations(refs, ['a'], store(), isArchive)).toEqual([
+      { id: 'a', title: 'A', status: 'todo', here: true, done: false },
+      { id: 'b', title: 'B', status: 'done', here: false, done: true }
+    ]);
+  });
+  it('prefers the live row over the answer of the server', () => {
+    const entries = relations([{ id: 'a', title: 'old', status: 'todo' }], [], store(row('a', { title: 'new', status: 'done' })), isArchive);
+    expect(entries[0]).toMatchObject({ title: 'new', status: 'done', done: true });
+  });
+});
+
+describe('blockers', () => {
+  it('labels a blocker that blockedBy does not list as from a parent', () => {
+    const a = { id: 'a', title: 'A', status: 'todo' };
+    const p = { id: 'p', title: 'P', status: 'todo' };
+    expect(blockers([a, p], [a], store()).map((b) => [b.id, b.fromParent])).toEqual([
+      ['a', false],
+      ['p', true]
+    ]);
+  });
+});
+
+describe('ancestors', () => {
+  it('lists the chain outermost first, the parent last', () => {
+    const rows = store(row('x', { parentId: 'p' }), row('p', { parentId: 'g' }), row('g'));
+    expect(ancestors(rows, 'x').map((a) => a.id)).toEqual(['g', 'p']);
+  });
+  it('ends at a parent the store lacks, without a row', () => {
+    const chain = ancestors(store(row('x', { parentId: 'gone' })), 'x');
+    expect(chain).toEqual([{ id: 'gone', row: undefined }]);
+  });
+  it('stops at a cycle', () => {
+    const rows = store(row('x', { parentId: 'y' }), row('y', { parentId: 'x' }));
+    expect(ancestors(rows, 'x').map((a) => a.id)).toEqual(['y']);
+  });
+  it('is empty for an item without parent', () => {
+    expect(ancestors(store(row('x')), 'x')).toEqual([]);
+  });
+});
+
+describe('children', () => {
+  it('returns the direct children only, in the default order', () => {
+    const rows = store(
+      row('p'),
+      row('late', { parentId: 'p', order: 'b' }),
+      row('early', { parentId: 'p', order: 'a' }),
+      row('grand', { parentId: 'early' }),
+      row('other')
+    );
+    expect(children(rows, 'p', config).map((r) => r.id)).toEqual(['early', 'late']);
+  });
+});
+
+describe('linkedTo', () => {
+  it('names the rows that list the item in their own links, in a stable order', () => {
+    const rows = store(row('b', { blockingIds: ['x'] }), row('a', { blockedByIds: ['x'] }), row('c'));
+    expect(linkedTo(rows, 'x')).toBe('a,b');
+  });
+});
+
+describe('extraEntries', () => {
+  it('sorts by key, keeps a string plain and shows any other value as JSON', () => {
+    expect(extraEntries({ z: 'text', a: 3, m: { k: [1] }, n: null, t: true })).toEqual([
+      { key: 'a', value: '3' },
+      { key: 'm', value: '{"k":[1]}' },
+      { key: 'n', value: 'null' },
+      { key: 't', value: 'true' },
+      { key: 'z', value: 'text' }
+    ]);
+  });
+  it('is empty without extra', () => {
+    expect(extraEntries(null)).toEqual([]);
+    expect(extraEntries(undefined)).toEqual([]);
+  });
+});

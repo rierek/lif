@@ -581,6 +581,57 @@ func TestUpdateCmdRemovesALinkFromBothFiles(t *testing.T) {
 	}
 }
 
+// Adding a link that the other item's file already declares is refused and
+// writes nothing, whichever flag names it.
+func TestUpdateCmdRefusesALinkTheOtherFileDeclares(t *testing.T) {
+	for _, flag := range []string{"--blocking", "--blocked-by"} {
+		t.Run(flag, func(t *testing.T) {
+			setupUpdateTest(t)
+			batchUpdateFixtures(t)
+			// --blocking: only the waiting item's file declares the link.
+			// --blocked-by: only the blocker's file declares it.
+			args := []string{"update", "--blocking", "beans-upt02", "beans-test1"}
+			declaring, declare := "beans-upt02", func(b *item.Item) { b.BlockedBy = []string{"beans-test1"} }
+			if flag == "--blocked-by" {
+				args = []string{"update", "--blocked-by", "beans-test1", "beans-upm01", "beans-upt02"}
+				declaring, declare = "beans-test1", func(b *item.Item) { b.Blocking = []string{"beans-upt02"} }
+			}
+			b, err := core.Get(declaring)
+			if err != nil {
+				t.Fatal(err)
+			}
+			declare(b)
+			if err := core.Update(b, nil); err != nil {
+				t.Fatal(err)
+			}
+			_, _, err = runRootInDir(t, core.Root(), args...)
+			if err == nil || !strings.Contains(err.Error(), "beans-test1 already blocks beans-upt02") {
+				t.Fatalf("err = %v, want the already-blocks refusal", err)
+			}
+			if got := diskItem(t, "beans-upm01").BlockedBy; len(got) != 0 {
+				t.Errorf("beans-upm01 blocked_by = %v: a refusal elsewhere writes nothing", got)
+			}
+		})
+	}
+}
+
+func TestNamesIDMatchesWholeIDs(t *testing.T) {
+	for _, tc := range []struct {
+		text, id string
+		want     bool
+	}{
+		{"beans-ab: cannot have a parent", "beans-ab", true},
+		{"cycle: beans-ab -> beans-cd", "beans-ab", true},
+		{"item beans-abc is wrong", "beans-ab", false},
+		{"x-beans-ab", "beans-ab", false},
+		{"", "beans-ab", false},
+	} {
+		if got := namesID(tc.text, tc.id); got != tc.want {
+			t.Errorf("namesID(%q, %q) = %v, want %v", tc.text, tc.id, got, tc.want)
+		}
+	}
+}
+
 // childOfEpicFixtures puts beans-upt02 under beans-upe01, so that the epic can
 // neither wait for its child nor block it (beans-o8bs).
 func childOfEpicFixtures(t *testing.T) {

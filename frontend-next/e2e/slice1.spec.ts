@@ -14,6 +14,8 @@ test.describe('slice 1: open the new UI and see items live', () => {
     await expect(app.connection.root()).toHaveAttribute('data-state', 'live');
 
     // 2: the table shows status, type and priority of the fixture store.
+    // A phone starts with Status and Title; `hide=` shows every column.
+    await app.goto('/items?hide=');
     await expect(app.items.table()).toBeVisible();
     await expect(app.items.row(/Walk one/)).toBeVisible();
     expect(await app.items.badges(/Walk one/)).toEqual({ status: 'todo', type: 'task', priority: 'high' });

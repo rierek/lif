@@ -18,13 +18,13 @@ test.describe('the bar and the table', () => {
     expect(head.y - (search.y + search.height)).toBeLessThan(40);
   });
 
-  test('Columns in the bar hides a column of the table', async ({ page, lif }) => {
+  test('Columns in the bar hides the Status column', async ({ page, lif }) => {
     await lif.create('Alpha');
     await page.goto(`${lif.baseURL}/items`);
-    await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible();
     await page.getByRole('button', { name: 'Columns' }).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Priority' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Status' }).click();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeHidden();
+    await expect(page.getByRole('columnheader', { name: 'Status' })).toBeHidden();
   });
 });

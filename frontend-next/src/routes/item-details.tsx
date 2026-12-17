@@ -1,6 +1,7 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { ItemContent, type ItemNav } from '@/components/item-detail/item-content';
+import { useNarrow } from '@/lib/use-narrow';
 import { searchToView, viewToSearch } from '@/lib/view-url';
 
 /**
@@ -10,6 +11,7 @@ import { searchToView, viewToSearch } from '@/lib/view-url';
 export function ItemDetails({ id }: { id: string }) {
   const navigate = useNavigate();
   const router = useRouter();
+  const narrow = useNarrow();
   const nav = useMemo<ItemNav>(
     () => ({
       href: (to) => router.buildLocation({ to: '.', search: (prev) => ({ ...prev, item: to }) }).href,
@@ -17,12 +19,12 @@ export function ItemDetails({ id }: { id: string }) {
       scope: (to) =>
         void navigate({
           to: '.',
-          search: (prev) => ({ ...viewToSearch({ ...searchToView(prev), scope: to }), item: prev.item }),
+          search: (prev) => ({ ...viewToSearch({ ...searchToView(prev, narrow), scope: to }, narrow), item: prev.item }),
           replace: true,
           state: () => ({})
         })
     }),
-    [navigate, router]
+    [navigate, router, narrow]
   );
   return <ItemContent id={id} nav={nav} />;
 }

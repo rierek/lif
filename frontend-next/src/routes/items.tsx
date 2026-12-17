@@ -14,6 +14,7 @@ import { closeStep, OPENED_HERE } from '@/lib/history';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import { useFound } from '@/lib/use-find';
 import { useDesk } from '@/lib/use-desk';
+import { useNarrow } from '@/lib/use-narrow';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { searchToView, viewToSearch } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
@@ -40,7 +41,8 @@ export function ItemsPage() {
   // The column stays until the panel has left, so the drawer is not moved out of it (and re-mounted as a modal) while it exits.
   const [held, setHeld] = useState(itemId !== null);
   if (itemId !== null && !held) setHeld(true);
-  const state = useMemo(() => searchToView(search), [search]);
+  const narrow = useNarrow();
+  const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   const live = useConnectionState() === 'live';
@@ -64,7 +66,7 @@ export function ItemsPage() {
   // Every other change is one Back step.
   // A view change keeps the open item. It also drops the mark of the open: the entry below is no longer the page as it was.
   const change = (next: DataViewState, replace = false) =>
-    navigate({ to: '.', search: (prev) => ({ ...viewToSearch(next), item: prev.item }), replace, state: () => ({}) });
+    navigate({ to: '.', search: (prev) => ({ ...viewToSearch(next, narrow), item: prev.item }), replace, state: () => ({}) });
 
   // Opening from the closed state pushes an entry (marked); switching replaces it, so one Back closes however many items were read.
   const openItem = (id: string) =>

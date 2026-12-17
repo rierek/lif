@@ -11,7 +11,7 @@ const longTasks = (page: Page) => page.evaluate(() => (window as unknown as { __
 
 // The desk and phone projects of playwright.config.ts run every test at their width.
 test.describe('items table', () => {
-  test('columns, sections of every configured status and an extra one for an unknown status', async ({ page, lif }) => {
+  test('columns, sections of every configured status and an extra one for an unknown status', async ({ page, lif }, testInfo) => {
     await lif.create('Fresh task', { status: 'todo', type: 'task', priority: 'high' });
     const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     writeFileSync(
@@ -22,7 +22,9 @@ test.describe('items table', () => {
     await page.goto(`${lif.baseURL}/items`);
 
     const table = page.getByRole('grid', { name: 'Items' });
-    for (const column of ['Status', 'Type', 'Priority', 'ID', 'Title'])
+    // A phone starts with Status and Title only; Columns shows the rest (see the phone test below).
+    const phone = testInfo.project.name === 'phone';
+    for (const column of phone ? ['Status', 'Title'] : ['Status', 'Type', 'Priority', 'ID', 'Title'])
       await expect(table.getByRole('columnheader', { name: new RegExp(column) })).toBeVisible();
 
     const configured = (await lif.graphql<{ statuses: { name: string }[] }>('{ statuses { name } }')).statuses.map((s) => s.name);
@@ -101,14 +103,30 @@ test.describe('items table', () => {
     expect(row - frame).toBeLessThanOrEqual(50);
   });
 
-  test('on a phone the page does not scroll sideways; the table scrolls inside itself', async ({ page, lif }, testInfo) => {
+  test('a phone shows status and title without sideways scroll; Columns shows the rest and the table then scrolls inside itself', async ({ page, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone width only');
     await lif.create('Phone item', { status: 'todo', type: 'task' });
     await page.goto(`${lif.baseURL}/items`);
     await expect(page.getByRole('row', { name: /Phone item/ })).toBeVisible();
-    const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, window: innerWidth }));
+    const sideways = () => scroller(page).evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
+    const pageWidths = () => page.evaluate(() => ({ page: document.documentElement.scrollWidth, window: innerWidth }));
+    const start = await sideways();
+    expect(start.scroll).toBeLessThanOrEqual(start.client);
+    await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeHidden();
+    // The title is in view without a scroll.
+    const title = (await page.getByRole('row', { name: /Phone item/ }).getByText('Phone item').boundingBox())!;
+    expect(title.x + title.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+
+    await page.getByRole('button', { name: 'Columns' }).click();
+    for (const column of ['Type', 'Priority', 'ID']) await page.getByRole('menuitemcheckbox', { name: column }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
+    const wide = await sideways();
+    expect(wide.scroll).toBeGreaterThan(wide.client);
+    const widths = await pageWidths();
     expect(widths.page).toBeLessThanOrEqual(widths.window);
-    const inner = await scroller(page).evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-    expect(inner.scroll).toBeGreaterThan(inner.client);
+    // The choice is in the URL, so it holds on a reload.
+    await page.reload();
+    await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
   });
 });

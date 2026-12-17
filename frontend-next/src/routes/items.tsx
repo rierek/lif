@@ -70,6 +70,8 @@ export function ItemsPage() {
 
   // The checked rows, on the desk only. The table keeps the keys of rows that left the view; the page drops them, so the bar counts what the list shows.
   const [checked, setChecked] = useState<ReadonlySet<string>>(NONE);
+  // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
+  const [keepBar, setKeepBar] = useState(false);
   const shownChecked = desk ? pruneChecked(checked, rows) : NONE;
   if (shownChecked !== checked) setChecked(shownChecked);
 
@@ -154,9 +156,16 @@ export function ItemsPage() {
           error={found.error}
           after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} elsewhere={status ? { status } : undefined} onView={(view) => change({ ...state, hidden: view.hidden })} />}
         />
-        {checked.size > 0 && (
+        {(checked.size > 0 || keepBar) && (
           <Suspense fallback={null}>
-            <BulkBar rows={checkedRows(checked, rows)} onClear={() => setChecked(NONE)} />
+            <BulkBar
+              rows={checkedRows(checked, rows)}
+              onClear={() => {
+                setChecked(NONE);
+                setKeepBar(false);
+              }}
+              onKeep={setKeepBar}
+            />
           </Suspense>
         )}
         <ItemsTable

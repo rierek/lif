@@ -105,6 +105,33 @@ test.describe('bulk undo', () => {
     expect(metaOf(lif, a)()).toContain('status: in-progress');
     expect(metaOf(lif, b)()).toContain('status: in-progress');
     await expect(app.bulk.undo()).toHaveCount(0);
+    // Dismiss removes itself: the focus goes to the bar, not to the page.
+    await app.bulk.problem().getByRole('button', { name: 'Dismiss' }).click();
+    await expect(app.bulk.count()).toBeFocused();
+  });
+
+  test('the bar, its result and Undo stay when the change moves the checked rows out of the view', async ({ lif, app }) => {
+    const a = await lif.create('Um A', { status: 'todo' });
+    const b = await lif.create('Um B', { status: 'todo' });
+    await app.goto('/items?f.status=todo');
+    for (const title of ['Um A', 'Um B']) await app.bulk.box(title).check();
+    await app.bulk.action('Status').click();
+    await app.bulk.choice('in-progress').click();
+    await expect(app.bulk.box('Um A')).toHaveCount(0);
+    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.count()).toHaveText('0 selected');
+    await expect(app.bulk.undo()).toBeVisible();
+    await expect(app.bulk.action('Status')).toHaveCount(0);
+    await app.bulk.undo().click();
+    // Undo removes itself: the focus goes to the bar, not to the page.
+    await expect(app.bulk.count()).toBeFocused();
+    await expect(app.bulk.done()).toHaveText('Undone 2 items');
+    await expect(app.bulk.box('Um A')).toBeVisible();
+    await expect(app.bulk.box('Um B')).toBeVisible();
+    await expect.poll(metaOf(lif, a)).toContain('status: todo');
+    expect(metaOf(lif, b)()).toContain('status: todo');
+    await expect(app.bulk.undo()).toHaveCount(0);
+    await app.bulk.done().click();
   });
 
   test('a parent the change created is kept, and the bar says so', async ({ page, lif, app }) => {

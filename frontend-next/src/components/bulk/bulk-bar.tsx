@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { DISABLED_TEXT } from '@/components/item-edit/write-notice';
 import type { Row } from '@/lib/live-store';
 import { useConnectionState } from '@/lib/use-items';
@@ -31,12 +31,25 @@ export function useBulk(): Bulk {
 
 /**
  * The bar above the list while rows are checked: the count, Clear, the field actions and what the last write did.
- * `rows` are the checked rows the list shows.
+ * `rows` are the checked rows the list shows. A change can move the rows out of the view (a filter on the old value): the page then
+ * checks none, and the bar stays, with the result and Undo, while `onKeep(true)` says there is something to show or undo.
  */
-export function BulkBar({ rows, onClear }: { rows: readonly Row[]; onClear: () => void }) {
+export function BulkBar({ rows, onClear, onKeep }: { rows: readonly Row[]; onClear: () => void; onKeep: (keep: boolean) => void }) {
   const workflow = useWorkflow();
   const connection = useConnectionState();
   const { busy, outcome, run, again, dismiss, undo } = useBulkRun(rows);
+  const count = useRef<HTMLSpanElement>(null);
+  useEffect(() => onKeep(outcome !== null || undo !== null), [onKeep, outcome, undo]);
+  // A button that removes itself would drop the focus to the page: the count takes it first.
+  const focusCount = () => count.current?.focus();
+  const onAgain = () => {
+    focusCount();
+    void again();
+  };
+  const onDismiss = () => {
+    focusCount();
+    dismiss();
+  };
   const reason = connection === 'live' ? null : DISABLED_TEXT[connection];
   const off = reason ?? (busy ? BUSY_TEXT : null);
   const bulk = useMemo(() => ({ rows, off, reason, defaultPriority: workflow.defaults.priority, run }), [rows, off, reason, workflow, run]);
@@ -46,7 +59,7 @@ export function BulkBar({ rows, onClear }: { rows: readonly Row[]; onClear: () =
       data-testid="bulk-bar"
       className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-border bg-inset px-3 py-2 text-sm text-text"
     >
-      <span data-testid="bulk-count" className="font-medium">
+      <span ref={count} tabIndex={-1} data-testid="bulk-count" className="font-medium outline-none">
         {rows.length} selected
       </span>
       <button
@@ -62,28 +75,34 @@ export function BulkBar({ rows, onClear }: { rows: readonly Row[]; onClear: () =
           data-testid="bulk-undo"
           aria-disabled={off !== null || undefined}
           title={off ?? undefined}
-          onClick={() => off === null && void undo()}
+          onClick={() => {
+            if (off !== null) return;
+            focusCount();
+            void undo();
+          }}
           className="min-h-8 rounded-sm px-2 underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
         >
           Undo
         </button>
       )}
-      <BulkContext.Provider value={bulk}>
-        <FieldAction field="status" label="Status" entries={workflow.statuses.filter((entry) => !entry.archive)} />
-        <FieldAction field="type" label="Type" entries={workflow.types} />
-        <FieldAction field="priority" label="Priority" entries={workflow.priorities} />
-        <TagAction field="addTags" label="Add tag" />
-        <TagAction field="removeTags" label="Remove tag" />
-        <ParentAction />
-        <LinkAction direction="blockedBy" label="Blocked by" />
-        <LinkAction direction="blocking" label="Blocking" />
-      </BulkContext.Provider>
+      {rows.length > 0 && (
+        <BulkContext.Provider value={bulk}>
+          <FieldAction field="status" label="Status" entries={workflow.statuses.filter((entry) => !entry.archive)} />
+          <FieldAction field="type" label="Type" entries={workflow.types} />
+          <FieldAction field="priority" label="Priority" entries={workflow.priorities} />
+          <TagAction field="addTags" label="Add tag" />
+          <TagAction field="removeTags" label="Remove tag" />
+          <ParentAction />
+          <LinkAction direction="blockedBy" label="Blocked by" />
+          <LinkAction direction="blocking" label="Blocking" />
+        </BulkContext.Provider>
+      )}
       {reason && (
         <span data-testid="bulk-blocked" className="text-xs text-text-muted">
           {reason}
         </span>
       )}
-      <BulkReport outcome={outcome} rows={rows} onAgain={again} onDismiss={dismiss} />
+      <BulkReport outcome={outcome} rows={rows} onAgain={onAgain} onDismiss={onDismiss} />
     </section>
   );
 }

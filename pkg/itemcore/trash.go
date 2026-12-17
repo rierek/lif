@@ -300,6 +300,28 @@ func checkTrashFolder(f trashFolder) (file, attachments string, err error) {
 	return file, att, nil
 }
 
+// dropVanishedLocked removes the in-memory item id when its file is gone from
+// disk. Another process (lif delete, an editor) removed it and the watcher has
+// not reported that yet: until it does, the stale entry would make a restore
+// of the very item fail with "another item uses the ID". The watcher then
+// finds the file back in place and keeps the restored item.
+func (c *Core) dropVanishedLocked(id string) {
+	cur, ok := c.items[id]
+	if !ok {
+		return
+	}
+	if _, err := os.Lstat(filepath.Join(c.root, cur.Path)); !os.IsNotExist(err) {
+		return
+	}
+	c.removeItemLocked(id)
+	delete(c.mainPaths, id)
+	if c.searchIndex != nil {
+		if err := c.searchIndex.DeleteItem(id); err != nil {
+			c.logWarn("failed to remove item %s from search index: %v", id, err)
+		}
+	}
+}
+
 // checkRealParents refuses a rel path inside root whose existing parent
 // folders include a link. A parent that does not exist yet is fine: Restore
 // creates it as a real folder.
@@ -365,6 +387,7 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 		return nil, nil, err
 	}
 
+	c.dropVanishedLocked(f.ID)
 	dest := filepath.Join(c.root, f.Path)
 	attDest := filepath.Join(c.root, AttachmentsDir, f.ID)
 	hasAttachments := attSrc != ""

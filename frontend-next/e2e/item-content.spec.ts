@@ -84,6 +84,7 @@ test.describe('item content', () => {
     // the title. The docked 28 rem column holds them on the title line. In both the chips stay inside the row.
     const narrow = (await app.items.drawer().boundingBox())!.width < 400;
     if (narrow) expect(chipBox!.y).toBeGreaterThanOrEqual(linkBox!.y + linkBox!.height - 1);
+    else expect(chipBox!.y).toBeLessThan(linkBox!.y + linkBox!.height);
     expect(chipBox!.y + chipBox!.height).toBeLessThanOrEqual(rowBox!.y + rowBox!.height);
     expect(chipBox!.x + chipBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
     expect(await link.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
@@ -91,7 +92,7 @@ test.describe('item content', () => {
 
   test('an extra-key value wraps at spaces; one long token breaks inside the drawer', async ({ app, lif }) => {
     const id = await lif.create('Extras', { extra: { goal: 'leaving '.repeat(40).trim(), token: 'x'.repeat(300) } });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     const [goal, token] = [details.locator('dd', { hasText: 'leaving' }), details.locator('dd', { hasText: /^x{300}$/ })];
     await expect(goal).toHaveCount(1);

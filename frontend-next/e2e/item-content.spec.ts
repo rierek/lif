@@ -70,7 +70,7 @@ test.describe('item content', () => {
     const parent = await lif.create('Holder', { type: 'epic' });
     const long = `A child title that is far too long for one line of the drawer ${'and goes on '.repeat(12)}to the end`;
     await lif.create(long, { parent, priority: 'high' });
-    await app.goto(`/items/${parent}/details`);
+    await app.goto(`/items?item=${parent}`);
     const row = app.items.details().getByTestId('child');
     await expect(row).toHaveCount(1);
     const link = row.getByRole('link');

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -53,12 +54,12 @@ func (c *Core) repoRoot() string { return filepath.Dir(c.root) }
 // rename, preserving any subdirectory it currently lives in (Item.Path may
 // be nested, e.g. "epic-auth/id--slug.md").
 func newItemPath(oldPath, newID, newSlug string) string {
-	dir := filepath.Dir(oldPath) // "." for a flat file
+	dir := path.Dir(oldPath) // "." for a flat file
 	name := item.BuildFilename(newID, newSlug)
 	if dir == "." {
 		return name
 	}
-	return filepath.Join(dir, name)
+	return path.Join(dir, name)
 }
 
 // PlanRenameSlug computes a dry-run plan to change an item's slug. Exactly

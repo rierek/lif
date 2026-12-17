@@ -530,7 +530,8 @@ func (c *Core) loadItem(path string) (*item.Item, error) {
 	if err != nil {
 		return nil, err
 	}
-	b.Path = relPath
+	// Item paths use slashes on every OS, like the paths git prints.
+	b.Path = filepath.ToSlash(relPath)
 
 	// Extract ID and slug from filename
 	filename := filepath.Base(path)
@@ -1398,7 +1399,7 @@ func (c *Core) Archive(id string) error {
 
 	// Move the file
 	oldPath := filepath.Join(c.root, targetItem.Path)
-	newRelPath := filepath.Join(ArchiveDir, filepath.Base(targetItem.Path))
+	newRelPath := ArchiveDir + "/" + filepath.Base(targetItem.Path)
 	newPath := filepath.Join(c.root, newRelPath)
 
 	if err := os.Rename(oldPath, newPath); err != nil {

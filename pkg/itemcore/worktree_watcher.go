@@ -416,7 +416,7 @@ func (c *Core) loadItemFrom(path string, root string) (*item.Item, error) {
 	if err != nil {
 		return nil, err
 	}
-	b.Path = relPath
+	b.Path = filepath.ToSlash(relPath)
 
 	// Extract ID and slug from filename
 	filename := filepath.Base(path)

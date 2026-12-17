@@ -88,7 +88,7 @@ test-web ARGS='':
 check-web:
     cd frontend && mise exec -- pnpm check
 
-# Run the CI steps of frontend-next/ locally: codegen drift, typecheck, lint, unit tests, build, e2e
+# Run the CI steps of frontend-next/ locally: codegen drift, typecheck, lint, unit tests, build, e2e, size, render guard
 verify-web-next:
     cd frontend-next && mise exec -- pnpm verify
 

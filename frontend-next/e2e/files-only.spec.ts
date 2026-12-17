@@ -55,7 +55,9 @@ test.describe('files-only server', () => {
 
     expect(roots).toContain('subscription.itemChanged');
     await expect.poll(() => roots).toContain('query.item');
-    expect(roots.filter((r) => !['subscription.itemChanged', 'query.item', 'query.items'].includes(r))).toEqual([]);
+    // The project's workflow (statuses, types, priorities, defaults) is read-only item data too.
+    const allowed = ['subscription.itemChanged', 'query.item', 'query.items', 'query.statuses', 'query.types', 'query.priorities', 'query.createDefaults'];
+    expect(roots.filter((r) => !allowed.includes(r))).toEqual([]);
   });
 
   test('an item write with its etag reaches the list; a stale etag is a conflict', async ({ page, lif }) => {

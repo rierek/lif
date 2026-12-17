@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import { PREFIX, startStrippingProxy } from './proxy';
 
 const indicator = (page: Page) => page.getByTestId('connection');
-const rowTitles = (page: Page) => page.locator('tbody tr td:first-child');
+const rowTitles = (page: Page) => page.locator('tbody tr:not(:has([data-testid="section"])) td:nth-child(5)');
 
 /** Counts the WebSockets the page opens: a healthy socket must not be replaced. */
 async function countSockets(page: Page) {
@@ -35,13 +35,13 @@ test.describe('connection', () => {
     await expect(indicator(page)).toHaveAttribute('data-state', 'stale');
     // The old rows stay, marked as possibly old.
     await expect(rowTitles(page)).toHaveText(['Before restart']);
-    await expect(page.locator('tbody[data-stale]')).toHaveCount(1);
+    await expect(page.locator('[data-stale]')).toHaveCount(1);
 
     await lif.startServer();
     const back = Date.now();
     await expect(indicator(page)).toHaveAttribute('data-state', 'live', { timeout: 5_000 });
     console.log(`restart: live again ${Date.now() - back} ms after the server answered`);
-    await expect(page.locator('tbody[data-stale]')).toHaveCount(0);
+    await expect(page.locator('[data-stale]')).toHaveCount(0);
 
     // The new subscription works, not only the indicator.
     lif.run(['create', 'After restart', '-t', 'task']);
@@ -61,7 +61,7 @@ test.describe('connection', () => {
       await expect(indicator(page)).toHaveAttribute('data-state', 'live');
       await page.clock.fastForward(2_000);
       await expect(indicator(page)).toHaveAttribute('data-state', 'stale');
-      await expect(page.locator('tbody[data-stale]')).toHaveCount(1);
+      await expect(page.locator('[data-stale]')).toHaveCount(1);
 
       // A socket opened into the frozen path never gets its handshake answer: it is dropped after 5 s and the next one works.
       proxy.thaw();

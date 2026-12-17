@@ -11,7 +11,6 @@ import (
 
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
-	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
 )
 
@@ -22,59 +21,17 @@ import (
 // the selected items nor a descendant of any of them (which would create a
 // cycle) nor in an archive status.
 func ParentCandidates(ctx context.Context, resolver *itemgraph.CoreResolver, cfg *config.Config, itemIDs, itemTypes []string) ([]*item.Item, error) {
-	var validParentTypes []string
-	for i, itemType := range itemTypes {
-		typeParents := itemcore.ValidParentTypes(cfg, itemType)
-		if i == 0 {
-			validParentTypes = typeParents
-		} else {
-			validParentTypes = intersectStrings(validParentTypes, typeParents)
-		}
-	}
-
 	allItems, err := resolver.Items(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	// Collect all descendants of all selected items (to prevent cycles).
-	allDescendants := make(map[string]bool)
-	for _, itemID := range itemIDs {
-		for descID := range collectDescendants(itemID, allItems) {
-			allDescendants[descID] = true
-		}
-	}
-
-	selectedSet := make(map[string]bool)
-	for _, id := range itemIDs {
-		selectedSet[id] = true
-	}
-
-	// Filter to eligible parents:
-	// 1. Must be of a valid parent type for ALL selected items
-	// 2. Must not be any of the selected items
-	// 3. Must not be a descendant of any selected item (to prevent cycles)
-	// 4. Must not have an archive status (Config.IsArchiveStatus); only the
-	//    item's own status counts, not its ancestors'
+	rule := resolver.Core.ParentRule(itemIDs, itemTypes)
 	var eligibleItems []*item.Item
 	for _, b := range allItems {
-		if selectedSet[b.ID] {
-			continue
+		if rule.Allows(b) {
+			eligibleItems = append(eligibleItems, b)
 		}
-		if allDescendants[b.ID] || cfg.IsArchiveStatus(b.Status) {
-			continue
-		}
-		isValidType := false
-		for _, validType := range validParentTypes {
-			if b.Type == validType {
-				isValidType = true
-				break
-			}
-		}
-		if !isValidType {
-			continue
-		}
-		eligibleItems = append(eligibleItems, b)
 	}
 
 	sortByTypeThenTitle(eligibleItems, cfg)
@@ -92,18 +49,12 @@ func BlockingCandidates(ctx context.Context, resolver *itemgraph.CoreResolver, c
 		return nil, err
 	}
 
-	descendants := collectDescendants(itemID, allItems)
-	ancestors := collectAncestors(itemID, allItems)
-
+	rule := resolver.Core.LinkRule(itemID)
 	var eligibleItems []*item.Item
 	for _, b := range allItems {
-		if b.ID == itemID {
-			continue
+		if rule.Allows(b) {
+			eligibleItems = append(eligibleItems, b)
 		}
-		if descendants[b.ID] || ancestors[b.ID] {
-			continue
-		}
-		eligibleItems = append(eligibleItems, b)
 	}
 
 	sortByTypeThenTitle(eligibleItems, cfg)
@@ -181,62 +132,4 @@ func TagCandidates(ctx context.Context, resolver *itemgraph.CoreResolver) ([]Tag
 	})
 
 	return tags, nil
-}
-
-// intersectStrings returns the intersection of two string slices.
-func intersectStrings(a, b []string) []string {
-	set := make(map[string]bool)
-	for _, s := range a {
-		set[s] = true
-	}
-	var result []string
-	for _, s := range b {
-		if set[s] {
-			result = append(result, s)
-		}
-	}
-	return result
-}
-
-// collectDescendants returns a set of all item IDs that are descendants of
-// the given item.
-func collectDescendants(itemID string, allItems []*item.Item) map[string]bool {
-	descendants := make(map[string]bool)
-
-	// Build parent->children map
-	children := make(map[string][]string)
-	for _, b := range allItems {
-		if b.Parent != "" {
-			children[b.Parent] = append(children[b.Parent], b.ID)
-		}
-	}
-
-	// BFS to collect all descendants
-	queue := children[itemID]
-	for len(queue) > 0 {
-		childID := queue[0]
-		queue = queue[1:]
-		if !descendants[childID] {
-			descendants[childID] = true
-			queue = append(queue, children[childID]...)
-		}
-	}
-
-	return descendants
-}
-
-// collectAncestors returns a set of the IDs on the parent chain above the
-// given item: its parent, that item's parent, and so on to the root.
-func collectAncestors(itemID string, allItems []*item.Item) map[string]bool {
-	parents := make(map[string]string, len(allItems))
-	for _, b := range allItems {
-		parents[b.ID] = b.Parent
-	}
-
-	ancestors := make(map[string]bool)
-	// A hand-edited parent loop ends the walk at the first item seen twice.
-	for id := parents[itemID]; id != "" && id != itemID && !ancestors[id]; id = parents[id] {
-		ancestors[id] = true
-	}
-	return ancestors
 }

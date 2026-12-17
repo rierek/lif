@@ -74,8 +74,17 @@ Main fields of `Item`:
 | Parent | `hasParent`, `noParent`, `parentId` |
 | Links | `hasBlocking`, `noBlocking`, `blockingId`, `hasBlockedBy`, `noBlockedBy`, `blockedById` |
 | Blocked state | `isBlocked`, `isExplicitlyBlocked`, `isImplicitlyBlocked`, `excludeImplicitTerminal` |
+| Eligibility | `eligibleParentFor`, `eligibleParentForType`, `eligibleLinkFor` |
 
 Set fields combine with AND; values inside one list are OR. The nested `children`, `blocking` and `blockedBy` fields ignore `search`.
+
+The eligibility fields let the server decide what a picker offers; they work in `items`, `itemIds` and `itemIdsChanged` and combine with `search`, which keeps the relevance order in `itemIds`:
+
+- `eligibleParentFor: [ID!]`: the items that may become the parent of all the named items. The type is a valid parent type for each of them, it is none of them nor a descendant of one, and its own status is not an archive status.
+- `eligibleParentForType: String`: the same type and archive rule for a new item of that type, with nothing to exclude. Both fields set: both rules hold.
+- `eligibleLinkFor: ID`: the items that may be a `blocking` or `blockedBy` target of the named item: not the item, not its descendants, not its ancestors.
+
+An unknown ID in `eligibleParentFor` or `eligibleLinkFor` is an error naming the field and the ID, as for `descendantsOf`. The CLI and TUI pickers use the same two rules (`itemcore.ParentRule`, `itemcore.LinkRule`).
 
 GraphQL has no `ready` argument. `lif next` and `lif list --ready` build "ready" from these fields: `isBlocked: false`, `excludeImplicitTerminal: true`, `excludeStatus` with `in-progress`, `draft` and every archive status, and `excludeType` with every container type (rank 1 to 3). A client that wants the same list sets the same fields.
 

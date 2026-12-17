@@ -5,7 +5,7 @@ import { test, expect } from './app';
 test.describe('item content', () => {
   test('a bare item shows one quiet line for no relations and nothing else empty', async ({ app, lif }) => {
     const id = await lif.create('Bare');
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('No children, not blocking, not blocked.');
     for (const name of ['Parent', 'Children', 'Blocked by', 'Blocking', 'Properties', 'Description', 'Attachments']) {
@@ -32,7 +32,7 @@ test.describe('item content', () => {
       extra: { zeta: 'last', alpha: 'first' },
       attachments: { 'b.txt': 'b', 'a.png': 'a' }
     });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     const description = details.locator('section', { has: app.page.getByRole('heading', { name: 'Description' }) });
     await expect(description.getByRole('heading', { name: 'Notes' })).toBeVisible();
@@ -54,10 +54,10 @@ test.describe('item content', () => {
     const subject = await lif.create('Subject', { type: 'feature', parent: mid });
     await lif.create('Kid two', { parent: subject, priority: 'low' });
     await lif.create('Kid one', { parent: subject, status: 'in-progress' });
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     const details = app.items.details();
     const parent = details.getByTestId('parent');
-    await expect(parent.getByRole('link', { name: 'Mid' })).toHaveAttribute('href', new RegExp(`/items/${mid}/details`));
+    await expect(parent.getByRole('link', { name: 'Mid' })).toHaveAttribute('href', new RegExp(`/items\\?item=${mid}`));
     const kids = details.getByTestId('child');
     await expect(details.getByRole('heading', { name: /^Children/ })).toContainText('(2)');
     await expect(kids).toHaveCount(2);
@@ -65,7 +65,7 @@ test.describe('item content', () => {
 
     await parent.getByRole('button', { name: 'Root' }).click();
     await expect(app.page).toHaveURL(new RegExp(`scope=${root}`));
-    await expect(app.page).toHaveURL(new RegExp(`/items/${subject}/details`));
+    await expect(app.page).toHaveURL(new RegExp(`item=${subject}`));
     await expect(app.items.drawerTitle('Subject')).toBeVisible();
 
     await parent.getByRole('link', { name: 'Mid' }).click();
@@ -76,7 +76,7 @@ test.describe('item content', () => {
     const parent = await lif.create('Holder', { type: 'epic' });
     const long = `A child title that is far too long for one line of the drawer ${'and goes on '.repeat(12)}to the end`;
     await lif.create(long, { parent, priority: 'high', status: 'in-progress' });
-    await app.goto(`/items/${parent}/details`);
+    await app.goto(`/items?item=${parent}`);
     const row = app.items.details().getByTestId('child');
     await expect(row).toHaveCount(1);
     const link = row.getByRole('link');
@@ -95,7 +95,7 @@ test.describe('item content', () => {
 
   test('a long extra value shows two lines, the button opens it in place', async ({ app, lif }) => {
     const id = await lif.create('Clamp', { extra: { summary: `Words that go on ${'and on '.repeat(40)}to the end.` } });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const value = app.items.details().getByTestId('extra');
     const text = value.locator('span');
     const line = await text.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
@@ -107,7 +107,7 @@ test.describe('item content', () => {
 
   test('an extra-key value wraps at spaces; one long token breaks inside the drawer', async ({ app, lif }) => {
     const id = await lif.create('Extras', { extra: { goal: 'leaving '.repeat(40).trim(), token: 'x'.repeat(300) } });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     const [goal, token] = [details.getByTestId('extra').filter({ hasText: 'leaving' }), details.getByTestId('extra').filter({ hasText: 'xxxxxxxxxx' })];
     await expect(goal).toHaveCount(1);
@@ -132,7 +132,7 @@ test.describe('item content', () => {
     const parent = await lif.create(long('Parent'), { type: 'epic' });
     const blocker = await lif.create(long('Blocker'));
     const subject = await lif.create('Subject', { parent, blockedBy: blocker });
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     const details = app.items.details();
     for (const what of ['Parent', 'Blocker']) {
       const link = details.locator(`a[title^="${what} title"]`).first();
@@ -147,11 +147,11 @@ test.describe('item content', () => {
     const long = Array.from({ length: 60 }, (_, n) => `Line ${n + 1} of the description.`).join('\n\n');
     const id = await lif.create('Long text', { body: long });
     const short = await lif.create('Short text', { body: 'Just one line.' });
-    await app.goto(`/items/${short}/details`);
+    await app.goto(`/items?item=${short}`);
     await expect(app.items.details()).toContainText('Just one line.');
     await expect(app.page.getByRole('button', { name: 'Read full description' })).toHaveCount(0);
 
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('Line 1 of');
     const button = app.page.getByRole('button', { name: 'Read full description' });
@@ -179,7 +179,7 @@ test.describe('item content', () => {
     const id = await lif.create('Pictures', {
       body: 'Intro\n\n![first](http://media.example.test/one.png)\n\n![second](http://media.example.test/two.png)\n\n[a file](http://media.example.test/doc.pdf)'
     });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     const placeholders = details.getByRole('link', { name: 'Load image from media.example.test' });
     await expect(placeholders).toHaveCount(2);
@@ -198,7 +198,7 @@ test.describe('item content', () => {
     const parent = await lif.create('Holder', { type: 'milestone' });
     const id = await lif.create('Wide', { type: 'epic', body: long, parent, extra: { goal: 'a goal' } });
     await lif.create('Kid', { parent: id });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByText('Line 1 of')).toBeVisible();
     await app.page.addStyleTag({ content: '[role=dialog]{width:70rem!important;max-width:none!important}' }); // a wide drawer
@@ -222,7 +222,7 @@ test.describe('item content', () => {
     const blocker = await lif.create('Blocker', { type: 'task' });
     const id = await lif.create('Bare', { type: 'epic', body: 'A short description.', blockedBy: blocker });
     await lif.create('Kid', { parent: id });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByText('A short description.')).toBeVisible();
     await app.page.addStyleTag({ content: '[role=dialog]{width:70rem!important;max-width:none!important}' });
@@ -245,7 +245,7 @@ test.describe('item content', () => {
     const blocker = await lif.create('Open blocker');
     const id = await lif.create('Order', { type: 'epic', body: long, parent, blockedBy: blocker, tags: ['one'], extra: { goal: `${'long words '.repeat(15)}end` } });
     await lif.create('Kid', { parent: id });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByRole('button', { name: 'Read full description' })).toBeVisible();
     const focusable = details.locator('a[href], button');
@@ -265,7 +265,7 @@ test.describe('item content', () => {
     const holder = await lif.create('Holder', { type: 'milestone' });
     const id = await lif.create('Some', { type: 'epic', parent: holder });
     await lif.create('Kid', { parent: id });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByTestId('no-relations')).toHaveText('Not blocking, not blocked.');
     const glyph = details.getByTestId('child').getByTestId('status-glyph');
@@ -274,7 +274,7 @@ test.describe('item content', () => {
 
   test('children follow the store while the drawer is open', async ({ app, lif }) => {
     const parent = await lif.create('Holder', { type: 'epic' });
-    await app.goto(`/items/${parent}/details`);
+    await app.goto(`/items?item=${parent}`);
     const details = app.items.details();
     await expect(details).toContainText('No children, not blocking, not blocked.');
     const kid = await lif.create('Late kid', { parent });
@@ -292,7 +292,7 @@ test.describe('item content', () => {
     lif.run(['update', subject, '--blocked-by', done]);
     await lif.create('Waits on subject', { blockedBy: subject });
     await lif.create('Blocks subject', { blocking: subject });
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     const details = app.items.details();
     const blockedBy = details.locator('section', { has: app.page.getByRole('heading', { name: 'Blocked by' }) });
     const entry = (name: string) => blockedBy.getByTestId('relation').filter({ hasText: name });
@@ -319,7 +319,7 @@ test.describe('item content', () => {
     const second = await lif.create('Blocker B');
     const subject = await lif.create('Held', { blockedBy: first });
     lif.run(['update', subject, '--blocked-by', second]);
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     const blockers = app.items.details().getByTestId('blocker');
     await expect(blockers).toHaveCount(2);
     lif.update(first, { status: 'completed' });
@@ -333,7 +333,7 @@ test.describe('item content', () => {
     const parent = await lif.create('Held parent', { type: 'epic', blockedBy: gate });
     const subject = await lif.create('Held child', { parent });
     const other = await lif.create('Gate two');
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     const blockers = app.items.details().getByTestId('blocker');
     await expect(blockers).toHaveCount(1);
     lif.run(['update', parent, '--blocked-by', other]);
@@ -356,7 +356,7 @@ test.describe('item content', () => {
     app.page.on('request', (request) => {
       if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     await expect(app.items.details().getByTestId('blocker')).toHaveCount(1);
     await app.page.waitForTimeout(1_500);
     expect(asks).toHaveLength(1);
@@ -365,7 +365,7 @@ test.describe('item content', () => {
   test('the drawer fills without a live connection', async ({ app, lif }) => {
     const id = await lif.create('Offline body', { body: 'Text that arrives by query.' });
     await app.page.routeWebSocket(() => true, (socket) => socket.close());
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     await expect(app.items.details().getByTestId('title')).toHaveText('Offline body');
     await expect(app.items.details().getByText('Text that arrives by query.')).toBeVisible();
   });
@@ -382,7 +382,7 @@ test.describe('item content', () => {
     app.page.on('request', (request) => {
       if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByTestId('title')).toHaveText('Old task');
     await expect(details.getByText('Old parent').first()).toBeVisible();
@@ -397,7 +397,7 @@ test.describe('item content', () => {
   test('an item under a finished parent says which status it inherits, also when that happens while open', async ({ app, lif }) => {
     const parent = await lif.create('Wrapping epic', { type: 'epic' });
     const child = await lif.create('Inner task', { parent });
-    await app.goto(`/items/${child}/details`);
+    await app.goto(`/items?item=${child}`);
     const implicit = app.items.details().getByTestId('implicit-status');
     await expect(implicit).toHaveCount(0);
     lif.update(parent, { status: 'completed' });
@@ -409,7 +409,7 @@ test.describe('item content', () => {
     const parent = await lif.create('Held parent', { type: 'epic', blockedBy: gate });
     const subject = await lif.create('Held child', { parent });
     const free = await lif.create('Free');
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     const details = app.items.details();
     await expect(details.getByTestId('blocked')).toBeVisible();
     await expect(details.getByTestId('blocker')).toContainText('Gate');
@@ -417,13 +417,13 @@ test.describe('item content', () => {
     lif.update(gate, { status: 'completed' });
     await expect(details.getByTestId('blocked')).toHaveCount(0, { timeout: 5_000 });
     await expect(details.getByTestId('blocker')).toHaveCount(0);
-    await app.goto(`/items/${free}/details`);
+    await app.goto(`/items?item=${free}`);
     await expect(app.items.details().getByTestId('blocked')).toHaveCount(0);
   });
 
   test('a change on disk shows within 2 s: the body, extra keys, attachments', async ({ app, lif }) => {
     const id = await lif.create('Changing', { body: 'first body' });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('first body');
     const etag = await details.getByTestId('etag').textContent();
@@ -439,7 +439,7 @@ test.describe('item content', () => {
     app.page.on('request', (request) => {
       if (request.method() === 'POST' && /\bmutation\b/.test(request.postData() ?? '')) posts.push(request.postData()!);
     });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     await expect(app.items.details()).toContainText('text');
     await app.page.keyboard.press('Escape');
     await expect(app.items.details()).toHaveCount(0);

@@ -68,7 +68,7 @@ test.describe('items table', () => {
     await expect(page.getByRole('row', { name: /Open by keyboard/ })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog').getByText('Open by keyboard', { exact: true })).toBeVisible();
-    await expect(page).toHaveURL(/\/items\/.+/);
+    await expect(page).toHaveURL(/\/items\?item=.+/);
   });
 
   test('6,000 items render at most 40 rows and scrolling causes no long task', { tag: '@timing' }, async ({ page, lif }) => {

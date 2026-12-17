@@ -1,4 +1,3 @@
-import { useNavigate, useParams } from '@tanstack/react-router';
 import { useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
@@ -87,17 +86,19 @@ export interface ItemsTableProps {
   onScope: (id: string) => void;
   /** What the table shows for no row. */
   empty: ReactNode;
+  /** The ID of the open item: its row is marked selected, whether or not the rows include it. */
+  selected: string | null;
+  /** Click or Enter on an item row. */
+  onOpen: (id: string) => void;
 }
 
 /**
  * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemsTable({ rows, columns, loading, filtered, state, onStateChange, scopable, onScope, empty }: ItemsTableProps) {
+export function ItemsTable({ rows, columns, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemsTableProps) {
   const workflow = useWorkflow();
   const stale = useConnectionState() === 'stale';
-  const navigate = useNavigate();
-  const selected = useParams({ strict: false }).id ?? null;
   const root = useRef<HTMLDivElement>(null);
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
 
@@ -130,7 +131,7 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
             : []
         }
         selected={selected}
-        onSelect={(line) => line.kind === 'item' && navigate({ to: '/items/$id', params: { id: line.row.id }, search: (prev) => prev })}
+        onSelect={(line) => line.kind === 'item' && onOpen(line.row.id)}
         empty={empty}
       />
     </div>

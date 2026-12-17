@@ -7,17 +7,44 @@ import { decode, encode, type DataViewState, type UrlBase } from '@/components/d
  */
 export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narrow ? ['type', 'priority', 'id', 'tags'] : ['tags'] });
 
-/** The router keeps the data-view query string whole under one key, so repeated parameters (`f.status=a&f.status=b`) survive. */
-export type ViewSearch = { view?: string };
+/**
+ * The router keeps the data-view query string whole under `view`, so repeated parameters (`f.status=a&f.status=b`) survive.
+ * `item` is the open item of the drawer; it is not a view parameter and travels beside it.
+ */
+export type ViewSearch = { view?: string; item?: string };
 
-export const parseSearch = (search: string): Record<string, unknown> => ({ view: search.replace(/^\?/, '') });
+/** A malformed escape (`%E0%A4%A`) is no item: the page opens without a drawer instead of failing. */
+const decodeItem = (value: string): string | undefined => {
+  try {
+    return decodeURIComponent(value.replace(/\+/g, ' '));
+  } catch {
+    return undefined;
+  }
+};
 
-export const stringifySearch = (search: Record<string, unknown>): string => (typeof search.view === 'string' && search.view !== '' ? `?${search.view}` : '');
+/** Splits the `item` parameter off the query string; the rest stays byte for byte (a view string is compared and re-encoded elsewhere). */
+export const parseSearch = (search: string): Record<string, unknown> => {
+  let item: string | undefined;
+  const rest: string[] = [];
+  for (const part of search.replace(/^\?/, '').split('&')) {
+    if (part === '') continue;
+    if (part.startsWith('item=')) item ??= decodeItem(part.slice(5));
+    else rest.push(part);
+  }
+  return { view: rest.join('&'), ...(item ? { item } : {}) };
+};
+
+export const stringifySearch = (search: Record<string, unknown>): string => {
+  const parts = [typeof search.view === 'string' ? search.view : '', typeof search.item === 'string' && search.item !== '' ? `item=${encodeURIComponent(search.item)}` : ''];
+  const text = parts.filter((part) => part !== '').join('&');
+  return text === '' ? '' : `?${text}`;
+};
 
 /**
  * The columns are written as the person's choice against the default of the width, not as a full list: `hide=<id>` for a column
  * the default shows and the person hid, `show=<id>` for one the default hides and the person showed. The default changes with the
  * width (narrow hides more), so a choice stays what it was when the width changes. Showing a column and hiding it again writes nothing.
+ * `item` is left out, so a caller adds it from the current URL.
  *
  * A choice made at the other width equals the default here and would not be written. `previous` (the search before this change)
  * keeps it: an old `show=<id>` stays while the column is still visible, an old `hide=<id>` while it is still hidden. Both are

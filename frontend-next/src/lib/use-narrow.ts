@@ -1,13 +1,24 @@
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 
-/** Below the `md` breakpoint (Tailwind: 48rem). */
-const QUERY = '(max-width: 47.999rem)';
+/** A width of the items area below this is narrow: Tailwind's `md`, 48rem. */
+const NARROW_REM = 48;
+const PHONE = '(max-width: 47.999rem)';
 
-const subscribe = (notify: () => void) => {
-  const query = window.matchMedia(QUERY);
-  query.addEventListener('change', notify);
-  return () => query.removeEventListener('change', notify);
-};
-
-/** True on a phone-width window; follows a resize. */
-export const useNarrow = () => useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => false);
+/**
+ * True while `area` is narrower than 48rem: a phone, or a desk window whose list shares the row with the docked drawer. Follows a resize
+ * of the area itself, so the columns that fit are the columns of the room the list has. Until `area` is drawn, the window decides.
+ */
+export function useNarrowArea(area: HTMLElement | null): boolean {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(PHONE).matches);
+  useLayoutEffect(() => {
+    if (!area) return;
+    const fit = () => setNarrow(area.clientWidth < NARROW_REM * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    fit();
+    // flushSync: the columns change before the frame is painted, so no frame shows the old set in the new width.
+    const watch = new ResizeObserver(() => flushSync(fit));
+    watch.observe(area);
+    return () => watch.disconnect();
+  }, [area]);
+  return narrow;
+}

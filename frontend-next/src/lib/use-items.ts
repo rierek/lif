@@ -17,3 +17,10 @@ export function useItem(id: string): Row | undefined {
 export function useConnectionState(): ConnectionState {
   return useSyncExternalStore(connection.subscribe, connection.getState);
 }
+
+/** True once the store holds the first snapshot (or any row): an absent item is then really absent. */
+export function useStoreLoaded(): boolean {
+  const { rows } = useSnapshot();
+  const live = useConnectionState() === 'live';
+  return rows.size > 0 || live;
+}

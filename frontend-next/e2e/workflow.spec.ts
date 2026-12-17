@@ -31,7 +31,7 @@ test.describe('a custom workflow in .lif.yml', () => {
 
   test('a configured status shows its name and its colour from the API', async ({ page, lif }) => {
     await writeItem(lif, 'wf-a1', 'review');
-    await page.goto(`${lif.baseURL}/items/wf-a1/details`);
+    await page.goto(`${lif.baseURL}/items?item=wf-a1`);
     await workflowLoaded(page);
     await expect(badge(page)).toHaveText('review');
     await expect(badge(page)).toHaveAttribute('data-known', 'true');
@@ -40,7 +40,7 @@ test.describe('a custom workflow in .lif.yml', () => {
 
   test('a status the configuration lacks keeps its name and the neutral colour', async ({ page, lif }) => {
     await writeItem(lif, 'wf-a2', 'limbo');
-    await page.goto(`${lif.baseURL}/items/wf-a2/details`);
+    await page.goto(`${lif.baseURL}/items?item=wf-a2`);
     await workflowLoaded(page);
     await expect(badge(page)).toHaveText('limbo');
     await expect(badge(page)).toHaveAttribute('data-known', 'false');
@@ -55,11 +55,11 @@ test.describe('the same item after .lif.yml renames the status', () => {
     await writeItem(lif, 'wf-b0', 'qa');
     await writeItem(lif, 'wf-b1', 'review');
     // The new name is known first: that proves the store loaded this configuration.
-    await page.goto(`${lif.baseURL}/items/wf-b0/details`);
+    await page.goto(`${lif.baseURL}/items?item=wf-b0`);
     await expect(badge(page)).toHaveText('qa');
     await expect(badge(page)).toHaveAttribute('data-known', 'true');
     await workflowLoaded(page);
-    await page.goto(`${lif.baseURL}/items/wf-b1/details`);
+    await page.goto(`${lif.baseURL}/items?item=wf-b1`);
     await workflowLoaded(page);
     await expect(badge(page)).toHaveText('review');
     await expect(badge(page)).toHaveAttribute('data-known', 'false');

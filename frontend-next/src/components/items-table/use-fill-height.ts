@@ -4,6 +4,13 @@ import type { RefObject } from 'react';
 /** The least a table scrolls in, so a tall facet bar never leaves it a sliver. */
 const LEAST = 192;
 
+/** The room from the top of `el` to the end of the page's main area: the window height, less the top and the bottom padding of `main`. */
+function roomBelow(el: HTMLElement): number {
+  const reserve = parseFloat(getComputedStyle(el.closest('main') ?? document.body).paddingBottom) || 0;
+  const top = el.getBoundingClientRect().top + window.scrollY;
+  return Math.max(LEAST, Math.floor(window.innerHeight - top - reserve));
+}
+
 /**
  * The `maxHeight` that lets the table's scroll box (the parent of its grid inside `root`) end where the page's main
  * area ends: the window height, less the box's top and less the bottom padding of `main`. `fallback` holds until the box is drawn.
@@ -13,10 +20,7 @@ export function useFillHeight(root: RefObject<HTMLElement | null>, fallback: str
   const [px, setPx] = useState<number | null>(null);
   const fit = useCallback(() => {
     const box = root.current?.querySelector('[role="grid"]')?.parentElement;
-    if (!box) return;
-    const reserve = parseFloat(getComputedStyle(box.closest('main') ?? document.body).paddingBottom) || 0;
-    const top = box.getBoundingClientRect().top + window.scrollY;
-    setPx(Math.max(LEAST, Math.floor(window.innerHeight - top - reserve)));
+    if (box) setPx(roomBelow(box as HTMLElement));
   }, [root]);
   useLayoutEffect(fit);
   useEffect(() => {
@@ -24,4 +28,18 @@ export function useFillHeight(root: RefObject<HTMLElement | null>, fallback: str
     return () => window.removeEventListener('resize', fit);
   }, [fit]);
   return px === null ? fallback : `${px}px`;
+}
+
+/** The height from the top of `el` (the column of the drawer) to the end of the main area, so a panel in it ends inside the window. `null` until `el` is drawn. */
+export function useRoomBelow(el: HTMLElement | null): string | null {
+  const [px, setPx] = useState<number | null>(null);
+  const fit = useCallback(() => {
+    if (el) setPx(roomBelow(el));
+  }, [el]);
+  useLayoutEffect(fit);
+  useEffect(() => {
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [fit]);
+  return px === null ? null : `${px}px`;
 }

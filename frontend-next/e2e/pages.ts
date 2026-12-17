@@ -70,7 +70,11 @@ export class ItemsPage {
     return { status: status?.trim(), type: type?.trim(), priority: priority?.trim() };
   };
 
-  drawerTitle = (title: string) => this.page.getByRole('dialog').getByText(title, { exact: true });
+  drawer = () => this.page.getByRole('dialog');
+  drawerTitle = (title: string) => this.drawer().getByText(title, { exact: true });
+  closeButton = () => this.drawer().getByRole('button', { name: 'Close' });
+  /** The row of the open item. */
+  selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
   details = (): Locator => this.page.getByTestId('details');
 }
 

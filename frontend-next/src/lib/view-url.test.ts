@@ -85,4 +85,21 @@ describe('view URL', () => {
     const view = searchToView({ view: 'f.status=todo&f.status=draft&x.status=draft&f.color=red&x.color=blue&f.type=task&x.type=task' });
     expect(view.facets).toEqual({ status: { include: ['todo'], exclude: [] } });
   });
+
+  it('carries the open item beside the view, whichever comes first', () => {
+    const search = parseSearch('?item=beans-ab12&f.status=todo&q=a%20b');
+    expect(search).toEqual({ view: 'f.status=todo&q=a%20b', item: 'beans-ab12' });
+    expect(stringifySearch(search)).toBe('?f.status=todo&q=a%20b&item=beans-ab12');
+    expect(parseSearch(stringifySearch(search))).toEqual(search);
+    expect(searchToView(search).facets.status.include).toEqual(['todo']);
+    expect(stringifySearch({ item: 'x y' })).toBe('?item=x%20y');
+  });
+
+  it('writes a view change without touching the item, and the item without touching the view', () => {
+    const state = searchToView({ view: 'f.status=todo' });
+    expect(stringifySearch({ ...viewToSearch(state), item: 'a1' })).toBe('?f.status=todo&item=a1');
+    expect(stringifySearch({ view: 'f.status=todo', item: undefined })).toBe('?f.status=todo');
+    expect(parseSearch('?item=').item).toBeUndefined();
+    expect(parseSearch('?item=%E0%A4%A&q=a')).toEqual({ view: 'q=a' });
+  });
 });

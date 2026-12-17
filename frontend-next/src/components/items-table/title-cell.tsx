@@ -4,7 +4,7 @@ import { useBlocked } from '@/lib/blocked';
 export function TitleCell({ id, title }: { id: string; title: string }) {
   const blocked = useBlocked(id);
   return (
-    <span className="flex max-w-[60ch] items-center gap-2">
+    <span data-id={id} className="flex max-w-[60ch] items-center gap-2">
       {blocked && (
         <span data-testid="blocked" className="shrink-0 rounded-sm border border-border-strong px-1 text-xs text-text-muted">
           blocked

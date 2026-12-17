@@ -1,29 +1,21 @@
-import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useMemo } from 'react';
-import { ItemHeaderMeta } from '@/components/item-detail/header-meta';
 import { ItemContent, type ItemNav } from '@/components/item-detail/item-content';
-import { searchToView, viewToSearch } from '@/lib/view-url';
 
-/** The drawer content, with the navigation of this router: items open at `/items/<id>/details`, the view state stays.
- * Both moves replace the entry, so closing the drawer still steps back to the list (`closeDetail` counts the entries). */
-export function ItemDetails() {
-  const { id } = useParams({ from: '/items/$id/details' });
+/**
+ * The drawer content, with the navigation of this router: items open at `?item=<id>`, the view state stays. A switch replaces the
+ * entry and keeps its mark, so one Back still closes the drawer; a scope is a view change of the page, which drops the mark.
+ */
+export function ItemDetails({ id, onScope }: { id: string; onScope: (id: string) => void }) {
   const navigate = useNavigate();
   const router = useRouter();
   const nav = useMemo<ItemNav>(
     () => ({
-      href: (to) => router.buildLocation({ to: '/items/$id/details', params: { id: to }, search: true }).href,
-      open: (to) => void navigate({ to: '/items/$id/details', params: { id: to }, search: true, replace: true }),
-      scope: (to) =>
-        void navigate({ to: '.', search: (prev: { view?: string }) => viewToSearch({ ...searchToView(prev), scope: to }), replace: true })
+      href: (to) => router.buildLocation({ to: '.', search: (prev) => ({ ...prev, item: to }) }).href,
+      open: (to) => void navigate({ to: '.', search: (prev) => ({ ...prev, item: to }), replace: true, state: true }),
+      scope: onScope
     }),
-    [navigate, router]
+    [navigate, router, onScope]
   );
-  // Interim: the drawer shell of beans-1osa puts ItemHeaderMeta in its header under the title; then drop it here.
-  return (
-    <div className="grid grid-cols-1 gap-5">
-      <ItemHeaderMeta id={id} />
-      <ItemContent id={id} nav={nav} />
-    </div>
-  );
+  return <ItemContent id={id} nav={nav} />;
 }

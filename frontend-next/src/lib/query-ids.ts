@@ -1,0 +1,147 @@
+import type { ItemFilter } from '@/graphql/generated';
+import type { Row } from '@/lib/live-store';
+
+/** Wait after the last keystroke before a search text goes to the server. */
+export const SEARCH_DEBOUNCE_MS = 200;
+
+const RETRY_MS = [250, 500, 1_000, 2_000];
+
+/** What a subscription sink gets; a subset of graphql-ws `Sink<ExecutionResult>`. */
+export interface IdsSink {
+  next(result: { data?: { itemIdsChanged: string[] } | null; errors?: readonly { message: string }[] }): void;
+  error(error: unknown): void;
+  complete(): void;
+}
+
+/** Opens `itemIdsChanged(filter)`; returns the stop. */
+export type SubscribeIds = (filter: ItemFilter, sink: IdsSink) => () => void;
+
+export interface IdSet {
+  /** The IDs the server selects, in its order. `undefined`: no filter is on, or nothing has arrived yet. */
+  ids: readonly string[] | undefined;
+  /** The server's error for the current filter. `ids` then still holds the last good result. */
+  error: string | undefined;
+  /** A filter is on and the server has not answered it yet. */
+  pending: boolean;
+}
+
+function sameIds(a: readonly string[] | undefined, b: readonly string[]): boolean {
+  return a !== undefined && a.length === b.length && a.every((id, i) => id === b[i]);
+}
+
+/**
+ * The ID set of one filter, live. The server answers with the set first and a new one whenever a change alters it
+ * (`itemIdsChanged`), so there is no poll and no refetch. A new filter replaces the old subscription but keeps
+ * the old IDs until the new answer comes, so the list does not flash empty between keystrokes.
+ *
+ * - An operation error (a search text the server rejects) is shown in `error`; the last result stays and the
+ *   subscription is not retried, since the same text would fail again.
+ * - A transport end (closed socket, completed stream) is retried with a short back-off; graphql-ws itself
+ *   resubscribes after a retriable close, this covers what it ends.
+ */
+export function createIdSetStore(subscribeIds: SubscribeIds) {
+  let state: IdSet = { ids: undefined, error: undefined, pending: false };
+  let key: string | undefined;
+  let debounce: ReturnType<typeof setTimeout> | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let cancel = () => {};
+  const listeners = new Set<() => void>();
+
+  function set(next: Partial<IdSet>): void {
+    const merged = { ...state, ...next };
+    if (merged.ids === state.ids && merged.error === state.error && merged.pending === state.pending) return;
+    state = merged;
+    listeners.forEach((fn) => fn());
+  }
+
+  function close(): void {
+    clearTimeout(retryTimer);
+    cancel();
+    cancel = () => {};
+  }
+
+  function run(filter: ItemFilter, attempt: number): void {
+    let open = true;
+    let stop = () => {};
+    cancel = () => {
+      open = false;
+      stop();
+    };
+    const fail = (message: string) => {
+      cancel();
+      set({ error: message, pending: false });
+    };
+    const retry = () => {
+      cancel();
+      retryTimer = setTimeout(() => run(filter, attempt + 1), RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]);
+    };
+    stop = subscribeIds(filter, {
+      next(result) {
+        if (!open) return;
+        if (result.errors?.length) return fail(result.errors[0].message);
+        const ids = result.data?.itemIdsChanged;
+        if (!ids) return;
+        attempt = 0;
+        set({ ids: sameIds(state.ids, ids) ? state.ids : ids, error: undefined, pending: false });
+      },
+      error(error) {
+        if (!open) return;
+        // graphql-ws hands over an array of GraphQL errors for an operation error, anything else is the transport.
+        if (Array.isArray(error) && error.length > 0) fail(String((error[0] as { message?: unknown }).message));
+        else retry();
+      },
+      complete() {
+        if (open) retry();
+      }
+    });
+    // A sink that fired while subscribing has already closed the run; do not leak its stop.
+    if (!open) stop();
+  }
+
+  function apply(filter: ItemFilter | undefined, next: string | undefined): void {
+    key = next;
+    close();
+    if (!filter) set({ ids: undefined, error: undefined, pending: false });
+    else {
+      set({ error: undefined, pending: true });
+      run(filter, 0);
+    }
+  }
+
+  return {
+    getState: (): IdSet => state,
+    subscribe(fn: () => void): () => void {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    /**
+     * Selects the filter; `undefined` shows everything. The same filter again changes nothing. `delayMs` waits that
+     * long for a newer call first (the search box); no filter and `0` apply at once.
+     */
+    setFilter(filter: ItemFilter | undefined, delayMs = 0): void {
+      clearTimeout(debounce);
+      const next = filter && JSON.stringify(filter);
+      if (next === key) return;
+      if (filter && delayMs > 0) debounce = setTimeout(() => apply(filter, next), delayMs);
+      else apply(filter, next);
+    },
+    stop(): void {
+      clearTimeout(debounce);
+      key = undefined;
+      close();
+      set({ ids: undefined, error: undefined, pending: false });
+    }
+  };
+}
+
+export type IdSetStore = ReturnType<typeof createIdSetStore>;
+
+/** The rows of the store the IDs name, in the order of the IDs. An ID the store does not hold yet is skipped. */
+export function narrow(rows: ReadonlyMap<string, Row>, ids: readonly string[]): Row[] {
+  const out: Row[] = [];
+  for (const id of ids) {
+    const row = rows.get(id);
+    if (row) out.push(row);
+  }
+  return out;
+}

@@ -36,6 +36,11 @@ subscription ItemChanged {
   }
 }
 
+# The ID set of a search or filter: the current set first, a new set whenever a change alters it.
+subscription ItemIdsChanged($filter: ItemFilter) {
+  itemIdsChanged(filter: $filter)
+}
+
 # Every item write carries the etag it was made against: `ifMatch` is required here, and inside the input of updateItem.
 mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
   updateItem(id: $id, input: $input) {

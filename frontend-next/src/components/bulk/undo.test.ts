@@ -15,9 +15,12 @@ describe('inverseChanges', () => {
     expect(inverse({ priority: '' }, { priority: 'high' })[0].patch).toEqual({ priority: '' });
   });
 
-  it('sets the tags back whole, in the spelling they had', () => {
-    expect(inverse({ tags: ['Ui', 'x'] }, { tags: ['ui', 'x', 'new'] })[0].patch).toEqual({ tags: ['Ui', 'x'] });
-    expect(inverse({ tags: ['x'] }, { tags: [] })[0].patch).toEqual({ tags: ['x'] });
+  it('removes the tags the change added and adds back the ones it removed, never sending the whole list', () => {
+    expect(inverse({ tags: ['x'] }, { tags: ['x', 'new'] })[0].patch).toEqual({ removeTags: ['new'] });
+    expect(inverse({ tags: ['x', 'y'] }, { tags: ['x'] })[0].patch).toEqual({ addTags: ['y'] });
+    // Tags compare without case; the server accepts only lowercase in addTags.
+    expect(inverse({ tags: ['Ui'] }, { tags: [] })[0].patch).toEqual({ addTags: ['ui'] });
+    expect(inverse({ tags: ['Ui'] }, { tags: ['ui'] })).toEqual([]);
   });
 
   it('puts the old parent back, or clears the new one', () => {

@@ -36,13 +36,14 @@ export function useBulkRun(rows: readonly Row[]) {
     const before = latest.current;
     const changes = build(before, created);
     const was = withLinks(before, linkIndex(liveStore.getSnapshot().rows.values()));
+    const rowOf = new Map(was.map((row) => [row.id, row]));
     if (changes.length === 0) return setOutcome({ kind: 'done', count: 0, created });
     // The rows are what the patches made of the written rows, with the etags the server named: its own rows do not show a link it
     // removed from the file of another item yet.
     const remember = (etags: readonly { id: string; etag: string }[]) => {
       const patches = new Map(changes.map((change) => [change.id, change.patch]));
       const after = etags.flatMap(({ id, etag }) => {
-        const row = was.find((candidate) => candidate.id === id);
+        const row = rowOf.get(id);
         const patch = patches.get(id);
         return row && patch ? [afterPatch(row, patch, etag)] : [];
       });

@@ -5,7 +5,7 @@ import type { LinkIndex } from './bulk-model';
 type ItemPatch = ItemChange['patch'];
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-const key = (tags: readonly string[]) => tags.map((tag) => tag.toLowerCase()).sort().join('\n');
+const lacks = (tags: readonly string[], tag: string) => !tags.some((have) => same(have, tag));
 const without = (list: readonly string[], gone: readonly string[]) => list.filter((id) => !gone.includes(id));
 const extra = (list: readonly string[], base: readonly string[]) => list.filter((id) => !base.includes(id));
 
@@ -63,7 +63,11 @@ function inversePatch(was: Row, now: Row): ItemPatch | null {
   if (was.status !== now.status) patch.status = was.status;
   if (was.type !== now.type) patch.type = was.type;
   if (was.priority !== now.priority) patch.priority = was.priority;
-  if (key(was.tags) !== key(now.tags)) patch.tags = [...was.tags];
+  // Add and remove, not the whole list: the server refuses a hand-edited tag with capitals in `tags`, and an undo must not touch the other tags.
+  const added = now.tags.filter((tag) => lacks(was.tags, tag));
+  const removed = was.tags.filter((tag) => lacks(now.tags, tag));
+  if (added.length) patch.removeTags = added;
+  if (removed.length) patch.addTags = removed.map((tag) => tag.toLowerCase());
   if ((was.parentId ?? '') !== (now.parentId ?? '')) patch.parent = was.parentId ?? '';
   if ((was.order ?? '') !== (now.order ?? '')) patch.order = was.order ?? '';
   const link = (a: readonly string[], b: readonly string[]) => [extra(a, b), extra(b, a)] as const;

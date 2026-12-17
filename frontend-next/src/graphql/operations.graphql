@@ -36,42 +36,10 @@ subscription ItemChanged {
   }
 }
 
-# The project workflow: statuses, types and priorities in config order (src/lib/workflow.ts).
-fragment WorkflowValue on ConfigValue {
-  name
-  color
-  archive
-  short
-  rank
-  emphasis
-  roadmap
-  allowedParents
+# The ID set of a search or filter: the current set first, a new set whenever a change alters it.
+subscription ItemIdsChanged($filter: ItemFilter) {
+  itemIdsChanged(filter: $filter)
 }
-
-query Workflow {
-  statuses {
-    ...WorkflowValue
-  }
-  types {
-    ...WorkflowValue
-  }
-  priorities {
-    ...WorkflowValue
-  }
-  createDefaults {
-    status
-    type
-    priority
-  }
-}
-
-# The IDs the server judges blocked (explicitly or through an ancestor); the table marks these rows.
-query BlockedIds {
-  items(filter: { isBlocked: true }) {
-    id
-  }
-}
-
 
 # Every item write carries the etag it was made against: `ifMatch` is required here, and inside the input of updateItem.
 mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
@@ -107,5 +75,43 @@ mutation AddBlockedBy($id: ID!, $targetId: ID!, $ifMatch: String!) {
 mutation RemoveBlockedBy($id: ID!, $targetId: ID!, $ifMatch: String!) {
   removeBlockedBy(id: $id, targetId: $targetId, ifMatch: $ifMatch) {
     ...ItemRow
+  }
+}
+
+# The project workflow: statuses, types and priorities in config order (src/lib/workflow.ts).
+fragment WorkflowValue on ConfigValue {
+  name
+  color
+  archive
+  short
+  symbol
+  description
+  rank
+  emphasis
+  roadmap
+  allowedParents
+}
+
+query Workflow {
+  statuses {
+    ...WorkflowValue
+  }
+  types {
+    ...WorkflowValue
+  }
+  priorities {
+    ...WorkflowValue
+  }
+  createDefaults {
+    status
+    type
+    priority
+  }
+}
+
+# The IDs the server judges blocked (explicitly or through an ancestor); the table marks these rows.
+query BlockedIds {
+  items(filter: { isBlocked: true }) {
+    id
   }
 }

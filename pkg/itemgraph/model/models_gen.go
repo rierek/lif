@@ -137,6 +137,12 @@ type ConfigValue struct {
 	// Statuses and types: the single-character code the narrow list view renders;
 	// the configured one, else the upper-cased first letter of the name.
 	Short *string `json:"short,omitempty"`
+	// Priorities: the compact glyph the legend and narrow views render; empty when
+	// the priority has none.
+	Symbol *string `json:"symbol,omitempty"`
+	// Statuses and types: the description from the project file or the built-in
+	// one; empty when there is none. Null on a priority.
+	Description *string `json:"description,omitempty"`
 	// Types: hierarchy rank. A parent is valid when the child's rank is strictly
 	// greater; 1 to 3 are container ranks, 4 is the leaf rank.
 	Rank *int `json:"rank,omitempty"`
@@ -150,8 +156,9 @@ type ConfigValue struct {
 	AllowedParents []string `json:"allowedParents,omitempty"`
 }
 
-// What a create form starts with. `priority` is `lif.default_priority`, else
-// "normal", which is what the server gives an item created without one.
+// What a create form starts with. `priority` is the one the sorter counts an item
+// without a priority as: `lif.default_priority` when listed, else "normal", else
+// the first listed priority.
 type CreateDefaults struct {
 	Status   string `json:"status"`
 	Type     string `json:"type"`

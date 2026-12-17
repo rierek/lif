@@ -104,11 +104,13 @@ type ComplexityRoot struct {
 		AllowedParents func(childComplexity int) int
 		Archive        func(childComplexity int) int
 		Color          func(childComplexity int) int
+		Description    func(childComplexity int) int
 		Emphasis       func(childComplexity int) int
 		Name           func(childComplexity int) int
 		Rank           func(childComplexity int) int
 		Roadmap        func(childComplexity int) int
 		Short          func(childComplexity int) int
+		Symbol         func(childComplexity int) int
 	}
 
 	CreateDefaults struct {
@@ -614,6 +616,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ConfigValue.Color(childComplexity), true
+	case "ConfigValue.description":
+		if e.ComplexityRoot.ConfigValue.Description == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConfigValue.Description(childComplexity), true
 	case "ConfigValue.emphasis":
 		if e.ComplexityRoot.ConfigValue.Emphasis == nil {
 			break
@@ -644,6 +652,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ConfigValue.Short(childComplexity), true
+	case "ConfigValue.symbol":
+		if e.ComplexityRoot.ConfigValue.Symbol == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConfigValue.Symbol(childComplexity), true
 
 	case "CreateDefaults.priority":
 		if e.ComplexityRoot.CreateDefaults.Priority == nil {
@@ -1895,6 +1909,10 @@ func (ec *executionContext) childFields_ConfigValue(ctx context.Context, field g
 		return ec.fieldContext_ConfigValue_archive(ctx, field)
 	case "short":
 		return ec.fieldContext_ConfigValue_short(ctx, field)
+	case "symbol":
+		return ec.fieldContext_ConfigValue_symbol(ctx, field)
+	case "description":
+		return ec.fieldContext_ConfigValue_description(ctx, field)
 	case "rank":
 		return ec.fieldContext_ConfigValue_rank(ctx, field)
 	case "emphasis":
@@ -4090,6 +4108,52 @@ func (ec *executionContext) _ConfigValue_short(ctx context.Context, field graphq
 	)
 }
 func (ec *executionContext) fieldContext_ConfigValue_short(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _ConfigValue_symbol(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConfigValue_symbol(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Symbol, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConfigValue_symbol(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _ConfigValue_description(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConfigValue_description(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Description, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConfigValue_description(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
@@ -10320,6 +10384,16 @@ func (ec *executionContext) _ConfigValue(ctx context.Context, sel ast.SelectionS
 			}
 		case "short":
 			out.Values[i] = ec._ConfigValue_short(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "symbol":
+			out.Values[i] = ec._ConfigValue_symbol(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "description":
+			out.Values[i] = ec._ConfigValue_description(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

@@ -23,7 +23,7 @@ const ALLOWED = {
     addBlockedBy: 'argument',
     removeBlockedBy: 'argument'
   },
-  subscription: ['itemChanged']
+  subscription: ['itemChanged', 'itemIdsChanged']
 } as const;
 
 const documents = files(src).filter((f) => f.endsWith('.graphql'));

@@ -18,7 +18,10 @@ async function writeItem(lif: { lifPath: string; waitServed(id: string, title: s
   await lif.waitServed(id, title);
 }
 
-const badge = (page: import('@playwright/test').Page) => page.getByTestId('details').getByTestId('status');
+type Page = import('@playwright/test').Page;
+const badge = (page: Page) => page.getByTestId('details').getByTestId('status');
+/** Before this marker every status reads as unknown, so an "unknown" assertion proves nothing. */
+const workflowLoaded = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-workflow', 'ready');
 
 test.describe('a custom workflow in .lif.yml', () => {
   test.use({ lifConfigExtra: workflow('review') });
@@ -26,6 +29,7 @@ test.describe('a custom workflow in .lif.yml', () => {
   test('a configured status shows its name and its colour from the API', async ({ page, lif }) => {
     await writeItem(lif, 'wf-a1', 'review');
     await page.goto(`${lif.baseURL}/items/wf-a1/details`);
+    await workflowLoaded(page);
     await expect(badge(page)).toHaveText('review');
     await expect(badge(page)).toHaveAttribute('data-known', 'true');
     await expect(badge(page).locator('span')).toHaveCSS('background-color', 'rgb(255, 136, 0)');
@@ -34,6 +38,7 @@ test.describe('a custom workflow in .lif.yml', () => {
   test('a status the configuration lacks keeps its name and the neutral colour', async ({ page, lif }) => {
     await writeItem(lif, 'wf-a2', 'limbo');
     await page.goto(`${lif.baseURL}/items/wf-a2/details`);
+    await workflowLoaded(page);
     await expect(badge(page)).toHaveText('limbo');
     await expect(badge(page)).toHaveAttribute('data-known', 'false');
     await expect(badge(page)).toHaveAttribute('data-color', '');
@@ -44,9 +49,37 @@ test.describe('the same item after .lif.yml renames the status', () => {
   test.use({ lifConfigExtra: workflow('qa') });
 
   test('the old name is unknown, no code change', async ({ page, lif }) => {
+    await writeItem(lif, 'wf-b0', 'qa');
     await writeItem(lif, 'wf-b1', 'review');
+    // The new name is known first: that proves the store loaded this configuration.
+    await page.goto(`${lif.baseURL}/items/wf-b0/details`);
+    await expect(badge(page)).toHaveText('qa');
+    await expect(badge(page)).toHaveAttribute('data-known', 'true');
+    await workflowLoaded(page);
     await page.goto(`${lif.baseURL}/items/wf-b1/details`);
+    await workflowLoaded(page);
     await expect(badge(page)).toHaveText('review');
     await expect(badge(page)).toHaveAttribute('data-known', 'false');
   });
+});
+
+test('the items table draws no row before the workflow has loaded', async ({ page, lif }) => {
+  await lif.create('Held back');
+  await lif.waitCount(1);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/graphql/, async (route) => {
+    // urql sends a short query as a GET (the query in the URL) and a long one as a POST.
+    const request = route.request();
+    if (/operationName(=|":")Workflow\b/.test(request.url() + (request.postData() ?? ''))) await held;
+    await route.continue();
+  });
+  await page.goto(`${lif.baseURL}/items`);
+  // The ID set and the snapshot arrive on the socket while the workflow request waits.
+  await expect(page.getByTestId('count')).toHaveText('1 item');
+  await expect(page.locator('html')).not.toHaveAttribute('data-workflow', 'ready');
+  await expect(page.getByRole('row', { name: /Held back/ })).toHaveCount(0);
+  release();
+  await workflowLoaded(page);
+  await expect(page.getByRole('row', { name: /Held back/ })).toBeVisible();
 });

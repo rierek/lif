@@ -1,5 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
+const TIMING = /@timing/;
+const DESK = { viewport: { width: 1280, height: 800 } };
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true };
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -13,8 +17,13 @@ export default defineConfig({
     trace: 'on-first-retry'
   },
   projects: [
-    { name: 'desk', use: { viewport: { width: 1280, height: 800 } } },
-    { name: 'phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true } }
+    { name: 'desk', grepInvert: TIMING, use: DESK },
+    { name: 'phone', grepInvert: TIMING, use: PHONE },
+    // A test with a time or frame limit carries `{ tag: '@timing' }` and runs here: one at a time, after the
+    // functional projects (under parallel load a limit of a few ms or frames flakes). `pnpm test:e2e` runs only
+    // desk and phone; `pnpm test:timing` runs this project. A spec that needs a
+    // phone viewport sets it itself (`test.use({ viewport })`).
+    { name: 'perf', grep: TIMING, workers: 1, dependencies: ['desk', 'phone'], use: DESK }
   ]
   // No webServer — each test spawns its own lif-serve via fixtures
 });

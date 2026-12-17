@@ -88,9 +88,9 @@ test-web ARGS='':
 check-web:
     cd frontend && mise exec -- pnpm check
 
-# Run the CI steps of frontend-next/ locally: codegen drift, typecheck, lint, unit tests, build, e2e
+# Run the CI steps of frontend-next/ locally: codegen drift, typecheck, lint, unit tests, build, e2e, size, render guard
 verify-web-next:
-    cd frontend-next && mise exec -- pnpm verify
+    cd frontend-next && mise exec -- pnpm verify && mise exec -- pnpm test:timing && mise exec -- pnpm perf
 
 # Run the frontend end-to-end suite, e.g. `just test-e2e e2e/filter.spec.ts`
 test-e2e ARGS='':

@@ -136,10 +136,11 @@ func statusValues(cfg *config.Config) []*model.ConfigValue {
 	out := make([]*model.ConfigValue, len(list))
 	for i, s := range list {
 		out[i] = &model.ConfigValue{
-			Name:    s.Name,
-			Color:   ui.NormalizeColor(s.Color),
-			Archive: new(s.Archive),
-			Short:   new(cfg.ShortOfStatus(s.Name)),
+			Name:        s.Name,
+			Color:       ui.NormalizeColor(s.Color),
+			Archive:     new(s.Archive),
+			Short:       new(cfg.ShortOfStatus(s.Name)),
+			Description: new(s.Description),
 		}
 	}
 	return out
@@ -150,12 +151,13 @@ func typeValues(cfg *config.Config) []*model.ConfigValue {
 	out := make([]*model.ConfigValue, len(list))
 	for i, t := range list {
 		v := &model.ConfigValue{
-			Name:     t.Name,
-			Color:    ui.NormalizeColor(t.Color),
-			Short:    new(cfg.ShortOf(t.Name)),
-			Rank:     new(t.Rank),
-			Emphasis: new(t.Emphasis),
-			Roadmap:  new(cfg.IsRoadmapType(t.Name)),
+			Name:        t.Name,
+			Color:       ui.NormalizeColor(t.Color),
+			Short:       new(cfg.ShortOf(t.Name)),
+			Rank:        new(t.Rank),
+			Emphasis:    new(t.Emphasis),
+			Roadmap:     new(cfg.IsRoadmapType(t.Name)),
+			Description: new(t.Description),
 		}
 		if t.Parents != nil {
 			v.AllowedParents = append([]string{}, t.Parents...)
@@ -169,7 +171,7 @@ func priorityValues(cfg *config.Config) []*model.ConfigValue {
 	list := cfg.PriorityList()
 	out := make([]*model.ConfigValue, len(list))
 	for i, p := range list {
-		out[i] = &model.ConfigValue{Name: p.Name, Color: ui.NormalizeColor(p.Color)}
+		out[i] = &model.ConfigValue{Name: p.Name, Color: ui.NormalizeColor(p.Color), Symbol: new(p.Symbol)}
 	}
 	return out
 }

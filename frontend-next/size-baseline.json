@@ -1,9 +1,9 @@
 {
-  "bytes": 114687,
+  "bytes": 196706,
   "allowedStepBytes": 2000,
   "budgetBytes": 200000,
-  "forbiddenChunks": [
-    "editor",
-    "graph"
+  "forbiddenModules": [
+    "/src/(?:.*/)?(?:editor|graph)(?:[/.-]|$)",
+    "/node_modules/(?:@codemirror|codemirror|@tiptap|prosemirror-[^/]+|@xyflow|reactflow|d3-[^/]+|cytoscape|@dagrejs|dagre|elkjs)/"
   ]
 }

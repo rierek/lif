@@ -32,12 +32,15 @@ func ApplyFilter(items []*item.Item, filter *model.ItemFilter, core *itemcore.Co
 		result = excludeByField(result, filter.ExcludeType, func(b *item.Item) string { return b.Type })
 	}
 
-	// Priority filters (empty priority treated as "normal")
-	if len(filter.Priority) > 0 {
-		result = filterByPriority(result, filter.Priority)
-	}
-	if len(filter.ExcludePriority) > 0 {
-		result = excludeByPriority(result, filter.ExcludePriority)
+	// Priority filters (an item without a priority counts as the sorter's default priority)
+	if len(filter.Priority) > 0 || len(filter.ExcludePriority) > 0 {
+		def := core.Config().Sorter().DefaultPriority()
+		if len(filter.Priority) > 0 {
+			result = filterByPriority(result, filter.Priority, def)
+		}
+		if len(filter.ExcludePriority) > 0 {
+			result = excludeByPriority(result, filter.ExcludePriority, def)
+		}
 	}
 
 	// Tag filters
@@ -166,8 +169,8 @@ func excludeByField(items []*item.Item, values []string, getter func(*item.Item)
 }
 
 // filterByPriority filters items to include only those with matching priorities (OR logic).
-// Empty priority in the item is treated as "normal" for matching purposes.
-func filterByPriority(items []*item.Item, priorities []string) []*item.Item {
+// An item without a priority matches as def, the sorter's default priority.
+func filterByPriority(items []*item.Item, priorities []string, def string) []*item.Item {
 	prioritySet := make(map[string]bool, len(priorities))
 	for _, p := range priorities {
 		prioritySet[p] = true
@@ -177,7 +180,7 @@ func filterByPriority(items []*item.Item, priorities []string) []*item.Item {
 	for _, b := range items {
 		priority := b.Priority
 		if priority == "" {
-			priority = "normal"
+			priority = def
 		}
 		if prioritySet[priority] {
 			result = append(result, b)
@@ -187,8 +190,8 @@ func filterByPriority(items []*item.Item, priorities []string) []*item.Item {
 }
 
 // excludeByPriority filters items to exclude those with matching priorities.
-// Empty priority in the item is treated as "normal" for matching purposes.
-func excludeByPriority(items []*item.Item, priorities []string) []*item.Item {
+// An item without a priority matches as def, the sorter's default priority.
+func excludeByPriority(items []*item.Item, priorities []string, def string) []*item.Item {
 	prioritySet := make(map[string]bool, len(priorities))
 	for _, p := range priorities {
 		prioritySet[p] = true
@@ -198,7 +201,7 @@ func excludeByPriority(items []*item.Item, priorities []string) []*item.Item {
 	for _, b := range items {
 		priority := b.Priority
 		if priority == "" {
-			priority = "normal"
+			priority = def
 		}
 		if !prioritySet[priority] {
 			result = append(result, b)

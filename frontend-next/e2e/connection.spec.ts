@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import { PREFIX, startStrippingProxy } from './proxy';
 
 const indicator = (page: Page) => page.getByTestId('connection');
-const rowTitles = (page: Page) => page.locator('tbody tr td:last-child').filter({ hasText: /./ });
+const rowTitles = (page: Page) => page.locator('tbody tr:not(:has([data-testid="section"])) td:nth-child(5)');
 
 /** Counts the WebSockets the page opens: a healthy socket must not be replaced. */
 async function countSockets(page: Page) {

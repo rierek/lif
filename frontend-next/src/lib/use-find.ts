@@ -1,0 +1,43 @@
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { stringifyDocument } from 'urql';
+import { ItemIdsChangedDocument, type ItemFilter } from '@/graphql/generated';
+import { wsClient } from '@/lib/client';
+import { createIdSetStore, narrow, SEARCH_DEBOUNCE_MS } from '@/lib/query-ids';
+import type { Row } from '@/lib/live-store';
+import { useSnapshot } from '@/lib/use-items';
+
+// One items view per page, so one ID set.
+const idSets = createIdSetStore((filter, sink) =>
+  wsClient.subscribe({ query: stringifyDocument(ItemIdsChangedDocument), variables: { filter } }, sink)
+);
+
+export interface Found {
+  /** The rows to show: the live rows the server's ID set names, in its order; all rows while no filter is on. */
+  rows: readonly Row[];
+  /** The server's error for the current filter; `rows` is the last good result. */
+  error: string | undefined;
+  /** A filter is on and the server has not answered yet. */
+  pending: boolean;
+}
+
+/**
+ * Narrows the live rows to what the server finds for `filter`. A changed search text waits for the debounce;
+ * a changed facet goes out at once. Pass `undefined` for no filter at all.
+ */
+export function useFound(filter: ItemFilter | undefined): Found {
+  const { rows: all } = useSnapshot();
+  const { ids, error, pending } = useSyncExternalStore(idSets.subscribe, idSets.getState);
+  const key = filter && JSON.stringify(filter);
+  const search = useRef<string | undefined>(undefined);
+  const started = useRef(false);
+  useEffect(() => {
+    const next = key ? (JSON.parse(key) as ItemFilter) : undefined;
+    // The first filter (a `q` in the opening URL) goes out at once; only typing waits.
+    idSets.setFilter(next, started.current && next?.search !== search.current ? SEARCH_DEBOUNCE_MS : 0);
+    started.current = true;
+    search.current = next?.search ?? undefined;
+  }, [key]);
+  useEffect(() => () => idSets.stop(), []);
+  const rows = useMemo(() => (ids ? narrow(all, ids) : [...all.values()]), [all, ids]);
+  return { rows, error, pending };
+}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { sortItems, type OrderKey, type Orderable } from './order';
+import { isOwnSort, orderRows, sortItems, type OrderKey, type Orderable } from './order';
 
 interface FixtureItem extends Omit<Orderable, 'parentId'> {
   parent: string;
@@ -24,5 +24,36 @@ describe('order fixture', () => {
     for (const { key, desc, expected } of fixture.cases.filter((c) => c.key !== 'order')) {
       expect(sortItems([...items].reverse(), key, desc, fixture.config).map((item) => item.id)).toEqual(expected);
     }
+  });
+});
+
+describe('orderRows by several keys', () => {
+  const rows = items.filter((item) => item.id !== '');
+  const ids = (sort: { id: string; desc: boolean }[]) => orderRows(rows, sort, false, fixture.config).map((item) => item.id);
+
+  it.each(fixture.cases.filter((c) => c.key !== 'order'))('one key gives the order of sortItems: $name', ({ key, desc, expected }) => {
+    expect(ids([{ id: key, desc }])).toEqual(expected);
+  });
+
+  it('breaks the ties of the first key with the second, also when the first is an order key', () => {
+    const groups = (list: string[]) => {
+      const out = new Map<string, string[]>();
+      for (const id of list) {
+        const row = rows.find((r) => r.id === id)!;
+        out.set(row.priority || fixture.config.defaultPriority, [...(out.get(row.priority || fixture.config.defaultPriority) ?? []), row.title.toLowerCase()]);
+      }
+      return [...out.values()];
+    };
+    const asc = groups(ids([{ id: 'priority', desc: false }, { id: 'title', desc: false }]));
+    const desc = groups(ids([{ id: 'priority', desc: false }, { id: 'title', desc: true }]));
+    expect(asc.some((g) => g.length > 1)).toBe(true);
+    for (const g of asc) expect(g).toEqual([...g].sort());
+    for (const g of desc) expect(g).toEqual([...g].sort().reverse());
+  });
+
+  it('sorts by a key of its own that the Go side does not know, and leaves an unknown key to the table', () => {
+    expect(isOwnSort([{ id: 'type', desc: false }, { id: 'tags', desc: true }])).toBe(true);
+    expect(isOwnSort([{ id: 'title', desc: false }, { id: 'nonsense', desc: false }])).toBe(false);
+    expect(ids([{ id: 'nonsense', desc: false }])).toEqual(sortItems(rows, 'default-flat', false, fixture.config).map((i) => i.id));
   });
 });

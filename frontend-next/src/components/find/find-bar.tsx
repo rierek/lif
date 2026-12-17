@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
-import { isFiltered } from '@/components/facets/facet-state';
+import { isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels } from '@/components/data-view-toolbar/data-view-toolbar';
 import type { Row } from '@/lib/live-store';
@@ -12,7 +12,7 @@ export interface FindBarProps {
   /** `replace`: the change takes the place of the history entry (the rest of the typing of a search). */
   onChange: (state: DataViewState, replace: boolean) => void;
   columns: readonly Column<Row>[];
-  /** What the server found: the toolbar counts the values of these rows. */
+  /** What the server found (search included): the toolbar counts the values of these rows and does not search them again. */
   rows: readonly Row[];
   /** Every item of the store. */
   total: number;
@@ -73,6 +73,7 @@ export function FindBar({ state, onChange, columns, rows, total, scopeLabel, err
         columns={columns}
         rows={rows}
         shown={rows.length}
+        searched
         total={total}
         labels={labels}
         extra={

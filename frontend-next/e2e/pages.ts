@@ -130,7 +130,11 @@ export class FindBarPage {
       .getByRole('listitem')
       .filter({ has: this.valueButton('Only', value) })
       .locator(':scope > span[aria-hidden]');
-  close = () => this.page.keyboard.press('Escape');
+  /** Closes the open popover and waits for it to go: Base UI gives the focus back to the trigger only after its exit animation. */
+  async close() {
+    await this.page.keyboard.press('Escape');
+    await this.page.locator('[role="dialog"][aria-label="Filter"], [role="dialog"][aria-label="Sort"]').waitFor({ state: 'detached' });
+  }
 
   /** The sort keys of the open Sort popover are set one by one: `keys` are field titles, a leading `-` means descending. */
   async sortBy(...keys: string[]) {

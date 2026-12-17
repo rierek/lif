@@ -16,9 +16,9 @@ export function findColumns(workflow: Workflow, tags: readonly string[]): Column
       id: 'priority',
       title: 'Priority',
       order: names(workflow.priorities),
-      value: (r) => r.priority ?? workflow.defaults.priority,
-      // The server reads an item without a priority as the default one, so the count does the same.
-      facet: (r) => [r.priority ?? workflow.defaults.priority]
+      value: (r) => r.priority || workflow.defaults.priority,
+      // The server reads an item without a priority (none or empty) as the default one, so the count does the same.
+      facet: (r) => [r.priority || workflow.defaults.priority]
     },
     { id: 'tags', title: 'Tags', order: tags, value: (r) => r.tags.join(', '), facet: (r) => r.tags },
     { id: 'id', title: 'ID', scale: 'nominal', value: (r) => r.id },

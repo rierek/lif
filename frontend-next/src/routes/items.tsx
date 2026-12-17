@@ -1,7 +1,7 @@
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { isFiltered, tagOptions } from '@/components/facets/facet-state';
-import { toItemFilter } from '@/components/facets/item-filter';
+import { isFiltered, tagOptions } from '@/components/find/facet-state';
+import { toItemFilter } from '@/components/find/item-filter';
 import { FindBar } from '@/components/find/find-bar';
 import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';

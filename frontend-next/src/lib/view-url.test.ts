@@ -20,6 +20,11 @@ describe('view URL', () => {
     expect(view).toMatchObject({ mode: 'table', blocked: false, sort: [], scope: null });
   });
 
+  it('drops the relevance key of the old sort control', () => {
+    expect(searchToView({ view: 'sort=relevance' }).sort).toEqual([]);
+    expect(searchToView({ view: 'sort=-relevance&sort=title' }).sort).toEqual([{ id: 'title', desc: false }]);
+  });
+
   it('drops a facet field the server cannot filter on, and a value that is both only and not', () => {
     const view = searchToView({ view: 'f.status=todo&f.status=draft&x.status=draft&f.color=red&x.color=blue&f.type=task&x.type=task' });
     expect(view.facets).toEqual({ status: { include: ['todo'], exclude: [] } });

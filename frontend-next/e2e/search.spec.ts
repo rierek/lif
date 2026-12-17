@@ -49,7 +49,7 @@ test.describe('search', () => {
     await page.goto(`${lif.baseURL}/items`);
     await find(page).openField('Status');
     await find(page).valueButton('Only', 'todo').click();
-    await page.keyboard.press('Escape');
+    await find(page).close();
     await find(page).search().fill('zzzqqq');
     await expect(page.getByTestId('found-nothing')).toBeVisible();
 

@@ -40,25 +40,29 @@ const MARKDOWN_LABELS = {
   diagramError: 'The diagram failed'
 };
 
-function ItemLink({ nav, id, children }: { nav: ItemNav; id: string; children: ReactNode }) {
+function ItemLink({ nav, id, title, children }: { nav: ItemNav; id: string; title?: string; children: ReactNode }) {
   const go = (event: MouseEvent) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; // the browser opens it
     event.preventDefault();
     nav.open(id);
   };
   return (
-    <a href={nav.href(id)} onClick={go} className="underline-offset-2 hover:underline">
+    <a href={nav.href(id)} onClick={go} title={title} className="min-w-0 flex-1 truncate underline-offset-2 hover:underline">
       {children}
     </a>
   );
 }
+
+// A related item is one line: the title takes the room and cuts with an ellipsis, the chips stay whole on the right.
+const rowClass = 'flex items-center gap-2 border-b border-border py-1 last:border-b-0';
+const Chips = ({ children }: { children: ReactNode }) => <span className="flex shrink-0 items-center gap-2">{children}</span>;
 
 const None = () => <p className="text-text-muted">None</p>;
 
 function Group({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid gap-1">
+    <section aria-labelledby={id} className="grid grid-cols-1 gap-1">
       <h3 id={id} className="text-sm font-semibold">
         {title}
         {count !== undefined && <span className="ml-1 font-normal text-text-muted">({count})</span>}
@@ -71,15 +75,17 @@ function Group({ title, count, children }: { title: string; count?: number; chil
 function RelationList({ nav, entries }: { nav: ItemNav; entries: Relation[] }) {
   if (entries.length === 0) return <None />;
   return (
-    <ul className="grid gap-1">
+    <ul>
       {entries.map((entry) => (
-        <li key={entry.id} data-testid="relation" data-done={entry.done} className="flex flex-wrap items-center gap-2">
-          <ItemLink nav={nav} id={entry.id}>
+        <li key={entry.id} data-testid="relation" data-done={entry.done} className={rowClass}>
+          <ItemLink nav={nav} id={entry.id} title={entry.title}>
             <span className={entry.done ? 'line-through' : undefined}>{entry.title}</span>
           </ItemLink>
-          <StatusBadge status={entry.status} />
-          {entry.done && <span className="text-text-muted">done</span>}
-          <span className="text-xs text-text-muted">{entry.here ? 'listed here' : 'listed on the other item'}</span>
+          <Chips>
+            <StatusBadge status={entry.status} />
+            {entry.done && <span className="text-text-muted">done</span>}
+            <span className="text-xs text-text-muted">{entry.here ? 'listed here' : 'listed on the other item'}</span>
+          </Chips>
         </li>
       ))}
     </ul>
@@ -152,7 +158,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   const implicit = item?.implicitStatus ? rows.get(item.implicitStatusFrom ?? '') : undefined;
 
   return (
-    <article data-testid="details" className="grid gap-4 p-4">
+    <article data-testid="details" className="grid grid-cols-1 gap-4 p-4">
       <header className="grid gap-2">
         {!stored && item && (
           <h2 data-testid="title" className="text-base font-semibold">
@@ -185,14 +191,16 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
           </ul>
         )}
         {blocked && item && (
-          <ul aria-label="Active blockers" className="grid gap-1">
+          <ul aria-label="Active blockers">
             {blockers(item.activeBlockers, item.blockedBy, rows).map((blocker) => (
-              <li key={blocker.id} data-testid="blocker" className="flex flex-wrap items-center gap-2">
-                <ItemLink nav={nav} id={blocker.id}>
+              <li key={blocker.id} data-testid="blocker" className={rowClass}>
+                <ItemLink nav={nav} id={blocker.id} title={blocker.title}>
                   {blocker.title}
                 </ItemLink>
-                <StatusBadge status={blocker.status} />
-                {blocker.fromParent && <span className="text-xs text-text-muted">from a parent</span>}
+                <Chips>
+                  <StatusBadge status={blocker.status} />
+                  {blocker.fromParent && <span className="text-xs text-text-muted">from a parent</span>}
+                </Chips>
               </li>
             ))}
           </ul>
@@ -222,11 +230,13 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
               </nav>
             )}
             {parent.row ? (
-              <p className="flex flex-wrap items-center gap-2">
-                <ItemLink nav={nav} id={parent.id}>
+              <p className={rowClass}>
+                <ItemLink nav={nav} id={parent.id} title={parent.row.title}>
                   {parent.row.title}
                 </ItemLink>
-                <StatusBadge status={parent.row.status} />
+                <Chips>
+                  <StatusBadge status={parent.row.status} />
+                </Chips>
               </p>
             ) : (
               <p>{parent.id}</p>
@@ -239,15 +249,17 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
         {kids.length === 0 ? (
           <None />
         ) : (
-          <ul className="grid gap-1">
+          <ul>
             {kids.map((child) => (
-              <li key={child.id} data-testid="child" className="flex flex-wrap items-center gap-2">
-                <ItemLink nav={nav} id={child.id}>
+              <li key={child.id} data-testid="child" className={rowClass}>
+                <ItemLink nav={nav} id={child.id} title={child.title}>
                   {child.title}
                 </ItemLink>
-                <StatusBadge status={child.status} />
-                <TypeBadge type={child.type} />
-                {child.priority && <PriorityBadge priority={child.priority} />}
+                <Chips>
+                  <StatusBadge status={child.status} />
+                  <TypeBadge type={child.type} />
+                  {child.priority && <PriorityBadge priority={child.priority} />}
+                </Chips>
               </li>
             ))}
           </ul>

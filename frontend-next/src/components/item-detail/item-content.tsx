@@ -46,11 +46,13 @@ function ItemLink({ nav, id, title, children }: { nav: ItemNav; id: string; titl
 
 // A related item is a status dot and its title; the title gets the room (two lines at most, the full title in the tooltip).
 const rowClass = 'flex items-start gap-2 py-1';
+// Every main-column item: pinned to column 1, so the main items stack there whatever the side column holds (properties or none).
+const mainCol = '@3xl:col-start-1';
 
 function Group({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="grid grid-cols-1 gap-1">
+    <section aria-labelledby={id} className={`grid grid-cols-1 gap-1 ${mainCol}`}>
       <h3 id={id} className="text-xs font-semibold tracking-wide text-text-muted uppercase">
         {title}
         {count !== undefined && <span className="ml-1 font-normal">({count})</span>}
@@ -203,7 +205,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   const blockers_ = item ? blockers(item.activeBlockers, item.blockedBy, rows) : [];
   const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows, isArchive) : [];
   const blockedBy = item ? relations(item.blockedBy, row?.blockedByIds ?? [], rows, isArchive) : [];
-    const propsId = `${useId()}-properties`;
+  const propsId = `${useId()}-properties`;
   const fileId = `${useId()}-file`;
   const hasProps = (row?.parentId && parent) || (row && row.tags.length > 0) || extra.length > 0;
 
@@ -244,7 +246,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
         className="grid grid-cols-1 gap-5 @3xl:grid-cols-[minmax(0,75ch)_20rem] @3xl:justify-center @3xl:gap-x-8 @3xl:[grid-template-rows:var(--rows)]"
       >
         {!stored && item && (
-          <header className="grid grid-cols-1 gap-1">
+          <header className={`grid grid-cols-1 gap-1 ${mainCol}`}>
             <h2 data-testid="title" className="text-base font-semibold">
               {item.title}
             </h2>
@@ -252,7 +254,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
           </header>
         )}
         {(blocked || item?.implicitStatus) && (
-          <section aria-label="State" className="grid grid-cols-1 gap-1">
+          <section aria-label="State" className={`grid grid-cols-1 gap-1 ${mainCol}`}>
             {item?.implicitStatus && (
               <p data-testid="implicit-status" className="text-xs text-text-muted">
                 {item.implicitStatus} from {implicit?.title ?? item.implicitStatusFrom}
@@ -333,9 +335,9 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
             </dl>
           </section>
         )}
-        {error && <p role="alert">The item could not be loaded: {error.message}</p>}
-        {missing && <p role="alert">This item does not exist.</p>}
-        {!data && !error && <p role="status">Loading</p>}
+        {error && <p role="alert" className={mainCol}>The item could not be loaded: {error.message}</p>}
+        {missing && <p role="alert" className={mainCol}>This item does not exist.</p>}
+        {!data && !error && <p role="status" className={mainCol}>Loading</p>}
 
         {kids.length > 0 && (
           <Group title="Children" count={kids.length}>
@@ -362,7 +364,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
           </Group>
         )}
         {item !== undefined && emptyGroups.length > 0 && (
-          <p data-testid="no-relations" className="text-sm text-text-muted">
+          <p data-testid="no-relations" className={`text-sm text-text-muted ${mainCol}`}>
             {emptyGroups.length === 3 ? 'No children, not blocking, not blocked.' : sentence(emptyGroups)}
           </p>
         )}

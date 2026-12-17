@@ -217,6 +217,23 @@ test.describe('item content', () => {
     expect(new Set(labels).size).toBe(1); // one label width in Properties and File
   });
 
+  test('wide without properties: the main items stay in column 1, the file alone in column 2', async ({ app, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'a phone sheet is never wide');
+    const blocker = await lif.create('Blocker', { type: 'task' });
+    const id = await lif.create('Bare', { type: 'epic', body: 'A short description.', blockedBy: blocker });
+    await lif.create('Kid', { parent: id });
+    await app.goto(`/items/${id}/details`);
+    const details = app.items.details();
+    await expect(details.getByText('A short description.')).toBeVisible();
+    await app.page.addStyleTag({ content: '[role=dialog]{width:70rem!important;max-width:none!important}' });
+    await expect(details.getByRole('heading', { name: 'Properties' })).toHaveCount(0);
+    const x = async (name: string | RegExp) => (await details.getByRole('heading', { name }).boundingBox())!.x;
+    const [children, blockedBy, description, file] = await Promise.all([x(/^Children/), x('Blocked by'), x('Description'), x('File')]);
+    expect(Math.abs(blockedBy - children)).toBeLessThan(2);
+    expect(Math.abs(description - children)).toBeLessThan(2);
+    expect(file).toBeGreaterThan(children + 300); // only the file sits in the side column
+  });
+
   test('narrow: the DOM and Tab order is the visual order, top to bottom', async ({ app, lif }) => {
     const long = Array.from({ length: 40 }, (_, n) => `Line ${n + 1} of the description.`).join('\n\n');
     const parent = await lif.create('Holder', { type: 'milestone' });

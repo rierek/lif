@@ -30,6 +30,17 @@
       "updatedAt": "2026-02-01T10:00:00Z"
     },
     {
+      "id": "a8",
+      "title": "ALPHA",
+      "status": "todo",
+      "priority": "high",
+      "type": "task",
+      "order": "",
+      "parent": "",
+      "createdAt": "2026-01-06T10:00:00Z",
+      "updatedAt": "2026-02-01T10:00:00Z"
+    },
+    {
       "id": "a2",
       "title": "alpha",
       "status": "todo",
@@ -94,17 +105,6 @@
       "parent": "a4",
       "createdAt": "2026-01-05T10:00:00Z",
       "updatedAt": null
-    },
-    {
-      "id": "a8",
-      "title": "ALPHA",
-      "status": "todo",
-      "priority": "high",
-      "type": "task",
-      "order": "",
-      "parent": "",
-      "createdAt": "2026-01-06T10:00:00Z",
-      "updatedAt": "2026-02-01T10:00:00Z"
     }
   ],
   "cases": [

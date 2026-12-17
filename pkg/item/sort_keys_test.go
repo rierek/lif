@@ -38,6 +38,12 @@ func TestSorterKeys(t *testing.T) {
 			{ID: "x", Status: "todo", Title: "T", Order: "a"},
 			{ID: "w", Status: "todo", Title: "T", Priority: "high"},
 		}, []string{"x", "y", "w", "z"}},
+		// flat default: no manual order, so priority decides across parents.
+		{SortDefaultFlat, false, []*Item{
+			{ID: "c", Status: "todo", Title: "T", Order: "a", Parent: "p"},
+			{ID: "b", Status: "todo", Title: "T", Priority: "high", Parent: "q"},
+			{ID: "a", Status: "todo", Title: "T", Priority: "high", Parent: "r", Order: "z"},
+		}, []string{"a", "b", "c"}},
 	}
 	for _, tt := range tests {
 		got := slices.Clone(tt.items)
@@ -45,5 +51,13 @@ func TestSorterKeys(t *testing.T) {
 		if !slices.Equal(ids(got), tt.want) {
 			t.Errorf("key %q desc=%v = %v, want %v", tt.key, tt.desc, ids(got), tt.want)
 		}
+	}
+}
+
+func TestNewSorterEmptyDefaultPriorityIsNormal(t *testing.T) {
+	items := []*Item{{ID: "a", Priority: "low"}, {ID: "b"}, {ID: "c", Priority: "high"}}
+	NewSorter(nil, []string{"high", "normal", "low"}, nil, "").Sort(items, SortPriority, false)
+	if got := ids(items); !slices.Equal(got, []string{"c", "b", "a"}) {
+		t.Errorf("order = %v, want [c b a]", got)
 	}
 }

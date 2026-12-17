@@ -27,11 +27,8 @@ import (
 
 // buildBlockingItems lists every bean except selfID, rendered via
 // relationRow (box_detail_form_panels.go:66-68, same glyph order as every other
-// bean row in the app). idx.ByID is a Go map, so a baseline ID sort runs
-// first before the single-source data.SortBeans pass -- same two-pass
-// determinism fix box_filter_facets.go's tagFilterOptions documents (ties on
-// Status/Priority/Type/Title alike would otherwise be map-walk-order-
-// dependent).
+// bean row in the app). idx.ByID is a Go map; data.SortBeans ends on the ID,
+// so the order does not depend on the map walk.
 // slug (bean bt-pt1r) is the caller's m.beanIDPrefix(), stripped from the
 // RENDERED prefix only -- pickerItem.id stays the full mutation target.
 func buildBlockingItems(idx *data.Index, selfID, slug string) []pickerItem {
@@ -45,7 +42,6 @@ func buildBlockingItems(idx *data.Index, selfID, slug string) []pickerItem {
 		}
 		all = append(all, cand)
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].ID < all[j].ID })
 	data.SortBeans(all)
 
 	items := make([]pickerItem, len(all))

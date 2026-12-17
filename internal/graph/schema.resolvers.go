@@ -1002,7 +1002,7 @@ func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *
 		sendSnapshot := func() bool {
 			items := r.Core.All()
 			cfg := r.Core.Config()
-			item.SortByStatusPriorityAndType(items, cfg.StatusNames(), cfg.PriorityNames(), cfg.TypeNames())
+			cfg.Sorter().Sort(items, item.SortDefault, false)
 
 			select {
 			case out <- &model.ItemChangeEvent{

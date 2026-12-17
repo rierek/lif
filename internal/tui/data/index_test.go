@@ -77,8 +77,7 @@ func TestUnknownEnumValuesSortLast(t *testing.T) {
 
 // TestSortBeansExportedMatchesCanonicalTierOrder guards the I03-preparation
 // export (bean bt-ms0k / bt-7jr8 T8-review): SortBeans must be the exact
-// same single-source order sortBeans already provides for Index's own
-// methods, now usable by callers outside this package (E2 Task 1's
+// same flat order WithTag uses, usable by callers outside this package (E2 Task 1's
 // Beziehungen section resolves Blocking/BlockedBy IDs into []*Bean itself
 // and must not invent a second, parallel tie-break).
 func TestSortBeansExportedMatchesCanonicalTierOrder(t *testing.T) {
@@ -92,26 +91,40 @@ func TestSortBeansExportedMatchesCanonicalTierOrder(t *testing.T) {
 	}
 }
 
-// TestStatusRankOrdersLifecycle guards the exported StatusRank wrapper
-// reproducing statusOrder's documented tier order.
-func TestStatusRankOrdersLifecycle(t *testing.T) {
-	if !(StatusRank("in-progress") < StatusRank("todo") &&
-		StatusRank("todo") < StatusRank("draft") &&
-		StatusRank("draft") < StatusRank("completed") &&
-		StatusRank("completed") < StatusRank("scrapped")) {
-		t.Fatal("StatusRank does not reproduce the documented tier order")
+// TestManualOrderOnlyWithinSiblings: Order is a fractional index per parent, so
+// siblings follow it, but lists across parents (SortBeans, WithTag) ignore it.
+func TestManualOrderOnlyWithinSiblings(t *testing.T) {
+	beans := []*item.Item{
+		{ID: "p1", Status: "todo", Priority: "normal", Type: "epic", Title: "P1"},
+		{ID: "p2", Status: "todo", Priority: "normal", Type: "epic", Title: "P2"},
+		{ID: "k1", Parent: "p1", Status: "todo", Priority: "low", Type: "task", Title: "Z", Order: "a", Tags: []string{"x"}},
+		{ID: "k2", Parent: "p1", Status: "todo", Priority: "critical", Type: "task", Title: "A", Order: "b", Tags: []string{"x"}},
+		{ID: "k3", Parent: "p2", Status: "todo", Priority: "critical", Type: "task", Title: "B", Tags: []string{"x"}},
 	}
+	idx := NewIndex(beans)
+	assertIDOrder(t, idx.Children["p1"], []string{"k1", "k2"})
+	assertIDOrder(t, idx.WithTag("x"), []string{"k2", "k3", "k1"})
+	SortBeans(beans)
+	assertIDOrder(t, beans, []string{"k2", "k3", "p1", "p2", "k1"})
 }
 
-// TestPriorityRankEmptyDefaultsNormal guards the exported PriorityRank
-// wrapper's empty-priority handling (mirrors sortBeans' own "" -> "normal").
-func TestPriorityRankEmptyDefaultsNormal(t *testing.T) {
-	if PriorityRank("") != PriorityRank("normal") {
-		t.Fatalf("PriorityRank(\"\") = %d, want == PriorityRank(normal) = %d",
-			PriorityRank(""), PriorityRank("normal"))
+// TestComparatorOrdersLifecycleAndPriority guards the documented tier order
+// through the shared Comparator, and that an empty priority counts as normal.
+func TestComparatorOrdersLifecycleAndPriority(t *testing.T) {
+	byStatus := Comparator(item.SortStatus)
+	statuses := []string{"in-progress", "todo", "draft", "completed", "scrapped"}
+	for i := 1; i < len(statuses); i++ {
+		if byStatus(&item.Item{Status: statuses[i-1]}, &item.Item{Status: statuses[i]}) >= 0 {
+			t.Fatalf("status %q must sort before %q", statuses[i-1], statuses[i])
+		}
 	}
-	if !(PriorityRank("critical") < PriorityRank("high") && PriorityRank("high") < PriorityRank("normal")) {
-		t.Fatal("PriorityRank does not reproduce the documented tier order")
+	byPriority := Comparator(item.SortPriority)
+	if byPriority(&item.Item{}, &item.Item{Priority: "normal"}) != 0 {
+		t.Fatal(`empty priority must rank like "normal"`)
+	}
+	if !(byPriority(&item.Item{Priority: "critical"}, &item.Item{Priority: "high"}) < 0 &&
+		byPriority(&item.Item{Priority: "high"}, &item.Item{}) < 0) {
+		t.Fatal("priority tier order differs from the documented one")
 	}
 }
 
@@ -162,25 +175,28 @@ func TestValueSlicesAreDefensiveCopies(t *testing.T) {
 	}
 }
 
-// TestOrderMapsDerivedFromValueSlices is the Single-Source-Guard: the rank
-// maps behind StatusRank/PriorityRank/sortBeans MUST be derived from the
-// exported ordered slices -- a bean's position in StatusValues() must equal
-// its StatusRank, or the two could silently drift apart into two competing
+// TestSortFollowsValueSlices is the Single-Source-Guard: the order the
+// Comparator gives status, priority and type MUST be the position in the
+// exported ordered slices, or the two could drift into two competing
 // "canonical" orders.
-func TestOrderMapsDerivedFromValueSlices(t *testing.T) {
-	for i, s := range StatusValues() {
-		if StatusRank(s) != i {
-			t.Fatalf("StatusRank(%q)=%d, want %d (position in StatusValues())", s, StatusRank(s), i)
-		}
-	}
-	for i, p := range PriorityValues() {
-		if PriorityRank(p) != i {
-			t.Fatalf("PriorityRank(%q)=%d, want %d (position in PriorityValues())", p, PriorityRank(p), i)
-		}
-	}
-	for i, ty := range TypeValues() {
-		if rank(cur.Load().typeOrder, ty) != i {
-			t.Fatalf("typeOrder[%q]=%d, want %d (position in TypeValues())", ty, rank(cur.Load().typeOrder, ty), i)
+func TestSortFollowsValueSlices(t *testing.T) {
+	for name, tc := range map[string]struct {
+		values []string
+		set    func(*item.Item, string)
+		key    string
+	}{
+		"status":   {StatusValues(), func(b *item.Item, v string) { b.Status = v }, item.SortStatus},
+		"priority": {PriorityValues(), func(b *item.Item, v string) { b.Priority = v }, item.SortPriority},
+		"type":     {TypeValues(), func(b *item.Item, v string) { b.Type = v }, item.SortDefaultFlat},
+	} {
+		cmp := Comparator(tc.key)
+		for i := 1; i < len(tc.values); i++ {
+			lo, hi := &item.Item{Title: "t"}, &item.Item{Title: "t"}
+			tc.set(lo, tc.values[i-1])
+			tc.set(hi, tc.values[i])
+			if cmp(lo, hi) >= 0 {
+				t.Fatalf("%s %q must sort before %q", name, tc.values[i-1], tc.values[i])
+			}
 		}
 	}
 }

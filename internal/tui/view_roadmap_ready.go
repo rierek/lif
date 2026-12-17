@@ -39,7 +39,6 @@ package tui
 import (
 	"github.com/rierek/lif/pkg/item"
 	"slices"
-	"sort"
 	"strings"
 
 	keybind "github.com/charmbracelet/bubbles/key"
@@ -101,8 +100,8 @@ func readySortDisplayLabel(mode string) string {
 }
 
 // readyVisible returns the items of m.readyIDs (the `lif list --ready` set,
-// Store.Ready) in canonical order (data.SortBeans, ID as the stable
-// tie-break), narrowed by the SAME shared search+facet predicate the Tree
+// Store.Ready) in canonical order (data.SortBeans, ending on the ID),
+// narrowed by the SAME shared search+facet predicate the Tree
 // uses (m.beanMatches, Task 3/4), then ordered per the active Sort-Toggle
 // mode (sortReady).
 func (m model) readyVisible() []*item.Item {
@@ -115,7 +114,6 @@ func (m model) readyVisible() []*item.Item {
 			out = append(out, b)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	data.SortBeans(out)
 	sortReady(out, m.readySort)
 	return out

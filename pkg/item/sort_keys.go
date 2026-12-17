@@ -8,17 +8,21 @@ import (
 )
 
 // Sort keys understood by Sorter.Sort. SortDefault (the empty key) is the
-// status, manual order, priority, type, title order; an unknown key falls back
-// to it.
+// status, manual order, priority, type, title order for the siblings of one
+// parent; an unknown key falls back to it. SortDefaultFlat is the same without
+// manual order, for lists across parents: Order is a fractional index per
+// parent, so comparing it across parents would let any item with an Order beat
+// a critical item without one.
 const (
-	SortDefault  = ""
-	SortOrder    = "order"
-	SortPriority = "priority"
-	SortUpdated  = "updated"
-	SortCreated  = "created"
-	SortTitle    = "title"
-	SortStatus   = "status"
-	SortID       = "id"
+	SortDefault     = ""
+	SortDefaultFlat = "default-flat"
+	SortOrder       = "order"
+	SortPriority    = "priority"
+	SortUpdated     = "updated"
+	SortCreated     = "created"
+	SortTitle       = "title"
+	SortStatus      = "status"
+	SortID          = "id"
 )
 
 // Sorter is the one place that orders items for the CLI, the TUI and the web
@@ -52,13 +56,13 @@ func (t rankTable) rank(v string) int {
 }
 
 // NewSorter builds a Sorter over the configured lists. An item without a
-// priority counts as defaultPriority.
+// priority counts as defaultPriority, "normal" when that is empty.
 func NewSorter(statusNames, priorityNames, typeNames []string, defaultPriority string) *Sorter {
 	return &Sorter{
 		status:          newRankTable(statusNames),
 		priority:        newRankTable(priorityNames),
 		typ:             newRankTable(typeNames),
-		defaultPriority: defaultPriority,
+		defaultPriority: cmp.Or(defaultPriority, "normal"),
 	}
 }
 
@@ -94,6 +98,8 @@ func (s *Sorter) Comparator(key string) func(a, b *Item) int {
 		return s.comparePriority
 	case SortID:
 		return func(a, b *Item) int { return cmp.Compare(a.ID, b.ID) }
+	case SortDefaultFlat:
+		return s.compareDefaultFlat
 	default:
 		return s.compareDefault
 	}
@@ -105,6 +111,20 @@ func (s *Sorter) compareDefault(a, b *Item) int {
 	return cmp.Or(
 		cmp.Compare(s.status.rank(a.Status), s.status.rank(b.Status)),
 		compareManualOrder(a, b),
+		s.comparePriorityTypeTitle(a, b),
+	)
+}
+
+// compareDefaultFlat is compareDefault without manual order.
+func (s *Sorter) compareDefaultFlat(a, b *Item) int {
+	return cmp.Or(
+		cmp.Compare(s.status.rank(a.Status), s.status.rank(b.Status)),
+		s.comparePriorityTypeTitle(a, b),
+	)
+}
+
+func (s *Sorter) comparePriorityTypeTitle(a, b *Item) int {
+	return cmp.Or(
 		s.comparePriority(a, b),
 		cmp.Compare(s.typ.rank(a.Type), s.typ.rank(b.Type)),
 		compareTitle(a, b),

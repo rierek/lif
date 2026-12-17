@@ -1,6 +1,6 @@
 import { test as base } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -96,8 +96,19 @@ class LifCLI {
     readonly lifPath: string,
     readonly projectDir: string,
     private binaryPath: string,
-    readonly baseURL: string
+    readonly baseURL: string,
+    private readonly server: { stop(): Promise<void>; start(): Promise<void> }
   ) {}
+
+  /** Stops lif-serve and waits until it has exited. The store files stay. */
+  stopServer(): Promise<void> {
+    return this.server.stop();
+  }
+
+  /** Starts lif-serve again on the same port. */
+  startServer(): Promise<void> {
+    return this.server.start();
+  }
 
   run(args: string[]): string {
     return execFileSync(this.binaryPath, ['--lif-path', this.lifPath, ...args], {
@@ -128,6 +139,37 @@ class LifCLI {
     throw new Error(`item ${id} not served with title ${title}`);
   }
 
+  /**
+   * Writes `count` item files straight into the store, as an editor or a git checkout would, and returns their ids.
+   * The server's file watcher picks them up; `waitCount` waits for that.
+   */
+  writeItems(count: number, from = 0, body = ''): string[] {
+    const prefix = /^\s*prefix:\s*(\S+)/m.exec(readFileSync(join(this.projectDir, '.lif.yml'), 'utf-8'))![1];
+    const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    const ids: string[] = [];
+    for (let n = from; n < from + count; n++) {
+      const id = `${prefix}n${String(n).padStart(5, '0')}`;
+      const title = `Item ${n}`;
+      writeFileSync(
+        join(this.lifPath, `${id}--item-${n}.md`),
+        `---\n# ${id}\ntitle: ${title}\nstatus: todo\ntype: task\ncreated_at: ${now}\nupdated_at: ${now}\n---\n\n${body}\n`
+      );
+      ids.push(id);
+    }
+    return ids;
+  }
+
+  /** Waits until the server serves exactly `count` items. */
+  async waitCount(count: number): Promise<void> {
+    let seen = -1;
+    for (let i = 0; i < 400; i++) {
+      seen = (await this.graphql<{ items: { id: string }[] }>('{ items { id } }'))?.items.length ?? -1;
+      if (seen === count) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error(`server serves ${seen} items, want ${count}`);
+  }
+
   update(id: string, opts: { status?: string; priority?: string; type?: string }): void {
     const args = ['update', id];
     if (opts.status) args.push('-s', opts.status);
@@ -153,7 +195,7 @@ type Fixtures = {
 };
 
 type Options = {
-  /** YAML appended to .lif.yml before lif-serve starts, e.g. `test.use({ lifConfigExtra: 'display:\n  theme: frappe\n' })`. */
+  /** YAML added to .lif.yml before lif-serve starts (it replaces the block of a top-level key that is already there), e.g. `test.use({ lifConfigExtra: 'display:\n  theme: frappe\n' })`. */
   lifConfigExtra: string;
 };
 
@@ -194,32 +236,53 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     // Copy pre-initialized lif files from template (avoids expensive `lif init` per test)
     cpSync(join(lifTemplate, '.lif'), join(projectDir, '.lif'), { recursive: true });
     cpSync(join(lifTemplate, '.lif.yml'), join(projectDir, '.lif.yml'));
-    if (lifConfigExtra) appendFileSync(join(projectDir, '.lif.yml'), `\n${lifConfigExtra}`);
+    if (lifConfigExtra) {
+      // `lif init` wrote every top-level key already, and YAML refuses a key twice: a key the test sets replaces its block.
+      const file = join(projectDir, '.lif.yml');
+      let yml = readFileSync(file, 'utf-8');
+      for (const key of lifConfigExtra.match(/^[A-Za-z_]\w*(?=:)/gm) ?? []) {
+        yml = yml.replace(new RegExp(`^${key}:[^\\n]*\\n(?:[ \\t][^\\n]*\\n|\\n)*`, 'm'), '');
+      }
+      writeFileSync(file, `${yml}\n${lifConfigExtra}`);
+    }
 
     const lifPath = join(projectDir, '.lif');
 
     // Pick a unique port based on worker + test index
     const port = BASE_PORT + testInfo.workerIndex * 100 + testInfo.parallelIndex;
 
-    // Start lif-serve
-    const server: ChildProcess = spawn(lifServe, ['--port', String(port), '--lif-path', lifPath, '--ui-dir', uiDir], {
-      cwd: projectDir,
-      env: { ...process.env, GIN_MODE: 'release' },
-      stdio: 'pipe'
-    });
+    // Start lif-serve; the process is replaceable so a test can stop and restart it on the same port.
+    let server: ChildProcess | undefined;
+    const control = {
+      async start() {
+        server = spawn(lifServe, ['--port', String(port), '--lif-path', lifPath, '--ui-dir', uiDir], {
+          cwd: projectDir,
+          env: { ...process.env, GIN_MODE: 'release' },
+          stdio: 'pipe'
+        });
+        await waitForServer(port);
+      },
+      async stop() {
+        const old = server;
+        if (!old || old.exitCode !== null) return;
+        const exited = new Promise((resolve) => old.once('exit', resolve));
+        old.kill();
+        await exited;
+      }
+    };
 
     try {
-      await waitForServer(port);
+      await control.start();
 
       // Set the base URL for this test's page
       await page.goto(`http://localhost:${port}/`);
       // Navigate away so tests start fresh with goto()
       await page.goto('about:blank');
 
-      const cli = new LifCLI(lifPath, projectDir, lifBin, `http://localhost:${port}`);
+      const cli = new LifCLI(lifPath, projectDir, lifBin, `http://localhost:${port}`, control);
       await use(cli);
     } finally {
-      server.kill();
+      server?.kill();
       rmSync(projectDir, { recursive: true, force: true });
     }
   }

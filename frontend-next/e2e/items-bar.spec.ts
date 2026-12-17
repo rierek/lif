@@ -27,4 +27,17 @@ test.describe('the bar and the table', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('columnheader', { name: 'Status' })).toBeHidden();
   });
+
+  test('on a phone Blocked, Blocking, the count and Columns share the second row, also with three digits', async ({ page, lif }, info) => {
+    test.skip(info.project.name !== 'phone', 'phone width only');
+    for (let n = 0; n < 100; n++) await lif.create(`Item ${n}`);
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(page.locator('[data-slot="result"]')).toHaveText('100 items');
+    const top = async (loc: ReturnType<typeof page.locator>) => Math.round((await loc.boundingBox())!.y);
+    const blocked = await top(page.getByTestId('filter-blocked'));
+    expect(await top(page.getByTestId('filter-blocking'))).toBe(blocked);
+    expect(await top(page.locator('[data-slot="result"]'))).toBeGreaterThanOrEqual(blocked - 6);
+    expect(await top(page.getByRole('button', { name: 'Columns' }))).toBeLessThanOrEqual(blocked + 6);
+    expect(blocked).toBeGreaterThan(await top(page.getByRole('searchbox')));
+  });
 });

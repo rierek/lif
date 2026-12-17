@@ -305,14 +305,21 @@ func checkTrashFolder(f trashFolder) (file, attachments string, err error) {
 // not reported that yet: until it does, the stale entry would make a restore
 // of the very item fail with "another item uses the ID". The watcher then
 // finds the file back in place and keeps the restored item.
-func (c *Core) dropVanishedLocked(id string) {
-	cur, ok := c.items[id]
-	if !ok {
-		return
+//
+// It reports whether it dropped the item. It leaves alone an item that a
+// worktree overlays (the main file is not what the core shows then) and one
+// whose file only got another name: a rename by another process is no delete.
+// The dropped ID is queued for takeVanishedLocked, since the watcher no longer
+// finds the item and would never publish DELETED for it.
+func (c *Core) dropVanishedLocked(id string) bool {
+	if _, ok := c.items[id]; !ok || c.dirty[id] || c.worktreeLinks[id] != "" {
+		return false
 	}
-	if _, err := os.Lstat(filepath.Join(c.root, cur.Path)); !os.IsNotExist(err) {
-		return
+	rel, ok := c.mainPaths[id]
+	if !ok || exists(filepath.Join(c.root, rel)) || c.idFileOnDisk(id) {
+		return false
 	}
+	c.vanished = append(c.vanished, id)
 	c.removeItemLocked(id)
 	delete(c.mainPaths, id)
 	if c.searchIndex != nil {
@@ -320,6 +327,18 @@ func (c *Core) dropVanishedLocked(id string) {
 			c.logWarn("failed to remove item %s from search index: %v", id, err)
 		}
 	}
+	return true
+}
+
+// takeVanishedLocked returns DELETED events for the IDs dropVanishedLocked
+// dropped since the last call. The caller publishes them after unlocking.
+func (c *Core) takeVanishedLocked() []ItemEvent {
+	var events []ItemEvent
+	for _, id := range c.vanished {
+		events = append(events, ItemEvent{Type: EventDeleted, ItemID: id})
+	}
+	c.vanished = nil
+	return events
 }
 
 // checkRealParents refuses a rel path inside root whose existing parent
@@ -361,15 +380,17 @@ func exists(path string) bool {
 func (c *Core) Restore(id string) (*item.Item, []RemovedLink, error) {
 	c.mu.Lock()
 	b, notRestored, err := c.restoreLocked(id)
+	events := c.takeVanishedLocked()
 	if err != nil {
 		c.mu.Unlock()
+		c.fanOut(events)
 		return nil, nil, err
 	}
 	// Copy while the write lock is still held: fanOut runs unlocked.
 	eventItem := b.Clone()
 	c.mu.Unlock()
 
-	c.fanOut([]ItemEvent{{Type: EventCreated, Item: eventItem, ItemID: b.ID}})
+	c.fanOut(append(events, ItemEvent{Type: EventCreated, Item: eventItem, ItemID: b.ID}))
 	return b.Clone(), notRestored, nil
 }
 

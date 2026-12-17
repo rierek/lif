@@ -471,9 +471,14 @@ func TestRestore_doesNotWriteBackALinkingItemThatIsGone(t *testing.T) {
 	c.mainPaths[stale.ID] = stale.Path
 	c.mu.Unlock()
 
+	events, unsub := c.Subscribe()
+	defer unsub()
 	_, notRestored, err := c.Restore("tp-aaaa")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !sawEvent(events, EventDeleted, "tp-cccc") {
+		t.Error("no DELETED event for the linking item that was dropped")
 	}
 	if !containsLink(notRestored, RemovedLink{From: "tp-cccc", Kind: "parent"}) {
 		t.Errorf("notRestored = %v, want the child's parent link", notRestored)
@@ -483,5 +488,83 @@ func TestRestore_doesNotWriteBackALinkingItemThatIsGone(t *testing.T) {
 	}
 	if !c.inTrash("tp-cccc") {
 		t.Error("the child left the trash")
+	}
+}
+
+// sawEvent waits briefly for an event of the type for id.
+func sawEvent(events <-chan []ItemEvent, typ EventType, id string) bool {
+	deadline := time.After(2 * time.Second)
+	for {
+		select {
+		case batch := <-events:
+			for _, ev := range batch {
+				if ev.Type == typ && ev.ItemID == id {
+					return true
+				}
+			}
+		case <-deadline:
+			return false
+		}
+	}
+}
+
+func TestDelete_doesNotWriteBackALinkingItemThatIsGone(t *testing.T) {
+	c := newTrashCore(t)
+	got, err := c.Get("tp-cccc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := got.Clone()
+	// Another process deletes the child (it links to tp-aaaa as its parent).
+	if err := os.Remove(filepath.Join(c.Root(), stale.Path)); err != nil {
+		t.Fatal(err)
+	}
+	events, unsub := c.Subscribe()
+	defer unsub()
+	if err := c.Delete("tp-aaaa", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(c.Root(), stale.Path)); !os.IsNotExist(err) {
+		t.Errorf("Delete wrote the deleted child back: %v", err)
+	}
+	if !sawEvent(events, EventDeleted, "tp-cccc") {
+		t.Error("no DELETED event for the child that was dropped")
+	}
+	if _, err := c.Get("tp-cccc"); err == nil {
+		t.Error("the child is still in memory")
+	}
+}
+
+func TestDropVanished_leavesRenamedFilesAndWorktreeCopies(t *testing.T) {
+	c := newTrashCore(t)
+	// A rename by another process: the old path is gone, the ID has a file under a new name.
+	old := filepath.Join(c.Root(), "tp-cccc--child.md")
+	if err := os.Rename(old, filepath.Join(c.Root(), "tp-cccc--renamed.md")); err != nil {
+		t.Fatal(err)
+	}
+	// A worktree copy: the item in memory is the worktree's, the main file may be missing.
+	if err := os.Remove(filepath.Join(c.Root(), "tp-dddd--waiter.md")); err != nil {
+		t.Fatal(err)
+	}
+	c.mu.Lock()
+	c.dirty["tp-dddd"] = true
+	renamed := c.dropVanishedLocked("tp-cccc")
+	overlaid := c.dropVanishedLocked("tp-dddd")
+	c.mu.Unlock()
+	if renamed {
+		t.Error("a renamed file was taken for a delete")
+	}
+	if overlaid {
+		t.Error("an item overlaid by a worktree was dropped")
+	}
+	// And one whose file is really gone is dropped.
+	if err := os.Remove(filepath.Join(c.Root(), "tp-bbbb--blocker.md")); err != nil {
+		t.Fatal(err)
+	}
+	c.mu.Lock()
+	gone := c.dropVanishedLocked("tp-bbbb")
+	c.mu.Unlock()
+	if !gone {
+		t.Error("an item whose file is gone was kept")
 	}
 }

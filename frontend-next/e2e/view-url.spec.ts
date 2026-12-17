@@ -54,7 +54,7 @@ test.describe('sort and the URL', () => {
     await page.goto(`${lif.baseURL}/items`);
     await find(page).search().fill('alpha');
     await expect(find(page).count()).toHaveText('1 of 3');
-    await expect(find(page).sortButton()).toHaveAccessibleName('Sort');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Relevance');
     expect(new URL(page.url()).searchParams.getAll('sort')).toEqual([]);
   });
 
@@ -73,7 +73,7 @@ test.describe('sort and the URL', () => {
     await expect(count(other)).toHaveText('2 of 3');
     await expect.poll(() => titles(other)).toEqual(await titles(page));
     expect(await titles(other)).toEqual(['Bravo', 'alpha']);
-    await expect(find(other).sortButton()).toHaveAccessibleName('Sort, 1 key');
+    await expect(find(other).sortButton()).toHaveAccessibleName("Sort: Title, 1 key");
     expect(new URL(other.url()).searchParams.getAll('sort')).toEqual(['-title']);
   });
 
@@ -89,11 +89,11 @@ test.describe('sort and the URL', () => {
 
     await page.goBack();
     await expect.poll(() => titles(page)).toEqual(['alpha', 'Bravo', 'Charlie']);
-    await expect(find(page).sortButton()).toHaveAccessibleName('Sort, 1 key');
+    await expect(find(page).sortButton()).toHaveAccessibleName("Sort: Title, 1 key");
     // Adding the sort key and choosing its field are two steps.
     await page.goBack();
     await page.goBack();
-    await expect(find(page).sortButton()).toHaveAccessibleName('Sort');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Default');
     await expect(page.getByTestId('section').first()).toBeVisible();
   });
 

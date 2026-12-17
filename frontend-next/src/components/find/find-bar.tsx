@@ -24,8 +24,12 @@ export interface FindBarProps {
   after: ReactNode;
 }
 
-const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
+// While a search is on, the server's relevance is the order until a sort key is set (`orderRows`).
+const DEFAULT_ORDER = 'status, then priority, type and title';
+const labelsFor = (filtered: boolean, searching: boolean): Partial<DataViewToolbarLabels> => ({
   search: 'Search items',
+  sortDefault: searching ? 'Relevance' : 'Default',
+  sortNote: (order) => (searching ? 'Without a sort key the best match comes first.' : `Default order: ${order}`),
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
 
@@ -49,7 +53,8 @@ export function FindBar({ state, onChange, columns, rows, total, scopeLabel, err
   // The toolbar offers a filter only for a column that is shown; the page has no table column for most of them, so it never hides one.
   const shown = useMemo(() => ({ ...state, search: text, hidden: [] }), [state, text]);
   const filtered = isFiltered(state);
-  const labels = useMemo(() => labelsFor(filtered), [filtered]);
+  const searching = state.search.trim() !== '';
+  const labels = useMemo(() => labelsFor(filtered, searching), [filtered, searching]);
   const change = (next: DataViewState) => {
     const typed = next.search !== text;
     if (typed) {
@@ -68,6 +73,7 @@ export function FindBar({ state, onChange, columns, rows, total, scopeLabel, err
         rows={rows}
         shown={rows.length}
         searched
+        defaultOrder={DEFAULT_ORDER}
         total={total}
         labels={labels}
         after={after}

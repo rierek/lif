@@ -38,7 +38,7 @@ test.describe('the bar and the table', () => {
     expect(Math.abs(open.head.y - open.search.y - (closed.head.y - closed.search.y))).toBeLessThan(2);
     for (const name of ['Filter', 'Sort', 'Columns']) {
       const button = page.getByRole('button', { name });
-      await expect(button).toHaveAttribute('title', name);
+      await expect(button).toHaveAttribute('title', new RegExp(`^${name}`)); // Sort: Default
       expect((await button.boundingBox())!.width).toBeLessThan(60); // the word takes no room
     }
     const right = (await page.getByRole('button', { name: 'Columns' }).boundingBox())!;
@@ -60,6 +60,22 @@ test.describe('the bar and the table', () => {
     await page.getByRole('menuitemcheckbox', { name: 'Status' }).click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('columnheader', { name: 'Status' })).toBeHidden();
+  });
+
+  test('the Sort button names the order and its popover says the default', async ({ page, lif }) => {
+    await lif.create('Alpha');
+    await page.goto(`${lif.baseURL}/items`);
+    const sort = page.getByRole('group', { name: 'Filter and sort' }).getByRole('button', { name: /^Sort/ });
+    await expect(sort).toHaveAccessibleName('Sort: Default');
+    await sort.click();
+    const popup = page.getByRole('dialog', { name: 'Sort' });
+    const note = popup.getByText('Default order: status, then priority, type and title');
+    await expect(note).toBeVisible();
+    const add = (await popup.getByRole('button', { name: 'Add sort key' }).boundingBox())!;
+    expect((await note.boundingBox())!.y).toBeLessThan(add.y);
+    await page.keyboard.press('Escape');
+    await page.getByRole('searchbox').fill('alpha');
+    await expect(sort).toHaveAccessibleName('Sort: Relevance');
   });
 
   test('Blocked and Blocking are cells of the Filter and Sort group, on a desk and on a phone', async ({ page, lif }) => {

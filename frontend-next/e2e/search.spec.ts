@@ -98,7 +98,7 @@ test.describe('search', () => {
     // Adding the sort key and choosing its field are two steps.
     await page.goBack();
     await page.goBack();
-    await expect(find(page).sortButton()).toHaveAccessibleName('Sort');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Default');
   });
 
   test('editing in the middle of the text keeps the cursor where it is', async ({ page, lif }) => {

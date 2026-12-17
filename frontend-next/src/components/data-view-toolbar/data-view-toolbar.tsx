@@ -19,6 +19,14 @@ export interface DataViewToolbarLabels {
   filterSet: (n: number) => string
   /** The name of the Sort trigger when `n` sort keys are set. */
   sortSet: (n: number) => string
+  /** With `defaultOrder`: the visible name of the Sort trigger, `order` being "Default" or the title of the first sort key. */
+  sortOrder: (order: string) => string
+  /** With `defaultOrder`: the name of the Sort trigger when `n` sort keys are set, `order` being the title of the first. */
+  sortOrderSet: (order: string, n: number) => string
+  /** With `defaultOrder`: how the view reads when no sort key is set. */
+  sortDefault: string
+  /** With `defaultOrder`: the muted line in the Sort popover. */
+  sortNote: (order: string) => string
   fields: string
   searchFields: string
   searchValues: string
@@ -57,6 +65,10 @@ export const DEFAULT_LABELS: DataViewToolbarLabels = {
   close: "Close",
   filterSet: (n) => `Filter, ${n} set`,
   sortSet: (n) => `Sort, ${n} ${n === 1 ? "key" : "keys"}`,
+  sortOrder: (order) => `Sort: ${order}`,
+  sortOrderSet: (order, n) => `Sort: ${order}, ${n} ${n === 1 ? "key" : "keys"}`,
+  sortDefault: "Default",
+  sortNote: (order) => `Default order: ${order}`,
   fields: "Fields",
   searchFields: "Search fields",
   searchValues: "Search values",
@@ -101,6 +113,11 @@ export interface DataViewToolbarProps<T> {
   searched?: boolean
   /** The number of rows in all. Default: `rows.length`. */
   total?: number
+  /**
+   * How the view is ordered when no sort key is set, as a phrase ("status, then priority, type and title"). With it the Sort button names the order ("Sort: Default", then "Sort: <title of the first key>")
+   * and the Sort popover says the default in a muted line above the add button. Default: the button says "Sort" and the popover has no line.
+   */
+  defaultOrder?: string
   labels?: Partial<DataViewToolbarLabels>
   /** Content before the group, on its row. */
   before?: ReactNode
@@ -143,6 +160,7 @@ export function DataViewToolbar<T>({
   shown,
   searched,
   total,
+  defaultOrder,
   labels: given,
   before,
   menu,
@@ -156,6 +174,8 @@ export function DataViewToolbar<T>({
   const filterPopup = usePopupTrigger(loadPopovers)
   const sortPopup = usePopupTrigger(loadPopovers)
   const chips = chipsOf(state, columns)
+  const firstKey = state.sort.length > 0 ? (columns.find((c) => c.id === state.sort[0].id)?.title ?? state.sort[0].id) : labels.sortDefault
+  const sortName = defaultOrder === undefined ? labels.sort : labels.sortOrder(firstKey)
   const counted = useMemo(() => shown ?? shownCount(rows, state, columns, searched), [shown, rows, state, columns, searched])
   const text = (field: string, value: string): ReactNode => renderValue?.(field, value) ?? (value === "" ? labels.noValue : value)
   const FilterPopover = filterPopup.mod?.FilterPopover
@@ -201,11 +221,11 @@ export function DataViewToolbar<T>({
               </span>
             )}
           </button>
-          <button {...sortPopup.props} aria-label={state.sort.length > 0 ? labels.sortSet(state.sort.length) : undefined} title={labels.sort} className={CELL}>
+          <button {...sortPopup.props} aria-label={state.sort.length > 0 ? (defaultOrder === undefined ? labels.sortSet(state.sort.length) : labels.sortOrderSet(firstKey, state.sort.length)) : undefined} title={sortName} className={CELL}>
             <Icon>
               <path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5" />
             </Icon>
-            <span className="@max-2xl:sr-only">{labels.sort}</span>
+            <span className="@max-2xl:sr-only">{sortName}</span>
             {state.sort.length > 0 && " "}
             {state.sort.length > 0 && (
               <span aria-hidden className={BADGE} data-slot="sort-count">
@@ -269,7 +289,7 @@ export function DataViewToolbar<T>({
       {FilterPopover && (
         <FilterPopover {...filterPopup.popup} rows={rows} searched={searched} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} renderValue={text} />
       )}
-      {SortPopover && <SortPopover {...sortPopup.popup} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} />}
+      {SortPopover && <SortPopover {...sortPopup.popup} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} defaultOrder={defaultOrder} />}
     </div>
   )
 }

@@ -119,7 +119,7 @@ func TestSubscriptionsStopOnContextCancel(t *testing.T) {
 		sr := resolver.Subscription()
 		ctx, cancel := context.WithCancel(context.Background())
 
-		ch, err := sr.ItemChanged(ctx, nil)
+		ch, err := sr.ItemChanged(ctx, nil, nil)
 		if err != nil {
 			t.Fatalf("ItemChanged() error = %v", err)
 		}
@@ -178,7 +178,9 @@ func TestItemChangedResyncsAfterOverflow(t *testing.T) {
 		createTestItem(t, core, fmt.Sprintf("overflow-%03d", i), fmt.Sprintf("Bean %d", i), "todo")
 	}
 
-	ch, err := sr.ItemChanged(ctx, nil)
+	// includeArchived: the test archives every item, and the resync snapshot
+	// of a plain subscriber would rightly be empty.
+	ch, err := sr.ItemChanged(ctx, nil, new(true))
 	if err != nil {
 		t.Fatalf("ItemChanged() error = %v", err)
 	}

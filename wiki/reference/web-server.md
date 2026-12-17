@@ -164,7 +164,7 @@ The palette is generated from the colour table in `internal/ui/theme.go`: `go ge
 
 ## Live updates
 
-The server watches the store directory and pushes changes through the `itemChanged` subscription. The source is the file system, so `lif update` in another process and a manual edit of a file both appear without reloading. Measured: a change reached the subscriber about one second later, as `UPDATED`, `CREATED` or `DELETED`. Directories of worktree stores are watched too. The subscription is described on [GraphQL](../graphql/#subscriptions).
+The server watches the store directory and pushes changes through the `itemChanged` subscription. The source is the file system, so `lif update` in another process and a manual edit of a file both appear without reloading. Measured: a change reached the subscriber about one second later, as `UPDATED`, `CREATED` or `DELETED`. Archived items are left out unless the subscription passes `includeArchived: true`. `lif-serve` compresses large JSON, HTML, JavaScript and CSS answers with gzip and the GraphQL WebSocket with permessage-deflate; it does not compress a request that carries `Sec-Fetch-Site: cross-site`. Directories of worktree stores are watched too. The subscription is described on [GraphQL](../graphql/#subscriptions).
 
 ## Server-only capabilities
 

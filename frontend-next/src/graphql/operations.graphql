@@ -35,3 +35,32 @@ subscription ItemChanged {
     }
   }
 }
+
+# The project workflow: statuses, types and priorities in config order (src/lib/workflow.ts).
+fragment WorkflowValue on ConfigValue {
+  name
+  color
+  archive
+  short
+  rank
+  emphasis
+  roadmap
+  allowedParents
+}
+
+query Workflow {
+  statuses {
+    ...WorkflowValue
+  }
+  types {
+    ...WorkflowValue
+  }
+  priorities {
+    ...WorkflowValue
+  }
+  createDefaults {
+    status
+    type
+    priority
+  }
+}

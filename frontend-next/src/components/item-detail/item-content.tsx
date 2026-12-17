@@ -20,6 +20,7 @@ import {
   type Asked,
   type Relation
 } from './item-detail-model';
+import { ItemTags } from '@/components/item-edit/tag-picker';
 import { Description } from './description';
 import { ItemMeta } from './header-meta';
 
@@ -120,10 +121,10 @@ function Value({ value }: { value: string }) {
   );
 }
 
-function Prop({ label, testId, children }: { label: string; testId?: string; children: ReactNode }) {
+function Prop({ label, testId, labelId, children }: { label: string; testId?: string; labelId?: string; children: ReactNode }) {
   return (
     <div className="contents">
-      <dt data-testid={testId && `${testId}-key`} className="pt-0.5 text-xs text-text-muted wrap-anywhere">
+      <dt id={labelId} data-testid={testId && `${testId}-key`} className="pt-0.5 text-xs text-text-muted wrap-anywhere">
         {label}
       </dt>
       <dd data-testid={testId} className="min-w-0">
@@ -196,7 +197,9 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   const blockedBy = item ? relations(item.blockedBy, row?.blockedByIds ?? [], rows, isArchive) : [];
   const propsId = `${useId()}-properties`;
   const fileId = `${useId()}-file`;
-  const hasProps = (row?.parentId && parent) || (row && row.tags.length > 0) || extra.length > 0;
+  const tagsId = `${useId()}-tags`;
+  // An item of the live store has its tags in the picker, also when it has none; an archived one only lists them.
+  const hasProps = (row?.parentId && parent) || stored || (row && row.tags.length > 0) || extra.length > 0;
 
   // One column, in reading order (also the DOM and Tab order): state, properties, relations, description, attachments, file. From the `@3xl`
   // width of the container on, the properties and the file move to the side column by grid placement; the rest stays in the main column.
@@ -306,7 +309,12 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
                   )}
                 </Prop>
               )}
-              {row && row.tags.length > 0 && (
+              {stored && (
+                <Prop label="Tags" testId="tags" labelId={tagsId}>
+                  <ItemTags id={id} labelledBy={tagsId} />
+                </Prop>
+              )}
+              {!stored && row && row.tags.length > 0 && (
                 <Prop label="Tags">
                   <ul aria-label="Tags" className="flex flex-wrap gap-1">
                     {row.tags.map((tag) => (

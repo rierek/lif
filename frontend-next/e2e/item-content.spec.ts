@@ -8,7 +8,7 @@ test.describe('item content', () => {
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('No children, not blocking, not blocked.');
-    for (const name of ['Parent', 'Children', 'Blocked by', 'Blocking', 'Properties', 'Description', 'Attachments']) {
+    for (const name of ['Parent', 'Children', 'Blocked by', 'Blocking', 'Description', 'Attachments']) {
       await expect(details.getByRole('heading', { name: new RegExp(`^${name}`) }), name).toHaveCount(0);
     }
     await expect(details.getByText('None', { exact: true })).toHaveCount(0);
@@ -39,7 +39,8 @@ test.describe('item content', () => {
     await expect(description.locator('strong')).toHaveText('bold');
     await expect(description).toContainText('<b>raw</b>');
     await expect(description.locator('a[href^="javascript"]')).toHaveCount(0);
-    await expect(details.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['alpha', 'beta']);
+    await expect(app.edit.tagChip('alpha')).toBeVisible();
+    await expect(app.edit.tagChip('beta')).toBeVisible();
     await expect(details.getByTestId('extra-key')).toHaveText(['alpha', 'zeta']);
     const attachments = details.locator('section', { has: app.page.getByRole('heading', { name: 'Attachments' }) });
     await expect(attachments.getByRole('listitem')).toHaveText(['a.png', 'b.txt']);
@@ -217,28 +218,6 @@ test.describe('item content', () => {
     expect(new Set(labels).size).toBe(1); // one label width in Properties and File
   });
 
-  test('wide without properties: the main items stay in column 1, the file alone in column 2', async ({ app, lif }, testInfo) => {
-    test.skip(testInfo.project.name !== 'desk', 'a phone sheet is never wide');
-    const blocker = await lif.create('Blocker', { type: 'task' });
-    const id = await lif.create('Bare', { type: 'epic', body: 'A short description.', blockedBy: blocker });
-    await lif.create('Kid', { parent: id });
-    await app.goto(`/items?item=${id}`);
-    const details = app.items.details();
-    await expect(details.getByText('A short description.')).toBeVisible();
-    await app.page.addStyleTag({ content: '[role=dialog]{width:70rem!important;max-width:none!important}' });
-    await expect(details.getByRole('heading', { name: 'Properties' })).toHaveCount(0);
-    const x = async (name: string | RegExp) => (await details.getByRole('heading', { name }).boundingBox())!.x;
-    const [children, blockedBy, description, file] = await Promise.all([x(/^Children/), x('Blocked by'), x('Description'), x('File')]);
-    expect(Math.abs(blockedBy - children)).toBeLessThan(2);
-    expect(Math.abs(description - children)).toBeLessThan(2);
-    expect(file).toBeGreaterThan(children + 300); // only the file sits in the side column
-    // the file spans the main rows, so Children starts right under State, not under File's height
-    const y = async (name: string | RegExp) => (await details.getByRole('heading', { name }).boundingBox())!.y;
-    // the stretched State box would hide a gap, so measure from its last row
-    const last = (await details.getByTestId('blocker').last().boundingBox())!;
-    expect(await y(/^Children/)).toBeLessThan(last.y + last.height + 40);
-  });
-
   test('narrow: the DOM and Tab order is the visual order, top to bottom', async ({ app, lif }) => {
     const long = Array.from({ length: 40 }, (_, n) => `Line ${n + 1} of the description.`).join('\n\n');
     const parent = await lif.create('Holder', { type: 'milestone' });
@@ -248,16 +227,19 @@ test.describe('item content', () => {
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByRole('button', { name: 'Read full description' })).toBeVisible();
-    const focusable = details.locator('a[href], button');
-    const names = await focusable.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim() || el.getAttribute('aria-label') || ''));
-    expect(names).toEqual(['Open blocker', 'Holder', 'Show more', 'Kid', 'Open blocker', 'Read full description']);
+    // The tag chips and the field of the tag picker take part: a chip's remove button and the input have no text of their own.
+    const focusable = details.locator('a[href], button, input:not([aria-hidden="true"], [type="hidden"])');
+    const nameOf = (el: Element | null) => (el?.textContent ?? '').trim() || el?.getAttribute('aria-label') || (el?.tagName === 'INPUT' ? 'Tags' : '');
+    const names: string[] = await focusable.evaluateAll((els, fn) => els.map(new Function('return ' + fn)()), nameOf.toString());
+    expect(names).toEqual(['Open blocker', 'Holder', 'Remove one', 'Tags', 'Show more', 'Kid', 'Open blocker', 'Read full description']);
     const ys = await focusable.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
-    expect(ys).toEqual([...ys].sort((x, y) => x - y)); // what Tab reaches next is what lies below
+    ys.forEach((y, n) => expect(y, names[n]).toBeGreaterThanOrEqual((ys[n - 1] ?? 0) - 8)); // what Tab reaches next is what lies below (a chip and its field share a row)
     // The real Tab key walks the same line.
     await focusable.first().focus();
-    for (const expected of names.slice(1)) {
+    // The chips are walked with the arrow keys, so Tab passes their remove buttons.
+    for (const expected of names.slice(1).filter((name) => !name.startsWith('Remove '))) {
       await app.page.keyboard.press('Tab');
-      expect((await app.page.evaluate(() => (document.activeElement?.textContent ?? '').trim()))).toBe(expected);
+      expect(await app.page.evaluate((fn) => new Function('return ' + fn)()(document.activeElement), nameOf.toString())).toBe(expected);
     }
   });
 

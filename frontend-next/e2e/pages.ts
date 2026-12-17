@@ -95,6 +95,11 @@ export class ItemEditPage {
     await this.choice(field, name).click();
   }
 
+  /** The tags of the open item: the combobox, its chips (by the name of their remove button), and its options. */
+  tags = () => this.drawer().getByRole('combobox', { name: 'Tags' });
+  tagChip = (tag: string) => this.drawer().getByRole('button', { name: `Remove ${tag}` });
+  tagOption = (name: string | RegExp) => this.page.getByRole('option', { name });
+
   /** The title: the button that opens the field, and the field. */
   titleButton = () => this.drawer().getByRole('button', { name: 'Edit title' });
   titleField = () => this.drawer().getByRole('textbox', { name: 'Title' });

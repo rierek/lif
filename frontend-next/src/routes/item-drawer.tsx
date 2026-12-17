@@ -73,8 +73,8 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
       // A docked drawer sits beside the list: a click on a row is no outside press, it switches the item.
       disablePointerDismissal={desk}
       onOpenChange={(next, details) => {
-        // A field with its own Escape (the title field) handled the key: it is none of the drawer's. The docked drawer has the same rule inside.
-        if (!next && details.reason === 'escape-key' && details.event?.defaultPrevented) return details.cancel();
+        // A field with its own Escape (the title field, a combobox) handled the key: it is none of the drawer's. The docked drawer has the same rule inside.
+        if (!next && details.reason === 'escape-key' && (details.event?.defaultPrevented || details.event?.target instanceof HTMLInputElement)) return details.cancel();
         if (!next) onClose();
       }}
       onOpenChangeComplete={(next) => !next && onClosed()}

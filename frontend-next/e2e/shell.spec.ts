@@ -26,6 +26,18 @@ test.describe('shell layout', () => {
     }
   });
 
+  test('the items page fills the main area on a wide desk window', async ({ page, lif, app }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'desk width only');
+    await lif.create('Wide one', { status: 'todo', type: 'task' });
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await app.goto('/items');
+    await expect(app.items.row(/Wide one/)).toBeVisible();
+    const main = await page.locator('main').boundingBox();
+    const table = await app.items.table().boundingBox();
+    // The shell pads the main area by 16 px a side; nothing else may narrow the table.
+    expect(table!.width).toBeGreaterThanOrEqual(main!.width - 32 - 1);
+  });
+
   test('lists only the destinations that exist in the build', async ({ app }) => {
     await app.goto('/items');
     expect(await app.shell.navLinkNames()).toEqual(['Items']);

@@ -246,6 +246,15 @@ func TestLegacyNameWarnings_StepFollowsTheNameSource(t *testing.T) {
 			}
 		}
 	})
+	t.Run("suggested config path uses slashes", func(t *testing.T) {
+		nested := loadConfigFile(t, config.ConfigFileName, "lif:\n    path: data/.beans\n")
+		got := strings.Join(legacyNameWarnings(storeroot.Resolution{
+			LegacyStoreDir: true, StoreDirSource: storeroot.SourceConfig,
+		}, nested, "/p/data/.beans"), "\n")
+		if !strings.Contains(got, "to path: data/.lif in ") {
+			t.Errorf("warnings = %q, want the new path as data/.lif", got)
+		}
+	})
 	t.Run("config path in a new config file", func(t *testing.T) {
 		got := strings.Join(legacyNameWarnings(storeroot.Resolution{
 			LegacyStoreDir: true, StoreDirSource: storeroot.SourceConfig,

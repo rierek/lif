@@ -3,11 +3,12 @@ package terminal
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"runtime"
 	"sync"
 
 	gopty "github.com/aymanbagabas/go-pty"
+
+	"github.com/rierek/lif/internal/stepshell"
 )
 
 const scrollbackSize = 64 * 1024 // 64KB
@@ -82,6 +83,8 @@ type Session struct {
 	clientCh chan []byte
 
 	done chan struct{} // closed when readLoop exits (shell exited)
+
+	closeOnce sync.Once
 }
 
 // Write sends input to the PTY.
@@ -177,15 +180,18 @@ func (s *Session) readLoop() {
 	}
 }
 
-// Close kills the process and closes the PTY.
+// Close kills the process and closes the PTY. Later calls do nothing: on
+// Windows a second close of the pseudo console corrupts the heap.
 func (s *Session) Close() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.cmd.Process != nil {
-		_ = s.cmd.Process.Kill()
-	}
-	_ = s.pty.Close()
-	_ = s.cmd.Wait()
+	s.closeOnce.Do(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.cmd.Process != nil {
+			_ = s.cmd.Process.Kill()
+		}
+		_ = s.pty.Close()
+		_ = s.cmd.Wait()
+	})
 }
 
 // closeSlave closes the slave end of a Unix PTY in the parent process after
@@ -197,18 +203,33 @@ func closeSlave(p gopty.Pty) {
 	}
 }
 
-// defaultShell returns the default shell for the current platform.
+// defaultShell returns the default shell for the current platform. On Windows
+// it is the PowerShell that runs task steps, by absolute path: go-pty looks a
+// bare name up in the working directory, which is the repository.
 func defaultShell() string {
 	if runtime.GOOS == "windows" {
-		if ps, err := exec.LookPath("pwsh.exe"); err == nil {
-			return ps
-		}
-		return "cmd.exe"
+		return stepshell.PowerShell()
 	}
 	if shell := os.Getenv("SHELL"); shell != "" {
 		return shell
 	}
 	return "/bin/sh"
+}
+
+// shellArgs returns the arguments that start the default shell as an
+// interactive login shell, or, when command is set, that run command and exit.
+// PowerShell has no -l or -c.
+func shellArgs(command string) []string {
+	if runtime.GOOS != "windows" {
+		if command == "" {
+			return []string{"-l"}
+		}
+		return []string{"-l", "-c", command}
+	}
+	if command == "" {
+		return nil
+	}
+	return []string{"-NoLogo", "-Command", command}
 }
 
 // EnvFunc returns extra environment variables for a given session ID.
@@ -282,7 +303,7 @@ func (m *Manager) createLocked(sessionID, workDir string, cols, rows uint16) (*S
 		env = append(env, m.envFunc(sessionID)...)
 	}
 
-	cmd := p.Command(shell, "-l")
+	cmd := p.Command(shell, shellArgs("")...)
 	cmd.Dir = workDir
 	cmd.Env = env
 
@@ -336,7 +357,7 @@ func (m *Manager) CreateWithCommand(sessionID, workDir string, cols, rows uint16
 		env = append(env, m.envFunc(sessionID)...)
 	}
 
-	cmd := p.Command(shell, "-l", "-c", command)
+	cmd := p.Command(shell, shellArgs(command)...)
 	cmd.Dir = workDir
 	cmd.Env = env
 

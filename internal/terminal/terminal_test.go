@@ -2,6 +2,8 @@ package terminal
 
 import (
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -322,12 +324,47 @@ func TestEnvFuncInjection(t *testing.T) {
 
 	// Attach and ask the shell to echo the env var
 	_, output := sess.Attach()
-	_, err = sess.Write([]byte("echo PORT=$BEANS_WORKSPACE_PORT\n"))
+	_, err = sess.Write([]byte("echo PORT=" + envRef("BEANS_WORKSPACE_PORT") + enter))
 	if err != nil {
 		t.Fatalf("Write failed: %v", err)
 	}
 
 	waitForMarker(t, output, nil, "PORT=44000")
+}
+
+// enter is what a terminal sends for the Enter key. Unix ptys turn \r into
+// \n, but PSReadLine reads a bare \n as Ctrl+J, which adds a line instead.
+var enter = "\n"
+
+func init() {
+	if runtime.GOOS == "windows" {
+		enter = "\r"
+	}
+}
+
+// envRef returns how the session shell reads the environment variable name.
+func envRef(name string) string {
+	if runtime.GOOS != "windows" {
+		return "$" + name
+	}
+	return "$env:" + name
+}
+
+// The Windows shell must be an absolute path even with an empty PATH and
+// SystemRoot: go-pty looks a bare name up in the repository.
+func TestDefaultShellIsAbsoluteOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("the default shell comes from $SHELL here")
+	}
+	t.Setenv("PATH", "")
+	t.Setenv("SystemRoot", "")
+	sh := defaultShell()
+	if !filepath.IsAbs(sh) || !strings.EqualFold(filepath.Base(sh), "powershell.exe") {
+		t.Fatalf("defaultShell() = %q, want an absolute path to powershell.exe", sh)
+	}
+	if _, err := os.Stat(sh); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func containsSubstring(data []byte, sub string) bool {
@@ -351,11 +388,15 @@ func TestCreateWithCommand(t *testing.T) {
 }
 
 func TestCreateWithCommandExits(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		// ConPTY keeps the output open after the command exits.
+		t.Skip("sessions do not end on Windows when the command exits")
+	}
 	mgr := NewManager(nil)
 	defer mgr.Shutdown()
 
 	// Run a command that exits immediately
-	sess, err := mgr.CreateWithCommand("test-cmd-exit", os.TempDir(), 80, 24, "true")
+	sess, err := mgr.CreateWithCommand("test-cmd-exit", os.TempDir(), 80, 24, "exit 0")
 	if err != nil {
 		t.Fatalf("CreateWithCommand failed: %v", err)
 	}
@@ -403,7 +444,7 @@ func TestCreateWithCommandEnvFunc(t *testing.T) {
 	})
 	defer mgr.Shutdown()
 
-	sess, err := mgr.CreateWithCommand("test-cmd-env", os.TempDir(), 80, 24, "echo PORT=$TEST_PORT")
+	sess, err := mgr.CreateWithCommand("test-cmd-env", os.TempDir(), 80, 24, "echo PORT="+envRef("TEST_PORT"))
 	if err != nil {
 		t.Fatalf("CreateWithCommand failed: %v", err)
 	}

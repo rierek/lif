@@ -427,8 +427,19 @@ export function DataTable<T>({
     scrollMargin: headHeight,
     scrollPaddingStart: headHeight,
   })
-  // The virtualizer keeps measured sizes until told: a new row height (a narrower window) needs a new measure.
-  useLayoutEffect(() => virtualizer.measure(), [virtual?.rowHeight, virtual?.headingHeight])
+  // The virtualizer keeps measured sizes until told: a new row height (a narrower window) needs a new measure. The same rows stay in view:
+  // the offset follows the height, from the last offset the person scrolled to (the browser's own scroll anchoring is off, see below).
+  const top = useRef(0)
+  const lastRowHeight = useRef(virtual?.rowHeight)
+  useLayoutEffect(() => {
+    const was = lastRowHeight.current
+    lastRowHeight.current = virtual?.rowHeight
+    if (scrollRef.current && was && virtual?.rowHeight && was !== virtual.rowHeight) {
+      top.current = (top.current * virtual.rowHeight) / was // not waiting for the scroll event: a second change may come first
+      scrollRef.current.scrollTop = top.current
+    }
+    virtualizer.measure()
+  }, [virtual?.rowHeight, virtual?.headingHeight])
   // The key of the row that gets focus as soon as it is rendered: a row that is scrolled to is not in the page yet. A key, not an index:
   // a sort between the key press and the render cannot move the focus to another row.
   const wanted = useRef<string | null>(null)
@@ -540,7 +551,7 @@ export function DataTable<T>({
           </button>
         </div>
       ) : (
-        <div ref={scrollRef} className={virtual ? "overflow-auto" : "contents"} style={virtual ? { maxHeight: virtual.maxHeight } : undefined}>
+        <div ref={scrollRef} className={virtual ? "overflow-auto [overflow-anchor:none]" : "contents"} style={virtual ? { maxHeight: virtual.maxHeight } : undefined} onScroll={virtual ? (e) => (top.current = e.currentTarget.scrollTop) : undefined}>
           <table role="grid" aria-label={label} aria-rowcount={sorted.length + 1} className={cn("isolate w-full border-separate border-spacing-0 text-sm text-text", virtual && "table-fixed")} style={virtual ? { minWidth: fixedMinWidth(visible, !!rowActions) } : undefined}>
             {virtual && (
               // A virtual table mounts only some rows. Auto layout would measure the columns from them and move the edges while you scroll.

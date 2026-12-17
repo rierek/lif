@@ -51,6 +51,24 @@ describe('createBlockedStore', () => {
     await store.refresh(async () => []);
     expect(store.getIds().size).toBe(0);
   });
+
+  it('runs the refresh queued during a failing fetch', async () => {
+    const store = createBlockedStore();
+    let calls = 0;
+    let fail!: () => void;
+    const fetchIds = () => {
+      if (++calls > 1) return Promise.resolve(['b']);
+      return new Promise<string[]>((_, reject) => {
+        fail = () => reject(new Error('down'));
+      });
+    };
+    const first = store.refresh(fetchIds);
+    void store.refresh(fetchIds); // arrives while the first one runs
+    fail();
+    await first;
+    expect(calls).toBe(2);
+    expect([...store.getIds()]).toEqual(['b']);
+  });
 });
 
 describe('startBlockedStore', () => {
@@ -67,17 +85,17 @@ describe('startBlockedStore', () => {
     };
     const stop = startBlockedStore(client as never, live, store);
     await tick();
-    expect(fetches).toBe(1); // the first look
+    expect(fetches).toBe(0); // nothing to ask before the first snapshot
     live.push({ type: ChangeType.InitialSnapshot, itemId: '', items: [] });
     await tick();
-    expect(fetches).toBe(2);
+    expect(fetches).toBe(1);
     for (let n = 0; n < 50; n++) live.push({ type: ChangeType.Created, itemId: `x${n}`, item: { id: `x${n}` } as never });
     frames.forEach((run) => run());
     await tick();
-    expect(fetches).toBe(3); // 50 events, one frame, one refresh
+    expect(fetches).toBe(2); // 50 events, one frame, one refresh
     stop();
     live.push({ type: ChangeType.InitialSnapshot, itemId: '', items: [] });
     await tick();
-    expect(fetches).toBe(3);
+    expect(fetches).toBe(2);
   });
 });

@@ -53,6 +53,22 @@ test.describe('items table', () => {
     await expect(page.getByRole('row', { name: /Sort me/ })).toBeVisible();
   });
 
+  test('Tab into the table, an arrow key and Enter open the item in the drawer', async ({ page, lif }) => {
+    await lif.create('Open by keyboard', { status: 'todo', type: 'task' });
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(page.getByRole('row', { name: /Open by keyboard/ })).toBeVisible();
+    const inBody = () => page.evaluate(() => !!document.activeElement?.matches('tbody tr'));
+    for (let n = 0; n < 40 && !(await inBody()); n++) await page.keyboard.press('Tab');
+    expect(await inBody()).toBe(true);
+    // The sections of the other statuses come first: arrow down to the row.
+    const onRow = () => page.evaluate(() => !!document.activeElement?.textContent?.includes('Open by keyboard'));
+    for (let n = 0; n < 10 && !(await onRow()); n++) await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('row', { name: /Open by keyboard/ })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog').getByText('Open by keyboard', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/items\/.+/);
+  });
+
   test('6,000 items render at most 36 rows and scrolling causes no long task', async ({ page, lif }) => {
     lif.writeItems(6000);
     await lif.waitCount(6000);

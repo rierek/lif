@@ -11,6 +11,9 @@ const linkClass = 'flex min-h-11 items-center rounded-md px-3 text-text hover:bg
 
 /** Every choice of the theme control is a touch target of at least 44 px (the control itself is the kit's). */
 const touchChoices = '[&>label]:flex [&>label]:min-h-11 [&>label]:min-w-11 [&>label]:items-center [&>label]:justify-center';
+/** The same under a coarse pointer only: the sidebar stays compact for a mouse and fits a finger on a touch tablet. */
+const coarseChoices =
+  'pointer-coarse:[&>label]:flex pointer-coarse:[&>label]:min-h-11 pointer-coarse:[&>label]:min-w-11 pointer-coarse:[&>label]:items-center pointer-coarse:[&>label]:justify-center';
 
 /** Sidebar from 768 px up, bottom navigation below it; the theme control sits in the sidebar or in the top bar. */
 export function Shell() {
@@ -29,7 +32,7 @@ export function Shell() {
             </Link>
           ))}
         </nav>
-        <ThemeControl {...THEME} className="self-start" />
+        <ThemeControl {...THEME} className={cn('self-start', coarseChoices)} />
       </Surface>
       <div className="flex min-w-0 flex-1 flex-col">
         <Surface level="shell" render={<header className="flex min-h-12 items-center gap-2 border-b border-border px-3" />}>

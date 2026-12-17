@@ -34,14 +34,16 @@ export function createBlockedStore() {
       try {
         do {
           again = false;
-          const next = new Set(await fetchIds());
-          if (!same(ids, next)) {
-            ids = next;
-            listeners.forEach((fn) => fn());
+          try {
+            const next = new Set(await fetchIds());
+            if (!same(ids, next)) {
+              ids = next;
+              listeners.forEach((fn) => fn());
+            }
+          } catch {
+            // keep the last set; a refresh queued meanwhile still runs
           }
         } while (again);
-      } catch {
-        // keep the last set
       } finally {
         running = false;
       }
@@ -51,7 +53,10 @@ export function createBlockedStore() {
 
 export const blockedStore = createBlockedStore();
 
-/** Refreshes the set once per publish of the rows (at most once per frame) and once now. Returns the stop. */
+/**
+ * Refreshes the set once per publish of the rows (at most once per frame). The first publish is the initial snapshot, so
+ * there is no request before it; rows already there (a restart) are looked at now. Returns the stop.
+ */
 export function startBlockedStore(client: Client, live: LiveStore = liveStore, store = blockedStore): () => void {
   const fetchIds = () => fetchBlocked(client);
   let rows = live.getSnapshot().rows;
@@ -61,7 +66,7 @@ export function startBlockedStore(client: Client, live: LiveStore = liveStore, s
     rows = next;
     void store.refresh(fetchIds);
   });
-  void store.refresh(fetchIds);
+  if (rows.size > 0) void store.refresh(fetchIds);
   return stop;
 }
 

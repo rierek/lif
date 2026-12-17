@@ -53,6 +53,27 @@ test.describe('shell layout', () => {
   });
 });
 
+test.describe('touch tablet', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test('the sidebar and its theme control are touch targets of at least 44 px', async ({ page, app }) => {
+    await app.goto('/items');
+    await expect(app.shell.sidebar()).toBeVisible();
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    const targets = [
+      ...(await app.shell.navigation().getByRole('link').all()),
+      ...(await app.theme.group().locator('label').all())
+    ];
+    expect(targets.length).toBeGreaterThanOrEqual(4);
+    for (const target of targets) {
+      const box = (await target.boundingBox())!;
+      const name = (await target.textContent()) ?? '';
+      expect(box.width, name).toBeGreaterThanOrEqual(MIN_TOUCH);
+      expect(box.height, name).toBeGreaterThanOrEqual(MIN_TOUCH);
+    }
+  });
+});
+
 test.describe('system Back', () => {
   test('closes the detail and shows the list at the same scroll position', async ({ page, lif, app }) => {
     for (let i = 0; i < 40; i++) await lif.create(`Scroll ${String(i).padStart(2, '0')}`, { status: 'todo', type: 'task' });

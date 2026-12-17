@@ -123,6 +123,8 @@ export function ItemsTable({ rows, loading, filtered, state, onStateChange, scop
         onSelect={(line) => line.kind === 'item' && navigate({ to: '/items/$id', params: { id: line.row.id }, search: (prev) => prev })}
         labels={labels}
         empty={empty}
+||||||| da3a60bf
+        empty={<p className="p-4 text-text-muted">No items yet. Create one with `lif create`.</p>}
       />
     </div>
   );

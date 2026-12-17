@@ -8,7 +8,9 @@ export interface ItemDrawerProps {
   id: string;
   /** Whether the panel is open: `item` is in the URL. */
   open: boolean;
-  /** The column the drawer docks in (desk). `null` is the modal edge drawer under `md`. */
+  /** From `md` up the drawer docks beside the list and is not modal; under it, it is the modal edge drawer. */
+  desk: boolean;
+  /** The column the drawer docks in (desk). `null` while the column is not there; the drawer is then closed. */
   dock: HTMLElement | null;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
@@ -25,7 +27,7 @@ const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse
  * and closes by removing `item`, so every user close (button, Escape, outside press, swipe) acts through `onClose` and nothing here
  * moves history.
  */
-export default function ItemDrawer({ id, open, dock, expanded, onExpandedChange, onClose, onClosed }: ItemDrawerProps) {
+export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedChange, onClose, onClosed }: ItemDrawerProps) {
   const item = useItem(id);
   // The store holds no archived item, so a row that was never there says nothing: the content asks the server. An item that was
   // in the store and left it (deleted, archived) remounts the content, which asks again and shows what the server says now.
@@ -36,11 +38,11 @@ export default function ItemDrawer({ id, open, dock, expanded, onExpandedChange,
   return (
     <Drawer
       open={open}
-      modal={!dock}
+      modal={!desk}
       expanded={expanded}
       onExpandedChange={onExpandedChange}
       // A docked drawer sits beside the list: a click on a row is no outside press, it switches the item.
-      disablePointerDismissal={!!dock}
+      disablePointerDismissal={desk}
       onOpenChange={(next) => !next && onClose()}
       onOpenChangeComplete={(next) => !next && onClosed()}
     >

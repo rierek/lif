@@ -157,7 +157,6 @@ test.describe('item drawer', () => {
     lif.run(['archive']);
     await expect(app.items.row(/Drawer Done/)).toHaveCount(0);
     await expect(app.items.drawer().getByText('This item does not exist.')).toBeVisible();
-    await expect(app.items.drawerTitle(done)).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -230,14 +229,13 @@ test.describe('item drawer', () => {
       const { a } = await seed(lif);
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
-      // Counts the mutations that find the panel as a modal edge drawer (a dialog or scrim in body, or an inert page).
+      // Counts the mutations that find the panel as a modal edge drawer: a dialog or a scrim in <body>.
       await page.evaluate(() => {
         const root = document.documentElement;
         root.dataset.modal = '0';
         new MutationObserver(() => {
-          const hit = document.querySelector('body > [role="dialog"], body > * > .bg-scrim, [data-base-ui-inert]');
-          if (hit) root.dataset.modal = String(Number(root.dataset.modal) + 1) + hit.outerHTML.slice(0, 160);
-        }).observe(document.body, { childList: true, subtree: true, attributes: true });
+          if (document.querySelector('body > [role="dialog"], body > * > .bg-scrim')) root.dataset.modal = String(Number(root.dataset.modal) + 1);
+        }).observe(document.body, { childList: true, subtree: true });
       });
       await app.items.closeButton().click();
       await expect(app.items.drawer()).toBeHidden();

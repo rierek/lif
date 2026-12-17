@@ -147,7 +147,8 @@ export function ItemsPage() {
           <ItemDrawer
             id={shown}
             open={itemId !== null && (!desk || dock !== null)}
-            dock={desk ? dock : null}
+            desk={desk}
+            dock={dock}
             expanded={expanded}
             onExpandedChange={setExpanded}
             onClose={closeItem}

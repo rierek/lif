@@ -63,6 +63,10 @@ export type ComboboxProps<T> = Source<T> & Choice<T> & Name & {
   labels?: Partial<ComboboxLabels>
   /** For `<label htmlFor>`. */
   id?: string
+  /** The id of text that describes the input; it is read with the input even while the rest of the page is hidden from assistive technology. */
+  "aria-describedby"?: string
+  /** Focuses the input when the combobox mounts, for one opened on request. */
+  autoFocus?: boolean
   className?: string
 }
 
@@ -159,6 +163,8 @@ export function Combobox<T>(props: ComboboxProps<T>) {
       id={props.id}
       aria-label={props["aria-label"]}
       aria-labelledby={props["aria-labelledby"]}
+      aria-describedby={props["aria-describedby"]}
+      autoFocus={props.autoFocus}
       placeholder={props.multiple && props.value.length > 0 ? undefined : props.placeholder}
       className={props.multiple ? "min-w-24 flex-1 bg-transparent px-1.5 py-1 text-text outline-none placeholder:text-text-muted" : cn(inputClass, props.className)}
     />

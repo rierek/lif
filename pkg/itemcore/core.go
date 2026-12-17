@@ -1250,6 +1250,13 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		}
 	}
 
+	// After the etag, lock and policy checks, so a failed update leaves b alone: a new parent ends the order among the old siblings (D96): the item lands
+	// in its natural place among the new ones. An order set in the same update
+	// stays.
+	if b.Parent != storedItem.Parent && b.Order == storedItem.Order {
+		b.Order = ""
+	}
+
 	// Update timestamp
 	now := time.Now().UTC().Truncate(time.Second)
 	b.UpdatedAt = &now

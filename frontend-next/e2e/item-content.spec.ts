@@ -12,6 +12,10 @@ test.describe('item content', () => {
       await expect(details.getByRole('heading', { name: new RegExp(`^${name}`) }), name).toHaveCount(0);
     }
     await expect(details.getByText('None', { exact: true })).toHaveCount(0);
+    // Properties always holds the parent, so a root item can get one.
+    await expect(details.getByTestId('parent')).toContainText('No parent');
+    await expect(details.getByRole('button', { name: 'Change parent' })).toBeVisible();
+    await expect(details.getByRole('button', { name: 'Remove parent' })).toHaveCount(0);
     await expect(details.getByRole('heading', { name: 'File' })).toBeVisible();
     await expect(details.getByTestId('etag')).not.toBeEmpty();
     await expect(details.getByTestId('path')).toContainText(id);
@@ -218,6 +222,28 @@ test.describe('item content', () => {
     expect(new Set(labels).size).toBe(1); // one label width in Properties and File
   });
 
+  test('wide: the main items stay in column 1, the properties and the file in column 2', async ({ app, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'a phone sheet is never wide');
+    const blocker = await lif.create('Blocker', { type: 'task' });
+    const id = await lif.create('Bare', { type: 'epic', body: 'A short description.', blockedBy: blocker });
+    await lif.create('Kid', { parent: id });
+    await app.goto(`/items?item=${id}`);
+    const details = app.items.details();
+    await expect(details.getByText('A short description.')).toBeVisible();
+    await app.page.addStyleTag({ content: '[role=dialog]{width:70rem!important;max-width:none!important}' });
+    await expect(details.getByRole('heading', { name: 'Properties' })).toBeVisible();
+    const x = async (name: string | RegExp) => (await details.getByRole('heading', { name }).boundingBox())!.x;
+    const [children, blockedBy, description, file] = await Promise.all([x(/^Children/), x('Blocked by'), x('Description'), x('File')]);
+    expect(Math.abs(blockedBy - children)).toBeLessThan(2);
+    expect(Math.abs(description - children)).toBeLessThan(2);
+    expect(file).toBeGreaterThan(children + 300); // the properties and the file sit in the side column
+    // the file spans the main rows, so Children starts right under State, not under File's height
+    const y = async (name: string | RegExp) => (await details.getByRole('heading', { name }).boundingBox())!.y;
+    // the stretched State box would hide a gap, so measure from its last row
+    const last = (await details.getByTestId('blocker').last().boundingBox())!;
+    expect(await y(/^Children/)).toBeLessThan(last.y + last.height + 40);
+  });
+
   test('wide, archived item without properties: the main items stay in column 1, the file alone in column 2', async ({ app, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'desk', 'a phone sheet is never wide');
     const blocker = await lif.create('Blocker', { type: 'task' });
@@ -252,13 +278,13 @@ test.describe('item content', () => {
     const names: string[] = await focusable.evaluateAll((els) =>
       els.map((el) => (el.textContent ?? '').trim() || el.getAttribute('aria-label') || (el.tagName === 'INPUT' ? 'Tags' : ''))
     );
-    expect(names).toEqual(['Open blocker', 'Holder', 'Remove one', 'Tags', 'Show more', 'Kid', 'Open blocker', 'Read full description']);
+    expect(names).toEqual(['Open blocker', 'Holder', 'Change parent', 'Remove parent', 'Remove one', 'Tags', 'Show more', 'Kid', 'Open blocker', 'Read full description']);
     const ys = await focusable.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
     ys.forEach((y, n) => expect(y, names[n]).toBeGreaterThanOrEqual((ys[n - 1] ?? 0) - 8)); // what Tab reaches next is what lies below (a chip and its field share a row)
     // The real Tab key walks the same line.
     await focusable.first().focus();
-    // The chips are walked with the arrow keys, so Tab passes their remove buttons.
-    for (const expected of names.slice(1).filter((name) => !name.startsWith('Remove '))) {
+    // The chips are walked with the arrow keys, so Tab passes their remove buttons (not `Remove parent`).
+    for (const expected of names.slice(1).filter((name) => !name.startsWith('Remove ') || name === 'Remove parent')) {
       await app.page.keyboard.press('Tab');
       const focused = await app.page.evaluate(() => {
         const el = document.activeElement;

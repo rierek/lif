@@ -58,6 +58,11 @@ subscription ItemChanged {
   }
 }
 
+# The ID set of a filter, once: what the item picker lists. The live feed above is for views that stay open.
+query ItemIds($filter: ItemFilter) {
+  itemIds(filter: $filter)
+}
+
 # The ID set of a search or filter: the current set first, a new set whenever a change alters it.
 subscription ItemIdsChanged($filter: ItemFilter) {
   itemIdsChanged(filter: $filter)

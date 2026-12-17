@@ -303,6 +303,12 @@ type ItemFilter struct {
 	ExcludeImplicitTerminal *bool `json:"excludeImplicitTerminal,omitempty"`
 	// Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error.
 	DescendantsOf *string `json:"descendantsOf,omitempty"`
+	// Include only the items that may become the parent of all of these items: valid parent type, not one of them, not a descendant of one of them, not in an archive status. An unknown ID is an error.
+	EligibleParentFor []string `json:"eligibleParentFor,omitempty"`
+	// Include only the items that may become the parent of a new item of this type (the type rule and the archive rule of eligibleParentFor, nothing to exclude). An unknown type counts as the lowest rank, as everywhere else.
+	EligibleParentForType *string `json:"eligibleParentForType,omitempty"`
+	// Include only the items that may be a blocking or blocked-by target of this item: not the item, not its descendants, not its ancestors. An unknown ID is an error.
+	EligibleLinkFor *string `json:"eligibleLinkFor,omitempty"`
 }
 
 type Mutation struct {

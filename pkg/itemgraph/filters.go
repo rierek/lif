@@ -65,6 +65,12 @@ func ApplyFilter(items []*item.Item, filter *model.ItemFilter, core *itemcore.Co
 	if filter.DescendantsOf != nil && *filter.DescendantsOf != "" {
 		result = filterByDescendantsOf(result, *filter.DescendantsOf, core)
 	}
+	if len(filter.EligibleParentFor) > 0 || (filter.EligibleParentForType != nil && *filter.EligibleParentForType != "") {
+		result = filterByEligibleParent(result, filter, core)
+	}
+	if filter.EligibleLinkFor != nil && *filter.EligibleLinkFor != "" {
+		result = filterByEligibleLink(result, *filter.EligibleLinkFor, core)
+	}
 
 	// Blocking filters
 	if filter.HasBlocking != nil && *filter.HasBlocking {
@@ -293,6 +299,56 @@ func filterByDescendantsOf(items []*item.Item, rootID string, core *itemcore.Cor
 	var result []*item.Item
 	for _, b := range items {
 		if core.IsDescendantOf(b.ID, root) {
+			result = append(result, b)
+		}
+	}
+	return result
+}
+
+// filterByEligibleParent keeps the items that may become the parent of every
+// item in filter.EligibleParentFor (short IDs allowed) and of a new item of
+// type filter.EligibleParentForType; the rule is itemcore's ParentRule. An
+// unknown item selects nothing.
+func filterByEligibleParent(items []*item.Item, filter *model.ItemFilter, core *itemcore.Core) []*item.Item {
+	ids := make([]string, 0, len(filter.EligibleParentFor))
+	types := make([]string, 0, len(filter.EligibleParentFor)+1)
+	for _, raw := range filter.EligibleParentFor {
+		id, ok := core.NormalizeID(raw)
+		if !ok {
+			return nil
+		}
+		b, err := core.Get(id)
+		if err != nil {
+			return nil
+		}
+		ids = append(ids, id)
+		types = append(types, b.Type)
+	}
+	if filter.EligibleParentForType != nil && *filter.EligibleParentForType != "" {
+		types = append(types, *filter.EligibleParentForType)
+	}
+	rule := core.ParentRule(ids, types)
+	var result []*item.Item
+	for _, b := range items {
+		if rule.Allows(b) {
+			result = append(result, b)
+		}
+	}
+	return result
+}
+
+// filterByEligibleLink keeps the items that may be a link target of itemID
+// (short ID allowed); the rule is itemcore's LinkRule. An unknown item selects
+// nothing.
+func filterByEligibleLink(items []*item.Item, itemID string, core *itemcore.Core) []*item.Item {
+	id, ok := core.NormalizeID(itemID)
+	if !ok {
+		return nil
+	}
+	rule := core.LinkRule(id)
+	var result []*item.Item
+	for _, b := range items {
+		if rule.Allows(b) {
 			result = append(result, b)
 		}
 	}

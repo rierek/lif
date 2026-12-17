@@ -11,7 +11,8 @@ import (
 	"github.com/rierek/lif/pkg/itemgraph/model"
 )
 
-// ErrUnknownRoot marks a descendantsOf filter whose root item does not exist.
+// ErrUnknownRoot marks a descendantsOf, eligibleParentFor or eligibleLinkFor
+// filter that names an item that does not exist.
 var ErrUnknownRoot = errors.New("unknown item")
 
 // Item returns a single item by ID, or nil if not found.
@@ -54,9 +55,9 @@ func (r *CoreResolver) ItemIDs(ctx context.Context, filter *model.ItemFilter) ([
 // filtered returns the items matching filter, unsorted. searched reports
 // that filter.Search was set, so the order is the search relevance order.
 func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, searched bool, err error) {
-	if filter != nil && filter.DescendantsOf != nil && *filter.DescendantsOf != "" {
-		if _, ok := r.Core.NormalizeID(*filter.DescendantsOf); !ok {
-			return nil, false, fmt.Errorf("descendantsOf: %w %q", ErrUnknownRoot, *filter.DescendantsOf)
+	if filter != nil {
+		if err := r.checkFilterIDs(filter); err != nil {
+			return nil, false, err
 		}
 	}
 	if filter != nil && filter.Search != nil && *filter.Search != "" {
@@ -69,6 +70,37 @@ func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, s
 		items = r.Core.All()
 	}
 	return ApplyFilter(items, filter, r.Core), searched, nil
+}
+
+// checkFilterIDs answers an error naming the field and the ID for the first
+// item ID in filter that does not exist.
+func (r *CoreResolver) checkFilterIDs(filter *model.ItemFilter) error {
+	known := func(field, id string) error {
+		if id == "" {
+			return nil
+		}
+		if _, ok := r.Core.NormalizeID(id); !ok {
+			return fmt.Errorf("%s: %w %q", field, ErrUnknownRoot, id)
+		}
+		return nil
+	}
+	if filter.DescendantsOf != nil {
+		if err := known("descendantsOf", *filter.DescendantsOf); err != nil {
+			return err
+		}
+	}
+	for _, id := range filter.EligibleParentFor {
+		if id == "" {
+			return fmt.Errorf("eligibleParentFor: %w %q", ErrUnknownRoot, id)
+		}
+		if err := known("eligibleParentFor", id); err != nil {
+			return err
+		}
+	}
+	if filter.EligibleLinkFor != nil {
+		return known("eligibleLinkFor", *filter.EligibleLinkFor)
+	}
+	return nil
 }
 
 // sortItems sorts using the same logic as CLI and TUI.

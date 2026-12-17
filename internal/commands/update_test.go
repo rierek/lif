@@ -498,6 +498,31 @@ func TestUpdateCmdReparentsSeveralItems(t *testing.T) {
 	}
 }
 
+func TestUpdateCmdNewParentClearsOrder(t *testing.T) {
+	setupUpdateTest(t)
+	batchUpdateFixtures(t)
+	for _, id := range []string{"beans-test1", "beans-upt02"} {
+		b, err := core.Get(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.Order = "V"
+		if err := core.Update(b, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, _, err := runRootInDir(t, core.Root(), "update", "--parent", "beans-upe01", "beans-test1"); err != nil {
+		t.Fatalf("update error = %v", err)
+	}
+	if got := diskItem(t, "beans-test1"); got.Parent != "beans-upe01" || got.Order != "" {
+		t.Errorf("reparented item: parent = %q, order = %q, want beans-upe01 and none", got.Parent, got.Order)
+	}
+	if got := diskItem(t, "beans-upt02").Order; got != "V" {
+		t.Errorf("untouched item: order = %q, want V", got)
+	}
+}
+
 func TestUpdateCmdBatchWritesNothingOnUnknownID(t *testing.T) {
 	setupUpdateTest(t)
 	batchUpdateFixtures(t)

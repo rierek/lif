@@ -760,6 +760,12 @@ input ItemFilter {
   excludeImplicitTerminal: Boolean
   "Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error."
   descendantsOf: ID
+  "Include only the items that may become the parent of all of these items: valid parent type, not one of them, not a descendant of one of them, not in an archive status. An unknown ID is an error."
+  eligibleParentFor: [ID!]
+  "Include only the items that may become the parent of a new item of this type (the type rule and the archive rule of eligibleParentFor, nothing to exclude). An unknown type counts as the lowest rank, as everywhere else."
+  eligibleParentForType: String
+  "Include only the items that may be a blocking or blocked-by target of this item: not the item, not its descendants, not its ancestors. An unknown ID is an error."
+  eligibleLinkFor: ID
 }
 
 "A deleted item that waits in the trash"

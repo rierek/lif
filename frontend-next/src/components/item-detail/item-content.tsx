@@ -23,6 +23,7 @@ import {
 import { ItemTags } from '@/components/item-edit/tag-picker';
 import { Description } from './description';
 import { ItemMeta } from './header-meta';
+import { ParentControls } from './parent-controls';
 
 /** What the host of the content decides: where an item opens and what scoping the list means. */
 export interface ItemNav {
@@ -198,8 +199,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   const propsId = `${useId()}-properties`;
   const fileId = `${useId()}-file`;
   const tagsId = `${useId()}-tags`;
-  // An item of the live store has its tags in the picker, also when it has none; an archived one only lists them.
-  const hasProps = (row?.parentId && parent) || stored || (row && row.tags.length > 0) || extra.length > 0;
+  const hasProps = row !== undefined;
 
   // One column, in reading order (also the DOM and Tab order): state, properties, relations, description, attachments, file. From the `@3xl`
   // width of the container on, the properties and the file move to the side column by grid placement; the rest stays in the main column.
@@ -278,9 +278,9 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
           <section aria-labelledby={propsId} className="grid grid-cols-1 gap-1 @3xl:col-start-2 @3xl:row-start-1 @3xl:row-span-(--main) @3xl:self-start">
             <Heading id={propsId}>Properties</Heading>
             <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-              {row?.parentId && parent && (
+              {row && (
                 <Prop label="Parent" testId="parent">
-                  {chain.length > 1 && (
+                  {parent && chain.length > 1 && (
                     <nav aria-label="Ancestors" className="text-xs text-text-muted">
                       <ol className="flex flex-wrap gap-x-1">
                         {chain.slice(0, -1).map((ancestor) => (
@@ -297,7 +297,9 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
                       </ol>
                     </nav>
                   )}
-                  {parent.row ? (
+                  {!parent ? (
+                    <p className="text-text-muted">No parent</p>
+                  ) : parent.row ? (
                     <p className={rowClass}>
                       <StatusDot status={parent.row.status} />
                       <ItemLink nav={nav} id={parent.id} title={parent.row.title}>
@@ -307,6 +309,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
                   ) : (
                     <p>{parent.id}</p>
                   )}
+                  <ParentControls id={id} parentId={row.parentId} />
                 </Prop>
               )}
               {stored && (

@@ -61,13 +61,16 @@ export class ItemsPage {
   /** The items table by its name, and the status sections in it. */
   table = () => this.page.getByRole('grid', { name: 'Items' });
   sections = () => this.page.getByTestId('section');
-  /** The names the badges of a row show, as `{ status, type, priority }`; a grouped table shows the status in the heading above the row. */
+  /** The names the badges of a row show, as `{ status, type, priority }`; a grouped table shows the status in the heading above the row, the default priority shows `''`. */
   badges = async (title: string | RegExp) => {
     const row = this.row(title);
     const heading = row.locator('xpath=preceding-sibling::tr[.//*[@data-testid="section"]][1]').getByTestId('section');
     const [status, type, priority] = await Promise.all([
       heading.getAttribute('data-status'),
-      ...['type', 'priority'].map((id) => row.getByTestId(id).textContent())
+      ...['type', 'priority'].map(async (id) => {
+        const cell = row.getByTestId(id);
+        return (await cell.count()) > 0 ? cell.textContent() : ''; // the default priority leaves its cell empty
+      })
     ]);
     return { status, type: type?.trim(), priority: priority?.trim() };
   };

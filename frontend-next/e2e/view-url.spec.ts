@@ -33,6 +33,22 @@ test.describe('sort and the URL', () => {
     await expect(page.getByTestId('section')).toHaveCount(0);
   });
 
+  test('a time key ascending is old to new, descending new to old', async ({ page, lif }) => {
+    await lif.create('Old');
+    // The files carry whole seconds.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await lif.create('New');
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(count(page)).toHaveText('2 items');
+
+    await find(page).sortBy('Updated');
+    await expect.poll(() => titles(page)).toEqual(['Old', 'New']);
+    await find(page).sortBy('-Updated');
+    await expect.poll(() => titles(page)).toEqual(['New', 'Old']);
+    await find(page).sortBy('Created');
+    await expect.poll(() => titles(page)).toEqual(['Old', 'New']);
+  });
+
   test('a search sets no sort key: relevance is the order until a key is set', async ({ page, lif }) => {
     await seed(lif);
     await page.goto(`${lif.baseURL}/items`);

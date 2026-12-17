@@ -12,6 +12,7 @@ import (
 	"log"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -1395,6 +1396,63 @@ func (r *subscriptionResolver) WorkspaceStatuses(ctx context.Context) (<-chan []
 					return
 				}
 				emit()
+			}
+		}
+	}()
+
+	return out, nil
+}
+
+// ItemIdsChanged is the resolver for the itemIdsChanged field.
+func (r *subscriptionResolver) ItemIdsChanged(ctx context.Context, filter *model.ItemFilter) (<-chan []string, error) {
+	// Subscribe before the first read so no change between the two is lost.
+	eventCh, unsubscribe := r.Core.Subscribe()
+
+	last, err := r.CoreResolver.ItemIDs(ctx, filter)
+	if err != nil {
+		unsubscribe()
+		return nil, err
+	}
+
+	out := make(chan []string, 4)
+	go func() {
+		defer unsubscribe()
+		defer close(out)
+
+		send := func(ids []string) bool {
+			select {
+			case out <- ids:
+				return true
+			case <-ctx.Done():
+				return false
+			}
+		}
+		if !send(last) {
+			return
+		}
+
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case _, ok := <-eventCh:
+				if !ok {
+					return
+				}
+				// One read per batch: the set is recomputed from the store, so
+				// a burst costs one query and at most one message. A failing
+				// re-run (descendantsOf item deleted) leaves an empty set.
+				ids, err := r.CoreResolver.ItemIDs(ctx, filter)
+				if err != nil {
+					ids = []string{}
+				}
+				if slices.Equal(ids, last) {
+					continue
+				}
+				last = ids
+				if !send(ids) {
+					return
+				}
 			}
 		}
 	}()

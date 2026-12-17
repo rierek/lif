@@ -198,6 +198,13 @@ type Subscription {
   The main workspace uses ID "__central__".
   """
   workspaceStatuses: [WorkspaceStatus!]!
+
+  """
+  Subscribe to the ID set `itemIds(filter:)` returns. Emits the current set
+  first, then a new set whenever a change alters it (once per change batch at
+  most). A change that leaves the set as it was emits nothing.
+  """
+  itemIdsChanged(filter: ItemFilter): [ID!]!
 }
 
 """

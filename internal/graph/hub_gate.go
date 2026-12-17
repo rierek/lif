@@ -84,6 +84,7 @@ var rootFieldClasses = map[string]fieldClass{
 	"Mutation.executeAgentAction":         hubField,
 
 	"Subscription.itemChanged":         itemField,
+	"Subscription.itemIdsChanged":      itemField,
 	"Subscription.worktreesChanged":    hubField,
 	"Subscription.agentSessionChanged": hubField,
 	"Subscription.activeAgentStatuses": hubField,

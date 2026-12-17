@@ -209,3 +209,28 @@ func TestHubEveryRootFieldHasAClass(t *testing.T) {
 		}
 	}
 }
+
+// TestHubGateKeepsItemIDQueries: itemIds and itemIdsChanged are item fields
+// like items and itemChanged; the hub gate passes them in files-only mode.
+func TestHubGateKeepsItemIDQueries(t *testing.T) {
+	exec, _, _ := hubExec(t, true)
+	if resp := run(t, exec, `mutation { createItem(input: {title: "Plan"}) { id } }`); len(resp.Errors) > 0 {
+		t.Fatalf("createItem: %v", resp.Errors)
+	}
+	resp := run(t, exec, `{ itemIds }`)
+	if len(resp.Errors) > 0 {
+		t.Fatalf("itemIds: %v", resp.Errors)
+	}
+	var got struct{ ItemIds []string }
+	if err := json.Unmarshal(resp.Data, &got); err != nil || len(got.ItemIds) != 1 {
+		t.Fatalf("itemIds = %s (%v), want one ID", resp.Data, err)
+	}
+	resp = run(t, exec, `subscription { itemIdsChanged }`)
+	if len(resp.Errors) > 0 {
+		t.Fatalf("itemIdsChanged: %v", resp.Errors)
+	}
+	var first struct{ ItemIdsChanged []string }
+	if err := json.Unmarshal(resp.Data, &first); err != nil || len(first.ItemIdsChanged) != 1 {
+		t.Fatalf("first itemIdsChanged payload = %s (%v), want the one ID", resp.Data, err)
+	}
+}

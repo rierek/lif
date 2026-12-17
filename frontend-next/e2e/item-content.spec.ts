@@ -80,8 +80,10 @@ test.describe('item content', () => {
     expect(linkBox!.height).toBeLessThan(40); // one text line, not a wrapped block
     expect(linkBox!.width).toBeGreaterThan(em * 6); // 12ch is the least the title gets
     expect(rowBox!.height).toBeLessThan(70); // title line plus chip line
-    // The 320 px drawer cannot hold three chips and 12ch of title: the chips sit whole below the title, inside the row.
-    expect(chipBox!.y).toBeGreaterThanOrEqual(linkBox!.y + linkBox!.height - 1);
+    // The narrow drawer (the edge drawer under md, under 400 px) cannot hold three chips and 12ch of title: the chips sit whole below
+    // the title. The docked 28 rem column holds them on the title line. In both the chips stay inside the row.
+    const narrow = (await app.items.drawer().boundingBox())!.width < 400;
+    if (narrow) expect(chipBox!.y).toBeGreaterThanOrEqual(linkBox!.y + linkBox!.height - 1);
     expect(chipBox!.y + chipBox!.height).toBeLessThanOrEqual(rowBox!.y + rowBox!.height);
     expect(chipBox!.x + chipBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
     expect(await link.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
@@ -92,7 +94,7 @@ test.describe('item content', () => {
     const parent = await lif.create(long('Parent'), { type: 'epic' });
     const blocker = await lif.create(long('Blocker'));
     const subject = await lif.create('Subject', { parent, blockedBy: blocker });
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     const details = app.items.details();
     for (const what of ['Parent', 'Blocker']) {
       const link = details.locator(`a[title^="${what} title"]`).first();

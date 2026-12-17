@@ -72,7 +72,7 @@ func TestFindMainItemFile(t *testing.T) {
 			t.Errorf("after unarchive: findMainBeanFile() = %q, want %q", got, want)
 		}
 
-		if err := core.Delete("path-1"); err != nil {
+		if err := core.Delete("path-1", nil); err != nil {
 			t.Fatalf("Delete(): %v", err)
 		}
 		if got := mainPathRel(t, core, "path-1"); got != "" {

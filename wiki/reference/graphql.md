@@ -41,7 +41,7 @@ curl -s -X POST http://localhost:8080/api/graphql \
 
 One schema file holds the item operations and, next to them, operations for `lif-serve` only: worktrees, agent sessions, terminal, file changes and diffs, run and stop, open in editor. In the CLI mode the mutations of that group fail (`worktree support not available`, `agent manager not available`, `terminal support not available`). Some query-only fields of the group still answer in the CLI when they need no manager, such as `{ agentEnabled }`.
 
-Item operations: `item`, `items`, `createItem`, `updateItem`, `deleteItem`, `setParent`, `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`, `archiveItem`, `saveItem`, `saveDirtyItems`, and the subscription `itemChanged`.
+Item operations: `item`, `items`, `createItem`, `updateItem`, `updateItems`, `deleteItem`, `completeItem`, `scrapItem`, `restoreItem`, `emptyTrash`, `trashedItems`, `setParent`, `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`, `archiveItem`, `saveItem`, `saveDirtyItems`, and the subscription `itemChanged`.
 
 `status`, `type` and `priority` are plain `String` fields, not enums. Valid values come from the [configuration](../configuration/). Custom scalars: `Time`, `Map`.
 
@@ -53,6 +53,7 @@ Main fields of `Item`:
 | `status`, `type`, `priority`, `tags`, `order` | Classification. |
 | `createdAt`, `updatedAt` | Timestamps (`Time`). |
 | `parent`, `children`, `blocking`, `blockedBy` | Relationships; the lists take their own `filter`. |
+| `incomingLinks` | The items that link to this one, archived ones included: `kind` (`parent`, `blocking` or `blocked_by`) and `item`. A delete removes these links. |
 | `etag` | Hash of the file; pass it as `ifMatch`. |
 | `isDirty` | Unsaved changes in memory. |
 | `implicitStatus`, `implicitStatusFrom` | Status derived from children or blockers. |
@@ -62,6 +63,7 @@ Main fields of `Item`:
 
 - `item(id: ID!)`: full ID or short ID without prefix. Returns `null` if nothing matches.
 - `items(filter: ItemFilter)`: all matching items, in the default sort order of `lif list`.
+- `trashedItems`: the deleted items that wait in the trash, newest first: `id`, `title`, `type`, `deletedAt`.
 - `projectName`, `mainBranch`: project data.
 - `statuses`, `types`, `priorities`: the configured names in config order. Each entry has `name` and `color`: a tone name such as `green`, a lowercase `#rrggbb` or `#rgb` code, or an empty string when the config sets no valid color. The web UI reads them.
 
@@ -83,7 +85,12 @@ GraphQL has no `ready` argument. `lif next` and `lif list --ready` build "ready"
 
 - `createItem(input: CreateItemInput!)`: `title`, `type`, `status`, `priority`, `tags`, `body`, `parent`, `blocking`, `blockedBy`, `prefix`.
 - `updateItem(id, input: UpdateItemInput!)`: the same fields, plus `addTags`/`removeTags`, `bodyMod`, `order`, `ifMatch`. Only supplied fields change.
-- `deleteItem(id)`: removes incoming links in other items automatically.
+- `updateItems(changes: [ItemChangeInput!]!)`: one `updateItem` per item, `ItemChangeInput` is `{id, input}` and the `input` carries its own `ifMatch`. Every change is checked before the first write: the item exists, its ID occurs once, the `ifMatch` matches, and the parent, type, link and status rules of `updateItem` hold. One refusal writes nothing, and no gate runs for the check. Then the changes are written in order, each as an `updateItem` with its gate and its own `itemChanged` event. The call takes 1 to 5000 changes, else `VALIDATION_ERROR`. On failure `extensions.code` is the first failure's code, `extensions.failures` lists `{id, code, message}` (all refused changes after the check, the one failed write after a write), `extensions.written` lists `{id, etag}` and `extensions.skipped` the IDs not written. Returns the written items in input order.
+- `deleteItem(id, ifMatch)`: moves the item into the trash (see `restoreItem`) and removes incoming links in other items automatically. An `ifMatch` that differs from the etag of the item file fails with `CONFLICT` before any file changes; with `require_if_match` set, a missing `ifMatch` is refused like an update.
+- `restoreItem(id)`: brings a trashed item back with its attachments and the links whose linking item still exists. Returns `item` and `notRestoredLinks` (`from`, `kind`, `to`): links that could not come back because the linking item is gone, has another parent or cannot be written, and, with `to` set, links of the restored item itself that were dropped because the item they pointed at is gone (an item in the trash is not gone). Fails with `CONFLICT` when the ID or its path is in use again.
+- `emptyTrash(before)`: removes trashed items for good, all of them or those deleted at or before `before`, and returns how many. The web UI sends the deletion time of the newest item it listed, so an item deleted after the list was made stays.
+- `completeItem(id, summary, commit, ifMatch)`: sets the status `completed`, as `lif complete` does. A `summary` is appended under `## Summary of Changes`. A `commit` is a git ref in the project; the server writes its full SHA into the configured commit field and answers `VALIDATION_ERROR` when it does not resolve. A stale `ifMatch` answers `CONFLICT`, a status policy that is not met answers `POLICY_VIOLATION`; nothing is written in either case.
+- `scrapItem(id, reason, ifMatch)`: sets the status `scrapped`, as `lif scrap` does. The `reason` is required and is appended under `## Reason for Scrapping`. `ifMatch` and the status policy behave as in `completeItem`.
 - `setParent(id, parentId, ifMatch)`: checks the type hierarchy.
 - `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`: each with `ifMatch`.
 - `archiveItem(id)`: moves an item with an archive status to `archive/`.
@@ -153,6 +160,8 @@ lif graphql --json '{ items(filter:{type:["epic"]}) { id children { id status } 
 - A write that fails with an ETag conflict, a status policy, a blocking gate or a validation error also has `errors[0].extensions.code`: `CONFLICT`, `POLICY_VIOLATION` or `VALIDATION_ERROR`, the codes of `--json`. A blocking gate adds `extensions.hook` (name of the gate), `extensions.itemId` and `extensions.output` (the first 8 KiB of the gate output). Other errors have no `extensions`.
 - `updateItem` has no input for extra front-matter keys, so a hook that watches an extra key (`changed: [target]`) never fires from the web UI or GraphQL. The schema has no query or mutation for tasks, hooks or trust state.
 - Write validation is the same as in the CLI: title not empty, without control characters (NUL, newline, escape), and at most 1000 characters, body at most 1 MiB, tags match the tag pattern, `body` and `bodyMod` exclusive. Type, status and priority names are checked against the configured tables for the supplied fields.
+- Links are removed on both sides. `removeBlocking`, `removeBlockedBy` and `updateItem` with `removeBlocking` or `removeBlockedBy` remove the link from the item's file under `ifMatch`, and then from the other item's file when that declares it (a link can sit in either file, or in both). A failed write of the first item leaves the other file alone. In `updateItems`, when the other item has a change in the same call, the removal runs inside that change and the item is written once, with its own `ifMatch`; otherwise the other file is edited with its current etag and the item is not listed in `written`. The same holds for `lif update --remove-blocking` and `--remove-blocked-by`.
+- Adding a link that the other item's file already declares fails with `VALIDATION_ERROR` "A already blocks B" and writes nothing. Adding a link the item's own file declares is a no-op.
 - Parent rules apply on `createItem` (with `parent`), `setParent` and `updateItem` with `parent` or a changed `type`: the `parents` list or rank rule, and the cycle check, as in [Configuration](../configuration/types-and-statuses/#types-ranks-and-hierarchy-rules).
 
 ```text

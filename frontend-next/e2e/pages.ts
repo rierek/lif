@@ -71,11 +71,50 @@ export class ItemsPage {
   };
 
   drawer = () => this.page.getByRole('dialog');
-  drawerTitle = (title: string) => this.drawer().getByText(title, { exact: true });
+  /** The heading of the drawer: its name is the stored title, the button and field inside it come from `ItemEditPage`. */
+  drawerTitle = (title: string) => this.drawer().getByRole('heading', { name: title, exact: true });
   closeButton = () => this.drawer().getByRole('button', { name: 'Close' });
   /** The row of the open item. */
   selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
   details = (): Locator => this.page.getByTestId('details');
+
+  /** The Complete and Scrap row of the drawer, and its two buttons. */
+  actions = () => this.drawer().getByTestId('item-actions');
+  completeButton = () => this.actions().getByRole('button', { name: 'Complete' });
+  scrapButton = () => this.actions().getByRole('button', { name: 'Scrap' });
+  deleteButton = () => this.actions().getByRole('button', { name: 'Delete' });
+}
+
+/** The field controls of the open drawer and what a refused or conflicting write shows. */
+export class ItemEditPage {
+  constructor(private page: Page) {}
+
+  private drawer = () => this.page.getByRole('dialog');
+  /** The button of a field menu in the header: `Status`. */
+  menuButton = (field: string) => this.drawer().getByTestId(`${field.toLowerCase()}-menu`);
+  /** The open menu of a field and its choices. */
+  menu = (field: string) => this.page.getByRole('menu', { name: field });
+  choice = (field: string, name: string) => this.menu(field).getByRole('menuitemradio', { name, exact: true });
+  /** Opens the menu of a field and picks a choice. */
+  async pick(field: string, name: string) {
+    await this.menuButton(field).click();
+    await this.choice(field, name).click();
+  }
+
+  /** The tags of the open item: the combobox, its chips (by the name of their remove button), and its options. */
+  tags = () => this.drawer().getByRole('combobox', { name: 'Tags' });
+  tagChip = (tag: string) => this.drawer().getByRole('button', { name: `Remove ${tag}` });
+  tagOption = (name: string | RegExp) => this.page.getByRole('option', { name });
+
+  /** The title: the button that opens the field, and the field. */
+  titleButton = () => this.drawer().getByRole('button', { name: 'Edit title' });
+  titleField = () => this.drawer().getByRole('textbox', { name: 'Title' });
+
+  /** The message of a refused write, below the header. */
+  notice = () => this.drawer().getByTestId('write-notice');
+  banner = () => this.drawer().getByTestId('conflict-banner');
+  bannerButton = (name: 'Reload' | 'Show differences' | 'Hide differences' | 'Keep mine') => this.banner().getByRole('button', { name });
+  differences = () => this.banner().getByTestId('conflict-difference');
 }
 
 /** The app at `base`, with its page objects. */
@@ -84,6 +123,7 @@ export class App {
   readonly connection: ConnectionIndicator;
   readonly items: ItemsPage;
   readonly theme: ThemeControlPage;
+  readonly edit: ItemEditPage;
 
   constructor(
     readonly page: Page,
@@ -93,6 +133,7 @@ export class App {
     this.connection = new ConnectionIndicator(page);
     this.items = new ItemsPage(page);
     this.theme = new ThemeControlPage(page);
+    this.edit = new ItemEditPage(page);
   }
 
   goto = (path = '/') => this.page.goto(`${this.base}${path}`);

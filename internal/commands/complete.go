@@ -10,7 +10,7 @@ import (
 	"github.com/rierek/lif/internal/ui"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
-	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/spf13/cobra"
 )
 
@@ -40,8 +40,8 @@ written, so an unknown ID or a policy violation leaves the whole batch alone.`,
 		}
 
 		// Validate the status
-		if !cfg.IsValidStatus("completed") {
-			return cmdError(completeJSON, output.ErrValidation, "invalid status: completed (must be %s)", strings.Join(cfg.StatusNames(), ", "))
+		if !cfg.IsValidStatus(itemgraph.StatusCompleted) {
+			return cmdError(completeJSON, output.ErrValidation, "invalid status: %s (must be %s)", itemgraph.StatusCompleted, strings.Join(cfg.StatusNames(), ", "))
 		}
 
 		if err := validateExtraKeys(completeSet, nil); err != nil {
@@ -73,25 +73,19 @@ written, so an unknown ID or a policy violation leaves the whole batch alone.`,
 			setMap[cfg.GetCommitField()] = sha
 		}
 
-		// Build the update input
-		status := "completed"
-		input := model.UpdateItemInput{
-			Status: &status,
-		}
-
-		// Handle optional summary. Resolved once, before the loop: with "-"
-		// this reads stdin, and stdin can only be drained once — inside the
-		// loop every item after the first would get an empty section.
+		// Build the update input. The summary is resolved once, before the
+		// loop: with "-" this reads stdin, and stdin can only be drained
+		// once — inside the loop every item after the first would get an
+		// empty section.
+		summary := ""
 		if completeSummary != "" {
-			appendText, err := resolveAppendContent(completeSummary)
+			summary, err = resolveAppendContent(completeSummary)
 			if err != nil {
 				return cmdError(completeJSON, output.ErrValidation, "failed to resolve summary: %v", err)
 			}
-			summarySection := "## Summary of Changes\n\n" + appendText
-			input.BodyMod = &model.BodyModification{
-				Append: &summarySection,
-			}
 		}
+		input := itemgraph.CompleteInput(summary)
+		status := itemgraph.StatusCompleted
 
 		if err := preflightStatusPolicy(targets, status, setMap); err != nil {
 			return mutationError(completeJSON, err)

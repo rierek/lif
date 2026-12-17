@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { basepath } from '@/lib/paths';
 import { Shell } from '@/components/shell/shell';
 import { ItemsPage } from '@/routes/items';
@@ -24,7 +24,14 @@ const itemsRoute = createRoute({
   })
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, itemsRoute]);
+// The Trash page stays out of the first load.
+const trashRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'trash',
+  component: lazyRouteComponent(() => import('@/routes/trash'))
+});
+
+const routeTree = rootRoute.addChildren([indexRoute, itemsRoute, trashRoute]);
 
 // basepath comes from document.baseURI, which lif-serve sets per request.
 export const router = createRouter({ routeTree, basepath, parseSearch, stringifySearch });

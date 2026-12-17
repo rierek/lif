@@ -104,7 +104,7 @@ func TestIncomingIndexStaysConsistent(t *testing.T) {
 		}
 		warmIncoming(core, "target")
 
-		if err := core.Delete("linker"); err != nil {
+		if err := core.Delete("linker", nil); err != nil {
 			t.Fatalf("Delete(): %v", err)
 		}
 		if got := core.FindIncomingLinks("target"); len(got) != 0 {

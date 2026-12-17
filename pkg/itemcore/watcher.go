@@ -1,8 +1,11 @@
 package itemcore
 
 import (
+	"cmp"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -313,7 +316,21 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 
 	var events []ItemEvent
 
-	for path, op := range changes {
+	// Removals first. A title edit re-slugs the file: the old path goes and a
+	// new one for the same ID appears. In map order the old path's removal can
+	// run after the new path loaded and delete the item that just arrived.
+	gone := func(op fsnotify.Op) int {
+		if op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+			return 0
+		}
+		return 1
+	}
+	paths := slices.SortedFunc(maps.Keys(changes), func(a, b string) int {
+		return cmp.Compare(gone(changes[a]), gone(changes[b]))
+	})
+
+	for _, path := range paths {
+		op := changes[path]
 		filename := filepath.Base(path)
 		id, _ := item.ParseFilename(filename)
 

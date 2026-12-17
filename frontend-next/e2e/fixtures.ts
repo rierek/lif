@@ -1,18 +1,8 @@
 import { test as base } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
-import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-/** A port the OS just gave out: two runs in two worktrees do not agree on a range. */
-async function freePort(): Promise<number> {
-  const probe = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
-  const { port } = probe.address() as { port: number };
-  await new Promise((resolve) => probe.close(resolve));
-  return port;
-}
 
 const GIT_ENV = {
   ...process.env,
@@ -60,39 +50,53 @@ function createLifTemplate(lifBin: string): string {
 }
 
 /**
- * Wait for a server to start accepting TCP connections, then verify HTTP.
- * Uses TCP connect first (faster than full HTTP fetch for early polls).
+ * Starts lif-serve on a port it picks itself (`--port 0`) and returns the port from its own
+ * "Listening on" line. A port probed beforehand and closed again can reach two workers at once:
+ * one server then answers for both, and the other test fails when the first one stops it.
  */
-async function waitForServer(port: number, server: ChildProcess, timeoutMs = 10_000): Promise<void> {
-  const start = Date.now();
-  const alive = () => server.exitCode === null && server.signalCode === null;
-  // First, wait for TCP port to open (much faster than HTTP fetch)
-  while (alive() && Date.now() - start < timeoutMs) {
-    const connected = await new Promise<boolean>((resolve) => {
-      const socket = connect(port, '127.0.0.1');
-      socket.once('connect', () => {
-        socket.destroy();
-        resolve(true);
-      });
-      socket.once('error', () => {
-        socket.destroy();
-        resolve(false);
+async function startServer(
+  lifServe: string,
+  args: string[],
+  opts: { cwd: string; timeoutMs?: number }
+): Promise<{ server: ChildProcess; port: number }> {
+  const server = spawn(lifServe, ['--port', '0', ...args], {
+    cwd: opts.cwd,
+    env: { ...process.env, GIN_MODE: 'release' },
+    stdio: 'pipe'
+  });
+  try {
+    const port = await new Promise<number>((resolve, reject) => {
+      let out = '';
+      const fail = (why: string) => reject(new Error(`lif-serve ${why}\n${out}`));
+      const timer = setTimeout(() => fail(`did not listen within ${opts.timeoutMs ?? 20_000} ms`), opts.timeoutMs ?? 20_000);
+      server.once('exit', () => fail('exited'));
+      server.stderr!.resume();
+      server.stdout!.on('data', (chunk: Buffer) => {
+        out += chunk;
+        const m = /Listening on 127\.0\.0\.1:(\d+)/.exec(out);
+        if (m) {
+          clearTimeout(timer);
+          resolve(Number(m[1]));
+        }
       });
     });
-    if (connected) break;
-    await new Promise((r) => setTimeout(r, 25));
-  }
-  // Then verify HTTP is actually ready
-  while (alive() && Date.now() - start < timeoutMs) {
-    try {
-      const res = await fetch(`http://localhost:${port}/`);
-      if (res.ok) return;
-    } catch {
-      // not ready yet
+    server.stdout!.removeAllListeners('data');
+    server.stdout!.resume(); // an unread pipe would block the server once its buffer is full
+    // The line comes before the first request is served: ask until the server answers.
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      try {
+        if ((await fetch(`http://127.0.0.1:${port}/`)).ok) return { server, port };
+      } catch {
+        // not accepting yet
+      }
+      if (Date.now() > deadline) throw new Error(`lif-serve on port ${port} answers no request within 10 s`);
+      await new Promise((r) => setTimeout(r, 25));
     }
-    await new Promise((r) => setTimeout(r, 50));
+  } catch (err) {
+    server.kill();
+    throw err;
   }
-  throw new Error(`Server on port ${port} did not start (${alive() ? `after ${timeoutMs}ms` : 'it exited'})`);
 }
 
 /**
@@ -126,13 +130,21 @@ class LifCLI {
     return id;
   }
 
-  async waitServed(id: string, title: string): Promise<void> {
-    for (let i = 0; i < 200; i++) {
-      const data = await this.graphql<{ item: { title: string } | null }>(`{ item(id: "${id}") { title } }`);
-      if (data?.item?.title === title) return;
+  /** Polls until the server (file watcher) serves the item with this title; the deadline, not a count, ends it. */
+  async waitServed(id: string, title: string, timeoutMs = 15_000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    let last = 'no answer';
+    while (Date.now() < deadline) {
+      try {
+        const data = await this.graphql<{ item: { title: string } | null }>(`{ item(id: "${id}") { title } }`);
+        if (data?.item?.title === title) return;
+        last = `title ${JSON.stringify(data?.item?.title)}`;
+      } catch (err) {
+        last = String(err);
+      }
       await new Promise((r) => setTimeout(r, 25));
     }
-    throw new Error(`item ${id} not served with title ${title}`);
+    throw new Error(`item ${id} not served with title ${title} within ${timeoutMs} ms (last: ${last})`);
   }
 
   update(id: string, opts: { status?: string; priority?: string; type?: string }): void {
@@ -205,33 +217,16 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
 
     const lifPath = join(projectDir, '.lif');
 
-    // A free port per start. Another run may take it between the probe and the bind:
-    // then lif-serve exits at once and the next attempt picks another port.
-    let port = 0;
-    let server!: ChildProcess;
+    let server: ChildProcess | undefined;
     try {
-      for (let attempt = 1; ; attempt++) {
-        port = await freePort();
-        server = spawn(lifServe, ['--port', String(port), '--lif-path', lifPath, '--ui-dir', uiDir], {
-          cwd: projectDir,
-          env: { ...process.env, GIN_MODE: 'release' },
-          stdio: 'pipe'
-        });
-        try {
-          await waitForServer(port, server);
-          break;
-        } catch (err) {
-          server.kill();
-          if (attempt === 3) throw err;
-        }
-      }
+      let port: number;
+      ({ server, port } = await startServer(lifServe, ['--lif-path', lifPath, '--ui-dir', uiDir], { cwd: projectDir }));
 
-      // Set the base URL for this test's page
-      await page.goto(`http://localhost:${port}/`);
+      await page.goto(`http://127.0.0.1:${port}/`);
       // Navigate away so tests start fresh with goto()
       await page.goto('about:blank');
 
-      const cli = new LifCLI(lifPath, projectDir, lifBin, `http://localhost:${port}`);
+      const cli = new LifCLI(lifPath, projectDir, lifBin, `http://127.0.0.1:${port}`);
       await use(cli);
     } finally {
       server?.kill();

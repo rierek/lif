@@ -235,7 +235,7 @@ type ComplexityRoot struct {
 	Subscription struct {
 		ActiveAgentStatuses func(childComplexity int) int
 		AgentSessionChanged func(childComplexity int, itemID string) int
-		ItemChanged         func(childComplexity int, includeInitial *bool) int
+		ItemChanged         func(childComplexity int, includeInitial *bool, includeArchived *bool) int
 		WorkspaceStatuses   func(childComplexity int) int
 		WorktreesChanged    func(childComplexity int) int
 	}
@@ -335,7 +335,7 @@ type QueryResolver interface {
 	ListFiles(ctx context.Context, workspaceID *string, prefix string, limit *int) ([]*model.FileEntry, error)
 }
 type SubscriptionResolver interface {
-	ItemChanged(ctx context.Context, includeInitial *bool) (<-chan *model.ItemChangeEvent, error)
+	ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error)
 	WorktreesChanged(ctx context.Context) (<-chan []*model.Worktree, error)
 	AgentSessionChanged(ctx context.Context, itemID string) (<-chan *model.AgentSession, error)
 	ActiveAgentStatuses(ctx context.Context) (<-chan []*model.ActiveAgentStatus, error)
@@ -1428,7 +1428,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Subscription.ItemChanged(childComplexity, args["includeInitial"].(*bool)), true
+		return e.ComplexityRoot.Subscription.ItemChanged(childComplexity, args["includeInitial"].(*bool), args["includeArchived"].(*bool)), true
 	case "Subscription.workspaceStatuses":
 		if e.ComplexityRoot.Subscription.WorkspaceStatuses == nil {
 			break
@@ -2927,6 +2927,14 @@ func (ec *executionContext) field_Subscription_itemChanged_args(ctx context.Cont
 		return nil, err
 	}
 	args["includeInitial"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "includeArchived",
+		func(ctx context.Context, v any) (*bool, error) {
+			return ec.unmarshalOBoolean2ᚖbool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["includeArchived"] = arg1
 	return args, nil
 }
 
@@ -7184,7 +7192,7 @@ func (ec *executionContext) _Subscription_itemChanged(ctx context.Context, field
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Subscription().ItemChanged(ctx, fc.Args["includeInitial"].(*bool))
+			return ec.Resolvers.Subscription().ItemChanged(ctx, fc.Args["includeInitial"].(*bool), fc.Args["includeArchived"].(*bool))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.ItemChangeEvent) graphql.Marshaler {

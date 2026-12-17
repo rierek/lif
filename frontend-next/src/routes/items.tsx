@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils';
 const ItemDrawer = lazy(() => import('@/routes/item-drawer'));
 
 const TABLE = '[role="grid"][aria-label="Items"]';
+const SELECTED = `${TABLE} tr[aria-selected="true"]`;
+
 export function ItemsPage() {
   const navigate = useNavigate();
   const { history } = useRouter();
@@ -29,10 +31,11 @@ export function ItemsPage() {
   const [dock, setDock] = useState<HTMLElement | null>(null);
   const [expanded, setExpanded] = useState(false);
   // The drawer loads on the first open and stays mounted after it; its content keeps the last item while the panel leaves.
-  const mounted = useRef(false);
-  const shown = useRef(itemId);
-  mounted.current ||= itemId !== null;
-  if (itemId !== null) shown.current = itemId;
+  const [shown, setShown] = useState(itemId);
+  if (itemId !== null && itemId !== shown) setShown(itemId);
+  // The column stays until the panel has left, so the drawer is not moved out of it (and re-mounted as a modal) while it exits.
+  const [held, setHeld] = useState(itemId !== null);
+  if (itemId !== null && !held) setHeld(true);
   const state = useMemo(() => searchToView(search), [search]);
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
@@ -62,26 +65,38 @@ export function ItemsPage() {
   // Opening from the closed state pushes an entry (marked); switching replaces it, so one Back closes however many items were read.
   const openItem = (id: string) =>
     navigate({ to: '.', search: (prev) => ({ ...prev, item: id }), ...(itemId ? { replace: true, state: true as const } : { state: OPENED_HERE }) });
-  // Close undoes the open: back one step when the open added the entry, else a replace.
+  // Close undoes the open: back one step when the open added the entry, else a replace. `back()` is asynchronous and `item`
+  // stays until it lands, so a second close before that must not go back again.
+  const closing = useRef(false);
   const closeItem = () => {
-    if (!itemId) return;
-    if (closeStep(history) === 'back') history.back();
-    else navigate({ to: '.', search: (prev) => ({ ...prev, item: undefined }), replace: true, state: true });
+    if (!itemId || closing.current) return;
+    row.current = document.querySelector(SELECTED) ?? row.current; // a deep link had no row when it opened
+    if (closeStep(history) === 'back') {
+      closing.current = true;
+      history.back();
+    } else navigate({ to: '.', search: (prev) => ({ ...prev, item: undefined }), replace: true, state: true });
   };
 
-  // The row of the open item, kept to return the focus to it at close (the row is no longer selected then).
+  // The row of the open item, kept to return the focus to it at close (the row is no longer selected then). A list hidden by
+  // the expanded drawer takes no focus: it waits for the end of the exit.
   const row = useRef<Element | null>(null);
   const openId = useRef<string | null>(null);
+  const focusLater = useRef(false);
+  const returnFocus = () => {
+    const table = document.querySelector<HTMLElement>(TABLE);
+    const target = (row.current?.isConnected ? row.current : table) as HTMLElement | null;
+    target?.focus();
+    focusLater.current = !!target && document.activeElement !== target;
+  };
   useEffect(() => {
-    if (itemId) {
-      row.current = document.querySelector(`${TABLE} tr[aria-selected="true"]`);
-    } else if (openId.current) {
-      const table = document.querySelector<HTMLElement>(TABLE);
-      const target = row.current?.isConnected ? row.current : (table?.querySelector('tr[tabindex="0"]') ?? table);
-      (target as HTMLElement | null)?.focus();
-    }
+    closing.current = false;
+    if (itemId) row.current = document.querySelector(SELECTED);
+    else if (openId.current) returnFocus();
     openId.current = itemId;
   }, [itemId]);
+  useEffect(() => {
+    if (!held && focusLater.current) returnFocus();
+  }, [held]);
 
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
   const scopable = useMemo(() => {
@@ -91,51 +106,52 @@ export function ItemsPage() {
   }, [all]);
 
   const filtered = isFiltered(state);
-  const docked = desk && itemId !== null;
+  const docked = desk && held;
   return (
     <div className={docked ? cn('grid items-start gap-4', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_28rem]') : undefined}>
       {/* Expanded, the list gives up its room but keeps its width and scroll; hidden, it leaves the tab order and the accessibility tree. */}
       <div className={cn('min-w-0', docked && expanded && 'invisible h-0 overflow-hidden')}>
-      <FindBar
-        state={state}
-        onChange={change}
-        columns={columns}
-        rows={found.rows}
-        total={all.size}
-        scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
-        error={found.error}
-      />
-      <ItemsTable
-        rows={rows}
-        loading={!workflow.ready || (all.size === 0 && !live)}
-        filtered={filtered}
-        state={state}
-        onStateChange={change}
-        scopable={scopable}
-        onScope={(id) => change({ ...state, scope: id })}
-        empty={
-          filtered ? (
-            <FoundNothing state={state} onChange={change} />
-          ) : (
-            <p className="p-4 text-text-muted">
-              No items yet. Create one with <code className="font-mono">lif create</code>.
-            </p>
-          )
-        }
-        selected={itemId}
-        onOpen={openItem}
-      />
+        <FindBar
+          state={state}
+          onChange={change}
+          columns={columns}
+          rows={found.rows}
+          total={all.size}
+          scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
+          error={found.error}
+        />
+        <ItemsTable
+          rows={rows}
+          loading={!workflow.ready || (all.size === 0 && !live)}
+          filtered={filtered}
+          state={state}
+          onStateChange={change}
+          scopable={scopable}
+          onScope={(id) => change({ ...state, scope: id })}
+          empty={
+            filtered ? (
+              <FoundNothing state={state} onChange={change} />
+            ) : (
+              <p className="p-4 text-text-muted">
+                No items yet. Create one with <code className="font-mono">lif create</code>.
+              </p>
+            )
+          }
+          selected={itemId}
+          onOpen={openItem}
+        />
       </div>
       {docked && <aside ref={setDock} aria-label="Item" className="min-w-0" />}
-      {mounted.current && shown.current !== null && (
+      {shown !== null && (
         <Suspense fallback={null}>
           <ItemDrawer
-            id={shown.current}
+            id={shown}
             open={itemId !== null && (!desk || dock !== null)}
             dock={desk ? dock : null}
             expanded={expanded}
             onExpandedChange={setExpanded}
             onClose={closeItem}
+            onClosed={() => setHeld(false)}
           />
         </Suspense>
       )}

@@ -14,6 +14,8 @@ export interface ItemDrawerProps {
   onExpandedChange: (expanded: boolean) => void;
   /** Take `item` out of the URL (`closeItem` of the items page). */
   onClose: () => void;
+  /** The panel has left, after its exit animation. */
+  onClosed: () => void;
 }
 
 const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse' };
@@ -23,7 +25,7 @@ const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse
  * and closes by removing `item`, so every user close (button, Escape, outside press, swipe) acts through `onClose` and nothing here
  * moves history.
  */
-export default function ItemDrawer({ id, open, dock, expanded, onExpandedChange, onClose }: ItemDrawerProps) {
+export default function ItemDrawer({ id, open, dock, expanded, onExpandedChange, onClose, onClosed }: ItemDrawerProps) {
   const item = useItem(id);
   const missing = useStoreLoaded() && !item;
   const title = useRef<HTMLHeadingElement>(null);
@@ -36,6 +38,7 @@ export default function ItemDrawer({ id, open, dock, expanded, onExpandedChange,
       // A docked drawer sits beside the list: a click on a row is no outside press, it switches the item.
       disablePointerDismissal={!!dock}
       onOpenChange={(next) => !next && onClose()}
+      onOpenChangeComplete={(next) => !next && onClosed()}
     >
       <DrawerContent container={dock ?? undefined} width="28rem" initialFocus={title} finalFocus={false}>
         <DrawerHeader ref={title} tabIndex={-1} labels={LABELS}>

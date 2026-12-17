@@ -1,7 +1,6 @@
 import type { HistoryState, RouterHistory } from '@tanstack/react-router';
 
-/** The state of the entry an open pushes. A switch to another item or a close replaces; neither sets it. */
-/** Set on the entry an open of the item drawer pushed: the entry below it is the page without the drawer. */
+/** Set on the entry an open of the item drawer pushed: the entry below it is the page without the drawer. A switch or a close replaces and does not set it. */
 export const OPENED_HERE = { itemOpenedHere: true } as HistoryState;
 
 /**

@@ -99,6 +99,28 @@ test.describe('item drawer', () => {
     await expect(app.items.domRow('Drawer Bravo')).toBeFocused();
   });
 
+  test('two quick clicks on Close step back once and keep the search', async ({ page, lif, app }) => {
+    await seed(lif);
+    await app.goto('/items?q=Drawer');
+    const list = page.url();
+    await app.items.select(/Drawer Alpha/);
+    await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+
+    await app.items.closeButton().click({ clickCount: 2 });
+    await expect(app.items.drawer()).toBeHidden();
+    expect(page.url()).toBe(list);
+    await expect(new FindBarPage(page).search()).toHaveValue('Drawer');
+  });
+
+  test('after a load with item focus returns to that row at close', async ({ page, lif, app }) => {
+    const { b } = await seed(lif);
+    await app.goto(`/items?item=${b}`);
+    await expect(app.items.drawerTitle('Drawer Bravo')).toBeVisible();
+    await app.items.closeButton().click();
+    await expect(app.items.drawer()).toBeHidden();
+    await expect(app.items.domRow('Drawer Bravo')).toBeFocused();
+  });
+
   test('item=<id> of no item shows Item not found with the id and a working close button', async ({ page, lif, app }) => {
     await seed(lif);
     await app.goto('/items?item=nope-1');
@@ -166,6 +188,44 @@ test.describe('item drawer', () => {
       await app.items.closeButton().click();
       await expect(app.items.drawer()).toBeHidden();
       expect(new URL(page.url()).searchParams.get('q')).toBe('Bravo');
+    });
+
+    test('a facet beside the open drawer keeps item; closing keeps the facet', async ({ page, lif, app }) => {
+      const { a } = await seed(lif);
+      await lif.create('Drawer Draft', { status: 'draft', type: 'task' });
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+
+      const find = new FindBarPage(page);
+      await find.openField('Status');
+      await find.valueButton('Not', 'draft').click();
+      await find.close();
+      await expect(app.items.row(/Drawer Draft/)).toHaveCount(0);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      expect(itemParam(page)).toBe(a);
+      expect(new URL(page.url()).searchParams.getAll('x.status')).toEqual(['draft']);
+
+      await app.items.closeButton().click();
+      await expect(app.items.drawer()).toBeHidden();
+      expect(new URL(page.url()).searchParams.getAll('x.status')).toEqual(['draft']);
+    });
+
+    test('closing keeps the panel in its column: no modal, scrim or remount while it leaves', async ({ page, lif, app }) => {
+      const { a } = await seed(lif);
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      // Counts the mutations that find the panel as a modal edge drawer (a dialog or scrim in body, or an inert page).
+      await page.evaluate(() => {
+        const root = document.documentElement;
+        root.dataset.modal = '0';
+        new MutationObserver(() => {
+          if (document.querySelector('body > [role="dialog"], body > * > .bg-scrim, [data-base-ui-inert]')) root.dataset.modal = String(Number(root.dataset.modal) + 1);
+        }).observe(document.body, { childList: true, subtree: true, attributes: true });
+      });
+      await app.items.closeButton().click();
+      await expect(app.items.drawer()).toBeHidden();
+      await expect(page.locator('aside[aria-label="Item"]')).toHaveCount(0);
+      await expect(page.locator('html')).toHaveAttribute('data-modal', '0');
     });
 
     test('the drawer is a 28 rem column beside the list', async ({ lif, app }) => {

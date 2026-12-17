@@ -10,13 +10,22 @@ export const VIEW_BASE: UrlBase = { sort: [], hidden: ['tags'] };
  */
 export type ViewSearch = { view?: string; item?: string };
 
+/** A malformed escape (`%E0%A4%A`) is no item: the page opens without a drawer instead of failing. */
+const decodeItem = (value: string): string | undefined => {
+  try {
+    return decodeURIComponent(value.replace(/\+/g, ' '));
+  } catch {
+    return undefined;
+  }
+};
+
 /** Splits the `item` parameter off the query string; the rest stays byte for byte (a view string is compared and re-encoded elsewhere). */
 export const parseSearch = (search: string): Record<string, unknown> => {
   let item: string | undefined;
   const rest: string[] = [];
   for (const part of search.replace(/^\?/, '').split('&')) {
     if (part === '') continue;
-    if (part.startsWith('item=')) item ??= decodeURIComponent(part.slice(5).replace(/\+/g, ' '));
+    if (part.startsWith('item=')) item ??= decodeItem(part.slice(5));
     else rest.push(part);
   }
   return { view: rest.join('&'), ...(item ? { item } : {}) };

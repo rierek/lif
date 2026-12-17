@@ -39,5 +39,6 @@ describe('view URL', () => {
     expect(stringifySearch({ ...viewToSearch(state), item: 'a1' })).toBe('?f.status=todo&item=a1');
     expect(stringifySearch({ view: 'f.status=todo', item: undefined })).toBe('?f.status=todo');
     expect(parseSearch('?item=').item).toBeUndefined();
+    expect(parseSearch('?item=%E0%A4%A&q=a')).toEqual({ view: 'q=a' });
   });
 });

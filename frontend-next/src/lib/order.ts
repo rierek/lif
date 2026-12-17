@@ -18,6 +18,7 @@ export interface Orderable {
   status: string;
   type: string;
   priority?: string | null;
+  tags?: readonly string[];
   order?: string | null;
   parentId?: string | null;
   createdAt?: string | null;
@@ -45,6 +46,7 @@ interface Keyed<T> {
   priority: number;
   type: number;
   title: string;
+  tags: string;
   order: string;
   parentId: string;
   createdAt: number | null;
@@ -79,26 +81,31 @@ const COMPARES: Record<Exclude<OrderKey, 'order'>, Compare<Keyed<unknown>>> = {
   id: () => 0
 };
 
-/** A sorted copy of `items`; `desc` reverses the finished order. Every key ends on the ID. */
-export function sortItems<T extends Orderable>(items: readonly T[], key: OrderKey, desc: boolean, config: OrderConfig): T[] {
+/** The rows with the values the comparisons read. */
+function keyedRows<T extends Orderable>(items: readonly T[], config: OrderConfig): Keyed<T>[] {
   const status = rankOf(config.statuses);
   const priority = rankOf(config.priorities);
   const type = rankOf(config.types);
   const fallback = config.defaultPriority;
   const time = (at: string | null | undefined) => (at ? Date.parse(at) : null);
-
-  const keyed: Keyed<T>[] = items.map((item) => ({
+  return items.map((item) => ({
     item,
     id: item.id,
     status: status(item.status),
     priority: priority(item.priority || fallback),
     type: type(item.type),
     title: item.title.toLowerCase(),
+    tags: (item.tags ?? []).join(', ').toLowerCase(),
     order: item.order ?? '',
     parentId: item.parentId ?? '',
     createdAt: time(item.createdAt),
     updatedAt: time(item.updatedAt)
   }));
+}
+
+/** A sorted copy of `items`; `desc` reverses the finished order. Every key ends on the ID. */
+export function sortItems<T extends Orderable>(items: readonly T[], key: OrderKey, desc: boolean, config: OrderConfig): T[] {
+  const keyed = keyedRows(items, config);
 
   let out: Keyed<T>[];
   if (key === 'order') {
@@ -124,17 +131,59 @@ export interface SortKey {
   desc: boolean;
 }
 
+// The keys of the page's own sort beyond the order keys: the type (by its rank), the tags (as text), the ID (as text).
+const byType = (a: Keyed<unknown>, b: Keyed<unknown>) => cmp(a.type, b.type);
+const byTags = (a: Keyed<unknown>, b: Keyed<unknown>) => cmp(a.tags, b.tags);
+const byId = (a: Keyed<unknown>, b: Keyed<unknown>) => cmp(a.id, b.id);
+// A time key reads like any other key: ascending is old to new (the order keys `updated` and `created` of the Go side are newest first).
+// A missing time sorts last when ascending.
+const oldest = (get: (k: Keyed<unknown>) => number | null): Compare<Keyed<unknown>> => (a, b) => {
+  const [x, y] = [get(a), get(b)];
+  return x === null || y === null ? (x === y ? 0 : x === null ? 1 : -1) : cmp(x, y);
+};
+const KEY_COMPARES: Record<string, Compare<Keyed<unknown>> | undefined> = {
+  ...COMPARES,
+  updated: oldest((k) => k.updatedAt),
+  created: oldest((k) => k.createdAt),
+  id: byId,
+  type: byType,
+  tags: byTags,
+  order: undefined
+};
+
+/** Can the page sort by this key? The manual order (`order`) needs its own grouping and stands alone. */
+const hasCompare = (id: string) => KEY_COMPARES[id] !== undefined;
+
+/**
+ * A sorted copy of `rows` by every key in turn: the next key breaks the ties of the one before, each key runs in its own
+ * direction, and the ID breaks what is left, in the direction of the first key.
+ */
+function sortByKeys<T extends Orderable>(rows: readonly T[], sort: readonly SortKey[], config: OrderConfig): T[] {
+  const chain = sort.map((key) => [KEY_COMPARES[key.id]!, key.desc ? -1 : 1] as const);
+  const last = sort[0]?.desc ? -1 : 1;
+  return keyedRows(rows, config)
+    .sort((a, b) => {
+      for (const [compare, sign] of chain) {
+        const c = compare(a, b);
+        if (c !== 0) return sign * c;
+      }
+      return last * cmp(a.id, b.id);
+    })
+    .map((k) => k.item);
+}
+
 /**
  * The rows of a view in the order a person chose. Without a sort the server's order stands while a search is on
- * (relevance), else the order is `default-flat`. `relevance` is the server's order too, and it counts only while a
- * search is on. A key the order lacks (a column such as the type) leaves the default order for the table to sort.
+ * (relevance), else the order is `default-flat`. A sort by a key the page does not know (a column such as the
+ * status colour) leaves the default order for the table to sort.
  */
 export function orderRows<T extends Orderable>(rows: readonly T[], sort: readonly SortKey[], searching: boolean, config: OrderConfig): T[] {
   const lead = sort[0];
-  if (lead && isOrderKey(lead.id)) return sortItems(rows, lead.id, lead.desc, config);
-  if (searching) return lead?.id === 'relevance' && lead.desc ? [...rows].reverse() : [...rows];
+  if (lead?.id === 'order') return sortItems(rows, 'order', lead.desc, config);
+  if (isOwnSort(sort)) return sortByKeys(rows, sort, config);
+  if (searching) return [...rows];
   return sortItems(rows, 'default-flat', false, config);
 }
 
-/** The sort the page handles itself; the table gets none, so it keeps the order it was given. */
-export const isOwnSort = (sort: readonly SortKey[]) => sort[0] !== undefined && (isOrderKey(sort[0].id) || sort[0].id === 'relevance');
+/** The sort the page handles itself, whole; the table gets none, so it keeps the order it was given. */
+export const isOwnSort = (sort: readonly SortKey[]) => sort.length > 0 && (sort[0]!.id === 'order' || sort.every((key) => hasCompare(key.id)));

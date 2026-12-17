@@ -1,8 +1,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { FindBarPage } from './pages';
 
 const row = (page: Page, title: string | RegExp) => page.getByRole('row', { name: title });
-const count = (page: Page) => page.getByTestId('count');
+const count = (page: Page) => find(page).count();
+
+const find = (page: Page) => new FindBarPage(page);
 
 test.describe('facets and filters', () => {
   test('a status value is kept (Only) or hidden (Not), and the choice shows and goes into the URL', async ({ page, lif }) => {
@@ -12,24 +15,29 @@ test.describe('facets and filters', () => {
     await page.goto(`${lif.baseURL}/items`);
     await expect(count(page)).toHaveText('3 items');
 
-    await page.getByTestId('facet-status').click();
-    await page.getByTestId('facet-status-exclude-draft').click();
-    await expect(page.getByTestId('facet-status-exclude-draft')).toHaveAttribute('aria-checked', 'true');
+    await find(page).openField('Status');
+    await find(page).valueButton('Not', 'draft').click();
+    await expect(find(page).valueButton('Not', 'draft')).toHaveAttribute('aria-pressed', 'true');
+    // The popover makes the rows behind it inert: look at them once it is closed.
+    await find(page).close();
     await expect(row(page, /Draft task/)).toHaveCount(0);
     await expect(row(page, /Todo task/)).toBeVisible();
     await expect(count(page)).toHaveText('2 of 3');
-    await expect(page.getByTestId('facet-status')).toHaveAttribute('data-chosen', '1');
+    await expect(find(page).chips()).toHaveCount(1);
+    await expect(find(page).chips()).toContainText('Status:');
+    await expect(find(page).chips()).toContainText('draft');
     expect(new URL(page.url()).searchParams.getAll('x.status')).toEqual(['draft']);
 
     // Only: a value is in one list at a time.
-    await page.getByTestId('facet-status-include-draft').click();
-    await expect(page.getByTestId('facet-status-exclude-draft')).toHaveAttribute('aria-checked', 'false');
+    await find(page).openField('Status');
+    await find(page).valueButton('Only', 'draft').click();
+    await expect(find(page).valueButton('Not', 'draft')).toHaveAttribute('aria-pressed', 'false');
+    await find(page).close();
     await expect(row(page, /Draft task/)).toBeVisible();
     await expect(row(page, /Todo task/)).toHaveCount(0);
     await expect(count(page)).toHaveText('1 of 3');
-    await page.keyboard.press('Escape');
 
-    await page.getByTestId('clear-filters').click();
+    await find(page).clearAll().click();
     await expect(count(page)).toHaveText('3 items');
   });
 
@@ -39,15 +47,15 @@ test.describe('facets and filters', () => {
     await lif.create('C', { status: 'draft', tags: ['gamma'] });
     await page.goto(`${lif.baseURL}/items`);
 
-    await page.getByTestId('facet-tags').click();
-    await expect(page.getByTestId('facet-tags-include-beta')).toBeVisible();
-    await page.getByTestId('facet-tags-include-alpha').click();
-    await page.keyboard.press('Escape');
+    await find(page).openField('Tags');
+    await expect(find(page).valueButton('Only', 'beta')).toBeVisible();
+    await find(page).valueButton('Only', 'alpha').click();
+    await find(page).close();
     await expect(count(page)).toHaveText('2 of 3');
 
-    await page.getByTestId('facet-status').click();
-    await page.getByTestId('facet-status-include-draft').click();
-    await page.keyboard.press('Escape');
+    await find(page).openField('Status');
+    await find(page).valueButton('Only', 'draft').click();
+    await find(page).close();
     await expect(count(page)).toHaveText('1 of 3');
     await expect(row(page, /\bB\b/)).toBeVisible();
   });
@@ -80,19 +88,32 @@ test.describe('facets and filters', () => {
     await page.goto(`${lif.baseURL}/items`);
     await expect(count(page)).toHaveText('3 items');
 
-    await page.getByTestId('facet-status').click();
-    await expect(page.getByTestId('facet-status-count-todo').first()).toHaveText('2');
-    await expect(page.getByTestId('facet-status-count-draft').first()).toHaveText('1');
-    await expect(page.getByRole('menuitemcheckbox', { name: 'Only todo' })).toBeVisible();
-    await expect(page.getByRole('menuitemcheckbox', { name: 'Not todo' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    await find(page).openField('Status');
+    await expect(find(page).valueCount('Status', 'todo')).toHaveText('2');
+    await expect(find(page).valueCount('Status', 'draft')).toHaveText('1');
+    await expect(page.getByRole('button', { name: 'Only todo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Not todo' })).toBeVisible();
+    await find(page).close();
 
     // The counts follow the rows in view, whatever filter put them there.
-    await page.getByTestId('search').fill('three');
+    await find(page).search().fill('three');
     await expect(count(page)).toHaveText('1 of 3');
-    await page.getByTestId('facet-status').click();
-    await expect(page.getByTestId('facet-status-count-todo').first()).toHaveText('0');
-    await expect(page.getByTestId('facet-status-count-draft').first()).toHaveText('1');
+    await find(page).openField('Status');
+    await expect(find(page).valueCount('Status', 'todo')).toHaveText('0');
+    await expect(find(page).valueCount('Status', 'draft')).toHaveText('1');
+  });
+
+  test('a hit the server found by the body counts, though no column holds the text', async ({ page, lif }) => {
+    const id = await lif.create('Plain title', { status: 'todo' });
+    await lif.create('Other', { status: 'draft' });
+    lif.run(['update', id, '--body-append', 'zebrafish']);
+    await page.goto(`${lif.baseURL}/items`);
+
+    await find(page).search().fill('zebrafish');
+    await expect(row(page, /Plain title/)).toBeVisible({ timeout: 15_000 });
+    await expect(count(page)).toHaveText('1 of 2');
+    await find(page).openField('Status');
+    await expect(find(page).valueCount('Status', 'todo')).toHaveText('1');
   });
 
   test('a container scope shows its items under a removable chip with its title', async ({ page, lif }) => {

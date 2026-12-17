@@ -1,14 +1,17 @@
 import { Outlet, useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo } from 'react';
-import { FacetBar, type FacetField } from '@/components/facets/facet-bar';
-import { isFiltered, tagOptions } from '@/components/facets/facet-state';
-import { toItemFilter } from '@/components/facets/item-filter';
-import { FoundNothing, SearchBox } from '@/components/facets/search-box';
-import { SortControl } from '@/components/facets/sort-control';
-import { ItemsTable } from '@/components/items-table/items-table';
+import { isFiltered, tagOptions } from '@/components/find/facet-state';
+import { toItemFilter } from '@/components/find/item-filter';
+import { FindBar } from '@/components/find/find-bar';
+import { findColumns } from '@/components/find/find-columns';
+import { FoundNothing } from '@/components/find/found-nothing';
+import { DataTableColumnsMenu } from '@/components/data-table/data-table';
+import { toTableView } from '@/components/data-view/data-view';
+import { ItemsTable, itemsColumns } from '@/components/items-table/items-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import { useFound } from '@/lib/use-find';
+import { useNarrow } from '@/lib/use-narrow';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { searchToView, viewToSearch } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
@@ -16,7 +19,8 @@ import { useWorkflow } from '@/lib/workflow';
 export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: '/items' });
-  const state = useMemo(() => searchToView(search), [search]);
+  const narrow = useNarrow();
+  const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   const live = useConnectionState() === 'live';
@@ -38,17 +42,10 @@ export function ItemsPage() {
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step.
-  const change = (next: DataViewState, replace = false) => navigate({ to: '.', search: () => viewToSearch(next), replace });
+  const change = (next: DataViewState, replace = false) => navigate({ to: '.', search: (previous) => viewToSearch(next, narrow, previous), replace });
 
-  const fields = useMemo<FacetField[]>(
-    () => [
-      { id: 'status', title: 'Status', options: workflow.statuses.map((e) => e.name) },
-      { id: 'type', title: 'Type', options: workflow.types.map((e) => e.name) },
-      { id: 'priority', title: 'Priority', options: workflow.priorities.map((e) => e.name), none: workflow.defaults.priority },
-      { id: 'tags', title: 'Tags', options: tagOptions(all.values()) }
-    ],
-    [workflow, all]
-  );
+  const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
+  const tableColumns = useMemo(() => itemsColumns(workflow), [workflow]);
   const scopable = useMemo(() => {
     const parents = new Set<string>();
     for (const row of all.values()) if (row.parentId) parents.add(row.parentId);
@@ -58,21 +55,19 @@ export function ItemsPage() {
   const filtered = isFiltered(state);
   return (
     <>
-      <div className="mb-3 grid gap-2">
-        <SearchBox value={state.search} onChange={(text) => change({ ...state, search: text }, state.search !== '')} error={found.error} />
-        <FacetBar
-          state={state}
-          onChange={change}
-          fields={fields}
-          rows={found.rows}
-          total={all.size}
-          shown={found.rows.length}
-          scopeLabel={state.scope === null ? undefined : (all.get(state.scope)?.title ?? state.scope)}
-        />
-        <SortControl state={state} onChange={change} />
-      </div>
+      <FindBar
+        state={state}
+        onChange={change}
+        columns={columns}
+        rows={found.rows}
+        total={all.size}
+        scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
+        error={found.error}
+        after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} onView={(view) => change({ ...state, hidden: view.hidden })} />}
+      />
       <ItemsTable
         rows={rows}
+        columns={tableColumns}
         loading={!workflow.ready || (all.size === 0 && !live)}
         filtered={filtered}
         state={state}

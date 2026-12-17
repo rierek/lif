@@ -15,9 +15,70 @@ describe('view URL', () => {
     expect(stringifySearch(viewToSearch(start))).toBe('');
   });
 
+  it('starts narrow with only status and title and writes nothing for that', () => {
+    const narrow = searchToView({}, true);
+    expect(narrow.hidden).toEqual(['type', 'priority', 'id', 'tags']);
+    expect(viewToSearch(narrow, true).view).toBeUndefined();
+  });
+
+  it('writes a column choice as the difference from the default of the width, so the choice survives a change of width', () => {
+    const narrow = searchToView({}, true);
+    // Narrow: ID shown. Only `show=id` is written; wide, the defaults of the wide view stay and ID is shown.
+    const written = viewToSearch({ ...narrow, hidden: ['type', 'priority', 'tags'] }, true);
+    expect(written.view).toBe('show=id');
+    expect(searchToView(written, true).hidden).toEqual(['type', 'priority', 'tags']);
+    expect(searchToView(written, false).hidden).toEqual(['tags']);
+    // Wide: Priority hidden. Only `hide=priority`; narrow it adds nothing new to the narrow default.
+    const wide = viewToSearch({ ...searchToView({}), hidden: ['tags', 'priority'] });
+    expect(wide.view).toBe('hide=priority');
+    expect(searchToView(wide, false).hidden).toEqual(['tags', 'priority']);
+    expect(searchToView(wide, true).hidden).toEqual(['type', 'priority', 'id', 'tags']);
+  });
+
+  it('writes nothing when a column is shown and hidden again, whatever the order of the hidden list', () => {
+    const narrow = searchToView({}, true);
+    expect(viewToSearch({ ...narrow, hidden: ['type', 'id', 'tags', 'priority'] }, true).view).toBeUndefined();
+    expect(viewToSearch({ ...searchToView({}), hidden: ['tags'] }).view).toBeUndefined();
+  });
+
+  it('keeps a choice made at the other width through a change, until the person undoes it', () => {
+    // Phone: ID shown (show=id). Widen and press Blocked: ID is a wide default, yet show=id stays.
+    const wide = { ...searchToView({ view: 'show=id' }, false), blocked: true };
+    expect(viewToSearch(wide, false, { view: 'show=id' }).view).toBe('blocked=1&show=id');
+    // Narrow again: ID is shown. Hiding it undoes the choice.
+    const narrow = searchToView({ view: 'blocked=1&show=id' }, true);
+    expect(narrow.hidden).toEqual(['type', 'priority', 'tags']);
+    expect(viewToSearch({ ...narrow, hidden: [...narrow.hidden, 'id'] }, true, { view: 'blocked=1&show=id' }).view).toBe('blocked=1');
+    // Desk: Priority hidden (hide=priority). Narrow it is a default; a change keeps hide=priority, and showing it drops it.
+    const phone = { ...searchToView({ view: 'hide=priority' }, true), blocked: true };
+    expect(viewToSearch(phone, true, { view: 'hide=priority' }).view).toBe('blocked=1&hide=priority');
+    expect(viewToSearch({ ...phone, hidden: phone.hidden.filter((id) => id !== 'priority') }, true, { view: 'hide=priority' }).view).toBe('blocked=1&show=priority');
+    const deskAgain = { ...searchToView({ view: 'hide=priority' }, false), hidden: ['tags'] };
+    expect(viewToSearch(deskAgain, false, { view: 'hide=priority' }).view).toBeUndefined();
+  });
+
+  it('lets hide win over show for one column, and carries a column id it does not know', () => {
+    expect(searchToView({ view: 'show=id&hide=id' }, true).hidden).toContain('id');
+    expect(searchToView({ view: 'show=id&hide=id' }, false).hidden).toContain('id');
+    const odd = searchToView({ view: 'hide=nope&show=nada' }, false);
+    expect(odd.hidden).toEqual(['tags', 'nope']);
+    // `hide=nope` stays while it is hidden; `show=nada` stays while it is visible (always, it is no column). Both are the person's text.
+    expect(viewToSearch(odd, false, { view: 'hide=nope&show=nada' }).view).toBe('hide=nope&show=nada');
+  });
+
+  it('still reads an old link with a full hide list, and an empty hide hides nothing more than the default', () => {
+    expect(searchToView({ view: 'hide=type&hide=id&hide=tags' }).hidden).toEqual(['tags', 'type', 'id']);
+    expect(searchToView({ view: 'hide=' }).hidden).toEqual(['tags']);
+  });
+
   it('falls back to the default for a parameter it cannot read', () => {
     const view = searchToView({ view: 'mode=nope&blocked=maybe&sort=-&scope=' });
     expect(view).toMatchObject({ mode: 'table', blocked: false, sort: [], scope: null });
+  });
+
+  it('drops the relevance key of the old sort control', () => {
+    expect(searchToView({ view: 'sort=relevance' }).sort).toEqual([]);
+    expect(searchToView({ view: 'sort=-relevance&sort=title' }).sort).toEqual([{ id: 'title', desc: false }]);
   });
 
   it('drops a facet field the server cannot filter on, and a value that is both only and not', () => {

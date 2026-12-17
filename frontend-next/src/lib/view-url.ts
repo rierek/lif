@@ -1,8 +1,11 @@
-import { FACET_FIELDS } from '@/components/facets/item-filter';
+import { FACET_FIELDS } from '@/components/find/item-filter';
 import { decode, encode, type DataViewState, type UrlBase } from '@/components/data-view/data-view';
 
-/** What the items view starts with: the default order (no sort), the tag column hidden. A state equal to it leaves the URL clean. */
-export const VIEW_BASE: UrlBase = { sort: [], hidden: ['tags'] };
+/**
+ * What the items view starts with: the default order (no sort), the tag column hidden, and on a narrow window also Type, Priority and ID,
+ * so the title fits. A state equal to it leaves the URL clean; a column choice is written against it (`viewToSearch`).
+ */
+export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narrow ? ['type', 'priority', 'id', 'tags'] : ['tags'] });
 
 /** The router keeps the data-view query string whole under one key, so repeated parameters (`f.status=a&f.status=b`) survive. */
 export type ViewSearch = { view?: string };
@@ -11,7 +14,32 @@ export const parseSearch = (search: string): Record<string, unknown> => ({ view:
 
 export const stringifySearch = (search: Record<string, unknown>): string => (typeof search.view === 'string' && search.view !== '' ? `?${search.view}` : '');
 
-export const viewToSearch = (state: DataViewState): ViewSearch => ({ view: encode(state, VIEW_BASE).toString() || undefined });
+/**
+ * The columns are written as the person's choice against the default of the width, not as a full list: `hide=<id>` for a column
+ * the default shows and the person hid, `show=<id>` for one the default hides and the person showed. The default changes with the
+ * width (narrow hides more), so a choice stays what it was when the width changes. Showing a column and hiding it again writes nothing.
+ *
+ * A choice made at the other width equals the default here and would not be written. `previous` (the search before this change)
+ * keeps it: an old `show=<id>` stays while the column is still visible, an old `hide=<id>` while it is still hidden. Both are
+ * dropped the moment the person undoes them. A `show` and a `hide` of one column never stand together; `hide` wins when read.
+ */
+export const viewToSearch = (state: DataViewState, narrow = false, previous?: ViewSearch): ViewSearch => {
+  const base = viewBase(narrow);
+  const old = new URLSearchParams(previous?.view ?? '');
+  const hide = new Set([...state.hidden.filter((id) => !base.hidden.includes(id)), ...old.getAll('hide').filter((id) => id !== '' && state.hidden.includes(id))]);
+  const show = new Set([...base.hidden.filter((id) => !state.hidden.includes(id)), ...old.getAll('show').filter((id) => !state.hidden.includes(id))]);
+  const params = encode({ ...state, hidden: base.hidden }, base);
+  for (const id of [...hide].sort()) params.append('hide', id);
+  for (const id of [...show].sort()) params.append('show', id);
+  return { view: params.toString() || undefined };
+};
+
+/** The hidden columns of a query: the default of the width, less `show`, plus `hide`. An empty `hide=` (an old link) hides nothing. */
+function readHidden(params: URLSearchParams, base: UrlBase): string[] {
+  const shown = params.getAll('show');
+  const hidden = params.getAll('hide').filter((id) => id !== '');
+  return [...new Set([...base.hidden.filter((id) => !shown.includes(id)), ...hidden])];
+}
 
 /**
  * A typed or stale URL can hold what the page never writes: a field the server cannot filter on, or a value that is both
@@ -29,7 +57,16 @@ function cleanFacets(facets: DataViewState['facets']): DataViewState['facets'] {
   return clean;
 }
 
-export const searchToView = (search: ViewSearch): DataViewState => {
-  const state = decode(search.view ?? '', VIEW_BASE);
-  return { ...state, facets: cleanFacets(state.facets) };
+/**
+ * `relevance` was a sort key of the old control and may stand in a saved URL. It is no key any more: a search with no key
+ * is in relevance order, so the key is dropped rather than shown as a field it does not name.
+ */
+export const searchToView = (search: ViewSearch, narrow = false): DataViewState => {
+  const base = viewBase(narrow);
+  const params = new URLSearchParams(search.view ?? '');
+  const hidden = readHidden(params, base);
+  params.delete('hide');
+  params.delete('show');
+  const state = { ...decode(params.toString(), base), hidden };
+  return { ...state, facets: cleanFacets(state.facets), sort: state.sort.filter((key) => key.id !== 'relevance') };
 };

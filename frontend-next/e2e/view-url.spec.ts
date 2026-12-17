@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { FindBarPage } from './pages';
 
-const titles = (page: Page) => page.locator('tbody tr:not(:has([data-testid="section"])) td:nth-child(5)').allTextContents();
-const count = (page: Page) => page.getByTestId('count');
+const titles = (page: Page) => page.locator('tbody [data-testid="title"]').allTextContents();
+const count = (page: Page) => find(page).count();
 
 async function seed(lif: { create: (title: string, opts?: { status?: string; priority?: string }) => Promise<string> }) {
   await lif.create('Bravo', { status: 'todo', priority: 'low' });
@@ -10,43 +11,61 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; pri
   await lif.create('Charlie', { status: 'draft', priority: 'high' });
 }
 
+const find = (page: Page) => new FindBarPage(page);
+
 test.describe('sort and the URL', () => {
   test('a sort key and direction order the rows and go into the URL', async ({ page, lif }) => {
     await seed(lif);
     await page.goto(`${lif.baseURL}/items`);
     await expect(count(page)).toHaveText('3 items');
 
-    await page.getByTestId('sort').selectOption('title');
+    await find(page).sortBy('Title');
     await expect.poll(() => titles(page)).toEqual(['alpha', 'Bravo', 'Charlie']);
     expect(new URL(page.url()).searchParams.getAll('sort')).toEqual(['title']);
 
-    await page.getByTestId('sort-direction').click();
+    await find(page).sortBy('-Title');
     await expect.poll(() => titles(page)).toEqual(['Charlie', 'Bravo', 'alpha']);
     expect(new URL(page.url()).searchParams.getAll('sort')).toEqual(['-title']);
 
-    await page.getByTestId('sort').selectOption('priority');
+    await find(page).sortBy('Priority');
     await expect.poll(() => titles(page)).toEqual(['alpha', 'Charlie', 'Bravo']);
     // No sections while a sort is on.
     await expect(page.getByTestId('section')).toHaveCount(0);
   });
 
-  test('relevance is a key only while a search is on', async ({ page, lif }) => {
+  test('a time key ascending is old to new, descending new to old', async ({ page, lif }) => {
+    await lif.create('Old');
+    // The files carry whole seconds.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await lif.create('New');
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(count(page)).toHaveText('2 items');
+
+    await find(page).sortBy('Updated');
+    await expect.poll(() => titles(page)).toEqual(['Old', 'New']);
+    await find(page).sortBy('-Updated');
+    await expect.poll(() => titles(page)).toEqual(['New', 'Old']);
+    await find(page).sortBy('Created');
+    await expect.poll(() => titles(page)).toEqual(['Old', 'New']);
+  });
+
+  test('a search sets no sort key: relevance is the order until a key is set', async ({ page, lif }) => {
     await seed(lif);
     await page.goto(`${lif.baseURL}/items`);
-    await expect(page.getByTestId('sort').locator('option[value="relevance"]')).toHaveCount(0);
-    await page.getByTestId('search').fill('alpha');
-    await expect(page.getByTestId('sort')).toHaveValue('relevance');
-    await expect(page.getByTestId('sort').locator('option[value="relevance"]')).toHaveCount(1);
+    await find(page).search().fill('alpha');
+    await expect(find(page).count()).toHaveText('1 of 3');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort');
+    expect(new URL(page.url()).searchParams.getAll('sort')).toEqual([]);
   });
 
   test('a new tab opens the same view: same rows, same order', async ({ page, lif, context }) => {
     await seed(lif);
     await page.goto(`${lif.baseURL}/items`);
-    await page.getByTestId('facet-status').click();
-    await page.getByTestId('facet-status-include-todo').click();
-    await page.keyboard.press('Escape');
-    await page.getByTestId('sort').selectOption('title');
-    await page.getByTestId('sort-direction').click();
+    await find(page).openField('Status');
+    await find(page).valueButton('Only', 'todo').click();
+    await find(page).close();
+    await find(page).sortBy('Title');
+    await find(page).sortBy('-Title');
     await expect.poll(() => titles(page)).toEqual(['Bravo', 'alpha']);
 
     const other = await context.newPage();
@@ -54,25 +73,27 @@ test.describe('sort and the URL', () => {
     await expect(count(other)).toHaveText('2 of 3');
     await expect.poll(() => titles(other)).toEqual(await titles(page));
     expect(await titles(other)).toEqual(['Bravo', 'alpha']);
-    await expect(other.getByTestId('sort')).toHaveValue('title');
-    await expect(other.getByTestId('sort-direction')).toHaveAttribute('data-desc', 'true');
+    await expect(find(other).sortButton()).toHaveAccessibleName('Sort, 1 key');
+    expect(new URL(other.url()).searchParams.getAll('sort')).toEqual(['-title']);
   });
 
   test('Back restores the previous view', async ({ page, lif }) => {
     await seed(lif);
     await page.goto(`${lif.baseURL}/items`);
-    await page.getByTestId('sort').selectOption('title');
+    await find(page).sortBy('Title');
     await expect.poll(() => titles(page)).toEqual(['alpha', 'Bravo', 'Charlie']);
-    await page.getByTestId('facet-status').click();
-    await page.getByTestId('facet-status-include-draft').click();
-    await page.keyboard.press('Escape');
+    await find(page).openField('Status');
+    await find(page).valueButton('Only', 'draft').click();
+    await find(page).close();
     await expect.poll(() => titles(page)).toEqual(['Charlie']);
 
     await page.goBack();
     await expect.poll(() => titles(page)).toEqual(['alpha', 'Bravo', 'Charlie']);
-    await expect(page.getByTestId('sort')).toHaveValue('title');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort, 1 key');
+    // Adding the sort key and choosing its field are two steps.
     await page.goBack();
-    await expect(page.getByTestId('sort')).toHaveValue('');
+    await page.goBack();
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort');
     await expect(page.getByTestId('section').first()).toBeVisible();
   });
 
@@ -81,8 +102,8 @@ test.describe('sort and the URL', () => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${lif.baseURL}/items?mode=nope&blocked=maybe&sort=-&sort=nonsense&scope=missing-id&f.nofield=x`);
-    await expect(page.getByTestId('count')).toBeVisible();
-    await expect(page.getByTestId('sort')).toBeVisible();
+    await expect(find(page).count()).toBeVisible();
+    await expect(find(page).sortButton()).toBeVisible();
     expect(errors).toEqual([]);
   });
 });

@@ -1,20 +1,37 @@
-query ItemList {
-  items {
+# Row fields only: the body and `extra` load with the open item (ItemBody).
+fragment ItemRow on Item {
+  id
+  slug
+  title
+  status
+  type
+  priority
+  tags
+  createdAt
+  updatedAt
+  order
+  etag
+  parentId
+  blockingIds
+  blockedByIds
+}
+
+query ItemBody($id: ID!) {
+  item(id: $id) {
     id
-    title
-    status
-    type
-    priority
+    body
   }
 }
 
-query ItemDetail($id: ID!) {
-  item(id: $id) {
-    id
-    title
-    status
+subscription ItemChanged {
+  itemChanged(includeInitial: true, includeArchived: false) {
     type
-    priority
-    body
+    itemId
+    item {
+      ...ItemRow
+    }
+    items {
+      ...ItemRow
+    }
   }
 }

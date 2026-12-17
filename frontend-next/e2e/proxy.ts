@@ -1,6 +1,6 @@
 import { createServer, request } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
-import type { Duplex } from 'node:stream';
+import { Transform, type Duplex } from 'node:stream';
 
 export const PREFIX = '/lif';
 
@@ -8,9 +8,22 @@ export const PREFIX = '/lif';
  * A reverse proxy that mounts lif-serve under /lif and strips the prefix, as
  * `tailscale serve --set-path /lif`, nginx `proxy_pass http://…/;` and Caddy
  * `handle_path` do. Everything else goes through unchanged (Host included),
- * WebSocket upgrades too. It adds no X-Forwarded-* header.
+ * WebSocket upgrades too. It adds no X-Forwarded-* header. `socketBytesPerSecond`
+ * slows the server-to-page direction of the WebSocket tunnels (a slow link).
  */
-export async function startStrippingProxy(targetPort: number) {
+/** Delivers each chunk when its last byte would have crossed a link of `bytesPerSecond`. */
+function slowLink(bytesPerSecond: number) {
+  let free = Date.now();
+  return new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      const now = Date.now();
+      free = Math.max(free, now) + (chunk.length * 1000) / bytesPerSecond;
+      setTimeout(() => done(null, chunk), free - now);
+    }
+  });
+}
+
+export async function startStrippingProxy(targetPort: number, opts: { socketBytesPerSecond?: number } = {}) {
   const strip = (url?: string) => (url?.startsWith(PREFIX + '/') ? url.slice(PREFIX.length) : null);
 
   const server = createServer((req, res) => {
@@ -48,7 +61,8 @@ export async function startStrippingProxy(targetPort: number) {
       upstream.write(raw + '\r\n');
       upstream.write(head);
       socket.pipe(upstream);
-      upstream.pipe(socket);
+      // Only WebSocket traffic from the server to the page is slowed: that is the item stream.
+      (opts.socketBytesPerSecond ? upstream.pipe(slowLink(opts.socketBytesPerSecond)) : upstream).pipe(socket);
     });
     tunnels.add(socket).add(upstream);
     upstream.on('error', () => socket.destroy());

@@ -3,8 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'urql';
 import { RouterProvider } from '@tanstack/react-router';
 import { client } from '@/lib/client';
+import { startLiveStore } from '@/lib/live-store';
 import { router } from '@/router';
 import './index.css';
+
+startLiveStore(client);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

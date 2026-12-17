@@ -1,6 +1,6 @@
 import { test as base } from '@playwright/test';
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -126,6 +126,37 @@ class LifCLI {
       await new Promise((r) => setTimeout(r, 25));
     }
     throw new Error(`item ${id} not served with title ${title}`);
+  }
+
+  /**
+   * Writes `count` item files straight into the store, as an editor or a git checkout would, and returns their ids.
+   * The server's file watcher picks them up; `waitCount` waits for that.
+   */
+  writeItems(count: number, from = 0, body = ''): string[] {
+    const prefix = /^\s*prefix:\s*(\S+)/m.exec(readFileSync(join(this.projectDir, '.lif.yml'), 'utf-8'))![1];
+    const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    const ids: string[] = [];
+    for (let n = from; n < from + count; n++) {
+      const id = `${prefix}n${String(n).padStart(5, '0')}`;
+      const title = `Item ${n}`;
+      writeFileSync(
+        join(this.lifPath, `${id}--item-${n}.md`),
+        `---\n# ${id}\ntitle: ${title}\nstatus: todo\ntype: task\ncreated_at: ${now}\nupdated_at: ${now}\n---\n\n${body}\n`
+      );
+      ids.push(id);
+    }
+    return ids;
+  }
+
+  /** Waits until the server serves exactly `count` items. */
+  async waitCount(count: number): Promise<void> {
+    let seen = -1;
+    for (let i = 0; i < 400; i++) {
+      seen = (await this.graphql<{ items: { id: string }[] }>('{ items { id } }'))?.items.length ?? -1;
+      if (seen === count) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error(`server serves ${seen} items, want ${count}`);
   }
 
   update(id: string, opts: { status?: string; priority?: string; type?: string }): void {

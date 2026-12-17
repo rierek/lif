@@ -25,3 +25,10 @@ test('a deep link reads the same app root: lif-serve sets the base per depth', a
   const { basepath } = await loadPaths('http://h:1/lif/');
   expect(basepath).toBe('/lif');
 });
+
+test('socket URLs use ws/wss and keep the prefix', async () => {
+  const plain = await loadPaths('http://h:1/lif/');
+  expect(plain.wsUrl('api/graphql')).toBe('ws://h:1/lif/api/graphql');
+  const secure = await loadPaths('https://h/');
+  expect(secure.wsUrl('/api/graphql')).toBe('wss://h/api/graphql');
+});

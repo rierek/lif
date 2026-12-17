@@ -1,17 +1,19 @@
 import { useParams } from '@tanstack/react-router';
 import { useQuery } from 'urql';
-import { ItemDetailDocument } from '@/graphql/generated';
+import { ItemBodyDocument } from '@/graphql/generated';
+import { useItem } from '@/lib/use-items';
 
 export function ItemDetails() {
   const { id } = useParams({ from: '/items/$id/details' });
-  const [{ data }] = useQuery({ query: ItemDetailDocument, variables: { id } });
-  const item = data?.item;
+  const item = useItem(id);
+  // The body is not a row field: it loads with the open item only.
+  const [{ data }] = useQuery({ query: ItemBodyDocument, variables: { id } });
   return (
     <section data-testid="details" className="grid gap-2 p-4">
       <p>
         {item?.status} · {item?.type} · {item?.priority}
       </p>
-      <pre className="whitespace-pre-wrap">{item?.body}</pre>
+      <pre className="whitespace-pre-wrap">{data?.item?.body}</pre>
     </section>
   );
 }

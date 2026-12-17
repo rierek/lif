@@ -188,8 +188,9 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
       const saved = await mutator.updateItem(id, draft.baseEtag, draft.patch);
       s.inflight = false;
       const now = row(id);
-      // Only a row that is still the one the write started on waits for the live event of the write; any other etag is a foreign change.
-      s.landed = now && now.etag !== saved.etag && now.etag === sentOn ? { patch: draft.patch, stale: now.etag, etag: saved.etag } : undefined;
+      // Only a row on the etag the write started on, or on the one it was based on (the live event of our earlier write), waits for the live event of this write; any other etag is a foreign change.
+      const ours = now && (now.etag === sentOn || now.etag === draft.baseEtag);
+      s.landed = now && now.etag !== saved.etag && ours ? { patch: draft.patch, stale: now.etag, etag: saved.etag } : undefined;
       store.settleDraft(id, draft, saved.etag, s.waiting); // notifies
       const next = store.getDraft(id);
       s.waiting = NO_PATCH;

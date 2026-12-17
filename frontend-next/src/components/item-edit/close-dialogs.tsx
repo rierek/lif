@@ -81,7 +81,12 @@ export function CloseDialog({ id, kind, returnTo, heading, onClose }: { id: stri
       size="sm"
       // Above the drawer (z-40) that holds the buttons; the FEK dialog sets no z-index of its own. Remove with beans-abou.
       className="z-50"
-      finalFocus={() => (done.current ? heading.current : returnTo.current)}
+      // Base UI would focus the first tabbable child of the non-tabbable heading (the title button); focus the heading itself and return false.
+      finalFocus={() => {
+        if (!done.current) return returnTo.current;
+        heading.current?.focus();
+        return false;
+      }}
       footer={
         <>
           <button type="button" onClick={onClose} className={BUTTON}>

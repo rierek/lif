@@ -253,6 +253,24 @@ describe('writer', () => {
     expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
   });
 
+  it('keeps the value of a queued write when the live event of the write before it arrives while it is in flight', async () => {
+    const t = setup();
+    const first = t.writer.write('x-1', { status: 'done' });
+    const second = t.writer.write('x-1', { priority: 'high' }); // queued behind the first
+    t.answer();
+    await vi.waitFor(() => expect(t.updateItem).toHaveBeenCalledTimes(2));
+    t.live(); // the live event of the first write, the second is in flight
+    t.answer();
+    await Promise.all([first, second]);
+    expect(t.writer.pending('x-1')).toEqual({ priority: 'high' });
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+    const third = t.writer.write('x-1', { title: 'mine' });
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e3', { title: 'mine' });
+    t.answer();
+    await third;
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+  });
+
   it('drop takes only the given keys out of the draft and out of what waits behind the write in flight', async () => {
     const t = setup();
     const first = t.writer.write('x-1', { status: 'done' });

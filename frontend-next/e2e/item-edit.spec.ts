@@ -19,12 +19,17 @@ const refuse = (page: Page, respond: (route: Route) => Promise<void>) =>
 async function holdFeed(page: Page) {
   let held = false;
   const buffer: (() => void)[] = [];
+  const delivered: string[] = [];
   await page.routeWebSocket(
     () => true,
     (ws) => {
       const server = ws.connectToServer();
       ws.onMessage((message) => server.send(message));
-      server.onMessage((message) => (held ? buffer.push(() => ws.send(message)) : ws.send(message)));
+      const forward = (message: string | Buffer) => {
+        delivered.push(String(message));
+        ws.send(message);
+      };
+      server.onMessage((message) => (held ? buffer.push(() => forward(message)) : forward(message)));
     }
   );
   return {
@@ -34,6 +39,16 @@ async function holdFeed(page: Page) {
     release: () => {
       held = false;
       buffer.splice(0).forEach((send) => send());
+    },
+    /** Resolves once a live event with the item's etag in the file has been sent to the page (and the page had two frames to take it). */
+    caughtUp: async (lif: { graphql: <T>(query: string) => Promise<T> }, id: string) => {
+      await expect
+        .poll(async () => {
+          const { item } = await lif.graphql<{ item: { etag: string } }>(`{ item(id: "${id}") { etag } }`);
+          return delivered.some((message) => message.includes(item.etag));
+        })
+        .toBe(true);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     }
   };
 }
@@ -177,7 +192,7 @@ test.describe('status menu', () => {
     await expect(app.edit.menu('Status')).toBeHidden(); // a disabled button opens nothing
     await expect(app.edit.menuButton('Status')).toHaveAccessibleDescription(/changed on disk/);
 
-    await page.waitForTimeout(500); // the watcher may report the one foreign write in two events; Keep mine on the first would conflict again
+    await feed.caughtUp(lif, id); // the watcher may report the one foreign write in two events; Keep mine on the first would conflict again
     await app.edit.bannerButton('Keep mine').focus();
     await page.keyboard.press('Enter');
     await expect(app.edit.banner()).toBeHidden();

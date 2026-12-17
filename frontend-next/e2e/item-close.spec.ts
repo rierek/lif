@@ -35,8 +35,8 @@ test.describe('complete and scrap', () => {
     await dialog.getByLabel('Commit').fill('HEAD');
     await dialog.getByRole('button', { name: 'Complete', exact: true }).click();
     await expect(dialog).toBeHidden();
-    // The Complete button is gone; the focus goes to the drawer heading, whose first tabbable child is the title button.
-    await expect(app.items.drawer().getByRole('heading', { name: 'Close me' }).getByRole('button', { name: 'Edit title' })).toBeFocused();
+    // The Complete button is gone; the focus goes to the drawer heading.
+    await expect(app.items.drawerTitle('Close me')).toBeFocused();
 
     const shown = lif.run(['show', id]);
     expect(shown).toContain('status: completed');

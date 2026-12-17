@@ -26,19 +26,33 @@ export function BulkReport({
   return (
     <div className="basis-full">
       <p role="status" data-testid="bulk-done" className="text-sm">
-        {outcome?.kind === 'done' ? (outcome.count === 0 ? 'Nothing to change' : `Changed ${items(outcome.count)}`) : ''}
+        {outcome?.kind === 'done' ? (outcome.count === 0 ? 'Nothing to change' : `Changed ${items(outcome.count)}`) : outcome?.kind === 'undone' ? `Undone ${items(outcome.count)}` : ''}
       </p>
+      {outcome?.kind === 'undone' && outcome.created && (
+        <p data-testid="bulk-created" className="text-sm text-text-muted">
+          The new item {made(outcome.created)} was kept.
+        </p>
+      )}
       {outcome?.kind === 'done' && outcome.created && (
         <p data-testid="bulk-created" className="text-sm text-text-muted">
           Created {made(outcome.created)}.
         </p>
       )}
-      {outcome && outcome.kind !== 'done' && (
+      {outcome && outcome.kind !== 'done' && outcome.kind !== 'undone' && (
         <div role="alert" data-testid="bulk-problem" className="flex items-start justify-between gap-2 text-sm text-status-danger">
           <div className="min-w-0 wrap-anywhere">
             {outcome.kind === 'refused' && (
               <>
                 <p>Nothing was changed.</p>
+                <ul>{outcome.failures.map((failure) => failed(failure.id, failure.message))}</ul>
+              </>
+            )}
+            {outcome.kind === 'undo-refused' && (
+              <>
+                <p>
+                  Nothing was undone.
+                  {outcome.failures.some((failure) => failure.code === 'CONFLICT') && ' These items changed since the bulk change:'}
+                </p>
                 <ul>{outcome.failures.map((failure) => failed(failure.id, failure.message))}</ul>
               </>
             )}

@@ -114,6 +114,10 @@ export type BulkOutcome = Result & { created?: Created };
 
 type Result =
   | { kind: 'done'; count: number }
+  /** Undo wrote the rows back. */
+  | { kind: 'undone'; count: number }
+  /** The server refused the undo (an item changed since) and wrote nothing. */
+  | { kind: 'undo-refused'; failures: readonly BatchFailure[] }
   /** The server refused the call and wrote nothing. `again`: a refusal is a conflict, so repeating the action on the current rows may work. */
   | { kind: 'refused'; failures: readonly BatchFailure[]; again: boolean }
   /** A write failed after `changed` items were written: it stopped at `stoppedAt`; `notChanged` items (that one and the rest) are as they were. */

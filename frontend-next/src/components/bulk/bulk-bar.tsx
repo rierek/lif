@@ -36,7 +36,7 @@ export function useBulk(): Bulk {
 export function BulkBar({ rows, onClear }: { rows: readonly Row[]; onClear: () => void }) {
   const workflow = useWorkflow();
   const connection = useConnectionState();
-  const { busy, outcome, run, again, dismiss } = useBulkRun(rows);
+  const { busy, outcome, run, again, dismiss, undo } = useBulkRun(rows);
   const reason = connection === 'live' ? null : DISABLED_TEXT[connection];
   const off = reason ?? (busy ? BUSY_TEXT : null);
   const bulk = useMemo(() => ({ rows, off, reason, defaultPriority: workflow.defaults.priority, run }), [rows, off, reason, workflow, run]);
@@ -56,6 +56,18 @@ export function BulkBar({ rows, onClear }: { rows: readonly Row[]; onClear: () =
       >
         Clear
       </button>
+      {undo && (
+        <button
+          type="button"
+          data-testid="bulk-undo"
+          aria-disabled={off !== null || undefined}
+          title={off ?? undefined}
+          onClick={() => off === null && void undo()}
+          className="min-h-8 rounded-sm px-2 underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+        >
+          Undo
+        </button>
+      )}
       <BulkContext.Provider value={bulk}>
         <FieldAction field="status" label="Status" entries={workflow.statuses.filter((entry) => !entry.archive)} />
         <FieldAction field="type" label="Type" entries={workflow.types} />

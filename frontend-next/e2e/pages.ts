@@ -127,6 +127,8 @@ export class BulkPage {
   created = () => this.bar().getByTestId('bulk-created');
   /** The polite "Changed N items" line, and the alert of a refusal or a stop with its failed items. */
   done = () => this.bar().getByTestId('bulk-done');
+  /** The bar's Undo button, while the last bulk change can be taken back. */
+  undo = () => this.bar().getByTestId('bulk-undo');
   problem = () => this.bar().getByTestId('bulk-problem');
   failures = () => this.bar().getByTestId('bulk-failure');
   again = () => this.bar().getByRole('button', { name: 'Apply again' });

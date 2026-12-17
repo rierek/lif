@@ -8,10 +8,14 @@ test.describe('item content', () => {
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('No children, not blocking, not blocked.');
-    for (const name of ['Parent', 'Children', 'Blocked by', 'Blocking', 'Properties', 'Description', 'Attachments']) {
+    for (const name of ['Parent', 'Children', 'Blocked by', 'Blocking', 'Description', 'Attachments']) {
       await expect(details.getByRole('heading', { name: new RegExp(`^${name}`) }), name).toHaveCount(0);
     }
     await expect(details.getByText('None', { exact: true })).toHaveCount(0);
+    // Properties always holds the parent, so a root item can get one.
+    await expect(details.getByTestId('parent')).toContainText('No parent');
+    await expect(details.getByRole('button', { name: 'Change parent' })).toBeVisible();
+    await expect(details.getByRole('button', { name: 'Remove parent' })).toHaveCount(0);
     await expect(details.getByRole('heading', { name: 'File' })).toBeVisible();
     await expect(details.getByTestId('etag')).not.toBeEmpty();
     await expect(details.getByTestId('path')).toContainText(id);
@@ -217,7 +221,7 @@ test.describe('item content', () => {
     expect(new Set(labels).size).toBe(1); // one label width in Properties and File
   });
 
-  test('wide without properties: the main items stay in column 1, the file alone in column 2', async ({ app, lif }, testInfo) => {
+  test('wide: the main items stay in column 1, the properties and the file in column 2', async ({ app, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'desk', 'a phone sheet is never wide');
     const blocker = await lif.create('Blocker', { type: 'task' });
     const id = await lif.create('Bare', { type: 'epic', body: 'A short description.', blockedBy: blocker });
@@ -226,12 +230,12 @@ test.describe('item content', () => {
     const details = app.items.details();
     await expect(details.getByText('A short description.')).toBeVisible();
     await app.page.addStyleTag({ content: '[role=dialog]{width:70rem!important;max-width:none!important}' });
-    await expect(details.getByRole('heading', { name: 'Properties' })).toHaveCount(0);
+    await expect(details.getByRole('heading', { name: 'Properties' })).toBeVisible();
     const x = async (name: string | RegExp) => (await details.getByRole('heading', { name }).boundingBox())!.x;
     const [children, blockedBy, description, file] = await Promise.all([x(/^Children/), x('Blocked by'), x('Description'), x('File')]);
     expect(Math.abs(blockedBy - children)).toBeLessThan(2);
     expect(Math.abs(description - children)).toBeLessThan(2);
-    expect(file).toBeGreaterThan(children + 300); // only the file sits in the side column
+    expect(file).toBeGreaterThan(children + 300); // the properties and the file sit in the side column
     // the file spans the main rows, so Children starts right under State, not under File's height
     const y = async (name: string | RegExp) => (await details.getByRole('heading', { name }).boundingBox())!.y;
     // the stretched State box would hide a gap, so measure from its last row
@@ -250,7 +254,7 @@ test.describe('item content', () => {
     await expect(details.getByRole('button', { name: 'Read full description' })).toBeVisible();
     const focusable = details.locator('a[href], button');
     const names = await focusable.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim() || el.getAttribute('aria-label') || ''));
-    expect(names).toEqual(['Open blocker', 'Holder', 'Show more', 'Kid', 'Open blocker', 'Read full description']);
+    expect(names).toEqual(['Open blocker', 'Holder', 'Change parent', 'Remove parent', 'Show more', 'Kid', 'Open blocker', 'Read full description']);
     const ys = await focusable.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
     expect(ys).toEqual([...ys].sort((x, y) => x - y)); // what Tab reaches next is what lies below
     // The real Tab key walks the same line.

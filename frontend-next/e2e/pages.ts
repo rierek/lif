@@ -76,6 +76,11 @@ export class ItemsPage {
   /** The row of the open item. */
   selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
   details = (): Locator => this.page.getByTestId('details');
+
+  /** The Complete and Scrap row of the drawer, and its two buttons. */
+  actions = () => this.drawer().getByTestId('item-actions');
+  completeButton = () => this.actions().getByRole('button', { name: 'Complete' });
+  scrapButton = () => this.actions().getByRole('button', { name: 'Scrap' });
 }
 
 /** The app at `base`, with its page objects. */

@@ -1,6 +1,7 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { ItemContent, type ItemNav } from '@/components/item-detail/item-content';
+import { ItemActions } from '@/components/item-edit/item-actions';
 
 /**
  * The drawer content, with the navigation of this router: items open at `?item=<id>`, the view state stays. A switch replaces the
@@ -17,5 +18,10 @@ export function ItemDetails({ id, onScope }: { id: string; onScope: (id: string)
     }),
     [navigate, router, onScope]
   );
-  return <ItemContent id={id} nav={nav} />;
+  return (
+    <>
+      <ItemActions id={id} />
+      <ItemContent id={id} nav={nav} />
+    </>
+  );
 }

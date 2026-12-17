@@ -2,8 +2,10 @@ import type { Client, TypedDocumentNode } from 'urql';
 import {
   AddBlockedByDocument,
   AddBlockingDocument,
+  CompleteItemDocument,
   RemoveBlockedByDocument,
   RemoveBlockingDocument,
+  ScrapItemDocument,
   SetParentDocument,
   UpdateItemDocument,
   type ItemRowFragment
@@ -36,6 +38,10 @@ export class WriteError extends Error {
  */
 export interface Mutator {
   updateItem(id: string, etag: string, patch: ItemPatch): Promise<ItemRowFragment>;
+  /** Completes the item; the server writes the status and the summary section. `commit` is a git ref, empty for none. */
+  completeItem(id: string, etag: string, text: { summary?: string; commit?: string }): Promise<ItemRowFragment>;
+  /** Scraps the item; the server writes the status and the reason section. */
+  scrapItem(id: string, etag: string, reason: string): Promise<ItemRowFragment>;
   setParent(id: string, etag: string, parentId: string | null): Promise<ItemRowFragment>;
   addBlocking(id: string, etag: string, targetId: string): Promise<ItemRowFragment>;
   removeBlocking(id: string, etag: string, targetId: string): Promise<ItemRowFragment>;
@@ -70,6 +76,9 @@ export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mut
 
   return {
     updateItem: (id, etag, patch) => send(UpdateItemDocument, etag, { id, input: { ...patch, ifMatch: etag } }),
+    completeItem: (id, etag, { summary, commit }) =>
+      send(CompleteItemDocument, etag, { id, summary: summary || null, commit: commit || null, ifMatch: etag }),
+    scrapItem: (id, etag, reason) => send(ScrapItemDocument, etag, { id, reason, ifMatch: etag }),
     setParent: (id, etag, parentId) => send(SetParentDocument, etag, { id, parentId, ifMatch: etag }),
     addBlocking: (id, etag, targetId) => send(AddBlockingDocument, etag, { id, targetId, ifMatch: etag }),
     removeBlocking: (id, etag, targetId) => send(RemoveBlockingDocument, etag, { id, targetId, ifMatch: etag }),

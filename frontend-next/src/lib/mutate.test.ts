@@ -38,6 +38,8 @@ function setup(reply: Reply | ((vars: Record<string, unknown>) => Reply) = { dat
 /** One call per method of the mutator, so a new method without `ifMatch` has to be added here and shows up. */
 const calls: Record<keyof Mutator, (m: Mutator, etag: string) => Promise<unknown>> = {
   updateItem: (m, etag) => m.updateItem('x-1', etag, { title: 'new' }),
+  completeItem: (m, etag) => m.completeItem('x-1', etag, { summary: 'done', commit: 'HEAD' }),
+  scrapItem: (m, etag) => m.scrapItem('x-1', etag, 'not needed'),
   setParent: (m, etag) => m.setParent('x-1', etag, 'x-2'),
   addBlocking: (m, etag) => m.addBlocking('x-1', etag, 'x-2'),
   removeBlocking: (m, etag) => m.removeBlocking('x-1', etag, 'x-2'),
@@ -98,6 +100,26 @@ describe('answers', () => {
     const { link, mutator } = setup({ error: new CombinedError({ networkError: new Error('offline') }) });
     await expect(mutator.updateItem('x-1', 'e1', {})).rejects.toBeInstanceOf(WriteError);
     expect(link.wrote).not.toHaveBeenCalled();
+  });
+});
+
+describe('complete and scrap', () => {
+  it('sends what was typed and nothing for an empty field', async () => {
+    const { mutation, mutator } = setup();
+    await mutator.completeItem('x-1', 'e1', { summary: '', commit: '' });
+    await mutator.completeItem('x-1', 'e1', { summary: 'done', commit: 'HEAD' });
+    await mutator.scrapItem('x-1', 'e1', 'not needed');
+    expect(mutation.mock.calls.map((c) => c[1])).toEqual([
+      { id: 'x-1', summary: null, commit: null, ifMatch: 'e1' },
+      { id: 'x-1', summary: 'done', commit: 'HEAD', ifMatch: 'e1' },
+      { id: 'x-1', reason: 'not needed', ifMatch: 'e1' }
+    ]);
+  });
+
+  it('keeps the conflict apart from a refusal, as for every write', async () => {
+    const { mutator } = setup({ error: failure('CONFLICT') });
+    await expect(mutator.scrapItem('x-1', 'e1', 'r')).rejects.toBeInstanceOf(ConflictError);
+    await expect(mutator.completeItem('x-1', 'e1', {})).rejects.toBeInstanceOf(ConflictError);
   });
 });
 

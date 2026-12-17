@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { FindBarPage } from './pages';
 
-const titles = (page: Page) => page.locator('tbody tr:not(:has([data-testid="section"])) td:nth-child(5)').allTextContents();
+const titles = (page: Page) => page.locator('tbody [data-testid="title"]').allTextContents();
 const count = (page: Page) => find(page).count();
 
 async function seed(lif: { create: (title: string, opts?: { status?: string; priority?: string }) => Promise<string> }) {

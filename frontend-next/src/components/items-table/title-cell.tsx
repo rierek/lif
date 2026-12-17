@@ -10,7 +10,7 @@ export function TitleCell({ id, title }: { id: string; title: string }) {
           blocked
         </span>
       )}
-      <span className="truncate">{title}</span>
+      <span data-testid="title" className="truncate">{title}</span>
     </span>
   );
 }

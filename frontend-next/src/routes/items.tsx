@@ -11,6 +11,7 @@ import { ItemsTable, itemsColumns } from '@/components/items-table/items-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import { useFound } from '@/lib/use-find';
+import { useNarrow } from '@/lib/use-narrow';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { searchToView, viewToSearch } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
@@ -18,7 +19,8 @@ import { useWorkflow } from '@/lib/workflow';
 export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: '/items' });
-  const state = useMemo(() => searchToView(search), [search]);
+  const narrow = useNarrow();
+  const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   const live = useConnectionState() === 'live';
@@ -40,7 +42,7 @@ export function ItemsPage() {
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step.
-  const change = (next: DataViewState, replace = false) => navigate({ to: '.', search: () => viewToSearch(next), replace });
+  const change = (next: DataViewState, replace = false) => navigate({ to: '.', search: () => viewToSearch(next, narrow), replace });
 
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
   const tableColumns = useMemo(() => itemsColumns(workflow), [workflow]);

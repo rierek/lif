@@ -1,8 +1,11 @@
 import { FACET_FIELDS } from '@/components/find/item-filter';
 import { decode, encode, type DataViewState, type UrlBase } from '@/components/data-view/data-view';
 
-/** What the items view starts with: the default order (no sort), the tag column hidden. A state equal to it leaves the URL clean. */
-export const VIEW_BASE: UrlBase = { sort: [], hidden: ['tags'] };
+/**
+ * What the items view starts with: the default order (no sort), the tag column hidden, and on a narrow window also Type, Priority and ID,
+ * so the title fits. A state equal to it leaves the URL clean; a column choice in the URL wins on every width.
+ */
+export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narrow ? ['type', 'priority', 'id', 'tags'] : ['tags'] });
 
 /** The router keeps the data-view query string whole under one key, so repeated parameters (`f.status=a&f.status=b`) survive. */
 export type ViewSearch = { view?: string };
@@ -11,7 +14,7 @@ export const parseSearch = (search: string): Record<string, unknown> => ({ view:
 
 export const stringifySearch = (search: Record<string, unknown>): string => (typeof search.view === 'string' && search.view !== '' ? `?${search.view}` : '');
 
-export const viewToSearch = (state: DataViewState): ViewSearch => ({ view: encode(state, VIEW_BASE).toString() || undefined });
+export const viewToSearch = (state: DataViewState, narrow = false): ViewSearch => ({ view: encode(state, viewBase(narrow)).toString() || undefined });
 
 /**
  * A typed or stale URL can hold what the page never writes: a field the server cannot filter on, or a value that is both
@@ -33,7 +36,7 @@ function cleanFacets(facets: DataViewState['facets']): DataViewState['facets'] {
  * `relevance` was a sort key of the old control and may stand in a saved URL. It is no key any more: a search with no key
  * is in relevance order, so the key is dropped rather than shown as a field it does not name.
  */
-export const searchToView = (search: ViewSearch): DataViewState => {
-  const state = decode(search.view ?? '', VIEW_BASE);
+export const searchToView = (search: ViewSearch, narrow = false): DataViewState => {
+  const state = decode(search.view ?? '', viewBase(narrow));
   return { ...state, facets: cleanFacets(state.facets), sort: state.sort.filter((key) => key.id !== 'relevance') };
 };

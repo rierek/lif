@@ -10,7 +10,7 @@ const lines = (page: Page) =>
     rows.flatMap((row) => {
       const section = row.querySelector('[data-testid=section]');
       if (section) return [`section:${section.getAttribute('data-status')}`];
-      const title = row.querySelector('td:nth-child(5)')?.textContent?.replace(/^blocked/, '');
+      const title = row.querySelector('[data-testid=title]')?.textContent;
       return title ? [title] : [];
     })
   );

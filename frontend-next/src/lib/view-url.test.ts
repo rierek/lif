@@ -15,6 +15,18 @@ describe('view URL', () => {
     expect(stringifySearch(viewToSearch(start))).toBe('');
   });
 
+  it('starts narrow with only status and title, writes nothing for that, and keeps a column choice of the URL on every width', () => {
+    const narrow = searchToView({}, true);
+    expect(narrow.hidden).toEqual(['type', 'priority', 'id', 'tags']);
+    expect(viewToSearch(narrow, true).view).toBeUndefined();
+    // A person shows Priority on a phone: that is written, and read back the same at any width.
+    const chosen = { ...narrow, hidden: ['type', 'id', 'tags'] };
+    const written = viewToSearch(chosen, true);
+    expect(written.view).toBeDefined();
+    expect(searchToView(written, true).hidden).toEqual(['type', 'id', 'tags']);
+    expect(searchToView(written, false).hidden).toEqual(['type', 'id', 'tags']);
+  });
+
   it('falls back to the default for a parameter it cannot read', () => {
     const view = searchToView({ view: 'mode=nope&blocked=maybe&sort=-&scope=' });
     expect(view).toMatchObject({ mode: 'table', blocked: false, sort: [], scope: null });

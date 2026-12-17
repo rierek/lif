@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "RemovedLink": {
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "required": [
+        "from",
+        "kind"
+      ],
+      "description": "RemovedLink is a link that a delete removed from a linking item: From is the linking item and Kind the field that held the link (parent, blocking or blocked_by, as in IncomingLink.LinkType)."
+    },
+    "TrashEntry": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "path": {
+          "type": "string",
+          "description": "old path relative to the store"
+        },
+        "links": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/RemovedLink"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "type",
+        "deletedAt",
+        "path",
+        "links"
+      ],
+      "description": "TrashEntry describes an item in the trash."
+    }
+  },
+  "items": {
+    "$ref": "#/$defs/TrashEntry"
+  },
+  "type": "array"
+}

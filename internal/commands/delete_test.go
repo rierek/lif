@@ -1,12 +1,15 @@
 package commands
 
 import (
+	"bufio"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
@@ -264,7 +267,7 @@ func TestDeleteTextsNameItems(t *testing.T) {
 		targets = append(targets, itemWithLinks{item: other})
 		out := answerDeletePrompt(t, "n\n", func() { confirmDeleteMultiple(targets) })
 		for _, want := range []string{
-			"About to delete 2 item(s):",
+			"About to move 2 item(s) to the trash:",
 			"Warning: 1 item(s) have incoming references (1 total) that will be removed.",
 		} {
 			if !strings.Contains(out, want) {
@@ -272,4 +275,185 @@ func TestDeleteTextsNameItems(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestDeleteMovesToTrashAndSaysHowToRestore(t *testing.T) {
+	setupDeleteTest(t)
+	resetDeleteFlags(t)
+	b := mkDeleteItem(t, "beans-delt", "Trashed")
+	forceDelete = true
+
+	out := captureDeleteStdout(t, func() {
+		if err := deleteCmd.RunE(deleteCmd, []string{b.ID}); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+	})
+	want := "Moved beans-delt to the trash; restore it with lif trash restore beans-delt\n"
+	if string(out) != want {
+		t.Errorf("output = %q, want %q", out, want)
+	}
+	if got := core.TrashList(); len(got) != 1 || got[0].ID != b.ID {
+		t.Errorf("TrashList() = %v, want the deleted item", got)
+	}
+}
+
+// The item changes while the prompt is open: the delete sends the etag it
+// read before the prompt, fails with the conflict message and deletes nothing.
+func TestDeleteFailsWhenItemChangedDuringPrompt(t *testing.T) {
+	setupDeleteTest(t)
+	resetDeleteFlags(t)
+	b := mkDeleteItem(t, "beans-delc2", "Changing")
+	path := filepath.Join(core.Root(), b.Path)
+
+	inR, inW, _ := os.Pipe()
+	outR, outW, _ := os.Pipe()
+	origIn, origOut := os.Stdin, os.Stdout
+	os.Stdin, os.Stdout = inR, outW
+	t.Cleanup(func() { os.Stdin, os.Stdout = origIn, origOut })
+
+	done := make(chan error, 1)
+	go func() { done <- deleteCmd.RunE(deleteCmd, []string{b.ID}) }()
+
+	// Wait for the prompt, then change the file, then answer.
+	rd := bufio.NewReader(outR)
+	for {
+		line, err := rd.ReadString(' ')
+		if err != nil {
+			t.Fatalf("reading prompt: %v", err)
+		}
+		if strings.HasSuffix(line, "[y/N] ") || line == "[y/N]" {
+			break
+		}
+	}
+	data, _ := os.ReadFile(path)
+	if err := os.WriteFile(path, append(data, "\nedited by someone else\n"...), 0644); err != nil {
+		t.Fatal(err)
+	}
+	io.WriteString(inW, "y\n")
+
+	err := <-done
+	os.Stdin, os.Stdout = origIn, origOut
+	var mismatch *itemcore.ETagMismatchError
+	if !errors.As(err, &mismatch) && (err == nil || !strings.Contains(err.Error(), "etag mismatch")) {
+		t.Fatalf("delete error = %v, want the etag conflict", err)
+	}
+	if _, statErr := os.Stat(path); statErr != nil {
+		t.Errorf("item file gone after a refused delete: %v", statErr)
+	}
+	if got := core.TrashList(); len(got) != 0 {
+		t.Errorf("trash = %v, want empty", got)
+	}
+}
+
+func resetTrashFlags(t *testing.T) {
+	t.Helper()
+	oldJSON, oldForce, oldOlder := trashListJSON, trashEmptyForce, trashEmptyOlderStr
+	trashListJSON, trashEmptyForce, trashEmptyOlderStr = false, false, ""
+	t.Cleanup(func() { trashListJSON, trashEmptyForce, trashEmptyOlderStr = oldJSON, oldForce, oldOlder })
+}
+
+func TestTrashListRestoreEmpty(t *testing.T) {
+	setupDeleteTest(t)
+	resetDeleteFlags(t)
+	resetTrashFlags(t)
+	a := mkDeleteItem(t, "beans-tra1", "First trashed")
+	other := mkDeleteItem(t, "beans-tra2", "Second trashed")
+	forceDelete = true
+	captureDeleteStdout(t, func() {
+		if err := deleteCmd.RunE(deleteCmd, []string{a.ID, other.ID}); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("list --json", func(t *testing.T) {
+		trashListJSON = true
+		defer func() { trashListJSON = false }()
+		out := captureDeleteStdout(t, func() {
+			if err := trashListCmd.RunE(trashListCmd, nil); err != nil {
+				t.Fatal(err)
+			}
+		})
+		var got []itemcore.TrashEntry
+		if err := json.Unmarshal(out, &got); err != nil {
+			t.Fatalf("list --json is not a TrashEntry array: %v\n%s", err, out)
+		}
+		if len(got) != 2 || got[0].Title == "" {
+			t.Errorf("list --json = %+v", got)
+		}
+	})
+
+	t.Run("list text", func(t *testing.T) {
+		out := string(captureDeleteStdout(t, func() { _ = trashListCmd.RunE(trashListCmd, nil) }))
+		for _, want := range []string{"beans-tra1", "First trashed", "beans-tra2"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("list = %q, want %q", out, want)
+			}
+		}
+	})
+
+	t.Run("restore", func(t *testing.T) {
+		out := string(captureDeleteStdout(t, func() {
+			if err := trashRestoreCmd.RunE(trashRestoreCmd, []string{"beans-tra1"}); err != nil {
+				t.Fatal(err)
+			}
+		}))
+		if !strings.Contains(out, "Restored beans-tra1") {
+			t.Errorf("restore output = %q", out)
+		}
+		if _, err := core.Get("beans-tra1"); err != nil {
+			t.Errorf("item not back: %v", err)
+		}
+		if err := trashRestoreCmd.RunE(trashRestoreCmd, []string{"beans-nope"}); err == nil {
+			t.Error("restore of an unknown ID succeeded")
+		}
+	})
+
+	t.Run("empty -f", func(t *testing.T) {
+		trashEmptyForce = true
+		out := string(captureDeleteStdout(t, func() {
+			if err := trashEmptyCmd.RunE(trashEmptyCmd, nil); err != nil {
+				t.Fatal(err)
+			}
+		}))
+		if !strings.Contains(out, "Removed 1 item(s)") || len(core.TrashList()) != 0 {
+			t.Errorf("empty output = %q, trash = %v", out, core.TrashList())
+		}
+	})
+}
+
+func TestTrashEmptyConfirmsAndHonoursOlderThan(t *testing.T) {
+	setupDeleteTest(t)
+	resetDeleteFlags(t)
+	resetTrashFlags(t)
+	b := mkDeleteItem(t, "beans-tre1", "Recent")
+	forceDelete = true
+	captureDeleteStdout(t, func() { _ = deleteCmd.RunE(deleteCmd, []string{b.ID}) })
+
+	// --older-than 1h leaves an item deleted a moment ago alone.
+	trashEmptyOlderStr = "1h"
+	trashEmptyForce = true
+	out := string(captureDeleteStdout(t, func() { _ = trashEmptyCmd.RunE(trashEmptyCmd, nil) }))
+	if !strings.Contains(out, "Nothing to remove") || len(core.TrashList()) != 1 {
+		t.Errorf("--older-than 1h removed a recent item: %q", out)
+	}
+
+	// Without -f an answer other than y cancels.
+	trashEmptyOlderStr, trashEmptyForce = "", false
+	out = string(answerDeletePrompt(t, "n\n", func() { _ = trashEmptyCmd.RunE(trashEmptyCmd, nil) }))
+	if !strings.Contains(out, "Permanently remove 1 item(s) from the trash? [y/N]") || len(core.TrashList()) != 1 {
+		t.Errorf("empty without -f: output %q, trash %v", out, core.TrashList())
+	}
+}
+
+func TestParseAge(t *testing.T) {
+	for in, want := range map[string]time.Duration{"720h": 720 * time.Hour, "30d": 30 * 24 * time.Hour, "90m": 90 * time.Minute} {
+		if got, err := parseAge(in); err != nil || got != want {
+			t.Errorf("parseAge(%q) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"", "soon", "-1h", "xd", "-2d"} {
+		if _, err := parseAge(in); err == nil {
+			t.Errorf("parseAge(%q) succeeded", in)
+		}
+	}
 }

@@ -23,6 +23,7 @@ var (
 // state the whole consequence.
 type itemWithLinks struct {
 	item        *item.Item
+	etag        string // read with the item, before the prompt; the delete fails if the item changed since
 	links       []itemcore.IncomingLink
 	attachments []string
 }
@@ -30,11 +31,17 @@ type itemWithLinks struct {
 var deleteCmd = &cobra.Command{
 	Use:     "delete <id> [id...]",
 	Aliases: []string{"rm"},
-	Short:   "Delete one or more items",
-	Long: `Deletes one or more items after confirmation (use -f to skip confirmation).
+	Short:   "Move one or more items to the trash",
+	Long: `Moves one or more items to the trash after confirmation (use -f to skip confirmation).
+Bring an item back with 'lif trash restore <id>'; 'lif trash empty' removes the
+trash for good.
 
 If other items reference the target item(s) (as parent or via blocking), you will be
-warned and those references will be removed after confirmation. Use -f to skip all warnings.`,
+warned and those references will be removed after confirmation; restoring the item
+re-adds them. Use -f to skip all warnings.
+
+The delete fails and changes nothing when an item changed on disk after lif read it,
+for example while the prompt was open.`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
@@ -56,6 +63,7 @@ warned and those references will be removed after confirmation. Use -f to skip a
 			}
 			targets = append(targets, itemWithLinks{
 				item:        b,
+				etag:        b.ETag(),
 				links:       core.FindIncomingLinks(b.ID),
 				attachments: atts,
 			})
@@ -73,9 +81,8 @@ warned and those references will be removed after confirmation. Use -f to skip a
 		var deleted []*item.Item
 		var totalLinksRemoved int
 		for _, target := range targets {
-			_, err := resolver.DeleteItem(ctx, target.item.ID, nil)
-			if err != nil {
-				return cmdError(deleteJSON, output.ErrFileError, "failed to delete item %s: %v", target.item.ID, err)
+			if _, err := resolver.DeleteItem(ctx, target.item.ID, &target.etag); err != nil {
+				return cmdError(deleteJSON, mutationErrorCode(err), "failed to delete item %s: %v", target.item.ID, err)
 			}
 			deleted = append(deleted, target.item)
 			totalLinksRemoved += len(target.links)
@@ -95,7 +102,7 @@ warned and those references will be removed after confirmation. Use -f to skip a
 			fmt.Printf("Removed %d reference(s)\n", totalLinksRemoved)
 		}
 		for _, b := range deleted {
-			fmt.Printf("Deleted %s\n", b.Path)
+			fmt.Printf("Moved %s to the trash; restore it with lif trash restore %s\n", b.ID, b.ID)
 		}
 		return nil
 	},
@@ -126,21 +133,21 @@ func confirmDeleteMultiple(targets []itemWithLinks) bool {
 		// are the container's documents, and a consent given to "delete
 		// this item" is not consent to delete those unseen.
 		if len(t.attachments) > 0 {
-			fmt.Printf("Attachments to be deleted with '%s':\n", t.item.Title)
+			fmt.Printf("Attachments that move to the trash with '%s':\n", t.item.Title)
 			for _, name := range t.attachments {
 				fmt.Printf("  - %s\n", name)
 			}
 		}
 		if len(t.links) > 0 {
-			fmt.Print("Delete anyway and remove references? [y/N] ")
+			fmt.Print("Move to the trash anyway and remove references? [y/N] ")
 		} else {
-			fmt.Printf("Delete '%s' (%s)? [y/N] ", t.item.Title, t.item.Path)
+			fmt.Printf("Move '%s' (%s) to the trash? [y/N] ", t.item.Title, t.item.Path)
 		}
 	} else {
 		// Multiple items: show batch summary. Attachments are counted
 		// here rather than listed -- a batch of twenty items would bury
 		// the question under file names.
-		fmt.Printf("About to delete %d item(s):\n", len(targets))
+		fmt.Printf("About to move %d item(s) to the trash:\n", len(targets))
 		for _, t := range targets {
 			suffix := ""
 			if len(t.attachments) > 0 {
@@ -155,7 +162,7 @@ func confirmDeleteMultiple(targets []itemWithLinks) bool {
 		if itemsWithLinks > 0 {
 			fmt.Printf("\nWarning: %d item(s) have incoming references (%d total) that will be removed.\n", itemsWithLinks, totalLinks)
 		}
-		fmt.Print("\nProceed with deletion? [y/N] ")
+		fmt.Print("\nProceed? [y/N] ")
 	}
 
 	reader := bufio.NewReader(os.Stdin)

@@ -332,9 +332,11 @@ func isEmptyUpdate(in model.UpdateItemInput) bool {
 		len(in.AddBlockedBy) == 0 && len(in.RemoveBlockedBy) == 0
 }
 
-// Delete removes an item and the links that point at it.
-func (s *Store) Delete(id string) error {
-	if _, err := s.Resolver.DeleteItem(context.Background(), id, nil); err != nil {
+// Delete moves an item to the trash and removes the links that point at it.
+// A non-empty ifMatch that differs from the etag of the item file fails with
+// ErrConflict before any file changes.
+func (s *Store) Delete(id, ifMatch string) error {
+	if _, err := s.Resolver.DeleteItem(context.Background(), id, &ifMatch); err != nil {
 		return wrapErr(id, err)
 	}
 	return nil

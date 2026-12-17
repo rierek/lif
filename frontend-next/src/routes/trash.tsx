@@ -12,6 +12,8 @@ export default function TrashPage() {
   const [items, setItems] = useState<TrashedItem[] | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // The ids whose restore is running: a second click on the same button would fail with 'not found'.
+  const [restoring, setRestoring] = useState<ReadonlySet<string>>(new Set());
 
   const reload = useCallback(async () => {
     try {
@@ -26,6 +28,7 @@ export default function TrashPage() {
   }, [reload]);
 
   const restore = async (item: TrashedItem) => {
+    setRestoring((r) => new Set(r).add(item.id));
     try {
       const { title, lost } = await restoreItem(item.id);
       setResult(lost.length ? `Restored ${title}. Could not put back ${lostLinksText(lost)}.` : `Restored ${title}.`);
@@ -33,12 +36,20 @@ export default function TrashPage() {
       setResult(`Could not restore ${item.title}: ${message(e)}`);
     }
     await reload();
+    setRestoring((r) => {
+      const next = new Set(r);
+      next.delete(item.id);
+      return next;
+    });
   };
 
   const empty = async () => {
     setConfirming(false);
+    // The list is newest first: the cutoff is the newest deletion the person saw in the dialog.
+    const newest = items?.[0]?.deletedAt;
+    if (!newest) return;
     try {
-      const n = await emptyTrash();
+      const n = await emptyTrash(newest);
       setResult(`Removed ${n} ${n === 1 ? 'item' : 'items'} for good.`);
     } catch (e) {
       setResult(`Could not empty the trash: ${message(e)}`);
@@ -71,7 +82,7 @@ export default function TrashPage() {
                   <span className="font-mono">{item.id}</span> · {item.type} · deleted {when.format(new Date(item.deletedAt))}
                 </div>
               </div>
-              <button type="button" className={BUTTON} onClick={() => restore(item)}>
+              <button type="button" className={BUTTON} disabled={restoring.has(item.id)} onClick={() => restore(item)}>
                 Restore
                 <span className="sr-only"> {item.title}</span>
               </button>
@@ -83,10 +94,8 @@ export default function TrashPage() {
         open={confirming}
         onOpenChange={setConfirming}
         size="sm"
-        // z-40, like the drawer: the dialog fills a phone, and the bottom navigation (z-10) must not lie over its buttons.
-        className="z-40"
         title="Empty the trash?"
-        description={`This removes ${items?.length ?? 0} ${items?.length === 1 ? 'item' : 'items'}, with attachments, for good. It cannot be undone.`}
+        description={`This removes the ${items?.length ?? 0} ${items?.length === 1 ? 'item' : 'items'} listed here, with attachments, for good. It cannot be undone. Items deleted after this list was made stay.`}
         footer={
           <>
             <button type="button" className={BUTTON} onClick={() => setConfirming(false)}>

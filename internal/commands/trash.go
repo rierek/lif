@@ -3,6 +3,7 @@ package commands
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/rierek/lif/internal/output"
+	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/spf13/cobra"
 )
 
@@ -40,7 +42,10 @@ var trashListCmd = &cobra.Command{
 	Short: "List the items in the trash, the most recently deleted first",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		entries := core.TrashList()
+		entries, err := core.Trashed()
+		if err != nil {
+			return cmdError(false, output.ErrFileError, "%v", err)
+		}
 		if trashListJSON {
 			enc := json.NewEncoder(os.Stdout)
 			enc.SetIndent("", "  ")
@@ -70,7 +75,11 @@ path or ID is in use.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		b, notRestored, err := core.Restore(args[0])
 		if err != nil {
-			return cmdError(false, output.ErrFileError, "failed to restore %s: %v", args[0], err)
+			code := mutationErrorCode(err)
+			if errors.Is(err, itemcore.ErrNotFound) {
+				code = output.ErrNotFound
+			}
+			return cmdError(false, code, "failed to restore %s: %v", args[0], err)
 		}
 		fmt.Printf("Restored %s (%s)\n", b.ID, b.Title)
 		for _, l := range notRestored {
@@ -81,26 +90,50 @@ path or ID is in use.`,
 }
 
 var trashEmptyCmd = &cobra.Command{
-	Use:   "empty",
+	Use:   "empty [id]",
 	Short: "Remove the items in the trash for good",
 	Long: `Removes the items in the trash for good, after confirmation (use -f to skip it).
---older-than limits it to the items deleted longer ago than the duration, for
-example 720h or 30d.`,
-	Args: cobra.NoArgs,
+It removes what the trash held when the command started: an item deleted while
+it asks stays. With an ID it removes that one item, also a leftover folder
+that has no record and only holds the ID back. --older-than limits it to the
+items deleted longer ago than the duration, for example 720h or 30d.`,
+	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		var before *time.Time
+		if len(args) == 1 {
+			if trashEmptyOlderStr != "" {
+				return fmt.Errorf("--older-than does not go with an ID")
+			}
+			if !confirmEmpty(fmt.Sprintf("Permanently remove %s from the trash?", args[0])) {
+				return nil
+			}
+			if err := core.PurgeTrashed(args[0]); err != nil {
+				code := mutationErrorCode(err)
+				if errors.Is(err, itemcore.ErrNotFound) {
+					code = output.ErrNotFound
+				}
+				return cmdError(false, code, "failed to remove %s from the trash: %v", args[0], err)
+			}
+			fmt.Printf("Removed %s from the trash\n", args[0])
+			return nil
+		}
+
+		// The cutoff is taken before the count: what the person confirms is
+		// what goes, and an item deleted meanwhile stays (the cutoff is inclusive).
+		before := time.Now()
 		if trashEmptyOlderStr != "" {
 			d, err := parseAge(trashEmptyOlderStr)
 			if err != nil {
 				return err
 			}
-			t := time.Now().Add(-d)
-			before = &t
+			before = before.Add(-d)
 		}
-
+		entries, err := core.Trashed()
+		if err != nil {
+			return cmdError(false, output.ErrFileError, "%v", err)
+		}
 		n := 0
-		for _, e := range core.TrashList() {
-			if before == nil || e.DeletedAt.Before(*before) {
+		for _, e := range entries {
+			if !e.DeletedAt.After(before) {
 				n++
 			}
 		}
@@ -108,21 +141,30 @@ example 720h or 30d.`,
 			fmt.Println("Nothing to remove from the trash.")
 			return nil
 		}
-		if !trashEmptyForce {
-			fmt.Printf("Permanently remove %d item(s) from the trash? [y/N] ", n)
-			answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-			if a := strings.TrimSpace(strings.ToLower(answer)); a != "y" && a != "yes" {
-				fmt.Println("Cancelled")
-				return nil
-			}
+		if !confirmEmpty(fmt.Sprintf("Permanently remove %d item(s) from the trash?", n)) {
+			return nil
 		}
-		removed, err := core.EmptyTrash(before)
+		removed, err := core.EmptyTrash(&before)
 		if err != nil {
 			return cmdError(false, output.ErrFileError, "%v", err)
 		}
 		fmt.Printf("Removed %d item(s) from the trash\n", removed)
 		return nil
 	},
+}
+
+// confirmEmpty asks question unless -f was given and reports whether to go on.
+func confirmEmpty(question string) bool {
+	if trashEmptyForce {
+		return true
+	}
+	fmt.Printf("%s [y/N] ", question)
+	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	if a := strings.TrimSpace(strings.ToLower(answer)); a != "y" && a != "yes" {
+		fmt.Println("Cancelled")
+		return false
+	}
+	return true
 }
 
 // parseAge reads a Go duration, or a whole number of days written "30d".
@@ -156,7 +198,8 @@ func trashIDCandidates(cmd *cobra.Command, args []string, toComplete string) ([]
 		return nil, completionDirective
 	}
 	var ids []string
-	for _, e := range core.TrashList() {
+	entries, _ := core.Trashed()
+	for _, e := range entries {
 		ids = append(ids, e.ID+"\t"+e.Title)
 	}
 	return ids, completionDirective

@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	trItem   = "---\n# tp-aaaa\ntitle: Target\nstatus: todo\ntype: task\n---\nBody.\n"
+	trItem   = "---\n# tp-aaaa\ntitle: Target\nstatus: todo\ntype: epic\n---\nBody.\n"
 	trChild  = "---\n# tp-cccc\ntitle: Child\nstatus: todo\ntype: task\nparent: tp-aaaa\n---\n"
 	trBlock  = "---\n# tp-bbbb\ntitle: Blocker\nstatus: todo\ntype: task\nblocking:\n    - tp-aaaa\n---\n"
 	trWaiter = "---\n# tp-dddd\ntitle: Waiter\nstatus: todo\ntype: task\nblocked_by:\n    - tp-aaaa\n---\n"
@@ -59,12 +59,12 @@ func TestDelete_movesIntoTrash(t *testing.T) {
 		t.Errorf("trash .gitignore = %q, %v; want \"*\\n\"", gi, err)
 	}
 
-	entries := c.TrashList()
+	entries := trashedOf(t, c)
 	if len(entries) != 1 {
-		t.Fatalf("TrashList() = %v, want one entry", entries)
+		t.Fatalf("Trashed() = %v, want one entry", entries)
 	}
 	e := entries[0]
-	if e.ID != "tp-aaaa" || e.Title != "Target" || e.Type != "task" || e.Path != "tp-aaaa--target.md" || e.DeletedAt.Before(before) {
+	if e.ID != "tp-aaaa" || e.Title != "Target" || e.Type != "epic" || e.Path != "tp-aaaa--target.md" || e.DeletedAt.Before(before) {
 		t.Errorf("entry = %+v", e)
 	}
 	want := []RemovedLink{{"tp-bbbb", "blocking"}, {"tp-cccc", "parent"}, {"tp-dddd", "blocked_by"}}
@@ -279,10 +279,20 @@ func TestEmptyTrash(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("EmptyTrash(nil) = %d, %v; want 1", n, err)
 	}
-	if got := c.TrashList(); len(got) != 0 {
+	if got := trashedOf(t, c); len(got) != 0 {
 		t.Errorf("trash not empty: %v", got)
 	}
 	if _, err := os.Stat(trashPath(c, "tp-bbbb")); !os.IsNotExist(err) {
 		t.Error("files of an emptied item left behind")
 	}
+}
+
+// trashedOf lists the trash and fails the test on an error.
+func trashedOf(t *testing.T, c *Core) []TrashEntry {
+	t.Helper()
+	got, err := c.Trashed()
+	if err != nil {
+		t.Fatalf("Trashed: %v", err)
+	}
+	return got
 }

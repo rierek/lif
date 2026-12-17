@@ -327,6 +327,9 @@ func (r *CoreResolver) renameToTitleSlug(b *item.Item) error {
 // differs from the etag of the item file fails with an ETagMismatchError
 // before any file changes.
 func (r *CoreResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
+	if err := r.requireETag(ifMatch); err != nil {
+		return false, err
+	}
 	if err := r.Core.Delete(id, ifMatch); err != nil {
 		return false, err
 	}
@@ -335,7 +338,10 @@ func (r *CoreResolver) DeleteItem(ctx context.Context, id string, ifMatch *strin
 
 // TrashedItems lists the trash, newest first.
 func (r *CoreResolver) TrashedItems(ctx context.Context) ([]*itemcore.TrashEntry, error) {
-	entries := r.Core.TrashList()
+	entries, err := r.Core.Trashed()
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*itemcore.TrashEntry, len(entries))
 	for i := range entries {
 		out[i] = &entries[i]

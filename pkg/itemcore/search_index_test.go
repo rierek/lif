@@ -30,7 +30,7 @@ func TestSearchIndexField_OnlyTouchedByKnownSeams(t *testing.T) {
 		"loadFromDisk":            true,
 		"Create":                  true,
 		"Update":                  true,
-		"Delete":                  true,
+		"deleteLocked":            true,
 		"Close":                   true,
 		"restoreLocked":           true, // Restore indexes the item it brings back, as Create does
 		// The widened, whole-package scan also caught fsnotify-driven

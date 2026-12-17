@@ -292,7 +292,7 @@ func TestDeleteMovesToTrashAndSaysHowToRestore(t *testing.T) {
 	if string(out) != want {
 		t.Errorf("output = %q, want %q", out, want)
 	}
-	if got := core.TrashList(); len(got) != 1 || got[0].ID != b.ID {
+	if got := trashedOf(t, core); len(got) != 1 || got[0].ID != b.ID {
 		t.Errorf("TrashList() = %v, want the deleted item", got)
 	}
 }
@@ -340,7 +340,7 @@ func TestDeleteFailsWhenItemChangedDuringPrompt(t *testing.T) {
 	if _, statErr := os.Stat(path); statErr != nil {
 		t.Errorf("item file gone after a refused delete: %v", statErr)
 	}
-	if got := core.TrashList(); len(got) != 0 {
+	if got := trashedOf(t, core); len(got) != 0 {
 		t.Errorf("trash = %v, want empty", got)
 	}
 }
@@ -415,8 +415,8 @@ func TestTrashListRestoreEmpty(t *testing.T) {
 				t.Fatal(err)
 			}
 		}))
-		if !strings.Contains(out, "Removed 1 item(s)") || len(core.TrashList()) != 0 {
-			t.Errorf("empty output = %q, trash = %v", out, core.TrashList())
+		if !strings.Contains(out, "Removed 1 item(s)") || len(trashedOf(t, core)) != 0 {
+			t.Errorf("empty output = %q, trash = %v", out, trashedOf(t, core))
 		}
 	})
 }
@@ -433,15 +433,48 @@ func TestTrashEmptyConfirmsAndHonoursOlderThan(t *testing.T) {
 	trashEmptyOlderStr = "1h"
 	trashEmptyForce = true
 	out := string(captureDeleteStdout(t, func() { _ = trashEmptyCmd.RunE(trashEmptyCmd, nil) }))
-	if !strings.Contains(out, "Nothing to remove") || len(core.TrashList()) != 1 {
+	if !strings.Contains(out, "Nothing to remove") || len(trashedOf(t, core)) != 1 {
 		t.Errorf("--older-than 1h removed a recent item: %q", out)
 	}
 
 	// Without -f an answer other than y cancels.
 	trashEmptyOlderStr, trashEmptyForce = "", false
 	out = string(answerDeletePrompt(t, "n\n", func() { _ = trashEmptyCmd.RunE(trashEmptyCmd, nil) }))
-	if !strings.Contains(out, "Permanently remove 1 item(s) from the trash? [y/N]") || len(core.TrashList()) != 1 {
-		t.Errorf("empty without -f: output %q, trash %v", out, core.TrashList())
+	if !strings.Contains(out, "Permanently remove 1 item(s) from the trash? [y/N]") || len(trashedOf(t, core)) != 1 {
+		t.Errorf("empty without -f: output %q, trash %v", out, trashedOf(t, core))
+	}
+}
+
+func TestTrashEmptyOneID(t *testing.T) {
+	setupDeleteTest(t)
+	resetDeleteFlags(t)
+	resetTrashFlags(t)
+	keep := mkDeleteItem(t, "beans-tro1", "Keep in the trash")
+	drop := mkDeleteItem(t, "beans-tro2", "Drop for good")
+	forceDelete = true
+	captureDeleteStdout(t, func() {
+		_ = deleteCmd.RunE(deleteCmd, []string{keep.ID})
+		_ = deleteCmd.RunE(deleteCmd, []string{drop.ID})
+	})
+
+	trashEmptyForce = true
+	out := string(captureDeleteStdout(t, func() {
+		if err := trashEmptyCmd.RunE(trashEmptyCmd, []string{drop.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}))
+	if !strings.Contains(out, "Removed "+drop.ID) {
+		t.Errorf("output = %q", out)
+	}
+	if got := trashedOf(t, core); len(got) != 1 || got[0].ID != keep.ID {
+		t.Errorf("trash = %v, want only %s", got, keep.ID)
+	}
+	if err := trashEmptyCmd.RunE(trashEmptyCmd, []string{"beans-nope"}); err == nil {
+		t.Error("removing an unknown ID succeeded")
+	}
+	trashEmptyOlderStr = "1h"
+	if err := trashEmptyCmd.RunE(trashEmptyCmd, []string{keep.ID}); err == nil {
+		t.Error("--older-than with an ID was accepted")
 	}
 }
 
@@ -456,4 +489,14 @@ func TestParseAge(t *testing.T) {
 			t.Errorf("parseAge(%q) succeeded", in)
 		}
 	}
+}
+
+// trashedOf lists the trash and fails the test on an error.
+func trashedOf(t *testing.T, c *itemcore.Core) []itemcore.TrashEntry {
+	t.Helper()
+	got, err := c.Trashed()
+	if err != nil {
+		t.Fatalf("Trashed: %v", err)
+	}
+	return got
 }

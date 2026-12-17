@@ -15,6 +15,7 @@ type Notice = { kind: 'moved'; item: TrashedNotice } | { kind: 'text'; text: str
  */
 export function TrashUndo() {
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const open = useCallback((next: Notice) => {
@@ -33,11 +34,16 @@ export function TrashUndo() {
   }, [open]);
 
   const undo = async (item: TrashedNotice) => {
+    // A second click while the request runs would fail with 'not found' and hide the success.
+    if (busy) return;
+    setBusy(true);
     try {
       const { title, lost } = await restoreItem(item.id);
       open({ kind: 'text', text: lost.length ? `Restored ${title}. Could not put back ${lostLinksText(lost)}.` : `Restored ${title}.` });
     } catch (e) {
       open({ kind: 'text', text: `Could not restore ${item.title}: ${e instanceof Error ? e.message : String(e)}` });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -52,7 +58,7 @@ export function TrashUndo() {
         <Surface level="tile" className="pointer-events-auto flex items-center gap-3 rounded-lg border border-border-strong p-3 text-sm shadow-lg">
           <p className="min-w-0 flex-1 break-words">{notice.kind === 'moved' ? `Moved ${notice.item.title} to the trash.` : notice.text}</p>
           {notice.kind === 'moved' && (
-            <button type="button" className={BUTTON} onClick={() => undo(notice.item)}>
+            <button type="button" className={BUTTON} disabled={busy} onClick={() => undo(notice.item)}>
               Undo
             </button>
           )}

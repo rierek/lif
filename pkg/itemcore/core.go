@@ -1345,49 +1345,43 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 // delete of an item that another process changed since the caller read it
 // fails with an ETagMismatchError and leaves the item, its attachments and
 // the linking items alone. A nil or empty ifMatch deletes without a check.
+//
+// The files move first and the links go second. The trash record names every
+// link before the move, so a failure while the links go leaves a delete that
+// Restore repairs.
 func (c *Core) Delete(id string, ifMatch *string) error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	targetID, err := c.deleteLocked(id, ifMatch)
+	c.mu.Unlock()
+	// targetID is set once the item has left the store, also when removing the
+	// links failed afterwards.
+	if targetID != "" {
+		c.fanOut([]ItemEvent{{Type: EventDeleted, ItemID: targetID}})
+	}
+	return err
+}
 
+func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 	targetID, err := c.resolveIDLocked(id)
 	if err != nil {
-		return err
+		return "", err
 	}
 	targetItem := c.items[targetID]
 	path := filepath.Join(c.root, targetItem.Path)
 
 	if ifMatch != nil && *ifMatch != "" {
-		lock, err := filelock.Acquire(path, itemLockTimeout)
-		switch {
-		case err == nil:
-			defer lock.Release()
-		case os.IsNotExist(err):
-			return &ETagMismatchError{Provided: *ifMatch}
-		case errors.Is(err, filelock.ErrTimeout):
-			return fmt.Errorf("item %s is locked by another process (waited %s): %w", targetID, itemLockTimeout, err)
-		default:
-			return fmt.Errorf("locking item %s: %w", targetID, err)
-		}
-		current := targetItem.ETag()
-		if content, err := os.ReadFile(path); err == nil {
-			current = item.ETagOf(content)
-		}
-		if current != *ifMatch {
-			return &ETagMismatchError{Provided: *ifMatch, Current: current}
+		if err := c.checkDeleteETag(targetID, path, *ifMatch); err != nil {
+			return "", err
 		}
 	}
 
 	trashed, err := c.prepareTrashLocked(targetItem)
 	if err != nil {
-		return err
-	}
-	if _, err := c.removeLinksToLocked(targetID); err != nil {
-		trashed.discard()
-		return err
+		return "", err
 	}
 	if err := trashed.moveIn(path, filepath.Join(c.root, AttachmentsDir, targetID)); err != nil {
 		trashed.discard()
-		return err
+		return "", err
 	}
 
 	// Remove from in-memory map
@@ -1401,6 +1395,42 @@ func (c *Core) Delete(id string, ifMatch *string) error {
 		}
 	}
 
+	if _, err := c.removeLinksToLocked(targetID); err != nil {
+		return targetID, fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)
+	}
+	return targetID, nil
+}
+
+// checkDeleteETag compares ifMatch with the etag of the item file under the
+// lock on that file, as Update does.
+//
+// ponytail: the lock ends before the files move, because Windows cannot rename
+// a file that is open. Another process can write the file between this check
+// and the move, and that write travels into the trash; c.mu still holds back
+// every writer of this process. Close the gap with a verify after the move if
+// two processes ever delete and edit the same item.
+func (c *Core) checkDeleteETag(id, path, ifMatch string) error {
+	lock, err := filelock.Acquire(path, itemLockTimeout)
+	switch {
+	case err == nil:
+	case os.IsNotExist(err):
+		return &ETagMismatchError{Provided: ifMatch}
+	case errors.Is(err, filelock.ErrTimeout):
+		return fmt.Errorf("item %s is locked by another process (waited %s): %w", id, itemLockTimeout, err)
+	default:
+		return fmt.Errorf("locking item %s: %w", id, err)
+	}
+	defer lock.Release()
+	content, err := lock.ReadFile(path)
+	if os.IsNotExist(err) || errors.Is(err, filelock.ErrReplaced) {
+		return &ETagMismatchError{Provided: ifMatch}
+	}
+	if err != nil {
+		return fmt.Errorf("reading item %s: %w", id, err)
+	}
+	if current := item.ETagOf(content); current != ifMatch {
+		return &ETagMismatchError{Provided: ifMatch, Current: current}
+	}
 	return nil
 }
 

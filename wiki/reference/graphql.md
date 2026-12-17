@@ -87,7 +87,7 @@ GraphQL has no `ready` argument. `lif next` and `lif list --ready` build "ready"
 - `updateItem(id, input: UpdateItemInput!)`: the same fields, plus `addTags`/`removeTags`, `bodyMod`, `order`, `ifMatch`. Only supplied fields change.
 - `deleteItem(id, ifMatch)`: moves the item into the trash (see `restoreItem`) and removes incoming links in other items automatically. An `ifMatch` that differs from the etag of the item file fails with `CONFLICT` before any file changes; with `require_if_match` set, a missing `ifMatch` is refused like an update.
 - `restoreItem(id)`: brings a trashed item back with its attachments and the links whose linking item still exists. Returns `item` and `notRestoredLinks` (`from`, `kind`): links that could not come back because the linking item is gone, has another parent or cannot be written. Fails with `CONFLICT` when the ID or its path is in use again.
-- `emptyTrash(before)`: removes trashed items for good, all of them or those deleted before `before`, and returns how many.
+- `emptyTrash(before)`: removes trashed items for good, all of them or those deleted at or before `before`, and returns how many. The web UI sends the deletion time of the newest item it listed, so an item deleted after the list was made stays.
 - `setParent(id, parentId, ifMatch)`: checks the type hierarchy.
 - `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`: each with `ifMatch`.
 - `archiveItem(id)`: moves an item with an archive status to `archive/`.

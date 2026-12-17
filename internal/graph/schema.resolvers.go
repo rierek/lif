@@ -115,9 +115,6 @@ func (r *mutationResolver) UpdateItem(ctx context.Context, id string, input mode
 
 // DeleteItem is the resolver for the deleteItem field.
 func (r *mutationResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
-	if cfg := r.Core.Config(); cfg != nil && cfg.Items.RequireIfMatch && (ifMatch == nil || *ifMatch == "") {
-		return false, &itemcore.ETagRequiredError{}
-	}
 	return r.CoreResolver.DeleteItem(ctx, id, ifMatch)
 }
 

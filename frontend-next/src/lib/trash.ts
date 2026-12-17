@@ -28,10 +28,13 @@ export async function restoreItem(id: string): Promise<{ title: string; lost: Lo
   return { title: item.title, lost: notRestoredLinks };
 }
 
-/** Removes everything in the trash for good and returns how many items that were. */
-export async function emptyTrash(): Promise<number> {
+/**
+ * Removes for good what the trash held up to `before` and returns how many items that were. Pass the `deletedAt` of the
+ * newest item the person saw: an item deleted after the list was made (by the CLI, the TUI or another tab) stays.
+ */
+export async function emptyTrash(before: string): Promise<number> {
   connection.assertWritable();
-  const result = await client.mutation(EmptyTrashDocument, {}).toPromise();
+  const result = await client.mutation(EmptyTrashDocument, { before }).toPromise();
   raise(connection, result.error);
   return result.data!.emptyTrash;
 }

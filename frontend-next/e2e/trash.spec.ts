@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './app';
 
 /** The page event that `showTrashed` sends; the drawer delete (a later task) is its sender. */
@@ -57,6 +57,21 @@ test.describe('trash', () => {
     await page.getByRole('button', { name: 'Empty trash' }).click();
     const dialog = page.getByRole('dialog', { name: 'Empty the trash?' });
     await expect(dialog).toContainText('2 items');
+    // The dialog sits above the bottom navigation (phone) and its buttons are the ones a click reaches.
+    const topmost = (target: Locator) =>
+      target.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      });
+    expect(await topmost(dialog.getByRole('button', { name: 'Empty trash' }))).toBe(true);
+    const bar = app.shell.bottomBar();
+    if (await bar.isVisible()) {
+      // The scrim covers the bar: no link of it is under the pointer.
+      expect(await bar.locator('a').first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      })).toBe(false);
+    }
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByTestId('trashed-item')).toHaveCount(2);
@@ -66,6 +81,25 @@ test.describe('trash', () => {
     await expect(page.getByTestId('trash-result')).toHaveText('Removed 2 items for good.');
     await expect(page.getByText('The trash is empty.')).toBeVisible();
     expect(lif.run(['trash', 'list', '--json']).trim()).toBe('[]');
+  });
+
+  test('Empty trash keeps an item deleted after the list was made', async ({ lif, app, page }) => {
+    const a = await lif.create('Listed and confirmed');
+    const b = await lif.create('Deleted while the dialog is open');
+    lif.run(['delete', '-f', a]);
+    await app.goto('/trash');
+    await expect(page.getByTestId('trashed-item')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Empty trash' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Empty the trash?' });
+    await expect(dialog).toContainText('1 item');
+
+    // Another client deletes while the person decides; the dialog counted only the first.
+    await new Promise((r) => setTimeout(r, 20));
+    lif.run(['delete', '-f', b]);
+    await dialog.getByRole('button', { name: 'Empty trash' }).click();
+    await expect(page.getByTestId('trash-result')).toHaveText('Removed 1 item for good.');
+    await expect(trashed(page, 'Deleted while the dialog is open')).toBeVisible();
+    expect(JSON.parse(lif.run(['trash', 'list', '--json'])).map((e: { id: string }) => e.id)).toEqual([b]);
   });
 
   test('the Undo notice restores the item', async ({ lif, app, page }) => {

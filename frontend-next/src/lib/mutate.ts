@@ -32,7 +32,7 @@ export class WriteError extends Error {
 
 /**
  * The item writes of the UI. Every method takes the etag of the row the change is based on and sends it as `ifMatch`.
- * `createItem` and `deleteItem` are not here: the server takes no `ifMatch` for them (see beans-mymm).
+ * `createItem` takes no `ifMatch`. `deleteItem` does since beans-21id; no UI document sends it yet, the delete dialog (beans-acxn) adds it.
  */
 export interface Mutator {
   updateItem(id: string, etag: string, patch: ItemPatch): Promise<ItemRowFragment>;

@@ -55,10 +55,32 @@ type TrashEntry struct {
 
 func (c *Core) trashRoot() string { return filepath.Join(c.root, TrashDir) }
 
+// checkTrashRoot refuses a .trash that is not a real folder. A clone can carry
+// a link or a file of that name, and every trash operation would follow the
+// link out of the store. No .trash yet is fine.
+func (c *Core) checkTrashRoot() error {
+	fi, err := os.Lstat(c.trashRoot())
+	switch {
+	case os.IsNotExist(err):
+		return nil
+	case err != nil:
+		return fmt.Errorf("reading the trash: %w", err)
+	case !fi.IsDir():
+		return fmt.Errorf("%s is a link or a file, not a folder: Lif does not use it as the trash", TrashDir)
+	}
+	return nil
+}
+
+// safeTrashName reports whether name can be the folder of a trashed item: one
+// plain path element that is no dot name.
+func safeTrashName(name string) bool {
+	return name != "" && !strings.HasPrefix(name, ".") && filepath.IsLocal(name) && filepath.Base(name) == name
+}
+
 // inTrash reports whether the trash holds a folder for id. IDs that Lif
 // generates never contain a path separator.
 func (c *Core) inTrash(id string) bool {
-	_, err := os.Stat(filepath.Join(c.trashRoot(), id))
+	_, err := os.Lstat(filepath.Join(c.trashRoot(), id))
 	return err == nil
 }
 
@@ -72,6 +94,9 @@ type pendingTrash struct {
 // record is complete. The trash gets its .gitignore here, also when the store
 // is older than the trash.
 func (c *Core) prepareTrashLocked(b *item.Item) (*pendingTrash, error) {
+	if err := c.checkTrashRoot(); err != nil {
+		return nil, err
+	}
 	root := c.trashRoot()
 	if err := os.MkdirAll(root, 0755); err != nil {
 		return nil, fmt.Errorf("creating trash: %w", err)
@@ -148,12 +173,20 @@ type trashFolder struct {
 }
 
 // trashFoldersLocked reads the trash, newest deletion first. A folder without
-// a readable trash.json is not an item of the trash and is left out.
-func (c *Core) trashFoldersLocked() []trashFolder {
-	dirs, _ := os.ReadDir(c.trashRoot())
+// a readable trash.json is not an item of the trash and is left out. A trash
+// that cannot be read is an error, not an empty trash.
+func (c *Core) trashFoldersLocked() ([]trashFolder, error) {
+	if err := c.checkTrashRoot(); err != nil {
+		return nil, err
+	}
+	dirs, err := os.ReadDir(c.trashRoot())
+	if err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("reading the trash: %w", err)
+	}
 	var out []trashFolder
 	for _, d := range dirs {
-		if !d.IsDir() {
+		// IsDir is false for a link to a folder: ReadDir does not follow links.
+		if !d.IsDir() || !safeTrashName(d.Name()) {
 			continue
 		}
 		dir := filepath.Join(c.trashRoot(), d.Name())
@@ -176,19 +209,23 @@ func (c *Core) trashFoldersLocked() []trashFolder {
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	return out
+	return out, nil
 }
 
-// TrashList returns the items in the trash, the most recently deleted first.
-func (c *Core) TrashList() []TrashEntry {
+// Trashed returns the items in the trash, the most recently deleted first. A
+// trash that cannot be read is an error; a store without a trash lists none.
+func (c *Core) Trashed() ([]TrashEntry, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	folders := c.trashFoldersLocked()
+	folders, err := c.trashFoldersLocked()
+	if err != nil {
+		return nil, err
+	}
 	out := make([]TrashEntry, len(folders))
 	for i, f := range folders {
 		out[i] = f.TrashEntry
 	}
-	return out
+	return out, nil
 }
 
 // resolveTrashID maps id to a trash folder: an exact match wins, otherwise
@@ -225,6 +262,41 @@ func (c *Core) resolveTrashID(id string, folders []trashFolder) (trashFolder, er
 	return trashFolder{}, &AmbiguousIDError{ID: id, Matches: ids}
 }
 
+// checkTrashFolder vets what trash.json says before a restore touches a file.
+// The file may come from a clone: the old path must stay inside the store and
+// outside the trash, name the item file of that very ID, and the trashed file
+// and attachments must be real files and folders, not links. It returns the
+// trashed item file and the attachments folder ("" when there is none).
+func checkTrashFolder(f trashFolder) (file, attachments string, err error) {
+	bad := func(why string) error {
+		return fmt.Errorf("the trash entry of %s is not usable: %s", f.ID, why)
+	}
+	first, _, _ := strings.Cut(filepath.ToSlash(f.Path), "/")
+	switch {
+	case !filepath.IsLocal(f.Path):
+		return "", "", bad("its path leaves the store")
+	case first == TrashDir:
+		return "", "", bad("its path is inside the trash")
+	case !strings.HasSuffix(f.Path, ".md"):
+		return "", "", bad("its path is not an item file")
+	}
+	if id, _ := item.ParseFilename(filepath.Base(f.Path)); id != f.ID {
+		return "", "", bad("its path names another ID")
+	}
+	file = filepath.Join(f.dir, filepath.Base(f.Path))
+	if fi, err := os.Lstat(file); err != nil || !fi.Mode().IsRegular() {
+		return "", "", bad("the item file is missing or not a plain file")
+	}
+	att := filepath.Join(f.dir, trashAttachments)
+	switch fi, err := os.Lstat(att); {
+	case os.IsNotExist(err):
+		return file, "", nil
+	case err != nil || !fi.IsDir():
+		return "", "", bad("the attachments are not a plain folder")
+	}
+	return file, att, nil
+}
+
 func exists(path string) bool {
 	_, err := os.Lstat(path)
 	return err == nil
@@ -253,15 +325,22 @@ func (c *Core) Restore(id string) (*item.Item, []RemovedLink, error) {
 }
 
 func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
-	f, err := c.resolveTrashID(id, c.trashFoldersLocked())
+	folders, err := c.trashFoldersLocked()
+	if err != nil {
+		return nil, nil, err
+	}
+	f, err := c.resolveTrashID(id, folders)
+	if err != nil {
+		return nil, nil, err
+	}
+	trashedFile, attSrc, err := checkTrashFolder(f)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	dest := filepath.Join(c.root, f.Path)
 	attDest := filepath.Join(c.root, AttachmentsDir, f.ID)
-	attSrc := filepath.Join(f.dir, trashAttachments)
-	hasAttachments := exists(attSrc)
+	hasAttachments := attSrc != ""
 	switch {
 	case c.idInUseLocked(f.ID):
 		return nil, nil, fmt.Errorf("%w %s: another item uses the ID", ErrRestoreConflict, f.ID)
@@ -274,7 +353,6 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 	if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
 		return nil, nil, fmt.Errorf("creating directory: %w", err)
 	}
-	trashedFile := filepath.Join(f.dir, filepath.Base(f.Path))
 	if err := os.Rename(trashedFile, dest); err != nil {
 		return nil, nil, fmt.Errorf("moving item out of the trash: %w", err)
 	}
@@ -306,6 +384,7 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 			notRestored = append(notRestored, l)
 		}
 	}
+	notRestored = append(notRestored, c.dropStaleLinksLocked(b)...)
 	c.invalidateIncomingLocked()
 
 	if err := os.RemoveAll(f.dir); err != nil {
@@ -316,7 +395,8 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 
 // readdLinkLocked puts the link l back on its linking item, which points at
 // target, and reports whether it did. A linking item that is gone, that has a
-// different parent now, or that cannot be written does not get the link.
+// different parent now, that cannot hold the link any more (parent type rule,
+// a cycle through the new link) or that cannot be written does not get it.
 func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
 	from, ok := c.items[l.From]
 	if !ok {
@@ -324,16 +404,27 @@ func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
 	}
 	switch l.Kind {
 	case "parent":
+		to := c.items[target]
 		if from.Parent != "" && from.Parent != target {
 			return false
 		}
+		if to == nil || !IsValidParent(c.config, from.Type, to.Type) {
+			return false
+		}
+	case "blocking", "blocked_by":
+	default:
+		return false
+	}
+	if c.detectCycleLocked(from, l.Kind, target) != nil {
+		return false
+	}
+	switch l.Kind {
+	case "parent":
 		from.Parent = target
 	case "blocking":
 		from.AddBlocking(target)
 	case "blocked_by":
 		from.AddBlockedBy(target)
-	default:
-		return false
 	}
 	if err := c.saveToDisk(from); err != nil {
 		c.logWarn("failed to restore link of %s to %s: %v", from.ID, target, err)
@@ -342,15 +433,52 @@ func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
 	return true
 }
 
-// EmptyTrash removes the items deleted before the given time, or all of them
-// when before is nil, for good. It returns the number of items removed.
+// dropStaleLinksLocked removes the links of the restored item b that point at
+// items that are gone, and returns them as links that did not come back. They
+// are the same kind of loss as a linking item that is gone: b is the linking
+// item, so From is b.
+func (c *Core) dropStaleLinksLocked(b *item.Item) []RemovedLink {
+	var lost []RemovedLink
+	gone := func(id string) bool { _, ok := c.items[id]; return !ok }
+	if b.Parent != "" && gone(b.Parent) {
+		lost = append(lost, RemovedLink{From: b.ID, Kind: "parent"})
+		b.Parent = ""
+	}
+	for _, id := range slices.Clone(b.Blocking) {
+		if gone(id) {
+			lost = append(lost, RemovedLink{From: b.ID, Kind: "blocking"})
+			b.RemoveBlocking(id)
+		}
+	}
+	for _, id := range slices.Clone(b.BlockedBy) {
+		if gone(id) {
+			lost = append(lost, RemovedLink{From: b.ID, Kind: "blocked_by"})
+			b.RemoveBlockedBy(id)
+		}
+	}
+	if len(lost) > 0 {
+		if err := c.saveToDisk(b); err != nil {
+			c.logWarn("failed to drop stale links of %s: %v", b.ID, err)
+		}
+	}
+	return lost
+}
+
+// EmptyTrash removes the items deleted at or before the given time, or all of
+// them when before is nil, for good. It returns the number of items removed.
+// A caller that showed a list passes the newest deletion time on it, so an
+// item deleted after the list was made stays.
 func (c *Core) EmptyTrash(before *time.Time) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	folders, err := c.trashFoldersLocked()
+	if err != nil {
+		return 0, err
+	}
 	removed := 0
-	for _, f := range c.trashFoldersLocked() {
-		if before != nil && !f.DeletedAt.Before(*before) {
+	for _, f := range folders {
+		if before != nil && f.DeletedAt.After(*before) {
 			continue
 		}
 		if err := os.RemoveAll(f.dir); err != nil {
@@ -360,9 +488,10 @@ func (c *Core) EmptyTrash(before *time.Time) (int, error) {
 	}
 	if before == nil {
 		// Folders without a trash.json belong to no item; they go with the rest.
+		// Only plain folders under a plain name: never a link, never a dot name.
 		left, _ := os.ReadDir(c.trashRoot())
 		for _, d := range left {
-			if d.IsDir() {
+			if d.IsDir() && safeTrashName(d.Name()) {
 				if err := os.RemoveAll(filepath.Join(c.trashRoot(), d.Name())); err != nil {
 					return removed, fmt.Errorf("emptying trash: %w", err)
 				}
@@ -370,4 +499,32 @@ func (c *Core) EmptyTrash(before *time.Time) (int, error) {
 		}
 	}
 	return removed, nil
+}
+
+// PurgeTrashed removes one item from the trash for good. id is the folder name
+// or a short ID; a folder without a trash.json is found by its exact name, so a
+// leftover that holds an ID back can be cleared.
+func (c *Core) PurgeTrashed(id string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	folders, err := c.trashFoldersLocked()
+	if err != nil {
+		return err
+	}
+	dir := ""
+	if f, err := c.resolveTrashID(id, folders); err == nil {
+		dir = f.dir
+	} else if safeTrashName(id) {
+		if fi, lerr := os.Lstat(filepath.Join(c.trashRoot(), id)); lerr == nil && fi.IsDir() {
+			dir = filepath.Join(c.trashRoot(), id)
+		}
+	}
+	if dir == "" {
+		return ErrNotFound
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return fmt.Errorf("removing from the trash: %w", err)
+	}
+	return nil
 }

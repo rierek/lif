@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lists (desktop)</title>
+  <link rel="stylesheet" href="wf/wf.css">
+  <link rel="stylesheet" href="project.css">
+  <script defer src="wf/vendor/lucide.js"></script>
+  <script defer src="wf/vendor/tailwind.js"></script>
+  <script defer src="wf/wf.js"></script>
+  <script defer src="project.js"></script>
+</head>
+<body class="p-8">
+  <!-- Screen states: one wf-section per state of the list page. -->
+  <header class="mb-8 flex max-w-4xl flex-col gap-3">
+    <a href="index.html" class="text-sm text-text-muted underline">&larr; Overview</a>
+    <h1 class="text-2xl font-semibold">Lists (desktop)</h1>
+    <p class="text-text-muted">The main screen. Views on the left; on top the data view bar with search, mode switch (table, list, nested), sorting and facets; below it the list; on the right the item as a drawer. The list stays visible while an item is open. Five states: nested, table, list, multi-select with a bulk bar, command palette.</p>
+    <lf-key></lf-key>
+  </header>
+  <div class="flex max-w-full flex-col items-start gap-8">
+
+    <!-- ============================================================ Browse, nested mode -->
+    <wf-section class="max-w-full" title="State 1 · Nested, item in the drawer" text="Mode “Nested” with expand and collapse. Every status from the project configuration, search and facets on top. A click on a row opens the item in the drawer on the right; the list stays in place.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="browse.s1" label="Backlog · Nested" width="1280" height="800" app="Shows every status from the configuration as a section. The selected item is open in the drawer on the right.">
+          <lf-app active="Backlog" integ="5" aw="480">
+
+            <div slot="side" class="contents">
+              <wf-mark n="1" class="absolute -right-2 top-[70px]"></wf-mark>
+              <wf-mark n="2" class="absolute -right-2 bottom-20"></wf-mark>
+            </div>
+
+            <lf-dvbar mode="nested" sort="Manual" compact>
+              <lf-chip label="Status"></lf-chip>
+        <lf-chip label="Type"></lf-chip>
+        <lf-chip label="Priority"></lf-chip>
+        <lf-chip label="Tag"></lf-chip>
+        <lf-chip label="Blocked"></lf-chip>
+              <wf-mark n="7" class="absolute -left-2 -top-3"></wf-mark>
+              <wf-mark n="8" class="absolute right-[57px] -top-[84px]"></wf-mark>
+              <wf-mark n="11" class="absolute right-[142px] -top-[84px]"></wf-mark>
+            </lf-dvbar>
+
+            <div class="-mx-1 flex min-h-0 flex-1 flex-col">
+              <lf-sec name="draft" n="15" note="(project statuses)">
+                <wf-mark slot="head" n="3" class="ml-1"></wf-mark>
+                <lf-row nobox d="0" c="open" id="q7m2" title="Export and import" type="epic" p="normal" tags="data">
+                  <wf-mark n="4" class="absolute -left-3 top-1"></wf-mark>
+                </lf-row>
+                <lf-row nobox d="1" id="x3k9" title="CSV export" type="task" p="normal"></lf-row>
+                <lf-row nobox d="1" id="b8w1" title="Import from JSON" type="task" p="low" blocked="x3k9">
+                  <wf-mark n="6" class="absolute -left-3 top-1"></wf-mark>
+                </lf-row>
+                <lf-row nobox d="0" id="h4n6" title="Dark theme for the board" type="feature" p="low" tags="ui"></lf-row>
+              </lf-sec>
+              <lf-sec name="todo" n="2">
+                <lf-row nobox d="0" id="r2d5" title="Fix date parsing in the changelog" type="bug" p="high"></lf-row>
+                <lf-row nobox d="0" c="closed" hid="4" id="k9v0" title="Settings page" type="epic" p="normal" tags="ui">
+                  <wf-mark n="5" class="absolute -left-3 top-1"></wf-mark>
+                </lf-row>
+              </lf-sec>
+              <lf-sec name="in-progress" n="2">
+                <lf-row nobox d="0" id="a1b2" title="Rate limit for the API" type="task" p="high" cur blocked="x3k9">
+                  <wf-mark n="9" class="absolute -left-3 top-1"></wf-mark>
+                </lf-row>
+                <lf-row nobox d="0" id="t6c3" title="Docs: first steps" type="task" p="normal" tags="docs"></lf-row>
+              </lf-sec>
+              <lf-sec name="to-review" n="2">
+                <lf-row nobox d="0" id="y5j2" title="Onboarding mail text" type="task" p="normal"></lf-row>
+                <lf-row nobox d="0" id="n0a7" title="Sort order of tags" type="bug" p="normal"></lf-row>
+              </lf-sec>
+              <lf-sec name="accepted" n="1">
+                <lf-row nobox d="0" id="w3e4" title="Release checklist" type="task" p="normal"></lf-row>
+              </lf-sec>
+              <lf-sec name="completed" n="521" closed><wf-mark slot="head" n="10" class="ml-1"></wf-mark></lf-sec>
+              <lf-sec name="scrapped" n="17" closed></lf-sec>
+            </div>
+
+            <div slot="aside" class="relative flex flex-col gap-3 p-4">
+              <lf-dhead></lf-dhead>
+              <div class="flex items-center gap-2 text-xs"><span class="font-mono text-text-muted">a1b2</span><wf-icon name="copy"></wf-icon><wf-badge>task</wf-badge><wf-badge>in-progress</wf-badge><lf-ex class="ml-auto"></lf-ex></div>
+              <div class="text-lg font-semibold leading-snug">Rate limit for the API</div>
+              <div class="flex flex-wrap gap-2"><wf-button icon="check">Complete</wf-button><wf-button icon="ban">Scrap</wf-button><wf-button icon="ellipsis"></wf-button></div>
+              <div class="flex gap-2"><wf-badge>api</wf-badge><wf-badge>perf</wf-badge></div>
+              <wf-lines n="4"></wf-lines>
+              <p class="text-xs text-text-muted">Full layout of the item view: see the item drawer page.</p>
+              <wf-mark n="12" class="absolute left-20 top-3"></wf-mark>
+            </div>
+          </lf-app>
+        </wf-screen>
+
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>No agents.</b> The UI has no workspace or agent area; the sidebar shows views only (Backlog, Board, Roadmap, Ready, Waves, Archive, Integrity).</wf-note>
+          <wf-note n="2"><b>Sidebar.</b> At the top the trigger of the command palette (state 5); at the bottom the number of integrity findings, the theme switch (light, dark, system), and storage path and version (only a suggestion of the wireframe).</wf-note>
+          <wf-note n="3"><b>Sections from the configuration.</b> Every status has a place, including “to-review” and “accepted”. “completed” and “scrapped” are collapsed and capped.</wf-note>
+          <wf-note n="4"><b>Collapse.</b> An arrow expands and collapses a parent. Dragging an item onto a collapsed parent expands it. A filter keeps the parents of a match visible.</wf-note>
+          <wf-note n="5"><b>Collapsed.</b> The number “4” before the ID is the count of hidden children.</wf-note>
+          <wf-note n="6"><b>Blocks are visible.</b> Type, priority and a block marker appear in every row. The marker names the item that blocks.</wf-note>
+          <wf-note n="7"><b>Facets.</b> Chips combine (all must match) and can exclude; “Blocked” shows only blocked items. The client filters row fields itself; the server supplies full-text search and “blocked”. Filters and sorting live in the address, so a link shares the view.</wf-note>
+          <wf-note n="8"><b>Sorting.</b> Manual (default), Priority, Updated, Created, Title. With the drawer open the buttons show only their icon; the label is in the tooltip.</wf-note>
+          <wf-note n="9"><b>Selected row.</b> It is open in the drawer. The arrow keys move through the list and update the drawer.</wf-note>
+          <wf-note n="10"><b>Long sections.</b> Expanded, “completed” shows only the latest entries and points to “Archive” for the rest, so a list of 521 entries stays usable.</wf-note>
+          <wf-note n="11"><b>Mode switch.</b> The same data as a table (state 2), a list (state 3) or nested. Search, facets, sorting and selection survive a change of mode; the mode lives in the address.</wf-note>
+          <wf-note n="12"><b>Drawer.</b> The drawer is the item view (see the item drawer page). Top right: expand to full width, and close. On a phone it is a bottom sheet.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ Table mode -->
+    <wf-section class="max-w-full" title="State 2 · Table, status facet open" text="Mode “Table”: one row per item, one column per field. The header row sorts. Without an open drawer the table uses the full width.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="mode-table.s1" label="Backlog · Table" width="1280" height="760" app="Shows the same items as a table. Status is a column here, not a section. The facet names the number of matches per status.">
+          <lf-app active="Backlog" integ="5">
+            <lf-dvbar mode="table" sort="Updated">
+              <div class="relative"><lf-chip label="Status"></lf-chip>
+                <div class="absolute left-0 top-9 z-20 flex w-60 flex-col gap-1.5 rounded-md border border-border-strong bg-canvas p-3 text-sm shadow-lg">
+                  <wf-field label="draft  ·  15" type="checkbox"></wf-field>
+                  <wf-field label="todo  ·  2" type="checkbox"></wf-field>
+                  <wf-field label="in-progress  ·  2" type="checkbox"></wf-field>
+                  <wf-field label="to-review  ·  2" type="checkbox"></wf-field>
+                  <wf-field label="accepted  ·  1" type="checkbox"></wf-field>
+                  <wf-field label="completed  ·  521" type="checkbox"></wf-field>
+                  <wf-field label="scrapped  ·  17" type="checkbox"></wf-field>
+                  <div class="flex items-center gap-2 border-t border-border pt-2 text-xs text-text-muted"><span class="underline">Only this</span><span class="underline">Exclude</span><span class="ml-auto underline">Clear</span></div>
+                  <wf-mark n="2" class="absolute -right-3 -top-3"></wf-mark>
+                </div>
+              </div>
+              <lf-chip label="Type"></lf-chip>
+              <lf-chip label="Priority"></lf-chip>
+              <lf-chip label="Tag"></lf-chip>
+              <lf-chip label="Blocked"></lf-chip>
+            </lf-dvbar>
+            <div class="relative mt-1 rounded-lg border border-border bg-canvas">
+              <lf-thead sort="updated" dir="desc"></lf-thead>
+              <lf-trow id="a1b2" title="Rate limit for the API" status="in-progress" type="task" p="high" tags="api,perf" upd="14 Dec" blocked="x3k9" cur></lf-trow>
+              <lf-trow id="r2d5" title="Fix date parsing in the changelog" status="todo" type="bug" p="high" tags="" upd="14 Dec" blocked=""></lf-trow>
+              <lf-trow id="q7m2" title="Export and import" status="draft" type="epic" p="normal" tags="data" upd="14 Dec" blocked=""></lf-trow>
+              <lf-trow id="x3k9" title="CSV export" status="draft" type="task" p="normal" tags="" upd="13 Dec" blocked=""></lf-trow>
+              <lf-trow id="b8w1" title="Import from JSON" status="draft" type="task" p="low" tags="" upd="13 Dec" blocked="x3k9"></lf-trow>
+              <lf-trow id="h4n6" title="Dark theme for the board" status="draft" type="feature" p="low" tags="ui" upd="12 Dec" blocked=""></lf-trow>
+              <lf-trow id="k9v0" title="Settings page" status="todo" type="epic" p="normal" tags="ui" upd="11 Dec" blocked=""></lf-trow>
+              <lf-trow id="t6c3" title="Docs: first steps" status="in-progress" type="task" p="normal" tags="docs" upd="10 Dec" blocked=""></lf-trow>
+              <lf-trow id="y5j2" title="Onboarding mail text" status="to-review" type="task" p="normal" tags="" upd="09 Dec" blocked=""></lf-trow>
+              <lf-trow id="n0a7" title="Sort order of tags" status="to-review" type="bug" p="normal" tags="" upd="09 Dec" blocked=""></lf-trow>
+              <lf-trow id="w3e4" title="Release checklist" status="accepted" type="task" p="normal" tags="" upd="08 Dec" blocked=""></lf-trow>
+              <wf-mark n="3" class="absolute -left-4 top-[250px]"></wf-mark>
+              <wf-mark n="1" class="absolute right-24 -top-3"></wf-mark>
+            </div>
+            <div class="flex items-center gap-3 text-xs text-text-muted"><span>11 of 563 items match</span><span class="underline">Show 25 more</span></div>
+          </lf-app>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Header row.</b> A click on a column title sorts; a second click reverses the direction. The sort of the bar and the sort of the header are the same (one state, one entry in the address). “Manual” exists only in list and nested mode.</wf-note>
+          <wf-note n="2"><b>Facet with counts.</b> The counts stay visible even when a status is deselected. “Only this” selects one status alone; “Exclude” removes it. Every status of the configuration is in the list; status values missing from the configuration appear at the end.</wf-note>
+          <wf-note n="3"><b>Row.</b> A click opens the item in the drawer; the checkbox at the start selects for the bulk bar (state 4). Long tables use virtual rows; the “Show 25 more” row loads more.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ List mode -->
+    <wf-section class="max-w-full" title="State 3 · List, grouped by status" text="Mode “List”: flat, no indentation. The parent appears as a gray suffix in the row. Grouping is by status; you choose it in the facet row.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="mode-list.s1" label="Backlog · List" width="1280" height="760" app="Shows every item once, without nesting. Groups, search, facets and sorting work as in the other modes.">
+          <lf-app active="Backlog" integ="5">
+            <lf-dvbar mode="list" sort="Priority">
+              <lf-chip label="Group" v="Status" on></lf-chip>
+              <lf-chip label="Status"></lf-chip>
+              <lf-chip label="Type"></lf-chip>
+              <lf-chip label="Priority"></lf-chip>
+              <lf-chip label="Tag"></lf-chip>
+              <lf-chip label="Blocked"></lf-chip>
+              <wf-mark n="1" class="absolute -left-2 -top-3"></wf-mark>
+            </lf-dvbar>
+            <div class="-mx-1 flex min-h-0 flex-1 flex-col">
+              <lf-sec name="in-progress" n="2">
+                <lf-row d="0" id="a1b2" title="Rate limit for the API" type="task" p="high" tags="api,perf" cur blocked="x3k9"><span class="shrink-0 text-xs text-text-muted">in Settings page › Account</span></lf-row>
+                <lf-row d="0" id="t6c3" title="Docs: first steps" type="task" p="normal" tags="docs"><span class="shrink-0 text-xs text-text-muted">in Settings page</span></lf-row>
+              </lf-sec>
+              <lf-sec name="todo" n="2">
+                <lf-row d="0" id="r2d5" title="Fix date parsing in the changelog" type="bug" p="high" tags=""></lf-row>
+                <lf-row d="0" id="k9v0" title="Settings page" type="epic" p="normal" tags="ui"></lf-row>
+              </lf-sec>
+              <lf-sec name="draft" n="15">
+                <lf-row d="0" id="q7m2" title="Export and import" type="epic" p="normal" tags="data"></lf-row>
+                <lf-row d="0" id="x3k9" title="CSV export" type="task" p="normal" tags=""><span class="shrink-0 text-xs text-text-muted">in Export and import</span></lf-row>
+                <lf-row d="0" id="b8w1" title="Import from JSON" type="task" p="low" tags=""><span class="shrink-0 text-xs text-text-muted">in Export and import</span></lf-row>
+                <lf-row d="0" id="h4n6" title="Dark theme for the board" type="feature" p="low" tags="ui"></lf-row>
+              </lf-sec>
+              <lf-sec name="to-review" n="2">
+                <lf-row d="0" id="y5j2" title="Onboarding mail text" type="task" p="normal" tags=""></lf-row>
+                <lf-row d="0" id="n0a7" title="Sort order of tags" type="bug" p="normal" tags=""></lf-row>
+              </lf-sec>
+              <lf-sec name="accepted" n="1">
+                <lf-row d="0" id="w3e4" title="Release checklist" type="task" p="normal" tags=""></lf-row>
+              </lf-sec>
+              <lf-sec name="completed" n="521" closed></lf-sec>
+              <lf-sec name="scrapped" n="17" closed></lf-sec>
+            </div>
+          </lf-app>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Group.</b> “Group” offers status (default), type, priority or “none”. An item appears once in the list even when its parent is filtered out; that is why the row names the parent.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ Select -->
+    <wf-section class="max-w-full" title="State 4 · Three rows selected, bulk bar" text="The checkbox in front of a row selects it, in every mode and across sections. As soon as something is selected, the bulk bar appears above the list. Changing several items at once is part of the plan.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="select.s1" label="Backlog · Multi-select" width="1280" height="800" app="The bulk bar acts on all selected rows at once: all or nothing.">
+          <lf-app active="Backlog" integ="5">
+
+            <lf-dvbar mode="nested" sort="Manual"></lf-dvbar>
+
+            <!-- Bulk bar -->
+            <div class="relative z-10 flex flex-wrap items-center gap-2 rounded-md border-2 border-brand bg-tile px-3 py-2">
+              <span class="text-sm font-semibold">3 selected</span>
+              <div class="relative">
+                <wf-button icon="circle-dot" class="bg-canvas!">Status</wf-button>
+                <div class="absolute left-0 top-11 z-30 flex w-64 flex-col rounded-md border border-border-strong bg-canvas py-1 text-sm shadow-lg">
+                  <div class="px-3 py-1 text-xs font-semibold uppercase tracking-wide text-text-muted">Set status of 3 items</div>
+                  <div class="px-3 py-1 text-text-muted">draft</div>
+                  <div class="px-3 py-1 text-text-muted">todo</div>
+                  <div class="flex items-center gap-2 bg-tile px-3 py-1 font-medium"><wf-icon name="circle-dot"></wf-icon>in-progress</div>
+                  <div class="px-3 py-1 text-text-muted">to-review</div>
+                  <div class="px-3 py-1 text-text-muted">accepted</div>
+                  <div class="px-3 py-1 text-text-muted">completed</div>
+                  <div class="px-3 py-1 text-text-muted">scrapped</div>
+                  <div class="mt-1 flex items-start gap-2 border-t border-border px-3 py-2 text-xs text-text-muted"><wf-icon name="info"></wf-icon><span>Checked by the server first. If one item cannot take the status, none is changed and the message names it.</span></div>
+                  <wf-mark n="3" class="absolute -right-3 -top-1"></wf-mark>
+                </div>
+              </div>
+              <wf-button icon="corner-down-right">Parent…</wf-button>
+              <wf-button icon="tag">Tag…</wf-button>
+              <wf-button icon="signal">Priority</wf-button>
+              <div class="relative"><wf-button icon="archive">Archive</wf-button><wf-mark n="4" class="absolute -right-2 -top-3"></wf-mark></div>
+              <wf-button variant="ghost" icon="x" class="ml-auto">Clear</wf-button>
+              <wf-mark n="1" class="absolute -left-2 -top-3"></wf-mark>
+            </div>
+
+            <div class="-mx-1 flex min-h-0 flex-1 flex-col">
+              <lf-sec name="draft" n="15">
+                <lf-row d="0" c="open" id="q7m2" title="Export and import" type="epic" p="normal" tags="data"></lf-row>
+                <lf-row d="1" id="x3k9" title="CSV export" type="task" p="normal"></lf-row>
+                <lf-row d="1" id="b8w1" title="Import from JSON" type="task" p="low" blocked="x3k9"></lf-row>
+                <lf-row d="0" id="h4n6" title="Dark theme for the board" type="feature" p="low" tags="ui" sel>
+                  <wf-mark n="2" class="absolute -left-3 top-1"></wf-mark>
+                </lf-row>
+              </lf-sec>
+              <lf-sec name="todo" n="2">
+                <lf-row d="0" id="r2d5" title="Fix date parsing in the changelog" type="bug" p="high" sel></lf-row>
+                <lf-row d="0" c="closed" hid="4" id="k9v0" title="Settings page" type="epic" p="normal" tags="ui"></lf-row>
+              </lf-sec>
+              <lf-sec name="in-progress" n="2">
+                <lf-row d="0" id="a1b2" title="Rate limit for the API" type="task" p="high" blocked="x3k9"></lf-row>
+                <lf-row d="0" id="t6c3" title="Docs: first steps" type="task" p="normal" tags="docs" sel></lf-row>
+              </lf-sec>
+              <lf-sec name="to-review" n="2">
+                <lf-row d="0" id="y5j2" title="Onboarding mail text" type="task" p="normal"></lf-row>
+                <lf-row d="0" id="n0a7" title="Sort order of tags" type="bug" p="normal"></lf-row>
+              </lf-sec>
+              <lf-sec name="accepted" n="1">
+                <lf-row d="0" id="w3e4" title="Release checklist" type="task" p="normal"></lf-row>
+              </lf-sec>
+              <lf-sec name="completed" n="521" closed></lf-sec>
+              <lf-sec name="scrapped" n="17" closed></lf-sec>
+            </div>
+
+          </lf-app>
+        </wf-screen>
+
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Five bulk actions.</b> Set status, set parent, add tag, priority, archive; plus “Clear”. The bar acts on all selected items or on none: the server checks first, so the pre-check the CLI does moves into the core. This is the grouping and nesting that only the CLI can do today.</wf-note>
+          <wf-note n="2"><b>Selection and drawer.</b> Checkboxes work across section borders. The selection survives a change of mode and scrolling. While rows are selected, a click on a row toggles its selection; the row’s “Open” icon or the Enter key opens the drawer. Without a selection, a click on a row opens the drawer.</wf-note>
+          <wf-note n="3"><b>All or nothing.</b> If the pre-check fails, no item changes. The server message names the item and the reason. “Parent…” opens the same picker as for a single item (relation picker on the item drawer page), limited to valid parents; the server checks the type rules.</wf-note>
+          <wf-note n="4"><b>Archive</b> is reversible through the archive view and therefore does not ask. Delete exists only in the drawer of a single item, with a confirmation (see the item drawer page).</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ Palette -->
+    <wf-section class="max-w-full" title="State 5 · Command palette" text="An overlay above the list, opened with Ctrl/Cmd+K or the trigger in the sidebar. One search line, below it the actions in groups.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="palette.s1" label="Backlog · Command palette" width="1280" height="900" app="Runs the chosen action on the item in the drawer or on the selection. Typing filters the groups; Enter runs, Esc closes.">
+          <div class="relative h-full">
+            <lf-app active="Backlog" integ="5" aw="480">
+              <lf-dvbar mode="nested" sort="Manual" compact>
+                <lf-chip label="Type" v="task" on></lf-chip><lf-chip label="Status"></lf-chip><lf-chip label="Priority"></lf-chip>
+              </lf-dvbar>
+              <div class="-mx-1 flex min-h-0 flex-1 flex-col">
+                <lf-sec name="in-progress" n="2">
+                  <lf-row nobox d="0" id="a1b2" title="Rate limit for the API" type="task" p="high" cur blocked="x3k9"></lf-row>
+                  <lf-row nobox d="0" id="t6c3" title="Docs: first steps" type="task" p="normal" tags="docs"></lf-row>
+                </lf-sec>
+              </div>
+              <div slot="aside" class="relative flex flex-col gap-3 p-4"><lf-dhead></lf-dhead><div class="text-sm font-semibold">Rate limit for the API</div><wf-lines n="4"></wf-lines></div>
+            </lf-app>
+            <div class="absolute inset-0 z-20 flex justify-center bg-scrim pt-10">
+              <div class="relative flex h-fit w-[620px] flex-col rounded-lg border border-border-strong bg-canvas shadow-lg">
+                <div class="flex items-center gap-2 border-b border-border px-3 py-3"><wf-icon name="search"></wf-icon><span class="text-sm text-text-muted">Type a command or search items…</span><span class="ml-auto rounded border border-border px-1 font-mono text-[10px] text-text-muted">Esc</span></div>
+                <div class="flex items-center gap-2 px-3 pt-2 text-xs text-text-muted"><wf-icon name="crosshair" size="3"></wf-icon>Acts on <b class="text-text">a1b2 Rate limit for the API</b></div>
+                <div class="flex flex-col pb-1">
+                  <div class="flex flex-col"><div class="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Item</div><div class="flex items-center gap-2 px-3 py-1.5 bg-tile font-medium"><wf-icon name="circle-dot"></wf-icon><span>Set status…</span><span class="ml-auto rounded border border-border px-1 font-mono text-[10px] text-text-muted">s</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="corner-down-right"></wf-icon><span>Set parent…</span><span class="ml-auto rounded border border-border px-1 font-mono text-[10px] text-text-muted">p</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="signal"></wf-icon><span>Set priority…</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="tag"></wf-icon><span>Add tag…</span><span class="ml-auto rounded border border-border px-1 font-mono text-[10px] text-text-muted">t</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="check"></wf-icon><span>Complete…</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="archive"></wf-icon><span>Archive</span></div></div>
+                  <div class="flex flex-col"><div class="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Create</div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="plus"></wf-icon><span>New item</span><span class="ml-auto rounded border border-border px-1 font-mono text-[10px] text-text-muted">n</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="plus"></wf-icon><span>New child of a1b2</span><span class="ml-auto rounded border border-border px-1 font-mono text-[10px] text-text-muted">c</span></div></div>
+                  <div class="flex flex-col"><div class="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Go to</div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="list-tree"></wf-icon><span>Backlog</span><span class="ml-auto rounded border border-border px-1 font-mono text-[10px] text-text-muted">g b</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="kanban"></wf-icon><span>Board</span><span class="ml-auto rounded border border-border px-1 font-mono text-[10px] text-text-muted">g d</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="milestone"></wf-icon><span>Roadmap</span><span class="ml-auto rounded border border-border px-1 font-mono text-[10px] text-text-muted">g r</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="circle-play"></wf-icon><span>Ready</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="workflow"></wf-icon><span>Waves of this container</span><span class="ml-auto rounded border border-border px-1 font-mono text-[10px] text-text-muted">g w</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="shield-check"></wf-icon><span>Integrity</span></div></div>
+                  <div class="flex flex-col"><div class="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">View</div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="table"></wf-icon><span>Show as table</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="list-tree"></wf-icon><span>Show nested</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><wf-icon name="sun-moon"></wf-icon><span>Theme: Light, Dark or System…</span></div></div>
+                </div>
+                <div class="flex items-center gap-4 border-t border-border px-3 py-2 text-[11px] text-text-muted"><span>↑↓ move</span><span>Enter run</span><span>Esc close</span></div>
+                <wf-mark n="1" class="absolute -right-3 -top-3"></wf-mark>
+                <wf-mark n="2" class="absolute -right-3 top-[132px]"></wf-mark>
+              </div>
+            </div>
+          </div>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Command palette.</b> One input, below it groups: Item, Create, Go to, View. The palette offers the same actions as the menus and the bulk bar, only without a mouse. With a selection (state 4) the item actions act on all selected rows and say so in the “Acts on” line.</wf-note>
+          <wf-note n="2"><b>Two steps.</b> “Set status…” opens the list of statuses inside the same palette; “Set parent…” opens the search for a parent (picker as on the item drawer page). Typing also filters items: matches appear in the “Items” group and open the drawer.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+  </div>
+</body>
+</html>

@@ -46,8 +46,9 @@ export default defineConfig({
 			plugins: [catppuccin({ dark: { flavor: 'mocha', accent: 'teal' }, light: { flavor: 'latte', accent: 'teal' } })],
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/rierek/lif' }],
 			// Each top-level group is a chapter. Header chapters: Overview, Features, Use Cases, Reference, Resources
-			// (= Blog, Releases, Contribute, About); see src/components/nav.ts. D57: Blog is its own sidebar chapter;
-			// Releases, Contribute and About form the sidebar chapter "Resources".
+			// (= Blog, Lab, Releases, Known limitations, Contribute, About); see src/components/nav.ts. D57: Blog and
+			// Lab are their own sidebar chapters; Releases, Known limitations, Contribute and About form the sidebar
+			// chapter "Resources".
 			sidebar: [
 				{
 					label: 'Overview',
@@ -112,6 +113,7 @@ export default defineConfig({
 					],
 				},
 				{ label: 'Blog', items: [{ autogenerate: { directory: 'blog' } }] },
+				{ label: 'Lab', items: ['lab', 'lab/web-ui'] },
 				{
 					label: 'Resources',
 					items: [{ label: 'Releases', items: [{ autogenerate: { directory: 'releases' } }] }, 'known-limitations', 'contribute', 'about'],

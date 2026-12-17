@@ -1,0 +1,49 @@
+---
+title: "Web UI rebuild"
+description: "Plan, wireframes and journal for the new Lif web UI. Work in progress, not released."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="caution" title="Work in progress — nothing on this page is released">
+This page describes work in progress. The web UI you get with Lif today is unchanged. Plans change, and I give no date. See the [Lab](../) for what this area is.
+</Aside>
+
+## Goal
+
+Today the web UI covers part of what the CLI and the TUI can do. The new one reaches the same level: what you do with item files in the terminal, you can do in the browser and on the phone.
+
+## What the new UI gets
+
+- Lists you switch between table, list and nested tree, with search, filters and sorting.
+- The item in a drawer next to the list, on the phone as a bottom sheet.
+- Changes to many items at once: status, parent, tags, priority, archive.
+- The views the TUI has: ready, roadmap, integrity check, and Waves as a graph where you draw and remove dependencies.
+- A command palette.
+- A phone layout that installs as a PWA. You pair a phone with a code.
+
+## What stays out, and open questions
+
+I plan to leave the Workspace section (agent chat, changes, terminal) out of the new UI and keep the web UI to item files. I remove nothing before I know who relies on it.
+
+Deleting an item stays permanent, as in the CLI and the TUI. The new web UI asks for confirmation and names the items that link to it. Archive is the soft way. If you would rather have a trash you can restore from, say so in the discussion.
+
+These and other open questions are in [discussion #25](https://github.com/rierek/lif/discussions/25). Please answer there.
+
+## How it ships
+
+The new UI ships as one release when it is complete, not in parts. A new React app grows beside the current UI and replaces it in one switch. I keep changes to the current UI small until then.
+
+Until then I publish the work on a public branch in steps. Each time a part is finished and checked, I push it and say so in the discussion. The first step covers reading, search and opening an item.
+
+## Wireframes
+
+[Open the wireframes](wireframes/). They are grayscale sketches of layout and flow, not the final look. The link opens static pages that you click through.
+
+## Journal
+
+Newest first.
+
+### 2026-12-16
+
+The plan and the wireframes are ready for your feedback. [v0.22.0](../../releases/v0-22-0/) shipped the groundwork: a files-only server mode, hub operations refused on a remote server unless it runs with `--allow-remote-agent`, and a faster Backlog in the current web UI, contributed by rikai. The next step is reading, search and opening an item.

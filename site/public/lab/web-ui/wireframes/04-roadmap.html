@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roadmap</title>
+  <link rel="stylesheet" href="wf/wf.css">
+  <link rel="stylesheet" href="project.css">
+  <script defer src="wf/vendor/lucide.js"></script>
+  <script defer src="wf/vendor/tailwind.js"></script>
+  <script defer src="wf/wf.js"></script>
+  <script defer src="project.js"></script>
+</head>
+<body class="p-8">
+  <!-- Screen states: one section, the roadmap view. -->
+  <header class="mb-8 flex max-w-4xl flex-col gap-3">
+    <a href="index.html" class="text-sm text-text-muted underline">&larr; Overview</a>
+    <h1 class="text-2xl font-semibold">Roadmap</h1>
+    <p class="text-text-muted">A new view. It answers: how far along is each milestone, and what belongs to it? The CLI and the TUI give the same answer today.</p>
+    <lf-key></lf-key>
+  </header>
+
+  <div class="flex max-w-full flex-col items-start gap-8">
+    <wf-section class="max-w-full" title="Roadmap" text="Milestones with progress, below them the epics, expandable down to the items.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="roadmap.s1" label="Roadmap" width="1280" height="820" app="Reads milestones, epics and items from the files and counts progress. Writes nothing.">
+          <lf-app active="Roadmap" integ="5">
+
+            <!-- Toolbar -->
+            <div class="relative flex items-center gap-3">
+              <span class="text-xl font-semibold">Roadmap</span>
+              <div class="relative ml-auto flex items-center gap-2">
+                <span class="inline-flex h-5 w-9 items-center justify-end rounded-full border border-border-strong bg-brand p-0.5"><span class="size-3.5 rounded-full bg-brand-text"></span></span>
+                <span class="text-sm">Include done</span>
+                <wf-mark n="3" class="absolute -left-5 -top-3"></wf-mark>
+              </div>
+              <div class="relative flex items-center gap-1"><wf-button icon="clipboard-copy">Copy as Markdown</wf-button><wf-mark n="5" class="absolute -left-3 -top-3"></wf-mark></div>
+            </div>
+
+            <!-- Milestone 1 -->
+            <div class="relative flex flex-col gap-1 rounded-lg border-2 border-border-strong bg-shell p-3">
+              <div class="flex items-center gap-3">
+                <wf-icon name="chevron-down"></wf-icon><wf-icon name="milestone" size="5"></wf-icon>
+                <span class="text-base font-semibold">Q1 launch</span><span class="font-mono text-xs text-text-muted">c9t2</span><wf-badge>in-progress</wf-badge>
+                <span class="ml-auto flex items-center gap-2"><lf-bar v="44" w="220" label="7 of 16 done · 44%"></lf-bar></span>
+              </div>
+              <wf-mark n="1" class="absolute -left-5 top-3"></wf-mark>
+
+              <!-- Epic open -->
+              <div class="relative ml-7 mt-1 flex flex-col gap-0.5">
+                <div class="flex items-center gap-3 rounded px-2 py-1">
+                  <wf-icon name="chevron-down"></wf-icon><wf-icon name="layers"></wf-icon><span class="font-medium">Item detail complete</span><span class="font-mono text-xs text-text-muted">e1a8</span>
+                  <span class="ml-auto"><lf-bar v="25" w="140" label="2 of 8"></lf-bar></span>
+                </div>
+                <div class="ml-9 flex items-center gap-3 rounded px-2 py-0.5 text-sm"><span class="w-24 text-xs text-text-muted">completed</span><span class="w-9 font-mono text-[11px] text-text-muted">f4a1</span><span class="flex-1 text-text-muted line-through">Show all four relations</span></div>
+                <div class="ml-9 flex items-center gap-3 rounded px-2 py-0.5 text-sm"><span class="w-24 text-xs text-text-muted">completed</span><span class="w-9 font-mono text-[11px] text-text-muted">m5d9</span><span class="flex-1 text-text-muted line-through">Status menu from configuration</span></div>
+                <div class="ml-9 flex items-center gap-3 rounded px-2 py-0.5 text-sm"><span class="w-24 text-xs">in-progress</span><span class="w-9 font-mono text-[11px] text-text-muted">k1p7</span><span class="flex-1">Extra-key combobox</span></div>
+                <div class="ml-9 flex items-center gap-3 rounded bg-tile px-2 py-0.5 text-sm"><span class="w-24 text-xs">in-progress</span><span class="w-9 font-mono text-[11px] text-text-muted">r8k2</span><span class="flex-1">Complete asks for a summary</span></div>
+                <div class="ml-9 flex items-center gap-3 rounded px-2 py-0.5 text-sm"><span class="w-24 text-xs">todo</span><span class="w-9 font-mono text-[11px] text-text-muted">s2v6</span><span class="flex-1">Delete with confirmation</span><span class="inline-flex items-center gap-1 text-xs text-text-muted"><wf-icon name="lock" size="3"></wf-icon>blocked by r8k2</span></div>
+                <div class="ml-9 flex items-center gap-3 rounded px-2 py-0.5 text-sm"><span class="w-24 text-xs">todo</span><span class="w-9 font-mono text-[11px] text-text-muted">t9u4</span><span class="flex-1">Edit the description</span><span class="inline-flex items-center gap-1 text-xs text-text-muted"><wf-icon name="lock" size="3"></wf-icon>blocked by k1p7</span></div>
+                <div class="ml-9 flex items-center gap-3 rounded px-2 py-0.5 text-sm"><span class="w-24 text-xs">todo</span><span class="w-9 font-mono text-[11px] text-text-muted">v4c2</span><span class="flex-1">Scrap asks for a reason</span><span class="inline-flex items-center gap-1 text-xs text-text-muted"><wf-icon name="lock" size="3"></wf-icon>blocked by r8k2</span></div>
+                <div class="ml-9 flex items-center gap-3 rounded px-2 py-0.5 text-sm"><span class="w-24 text-xs">draft</span><span class="w-9 font-mono text-[11px] text-text-muted">w2x8</span><span class="flex-1">Wiki page for the drawer</span><span class="inline-flex items-center gap-1 text-xs text-text-muted"><wf-icon name="lock" size="3"></wf-icon>blocked by s2v6, t9u4</span></div>
+                <wf-mark n="2" class="absolute -left-6 top-1"></wf-mark>
+              </div>
+              <!-- Epic closed -->
+              <div class="ml-7 flex items-center gap-3 rounded px-2 py-1">
+                <wf-icon name="chevron-right"></wf-icon><wf-icon name="layers"></wf-icon><span class="font-medium">Write conflicts</span><span class="font-mono text-xs text-text-muted">g3n7</span><span class="rounded-full bg-inset px-1.5 text-[10px] text-text-muted">3</span>
+                <span class="ml-auto"><lf-bar v="33" w="140" label="1 of 3"></lf-bar></span>
+              </div>
+              <div class="ml-7 flex items-center gap-3 rounded px-2 py-1">
+                <wf-icon name="chevron-right"></wf-icon><wf-icon name="layers"></wf-icon><span class="font-medium">Archive and delete</span><span class="font-mono text-xs text-text-muted">h6p0</span><span class="rounded-full bg-inset px-1.5 text-[10px] text-text-muted">5</span>
+                <span class="ml-auto"><lf-bar v="80" w="140" label="4 of 5"></lf-bar></span>
+              </div>
+            </div>
+
+            <!-- Milestone 2 -->
+            <div class="flex flex-col gap-1 rounded-lg border-2 border-border-strong bg-shell p-3">
+              <div class="flex items-center gap-3">
+                <wf-icon name="chevron-right"></wf-icon><wf-icon name="milestone" size="5"></wf-icon>
+                <span class="text-base font-semibold">Q2 launch</span><span class="font-mono text-xs text-text-muted">d2w5</span><wf-badge>todo</wf-badge>
+                <span class="rounded-full bg-inset px-1.5 text-[10px] text-text-muted">3 epics</span>
+                <span class="ml-auto flex items-center gap-2"><lf-bar v="0" w="220" label="0 of 24 done · 0%"></lf-bar></span>
+              </div>
+            </div>
+
+            <!-- Not on roadmap -->
+            <div class="relative flex flex-col gap-1 rounded-lg border-2 border-dashed border-border-strong p-3">
+              <div class="flex items-center gap-3">
+                <wf-icon name="chevron-down"></wf-icon><wf-icon name="inbox" size="5"></wf-icon>
+                <span class="text-base font-semibold">Not on roadmap</span><span class="text-xs text-text-muted">12 items with no milestone above them</span>
+                <span class="ml-auto"></span>
+              </div>
+              <div class="ml-9 flex items-center gap-3 rounded px-2 py-0.5 text-sm"><span class="w-24 text-xs">draft</span><span class="w-9 font-mono text-[11px] text-text-muted">h4n6</span><span class="flex-1">Dark theme for the board</span></div>
+              <div class="ml-9 flex items-center gap-3 rounded px-2 py-0.5 text-sm"><span class="w-24 text-xs">todo</span><span class="w-9 font-mono text-[11px] text-text-muted">r2d5</span><span class="flex-1">Fix date parsing in the changelog</span></div>
+              <div class="ml-9 text-xs text-text-muted">… 10 more</div>
+              <wf-mark n="4" class="absolute -left-5 top-3"></wf-mark>
+            </div>
+          </lf-app>
+        </wf-screen>
+
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Progress.</b> Every milestone shows progress as a bar, a counter and a percentage. All items below it are counted; “done” means status completed. Scrapped counts as neither done nor open. The core computes progress and counts, the same calculation as in the CLI and the TUI.</wf-note>
+          <wf-note n="2"><b>Epics.</b> Epics sit under their milestone with their own progress and expand down to the items. Collapsed, the number tells how many items lie below. The tree shows all types, like the CLI. A click on a row opens the item in the drawer.</wf-note>
+          <wf-note n="3"><b>Include done.</b> “Include done” (off by default): done items and finished epics disappear from the list; the counters stay the same. That shows what is still to do.</wf-note>
+          <wf-note n="4"><b>No milestone.</b> Items without a milestone sit in a group of their own, so nothing falls out of the plan.</wf-note>
+          <wf-note n="5"><b>Copy.</b> Copies the roadmap as markdown to the clipboard, using the core’s text as the CLI does. If the core’s text does not fit, the button is dropped; that is decided during the build.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+  </div>
+</body>
+</html>

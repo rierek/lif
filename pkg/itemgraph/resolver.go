@@ -2,10 +2,12 @@ package itemgraph
 
 import (
 	"fmt"
+	"slices"
 	"sync/atomic"
 
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
+	"github.com/rierek/lif/pkg/itemgraph/model"
 )
 
 // CoreResolver implements the core item GraphQL operations (CRUD, relationships,
@@ -124,6 +126,9 @@ func (r *CoreResolver) ValidateAndAddBlocking(b *item.Item, targetIDs []string) 
 		if cycle := r.Core.DetectCycle(b, "blocking", normalizedTargetID); cycle != nil {
 			return cycleError("adding blocking relationship would create cycle", cycle)
 		}
+		if err := r.refuseDeclaredByOther(b, b.ID, normalizedTargetID); err != nil {
+			return err
+		}
 
 		b.AddBlocking(normalizedTargetID)
 	}
@@ -158,6 +163,9 @@ func (r *CoreResolver) ValidateAndAddBlockedBy(b *item.Item, targetIDs []string)
 		if cycle := r.Core.DetectCycle(b, "blocked_by", normalizedTargetID); cycle != nil {
 			return cycleError("adding blocked-by relationship would create cycle", cycle)
 		}
+		if err := r.refuseDeclaredByOther(b, normalizedTargetID, b.ID); err != nil {
+			return err
+		}
 
 		b.AddBlockedBy(normalizedTargetID)
 	}
@@ -170,4 +178,62 @@ func (r *CoreResolver) RemoveBlockedByRelationships(b *item.Item, targetIDs []st
 		normalizedTargetID, _ := r.Core.NormalizeID(targetID)
 		b.RemoveBlockedBy(normalizedTargetID)
 	}
+}
+
+// refuseDeclaredByOther refuses to add the edge "blocker blocks waiting" to b,
+// one of its two items, when the file of the other item already declares it:
+// the edge would then be declared twice, and removing it in one place would
+// leave it standing in the other. An edge b's own file declares is left alone:
+// adding it again is a no-op.
+func (r *CoreResolver) refuseDeclaredByOther(b *item.Item, blocker, waiting string) error {
+	otherID, ownDeclares := blocker, slices.Contains(b.BlockedBy, blocker)
+	if b.ID == blocker {
+		otherID, ownDeclares = waiting, slices.Contains(b.Blocking, waiting)
+	}
+	if ownDeclares {
+		return nil
+	}
+	other, err := r.Core.Get(otherID)
+	if err != nil {
+		return nil // the caller reports a missing item
+	}
+	if slices.Contains(other.BlockedBy, blocker) && other.ID == waiting || slices.Contains(other.Blocking, waiting) && other.ID == blocker {
+		return itemcore.Invalid("%s already blocks %s", blocker, waiting)
+	}
+	return nil
+}
+
+// removedEdges returns the ordering edges that input removes from item id.
+func (r *CoreResolver) removedEdges(id string, input model.UpdateItemInput) []itemcore.BlockingEdge {
+	var edges []itemcore.BlockingEdge
+	for _, target := range input.RemoveBlocking {
+		full, _ := r.Core.NormalizeID(target)
+		edges = append(edges, itemcore.BlockingEdge{Blocker: id, Waiting: full})
+	}
+	for _, target := range input.RemoveBlockedBy {
+		full, _ := r.Core.NormalizeID(target)
+		edges = append(edges, itemcore.BlockingEdge{Blocker: full, Waiting: id})
+	}
+	return edges
+}
+
+// removeOtherSides removes edges, which item id no longer declares, from the
+// file of the other item when that declares them, except from the items in
+// skip. It runs after the write of id, so a failed write leaves the other file
+// alone.
+func (r *CoreResolver) removeOtherSides(id string, edges []itemcore.BlockingEdge, skip map[string]bool) error {
+	rest := edges[:0:0]
+	for _, e := range edges {
+		other := e.Waiting
+		if e.Waiting == id {
+			other = e.Blocker
+		}
+		if !skip[other] {
+			rest = append(rest, e)
+		}
+	}
+	if len(rest) == 0 {
+		return nil
+	}
+	return r.Core.RemoveBlockingEdges(rest)
 }

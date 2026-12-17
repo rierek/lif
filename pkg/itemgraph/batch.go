@@ -3,11 +3,12 @@ package itemgraph
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
-	"github.com/rierek/lif/pkg/itemgraph/model"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
+	"github.com/rierek/lif/pkg/itemgraph/model"
 )
 
 // MaxBatchChanges is the most changes one UpdateItems call takes.
@@ -71,6 +72,7 @@ func (r *CoreResolver) UpdateItems(ctx context.Context, changes []ItemChange, op
 		ids[i], _ = r.Core.NormalizeID(c.ID)
 		count[ids[i]]++
 	}
+	changes = r.foldLinkRemovals(changes, ids)
 	var failures []BatchFailure
 	for i, c := range changes {
 		var err error
@@ -87,9 +89,13 @@ func (r *CoreResolver) UpdateItems(ctx context.Context, changes []ItemChange, op
 		return nil, &BatchError{Refused: true, Failures: failures}
 	}
 
+	inCall := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		inCall[id] = true
+	}
 	written := make([]*item.Item, 0, len(changes))
 	for i, c := range changes {
-		b, err := r.UpdateItem(ctx, c.ID, c.Input, opts...)
+		b, err := r.updateItemIn(ctx, c.ID, c.Input, inCall, opts...)
 		if err != nil {
 			return nil, &BatchError{
 				Failures: []BatchFailure{{ID: c.ID, Err: err}},
@@ -109,4 +115,33 @@ func (r *CoreResolver) checkUpdate(c ItemChange, opts []itemcore.UpdateOption) e
 		return err
 	}
 	return r.Core.CheckUpdate(p.prev, p.b, c.Input.IfMatch, opts...)
+}
+
+// foldLinkRemovals moves the removal of a link from the file of the other
+// item into that item's own change, when it has one in the call: the item is
+// then written once, and its IfMatch is checked against the etag the client
+// sent, which an edit made on the side would have changed. A link whose other
+// item has no change in the call is removed from that file after the write of
+// the change that removes it (see updateItemIn). The caller's changes stay
+// untouched.
+func (r *CoreResolver) foldLinkRemovals(changes []ItemChange, ids []string) []ItemChange {
+	index := make(map[string]int, len(ids))
+	for i, id := range ids {
+		index[id] = i
+	}
+	out := slices.Clone(changes)
+	for i, c := range changes {
+		for _, e := range r.removedEdges(ids[i], c.Input) {
+			// The change at i removes the edge from its own file; the other
+			// item's change removes it from the other's file.
+			if e.Blocker == ids[i] {
+				if j, ok := index[e.Waiting]; ok && j != i {
+					out[j].Input.RemoveBlockedBy = append(slices.Clone(out[j].Input.RemoveBlockedBy), e.Blocker)
+				}
+			} else if j, ok := index[e.Blocker]; ok && j != i {
+				out[j].Input.RemoveBlocking = append(slices.Clone(out[j].Input.RemoveBlocking), e.Waiting)
+			}
+		}
+	}
+	return out
 }

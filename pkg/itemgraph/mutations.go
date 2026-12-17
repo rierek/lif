@@ -125,7 +125,15 @@ func (r *CoreResolver) CreateItem(ctx context.Context, input model.CreateItemInp
 
 // UpdateItem updates an existing item.
 func (r *CoreResolver) UpdateItem(ctx context.Context, id string, input model.UpdateItemInput, opts ...itemcore.UpdateOption) (*item.Item, error) {
-	return r.retryStale(id, input.IfMatch, func() (*item.Item, error) { return r.updateItem(ctx, id, input, opts...) })
+	return r.updateItemIn(ctx, id, input, nil, opts...)
+}
+
+// updateItemIn is UpdateItem for a change that is part of a batch. A link
+// removed by input is also removed from the file of the other item, except
+// from the items in skip: they have a change of their own in the batch, which
+// carries the removal (see UpdateItems).
+func (r *CoreResolver) updateItemIn(ctx context.Context, id string, input model.UpdateItemInput, skip map[string]bool, opts ...itemcore.UpdateOption) (*item.Item, error) {
+	return r.retryStale(id, input.IfMatch, func() (*item.Item, error) { return r.updateItem(ctx, id, input, skip, opts...) })
 }
 
 // pendingUpdate is an update with all of its input applied and nothing
@@ -295,7 +303,7 @@ func (r *CoreResolver) applyUpdate(id string, input model.UpdateItemInput) (*pen
 	return &pendingUpdate{prev: prev, b: b, reslug: reslug}, nil
 }
 
-func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.UpdateItemInput, opts ...itemcore.UpdateOption) (*item.Item, error) {
+func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.UpdateItemInput, skip map[string]bool, opts ...itemcore.UpdateOption) (*item.Item, error) {
 	p, err := r.applyUpdate(id, input)
 	if err != nil {
 		return nil, err
@@ -314,6 +322,10 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 		return nil, err
 	}
 
+	// The link is gone from this item's file; remove it from the other file
+	// that declares it, in the same call.
+	edgeErr := r.removeOtherSides(b.ID, r.removedEdges(b.ID, input), skip)
+
 	var renameErr error
 	if reslug {
 		renameErr = r.renameToTitleSlug(b)
@@ -323,6 +335,9 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 	ran := r.afterUpdate(prev, b)
 	if renameErr != nil {
 		return nil, renameErr
+	}
+	if edgeErr != nil {
+		return nil, edgeErr
 	}
 
 	return r.refreshed(b, ran), nil
@@ -465,6 +480,9 @@ func (r *CoreResolver) addBlocking(ctx context.Context, id string, targetID stri
 	if cycle := r.Core.DetectCycle(b, "blocking", normalizedTargetID); cycle != nil {
 		return nil, cycleError("would create cycle", cycle)
 	}
+	if err := r.refuseDeclaredByOther(b, b.ID, normalizedTargetID); err != nil {
+		return nil, err
+	}
 
 	b.AddBlocking(normalizedTargetID)
 	if err := r.Core.Update(b, ifMatch); err != nil {
@@ -488,6 +506,9 @@ func (r *CoreResolver) removeBlocking(ctx context.Context, id string, targetID s
 
 	b.RemoveBlocking(normalizedTargetID)
 	if err := r.Core.Update(b, ifMatch); err != nil {
+		return nil, err
+	}
+	if err := r.removeOtherSides(b.ID, []itemcore.BlockingEdge{{Blocker: b.ID, Waiting: normalizedTargetID}}, nil); err != nil {
 		return nil, err
 	}
 	return b, nil
@@ -519,6 +540,9 @@ func (r *CoreResolver) addBlockedBy(ctx context.Context, id string, targetID str
 	if cycle := r.Core.DetectCycle(b, "blocked_by", normalizedTargetID); cycle != nil {
 		return nil, cycleError("would create cycle", cycle)
 	}
+	if err := r.refuseDeclaredByOther(b, normalizedTargetID, b.ID); err != nil {
+		return nil, err
+	}
 
 	b.AddBlockedBy(normalizedTargetID)
 	if err := r.Core.Update(b, ifMatch); err != nil {
@@ -542,6 +566,9 @@ func (r *CoreResolver) removeBlockedBy(ctx context.Context, id string, targetID 
 
 	b.RemoveBlockedBy(normalizedTargetID)
 	if err := r.Core.Update(b, ifMatch); err != nil {
+		return nil, err
+	}
+	if err := r.removeOtherSides(b.ID, []itemcore.BlockingEdge{{Blocker: normalizedTargetID, Waiting: b.ID}}, nil); err != nil {
 		return nil, err
 	}
 	return b, nil

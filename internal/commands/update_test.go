@@ -549,6 +549,38 @@ func TestUpdateCmdBatchMixedRefusalWritesNothing(t *testing.T) {
 	}
 }
 
+// A link removed by lif update goes from both files, whichever one declares it:
+// here only the waiting item's file does.
+func TestUpdateCmdRemovesALinkFromBothFiles(t *testing.T) {
+	for _, tc := range []struct{ name, flag, on, target string }{
+		{"remove-blocking", "--remove-blocking", "beans-test1", "beans-upt02"},
+		{"remove-blocked-by", "--remove-blocked-by", "beans-upt02", "beans-test1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupUpdateTest(t)
+			batchUpdateFixtures(t)
+			waiting, err := core.Get("beans-upt02")
+			if err != nil {
+				t.Fatal(err)
+			}
+			waiting.BlockedBy = []string{"beans-test1"}
+			if err := core.Update(waiting, nil); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, _, err := runRootInDir(t, core.Root(), "update", tc.flag, tc.target, tc.on); err != nil {
+				t.Fatalf("update error = %v", err)
+			}
+			if got := diskItem(t, "beans-upt02").BlockedBy; len(got) != 0 {
+				t.Errorf("beans-upt02 blocked_by = %v, want none", got)
+			}
+			if got := diskItem(t, "beans-test1").Blocking; len(got) != 0 {
+				t.Errorf("beans-test1 blocking = %v, want none", got)
+			}
+		})
+	}
+}
+
 // childOfEpicFixtures puts beans-upt02 under beans-upe01, so that the epic can
 // neither wait for its child nor block it (beans-o8bs).
 func childOfEpicFixtures(t *testing.T) {

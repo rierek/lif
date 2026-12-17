@@ -26,6 +26,27 @@ test.describe('shell layout', () => {
     }
   });
 
+  test('the items table fills the main area down to the window bottom', async ({ page, lif, app }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'desk width only');
+    lif.writeItems(300);
+    await lif.waitCount(300);
+    for (const height of [1000, 1400]) {
+      await page.setViewportSize({ width: 1600, height });
+      await app.goto('/items');
+      await expect(app.items.table()).toBeVisible();
+      const main = await page.locator('main').boundingBox();
+      const table = await app.items.table().boundingBox();
+      // The shell pads the main area by 16 px a side; nothing else may narrow the table.
+      expect(table!.width).toBeGreaterThanOrEqual(main!.width - 32 - 1);
+      // The scroll box (the grid's parent) ends at the main padding, and the page itself does not scroll.
+      const box = await page.locator('[role=grid]').locator('..').boundingBox();
+      expect(box!.y + box!.height).toBeGreaterThanOrEqual(height - 32);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
+      // Virtual rows stay bounded however tall the box is.
+      expect(await page.locator('[role=grid] tbody tr').count()).toBeLessThan(80);
+    }
+  });
+
   test('lists only the destinations that exist in the build', async ({ app }) => {
     await app.goto('/items');
     expect(await app.shell.navLinkNames()).toEqual(['Items']);

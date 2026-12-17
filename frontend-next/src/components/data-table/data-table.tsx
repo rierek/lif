@@ -1,4 +1,3 @@
-import { Menu } from "@base-ui/react/menu"
 import {
   columnVisibilityFeature,
   createSortedRowModel,
@@ -20,16 +19,12 @@ import {
   facets as computeFacets,
   filterRows,
   moveIndex,
-  withFacet,
-  withHidden,
-  withSortOnly,
-  withSortThen,
-  MAX_SORT,
   type Column,
   type Facet,
   type RowAction,
   type TableView,
 } from "./data-table-model"
+import { useMenuTrigger } from "./menu-trigger"
 
 export { cleared, initialView } from "./data-table-model"
 export type { Column, RowAction, TableView, Value } from "./data-table-model"
@@ -134,21 +129,12 @@ type Rec<T> = T & object
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 const BUTTON = cn("rounded-md border border-border-strong px-3 py-1.5 text-sm text-text hover:bg-inset", FOCUS)
-const POPUP = "max-h-[min(28rem,70vh)] min-w-52 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none"
-const ITEM =
-  "flex min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 outline-none data-disabled:opacity-60 data-highlighted:bg-inset"
-const GROUP_LABEL = "px-2 pt-2 pb-1 text-xs font-semibold text-text-muted"
 const HEAD = "sticky top-0 z-10 border-b border-border bg-canvas px-3 py-2 text-left text-xs font-semibold text-text-muted"
 
 const Svg = ({ children, className }: { children: ReactNode; className?: string }) => (
   <svg viewBox="0 0 16 16" aria-hidden className={cn("size-3.5 shrink-0 fill-none stroke-current stroke-2", className)}>
     {children}
   </svg>
-)
-const Check = () => (
-  <Svg>
-    <path d="M3 8.5l3.5 3.5L13 4.5" />
-  </Svg>
 )
 const Arrow = ({ desc }: { desc: boolean }) => (
   <Svg className="size-3">
@@ -162,6 +148,8 @@ const Kebab = () => (
     <circle cx="8" cy="13" r="1.4" />
   </svg>
 )
+
+const loadTableMenus = () => import("./data-table-menus")
 
 /** The menu of one column header: sort, the facet filter with counts, hide. A pick of a filter value keeps the menu open. */
 function HeaderMenu<T>({
@@ -183,11 +171,11 @@ function HeaderMenu<T>({
   view: TableView
   onView: (view: TableView) => void
 }) {
-  // The radio shows a direction only when this column is the sole key; as one of several keys it has none, so a pick always applies.
-  const direction = view.sort.length === 1 && sort.desc !== null ? (sort.desc ? "desc" : "asc") : ""
+  const { mod, props, popup } = useMenuTrigger(loadTableMenus)
   return (
-    <Menu.Root>
-      <Menu.Trigger
+    <>
+      <button
+        {...props}
         aria-label={labels.columnMenu(column.title, chosen.length > 0, sort.desc === null ? null : { desc: sort.desc, rank: sort.rank })}
         className={cn("-mx-1.5 -my-0.5 inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", FOCUS)}
       >
@@ -196,94 +184,42 @@ function HeaderMenu<T>({
         {sort.desc !== null && <Arrow desc={sort.desc} />}
         {/* Generated content: the rank is in the button name, not in its visible text, which axe `label-content-name-mismatch` compares with the name. */}
         {sort.rank !== null && <span aria-hidden data-rank={sort.rank} className="tabular-nums after:content-[attr(data-rank)]" />}
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner align="start" sideOffset={4} className="z-50">
-          <Menu.Popup className={POPUP}>
-            <Menu.Group>
-              <Menu.GroupLabel className={GROUP_LABEL}>{labels.sort}</Menu.GroupLabel>
-              <Menu.RadioGroup value={direction} onValueChange={(v) => onView(withSortOnly(view, column.id, v === "desc"))}>
-                <Menu.RadioItem value="asc" className={ITEM}>
-                  <span className="grid size-4 place-items-center"><Menu.RadioItemIndicator><Check /></Menu.RadioItemIndicator></span>
-                  {labels.sortAscending}
-                </Menu.RadioItem>
-                <Menu.RadioItem value="desc" className={ITEM}>
-                  <span className="grid size-4 place-items-center"><Menu.RadioItemIndicator><Check /></Menu.RadioItemIndicator></span>
-                  {labels.sortDescending}
-                </Menu.RadioItem>
-              </Menu.RadioGroup>
-              <Menu.Item
-                className={cn(ITEM, "pl-8")}
-                disabled={sort.desc === null && view.sort.length >= MAX_SORT}
-                onClick={() => onView(withSortThen(view, column.id))}
-              >
-                {labels.sortThen}
-              </Menu.Item>
-              {sort.desc !== null && (
-                <Menu.Item className={cn(ITEM, "pl-8")} onClick={() => onView(withSortOnly(view, column.id, null))}>
-                  {labels.sortClear}
-                </Menu.Item>
-              )}
-            </Menu.Group>
-            {facet && (
-              <>
-                <Menu.Separator className="my-1 h-px bg-border" />
-                <Menu.Group>
-                  <Menu.GroupLabel className={GROUP_LABEL}>{labels.filter(column.title)}</Menu.GroupLabel>
-                  {facet.options.map(([value, count]) => (
-                    <Menu.CheckboxItem
-                      key={value}
-                      checked={chosen.includes(value)}
-                      onCheckedChange={(on) => onView(withFacet(view, column.id, on ? [...chosen, value] : chosen.filter((c) => c !== value)))}
-                      className={ITEM}
-                    >
-                      <span className="grid size-4 place-items-center"><Menu.CheckboxItemIndicator><Check /></Menu.CheckboxItemIndicator></span>
-                      <span className="min-w-0 flex-1 truncate">{value === "" ? labels.noValue : value}</span>
-                      <span className="pl-3 text-xs text-text-muted tabular-nums">{count}</span>
-                    </Menu.CheckboxItem>
-                  ))}
-                </Menu.Group>
-              </>
-            )}
-            <Menu.Separator className="my-1 h-px bg-border" />
-            <Menu.Item className={cn(ITEM, "pl-8")} disabled={!canHide} onClick={() => onView(withHidden(view, column.id, true))}>
-              {labels.hideColumn}
-            </Menu.Item>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+      </button>
+      {mod && <mod.HeaderPopup popup={popup} column={column} facet={facet} chosen={chosen} sort={sort} canHide={canHide} labels={labels} view={view} onView={onView} />}
+    </>
   )
 }
 
 /** Show and hide columns. The last visible column stays. */
 function ColumnsMenu<T>({ columns, view, labels, onView }: { columns: readonly Column<T>[]; view: TableView; labels: DataTableLabels; onView: (view: TableView) => void }) {
-  const visible = columns.filter((c) => !view.hidden.includes(c.id)).length
+  const { mod, props, popup } = useMenuTrigger(loadTableMenus)
   return (
-    <Menu.Root>
-      <Menu.Trigger className={BUTTON}>{labels.columns}</Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner align="end" sideOffset={4} className="z-50">
-          <Menu.Popup className={POPUP}>
-            {columns.map((c) => {
-              const shown = !view.hidden.includes(c.id)
-              return (
-                <Menu.CheckboxItem
-                  key={c.id}
-                  checked={shown}
-                  disabled={shown && visible < 2}
-                  onCheckedChange={(on) => onView(withHidden(view, c.id, !on))}
-                  className={ITEM}
-                >
-                  <span className="grid size-4 place-items-center"><Menu.CheckboxItemIndicator><Check /></Menu.CheckboxItemIndicator></span>
-                  {c.title}
-                </Menu.CheckboxItem>
-              )
-            })}
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+    <>
+      <button {...props} className={BUTTON}>
+        {labels.columns}
+      </button>
+      {mod && <mod.ColumnsPopup popup={popup} columns={columns} view={view} onView={onView} />}
+    </>
+  )
+}
+
+/** The button that opens the actions of one row. */
+function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data }: { id: string; labelledBy: string; label: string; tabIndex: number; actions: RowAction<T>[]; data: T }) {
+  const { mod, props, popup } = useMenuTrigger(loadTableMenus)
+  return (
+    <>
+      <button
+        {...props}
+        id={id}
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        tabIndex={tabIndex}
+        className={cn("grid size-8 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset", FOCUS)}
+      >
+        <Kebab />
+      </button>
+      {mod && <mod.RowActionsPopup popup={popup} actions={actions} data={data} />}
+    </>
   )
 }
 
@@ -362,28 +298,7 @@ function BodyRow<T>({
         // Events of the menu bubble through its portal to the row: stop them here.
         <td className={cn("border-b border-border px-1 text-right align-top", height === undefined ? "py-1" : "py-0")} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
           {actions.length > 0 && (
-            <Menu.Root>
-              <Menu.Trigger
-                id={`${ids}-actions`}
-                aria-label={labels.rowActions}
-                aria-labelledby={`${ids}-actions ${ids}-name`}
-                tabIndex={tabIndex}
-                className={cn("grid size-8 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset", FOCUS)}
-              >
-                <Kebab />
-              </Menu.Trigger>
-              <Menu.Portal>
-                <Menu.Positioner align="end" sideOffset={4} className="z-50">
-                  <Menu.Popup className={POPUP}>
-                    {actions.map((a) => (
-                      <Menu.Item key={a.id} className={ITEM} disabled={a.disabled?.(data)} onClick={() => a.run(data)}>
-                        {a.label}
-                      </Menu.Item>
-                    ))}
-                  </Menu.Popup>
-                </Menu.Positioner>
-              </Menu.Portal>
-            </Menu.Root>
+            <RowActionsMenu id={`${ids}-actions`} labelledBy={`${ids}-actions ${ids}-name`} label={labels.rowActions} tabIndex={tabIndex} actions={actions} data={data} />
           )}
         </td>
       )}

@@ -79,14 +79,14 @@ export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mut
 }
 
 /**
- * Saves the draft of an item with the etag it started from. On success the draft is dropped, unless it was edited while the
- * save ran. On a conflict or any other failure the draft stays, untouched, and the error is thrown: the caller decides
+ * Saves the draft of an item with the etag it started from. On success the draft is dropped; one edited while the
+ * save ran stays, based on the etag the save returned. On a conflict or any other failure the draft stays, untouched, and the error is thrown: the caller decides
  * (show it, let the user reload the row and merge); the save is never retried.
  */
-export async function saveDraft(mutator: Mutator, store: Pick<LiveStore, 'getDraft' | 'discardDraft'>, id: string): Promise<ItemRowFragment> {
+export async function saveDraft(mutator: Mutator, store: Pick<LiveStore, 'getDraft' | 'settleDraft'>, id: string): Promise<ItemRowFragment> {
   const draft: Draft | undefined = store.getDraft(id);
   if (!draft) throw new Error(`no draft for ${id}`);
   const row = await mutator.updateItem(id, draft.baseEtag, draft.patch);
-  store.discardDraft(id, draft);
+  store.settleDraft(id, draft, row.etag);
   return row;
 }

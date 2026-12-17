@@ -1,7 +1,7 @@
 import { print } from 'graphql';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ChangeType, ItemChangedDocument, type ItemRowFragment } from '@/graphql/generated';
-import { createLiveStore, type ChangeEvent } from '@/lib/live-store';
+import { createLiveStore, frameOrTimer, type ChangeEvent } from '@/lib/live-store';
 
 const row = (id: string, title = id): ItemRowFragment => ({
   id,
@@ -119,4 +119,48 @@ test('the subscription asks for row fields only and leaves archived items out', 
   const doc = print(ItemChangedDocument);
   expect(doc).toContain('itemChanged(includeInitial: true, includeArchived: false)');
   expect(doc).not.toMatch(/\b(body|extra)\b/);
+});
+
+test('a burst for one item keeps one event: the last wins, the queue stays as small as the item count', () => {
+  const { store, publishes } = makeStore();
+  store.push(snapshotOf('a', 'b'));
+  publishes.mockClear();
+  for (let i = 0; i < 1000; i++) store.push(updated('a', `t${i}`));
+  store.push(deleted('b'));
+  store.push(created('b', 'again'));
+  store.push(created('c'));
+  store.push(deleted('c'));
+  expect(frames).toBe(1);
+  runFrame();
+  expect(publishes).toHaveBeenCalledTimes(1);
+  const rows = store.getSnapshot().rows;
+  expect(rows.get('a')?.title).toBe('t999');
+  expect(rows.get('b')?.title).toBe('again');
+  expect(rows.has('c')).toBe(false);
+});
+
+test('an event without a row is ignored and does not hide the earlier one of the same item', () => {
+  const { store } = makeStore();
+  store.push(snapshotOf('a'));
+  store.push(updated('a', 'kept'));
+  store.push({ type: ChangeType.Updated, itemId: 'a', item: null });
+  runFrame();
+  expect(store.getSnapshot().rows.get('a')?.title).toBe('kept');
+});
+
+test('a hidden tab flushes by timer, a visible one by frame', () => {
+  vi.useFakeTimers();
+  const raf = vi.fn();
+  vi.stubGlobal('requestAnimationFrame', raf);
+  const run = vi.fn();
+  vi.stubGlobal('document', { hidden: true });
+  frameOrTimer(run);
+  expect(raf).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(250);
+  expect(run).toHaveBeenCalledTimes(1);
+  vi.stubGlobal('document', { hidden: false });
+  frameOrTimer(run);
+  expect(raf).toHaveBeenCalledWith(run);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });

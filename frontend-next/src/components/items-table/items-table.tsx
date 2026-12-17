@@ -13,9 +13,11 @@ const ofItem = <V,>(get: (line: Line & { kind: 'item' }) => V, other: V) => (lin
 
 /** All items in the FEK data-table: virtual rows, sections by configured status until a person sorts. */
 export function ItemsTable() {
-  const { rows, last } = useSnapshot();
+  const { rows } = useSnapshot();
   const workflow = useWorkflow();
   const stale = useConnectionState() === 'stale';
+  // Before the first snapshot the connection is stale and the store empty.
+  const loading = !workflow.ready || (stale && rows.size === 0);
   const navigate = useNavigate();
   const selected = useParams({ strict: false }).id ?? null;
   const [view, setView] = useState<TableView>({ ...initialView([]), sort: [] });
@@ -77,7 +79,7 @@ export function ItemsTable() {
         onViewChange={setView}
         narrowed
         virtual={{ rowHeight: ROW_HEIGHT, maxHeight: 'min(calc(100vh - 12rem), 600px)' }}
-        state={last === 'connecting' ? 'loading' : 'ready'}
+        state={loading ? 'loading' : 'ready'}
         selected={selected}
         onSelect={(line) => line.kind === 'item' && navigate({ to: '/items/$id', params: { id: line.row.id } })}
         labels={labels}

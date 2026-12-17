@@ -51,14 +51,14 @@ export function createBlockedStore() {
 
 export const blockedStore = createBlockedStore();
 
-/** Refreshes the set once per live-store publish (at most once per frame) and once now. Returns the stop. */
+/** Refreshes the set once per publish of the rows (at most once per frame) and once now. Returns the stop. */
 export function startBlockedStore(client: Client, live: LiveStore = liveStore, store = blockedStore): () => void {
   const fetchIds = () => fetchBlocked(client);
-  let version = live.getSnapshot().version;
+  let rows = live.getSnapshot().rows;
   const stop = live.subscribe(() => {
-    const next = live.getSnapshot().version;
-    if (next === version) return;
-    version = next;
+    const next = live.getSnapshot().rows;
+    if (next === rows) return; // a draft changed, not the items
+    rows = next;
     void store.refresh(fetchIds);
   });
   void store.refresh(fetchIds);

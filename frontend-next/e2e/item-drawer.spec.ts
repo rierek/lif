@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
+import { FindBarPage } from './pages';
 
 // The item drawer and its URL (`/items?item=<id>`): open, switch, close, history, focus, not-found.
 // The docked column (a list that stays usable beside the drawer) exists from md up: those tests skip on the phone project.
@@ -56,7 +57,7 @@ test.describe('item drawer', () => {
     await page.goBack();
     await expect(app.items.drawer()).toBeHidden();
     expect(page.url()).toBe(list);
-    await expect(page.getByTestId('search')).toHaveValue('Drawer');
+    await expect(new FindBarPage(page).search()).toHaveValue('Drawer');
   });
 
   for (const how of ['button', 'Escape'] as const) {
@@ -144,7 +145,7 @@ test.describe('item drawer', () => {
       const { a } = await seed(lif);
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
-      await page.getByTestId('search').focus();
+      await new FindBarPage(page).search().focus();
       await page.keyboard.press('Escape');
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       expect(itemParam(page)).toBe(a);
@@ -155,7 +156,7 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
 
-      await page.getByTestId('search').fill('Bravo');
+      await new FindBarPage(page).search().fill('Bravo');
       await expect(app.items.row(/Drawer Alpha/)).toHaveCount(0);
       await expect(app.items.row(/Drawer Bravo/)).toBeVisible();
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();

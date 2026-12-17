@@ -159,6 +159,8 @@ func answerDeletePrompt(t *testing.T, answer string, fn func()) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Windows cannot delete an open file, and the temp dir goes after this.
+	t.Cleanup(func() { in.Close() })
 	if _, err := in.WriteString(answer); err != nil {
 		t.Fatal(err)
 	}

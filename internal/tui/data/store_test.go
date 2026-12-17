@@ -409,6 +409,9 @@ func TestOpenWarningsDoNotReachStderr(t *testing.T) {
 	}
 	orig := os.Stderr
 	os.Stderr = stderr
+	// Close before TempDir's cleanup (LIFO) removes the file; Windows cannot
+	// delete an open file.
+	t.Cleanup(func() { _ = stderr.Close() })
 	t.Cleanup(func() { os.Stderr = orig })
 
 	s := hookRepo(t, `

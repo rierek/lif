@@ -427,6 +427,13 @@ func (g depGraph) cycles() []Cycle {
 // Only a cycle through the new link counts, so a store that already holds a
 // cycle does not refuse links that have nothing to do with it.
 func (c *Core) DetectCycle(b *item.Item, linkType, targetID string) *Cycle {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.detectCycleLocked(b, linkType, targetID)
+}
+
+// detectCycleLocked is DetectCycle for a caller that holds c.mu.
+func (c *Core) detectCycleLocked(b *item.Item, linkType, targetID string) *Cycle {
 	if linkType != "blocking" && linkType != "blocked_by" && linkType != "parent" {
 		return nil
 	}
@@ -438,8 +445,6 @@ func (c *Core) DetectCycle(b *item.Item, linkType, targetID string) *Cycle {
 		b = &unparented
 	}
 
-	c.mu.RLock()
-	defer c.mu.RUnlock()
 	g := c.dependencyGraphLocked(b)
 
 	id := itemKey(b)
@@ -541,7 +546,11 @@ func (c *Core) CheckAllLinks() *LinkCheckResult {
 func (c *Core) RemoveLinksTo(targetID string) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.removeLinksToLocked(targetID)
+}
 
+// removeLinksToLocked is RemoveLinksTo with c.mu held for writing.
+func (c *Core) removeLinksToLocked(targetID string) (int, error) {
 	removed := 0
 	for _, b := range c.items {
 		changed := false

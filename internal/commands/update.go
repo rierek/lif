@@ -332,7 +332,7 @@ func preflightType(resolver *itemgraph.CoreResolver, targets []*item.Item, input
 func isConflictError(err error) bool {
 	var mismatchErr *itemcore.ETagMismatchError
 	var requiredErr *itemcore.ETagRequiredError
-	return errors.As(err, &mismatchErr) || errors.As(err, &requiredErr)
+	return errors.As(err, &mismatchErr) || errors.As(err, &requiredErr) || errors.Is(err, itemcore.ErrRestoreConflict)
 }
 
 // mutationErrorCode maps a write-path error to the output error code that

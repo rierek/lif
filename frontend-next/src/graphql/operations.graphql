@@ -137,3 +137,30 @@ query BlockedIds {
     id
   }
 }
+
+query TrashedItems {
+  trashedItems {
+    id
+    title
+    type
+    deletedAt
+  }
+}
+
+mutation RestoreItem($id: ID!) {
+  restoreItem(id: $id) {
+    item {
+      id
+      title
+    }
+    notRestoredLinks {
+      from
+      kind
+      to
+    }
+  }
+}
+
+mutation EmptyTrash($before: Time) {
+  emptyTrash(before: $before)
+}

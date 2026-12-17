@@ -274,7 +274,7 @@ func TestUpdateWholeAppliesOnlyChangedFields(t *testing.T) {
 
 func TestDeleteClearsReferences(t *testing.T) {
 	s := openStore(t, newTestRepo(t))
-	if err := s.Delete("tt-epic"); err != nil {
+	if err := s.Delete("tt-epic", ""); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 	if _, err := s.Core.Get("tt-epic"); err == nil {
@@ -283,7 +283,7 @@ func TestDeleteClearsReferences(t *testing.T) {
 	if p := get(t, s, "tt-task").Parent; p != "" {
 		t.Errorf("former child Parent = %q, want cleared", p)
 	}
-	if err := s.Delete("tt-mlst"); err != nil {
+	if err := s.Delete("tt-mlst", ""); err != nil {
 		t.Fatal(err)
 	}
 	if bb := get(t, s, "tt-task").BlockedBy; len(bb) != 0 {

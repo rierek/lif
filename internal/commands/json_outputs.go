@@ -28,6 +28,7 @@ func JSONOutputs() map[string]any {
 		"rename":      renameResult{},
 		"rename-plan": itemcore.RenamePlan{},
 		"roadmap":     roadmap.Data{},
+		"trash":       []itemcore.TrashEntry{},
 		"version":     version.Info{},
 	}
 }

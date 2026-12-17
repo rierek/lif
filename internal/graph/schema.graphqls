@@ -5,6 +5,11 @@ scalar Map
 
 type Query {
   """
+  Deleted items in the trash, newest first
+  """
+  trashedItems: [TrashedItem!]!
+
+  """
   Get a single item by ID. Accepts either the full ID or the short ID without prefix (e.g., "abc1").
   """
   item(id: ID!): Item
@@ -340,9 +345,24 @@ type Mutation {
   updateItem(id: ID!, input: UpdateItemInput!): Item!
 
   """
-  Delete an item by ID (automatically removes incoming links)
+  Delete an item by ID (automatically removes incoming links). A non-empty
+  ifMatch that differs from the item's etag fails with CONFLICT before any
+  file changes.
   """
-  deleteItem(id: ID!): Boolean!
+  deleteItem(id: ID!, ifMatch: String): Boolean!
+
+  """
+  Bring a deleted item back from the trash with its attachments and the
+  links whose linking item still exists. Fails with CONFLICT when the ID or
+  its path is in use again.
+  """
+  restoreItem(id: ID!): RestoreResult!
+
+  """
+  Remove trashed items for good: all of them, or those deleted before `before`.
+  Returns the number removed.
+  """
+  emptyTrash(before: Time): Int!
 
   """
   Set or clear the parent of an item (validates type hierarchy)
@@ -631,6 +651,8 @@ type Item {
   parent: Item
   "Child items (items with this as parent)"
   children(filter: ItemFilter): [Item!]!
+  "Items that link to this one, archived ones included, one entry per link; a delete of this item removes these links"
+  incomingLinks: [IncomingLink!]!
 
   # Implicit status fields
   "Terminal status (scrapped or completed) inherited from the nearest terminal ancestor, if any"
@@ -704,6 +726,39 @@ input ItemFilter {
   excludeImplicitTerminal: Boolean
   "Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error."
   descendantsOf: ID
+}
+
+"A deleted item that waits in the trash"
+type TrashedItem {
+  id: ID!
+  title: String!
+  type: String!
+  deletedAt: Time!
+}
+
+"A link that a delete removed from another item"
+type RemovedLink {
+  "The linking item"
+  from: ID!
+  "Which field of the linking item held the link: parent, blocking or blocked_by"
+  kind: String!
+  "Set when a restored item's own link was dropped because its target is gone: the item it pointed at (from is then the restored item)"
+  to: ID
+}
+
+"The outcome of a restore"
+type RestoreResult {
+  item: Item!
+  "Links that could not be put back: the linking item is gone, has another parent or cannot be written"
+  notRestoredLinks: [RemovedLink!]!
+}
+
+"A link that points at an item, seen from the item it points at"
+type IncomingLink {
+  "Which field of the linking item holds the link: parent, blocking or blocked_by"
+  kind: String!
+  "The linking item"
+  item: Item!
 }
 
 """

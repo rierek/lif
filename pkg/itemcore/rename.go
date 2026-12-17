@@ -176,6 +176,9 @@ func (c *Core) PlanRenameID(oldID, newID string) (*RenamePlan, error) {
 	if _, exists := c.items[newID]; exists {
 		return nil, fmt.Errorf("ID collision: %q already exists", newID)
 	}
+	if c.inTrash(newID) {
+		return nil, fmt.Errorf("ID collision: %q is in the trash", newID)
+	}
 	return c.planCascade("id", map[string]string{oldID: newID}, map[string]*item.Item{oldID: b})
 }
 

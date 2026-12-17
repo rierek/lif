@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"sort"
+	"time"
 
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
@@ -322,24 +323,55 @@ func (r *CoreResolver) renameToTitleSlug(b *item.Item) error {
 	return nil
 }
 
-// DeleteItem removes an item and its incoming links.
-func (r *CoreResolver) DeleteItem(ctx context.Context, id string) (bool, error) {
-	// Verify item exists
-	if _, ok := r.Core.NormalizeID(id); !ok {
-		return false, itemcore.ErrNotFound
-	}
-
-	// Remove incoming links first
-	if _, err := r.Core.RemoveLinksTo(id); err != nil {
+// DeleteItem removes an item and its incoming links. A non-empty ifMatch that
+// differs from the etag of the item file fails with an ETagMismatchError
+// before any file changes.
+func (r *CoreResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
+	if err := r.requireETag(ifMatch); err != nil {
 		return false, err
 	}
-
-	// Delete the item
-	if err := r.Core.Delete(id); err != nil {
+	if err := r.Core.Delete(id, ifMatch); err != nil {
 		return false, err
 	}
-
 	return true, nil
+}
+
+// TrashedItems lists the trash, newest first.
+func (r *CoreResolver) TrashedItems(ctx context.Context) ([]*itemcore.TrashEntry, error) {
+	entries, err := r.Core.Trashed()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*itemcore.TrashEntry, len(entries))
+	for i := range entries {
+		out[i] = &entries[i]
+	}
+	return out, nil
+}
+
+// RestoreResult is the outcome of RestoreItem: the item and the links that
+// could not be put back.
+type RestoreResult struct {
+	Item             *item.Item
+	NotRestoredLinks []*itemcore.RemovedLink
+}
+
+// RestoreItem brings a deleted item back from the trash.
+func (r *CoreResolver) RestoreItem(ctx context.Context, id string) (*RestoreResult, error) {
+	b, skipped, err := r.Core.Restore(id)
+	if err != nil {
+		return nil, err
+	}
+	res := &RestoreResult{Item: b, NotRestoredLinks: make([]*itemcore.RemovedLink, len(skipped))}
+	for i := range skipped {
+		res.NotRestoredLinks[i] = &skipped[i]
+	}
+	return res, nil
+}
+
+// EmptyTrash removes trashed items for good and returns how many.
+func (r *CoreResolver) EmptyTrash(ctx context.Context, before *time.Time) (int, error) {
+	return r.Core.EmptyTrash(before)
 }
 
 // SetParent sets or clears the parent of an item.

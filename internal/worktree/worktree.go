@@ -379,7 +379,8 @@ func parsePorcelain(output string, worktreesDir string, branchExists func(branch
 		line := scanner.Text()
 
 		if strings.HasPrefix(line, "worktree ") {
-			currentPath = strings.TrimPrefix(line, "worktree ")
+			// git prints slashes on Windows too.
+			currentPath = filepath.FromSlash(strings.TrimPrefix(line, "worktree "))
 			currentBranch = ""
 			prunable = false
 			detached = false

@@ -163,7 +163,8 @@ branch refs/heads/beans/beans-good
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := parsePorcelain(tt.input, tt.worktreesDir, nil)
+			// Callers pass a native path; parsePorcelain converts git's slashes.
+			got := parsePorcelain(tt.input, filepath.FromSlash(tt.worktreesDir), nil)
 			if len(got) != tt.want {
 				t.Fatalf("got %d worktrees, want %d", len(got), tt.want)
 			}
@@ -1007,7 +1008,7 @@ detached
 		"lif/both":     true,
 		"beans/both":   true,
 	}
-	got := parsePorcelain(input, dir, func(branch string) bool { return exists[branch] })
+	got := parsePorcelain(input, filepath.FromSlash(dir), func(branch string) bool { return exists[branch] })
 	requireBranches(t, got, map[string]string{
 		"legacy":   "beans/legacy",
 		"current":  "lif/current",

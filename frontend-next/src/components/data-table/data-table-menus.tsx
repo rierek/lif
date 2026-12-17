@@ -1,0 +1,192 @@
+import { Menu } from "@base-ui/react/menu"
+import { useRef, type ReactNode, type RefObject } from "react"
+
+import { cn } from "@/lib/utils"
+
+import { withFacet, withHidden, withSortOnly, withSortThen, MAX_SORT, type Column, type Facet, type RowAction, type TableView } from "./data-table-model"
+import type { DataTableLabels } from "./data-table"
+import type { Highlight } from "./menu-trigger"
+
+// The popups of the table's menus. `data-table.tsx` imports this file on the first press or focus of a trigger,
+// so the Base UI menu code stays out of the first load. The triggers are plain buttons there; this file owns what opens.
+
+const POPUP = "max-h-[min(28rem,70vh)] min-w-52 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none"
+export const ITEM =
+  "flex min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 outline-none data-disabled:opacity-60 data-highlighted:bg-inset"
+export const GROUP_LABEL = "px-2 pt-2 pb-1 text-xs font-semibold text-text-muted"
+
+export const Check = () => (
+  <svg viewBox="0 0 16 16" aria-hidden className="size-3.5 shrink-0 fill-none stroke-current stroke-2">
+    <path d="M3 8.5l3.5 3.5L13 4.5" />
+  </svg>
+)
+
+/** What the trigger button hands to a popup. */
+export interface PopupProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** The trigger: the popup sits at it, is named by it and returns the focus to it. */
+  trigger: RefObject<HTMLButtonElement | null>
+  /** The item that takes the focus when the menu has opened; none for a pointer open (the menu itself has it). */
+  highlight: Highlight
+  align: "start" | "end"
+  children: ReactNode
+}
+
+/** The popup of a menu opened by `useMenuTrigger`. */
+export function MenuPopup({ open, onOpenChange, trigger, highlight, align, children }: PopupProps) {
+  const popup = useRef<HTMLDivElement>(null)
+  return (
+    <Menu.Root
+      open={open}
+      onOpenChange={(next, details) => {
+        // A press on the trigger while the menu is open closes it through the trigger's own handler: not here too.
+        // A real mouse never gets here (the open menu is modal, so the press lands on its backdrop); synthetic events from a test do.
+        if (details.reason === "outside-press" && details.event.target instanceof Node && trigger.current?.contains(details.event.target)) {
+          details.cancel()
+          return
+        }
+        onOpenChange(next)
+      }}
+      onOpenChangeComplete={(opened) => {
+        if (!opened || !highlight) return
+        const items = popup.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')
+        items?.[highlight === "first" ? 0 : items.length - 1]?.focus()
+      }}
+    >
+      <Menu.Portal>
+        <Menu.Positioner anchor={trigger} align={align} sideOffset={4} className="z-50">
+          <Menu.Popup ref={popup} className={POPUP} finalFocus={trigger} aria-labelledby={trigger.current?.id || undefined}>
+            {children}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
+
+/** The popup of one column header: sort, the facet filter with counts, hide. A pick of a filter value keeps the menu open. */
+export function HeaderPopup<T>({
+  popup,
+  column,
+  facet,
+  chosen,
+  sort,
+  canHide,
+  labels,
+  onView,
+  view,
+}: {
+  popup: Omit<PopupProps, "children" | "align">
+  column: Column<T>
+  facet: Facet | undefined
+  chosen: readonly string[]
+  sort: { rank: number | null; desc: boolean | null }
+  canHide: boolean
+  labels: DataTableLabels
+  view: TableView
+  onView: (view: TableView) => void
+}) {
+  // The radio shows a direction only when this column is the sole key; as one of several keys it has none, so a pick always applies.
+  const direction = view.sort.length === 1 && sort.desc !== null ? (sort.desc ? "desc" : "asc") : ""
+  return (
+    <MenuPopup {...popup} align="start">
+      <Menu.Group>
+        <Menu.GroupLabel className={GROUP_LABEL}>{labels.sort}</Menu.GroupLabel>
+        <Menu.RadioGroup value={direction} onValueChange={(v) => onView(withSortOnly(view, column.id, v === "desc"))}>
+          <Menu.RadioItem value="asc" className={ITEM}>
+            <span className="grid size-4 place-items-center"><Menu.RadioItemIndicator><Check /></Menu.RadioItemIndicator></span>
+            {labels.sortAscending}
+          </Menu.RadioItem>
+          <Menu.RadioItem value="desc" className={ITEM}>
+            <span className="grid size-4 place-items-center"><Menu.RadioItemIndicator><Check /></Menu.RadioItemIndicator></span>
+            {labels.sortDescending}
+          </Menu.RadioItem>
+        </Menu.RadioGroup>
+        <Menu.Item
+          className={cn(ITEM, "pl-8")}
+          disabled={sort.desc === null && view.sort.length >= MAX_SORT}
+          onClick={() => onView(withSortThen(view, column.id))}
+        >
+          {labels.sortThen}
+        </Menu.Item>
+        {sort.desc !== null && (
+          <Menu.Item className={cn(ITEM, "pl-8")} onClick={() => onView(withSortOnly(view, column.id, null))}>
+            {labels.sortClear}
+          </Menu.Item>
+        )}
+      </Menu.Group>
+      {facet && (
+        <>
+          <Menu.Separator className="my-1 h-px bg-border" />
+          <Menu.Group>
+            <Menu.GroupLabel className={GROUP_LABEL}>{labels.filter(column.title)}</Menu.GroupLabel>
+            {facet.options.map(([value, count]) => (
+              <Menu.CheckboxItem
+                key={value}
+                checked={chosen.includes(value)}
+                onCheckedChange={(on) => onView(withFacet(view, column.id, on ? [...chosen, value] : chosen.filter((c) => c !== value)))}
+                className={ITEM}
+              >
+                <span className="grid size-4 place-items-center"><Menu.CheckboxItemIndicator><Check /></Menu.CheckboxItemIndicator></span>
+                <span className="min-w-0 flex-1 truncate">{value === "" ? labels.noValue : value}</span>
+                <span className="pl-3 text-xs text-text-muted tabular-nums">{count}</span>
+              </Menu.CheckboxItem>
+            ))}
+          </Menu.Group>
+        </>
+      )}
+      <Menu.Separator className="my-1 h-px bg-border" />
+      <Menu.Item className={cn(ITEM, "pl-8")} disabled={!canHide} onClick={() => onView(withHidden(view, column.id, true))}>
+        {labels.hideColumn}
+      </Menu.Item>
+    </MenuPopup>
+  )
+}
+
+/** The popup to show and hide columns. The last visible column stays. */
+export function ColumnsPopup<T>({
+  popup,
+  columns,
+  view,
+  onView,
+}: {
+  popup: Omit<PopupProps, "children" | "align">
+  columns: readonly Column<T>[]
+  view: TableView
+  onView: (view: TableView) => void
+}) {
+  const visible = columns.filter((c) => !view.hidden.includes(c.id)).length
+  return (
+    <MenuPopup {...popup} align="end">
+      {columns.map((c) => {
+        const shown = !view.hidden.includes(c.id)
+        return (
+          <Menu.CheckboxItem
+            key={c.id}
+            checked={shown}
+            disabled={shown && visible < 2}
+            onCheckedChange={(on) => onView(withHidden(view, c.id, !on))}
+            className={ITEM}
+          >
+            <span className="grid size-4 place-items-center"><Menu.CheckboxItemIndicator><Check /></Menu.CheckboxItemIndicator></span>
+            {c.title}
+          </Menu.CheckboxItem>
+        )
+      })}
+    </MenuPopup>
+  )
+}
+
+/** The actions popup of one row. */
+export function RowActionsPopup<T>({ popup, actions, data }: { popup: Omit<PopupProps, "children" | "align">; actions: readonly RowAction<T>[]; data: T }) {
+  return (
+    <MenuPopup {...popup} align="end">
+      {actions.map((a) => (
+        <Menu.Item key={a.id} className={ITEM} disabled={a.disabled?.(data)} onClick={() => a.run(data)}>
+          {a.label}
+        </Menu.Item>
+      ))}
+    </MenuPopup>
+  )
+}

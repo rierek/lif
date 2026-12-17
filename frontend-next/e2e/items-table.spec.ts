@@ -158,6 +158,7 @@ test.describe('items table', () => {
     await expect(button).toHaveCSS('opacity', '0');
     await row.focus();
     await expect(button).toHaveCSS('opacity', '1');
+    await page.keyboard.press('Tab'); // the checkbox of the row comes first on the desk
     await page.keyboard.press('Tab');
     await expect(button).toBeFocused();
     await page.keyboard.press('Enter');

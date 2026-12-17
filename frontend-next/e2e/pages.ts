@@ -100,6 +100,18 @@ export class ItemsPage {
   deleteButton = () => this.actions().getByRole('button', { name: 'Delete' });
 }
 
+/** The checkboxes of the items table and the bar above it. */
+export class BulkPage {
+  constructor(private page: Page) {}
+
+  bar = () => this.page.getByRole('region', { name: 'Bulk changes' });
+  /** "N selected". */
+  count = () => this.bar().getByTestId('bulk-count');
+  clear = () => this.bar().getByRole('button', { name: 'Clear' });
+  box = (title: string) => this.page.getByRole('checkbox', { name: `Select ${title}`, exact: true });
+  headerBox = () => this.page.getByRole('checkbox', { name: 'Select all rows' });
+}
+
 /** The field controls of the open drawer and what a refused or conflicting write shows. */
 export class ItemEditPage {
   constructor(private page: Page) {}
@@ -139,6 +151,7 @@ export class App {
   readonly items: ItemsPage;
   readonly theme: ThemeControlPage;
   readonly edit: ItemEditPage;
+  readonly bulk: BulkPage;
 
   constructor(
     readonly page: Page,
@@ -149,6 +162,7 @@ export class App {
     this.items = new ItemsPage(page);
     this.theme = new ThemeControlPage(page);
     this.edit = new ItemEditPage(page);
+    this.bulk = new BulkPage(page);
   }
 
   goto = (path = '/') => this.page.goto(`${this.base}${path}`);

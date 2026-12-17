@@ -96,6 +96,9 @@ export interface ItemsTableProps {
   selected: string | null;
   /** Click or Enter on an item row. */
   onOpen: (id: string) => void;
+  /** The IDs of the checked rows (the desk only: without `onCheckedChange` the table has no checkboxes). */
+  checked?: ReadonlySet<string>;
+  onCheckedChange?: (checked: ReadonlySet<string>) => void;
   /** A narrow list area (the phone): one column, the title on two lines, hidden columns as a muted line below it. */
   narrow?: boolean;
 }
@@ -110,11 +113,21 @@ export function statusElsewhere(state: DataViewState, filtered: boolean, narrow:
  * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemsTable({ rows, columns, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen, narrow = false }: ItemsTableProps) {
+export function ItemsTable({ rows, columns, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen, checked, onCheckedChange, narrow = false }: ItemsTableProps) {
   const workflow = useWorkflow();
   const stale = useConnectionState() === 'stale';
   const root = useRef<HTMLDivElement>(null);
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
+  // The table calls `onSelect` for a click and for Enter alike. With rows checked a click toggles the row and Enter opens it, so the
+  // last event tells which it is: a click or a key press sets the flag (capture phase) before the row's handler runs.
+  const clicked = useRef(false);
+  const checking = onCheckedChange !== undefined && checked !== undefined && checked.size > 0;
+  const select = (id: string) => {
+    if (!checking || !clicked.current) return onOpen(id);
+    const next = new Set(checked);
+    if (!next.delete(id)) next.add(id);
+    onCheckedChange(next);
+  };
 
   const sections = state.sort.length === 0 && !filtered;
   // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.
@@ -154,7 +167,13 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
   );
 
   return (
-    <div ref={root} data-stale={stale || undefined} className={stale ? 'opacity-60' : undefined}>
+    <div
+      ref={root}
+      data-stale={stale || undefined}
+      className={stale ? 'opacity-60' : undefined}
+      onClickCapture={() => (clicked.current = true)}
+      onKeyDownCapture={() => (clicked.current = false)}
+    >
       <DataView
         label="Items"
         rows={lines}
@@ -168,13 +187,20 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
         virtual={{ rowHeight: narrow ? NARROW_ROW_HEIGHT : ROW_HEIGHT, headingHeight: ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
         actionsOnHover
-        rowActions={(line) =>
-          line.kind === 'item' && scopable.has(line.row.id)
-            ? [{ id: 'scope', label: 'Scope to this item', run: () => onScope(line.row.id) }]
-            : []
-        }
+        rowActions={(line) => {
+          if (line.kind !== 'item') return [];
+          const id = line.row.id;
+          return [
+            // A click toggles the check while rows are checked; Open is the way to the drawer from the mouse then.
+            ...(checking ? [{ id: 'open', label: 'Open', run: () => onOpen(id) }] : []),
+            ...(scopable.has(id) ? [{ id: 'scope', label: 'Scope to this item', run: () => onScope(id) }] : [])
+          ];
+        }}
         selected={selected}
-        onSelect={(line) => line.kind === 'item' && onOpen(line.row.id)}
+        onSelect={(line) => line.kind === 'item' && select(line.row.id)}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+        checkLabel={(line) => (line.kind === 'item' ? `Select ${line.row.title}` : '')}
         empty={empty}
       />
     </div>

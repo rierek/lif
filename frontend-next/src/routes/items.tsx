@@ -7,6 +7,9 @@ import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';
 import { DataTableColumnsMenu } from '@/components/data-table/data-table';
 import { toTableView } from '@/components/data-view/data-view';
+import { BulkBar } from '@/components/bulk/bulk-bar';
+import { pruneChecked } from '@/components/bulk/bulk-model';
+import { DISABLED_TEXT } from '@/components/item-edit/write-notice';
 import { TrashUndo } from '@/components/trash/trash-undo';
 import { ItemsTable, itemsColumns, statusElsewhere } from '@/components/items-table/items-table';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
@@ -24,6 +27,7 @@ import { cn } from '@/lib/utils';
 // The drawer and its content stay out of the first load.
 const ItemDrawer = lazy(() => import('@/routes/item-drawer'));
 
+const NONE: ReadonlySet<string> = new Set();
 const TABLE = '[role="grid"][aria-label="Items"]';
 
 export function ItemsPage() {
@@ -48,7 +52,8 @@ export function ItemsPage() {
   const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
-  const live = useConnectionState() === 'live';
+  const connection = useConnectionState();
+  const live = connection === 'live';
 
   const filter = useMemo(() => toItemFilter(state), [state]);
   const found = useFound(filter);
@@ -64,6 +69,11 @@ export function ItemsPage() {
   );
   const searching = state.search.trim() !== '';
   const rows = useMemo(() => orderRows(found.rows, state.sort, searching, config), [found.rows, state.sort, searching, config]);
+
+  // The checked rows, on the desk only. The table keeps the keys of rows that left the view; the page drops them, so the bar counts what the list shows.
+  const [checked, setChecked] = useState<ReadonlySet<string>>(NONE);
+  const shownChecked = desk ? pruneChecked(checked, rows) : NONE;
+  if (shownChecked !== checked) setChecked(shownChecked);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step.
@@ -146,6 +156,9 @@ export function ItemsPage() {
           error={found.error}
           after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} elsewhere={status ? { status } : undefined} onView={(view) => change({ ...state, hidden: view.hidden })} />}
         />
+        {checked.size > 0 && (
+          <BulkBar count={checked.size} onClear={() => setChecked(NONE)} blocked={live ? undefined : DISABLED_TEXT[connection]} />
+        )}
         <ItemsTable
           rows={rows}
           columns={tableColumns}
@@ -166,6 +179,8 @@ export function ItemsPage() {
           }
           selected={itemId}
           onOpen={openItem}
+          checked={desk ? checked : undefined}
+          onCheckedChange={desk ? setChecked : undefined}
           narrow={narrow}
         />
       </div>

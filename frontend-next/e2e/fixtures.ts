@@ -1,8 +1,9 @@
 import { test as base } from '@playwright/test';
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync } from 'node:child_process';
 import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { startServe } from '../scripts/harness.mjs';
 
 const GIT_ENV = {
   ...process.env,
@@ -47,56 +48,6 @@ function createLifTemplate(lifBin: string): string {
     timeout: 10_000
   });
   return templateDir;
-}
-
-/**
- * Starts lif-serve on a port it picks itself (`--port 0`) and returns the port from its own
- * "Listening on" line. A port probed beforehand and closed again can reach two workers at once:
- * one server then answers for both, and the other test fails when the first one stops it.
- */
-async function startServer(
-  lifServe: string,
-  args: string[],
-  opts: { cwd: string; port?: number; timeoutMs?: number }
-): Promise<{ server: ChildProcess; port: number }> {
-  const server = spawn(lifServe, ['--port', String(opts.port ?? 0), ...args], {
-    cwd: opts.cwd,
-    env: { ...process.env, GIN_MODE: 'release' },
-    stdio: 'pipe'
-  });
-  try {
-    const port = await new Promise<number>((resolve, reject) => {
-      let out = '';
-      const fail = (why: string) => reject(new Error(`lif-serve ${why}\n${out}`));
-      const timer = setTimeout(() => fail(`did not listen within ${opts.timeoutMs ?? 20_000} ms`), opts.timeoutMs ?? 20_000);
-      server.once('exit', () => fail('exited'));
-      server.stderr!.resume();
-      server.stdout!.on('data', (chunk: Buffer) => {
-        out += chunk;
-        const m = /Listening on 127\.0\.0\.1:(\d+)/.exec(out);
-        if (m) {
-          clearTimeout(timer);
-          resolve(Number(m[1]));
-        }
-      });
-    });
-    server.stdout!.removeAllListeners('data');
-    server.stdout!.resume(); // an unread pipe would block the server once its buffer is full
-    // The line comes before the first request is served: ask until the server answers.
-    const deadline = Date.now() + 10_000;
-    for (;;) {
-      try {
-        if ((await fetch(`http://127.0.0.1:${port}/`)).ok) return { server, port };
-      } catch {
-        // not accepting yet
-      }
-      if (Date.now() > deadline) throw new Error(`lif-serve on port ${port} answers no request within 10 s`);
-      await new Promise((r) => setTimeout(r, 25));
-    }
-  } catch (err) {
-    server.kill();
-    throw err;
-  }
 }
 
 /**
@@ -184,15 +135,16 @@ class LifCLI {
     return ids;
   }
 
-  /** Waits until the server serves exactly `count` items. */
-  async waitCount(count: number): Promise<void> {
+  /** Waits until the server serves exactly `count` items; the deadline, not a count, ends it. */
+  async waitCount(count: number, timeoutMs = 20_000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
     let seen = -1;
-    for (let i = 0; i < 400; i++) {
+    while (Date.now() < deadline) {
       seen = (await this.graphql<{ items: { id: string }[] }>('{ items { id } }'))?.items.length ?? -1;
       if (seen === count) return;
       await new Promise((r) => setTimeout(r, 50));
     }
-    throw new Error(`server serves ${seen} items, want ${count}`);
+    throw new Error(`server serves ${seen} items, want ${count} (after ${timeoutMs} ms)`);
   }
 
   update(id: string, opts: { status?: string; priority?: string; type?: string }): void {
@@ -278,7 +230,7 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     let port = 0;
     const control = {
       async start() {
-        ({ server, port } = await startServer(lifServe, ['--lif-path', lifPath, '--ui-dir', uiDir], { cwd: projectDir, port }));
+        ({ server, port } = await startServe(lifServe, ['--lif-path', lifPath, '--ui-dir', uiDir], { cwd: projectDir, port }));
       },
       async stop() {
         const old = server;

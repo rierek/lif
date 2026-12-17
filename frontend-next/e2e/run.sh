@@ -5,7 +5,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-PROJECT_ROOT="$(cd "$APP_DIR/.." && pwd)"
 
 RUN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/lif-e2e-run-XXXXXX")"
 # A failed run keeps its traces and screenshots in test-results/<run>.
@@ -20,7 +19,8 @@ trap finish EXIT
 
 # Build the app into the run folder; lif-serve serves it with --ui-dir (no embed needed).
 # The served folder holds no Vite manifest (build.manifest is off).
-(cd "$APP_DIR" && pnpm build --outDir "$RUN_DIR/ui" --emptyOutDir)
+# --bypass-lock: the outDir is this run's own, so a second run in the same worktree must not wait for the first.
+(cd "$APP_DIR" && pnpm build --outDir "$RUN_DIR/ui" --emptyOutDir --bypass-lock)
 [ ! -e "$RUN_DIR/ui/.vite" ] || { echo "ui/.vite would be served" >&2; exit 1; }
 
 # Pre-build both binaries so tests don't pay compilation cost
@@ -29,11 +29,10 @@ export LIF_BINARY="$RUN_DIR/lif"
 export LIF_SERVE_BINARY="$RUN_DIR/lif-serve"
 export LIF_UI_DIR="$RUN_DIR/ui"
 export LIF_E2E_OUT="$RUN_DIR/results"
-# mise pins Go on a dev machine; CI has Go on the PATH.
-GO=(go)
-if command -v mise >/dev/null; then GO=(mise exec -- go); fi
-"${GO[@]}" build -o "$LIF_BINARY" "$PROJECT_ROOT/cmd/lif"
-"${GO[@]}" build -o "$LIF_SERVE_BINARY" "$PROJECT_ROOT/cmd/lif-serve"
+export LIF_VITE_CACHE="$RUN_DIR/vite-cache"
+node "$APP_DIR/scripts/harness.mjs" build "$RUN_DIR"
+# The hooks of a developer machine would warn on every item the tests create.
+export LIF_NO_HOOKS=1
 
 cd "$APP_DIR"
 

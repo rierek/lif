@@ -5,7 +5,7 @@ import { test, expect } from './fixtures';
 test('a deep link opens in the dev server and reaches the API through its proxy', async ({ page, lif }) => {
   const id = await lif.create('Dev Deep');
   const port = 24900 + (Number(new URL(lif.baseURL).port) % 100);
-  const vite: ChildProcess = spawn('pnpm', ['exec', 'vite', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+  const vite: ChildProcess = spawn('pnpm', ['exec', 'vite', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], {
     env: { ...process.env, LIF_DEV_API: lif.baseURL },
     stdio: 'pipe'
   });

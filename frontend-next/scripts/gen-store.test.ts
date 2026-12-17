@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildItems, itemFile, MIN_ITEMS } from './gen-store.mjs';
+import { buildBurst, buildItems, itemFile, MIN_ITEMS } from './gen-store.mjs';
 
 describe('gen-store', () => {
   const items = buildItems(2100);
@@ -64,5 +64,16 @@ describe('gen-store', () => {
     expect(text).toContain(`parent: ${blocked.parent}\n`);
     expect(text).toContain(`blocked_by:\n    - ${blocked.blockedBy[0]}\n`);
     expect(text).toContain(`tags:\n    - ${blocked.tags[0]}\n`);
+  });
+
+  it('makes a burst that fits the store: new ids and titles, parents that are features, no blockers', () => {
+    const burst = buildBurst(items, 200);
+    expect(burst).toHaveLength(200);
+    expect(new Set([...items, ...burst].map((i) => i.id)).size).toBe(2300);
+    expect(new Set([...items, ...burst].map((i) => i.title)).size).toBe(2300);
+    for (const task of burst) {
+      expect(byId.get(task.parent)!.type).toBe('feature');
+      expect(task.blockedBy).toEqual([]);
+    }
   });
 });

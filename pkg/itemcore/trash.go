@@ -41,9 +41,9 @@ var ErrRestoreConflict = errors.New("cannot restore")
 // restored item that Restore dropped because its target is gone: From is then
 // the restored item and To the item it pointed at.
 type RemovedLink struct {
-	From string `json:"from"`
-	Kind string `json:"kind"`
-	To   string `json:"to,omitempty"`
+	From string  `json:"from"`
+	Kind string  `json:"kind"`
+	To   *string `json:"to,omitempty"`
 }
 
 // TrashEntry describes an item in the trash.
@@ -274,7 +274,7 @@ func checkTrashFolder(f trashFolder) (file, attachments string, err error) {
 	bad := func(why string) error {
 		return fmt.Errorf("the trash entry of %s is not usable: %s", f.ID, why)
 	}
-	first, _, _ := strings.Cut(filepath.ToSlash(f.Path), "/")
+	first, _, _ := strings.Cut(filepath.ToSlash(filepath.Clean(f.Path)), "/")
 	switch {
 	case !filepath.IsLocal(f.Path):
 		return "", "", bad("its path leaves the store")
@@ -476,19 +476,19 @@ func (c *Core) dropStaleLinksLocked(b *item.Item) []RemovedLink {
 	var lost []RemovedLink
 	// An item in the trash is not gone: restoring it makes the link valid again.
 	gone := func(id string) bool { _, ok := c.items[id]; return !ok && !c.inTrash(id) }
-	if b.Parent != "" && gone(b.Parent) {
-		lost = append(lost, RemovedLink{From: b.ID, Kind: "parent", To: b.Parent})
+	if parent := b.Parent; parent != "" && gone(parent) {
+		lost = append(lost, RemovedLink{From: b.ID, Kind: "parent", To: &parent})
 		b.Parent = ""
 	}
 	for _, id := range slices.Clone(b.Blocking) {
 		if gone(id) {
-			lost = append(lost, RemovedLink{From: b.ID, Kind: "blocking", To: id})
+			lost = append(lost, RemovedLink{From: b.ID, Kind: "blocking", To: &id})
 			b.RemoveBlocking(id)
 		}
 	}
 	for _, id := range slices.Clone(b.BlockedBy) {
 		if gone(id) {
-			lost = append(lost, RemovedLink{From: b.ID, Kind: "blocked_by", To: id})
+			lost = append(lost, RemovedLink{From: b.ID, Kind: "blocked_by", To: &id})
 			b.RemoveBlockedBy(id)
 		}
 	}

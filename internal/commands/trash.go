@@ -83,8 +83,8 @@ path or ID is in use.`,
 		}
 		fmt.Printf("Restored %s (%s)\n", b.ID, b.Title)
 		for _, l := range notRestored {
-			if l.To != "" {
-				fmt.Printf("Dropped the %s link to %s: that item is gone\n", l.Kind, l.To)
+			if l.To != nil {
+				fmt.Printf("Dropped the %s link to %s: that item is gone\n", l.Kind, *l.To)
 				continue
 			}
 			fmt.Printf("Could not re-add the %s link of %s\n", l.Kind, l.From)

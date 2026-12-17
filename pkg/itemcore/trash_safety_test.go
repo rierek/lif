@@ -117,6 +117,8 @@ func TestRestore_refusesAnUnsafeRecord(t *testing.T) {
 		"absolute path":                     func(c *Core, e *TrashEntry) { e.Path = filepath.Join(filepath.Dir(c.Root()), "tp-aaaa--target.md") },
 		"path inside the trash":             func(c *Core, e *TrashEntry) { e.Path = TrashDir + "/tp-aaaa--target.md" },
 		"path inside the trash, other case": func(c *Core, e *TrashEntry) { e.Path = ".TRASH/tp-aaaa--target.md" },
+		"path inside the trash, dot first":  func(c *Core, e *TrashEntry) { e.Path = "./.trash/tp-aaaa--target.md" },
+		"path inside the trash, dot dot":    func(c *Core, e *TrashEntry) { e.Path = "a/../.trash/tp-aaaa--target.md" },
 		"path of another ID":                func(c *Core, e *TrashEntry) { e.Path = "tp-bbbb--blocker.md" },
 		"not an item file":                  func(c *Core, e *TrashEntry) { e.Path = "tp-aaaa--target.txt" },
 	}
@@ -328,11 +330,13 @@ func TestRestore_dropsLinksToItemsThatAreGone(t *testing.T) {
 		t.Errorf("restored item still points at gone items: parent=%q blocked_by=%v", b.Parent, b.BlockedBy)
 	}
 	// From is the restored item, To the item that is gone.
-	if !containsLink(notRestored, RemovedLink{From: "tp-tttt", Kind: "parent", To: "tp-eeee"}) ||
-		!containsLink(notRestored, RemovedLink{From: "tp-tttt", Kind: "blocked_by", To: "tp-bbbb"}) {
+	if !containsLink(notRestored, RemovedLink{From: "tp-tttt", Kind: "parent", To: ptr("tp-eeee")}) ||
+		!containsLink(notRestored, RemovedLink{From: "tp-tttt", Kind: "blocked_by", To: ptr("tp-bbbb")}) {
 		t.Errorf("notRestored = %v, want T's parent and blocked_by links with their targets", notRestored)
 	}
 }
+
+func ptr(s string) *string { return &s }
 
 func TestRestore_keepsLinksToItemsInTheTrash(t *testing.T) {
 	c := newTestCore(t, "tp-", map[string]string{

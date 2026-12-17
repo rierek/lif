@@ -198,9 +198,11 @@ func TestRestore_keepsAnotherParent(t *testing.T) {
 	}
 }
 
+func ptrEq(a, b *string) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+
 func containsLink(ls []RemovedLink, l RemovedLink) bool {
 	for _, x := range ls {
-		if x == l {
+		if x.From == l.From && x.Kind == l.Kind && ptrEq(x.To, l.To) {
 			return true
 		}
 	}

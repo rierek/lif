@@ -149,7 +149,7 @@ test.describe('status menu', () => {
     await app.edit.pick('Status', 'in-progress');
     await expect(app.connection.root()).toHaveAttribute('data-state', 'read-only');
     await expect(app.edit.menuButton('Status')).toHaveAttribute('aria-disabled', 'true');
-    await expect(app.edit.menuButton('Status')).toHaveAttribute('title', /read-only/);
+    await expect(app.edit.menuButton('Status')).toHaveAttribute('title', /refuses changes/);
     await expect(app.edit.menuButton('Status')).toContainText('todo');
   });
 });

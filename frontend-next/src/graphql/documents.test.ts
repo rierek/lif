@@ -17,6 +17,8 @@ const ALLOWED = {
   /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `createItem`/`deleteItem` take none. */
   mutation: {
     updateItem: 'input',
+    completeItem: 'argument',
+    scrapItem: 'argument',
     setParent: 'argument',
     addBlocking: 'argument',
     removeBlocking: 'argument',

@@ -60,6 +60,8 @@ var rootFieldClasses = map[string]fieldClass{
 	"Mutation.createItem":                 itemField,
 	"Mutation.updateItem":                 itemField,
 	"Mutation.deleteItem":                 itemField,
+	"Mutation.completeItem":               itemField,
+	"Mutation.scrapItem":                  itemField,
 	"Mutation.setParent":                  itemField,
 	"Mutation.addBlocking":                itemField,
 	"Mutation.removeBlocking":             itemField,

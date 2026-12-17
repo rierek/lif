@@ -98,6 +98,25 @@ func TestScrapRequiresEmptyReason(t *testing.T) {
 	}
 }
 
+// TestScrapRefusesBlankReason verifies that a whitespace-only reason is refused (it used to write an empty section).
+func TestScrapRefusesBlankReason(t *testing.T) {
+	b := setupScrapTest(t)
+	resetScrapFlags(t)
+
+	scrapReason = "   "
+	err := scrapCmd.RunE(scrapCmd, []string{b.ID})
+	if err == nil || !strings.Contains(err.Error(), "reason is required") {
+		t.Fatalf("scrapCmd.RunE() error = %v, want 'reason is required'", err)
+	}
+	got, err := core.Get(b.ID)
+	if err != nil {
+		t.Fatalf("core.Get() error = %v", err)
+	}
+	if got.Status != "todo" || strings.Contains(got.Body, "Reason for Scrapping") {
+		t.Errorf("item changed: status = %q, body = %q", got.Status, got.Body)
+	}
+}
+
 // TestScrapSetsStatusAndAppendsReason verifies that --reason appends the reason section and sets status to scrapped.
 func TestScrapSetsStatusAndAppendsReason(t *testing.T) {
 	b := setupScrapTest(t)

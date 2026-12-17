@@ -9,7 +9,8 @@ import { router } from '@/router';
 import './index.css';
 
 startLiveStore(client);
-void startWorkflowStore(client);
+// The marker lets e2e tests tell "status unknown" from "workflow not loaded yet".
+void startWorkflowStore(client).then(() => document.documentElement.setAttribute('data-workflow', 'ready'));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

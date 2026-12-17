@@ -7,6 +7,8 @@ const value = (name: string, extra: Partial<WorkflowValueFragment> = {}): Workfl
   color: '',
   archive: null,
   short: null,
+  symbol: null,
+  description: null,
   rank: null,
   emphasis: null,
   roadmap: null,
@@ -16,9 +18,9 @@ const value = (name: string, extra: Partial<WorkflowValueFragment> = {}): Workfl
 
 // Names here are the test's own: the code under test must not know any.
 const data: WorkflowQuery = {
-  statuses: [value('qa', { color: '#ff8800' }), value('shipped', { color: 'green', archive: true, short: 'X' })],
+  statuses: [value('qa', { color: '#ff8800', description: 'Being checked' }), value('shipped', { color: 'green', archive: true, short: 'X' })],
   types: [value('spike', { rank: 3, emphasis: true, roadmap: false, allowedParents: ['saga'] })],
-  priorities: [value('urgent'), value('whenever')],
+  priorities: [value('urgent', { symbol: '!!' }), value('whenever')],
   createDefaults: { status: 'qa', type: 'spike', priority: 'whenever' }
 };
 
@@ -30,12 +32,16 @@ test('builds entries in config order with the API fields and defaults for null',
   expect(wf.status('qa')).toMatchObject({ short: 'Q', archive: false });
   expect(wf.type('spike')).toMatchObject({ rank: 3, emphasis: true, roadmap: false, allowedParents: ['saga'] });
   expect(wf.priority('whenever').order).toBe(1);
+  expect(wf.priority('urgent').symbol).toBe('!!');
+  expect(wf.priority('whenever').symbol).toBe('');
+  expect(wf.status('qa').description).toBe('Being checked');
+  expect(wf.status('shipped').description).toBe('');
   expect(wf.defaults).toEqual({ status: 'qa', type: 'spike', priority: 'whenever' });
 });
 
 test('a name the configuration lacks reads as unknown, neutral and last', () => {
   const unknown = buildWorkflow(data).status('limbo');
-  expect(unknown).toMatchObject({ name: 'limbo', color: '', known: false, order: Infinity, short: 'L' });
+  expect(unknown).toMatchObject({ name: 'limbo', color: '', known: false, order: Infinity, short: 'L', symbol: '', description: '' });
 });
 
 test('groupByStatus keeps every row: configured sections in order, then unknown ones by name', () => {

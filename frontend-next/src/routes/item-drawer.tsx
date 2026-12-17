@@ -11,7 +11,7 @@ export function ItemDrawer() {
   return (
     <Drawer open onOpenChange={(open) => !open && closeDetail(history, basepath)}>
       <DrawerContent>
-        <DrawerTitle>{item?.title ?? 'Loading'}</DrawerTitle>
+        <DrawerTitle>{item?.title ?? id}</DrawerTitle>
         <Outlet />
       </DrawerContent>
     </Drawer>

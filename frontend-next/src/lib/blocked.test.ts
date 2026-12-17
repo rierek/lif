@@ -41,6 +41,20 @@ describe('createBlockedStore', () => {
     expect([...store.getIds()]).toEqual(['b']);
   });
 
+  it('settles with the first answer, also an empty one, and once when the first fetch fails', async () => {
+    const answered = createBlockedStore();
+    let seen = 0;
+    answered.subscribe(() => seen++);
+    expect(answered.isSettled()).toBe(false);
+    await answered.refresh(async () => []);
+    expect([answered.isSettled(), seen]).toEqual([true, 1]);
+    const failed = createBlockedStore();
+    await failed.refresh(async () => {
+      throw new Error('down');
+    });
+    expect(failed.isSettled()).toBe(true);
+  });
+
   it('keeps the last set when a fetch fails and asks again next time', async () => {
     const store = createBlockedStore();
     await store.refresh(async () => ['a']);

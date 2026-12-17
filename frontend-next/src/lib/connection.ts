@@ -19,6 +19,8 @@ export const SILENCE_MS = 25_000;
 export const WAKE_MS = 30_000;
 /** A socket must be open and acknowledged within this time; a dead path can hang a handshake for minutes. */
 export const CONNECT_MS = 5_000;
+/** Each socket that missed the time gives the next twice as long, up to this: a slow phone link gets to connect. */
+export const CONNECT_MAX_MS = 20_000;
 /** A probe ping must be answered within this time, else the socket is dead. */
 export const PROBE_MS = 3_000;
 const TICK_MS = 5_000;
@@ -55,6 +57,7 @@ export interface Connection {
 export function createConnection(socket: Socket, page: PageVisibility = document): Connection {
   let stale = true;
   let refused = false;
+  let missed = 0; // sockets in a row that did not connect in time
   let state: ConnectionState = 'stale';
   const listeners = new Set<() => void>();
 
@@ -88,6 +91,7 @@ export function createConnection(socket: Socket, page: PageVisibility = document
 
   /** Any message proves the socket works; the clock starts again. */
   function heard(): void {
+    missed = 0;
     clearTimeout(connecting);
     clearTimeout(probe);
     clearTimeout(silence);
@@ -116,7 +120,10 @@ export function createConnection(socket: Socket, page: PageVisibility = document
   const stops = [
     socket.on('connecting', () => {
       clearTimeout(connecting);
-      connecting = setTimeout(dead, CONNECT_MS);
+      connecting = setTimeout(() => {
+        missed++;
+        dead();
+      }, Math.min(CONNECT_MS * 2 ** missed, CONNECT_MAX_MS));
     }),
     socket.on('message', heard),
     socket.on('connected', heard),
@@ -181,7 +188,8 @@ export function keepSubscribed<T>(
     if (stopped) return;
     connection.lost();
     cancel();
-    timer = setTimeout(run, RETRY_MS[Math.min(attempt++, RETRY_MS.length - 1)]);
+    // Jitter: tabs and devices that lost the server together do not come back together.
+    timer = setTimeout(run, RETRY_MS[Math.min(attempt++, RETRY_MS.length - 1)] * (1 + Math.random() / 2));
   }
 
   function run(): void {

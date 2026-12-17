@@ -145,13 +145,19 @@ describe('drafts', () => {
     expect(store.getDraft('x-1')).toBeDefined();
   });
 
-  it('a save drops the draft, but not an edit made while it ran', async () => {
+  it('a save drops the draft; an edit made while it ran stays and is based on the saved etag', async () => {
     const store = drafted();
-    const { mutator } = setup();
+    // The server compares the etag as the real one does: the first save moves the item from e1 to e2, the next one from e2 to e3.
+    let current = 'e1';
+    const { mutator } = setup((vars) => {
+      if ((vars.input as { ifMatch: string }).ifMatch !== current) return { error: failure('CONFLICT') };
+      current = current === 'e1' ? 'e2' : 'e3';
+      return { data: { f: row('mine', current) } };
+    });
     const first = saveDraft(mutator, store, 'x-1');
     store.editDraft('x-1', { priority: 'high' });
     await first;
-    expect(store.getDraft('x-1')?.patch).toEqual({ title: 'mine', priority: 'high' });
+    expect(store.getDraft('x-1')).toEqual({ id: 'x-1', baseEtag: 'e2', patch: { title: 'mine', priority: 'high' } });
     await saveDraft(mutator, store, 'x-1');
     expect(store.getDraft('x-1')).toBeUndefined();
   });

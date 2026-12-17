@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CONNECT_MAX_MS,
   CONNECT_MS,
   PROBE_MS,
   SILENCE_MS,
@@ -147,6 +148,24 @@ describe('connecting', () => {
     expect(connection.getState()).toBe('stale');
   });
 
+  it('gives each next socket twice as long, up to a cap, and starts again after a connect', () => {
+    const { socket, emit } = fakes();
+    for (const wait of [CONNECT_MS, 2 * CONNECT_MS, CONNECT_MAX_MS, CONNECT_MAX_MS]) {
+      socket.terminate.mockClear();
+      emit('connecting');
+      vi.advanceTimersByTime(wait - 1);
+      expect(socket.terminate).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(socket.terminate).toHaveBeenCalledTimes(1);
+    }
+    emit('connecting');
+    emit('connected');
+    socket.terminate.mockClear();
+    emit('connecting');
+    vi.advanceTimersByTime(CONNECT_MS);
+    expect(socket.terminate).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves a socket that connects in time, and one that fails at once', () => {
     const { socket, emit } = fakes();
     emit('connecting');
@@ -215,6 +234,9 @@ describe('wake', () => {
 });
 
 describe('keepSubscribed', () => {
+  beforeEach(() => void vi.spyOn(Math, 'random').mockReturnValue(0)); // no jitter unless a test asks for it
+  afterEach(() => vi.mocked(Math.random).mockRestore());
+
   function harness() {
     const f = fakes();
     const sinks: Sink<{ snapshot: boolean }>[] = [];
@@ -261,6 +283,16 @@ describe('keepSubscribed', () => {
     sinks[0].complete();
     expect(connection.getState()).toBe('stale');
     vi.advanceTimersByTime(250);
+    expect(sinks).toHaveLength(2);
+  });
+
+  it('adds up to half of the wait as jitter', () => {
+    vi.mocked(Math.random).mockReturnValue(0.8);
+    const { sinks } = harness();
+    sinks[0].error(new Error('x'));
+    vi.advanceTimersByTime(349);
+    expect(sinks).toHaveLength(1);
+    vi.advanceTimersByTime(1);
     expect(sinks).toHaveLength(2);
   });
 

@@ -6,7 +6,7 @@ import type { Row } from '@/lib/live-store';
 import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
 import { StatusBadge, TypeBadge, PriorityBadge } from '@/lib/workflow-badge';
-import { useWorkflow, type Entry } from '@/lib/workflow';
+import { useWorkflow, type Entry, type Workflow } from '@/lib/workflow';
 import { TitleCell } from './title-cell';
 import { buildLines, lineKey, type Line } from './model';
 import { useFillHeight } from './use-fill-height';
@@ -17,9 +17,64 @@ const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
 const names = (entries: readonly Entry[]) => entries.map((entry) => entry.name);
 const ofItem = <V,>(get: (line: Line & { kind: 'item' }) => V, other: V) => (line: Line) => (line.kind === 'item' ? get(line) : other);
 
+/** The table's columns. The page also hands them to the Columns menu in its bar. */
+export function itemsColumns(workflow: Workflow): Column<Line>[] {
+  return [
+      {
+        id: 'status',
+        title: 'Status',
+        width: 140,
+        order: names(workflow.statuses),
+        value: ofItem((l) => l.row.status, null),
+        cell: (line) =>
+          line.kind === 'section' ? (
+            <span data-testid="section" data-status={line.status.name} data-count={line.count} className="font-semibold">
+              <StatusBadge status={line.status.name} /> <span className="text-text-muted">{line.count}</span>
+            </span>
+          ) : (
+            <StatusBadge status={line.row.status} />
+          )
+      },
+      {
+        id: 'type',
+        title: 'Type',
+        width: 110,
+        order: names(workflow.types),
+        value: ofItem((l) => l.row.type, null),
+        cell: ofItem((l) => <TypeBadge type={l.row.type} />, null)
+      },
+      {
+        id: 'priority',
+        title: 'Priority',
+        width: 120,
+        order: names(workflow.priorities),
+        value: ofItem((l) => l.row.priority, null),
+        cell: ofItem((l) => <PriorityBadge priority={l.row.priority} />, null)
+      },
+      { id: 'id', title: 'ID', width: 130, scale: 'nominal', value: ofItem((l) => l.row.id, null) },
+      {
+        id: 'title',
+        title: 'Title',
+        value: ofItem((l) => l.row.title, null),
+        cell: ofItem((l) => <TitleCell id={l.row.id} title={l.row.title} />, null)
+      },
+      // The tag facet of the page needs a column; it is hidden until a person shows it.
+      {
+        id: 'tags',
+        title: 'Tags',
+        width: 200,
+        hidden: true,
+        value: ofItem((l) => l.row.tags.join(', '), null),
+        facet: (line) => (line.kind === 'item' ? line.row.tags : [])
+      }
+  ];
+}
+
 export interface ItemsTableProps {
   /** The rows to show, in the order of the view (`orderRows`). */
   rows: readonly Row[];
+  /** `itemsColumns`; the page keeps them to build the Columns menu of its bar. */
+  columns: readonly Column<Line>[];
   /** The store holds no row yet. */
   loading: boolean;
   /** A search, facet, flag or scope narrows `rows`; the table then draws no sections. */
@@ -41,7 +96,7 @@ export interface ItemsTableProps {
  * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemsTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemsTableProps) {
+export function ItemsTable({ rows, columns, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemsTableProps) {
   const workflow = useWorkflow();
   const stale = useConnectionState() === 'stale';
   const root = useRef<HTMLDivElement>(null);
@@ -57,57 +112,6 @@ export function ItemsTable({ rows, loading, filtered, state, onStateChange, scop
     [workflow, rows, sections]
   );
 
-  const columns = useMemo<Column<Line>[]>(
-    () => [
-      {
-        id: 'status',
-        title: 'Status',
-        order: names(workflow.statuses),
-        value: ofItem((l) => l.row.status, null),
-        cell: (line) =>
-          line.kind === 'section' ? (
-            <span data-testid="section" data-status={line.status.name} data-count={line.count} className="font-semibold">
-              <StatusBadge status={line.status.name} /> <span className="text-text-muted">{line.count}</span>
-            </span>
-          ) : (
-            <StatusBadge status={line.row.status} />
-          )
-      },
-      {
-        id: 'type',
-        title: 'Type',
-        order: names(workflow.types),
-        value: ofItem((l) => l.row.type, null),
-        cell: ofItem((l) => <TypeBadge type={l.row.type} />, null)
-      },
-      {
-        id: 'priority',
-        title: 'Priority',
-        order: names(workflow.priorities),
-        value: ofItem((l) => l.row.priority, null),
-        cell: ofItem((l) => <PriorityBadge priority={l.row.priority} />, null)
-      },
-      { id: 'id', title: 'ID', scale: 'nominal', value: ofItem((l) => l.row.id, null) },
-      {
-        id: 'title',
-        title: 'Title',
-        value: ofItem((l) => l.row.title, null),
-        cell: ofItem((l) => <TitleCell id={l.row.id} title={l.row.title} />, null)
-      },
-      // The tag facet of the page needs a column; it is hidden until a person shows it.
-      {
-        id: 'tags',
-        title: 'Tags',
-        hidden: true,
-        value: ofItem((l) => l.row.tags.join(', '), null),
-        facet: (line) => (line.kind === 'item' ? line.row.tags : [])
-      }
-    ],
-    [workflow]
-  );
-
-  // The facet bar of the page shows the count.
-  const labels = useMemo(() => ({ hits: () => '' }), []);
   return (
     <div ref={root} data-stale={stale || undefined} className={stale ? 'opacity-60' : undefined}>
       <DataView
@@ -118,6 +122,7 @@ export function ItemsTable({ rows, loading, filtered, state, onStateChange, scop
         viewState={view}
         onViewStateChange={change}
         narrowed
+        toolbarRow={false}
         virtual={{ rowHeight: ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
         rowActions={(line) =>
@@ -127,7 +132,6 @@ export function ItemsTable({ rows, loading, filtered, state, onStateChange, scop
         }
         selected={selected}
         onSelect={(line) => line.kind === 'item' && onOpen(line.row.id)}
-        labels={labels}
         empty={empty}
       />
     </div>

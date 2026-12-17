@@ -5,7 +5,9 @@ import { toItemFilter } from '@/components/find/item-filter';
 import { FindBar } from '@/components/find/find-bar';
 import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';
-import { ItemsTable } from '@/components/items-table/items-table';
+import { DataTableColumnsMenu } from '@/components/data-table/data-table';
+import { toTableView } from '@/components/data-view/data-view';
+import { ItemsTable, itemsColumns } from '@/components/items-table/items-table';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { closeStep, OPENED_HERE } from '@/lib/history';
@@ -111,6 +113,7 @@ export function ItemsPage() {
   }, [held]);
 
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
+  const tableColumns = useMemo(() => itemsColumns(workflow), [workflow]);
   const scopable = useMemo(() => {
     const parents = new Set<string>();
     for (const row of all.values()) if (row.parentId) parents.add(row.parentId);
@@ -131,9 +134,11 @@ export function ItemsPage() {
           total={all.size}
           scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
           error={found.error}
+          after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} onView={(view) => change({ ...state, hidden: view.hidden })} />}
         />
         <ItemsTable
           rows={rows}
+          columns={tableColumns}
           loading={!workflow.ready || (all.size === 0 && !live)}
           filtered={filtered}
           state={state}

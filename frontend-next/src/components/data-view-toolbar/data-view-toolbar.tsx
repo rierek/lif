@@ -171,7 +171,7 @@ export function DataViewToolbar<T>({
 
   return (
     <div ref={root} className={cn("flex flex-col gap-2", className)} data-slot="data-view-toolbar">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         {before}
         <div role="group" aria-label={labels.group} className="inline-flex items-stretch divide-x divide-border overflow-hidden rounded-md border border-border-strong bg-canvas">
           <input
@@ -209,46 +209,49 @@ export function DataViewToolbar<T>({
           {menu}
         </div>
         {extra}
-        {after && <div className="ml-auto flex items-center gap-2">{after}</div>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {chips.map((chip) => (
-          <span key={chip.field} data-slot="chip" className="inline-flex flex-wrap items-center gap-1 rounded-md border border-border bg-group px-2 py-1">
-            <span className="font-semibold text-text-muted">{chip.title}:</span>
-            {[...chip.include.map((v) => [v, false] as const), ...chip.exclude.map((v) => [v, true] as const)].map(([value, excluded]) => (
-              <span key={`${excluded ? "x" : "i"}:${value}`} data-excluded={excluded || undefined} className="inline-flex items-center gap-0.5 rounded bg-inset pl-1.5">
-                {excluded && <span className="text-status-danger">{labels.excluded}</span>}
-                <span className={excluded ? "text-status-danger" : undefined}>{text(chip.field, value)}</span>
-                <button
-                  type="button"
-                  aria-label={labels.removeValue(value === "" ? labels.noValue : value)}
-                  onClick={(e) => remove(e.currentTarget, chip.field, value)}
-                  className={cn("grid size-6 place-items-center rounded text-text-muted hover:text-text", FOCUS)}
-                >
-                  <Icon>
-                    <path d="m4 4 8 8M12 4l-8 8" />
-                  </Icon>
-                </button>
-              </span>
-            ))}
-          </span>
-        ))}
-        {hasFilter(state, columns) && (
+        <div className="ml-auto flex items-center gap-2 text-sm">
+          {/* Always laid out: when nothing is set it is only hidden (not tabbable, not announced), so the bar does not change height on the first keystroke. */}
           <button
             type="button"
             onClick={() => {
               focusRemove.current = -1
               onChange(clearAll(state))
             }}
-            className={cn("rounded-md px-2 py-1 text-text-muted underline hover:text-text", FOCUS)}
+            className={cn("rounded-md px-2 py-1 whitespace-nowrap text-text-muted underline hover:text-text", FOCUS, !hasFilter(state, columns) && "invisible")}
           >
             {labels.clearAll}
           </button>
-        )}
-        <span role="status" data-slot="result" className="ml-auto text-text-muted">
-          {labels.result(counted, total ?? rows.length)}
-        </span>
+          <span role="status" data-slot="result" className="whitespace-nowrap text-text-muted">
+            {labels.result(counted, total ?? rows.length)}
+          </span>
+          {after}
+        </div>
       </div>
+      {chips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {chips.map((chip) => (
+            <span key={chip.field} data-slot="chip" className="inline-flex flex-wrap items-center gap-1 rounded-md border border-border bg-group px-2 py-1">
+              <span className="font-semibold text-text-muted">{chip.title}:</span>
+              {[...chip.include.map((v) => [v, false] as const), ...chip.exclude.map((v) => [v, true] as const)].map(([value, excluded]) => (
+                <span key={`${excluded ? "x" : "i"}:${value}`} data-excluded={excluded || undefined} className="inline-flex items-center gap-0.5 rounded bg-inset pl-1.5">
+                  {excluded && <span className="text-status-danger">{labels.excluded}</span>}
+                  <span className={excluded ? "text-status-danger" : undefined}>{text(chip.field, value)}</span>
+                  <button
+                    type="button"
+                    aria-label={labels.removeValue(value === "" ? labels.noValue : value)}
+                    onClick={(e) => remove(e.currentTarget, chip.field, value)}
+                    className={cn("grid size-6 place-items-center rounded text-text-muted hover:text-text", FOCUS)}
+                  >
+                    <Icon>
+                      <path d="m4 4 8 8M12 4l-8 8" />
+                    </Icon>
+                  </button>
+                </span>
+              ))}
+            </span>
+          ))}
+        </div>
+      )}
       {FilterPopover && (
         <FilterPopover {...filterPopup.popup} rows={rows} searched={searched} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} renderValue={text} />
       )}

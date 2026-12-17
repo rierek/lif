@@ -20,6 +20,8 @@ export interface FindBarProps {
   scopeLabel: string | undefined;
   /** The server's message for the search text (a query it cannot parse); the last result stays on screen. */
   error: string | undefined;
+  /** The end of the bar: the Columns menu of the table. */
+  after: ReactNode;
 }
 
 const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
@@ -41,7 +43,7 @@ function Toggle({ pressed, onClick, children, testId }: { pressed: boolean; onCl
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function FindBar({ state, onChange, columns, rows, total, scopeLabel, error }: FindBarProps) {
+export function FindBar({ state, onChange, columns, rows, total, scopeLabel, error, after }: FindBarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -76,6 +78,7 @@ export function FindBar({ state, onChange, columns, rows, total, scopeLabel, err
         searched
         total={total}
         labels={labels}
+        after={after}
         extra={
           <>
             <Toggle pressed={state.blocked} onClick={() => change({ ...shown, blocked: !state.blocked })} testId="filter-blocked">

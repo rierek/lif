@@ -14,6 +14,8 @@ export interface Column<T> {
   scale?: "nominal" | "ordinal" | "time"
   /** Fixed order and complete domain of the values (sort and facet). Values without a hit count 0. */
   order?: readonly string[]
+  /** Width in px in a `virtual` table, which lays out its columns fixed. Columns without it share the rest equally, so give every column a width but the one that should take the rest (the title). Ignored in a table that is not `virtual`. */
+  width?: number
   /** Hidden in the initial view; see `initialView`. */
   hidden?: boolean
   /** The cell content; without it the value is the text. */

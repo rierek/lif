@@ -136,8 +136,8 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const BUTTON = cn("rounded-md border border-border-strong px-3 py-1.5 text-sm text-text hover:bg-inset", FOCUS)
 /** The narrowest a column without a `width` may get in a virtual table, in px. Below it the table keeps its width and the scroll area scrolls sideways. */
 const MIN_REST = 160
-/** The row-actions column of a virtual table, in px (`w-12`). */
-const ACTIONS_WIDTH = 48
+/** The row-actions column of a virtual table, in px: the 32 px button and 4 px of padding on each side. */
+const ACTIONS_WIDTH = 40
 const fixedMinWidth = <T,>(columns: readonly Column<T>[], actions: boolean): number =>
   columns.reduce((sum, c) => sum + (c.width ?? MIN_REST), actions ? ACTIONS_WIDTH : 0)
 const HEAD_FIXED = "overflow-hidden"

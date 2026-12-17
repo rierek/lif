@@ -170,7 +170,7 @@ export function DataViewToolbar<T>({
   }
 
   return (
-    <div ref={root} className={cn("flex flex-col gap-2", className)} data-slot="data-view-toolbar">
+    <div ref={root} className={cn("@container flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         {before}
         <div role="group" aria-label={labels.group} className="inline-flex items-stretch divide-x divide-border overflow-hidden rounded-md border border-border-strong bg-canvas">
@@ -217,9 +217,16 @@ export function DataViewToolbar<T>({
               focusRemove.current = -1
               onChange(clearAll(state))
             }}
-            className={cn("rounded-md px-2 py-1 whitespace-nowrap text-text-muted underline hover:text-text", FOCUS, !hasFilter(state, columns) && "invisible")}
+            title={labels.clearAll}
+            className={cn("inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 whitespace-nowrap text-text-muted hover:text-text @max-md:min-w-9 @md:underline", FOCUS, !hasFilter(state, columns) && "invisible")}
           >
-            {labels.clearAll}
+            {/* Under 28rem the bar has no room for the word: a cross stands for it and the name stays for screen readers. */}
+            <span className="@md:hidden">
+              <Icon>
+                <path d="m4 4 8 8M12 4l-8 8" />
+              </Icon>
+            </span>
+            <span className="@max-md:sr-only">{labels.clearAll}</span>
           </button>
           <span role="status" data-slot="result" className="whitespace-nowrap text-text-muted">
             {labels.result(counted, total ?? rows.length)}

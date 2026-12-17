@@ -155,7 +155,7 @@ export function ItemsPage() {
           onScope={(id) => change({ ...state, scope: id })}
           empty={
             filtered ? (
-              <FoundNothing state={state} onChange={change} />
+              <FoundNothing state={state} total={all.size} onChange={change} />
             ) : (
               <p className="p-4 text-text-muted">
                 No items yet. Create one with <code className="font-mono">lif create</code>.

@@ -33,17 +33,20 @@ test.describe('search', () => {
     await expect(find(page).search()).toHaveValue('');
   });
 
-  test('shows an empty state with the text and a button that clears it', async ({ page, lif }) => {
+  test('shows an empty state with a headline, the text, the items searched and one button that clears it', async ({ page, lif }) => {
     await lif.create('Something');
     await page.goto(`${lif.baseURL}/items`);
     await find(page).search().fill('zzzqqq');
-    await expect(page.getByTestId('found-nothing')).toContainText('zzzqqq');
+    const nothing = page.getByTestId('found-nothing');
+    await expect(nothing.getByRole('heading', { name: 'No items found' })).toBeVisible();
+    await expect(nothing).toContainText('Nothing in 1 item matches zzzqqq.'); // <q> adds the quotes in CSS;
+    await expect(nothing.getByRole('button')).toHaveCount(1);
     await page.getByTestId('clear-search').click();
     await expect(row(page, /Something/)).toBeVisible();
     await expect(find(page).search()).toHaveValue('');
   });
 
-  test('the empty state clears the search text alone, and offers the other filters on their own button', async ({ page, lif }) => {
+  test('the empty state clears the search text alone, whatever else narrows the view', async ({ page, lif }) => {
     await lif.create('Something', { status: 'todo' });
     await lif.create('Else', { status: 'draft' });
     await page.goto(`${lif.baseURL}/items`);
@@ -60,9 +63,8 @@ test.describe('search', () => {
     await expect(shown(page)).toHaveText('1 of 2');
 
     await find(page).search().fill('zzzqqq');
-    await page.getByTestId('found-nothing-clear-filters').click();
-    await expect(shown(page)).toHaveText('2 items');
-    await expect(find(page).search()).toHaveValue('');
+    await expect(page.getByTestId('found-nothing').getByRole('button')).toHaveCount(1); // one action: the search first
+    await expect(page.getByTestId('found-nothing-clear-filters')).toHaveCount(0);
   });
 
   test('shows the server error for a text it cannot parse and keeps the last result', async ({ page, lif }) => {

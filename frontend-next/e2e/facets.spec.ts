@@ -79,6 +79,10 @@ test.describe('facets and filters', () => {
 
     await page.getByTestId('filter-blocked').click();
     await expect(page.getByTestId('found-nothing')).toBeVisible();
+    await expect(page.getByTestId('found-nothing').getByRole('heading', { name: 'No items found' })).toBeVisible();
+    await page.getByTestId('found-nothing-clear-filters').click(); // filters alone: the one action clears them
+    await expect(row(page, /Blocker/)).toBeVisible();
+    await expect(row(page, /Free/)).toBeVisible();
   });
 
   test('a value shows how many of the rows in view have it, and each choice is named for a screen reader', async ({ page, lif }) => {

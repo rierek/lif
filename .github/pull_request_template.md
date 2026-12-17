@@ -1,5 +1,7 @@
 Closes #
 
+<!-- Use `Refs #<n>` instead if this solves the issue only in part (the issue then stays open). -->
+
 ## Why
 
 <!-- Why is this change needed? -->

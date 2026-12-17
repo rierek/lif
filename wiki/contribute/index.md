@@ -7,16 +7,11 @@ description: "Report bugs and requests, build Lif from source, license and credi
 
 Read [Known limitations](../known-limitations/) first. Your problem may already be listed there, with a workaround.
 
-Report bugs and request features in the issue tracker: <https://github.com/rierek/lif/issues>. Reports about Lif go there, not to `hmans/beans`.
+Report bugs in the issue tracker with the bug form: <https://github.com/rierek/lif/issues/new?template=bug_report.yml>. Reports about Lif go there, not to `hmans/beans`. The form asks for your Lif version (`lif version`), the command and flags, the observed and expected behavior, and steps to reproduce.
 
-A good report contains:
+Propose features in GitHub Discussions, category [Ideas & Proposals](https://github.com/rierek/lif/discussions/categories/ideas-proposals), one discussion per proposal. Ask questions in [Q&A](https://github.com/rierek/lif/discussions/categories/q-a).
 
-- the observed behavior
-- the expected behavior
-- your Lif version (`lif version`)
-- the smallest store shape that reproduces the problem
-
-Focused pull requests are welcome. A new feature needs a GitHub Discussion first: <https://github.com/rierek/lif/discussions>. Feature pull requests without a Discussion are declined. There is no promise about review or response times.
+Focused pull requests are welcome. Open an issue first; a new feature needs an agreed Discussion. Feature pull requests without a Discussion are declined. There is no promise about review or response times. See [`CONTRIBUTING.md`](https://github.com/rierek/lif/blob/main/CONTRIBUTING.md) for the full flow.
 
 ## Build from source
 

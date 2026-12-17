@@ -130,4 +130,31 @@ test.describe('items table', () => {
     await page.reload();
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
   });
+
+  test('a phone row is one column: the title on up to two lines, a muted line of facts, 44 px to tap', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone width only');
+    const long = 'A long title that cannot fit on one line of a phone and needs a second line to read in full, and then some more words that run over';
+    const parent = await lif.create('Phone parent', { status: 'todo', type: 'epic', priority: 'high' });
+    const child = await lif.create(long, { status: 'todo', type: 'task', parent });
+    await page.goto(`${lif.baseURL}/items`);
+    const row = page.getByRole('row', { name: /Phone parent/ });
+    await expect(row).toBeVisible();
+    // The facts of the hidden columns: ID and type; a priority other than the default follows.
+    await expect(row.getByTestId('meta')).toHaveText(`${parent} · epic · high`);
+    await expect(page.getByRole('row', { name: /A long title/ }).getByTestId('meta')).toHaveText(`${child} · task`);
+    // At most two lines: the title is clamped, the row keeps its height.
+    const title = (await page.getByRole('row', { name: /A long title/ }).getByTestId('title').boundingBox())!;
+    expect(title.height).toBeGreaterThan(30);
+    expect(title.height).toBeLessThanOrEqual(41);
+    const box = (await row.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const menu = (await row.getByRole('button', { name: /Row actions/ }).boundingBox())!;
+    expect(menu.width).toBeGreaterThanOrEqual(44);
+    expect(menu.height).toBeGreaterThanOrEqual(44);
+    // The meta line lives in the title cell only while the columns are hidden: showing ID takes it off the line.
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'ID' }).click();
+    await page.keyboard.press('Escape');
+    await expect(row.getByTestId('meta')).toHaveText('epic · high');
+  });
 });

@@ -12,6 +12,8 @@ import { buildLines, lineKey, type Line } from './model';
 import { useFillHeight } from './use-fill-height';
 
 const ROW_HEIGHT = 37;
+/** Narrow: two title lines (40 px) and the line of facts (18 px) fit the 59 px left after padding and border; the row stays above 44 px. */
+const NARROW_ROW_HEIGHT = 76;
 /** The scroll box height until the page has measured the room below it. */
 const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
 const names = (entries: readonly Entry[]) => entries.map((entry) => entry.name);
@@ -90,13 +92,15 @@ export interface ItemsTableProps {
   selected: string | null;
   /** Click or Enter on an item row. */
   onOpen: (id: string) => void;
+  /** A narrow list area (the phone): one column, the title on two lines, hidden columns as a muted line below it. */
+  narrow?: boolean;
 }
 
 /**
  * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemsTable({ rows, columns, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemsTableProps) {
+export function ItemsTable({ rows, columns, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen, narrow = false }: ItemsTableProps) {
   const workflow = useWorkflow();
   const stale = useConnectionState() === 'stale';
   const root = useRef<HTMLDivElement>(null);
@@ -117,6 +121,23 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
       sort: own && next.sort.length === 0 ? state.sort : next.sort,
       hidden: dropped ? next.hidden.filter((id) => id !== 'status') : next.hidden
     });
+  // Narrow, the columns a phone hides come back as one muted line under the title.
+  const shown = useMemo(() => {
+    if (!narrow) return columns;
+    const hidden = new Set(view.hidden);
+    const meta = (row: Row) =>
+      [
+        hidden.has('id') && row.id,
+        hidden.has('type') && row.type,
+        hidden.has('priority') && (row.priority || workflow.defaults.priority) !== workflow.defaults.priority && row.priority,
+        !sections && hidden.has('status') && row.status
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    return columns.map((column) =>
+      column.id === 'title' ? { ...column, cell: ofItem((l) => <TitleCell id={l.row.id} title={l.row.title} meta={meta(l.row)} />, null) } : column
+    );
+  }, [narrow, columns, view.hidden, sections, workflow.defaults.priority]);
   const lines = useMemo(
     () => (sections ? buildLines(workflow, rows) : rows.map((row): Line => ({ kind: 'item', row }))),
     [workflow, rows, sections]
@@ -127,14 +148,14 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
       <DataView
         label="Items"
         rows={lines}
-        columns={columns}
+        columns={shown}
         rowKey={lineKey}
         heading={sectionHeading}
         viewState={view}
         onViewStateChange={change}
         narrowed
         toolbarRow={false}
-        virtual={{ rowHeight: ROW_HEIGHT, maxHeight }}
+        virtual={{ rowHeight: narrow ? NARROW_ROW_HEIGHT : ROW_HEIGHT, headingHeight: ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
         rowActions={(line) =>
           line.kind === 'item' && scopable.has(line.row.id)

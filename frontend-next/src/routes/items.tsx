@@ -164,6 +164,7 @@ export function ItemsPage() {
           }
           selected={itemId}
           onOpen={openItem}
+          narrow={narrow}
         />
       </div>
       {docked && (

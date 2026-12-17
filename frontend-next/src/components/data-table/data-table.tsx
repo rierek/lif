@@ -112,9 +112,10 @@ export interface DataTableProps<T> {
   /**
    * Render only the rows in view (plus a few more) for a long list. The table scrolls inside `maxHeight` (a CSS length) and every row
    * is exactly `rowHeight` px high: a cell stays on one line and holds no content taller than `rowHeight` minus its 16 px of padding and 1 px border.
+   * A `heading` row is `headingHeight` px high instead (default: `rowHeight`).
    * Without it all rows render and the parent scrolls.
    */
-  virtual?: { rowHeight: number; maxHeight: string }
+  virtual?: { rowHeight: number; headingHeight?: number; maxHeight: string }
   /**
    * The host has already searched and filtered `rows` (on a server, say). The table renders exactly these rows in the given order:
    * it has no search box and no filter in the header menus, and `view.search` and `view.filter` do nothing. It sorts only by `view.sort`,
@@ -236,7 +237,7 @@ function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data }: {
         aria-label={label}
         aria-labelledby={labelledBy}
         tabIndex={tabIndex}
-        className={cn("grid size-8 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset", FOCUS)}
+        className={cn("grid size-8 pointer-coarse:size-11 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset", FOCUS)}
       >
         <Kebab />
       </button>
@@ -406,14 +407,17 @@ export function DataTable<T>({
     const height = headRef.current?.offsetHeight ?? 0
     if (virtual && height !== headHeight) setHeadHeight(height)
   })
+  const heightOf = (data: T) => (heading?.(data) !== undefined ? virtual?.headingHeight : undefined) ?? virtual?.rowHeight ?? 0
   const virtualizer = useVirtualizer({
     count: virtual ? sorted.length : 0,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => virtual?.rowHeight ?? 0,
+    estimateSize: (i) => heightOf(sorted[i]!.original),
     overscan: OVERSCAN,
     scrollMargin: headHeight,
     scrollPaddingStart: headHeight,
   })
+  // The virtualizer keeps measured sizes until told: a new row height (a narrower window) needs a new measure.
+  useLayoutEffect(() => virtualizer.measure(), [virtual?.rowHeight, virtual?.headingHeight])
   // The key of the row that gets focus as soon as it is rendered: a row that is scrolled to is not in the page yet. A key, not an index:
   // a sort between the key press and the render cannot move the focus to another row.
   const wanted = useRef<string | null>(null)
@@ -582,7 +586,7 @@ export function DataTable<T>({
                   heading={heading?.(row.original) ?? undefined}
                   span={spanAll}
                   labels={labels}
-                  height={virtual?.rowHeight}
+                  height={virtual && heightOf(row.original)}
                   autoScroll={!virtual}
                   onFocus={() => {
                     wanted.current = null

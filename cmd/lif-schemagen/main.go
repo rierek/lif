@@ -90,6 +90,14 @@ func schemas() (map[string][]byte, error) {
 				return nil, err
 			}
 		}
+		// AddGoComments keys comments by filepath.Dir, which has backslashes
+		// on Windows; the lookup uses the import path, with slashes.
+		for k, v := range r.CommentMap {
+			if s := filepath.ToSlash(k); s != k {
+				delete(r.CommentMap, k)
+				r.CommentMap[s] = v
+			}
+		}
 		return r, nil
 	}
 

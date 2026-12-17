@@ -614,12 +614,15 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 	}
 	// Capture searchIndex reference while holding lock
 	idx := c.searchIndex
+	// The index holds one document per item, so the store size is a limit no
+	// hit list can exceed: a body-only hit is never cut off.
+	limit := max(len(c.items), 1)
 	c.mu.Unlock()
 
 	// Perform search outside the lock (Bleve is thread-safe)
-	ids, err := idx.Search(query, search.DefaultSearchLimit)
+	ids, err := idx.Search(query, limit)
 	if err != nil {
-		return nil, fmt.Errorf("invalid search query %q: %w", query, err)
+		return nil, err
 	}
 
 	// Read from items map (needs read lock only)

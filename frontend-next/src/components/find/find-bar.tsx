@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
 import { isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
-import { DataViewToolbar, type DataViewToolbarLabels } from '@/components/data-view-toolbar/data-view-toolbar';
+import { DataViewToolbar, DataViewToolbarToggle, type DataViewToolbarLabels } from '@/components/data-view-toolbar/data-view-toolbar';
 import type { Row } from '@/lib/live-store';
 import { cn } from '@/lib/utils';
-import { BUTTON, FOCUS } from './styles';
+import { FOCUS } from './styles';
 
 export interface FindBarProps {
   state: DataViewState;
@@ -28,15 +28,6 @@ const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
   search: 'Search items',
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
-
-// Under 28rem the toggles give up some padding so they and the count share the second row of the bar.
-function Toggle({ pressed, onClick, children, testId }: { pressed: boolean; onClick: () => void; children: ReactNode; testId: string }) {
-  return (
-    <button type="button" aria-pressed={pressed} onClick={onClick} data-testid={testId} className={cn(BUTTON, 'max-[28rem]:px-2', pressed && 'bg-inset font-semibold')}>
-      {children}
-    </button>
-  );
-}
 
 /**
  * The search, filters and sort of the items page: the FEK data-view toolbar, plus the switches only lif has (Blocked, Blocking) and the
@@ -80,14 +71,18 @@ export function FindBar({ state, onChange, columns, rows, total, scopeLabel, err
         total={total}
         labels={labels}
         after={after}
+        menu={
+          <>
+            <DataViewToolbarToggle pressed={state.blocked} onClick={() => change({ ...shown, blocked: !state.blocked })} data-testid="filter-blocked">
+              Blocked
+            </DataViewToolbarToggle>
+            <DataViewToolbarToggle pressed={state.blocking} onClick={() => change({ ...shown, blocking: !state.blocking })} data-testid="filter-blocking">
+              Blocking
+            </DataViewToolbarToggle>
+          </>
+        }
         extra={
           <>
-            <Toggle pressed={state.blocked} onClick={() => change({ ...shown, blocked: !state.blocked })} testId="filter-blocked">
-              Blocked
-            </Toggle>
-            <Toggle pressed={state.blocking} onClick={() => change({ ...shown, blocking: !state.blocking })} testId="filter-blocking">
-              Blocking
-            </Toggle>
             {state.scope !== null && (
               <span data-testid="scope" className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border-strong bg-inset pl-3 text-sm">
                 <span>

@@ -62,7 +62,23 @@ test.describe('the bar and the table', () => {
     await expect(page.getByRole('columnheader', { name: 'Status' })).toBeHidden();
   });
 
-  test('on a phone Blocked sits beside the group; Blocking, the count and Columns share the second row, also with three digits', async ({ page, lif }, info) => {
+  test('Blocked and Blocking are cells of the Filter and Sort group, on a desk and on a phone', async ({ page, lif }) => {
+    await lif.create('Alpha');
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(page.getByRole('grid')).toBeVisible();
+    const group = page.getByRole('group', { name: 'Filter and sort' });
+    for (const id of ['filter-blocked', 'filter-blocking']) {
+      await expect(group.getByTestId(id)).toBeVisible();
+      const cell = (await group.getByTestId(id).boundingBox())!;
+      const filter = (await group.getByRole('button', { name: 'Filter' }).boundingBox())!;
+      expect(cell.height).toBe(filter.height); // one control: the same height as Filter
+    }
+    await group.getByTestId('filter-blocked').click();
+    await expect(group.getByTestId('filter-blocked')).toHaveAttribute('aria-pressed', 'true');
+    await expect(group.getByTestId('filter-blocking')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('on a phone the group is one row; the count and Columns share the second, also with three digits', async ({ page, lif }, info) => {
     test.skip(info.project.name !== 'phone', 'phone width only');
     for (let n = 0; n < 100; n++) await lif.create(`Item ${n}`);
     await page.goto(`${lif.baseURL}/items`);
@@ -71,12 +87,15 @@ test.describe('the bar and the table', () => {
       const box = (await loc.boundingBox())!;
       return Math.round(box.y + box.height / 2);
     };
-    // Filter and Sort are icons here, so Blocked fits beside the group.
-    expect(Math.abs((await middle(page.getByTestId('filter-blocked'))) - (await middle(page.getByRole('searchbox'))))).toBeLessThan(6);
-    const blocking = await middle(page.getByTestId('filter-blocking'));
-    expect(Math.abs((await middle(page.locator('[data-slot="result"]'))) - blocking)).toBeLessThan(6);
-    expect(Math.abs((await middle(page.getByRole('button', { name: 'Columns' }))) - blocking)).toBeLessThan(6);
-    expect(blocking).toBeGreaterThan(await middle(page.getByRole('searchbox')));
+    const group = page.getByRole('group', { name: 'Filter and sort' });
+    // Search, Filter, Sort, Blocked and Blocking: one row, nothing past the right edge of the screen.
+    const first = await middle(page.getByRole('searchbox'));
+    for (const id of ['filter-blocked', 'filter-blocking']) expect(Math.abs((await middle(group.getByTestId(id))) - first)).toBeLessThan(2);
+    const edge = (await group.boundingBox())!;
+    expect(edge.x + edge.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    const second = await middle(page.locator('[data-slot="result"]'));
+    expect(Math.abs((await middle(page.getByRole('button', { name: 'Columns' }))) - second)).toBeLessThan(6);
+    expect(second).toBeGreaterThan(first);
   });
 
   test('showing a column and hiding it again leaves the URL clean', async ({ page, lif }) => {

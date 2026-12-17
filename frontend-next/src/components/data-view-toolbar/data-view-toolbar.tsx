@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, type ComponentProps, type ReactNode } from "react"
 
 import type { Column } from "@/components/data-table/data-table"
 import type { DataViewState } from "@/components/data-view/data-view"
@@ -104,9 +104,9 @@ export interface DataViewToolbarProps<T> {
   labels?: Partial<DataViewToolbarLabels>
   /** Content before the group, on its row. */
   before?: ReactNode
-  /** Content at the end of the group, inside its border (a column menu, say). */
+  /** Content at the end of the group, inside its border: switches (`DataViewToolbarToggle`), a column menu. */
   menu?: ReactNode
-  /** Content right after the group: host toggles such as Blocked, Blocking or a scope chip. */
+  /** Content right after the group, outside its border: a scope chip, say. */
   extra?: ReactNode
   /** Content after that, at the end of the row. */
   after?: ReactNode
@@ -118,7 +118,14 @@ export interface DataViewToolbarProps<T> {
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 /** A cell of the button group. */
 const CELL = cn("inline-flex min-h-9 items-center gap-1.5 px-3 text-sm text-text hover:bg-inset data-popup-open:bg-inset", FOCUS)
+/** Narrower than 28rem the cells give up some padding so the group, with two host switches, fits a phone. */
+const CELL_TIGHT = "@max-md:px-2"
 const BADGE = "rounded-full bg-brand px-1.5 text-xs font-semibold text-brand-text"
+
+/** A switch for the `menu` slot: a cell of the group that stays pressed (`aria-pressed`), neutral tint and bold text when on. */
+export function DataViewToolbarToggle({ pressed, className, ...props }: { pressed: boolean } & Omit<ComponentProps<"button">, "aria-pressed">) {
+  return <button type="button" aria-pressed={pressed} className={cn(CELL, CELL_TIGHT, pressed && "bg-inset font-semibold", className)} {...props} />
+}
 
 const loadPopovers = () => import("./data-view-toolbar-popovers")
 
@@ -180,7 +187,7 @@ export function DataViewToolbar<T>({
             placeholder={labels.search}
             value={state.search}
             onChange={(e) => onChange({ ...state, search: e.target.value })}
-            className="min-h-9 w-48 min-w-0 bg-transparent @max-2xl:w-36 px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
+            className="min-h-9 w-48 min-w-0 bg-transparent @max-2xl:w-36 @max-md:w-32 px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
           />
           <button {...filterPopup.props} aria-label={chips.length > 0 ? labels.filterSet(chips.length) : undefined} title={labels.filter} className={CELL}>
             <Icon>

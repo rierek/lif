@@ -99,36 +99,21 @@ item, no cycle) are checked for every item, before the first item is written.
 			return cmdError(updateJSON, output.ErrValidation, "%s", err)
 		}
 
-		// Rules that depend on the item are checked for every target before
-		// the first write, so a violation of them leaves the store untouched.
-		// A gate (hooks) answers per write: it can stop the loop below at any
-		// target, and the targets before it stay written.
-		if input.Status != nil {
-			if err := preflightStatusPolicy(targets, *input.Status, setMap); err != nil {
-				return mutationError(updateJSON, err)
-			}
+		// One core call judges the whole change before the first write: the
+		// status policy, parent, type and link rules, and every etag. A gate
+		// (hooks) answers per write: it can stop the loop inside the core at
+		// any target, and the targets before it stay written. Each item lands
+		// in a single UpdateItem -- field updates, body modifications,
+		// relationship changes, and extra front matter keys all under one
+		// etag, so a status change and the extra fields a status policy
+		// demands (e.g. commit) can't be split across writes.
+		batch := make([]itemgraph.ItemChange, len(targets))
+		for i, target := range targets {
+			batch[i] = itemgraph.ItemChange{ID: target.ID, Input: input}
 		}
-		if err := preflightParent(resolver, targets, input); err != nil {
-			return mutationError(updateJSON, err)
-		}
-		if err := preflightType(resolver, targets, input); err != nil {
-			return mutationError(updateJSON, err)
-		}
-		if err := preflightLinks(resolver, targets, input); err != nil {
-			return mutationError(updateJSON, err)
-		}
-
-		// Each item lands in a single UpdateItem mutation -- field updates,
-		// body modifications, relationship changes, and extra front matter
-		// keys all under one etag, so a status change and the extra fields a
-		// status policy demands (e.g. commit) can't be split across writes.
-		done := make([]*item.Item, 0, len(targets))
-		for _, target := range targets {
-			b, err := resolver.UpdateItem(ctx, target.ID, input, itemcore.WithExtraOps(setMap, updateUnset))
-			if err != nil {
-				return emitBatchFailure(updateJSON, done, err)
-			}
-			done = append(done, b)
+		done, err := resolver.UpdateItems(ctx, batch, itemcore.WithExtraOps(setMap, updateUnset))
+		if err != nil {
+			return updateFailure(updateJSON, len(targets) > 1, err)
 		}
 
 		// --json returns the resulting item directly (same schema as
@@ -250,82 +235,6 @@ func buildUpdateInput(cmd *cobra.Command) (model.UpdateItemInput, []string, erro
 	}
 
 	return input, changes, nil
-}
-
-// preflightParent runs, for every target and before the first write, the
-// parent check UpdateItem runs per item: a batch whose items differ in type
-// can pass for one and fail for the next.
-func preflightParent(resolver *itemgraph.CoreResolver, targets []*item.Item, input model.UpdateItemInput) error {
-	if input.Parent == nil {
-		return nil
-	}
-	for _, target := range targets {
-		probe := *target
-		if input.Type != nil {
-			probe.Type = *input.Type
-		}
-		if err := resolver.ValidateAndSetParent(&probe, *input.Parent); err != nil {
-			return fmt.Errorf("%s: %w", target.ID, err)
-		}
-	}
-	return nil
-}
-
-// preflightLinks runs, for every target and before the first write, the checks
-// UpdateItem runs on --blocking and --blocked-by: the link must not point at
-// the item itself or at an item that does not exist, and must not close a
-// cycle (beans-o8bs). What closes a cycle depends on the item, so a batch can
-// pass for one target and fail for the next one, after the first was written.
-func preflightLinks(resolver *itemgraph.CoreResolver, targets []*item.Item, input model.UpdateItemInput) error {
-	if input.AddBlocking == nil && input.AddBlockedBy == nil {
-		return nil
-	}
-	for _, target := range targets {
-		// The probe is the item as UpdateItem has it when it checks the links:
-		// with the new type and parent, which the cycle check counts.
-		probe := target.Clone()
-		if input.Type != nil {
-			probe.Type = *input.Type
-		}
-		if input.Parent != nil {
-			if err := resolver.ValidateAndSetParent(probe, *input.Parent); err != nil {
-				return fmt.Errorf("%s: %w", target.ID, err)
-			}
-		}
-		if err := resolver.ValidateAndAddBlocking(probe, input.AddBlocking); err != nil {
-			return fmt.Errorf("%s: %w", target.ID, err)
-		}
-		resolver.RemoveBlockingRelationships(probe, input.RemoveBlocking)
-		if err := resolver.ValidateAndAddBlockedBy(probe, input.AddBlockedBy); err != nil {
-			return fmt.Errorf("%s: %w", target.ID, err)
-		}
-	}
-	return nil
-}
-
-// preflightType runs, for every target and before the first write, the
-// hierarchy check UpdateItem runs on a type change, so a batch cannot be
-// left half-written by a violation on a later item.
-func preflightType(resolver *itemgraph.CoreResolver, targets []*item.Item, input model.UpdateItemInput) error {
-	if input.Type == nil {
-		return nil
-	}
-	for _, target := range targets {
-		if target.Type == *input.Type {
-			continue
-		}
-		probe := *target
-		probe.Type = *input.Type
-		if input.Parent != nil {
-			if err := resolver.ValidateAndSetParent(&probe, *input.Parent); err != nil {
-				return fmt.Errorf("%s: %w", target.ID, err)
-			}
-		}
-		if err := resolver.ValidateTypeChange(&probe); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // isConflictError returns true if the error is an ETag-related conflict error.
@@ -515,4 +424,23 @@ func blockingLikeFlagCompletion(args []string) ([]string, cobra.ShellCompDirecti
 		return nil, completionDirective
 	}
 	return itemFlagCandidates(eligible), completionDirective
+}
+
+// updateFailure reports the failure of UpdateItems. A refused check names the
+// first failing item, and writes nothing. A failed write names the items
+// already written, like every batch verb. The check's errors lead with the ID
+// in a batch of several, unless the message names it already.
+func updateFailure(jsonMode, several bool, err error) error {
+	var batch *itemgraph.BatchError
+	if !errors.As(err, &batch) {
+		return mutationError(jsonMode, err)
+	}
+	first := batch.Failures[0]
+	if !batch.Refused {
+		return emitBatchFailure(jsonMode, batch.Written, first.Err)
+	}
+	if several && !strings.Contains(first.Err.Error(), first.ID) {
+		return cmdError(jsonMode, mutationErrorCode(first.Err), "%s: %s", first.ID, first.Err)
+	}
+	return mutationError(jsonMode, first.Err)
 }

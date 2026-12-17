@@ -32,6 +32,7 @@ type BatchFailure struct {
 // written. After a failed write, Failures holds that one change, Written the
 // items already written, in input order, and Skipped the IDs not written.
 type BatchError struct {
+	Refused  bool // the check refused the batch: nothing was written, no write ran
 	Failures []BatchFailure
 	Written  []*item.Item
 	Skipped  []string
@@ -83,7 +84,7 @@ func (r *CoreResolver) UpdateItems(ctx context.Context, changes []ItemChange, op
 		}
 	}
 	if failures != nil {
-		return nil, &BatchError{Failures: failures}
+		return nil, &BatchError{Refused: true, Failures: failures}
 	}
 
 	written := make([]*item.Item, 0, len(changes))

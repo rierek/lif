@@ -6,12 +6,14 @@ package commands
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
@@ -519,6 +521,31 @@ func TestUpdateCmdBatchPreflightsParent(t *testing.T) {
 	}
 	if got := diskItem(t, "beans-test1").Parent; got != "" {
 		t.Errorf("beans-test1 parent = %q, want empty", got)
+	}
+}
+
+// A batch with one item that passes and one that is refused for another reason
+// each (a parent rule, a stale etag) writes nothing and, in JSON mode, reports
+// the first refusal by its code.
+func TestUpdateCmdBatchMixedRefusalWritesNothing(t *testing.T) {
+	setupUpdateTest(t)
+	batchUpdateFixtures(t)
+
+	stdout, _, err := runRootInDir(t, core.Root(), "update", "--json", "--parent", "beans-upe01", "beans-test1", "beans-upm01", "beans-upt02")
+	if err == nil {
+		t.Fatal("err = nil, want the refusal of beans-upm01")
+	}
+	var doc map[string]any
+	if jerr := json.Unmarshal([]byte(stdout), &doc); jerr != nil {
+		t.Fatalf("stdout %q is not one JSON document: %v", stdout, jerr)
+	}
+	if doc["code"] != output.ErrValidation || !strings.Contains(fmt.Sprint(doc["error"]), "beans-upm01") {
+		t.Errorf("document = %v, want VALIDATION_ERROR naming beans-upm01", doc)
+	}
+	for _, id := range []string{"beans-test1", "beans-upt02"} {
+		if got := diskItem(t, id).Parent; got != "" {
+			t.Errorf("%s parent = %q, want empty: a refusal elsewhere writes nothing", id, got)
+		}
 	}
 }
 

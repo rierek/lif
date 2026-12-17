@@ -22,7 +22,7 @@ export function SearchBox({ value, onChange, error }: SearchBoxProps) {
   const [text, setText] = useState(value);
   const sent = useRef<string[]>([]);
   useEffect(() => {
-    const at = sent.current.indexOf(value);
+    const at = sent.current.lastIndexOf(value);
     if (at >= 0) sent.current.splice(0, at + 1);
     else {
       sent.current = [];

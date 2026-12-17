@@ -44,7 +44,7 @@ export function ItemsPage() {
     () => [
       { id: 'status', title: 'Status', options: workflow.statuses.map((e) => e.name) },
       { id: 'type', title: 'Type', options: workflow.types.map((e) => e.name) },
-      { id: 'priority', title: 'Priority', options: workflow.priorities.map((e) => e.name) },
+      { id: 'priority', title: 'Priority', options: workflow.priorities.map((e) => e.name), none: workflow.defaults.priority },
       { id: 'tags', title: 'Tags', options: tagOptions(all.values()) }
     ],
     [workflow, all]
@@ -73,7 +73,7 @@ export function ItemsPage() {
       </div>
       <ItemsTable
         rows={rows}
-        loading={all.size === 0 && !live}
+        loading={!workflow.ready || (all.size === 0 && !live)}
         filtered={filtered}
         state={state}
         onStateChange={change}

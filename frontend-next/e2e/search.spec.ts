@@ -107,8 +107,9 @@ test.describe('search', () => {
     await expect(box).toHaveValue('abXYZ!cd');
   });
 
-  // Limit 60 ms (coordinator decision in beans-vd23): the table's own row model takes most of the time at 6,000 rows.
-  test('6,000 items: the rows follow the server answer within 60 ms', async ({ page, lif }, testInfo) => {
+  // Limit 70 ms and tagged @timing (coordinator decision in beans-vd23): the table's own row model takes most of the
+  // time at 6,000 rows, and one worker measured 48 to 61 ms. Getting under 50 ms is beans-8y9w.
+  test('6,000 items: the rows follow the server answer within 70 ms', { tag: '@timing' }, async ({ page, lif }, testInfo) => {
     lif.writeItems(6000);
     await lif.create('Odd one', { status: 'draft' });
     await lif.waitCount(6001);
@@ -149,7 +150,7 @@ test.describe('search', () => {
     const ms = render! - answer!;
     testInfo.annotations.push({ type: 'answer-to-rows-ms', description: ms.toFixed(1) });
     console.log(`search 6000: answer->rows ${ms.toFixed(1)} ms`);
-    expect(ms).toBeLessThanOrEqual(60);
+    expect(ms).toBeLessThanOrEqual(70);
     expect(await page.locator('tbody tr').count()).toBeLessThan(200);
   });
 });

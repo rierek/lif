@@ -50,13 +50,19 @@ export interface Countable {
   tags: readonly string[];
 }
 
-/** How many of `rows` have each value of the facet `field` (a row counts once per tag). A row without a value is not counted. */
-export function countValues(rows: readonly Countable[], field: string): Map<string, number> {
+/**
+ * How many of `rows` have each value of the facet `field` (a row counts once per tag). A row without a value counts
+ * under `none` when that is given, else not at all: the server's filter reads an item without a priority as the default.
+ */
+export function countValues(rows: readonly Countable[], field: string, none = ''): Map<string, number> {
   const counts = new Map<string, number>();
   for (const row of rows) {
     const own = (row as unknown as Record<string, unknown>)[field];
     const values = Array.isArray(own) ? (own as string[]) : [own];
-    for (const value of values) if (typeof value === 'string' && value !== '') counts.set(value, (counts.get(value) ?? 0) + 1);
+    for (const value of values) {
+      const name = typeof value === 'string' && value !== '' ? value : none;
+      if (name !== '') counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
   }
   return counts;
 }

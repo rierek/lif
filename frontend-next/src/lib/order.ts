@@ -8,7 +8,7 @@ export interface OrderConfig {
   statuses: readonly string[];
   priorities: readonly string[];
   types: readonly string[];
-  /** Stands in for an item without priority. */
+  /** Stands in for an item without priority: `createDefaults.priority`, which the server resolves with the Go sorter. */
   defaultPriority: string;
 }
 
@@ -36,14 +36,6 @@ const rankOf = (list: readonly string[]) => {
   const pos = new Map(list.map((name, i) => [name, i]));
   return (name: string) => pos.get(name) ?? list.length;
 };
-
-/**
- * The priority that stands in for none: the wanted name if listed, else the first listed. The server has one more
- * fallback between the two; the client takes the wanted name from the project file (`createDefaults`) and names none itself.
- */
-function listedDefault(list: readonly string[], want: string): string {
-  return list.includes(want) ? want : (list[0] ?? '');
-}
 
 /** A row with the values the comparisons read, computed once: a sort compares each row about log n times. */
 interface Keyed<T> {
@@ -92,7 +84,7 @@ export function sortItems<T extends Orderable>(items: readonly T[], key: OrderKe
   const status = rankOf(config.statuses);
   const priority = rankOf(config.priorities);
   const type = rankOf(config.types);
-  const fallback = listedDefault(config.priorities, config.defaultPriority);
+  const fallback = config.defaultPriority;
   const time = (at: string | null | undefined) => (at ? Date.parse(at) : null);
 
   const keyed: Keyed<T>[] = items.map((item) => ({

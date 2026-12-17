@@ -10,13 +10,14 @@ export interface FacetField {
   id: string;
   title: string;
   options: readonly string[];
+  /** What a row without a value of this field counts as, in the menu counts (the default priority). */
+  none?: string;
 }
 
 export interface FacetBarProps {
   state: DataViewState;
   onChange: (state: DataViewState) => void;
   fields: readonly FacetField[];
-  /** The rows in the store and the rows the view shows. */
   /** The rows the view shows: each value of a menu says how many of them have it. */
   rows: readonly Countable[];
   total: number;
@@ -44,7 +45,7 @@ function FacetMenu({ field, state, rows, onChange }: { field: FacetField; state:
   const choice = state.facets[field.id] ?? { include: [], exclude: [] };
   const chosen = choice.include.length + choice.exclude.length;
   // Display only: the count of the rows the view shows, not a filter of its own.
-  const counts = useMemo(() => countValues(rows, field.id), [rows, field.id]);
+  const counts = useMemo(() => countValues(rows, field.id, field.none), [rows, field.id, field.none]);
   // A value the menu does not list (from a URL, say) stays visible, so it can be taken off again.
   const options = [...field.options, ...[...choice.include, ...choice.exclude].filter((v) => !field.options.includes(v))];
   return (

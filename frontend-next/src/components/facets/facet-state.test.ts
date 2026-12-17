@@ -50,4 +50,7 @@ describe('countValues', () => {
   it('leaves out a row without a value', () => {
     expect(countValues(rows, 'priority')).toEqual(new Map([['p', 1]]));
   });
+  it('counts a row without a value under the stand-in name, empty string and null alike', () => {
+    expect(countValues(rows, 'priority', 'q')).toEqual(new Map([['p', 1], ['q', 2]]));
+  });
 });

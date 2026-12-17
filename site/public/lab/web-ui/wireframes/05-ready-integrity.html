@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ready and integrity</title>
+  <link rel="stylesheet" href="wf/wf.css">
+  <link rel="stylesheet" href="project.css">
+  <script defer src="wf/vendor/lucide.js"></script>
+  <script defer src="wf/vendor/tailwind.js"></script>
+  <script defer src="wf/wf.js"></script>
+  <script defer src="project.js"></script>
+</head>
+<body class="p-8">
+  <!-- Screen states: Ready view, integrity findings, integrity without findings. -->
+  <header class="mb-8 flex max-w-4xl flex-col gap-3">
+    <a href="index.html" class="text-sm text-text-muted underline">&larr; Overview</a>
+    <h1 class="text-2xl font-semibold">Ready and integrity</h1>
+    <p class="text-text-muted">Two new views. “Ready” says what you can start now; its list is a data view like the backlog (search, facets, sorting, multi-select). “Integrity” says whether the files are consistent. Both only read; changes happen in the item or with the bulk bar.</p>
+    <lf-key></lf-key>
+  </header>
+
+  <div class="flex max-w-full flex-col items-start gap-8">
+
+    <!-- ============================================================ Ready -->
+    <wf-section class="max-w-full" title="Ready" text="Four groups: running, waiting for review, can start, waiting for something else.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="ready.s1" label="Ready" width="1280" height="860" app="Orders the items by the state of their work and by blocks. Writes nothing.">
+          <lf-app active="Ready" integ="5">
+            <div class="relative flex items-center gap-3">
+              <span class="text-xl font-semibold">Ready</span><wf-mark n="1" class="absolute -left-5 top-0"></wf-mark>
+            </div>
+            <lf-dvbar mode="list" sort="Priority">
+              <lf-chip label="Status"></lf-chip><lf-chip label="Type"></lf-chip><lf-chip label="Priority"></lf-chip><lf-chip label="Tag"></lf-chip>
+              <wf-mark n="4" class="absolute -left-5 top-0"></wf-mark>
+            </lf-dvbar>
+            <div class="relative flex flex-wrap items-center gap-2 rounded-md border-2 border-brand bg-tile px-3 py-2">
+              <span class="text-sm font-semibold">2 selected</span>
+              <wf-button icon="circle-dot">Status</wf-button><wf-button icon="corner-down-right">Parent…</wf-button><wf-button icon="tag">Tag…</wf-button><wf-button icon="signal">Priority</wf-button><wf-button icon="archive">Archive</wf-button>
+              <wf-button variant="ghost" icon="x" class="ml-auto">Clear</wf-button>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <lf-sec name="in progress" n="2">
+                <lf-row d="0" id="a1b2" title="Rate limit for the API" type="task" p="high" sel blocked="x3k9"></lf-row>
+                <lf-row d="0" id="t6c3" title="Docs: first steps" type="task" p="normal"></lf-row>
+              </lf-sec>
+              <lf-sec name="to review" n="2">
+                <lf-row d="0" id="y5j2" title="Onboarding mail text" type="task" p="normal"></lf-row>
+                <lf-row d="0" id="n0a7" title="Sort order of tags" type="bug" p="normal"></lf-row>
+              </lf-sec>
+              <lf-sec name="ready to start" n="4" note="not blocked, highest priority first">
+                <lf-row d="0" id="r2d5" title="Fix date parsing in the changelog" type="bug" p="critical" sel>
+                  <wf-mark n="2" class="absolute -right-3 top-1"></wf-mark>
+                </lf-row>
+                <lf-row d="0" id="h4n6" title="Dark theme for the board" type="feature" p="high"></lf-row>
+                <lf-row d="0" id="x3k9" title="CSV export" type="task" p="normal"></lf-row>
+                <lf-row d="0" id="c5n2" title="Keyboard shortcuts help" type="task" p="low"></lf-row>
+              </lf-sec>
+              <lf-sec name="blocked" n="3" note="waiting for another item">
+                <lf-row d="0" id="b8w1" title="Import from JSON" type="task" p="low">
+                  <span class="inline-flex items-center gap-1 text-xs"><wf-icon name="lock" size="3"></wf-icon>waits for <b>x3k9</b> CSV export (draft)</span>
+                  <wf-mark n="3" class="absolute -right-3 top-1"></wf-mark>
+                </lf-row>
+                <lf-row d="0" id="s2v6" title="Delete with confirmation" type="task" p="normal"><span class="inline-flex items-center gap-1 text-xs"><wf-icon name="lock" size="3"></wf-icon>waits for <b>r8k2</b> Complete asks… (in-progress)</span></lf-row>
+                <lf-row d="0" id="k9v0" title="Settings page" type="epic" p="normal"><span class="inline-flex items-center gap-1 text-xs"><wf-icon name="lock" size="3"></wf-icon>waits for <b>2</b> open children</span></lf-row>
+              </lf-sec>
+            </div>
+          </lf-app>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Ready.</b> Ready answers “What can I start now?”. The TUI has the same view; the web UI does not yet. The view asks the core; the server computes sorting and blocks. Search, facets and sorting of the bar work as in the backlog.</wf-note>
+          <wf-note n="2"><b>No start button.</b> “Ready to start” is ordered by priority, then as in the tree. There is no start button: you set the status in the item. The view never starts an agent and never creates a workspace (guardrail).</wf-note>
+          <wf-note n="3"><b>Blocked.</b> Blocked means another item stands in front, or a child is still open. The row names the blocker with its ID, title and status, so you can open it.</wf-note>
+          <wf-note n="4"><b>Data view.</b> The bar is the same as in the backlog. Ready always shows the grouped list, and the server supplies the groups; checkboxes and the bulk bar work as there, all or nothing.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ Integrity findings -->
+    <wf-section class="max-w-full" title="Integrity · with findings" text="Five kinds of findings; each names the item and leads there with “Open”.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="integrity.s1" label="Integrity · 5 findings" width="1280" height="520" app="Checks the files like the CLI check. Changes nothing; you fix a finding in the item.">
+          <lf-app active="Integrity" integ="5">
+            <div class="relative flex items-center gap-3">
+              <span class="text-xl font-semibold">Integrity</span>
+              <span class="text-sm text-text-muted">5 findings · checked 2 s ago</span>
+              <div class="ml-auto"><wf-button icon="refresh-cw">Check again</wf-button></div>
+              <wf-mark n="1" class="absolute -left-5 -top-1"></wf-mark>
+            </div>
+
+            <div class="relative flex flex-col divide-y divide-border overflow-visible rounded-lg border border-border bg-canvas">
+              <div class="flex items-center gap-3 px-3 py-2.5"><wf-icon name="unlink" size="5"></wf-icon><wf-badge variant="solid">broken link</wf-badge><span class="font-mono text-[11px] text-text-muted">g7h2</span><span class="flex-1">Mail templates waits for <span class="font-mono text-xs">zz99</span>, which does not exist.</span><wf-button variant="secondary">Open</wf-button></div>
+              <div class="flex items-center gap-3 px-3 py-2.5"><wf-icon name="refresh-cw" size="5"></wf-icon><wf-badge variant="solid">cycle</wf-badge><span class="font-mono text-[11px] text-text-muted">a1b2</span><span class="flex-1">a1b2 → c3d4 → a1b2 block each other.</span><wf-button variant="secondary">Open</wf-button></div>
+              <div class="flex items-center gap-3 px-3 py-2.5"><wf-icon name="copy" size="5"></wf-icon><wf-badge variant="solid">redundant edge</wf-badge><span class="font-mono text-[11px] text-text-muted">y5j2</span><span class="flex-1">y5j2 blocks n0a7, but n0a7 is already blocked through w3e4.</span><wf-button variant="secondary">Open</wf-button></div>
+              <div class="flex items-center gap-3 px-3 py-2.5"><wf-icon name="layers" size="5"></wf-icon><wf-badge variant="solid">type rank</wf-badge><span class="font-mono text-[11px] text-text-muted">j8m3</span><span class="flex-1">Epic j8m3 sits under task t2r9. A task cannot hold an epic.</span><wf-button variant="secondary">Open</wf-button></div>
+              <div class="flex items-center gap-3 px-3 py-2.5"><wf-icon name="circle-help" size="5"></wf-icon><wf-badge variant="solid">unknown status</wf-badge><span class="font-mono text-[11px] text-text-muted">p9q4</span><span class="flex-1">Status “reviewing” is not in the project configuration.</span><wf-button variant="secondary">Open</wf-button></div>
+              <wf-mark n="2" class="absolute -left-5 top-3"></wf-mark>
+            </div>
+          </lf-app>
+        </wf-screen>
+        <div class="grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Findings and count.</b> The number in the sidebar (5) is the number of findings; it leads here. The check rules move from the CLI into the core, so web, CLI and TUI check the same things. The check runs on load and with “Check again”.</wf-note>
+          <wf-note n="2"><b>Five kinds.</b> Broken link, cycle, redundant link, type rank violated, unknown status. “Open” opens the item. There is no automatic repair.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ Integrity empty -->
+    <wf-section class="max-w-full" title="Integrity · no findings" text="The normal case: everything is consistent.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="integrity-clean.s1" label="Integrity · empty" width="1280" height="460" app="Shows that a check ran, and when.">
+          <lf-app active="Integrity" integ="0">
+            <div class="flex items-center gap-3">
+              <span class="text-xl font-semibold">Integrity</span>
+              <span class="text-sm text-text-muted">0 findings · checked 2 s ago</span>
+              <div class="ml-auto"><wf-button icon="refresh-cw">Check again</wf-button></div>
+            </div>
+            <wf-empty icon="shield-check" title="No findings" text="Links, hierarchy and statuses of all 563 items are consistent." action="Check again" class="mt-6"></wf-empty>
+          </lf-app>
+        </wf-screen>
+      </div>
+    </wf-section>
+
+  </div>
+</body>
+</html>

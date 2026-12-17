@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>lif web UI · Wireframes</title>
+  <link rel="stylesheet" href="wf/wf.css">
+  <link rel="stylesheet" href="project.css">
+  <script defer src="wf/vendor/lucide.js"></script>
+  <script defer src="wf/vendor/tailwind.js"></script>
+  <script defer src="wf/wf.js"></script>
+  <script defer src="project.js"></script>
+</head>
+<body class="p-8">
+  <!-- Flat page: overview of the planned web UI and its pages. -->
+  <header class="mb-8">
+    <a href="/lif/lab/web-ui/" class="text-sm text-text-muted">&larr; Back to the web UI rebuild</a>
+    <h1 class="mt-2 text-2xl font-semibold">Web UI wireframes</h1>
+    <p class="mt-1 max-w-3xl text-text-muted">Grayscale sketches of the planned web UI: layout and flow, not the final look. Nothing here is built yet.</p>
+  </header>
+
+  <div class="flex max-w-full flex-col items-start gap-8">
+
+    <wf-section class="max-w-full" title="Guardrail" text="Applies to every page.">
+      <div class="flex max-w-4xl flex-col gap-3 text-base">
+        <div class="flex items-start gap-3 rounded-md border-2 border-border-strong bg-canvas p-4">
+          <wf-icon name="shield" size="6"></wf-icon>
+          <p class="font-medium">The web UI is the way to read and edit item files. It does not become an agent hub.</p>
+        </div>
+        <p class="text-text-muted">In practice: the new UI has no agent area. No feature starts agents, terminals, worktrees or shell tasks, so the wireframes show no Workspace section. Whether to leave it out is an open question in <a href="https://github.com/rierek/lif/discussions/25">discussion #25</a>.</p>
+      </div>
+    </wf-section>
+
+    <wf-section class="max-w-full" title="What the product contains"
+      text="One finished product for desktop and phone. It is built in steps and ships as a whole.">
+      <div class="grid w-full max-w-7xl grid-cols-1 gap-5 lg:grid-cols-3">
+        <wf-card title="Find and browse" icon="list-tree" meta="Lists">
+          <div class="flex flex-col gap-3 text-sm">
+            <p class="font-medium">One list, three views: table, list, nested tree.</p>
+            <ul class="flex flex-col gap-1"><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Search, filters and sorting; filters live in the address</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Every status from the configuration has a place</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Archive view with restore</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Select several rows and change status, parent, tags, priority or archive them in one step</span></li></ul>
+            <div class="border-t border-border pt-2 text-xs text-text-muted">Lists, Ready and integrity, Board</div>
+          </div>
+        </wf-card>
+        <wf-card title="Item in a drawer" icon="panel-right" meta="Item">
+          <div class="flex flex-col gap-3 text-sm">
+            <p class="font-medium">An item opens beside the list, not instead of it.</p>
+            <ul class="flex flex-col gap-1"><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Drawer on the right on a desktop, bottom sheet on a phone; a button expands it</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">All fields, all four relations, extra keys, tags</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Conflict banner when someone else changes the item, move through a menu</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Delete is permanent and asks for confirmation that names the linking items; archive is the soft way</span></li></ul>
+            <div class="border-t border-border pt-2 text-xs text-text-muted">Item drawer, Phone</div>
+          </div>
+        </wf-card>
+        <wf-card title="Write" icon="pencil-line" meta="Item">
+          <div class="flex flex-col gap-3 text-sm">
+            <p class="font-medium">One editor for the text, with a live preview.</p>
+            <ul class="flex flex-col gap-1"><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Markdown editor with a toolbar and clickable checkboxes</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Body editing happens in the expanded drawer</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Complete asks for a summary, Scrap asks for a reason</span></li></ul>
+            <div class="border-t border-border pt-2 text-xs text-text-muted">Item drawer</div>
+          </div>
+        </wf-card>
+        <wf-card title="Organize" icon="arrow-up-down" meta="Lists, Item, Board">
+          <div class="flex flex-col gap-3 text-sm">
+            <p class="font-medium">Change structure without the CLI and without dragging.</p>
+            <ul class="flex flex-col gap-1"><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Relation picker for parent, child, blocks and blocked by</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Move through a menu and the keyboard</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Board built from the configuration, with dragging and a menu</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Command palette: set status, set parent, create, go to a view</span></li></ul>
+            <div class="border-t border-border pt-2 text-xs text-text-muted">Lists, Item drawer, Board</div>
+          </div>
+        </wf-card>
+        <wf-card title="Plan" icon="milestone" meta="Roadmap, Ready, Waves">
+          <div class="flex flex-col gap-3 text-sm">
+            <p class="font-medium">What is next, what waits, what is wrong.</p>
+            <ul class="flex flex-col gap-1"><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Roadmap with progress per milestone and epic</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Ready: what can I start now</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Integrity check: broken links, cycles, redundant edges</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Waves as a graph: draw and remove dependencies with mouse or keyboard, critical path</span></li></ul>
+            <div class="border-t border-border pt-2 text-xs text-text-muted">Roadmap, Ready and integrity, Waves</div>
+          </div>
+        </wf-card>
+        <wf-card title="On the phone" icon="smartphone" meta="Phone">
+          <div class="flex flex-col gap-3 text-sm">
+            <p class="font-medium">The same UI, installable, online only.</p>
+            <ul class="flex flex-col gap-1"><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Installable PWA on the home screen</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Pair a phone with a code; every phone gets its own session; device list with remove</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Today view and quick capture</span></li><li class="flex items-baseline gap-2"><span class="mt-1.5 size-1 shrink-0 rounded-full bg-text-muted"></span><span class="flex-1">Theme switch: light, dark, system</span></li></ul>
+            <div class="border-t border-border pt-2 text-xs text-text-muted">Phone</div>
+          </div>
+        </wf-card>
+      </div>
+      <div class="mt-5 flex max-w-4xl flex-col gap-2 text-sm text-text-muted">
+        <p><b class="text-text">Not visible, but part of the work:</b> the UI is a new React app that grows beside the current one and replaces it in one switch. The server keeps judging (checks, search, waves, roadmap); the client only shows the result. Delete is permanent, as in the CLI and the TUI.</p>
+      </div>
+    </wf-section>
+
+    <wf-section class="max-w-full" title="The pages" text="Every page opens with one click. The link at the top of each page leads back here.">
+      <div class="grid w-full max-w-6xl grid-cols-1 gap-3 text-sm lg:grid-cols-2">
+        <a href="02-planning-tree.html" class="flex items-start gap-3 rounded-md border border-border-strong bg-canvas p-3 no-underline hover:bg-tile">
+          <div class="flex flex-1 flex-col gap-1"><span class="font-semibold">Lists (desktop)</span><span class="text-text-muted">Sidebar with theme switch, data view bar, the three modes, multi-select with a bulk bar, command palette.</span></div>
+        </a>
+        <a href="03-item-detail.html" class="flex items-start gap-3 rounded-md border border-border-strong bg-canvas p-3 no-underline hover:bg-tile">
+          <div class="flex flex-1 flex-col gap-1"><span class="font-semibold">Item in the drawer</span><span class="text-text-muted">View, markdown editor, extra-key combobox, relation picker, conflict banner, confirmations, move.</span></div>
+        </a>
+        <a href="04-roadmap.html" class="flex items-start gap-3 rounded-md border border-border-strong bg-canvas p-3 no-underline hover:bg-tile">
+          <div class="flex flex-1 flex-col gap-1"><span class="font-semibold">Roadmap</span><span class="text-text-muted">Milestones and epics with progress, items not on the roadmap, copy as markdown.</span></div>
+        </a>
+        <a href="05-ready-integrity.html" class="flex items-start gap-3 rounded-md border border-border-strong bg-canvas p-3 no-underline hover:bg-tile">
+          <div class="flex flex-1 flex-col gap-1"><span class="font-semibold">Ready and integrity</span><span class="text-text-muted">Ready: what can I start. Integrity: what is broken in the files.</span></div>
+        </a>
+        <a href="06-board.html" class="flex items-start gap-3 rounded-md border border-border-strong bg-canvas p-3 no-underline hover:bg-tile">
+          <div class="flex flex-1 flex-col gap-1"><span class="font-semibold">Board</span><span class="text-text-muted">Columns from the configuration, move a card without dragging.</span></div>
+        </a>
+        <a href="07-phone-journey.html" class="flex items-start gap-3 rounded-md border border-border-strong bg-canvas p-3 no-underline hover:bg-tile">
+          <div class="flex flex-1 flex-col gap-1"><span class="font-semibold">Phone journey</span><span class="text-text-muted">Today, backlog, item as a bottom sheet, quick capture, online only, pairing, installed app, device list.</span></div>
+        </a>
+        <a href="08-waves.html" class="flex items-start gap-3 rounded-md border border-border-strong bg-canvas p-3 no-underline hover:bg-tile">
+          <div class="flex flex-1 flex-col gap-1"><span class="font-semibold">Waves (graph)</span><span class="text-text-muted">The children of a container as a graph: view, card in the drawer, draw a dependency (mouse, keyboard), remove it, rejected (cycle).</span></div>
+        </a>
+      </div>
+    </wf-section>
+
+    <wf-section class="max-w-full" title="Legend" text="How to read the pages.">
+      <div class="flex max-w-5xl flex-col gap-5 text-base">
+        <div class="flex flex-col gap-2">
+          <div class="font-semibold">How the sketches are drawn</div>
+          <wf-legend items="screen,app"></wf-legend>
+          <lf-key></lf-key>
+          <p class="text-sm text-text-muted">Notes and legends are outside the drawn UI. Labels inside the drawn UI show what the product will say. Names, IDs and titles of the example items are made up.</p>
+        </div>
+      </div>
+    </wf-section>
+
+  </div>
+</body>
+</html>

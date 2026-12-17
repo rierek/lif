@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Item in the drawer</title>
+  <link rel="stylesheet" href="wf/wf.css">
+  <link rel="stylesheet" href="project.css">
+  <script defer src="wf/vendor/lucide.js"></script>
+  <script defer src="wf/vendor/tailwind.js"></script>
+  <script defer src="wf/wf.js"></script>
+  <script defer src="project.js"></script>
+</head>
+<body class="p-8">
+  <!-- Screen states: one wf-section per state of the item drawer. -->
+  <header class="mb-8 flex max-w-4xl flex-col gap-3">
+    <a href="index.html" class="text-sm text-text-muted underline">&larr; Overview</a>
+    <h1 class="text-2xl font-semibold">Item in the drawer</h1>
+    <p class="text-text-muted">The item view opens to the right of the list. The list stays visible; a button at the top right expands the drawer to full width. On a phone it is a bottom sheet. The drawer shows everything in the item file and lets you change it. States: view, editor, expanded editor, extra keys, relation picker, conflict, confirmations, move.</p>
+    <lf-key></lf-key>
+  </header>
+  <div class="flex max-w-full flex-col items-start gap-8">
+
+    <!-- ============================================================ a View -->
+    <wf-section title="a · View in the drawer" text="Everything from the file at a glance, next to the list. The status menu is drawn open.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="view.s1" label="Item · View in the drawer" width="840" height="1290" app="Shows every field of the file. Changes to status, type, priority, tags and relations apply at once and carry the file’s version with them (conflict: state e).">
+          <lf-split>
+          <div class="relative flex h-full flex-col gap-3 p-5 text-sm">
+            <lf-dhead>
+            </lf-dhead>
+            <div class="relative flex items-center gap-2">
+              <wf-breadcrumb items="Settings page,Account,Rate limit for the API"></wf-breadcrumb>
+              <wf-mark n="1" class="absolute -left-5 -top-2"></wf-mark>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="font-mono text-text-muted">demo-a1b2</span><wf-icon name="copy"></wf-icon><lf-ex></lf-ex>
+            </div>
+            <div class="text-xl font-semibold leading-snug">Rate limit for the API</div>
+
+            <div class="relative flex flex-wrap items-center gap-2">
+              <wf-button icon="check">Complete</wf-button>
+              <wf-button icon="ban">Scrap</wf-button>
+              <wf-button icon="archive">Archive</wf-button>
+              <wf-button icon="trash-2">Delete</wf-button>
+              <wf-button icon="ellipsis"></wf-button>
+              <wf-mark n="2" class="absolute -left-5 -top-2"></wf-mark>
+            </div>
+
+            <div class="relative grid grid-cols-3 gap-3">
+              <wf-field label="Type" type="select" value="task"></wf-field>
+              <div class="relative">
+                <wf-field label="Status" type="select" value="in-progress"></wf-field>
+                <div class="absolute left-0 top-[62px] z-20 flex w-44 flex-col rounded-md border border-border-strong bg-canvas py-1 text-sm shadow-lg">
+                  <div class="px-3 py-1 text-text-muted">draft</div>
+                  <div class="px-3 py-1 text-text-muted">todo</div>
+                  <div class="flex items-center gap-2 bg-tile px-3 py-1 font-medium"><wf-icon name="check"></wf-icon>in-progress</div>
+                  <div class="px-3 py-1 text-text-muted">to-review</div>
+                  <div class="px-3 py-1 text-text-muted">accepted</div>
+                  <div class="px-3 py-1 text-text-muted">completed</div>
+                  <div class="px-3 py-1 text-text-muted">scrapped</div>
+                </div>
+                <wf-mark n="3" class="absolute -right-2 -top-3"></wf-mark>
+              </div>
+              <wf-field label="Priority" type="select" value="high"></wf-field>
+            </div>
+
+            <div class="mt-[200px] flex flex-col gap-1.5">
+              <span class="text-xs font-semibold uppercase tracking-wide text-text-muted">Tags</span>
+              <div class="flex flex-wrap items-center gap-1.5"><wf-badge>api</wf-badge><wf-badge>perf</wf-badge><lf-add label="Add tag"></lf-add><lf-ex></lf-ex></div>
+            </div>
+
+            <wf-card title="Relations" icon="git-branch">
+              <div class="relative flex flex-col gap-2.5 text-sm">
+                <div class="flex items-start gap-3"><span class="w-20 shrink-0 pt-0.5 text-text-muted">Parent</span>
+                  <div class="flex flex-wrap items-center gap-1.5"><lf-ref id="d8s7" title="Account" x></lf-ref></div></div>
+                <div class="flex items-start gap-3"><span class="w-20 shrink-0 pt-0.5 text-text-muted">Children</span>
+                  <div class="flex flex-1 flex-col gap-1.5">
+                    <div class="flex items-center gap-3"><span class="text-xs">2 of 3 done</span><div class="h-2 w-32 overflow-hidden rounded-full bg-inset"><div class="h-full w-2/3 rounded-full bg-brand"></div></div></div>
+                    <div class="flex flex-wrap items-center gap-1.5"><lf-ref id="a1b2" title="Token bucket" x></lf-ref><lf-ref id="c3d4" title="Retry header" x></lf-ref><lf-ref id="e5f6" title="Docs page" x></lf-ref><lf-add label="Add child"></lf-add></div>
+                  </div></div>
+                <div class="flex items-start gap-3"><span class="w-20 shrink-0 pt-0.5 text-text-muted">Blocks</span>
+                  <div class="flex flex-wrap items-center gap-1.5"><lf-ref id="y5j2" title="Onboarding mail text" x></lf-ref><lf-add label="Add"></lf-add></div></div>
+                <div class="flex items-start gap-3"><span class="w-20 shrink-0 pt-0.5 text-text-muted">Blocked by</span>
+                  <div class="flex flex-wrap items-center gap-1.5"><lf-ref id="x3k9" title="CSV export" x></lf-ref><lf-add label="Add"></lf-add></div></div>
+                <wf-mark n="4" class="absolute -right-3 -top-9"></wf-mark>
+              </div>
+            </wf-card>
+
+            <div class="relative flex flex-col gap-1.5">
+              <div class="flex items-center gap-2"><span class="text-xs font-semibold uppercase tracking-wide text-text-muted">Extra keys</span></div>
+              <div class="grid grid-cols-[100px_1fr_auto] items-center gap-x-3 gap-y-1 rounded-md border border-border bg-canvas p-2 text-xs">
+                <span class="font-mono text-text-muted">summary</span><span>Limits calls per token</span><wf-icon name="x"></wf-icon>
+                <span class="font-mono text-text-muted">goal</span><span>No burst above 20 req/s</span><wf-icon name="x"></wf-icon>
+                <span class="font-mono text-text-muted">commit</span><span class="font-mono">3f9a2c1</span><wf-icon name="x"></wf-icon>
+              </div>
+              <div class="flex h-8 items-center gap-2 rounded-md border border-border-strong bg-canvas px-3 text-xs text-text-muted"><wf-icon name="plus" size="3"></wf-icon>Add key: pick one or type a new name<wf-icon name="chevron-down" class="ml-auto"></wf-icon></div>
+              <wf-mark n="5" class="absolute -right-3 -top-1"></wf-mark>
+            </div>
+
+            <div class="relative flex flex-col gap-1.5">
+              <div class="flex items-center gap-2"><span class="text-xs font-semibold uppercase tracking-wide text-text-muted">Description</span><wf-button variant="ghost" icon="pencil" class="ml-auto h-7!">Edit</wf-button></div>
+              <p class="leading-snug">Limit calls per API token. Reject with 429 and a <span class="font-mono text-xs">Retry-After</span> header.</p>
+              <div class="flex flex-col gap-1">
+                <wf-field label="Token bucket in the gateway" type="checkbox" checked></wf-field>
+                <wf-field label="Return Retry-After" type="checkbox" checked></wf-field>
+                <wf-field label="Document the limit" type="checkbox"></wf-field>
+              </div>
+              <wf-mark n="6" class="absolute -right-3 -top-1"></wf-mark>
+            </div>
+
+            <div class="mt-auto border-t border-border pt-2 text-xs leading-relaxed text-text-muted">
+              Created: 2026-12-03 20:30 · Updated: 2026-12-14 09:12<br>
+              Path: demo-a1b2--rate-limit-for-the-api.md <lf-ex></lf-ex>
+            </div>
+          </div>
+          </lf-split>
+        </wf-screen>
+        <div class="flex max-w-[840px] flex-col gap-2">
+          <wf-note n="1"><b>Breadcrumb.</b> The parents; every part leads to that item. The last part is the current item. A click leads to the list with that parent as the scope.</wf-note>
+          <wf-note n="2"><b>Actions.</b> Delete is permanent and asks, naming the linking items (state f); Archive is the soft way beside it, without a question. Complete asks for a summary, Scrap for a reason. The “⋯” menu opens Move to… and Nest under… (state g).</wf-note>
+          <wf-note n="3"><b>Status from the configuration.</b> The menu offers every status of the configuration, not a fixed list. If the configuration requires a field for a status change (for example “summary”), the drawer asks for it.</wf-note>
+          <wf-note n="4"><b>Relations.</b> All four relations in full, including “Blocked by” taken from the files of other items. “✕” and “+ Add” are the relation editor (state d).</wf-note>
+          <wf-note n="5"><b>Extra keys.</b> Additional keys of the file as a list, new ones through a combobox (state c). No key is lost on save.</wf-note>
+          <wf-note n="6"><b>Description.</b> A checkbox can be clicked directly and writes “[x]” into the file. “Edit” opens the markdown editor (state b).</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ b Editor -->
+    <wf-section title="b · Markdown editor" text="One editor with a live preview and a toolbar, no Write and Preview tabs. Shown here as a component on its own; state b2 shows it in the expanded drawer.">
+      <div class="flex w-[640px] flex-col gap-4">
+        <wf-screen k="editor.s1" label="Editor · Component" width="640" height="520" app="Writes the text into the file when “Save” is pressed. Checks first whether the file has changed (state e).">
+          <div class="relative flex h-full flex-col gap-3 bg-shell p-5 text-sm">
+            <div class="flex items-center gap-2"><span class="text-xs font-semibold uppercase tracking-wide text-text-muted">Description</span></div>
+            <div class="relative">
+              <div class="relative flex flex-col rounded-md border border-border-strong bg-canvas" style="min-height:360px">
+        <div class="flex flex-wrap items-center gap-0.5 border-b border-border px-1.5 py-1"><span class="inline-flex items-center"><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="bold"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="italic"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="strikethrough"></wf-icon></span></span><span class="mx-1 h-5 w-px bg-border-strong"></span><span class="inline-flex items-center"><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="heading"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="list"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="list-ordered"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="list-checks"></wf-icon></span></span><span class="mx-1 h-5 w-px bg-border-strong"></span><span class="inline-flex items-center"><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="link"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="table"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="code"></wf-icon></span></span></div>
+        <div class="flex flex-1 flex-col gap-2 p-4 text-sm leading-relaxed">
+          <p>Limit calls per API token. Reject with 429 and a <span class="rounded bg-inset px-1 font-mono text-xs">Retry-After</span> header.</p>
+          <div class="text-base font-semibold">Done when</div>
+          <div class="flex items-center gap-2"><span class="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded border border-brand bg-brand text-brand-text"><wf-icon name="check"></wf-icon></span><span class="text-text-muted line-through">Token bucket in the gateway</span></div>
+          <div class="flex items-center gap-2"><span class="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded border border-brand bg-brand text-brand-text"><wf-icon name="check"></wf-icon></span><span class="text-text-muted line-through">Return Retry-After</span></div>
+          <div class="flex items-center gap-2 rounded bg-group px-1 font-mono text-xs"><span class="text-text-muted">- [ ]</span>Document the limit<span class="inline-block h-3 w-px bg-text align-middle"></span></div>
+          <div class="overflow-hidden rounded border border-border text-xs">
+            <div class="grid grid-cols-2 border-b border-border bg-inset px-2 py-1 font-semibold"><span>Limit</span><span>Window</span></div>
+            <div class="grid grid-cols-2 px-2 py-1"><span>20 req/s</span><span>1 s</span></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 border-t border-border px-3 py-1.5 text-xs text-text-muted"><span>Markdown</span><span>3 tasks, 2 done</span><span class="ml-auto">Not saved</span></div>
+      </div>
+              <wf-mark n="1" class="absolute -right-3 -top-3"></wf-mark>
+              <wf-mark n="2" class="absolute -right-3 top-[172px]"></wf-mark>
+              <wf-mark n="3" class="absolute -left-3 top-[100px]"></wf-mark>
+            </div>
+            <div class="mt-auto flex items-center gap-2 border-t border-border pt-3">
+              <span class="text-xs text-text-muted">Not saved</span>
+              <wf-button variant="secondary" class="ml-auto">Cancel</wf-button>
+              <wf-button variant="primary" icon="save">Save</wf-button>
+            </div>
+          </div>
+        </wf-screen>
+        <div class="flex flex-col gap-2">
+          <wf-note n="1"><b>Toolbar.</b> Bold, italic, strikethrough; heading, list, numbered list, task list; link, table, code. The toolbar belongs to the editor component of the shared frontend kit.</wf-note>
+          <wf-note n="2"><b>Live preview in one area.</b> The line with the cursor shows its markdown characters (“- [ ]”); all other lines show the result. There are no Write and Preview tabs.</wf-note>
+          <wf-note n="3"><b>Clickable checkboxes.</b> A click on a box toggles “[x]”, in the editor as in the view. The editor loads only when “Edit” is pressed; an unsaved draft is never overwritten by a change on disk (state e).</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <wf-section title="b2 · Editor in the expanded drawer" text="Long texts need room. “Edit” expands the drawer to the full area next to the sidebar; the button at the top right brings it back.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="editor.s2" label="Editor · Expanded drawer" width="820" height="560" app="Address: ?item=a1b2&amp;full=1. The list stays behind it and keeps search, facets and scroll position.">
+          <lf-app slim full active="Backlog" integ="5">
+            <div slot="aside" class="relative flex h-full flex-col gap-3 p-4 text-sm">
+              <lf-dhead full></lf-dhead>
+              <div class="flex items-center gap-2 text-xs"><span class="font-mono text-text-muted">demo-a1b2</span><span class="font-semibold">Rate limit for the API</span><wf-badge>task</wf-badge><wf-badge>in-progress</wf-badge></div>
+              <div class="text-xs font-semibold uppercase tracking-wide text-text-muted">Description</div>
+              <div class="relative flex flex-col rounded-md border border-border-strong bg-canvas" style="min-height:300px">
+        <div class="flex flex-wrap items-center gap-0.5 border-b border-border px-1.5 py-1"><span class="inline-flex items-center"><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="bold"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="italic"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="strikethrough"></wf-icon></span></span><span class="mx-1 h-5 w-px bg-border-strong"></span><span class="inline-flex items-center"><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="heading"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="list"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="list-ordered"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="list-checks"></wf-icon></span></span><span class="mx-1 h-5 w-px bg-border-strong"></span><span class="inline-flex items-center"><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="link"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="table"></wf-icon></span><span class="inline-flex size-8 items-center justify-center rounded text-text-muted"><wf-icon name="code"></wf-icon></span></span></div>
+        <div class="flex flex-1 flex-col gap-2 p-4 text-sm leading-relaxed">
+          <p>Limit calls per API token. Reject with 429 and a <span class="rounded bg-inset px-1 font-mono text-xs">Retry-After</span> header.</p>
+          <div class="text-base font-semibold">Done when</div>
+          <div class="flex items-center gap-2"><span class="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded border border-brand bg-brand text-brand-text"><wf-icon name="check"></wf-icon></span><span class="text-text-muted line-through">Token bucket in the gateway</span></div>
+          <div class="flex items-center gap-2"><span class="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded border border-brand bg-brand text-brand-text"><wf-icon name="check"></wf-icon></span><span class="text-text-muted line-through">Return Retry-After</span></div>
+          <div class="flex items-center gap-2 rounded bg-group px-1 font-mono text-xs"><span class="text-text-muted">- [ ]</span>Document the limit<span class="inline-block h-3 w-px bg-text align-middle"></span></div>
+          <div class="overflow-hidden rounded border border-border text-xs">
+            <div class="grid grid-cols-2 border-b border-border bg-inset px-2 py-1 font-semibold"><span>Limit</span><span>Window</span></div>
+            <div class="grid grid-cols-2 px-2 py-1"><span>20 req/s</span><span>1 s</span></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 border-t border-border px-3 py-1.5 text-xs text-text-muted"><span>Markdown</span><span>3 tasks, 2 done</span><span class="ml-auto">Not saved</span></div>
+      </div>
+              <div class="mt-auto flex items-center gap-2"><span class="text-xs text-text-muted">Not saved</span><wf-button variant="secondary" class="ml-auto">Cancel</wf-button><wf-button variant="primary" icon="save">Save</wf-button></div>
+            </div>
+          </lf-app>
+        </wf-screen>
+        <wf-note n="1">Not visible: collapsing the drawer keeps the unsaved text. Closing the drawer or the browser back button returns the list as it was. Closing with unsaved text asks first.</wf-note>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ c Keys -->
+    <wf-section class="max-w-full" title="c · Extra keys as a combobox" text="The “Add key” field is a combobox over the keys that already exist in the project. Typing narrows the list; when nothing matches, the field offers to create the typed name.">
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-start gap-6">
+          <wf-screen k="keys.s1" label="Empty · existing keys" width="480" height="490">
+          <div class="relative flex h-full flex-col gap-3 bg-shell p-5 text-sm">
+            <lf-dhead></lf-dhead>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-xs font-semibold uppercase tracking-wide text-text-muted">Extra keys</span>
+              <div class="grid grid-cols-[100px_1fr_auto] items-center gap-x-3 gap-y-1 rounded-md border border-border bg-canvas p-2 text-xs">
+                <span class="font-mono text-text-muted">summary</span><span>Limits calls per token</span><wf-icon name="x"></wf-icon>
+                <span class="font-mono text-text-muted">goal</span><span>No burst above 20 req/s</span><wf-icon name="x"></wf-icon>
+                <span class="font-mono text-text-muted">commit</span><span class="font-mono">3f9a2c1</span><wf-icon name="x"></wf-icon>
+              </div>
+            </div>
+            <div class="relative">
+              <div class="flex h-9 items-center gap-2 rounded-md border-2 border-brand bg-canvas px-3"><wf-icon name="plus"></wf-icon><span class="inline-block h-3.5 w-px bg-text"></span><span class="ml-1 text-xs text-text-muted">Type to find a key or add a new one</span><wf-icon name="chevron-up" class="ml-auto"></wf-icon></div>
+              <div class="mt-1 flex flex-col rounded-md border border-border-strong bg-canvas py-1 shadow-lg"><div class="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">Keys in this project, not on this item</div><div class="flex items-center gap-2 px-3 py-1.5 bg-tile"><span class="font-mono text-xs">heavy_compute</span><span class="ml-auto text-xs text-text-muted">used on 212 items</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><span class="font-mono text-xs">owner</span><span class="ml-auto text-xs text-text-muted">used on 88 items</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><span class="font-mono text-xs">estimate</span><span class="ml-auto text-xs text-text-muted">used on 41 items</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><span class="font-mono text-xs">reviewer</span><span class="ml-auto text-xs text-text-muted">used on 14 items</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><span class="font-mono text-xs">release_note</span><span class="ml-auto text-xs text-text-muted">used on 9 items</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><span class="font-mono text-xs">risk</span><span class="ml-auto text-xs text-text-muted">used on 6 items</span></div><div class="mt-1 border-t border-border px-3 py-1.5 text-xs text-text-muted">Type a name that is not listed to create a new key.</div></div>
+              <wf-mark n="1" class="absolute -right-3 -top-3"></wf-mark>
+            </div>
+          </div>
+        </wf-screen>
+          <wf-screen k="keys.s2" label="Typing · matches" width="480" height="490">
+          <div class="relative flex h-full flex-col gap-3 bg-shell p-5 text-sm">
+            <lf-dhead></lf-dhead>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-xs font-semibold uppercase tracking-wide text-text-muted">Extra keys</span>
+              <div class="grid grid-cols-[100px_1fr_auto] items-center gap-x-3 gap-y-1 rounded-md border border-border bg-canvas p-2 text-xs">
+                <span class="font-mono text-text-muted">summary</span><span>Limits calls per token</span><wf-icon name="x"></wf-icon>
+                <span class="font-mono text-text-muted">goal</span><span>No burst above 20 req/s</span><wf-icon name="x"></wf-icon>
+                <span class="font-mono text-text-muted">commit</span><span class="font-mono">3f9a2c1</span><wf-icon name="x"></wf-icon>
+              </div>
+            </div>
+            <div class="relative">
+              <div class="flex h-9 items-center gap-2 rounded-md border-2 border-brand bg-canvas px-3"><wf-icon name="plus"></wf-icon><span class="font-mono text-xs">re</span><span class="ml-0.5 inline-block h-3.5 w-px bg-text"></span><wf-icon name="chevron-up" class="ml-auto"></wf-icon></div>
+              <div class="mt-1 flex flex-col rounded-md border border-border-strong bg-canvas py-1 shadow-lg"><div class="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">2 matching keys</div><div class="flex items-center gap-2 px-3 py-1.5 bg-tile"><span class="font-mono text-xs"><b class="font-semibold">re</b>viewer</span><span class="ml-auto text-xs text-text-muted">used on 14 items</span></div><div class="flex items-center gap-2 px-3 py-1.5 "><span class="font-mono text-xs"><b class="font-semibold">re</b>lease_note</span><span class="ml-auto text-xs text-text-muted">used on 9 items</span></div><div class="mt-1 border-t border-border px-3 py-1.5 text-xs text-text-muted">Enter adds the highlighted key. Tab moves to its value.</div></div>
+              <wf-mark n="2" class="absolute -right-3 -top-3"></wf-mark>
+            </div>
+          </div>
+        </wf-screen>
+          <wf-screen k="keys.s3" label="Typing · no match" width="480" height="490">
+          <div class="relative flex h-full flex-col gap-3 bg-shell p-5 text-sm">
+            <lf-dhead></lf-dhead>
+            <div class="flex flex-col gap-1.5">
+              <span class="text-xs font-semibold uppercase tracking-wide text-text-muted">Extra keys</span>
+              <div class="grid grid-cols-[100px_1fr_auto] items-center gap-x-3 gap-y-1 rounded-md border border-border bg-canvas p-2 text-xs">
+                <span class="font-mono text-text-muted">summary</span><span>Limits calls per token</span><wf-icon name="x"></wf-icon>
+                <span class="font-mono text-text-muted">goal</span><span>No burst above 20 req/s</span><wf-icon name="x"></wf-icon>
+                <span class="font-mono text-text-muted">commit</span><span class="font-mono">3f9a2c1</span><wf-icon name="x"></wf-icon>
+              </div>
+            </div>
+            <div class="relative">
+              <div class="flex h-9 items-center gap-2 rounded-md border-2 border-brand bg-canvas px-3"><wf-icon name="plus"></wf-icon><span class="font-mono text-xs">sprint</span><span class="ml-0.5 inline-block h-3.5 w-px bg-text"></span><wf-icon name="chevron-up" class="ml-auto"></wf-icon></div>
+              <div class="mt-1 flex flex-col rounded-md border border-border-strong bg-canvas py-1 shadow-lg"><div class="px-3 pb-1 pt-1 text-xs text-text-muted">No key matches “sprint”.</div><div class="flex items-center gap-2 bg-tile px-3 py-1.5 font-medium"><wf-icon name="plus"></wf-icon><span>Create key <span class="font-mono text-xs">sprint</span></span></div><div class="px-3 pb-1 pt-1 text-xs text-text-muted">A new key is stored in this item’s file only. Then enter its value. Letters, digits, “_” and “-” are allowed.</div></div>
+              <wf-mark n="3" class="absolute -right-3 -top-3"></wf-mark>
+            </div>
+          </div>
+        </wf-screen>
+        </div>
+        <div class="grid max-w-[1500px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Empty.</b> A click in the field shows the project’s keys that the item does not carry yet, with the number of items that use them. Choosing one activates the key; its row then appears in the drawer with an empty value field.</wf-note>
+          <wf-note n="2"><b>Typing with matches.</b> The list shows only matching existing keys; the typed start is highlighted. Enter chooses the highlighted entry. The list comes from the server (keys of all items), not from a fixed template.</wf-note>
+          <wf-note n="3"><b>Typing without a match.</b> When nothing matches, “Create key sprint” appears on top. Enter creates the key in this item’s file. An existing key is never hidden: typing “owner” gives “owner”, not “Create”. Tags follow the same pattern.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ d Picker -->
+    <wf-section title="d · Relation picker open" text="Setting the parent in the drawer. The candidate filter knows the type order.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="picker.s1" label="Item · Choose parent" width="840" height="640" app="Sets the parent in the file. Shows only items that the server accepts as parents.">
+          <lf-split>
+          <div class="relative flex h-full flex-col gap-3 p-5 text-sm">
+            <lf-dhead></lf-dhead>
+            <div class="flex items-center gap-2 text-xs"><span class="font-mono text-text-muted">demo-a1b2</span><wf-icon name="copy"></wf-icon><wf-badge>task</wf-badge></div>
+            <div class="text-xl font-semibold leading-snug">Rate limit for the API</div>
+            <wf-card title="Relations" icon="git-branch">
+              <div class="relative flex flex-col gap-2.5 text-sm">
+                <div class="flex items-start gap-3"><span class="w-20 shrink-0 pt-0.5 text-text-muted">Parent</span>
+                  <div class="flex flex-wrap items-center gap-1.5"><lf-ref id="d8s7" title="Account" x></lf-ref><span class="rounded-md bg-tile px-2 py-0.5 text-xs font-medium">Change…</span></div></div>
+                <div class="flex items-start gap-3"><span class="w-20 shrink-0 pt-0.5 text-text-muted">Children</span><span class="text-xs text-text-muted">3 items</span></div>
+                <div class="flex items-start gap-3"><span class="w-20 shrink-0 pt-0.5 text-text-muted">Blocks</span><lf-add label="Add"></lf-add></div>
+                <div class="flex items-start gap-3"><span class="w-20 shrink-0 pt-0.5 text-text-muted">Blocked by</span><lf-ref id="x3k9" title="CSV export" x></lf-ref></div>
+
+                <div class="absolute left-0 top-5 z-20 flex w-[380px] flex-col gap-2 rounded-lg border-2 border-border-strong bg-canvas p-3 shadow-lg">
+                  <div class="flex items-center justify-between text-sm font-semibold"><span>Set parent</span><wf-icon name="x"></wf-icon></div>
+                  <wf-search placeholder="Search items…" class="w-full"></wf-search>
+                  <div class="flex items-center gap-2 text-xs text-text-muted"><wf-icon name="info"></wf-icon>Shows epics, features and milestones. A task can sit under these.</div>
+                  <div class="flex flex-col divide-y divide-border rounded-md border border-border">
+                    <div class="flex items-center gap-2 bg-tile px-2 py-1.5"><span class="w-9 font-mono text-[11px] text-text-muted">d8s7</span><span class="flex-1">Account</span><wf-badge variant="solid">feature</wf-badge><wf-icon name="check"></wf-icon></div>
+                    <div class="flex items-center gap-2 px-2 py-1.5"><span class="w-9 font-mono text-[11px] text-text-muted">k9v0</span><span class="flex-1">Settings page</span><wf-badge variant="solid">epic</wf-badge></div>
+                    <div class="flex items-center gap-2 px-2 py-1.5"><span class="w-9 font-mono text-[11px] text-text-muted">p2a4</span><span class="flex-1">Q1 launch</span><wf-badge variant="solid">milestone</wf-badge></div>
+                    <div class="flex items-center gap-2 px-2 py-1.5"><span class="w-9 font-mono text-[11px] text-text-muted">q7m2</span><span class="flex-1">Export and import</span><wf-badge variant="solid">epic</wf-badge></div>
+                  </div>
+                  <div class="text-xs text-text-muted">Not shown: 41 items that cannot be a parent of a task, and this item’s own descendants.</div>
+                  <div class="flex items-center gap-2 pt-1"><span class="text-xs text-text-muted underline">Clear parent</span><wf-button variant="secondary" class="ml-auto">Cancel</wf-button></div>
+                  <wf-mark n="1" class="absolute -right-3 -top-3"></wf-mark>
+                </div>
+              </div>
+            </wf-card>
+          </div>
+          </lf-split>
+        </wf-screen>
+        <div class="flex max-w-[840px] flex-col gap-2">
+          <wf-note n="1"><b>One picker for all relations.</b> Parent, Child, Blocks, Blocked by. The list holds only items that are valid parents (type order of the configuration) and leaves out the item’s own descendants, so no loop appears. The server checks as well. “Parent…” of the bulk bar and the command palette use the same picker.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ e Conflict -->
+    <wf-section title="e · Conflict" text="The file was changed outside the UI while it was open in the drawer.">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="conflict.s1" label="Item · Conflict" width="840" height="570" app="Saves nothing until a decision is made. Your own change stays in the editor. A live event never overwrites an unsaved draft.">
+          <lf-split>
+          <div class="relative flex h-full flex-col gap-3 p-5 text-sm">
+            <lf-dhead></lf-dhead>
+            <div class="relative flex flex-col gap-3 rounded-md border-2 border-border-strong bg-canvas p-3">
+              <div class="flex items-start gap-2"><wf-icon name="triangle-alert" size="5"></wf-icon><div class="flex flex-col gap-0.5"><span class="font-semibold">This file changed on disk since you opened it.</span><span class="text-xs text-text-muted">Your changes are not saved yet. Pick what happens next.</span></div></div>
+              <div class="flex flex-wrap items-center gap-2"><wf-button variant="secondary" icon="refresh-cw">Reload</wf-button><wf-button variant="secondary" icon="file-diff">Show differences</wf-button><wf-button variant="secondary" icon="save">Keep mine</wf-button></div>
+              <wf-mark n="1" class="absolute -right-3 -top-3"></wf-mark>
+            </div>
+
+            <div class="relative flex flex-col gap-1.5">
+              <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-text-muted"><wf-icon name="file-diff"></wf-icon>Differences</div>
+              <div class="rounded-md border border-border bg-canvas p-3 font-mono text-xs leading-relaxed">
+                <div class="text-text-muted">on disk, changed 09:41 by another program</div>
+                <div class="mt-1 bg-group px-1">- priority: high</div>
+                <div class="bg-group px-1">+ priority: critical</div>
+                <div class="mt-2 text-text-muted">your text, not saved</div>
+                <div class="mt-1 bg-group px-1">+ - [x] Document the limit</div>
+              </div>
+              <wf-mark n="2" class="absolute -right-3 -top-1"></wf-mark>
+            </div>
+            <div class="flex-1"></div>
+            <div class="flex items-center gap-2 border-t border-border pt-3"><span class="text-xs text-text-muted">Not saved</span><wf-button variant="secondary" class="ml-auto" icon="x">Cancel</wf-button></div>
+          </div>
+          </lf-split>
+        </wf-screen>
+        <div class="flex max-w-[840px] flex-col gap-2">
+          <wf-note n="1"><b>Banner instead of a silent overwrite.</b> Every change carries the file’s version (etag, “ifMatch”). If it no longer matches on save, this banner appears. Today the last writer always wins. Reload discards your change; “Keep mine” keeps it over the other one.</wf-note>
+          <wf-note n="2"><b>Differences.</b> “Show differences” shows line by line what differs on disk from when you opened it, and what your change would be. You decide before anything is lost.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ f Confirmations -->
+    <wf-section class="max-w-full" title="f · Confirmations of actions" text="Complete, Scrap and Delete ask in the drawer before they write. Archive needs no question and sits beside Delete as the soft way.">
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-start gap-6">
+          <wf-screen k="confirm.s1" label="Complete" width="480" height="340">
+            <div class="relative flex h-full flex-col gap-3 bg-shell p-5 text-sm">
+              <lf-dhead></lf-dhead>
+              <div class="flex items-center gap-2 text-xs"><span class="font-mono text-text-muted">demo-a1b2</span><wf-badge>task</wf-badge></div>
+              <div class="text-xl font-semibold leading-snug">Rate limit for the API</div>
+              <wf-lines n="3"></wf-lines>
+              <wf-mark n="1" class="absolute right-2 top-12 z-20"></wf-mark>
+              <wf-modal title="Complete item" actions="Cancel,Complete">
+                <div class="flex flex-col gap-3"><p class="text-xs text-text-muted">demo-a1b2 · Rate limit for the API</p><wf-field label="Summary" type="textarea" placeholder="What was done?" hint="Saved as the item’s summary."></wf-field></div>
+              </wf-modal>
+            </div>
+          </wf-screen>
+          <wf-screen k="confirm.s2" label="Scrap" width="480" height="340">
+            <div class="relative flex h-full flex-col gap-3 bg-shell p-5 text-sm">
+              <lf-dhead></lf-dhead>
+              <div class="flex items-center gap-2 text-xs"><span class="font-mono text-text-muted">demo-a1b2</span><wf-badge>task</wf-badge></div>
+              <div class="text-xl font-semibold leading-snug">Rate limit for the API</div>
+              <wf-lines n="3"></wf-lines>
+              <wf-mark n="3" class="absolute right-2 top-12 z-20"></wf-mark>
+              <wf-modal title="Scrap item" actions="Cancel,Scrap">
+                <div class="flex flex-col gap-3"><p class="text-xs text-text-muted">demo-a1b2 · Rate limit for the API</p><wf-field label="Reason" type="textarea" placeholder="Why is this dropped?" hint="Saved as the item’s reason."></wf-field></div>
+              </wf-modal>
+            </div>
+          </wf-screen>
+          <wf-screen k="confirm.s3" label="Delete" width="480" height="590">
+            <div class="relative flex h-full flex-col gap-3 bg-shell p-5 text-sm">
+              <lf-dhead></lf-dhead>
+              <div class="flex items-center gap-2 text-xs"><span class="font-mono text-text-muted">demo-a1b2</span><wf-badge>task</wf-badge></div>
+              <div class="text-xl font-semibold leading-snug">Rate limit for the API</div>
+              <wf-lines n="3"></wf-lines>
+              <wf-mark n="2" class="absolute right-2 top-12 z-20"></wf-mark>
+              <wf-modal title="Delete item" actions="Cancel,Archive instead,Delete for good">
+                <div class="flex flex-col gap-3">
+                  <p class="text-sm">Delete <b>Rate limit for the API</b> for good? The file <span class="font-mono text-xs">demo-a1b2--rate-limit-for-the-api.md</span> is removed.</p>
+                  <p class="text-xs font-semibold">5 items link to it:</p>
+                  <div class="flex flex-col divide-y divide-border rounded-md border border-border text-xs">
+                    <div class="flex items-center gap-2 px-2 py-1"><span class="font-mono text-text-muted">y5j2</span><span class="flex-1 truncate">Onboarding mail text</span><span class="text-text-muted">is blocked by this item</span></div>
+                    <div class="flex items-center gap-2 px-2 py-1"><span class="font-mono text-text-muted">x3k9</span><span class="flex-1 truncate">CSV export</span><span class="text-text-muted">blocks this item</span></div>
+                    <div class="flex items-center gap-2 px-2 py-1"><span class="font-mono text-text-muted">a1b2</span><span class="flex-1 truncate">Token bucket</span><span class="text-text-muted">child</span></div>
+                    <div class="flex items-center gap-2 px-2 py-1"><span class="font-mono text-text-muted">c3d4</span><span class="flex-1 truncate">Retry header</span><span class="text-text-muted">child</span></div>
+                    <div class="flex items-center gap-2 px-2 py-1"><span class="font-mono text-text-muted">e5f6</span><span class="flex-1 truncate">Docs page</span><span class="text-text-muted">child</span></div>
+                  </div>
+                  <p class="text-xs text-text-muted">The links stay and become broken; the Integrity view lists them. This cannot be undone from the web UI. Archive keeps the item and its links.</p>
+                </div>
+              </wf-modal>
+            </div>
+          </wf-screen>
+        </div>
+        <div class="grid max-w-[1500px] grid-cols-2 gap-x-8 gap-y-2">
+          <wf-note n="1"><b>Complete.</b> Asks for the “Summary” field. The configuration can require it for this status change (today the change then fails with a server message). The name of the field and its text come from the core, as in the CLI.</wf-note>
+          <wf-note n="2"><b>Delete is permanent.</b> The confirmation names the file and every item that links to the deleted one, with the kind of link (blocks, blocked by, child). The web UI therefore judges no differently from the CLI and the TUI. “Archive instead” is the soft way right beside it; the “Delete for good” button is the only one that removes the file.</wf-note>
+          <wf-note n="3"><b>Scrap.</b> Asks for the reason (“Reason”). Without a reason the button stays gray if the configuration requires one.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+    <!-- ============================================================ g Move menu -->
+    <wf-section title="g · Move through a menu (keyboard and touch)" text="Dragging is never the only way. The “⋯” menu in the drawer offers Move to… and Nest under…">
+      <div class="flex flex-col gap-4">
+        <wf-screen k="move.s1" label="Item · Move" width="840" height="470" app="Sets the parent and position of the item file. The same checks as for dragging.">
+          <lf-split>
+          <div class="relative flex h-full flex-col gap-3 p-5 text-sm">
+            <lf-dhead></lf-dhead>
+            <wf-breadcrumb items="Settings page,Account,Rate limit for the API"></wf-breadcrumb>
+            <div class="text-xl font-semibold leading-snug">Rate limit for the API</div>
+            <div class="relative flex flex-wrap items-center gap-2">
+              <wf-button icon="check">Complete</wf-button>
+              <wf-button icon="ban">Scrap</wf-button>
+              <wf-button icon="archive">Archive</wf-button>
+              <wf-button icon="trash-2">Delete</wf-button>
+              
+              <div class="relative">
+                <wf-button icon="ellipsis" class="bg-tile!"></wf-button>
+                <div class="absolute right-0 top-10 z-20 flex w-52 flex-col rounded-md border border-border-strong bg-canvas py-1 text-sm shadow-lg">
+                  <div class="flex items-center gap-2 bg-tile px-3 py-1.5 font-medium"><wf-icon name="arrow-up-down"></wf-icon>Move to<wf-icon name="chevron-right" class="ml-auto"></wf-icon></div>
+                  <div class="flex items-center gap-2 px-3 py-1.5"><wf-icon name="corner-down-right"></wf-icon>Nest under…</div>
+                </div>
+                <div class="absolute right-[208px] top-10 z-30 flex w-52 flex-col rounded-md border border-border-strong bg-canvas py-1 text-sm shadow-lg">
+                  <div class="px-3 py-1.5">To the top of its siblings</div>
+                  <div class="px-3 py-1.5">One up</div>
+                  <div class="px-3 py-1.5">One down</div>
+                  <div class="px-3 py-1.5">To the bottom</div>
+                  <div class="border-t border-border px-3 py-1.5 text-text-muted">Out of its parent (top level)</div>
+                </div>
+              </div>
+              <wf-mark n="1" class="absolute -left-5 -top-2"></wf-mark>
+            </div>
+          </div>
+          </lf-split>
+        </wf-screen>
+        <div class="flex max-w-[840px] flex-col gap-2">
+          <wf-note n="1"><b>Move without dragging.</b> “Move to” sets the position among the siblings; “Nest under…” opens the picker from state d. Both work with the keyboard and by tapping, also on a phone, where dragging is unreliable. Dragging in the list stays.</wf-note>
+        </div>
+      </div>
+    </wf-section>
+
+  </div>
+</body>
+</html>

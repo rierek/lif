@@ -74,7 +74,7 @@ func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, s
 // sortItems sorts using the same logic as CLI and TUI.
 func (r *CoreResolver) sortItems(items []*item.Item) {
 	cfg := r.Core.Config()
-	item.SortByStatusPriorityAndType(items, cfg.StatusNames(), cfg.PriorityNames(), cfg.TypeNames())
+	cfg.Sorter().Sort(items, item.SortDefault, false)
 }
 
 // ProjectName returns the configured project name.

@@ -28,7 +28,7 @@ func fixtureBeans() []*item.Item {
 	return []*item.Item{
 		{ID: "ms-1", Title: "Milestone One", Status: "todo", Type: "milestone", Priority: "normal"},
 		{ID: "ep-1", Title: "Epic One", Status: "todo", Type: "epic", Priority: "normal", Parent: "ms-1"},
-		// tk-1 sorts before tk-2 (Index.sortBeans: Status -> Priority -> Type ->
+		// tk-1 sorts before tk-2 (Index.sortSiblings: Status -> Priority -> Type ->
 		// Title; in-progress ranks before todo) -- deliberately picked so
 		// "tk-1 first, tk-2 last" holds without fighting the real sort order.
 		{ID: "tk-1", Title: "Task One", Status: "in-progress", Type: "task", Priority: "high", Parent: "ep-1"},

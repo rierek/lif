@@ -1551,6 +1551,12 @@ func (c *Config) StatusList() []StatusConfig {
 	)
 }
 
+// Sorter returns the item sorter over the merged status, priority and type
+// lists. An item without a priority counts as lif.default_priority.
+func (c *Config) Sorter() *item.Sorter {
+	return item.NewSorter(c.StatusNames(), c.PriorityNames(), c.TypeNames(), c.GetDefaultPriority())
+}
+
 // StatusNames returns the names of the merged status list (see StatusList).
 func (c *Config) StatusNames() []string {
 	list := c.StatusList()

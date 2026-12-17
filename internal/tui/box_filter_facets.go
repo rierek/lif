@@ -77,16 +77,9 @@ func (m model) buildFilterItems() []ffItem {
 // nondeterministically between calls, breaking any golden test that ever
 // renders the filter box.
 //
-// Fix, two passes: (1) sort the collected beans by ID first -- a
-// deterministic BASELINE order that does not depend on the map walk: (2)
-// THEN run data.SortBeans (the same single-source canonical order I03
-// already established for the orphan bucket above) on top of that baseline.
-// data.SortBeans uses sort.SliceStable, so beans that tie completely under
-// its own criteria (same Status/Priority/Type/Title -- a real, observed case
-// in this package's own tests, see TestTagFilterOptionsDeterministicAcross
-// Calls) preserve the ID-sorted baseline instead of silently inheriting
-// whatever order that call's map walk happened to produce. A single
-// data.SortBeans pass alone is NOT sufficient for full determinism on ties.
+// Fix: data.SortBeans, the single-source canonical order, ends on the ID, so
+// beans that tie on Status/Priority/Type/Title keep one order whatever the
+// map walk produced (TestTagFilterOptionsDeterministicAcrossCalls).
 func (m model) tagFilterOptions() []string {
 	if m.idx == nil {
 		return nil
@@ -95,7 +88,6 @@ func (m model) tagFilterOptions() []string {
 	for _, b := range m.idx.ByID {
 		all = append(all, b)
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].ID < all[j].ID })
 	data.SortBeans(all)
 
 	seen := map[string]bool{}

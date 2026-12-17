@@ -60,7 +60,7 @@ func TestYankFullLeafIsTheItemFile(t *testing.T) {
 }
 
 // TestYankFullParentHasChildrenTable: 2 children -> exactly 2 table rows,
-// in idx.Children (sortBeans) order -- tk-1 (in-progress/high) before tk-2.
+// in idx.Children (sortSiblings) order -- tk-1 (in-progress/high) before tk-2.
 func TestYankFullParentHasChildrenTable(t *testing.T) {
 	idx := data.NewIndex(fixtureBeans())
 	md := mustYank(t, idx, "ep-1", yankFull)

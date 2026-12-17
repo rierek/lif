@@ -38,9 +38,8 @@ package tui
 
 import (
 	"github.com/rierek/lif/pkg/item"
-	"sort"
+	"slices"
 	"strings"
-	"time"
 
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
@@ -101,8 +100,8 @@ func readySortDisplayLabel(mode string) string {
 }
 
 // readyVisible returns the items of m.readyIDs (the `lif list --ready` set,
-// Store.Ready) in canonical order (data.SortBeans, ID as the stable
-// tie-break), narrowed by the SAME shared search+facet predicate the Tree
+// Store.Ready) in canonical order (data.SortBeans, ending on the ID),
+// narrowed by the SAME shared search+facet predicate the Tree
 // uses (m.beanMatches, Task 3/4), then ordered per the active Sort-Toggle
 // mode (sortReady).
 func (m model) readyVisible() []*item.Item {
@@ -115,42 +114,18 @@ func (m model) readyVisible() []*item.Item {
 			out = append(out, b)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	data.SortBeans(out)
 	sortReady(out, m.readySort)
 	return out
 }
 
-// sortReady re-orders beans in place per mode -- "" leaves the canonical
-// (Status -> Priority -> Type -> Title) order readyVisible built untouched.
-// data.StatusRank/PriorityRank (E2 Task 1) back the status/priority modes;
-// created/updated compare CreatedAt/UpdatedAt via afterOrLast (nil-safe).
+// sortReady re-orders beans in place per mode, a pkg/item sort key (priority,
+// created, updated, status) applied stably on top of the canonical order
+// readyVisible built -- "" leaves that order untouched.
 func sortReady(beans []*item.Item, mode string) {
-	switch mode {
-	case "priority":
-		sort.SliceStable(beans, func(i, j int) bool {
-			return data.PriorityRank(beans[i].Priority) < data.PriorityRank(beans[j].Priority)
-		})
-	case "created":
-		sort.SliceStable(beans, func(i, j int) bool { return afterOrLast(beans[i].CreatedAt, beans[j].CreatedAt) })
-	case "updated":
-		sort.SliceStable(beans, func(i, j int) bool { return afterOrLast(beans[i].UpdatedAt, beans[j].UpdatedAt) })
-	case "status":
-		sort.SliceStable(beans, func(i, j int) bool {
-			return data.StatusRank(beans[i].Status) < data.StatusRank(beans[j].Status)
-		})
-	} // "" -- leave the canonical order in place
-}
-
-// afterOrLast orders newest-first; nil timestamps sort last, never panics.
-func afterOrLast(a, b *time.Time) bool {
-	if a == nil {
-		return false
+	if mode != "" {
+		slices.SortStableFunc(beans, data.Comparator(mode))
 	}
-	if b == nil {
-		return true
-	}
-	return a.After(*b)
 }
 
 // readySelected returns the bean under readyList's cursor, or nil for an

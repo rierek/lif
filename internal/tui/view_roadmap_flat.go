@@ -38,9 +38,9 @@ import (
 // but sourced from the WHOLE index (m.idx.ByID) rather than the Ready set's
 // parentless+ready subset -- a flat mode toggle for Roadmap must show every
 // bean the Tree would, not just the Ready's narrower set. Ordered via
-// data.SortBeans (Status -> Priority -> Type -> Title), the SAME canonical
-// order the roadmap tree and notOnRoadmap already use for the identical
-// "iterate idx.ByID, filter, SortBeans" pattern.
+// data.SortBeans (Status -> Priority -> Type -> Title, then ID; no manual order,
+// which only compares within one parent), the SAME order notOnRoadmap already
+// uses for the identical "iterate idx.ByID, filter, SortBeans" pattern.
 //
 // With search text, the list is grouped per searchGroupOf: hits are the wider
 // set (body substring, and in ID mode the title/body mentions) and sorted by

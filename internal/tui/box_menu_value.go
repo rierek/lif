@@ -84,7 +84,7 @@ func valueMenuCursorFor(items []valueMenuItem, group, value string) int {
 
 // valueMenuIsCurrent reports whether it is b's current value in its own
 // group -- drives the "(current)" marker (valueMenuBox). Priority mirrors
-// data.PriorityRank's own empty-defaults-to-normal convention.
+// data.EffectivePriority's empty-defaults-to-default convention.
 func valueMenuIsCurrent(b *item.Item, it valueMenuItem) bool {
 	switch it.group {
 	case "status":

@@ -218,7 +218,8 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   const propsId = `${useId()}-properties`;
   const fileId = `${useId()}-file`;
   const tagsId = `${useId()}-tags`;
-  const hasProps = row !== undefined;
+  // A live item always has its Properties (Change parent, Tags); an archived one only when it has something to list.
+  const hasProps = stored !== undefined || (row?.parentId && parent) || (row && row.tags.length > 0) || extra.length > 0;
 
   // One column, in reading order (also the DOM and Tab order): state, properties, relations, description, attachments, file. From the `@3xl`
   // width of the container on, the properties and the file move to the side column by grid placement; the rest stays in the main column.

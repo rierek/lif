@@ -1,6 +1,7 @@
 package web
 
 import (
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,8 +17,17 @@ func get(h http.Handler, path string) *httptest.ResponseRecorder {
 	return rec
 }
 
+func mustHandler(t *testing.T, fsys fs.FS) http.Handler {
+	t.Helper()
+	h, err := handlerFor(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
 func TestHandlerWithoutFrontendBuild(t *testing.T) {
-	h := handlerFor(fstest.MapFS{})
+	h := mustHandler(t, fstest.MapFS{})
 
 	for _, path := range []string{"/", "/workspace/x"} {
 		t.Run("serves the notice for "+path, func(t *testing.T) {
@@ -56,7 +66,7 @@ func build() fstest.MapFS {
 // A proxy may strip a prefix, so the page may not name the app root by an
 // absolute path: it names it relative to the URL it answers.
 func TestHandlerPointsTheFallbackPageAtTheAppRoot(t *testing.T) {
-	h := handlerFor(build())
+	h := mustHandler(t, build())
 
 	cases := []struct{ path, prefix, root string }{
 		{"/", "./", "."},
@@ -97,7 +107,7 @@ func TestHandlerPointsTheFallbackPageAtTheAppRoot(t *testing.T) {
 
 func TestHandlerServesWhatTheBuildHolds(t *testing.T) {
 	fsys := build()
-	h := handlerFor(fsys)
+	h := mustHandler(t, fsys)
 
 	t.Run("a prerendered page answers its route as it is", func(t *testing.T) {
 		for path, file := range map[string]string{"/planning": "planning.html", "/planning/board": "planning/board.html"} {
@@ -145,7 +155,7 @@ func TestHandlerServesWhatTheBuildHolds(t *testing.T) {
 func TestHandlerAnswers200BehindGinNoRoute(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.NoRoute(gin.WrapH(handlerFor(build())))
+	router.NoRoute(gin.WrapH(mustHandler(t, build())))
 
 	for _, path := range []string{"/", "/planning", "/planning/board", "/workspace/abc", "/_app/entry.js"} {
 		rec := httptest.NewRecorder()

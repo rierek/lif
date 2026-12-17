@@ -1,0 +1,164 @@
+/*
+ * FEK theme: semantic tokens only. Components use these names and never raw colours.
+ * Map your own palette once: edit the values below. Keep the names.
+ *
+ * Surfaces (a ladder of five): canvas, shell, group, tile, inset.
+ * Overlays (float above the ladder): popover, drawer, modal.
+ * Roles: text, border, brand, status, focus ring.
+ *
+ * Dark mode: add the class "dark" to a parent element (usually <html>).
+ */
+
+@custom-variant dark (&:is(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+
+  /* surfaces */
+  --canvas: #ffffff;
+  --shell: #f4f6f9;
+  --group: #eaeef3;
+  --tile: #dfe5ec;
+  --inset: #d3dbe4;
+
+  /* overlays */
+  --popover: #ffffff;
+  --drawer: #f9fafc;
+  --modal: #ffffff;
+  --scrim: rgb(27 38 53 / 0.45);
+
+  /* text */
+  --text: #1b2635;
+  --text-muted: #3f4c5f;
+
+  /* border */
+  --border: #c5cfdb;
+  --border-strong: #6b7a8f;
+
+  /* brand */
+  --brand: #2f5489;
+  --brand-text: #ffffff;
+  --brand-soft: #e3ecf8;
+
+  /* status: strong colour for text and icons, soft colour for fills */
+  --status-info: #3b4f86;
+  --status-info-soft: #eaeffa;
+  --status-success: #2d6a3e;
+  --status-success-soft: #e6f4e9;
+  --status-warning: #735700;
+  --status-warning-soft: #fff6cc;
+  --status-danger: #b0232e;
+  --status-danger-soft: #fdeaea;
+
+  /* focus ring */
+  --focus-ring: #2f5489;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --canvas: #11161d;
+  --shell: #171e27;
+  --group: #1e2631;
+  --tile: #26303d;
+  --inset: #2f3a49;
+
+  --popover: #313d4d;
+  --drawer: #1b222c;
+  --modal: #263140;
+  --scrim: rgb(0 0 0 / 0.6);
+
+  --text: #e6ebf2;
+  --text-muted: #b2bdcd;
+
+  --border: #3a4657;
+  --border-strong: #8190a5;
+
+  --brand: #8fb0e3;
+  --brand-text: #0f1722;
+  --brand-soft: #1f2c42;
+
+  --status-info: #a9bbf2;
+  --status-info-soft: #1d2745;
+  --status-success: #86d49c;
+  --status-success-soft: #14301c;
+  --status-warning: #e6c35c;
+  --status-warning-soft: #3a2f08;
+  --status-danger: #ff9097;
+  --status-danger-soft: #3d1b1f;
+
+  --focus-ring: #8fb0e3;
+}
+
+/*
+ * shadcn aliases: the names shadcn atoms (input, button, popover) use, mapped to FEK tokens.
+ * Declared for :root and .dark so each alias resolves where the class "dark" sits.
+ * `popover` and `border` keep their FEK meaning, which shadcn shares.
+ * In shadcn, `accent` is the subtle hover fill and `primary` is the brand fill.
+ */
+:root,
+.dark {
+  --background: var(--canvas);
+  --foreground: var(--text);
+  --popover-foreground: var(--text);
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-text);
+  --secondary: var(--tile);
+  --secondary-foreground: var(--text);
+  --muted: var(--group);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--brand-soft);
+  --accent-foreground: var(--text);
+  --destructive: var(--status-danger);
+  --input: var(--border-strong);
+  --ring: var(--focus-ring);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-shell: var(--shell);
+  --color-group: var(--group);
+  --color-tile: var(--tile);
+  --color-inset: var(--inset);
+
+  --color-popover: var(--popover);
+  --color-drawer: var(--drawer);
+  --color-modal: var(--modal);
+  --color-scrim: var(--scrim);
+
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-brand: var(--brand);
+  --color-brand-text: var(--brand-text);
+  --color-brand-soft: var(--brand-soft);
+
+  --color-status-info: var(--status-info);
+  --color-status-info-soft: var(--status-info-soft);
+  --color-status-success: var(--status-success);
+  --color-status-success-soft: var(--status-success-soft);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-soft: var(--status-warning-soft);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-soft: var(--status-danger-soft);
+
+  --color-focus-ring: var(--focus-ring);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}

@@ -4,6 +4,7 @@ import { useItem, useStoreLoaded } from '@/lib/use-items';
 import { ItemHeaderMeta } from '@/components/item-detail/header-meta';
 import { ConflictBanner } from '@/components/item-edit/conflict-banner';
 import { conflictBannerProps } from '@/components/item-edit/conflict-banner-model';
+import { WriteNotice } from '@/components/item-edit/write-notice';
 import { useItemWrite } from '@/lib/use-item-write';
 import { ItemDetails } from './item-details';
 
@@ -32,14 +33,19 @@ const DOCKED = 'h-(--dock-h) max-h-(--dock-h) data-expanded:[--drawer-px:max(1re
 
 const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse' };
 
-/** The banner of a foreign change over a pending one; nothing while the writer reports no conflict. */
+/** Below the header: the banner of a foreign change over a pending one, or the message of a refused write; nothing otherwise. */
 function ItemConflict({ id }: { id: string }) {
-  const { view, keepMine, reload } = useItemWrite(id);
+  const { view, keepMine, reload, dismiss } = useItemWrite(id);
   const props = conflictBannerProps(view, { keepMine: () => void keepMine(), reload });
-  return props && (
-    <div className="mb-4">
-      <ConflictBanner {...props} />
-    </div>
+  return (
+    <>
+      <WriteNotice view={view} onDismiss={dismiss} />
+      {props && (
+        <div className="mb-4">
+          <ConflictBanner {...props} />
+        </div>
+      )}
+    </>
   );
 }
 

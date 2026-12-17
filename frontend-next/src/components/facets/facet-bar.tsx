@@ -124,7 +124,7 @@ export function FacetBar({ state, onChange, fields, total, shown, scopeLabel }: 
           </button>
         </span>
       )}
-      <output data-testid="count" data-shown={shown} data-total={total} className="ml-auto text-sm text-text-muted tabular-nums">
+      <output role="status" data-testid="count" data-shown={shown} data-total={total} className="ml-auto text-sm text-text-muted tabular-nums">
         {filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`}
       </output>
       {filtered && (

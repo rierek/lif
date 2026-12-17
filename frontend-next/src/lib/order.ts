@@ -38,9 +38,12 @@ const rankOf = (list: readonly string[]) => {
 };
 const first = (...results: number[]) => results.find((r) => r !== 0) ?? 0;
 
-/** The priority list's default: the wanted name if listed, else "normal", else the first listed, else "normal". */
+/**
+ * The priority that stands in for none: the wanted name if listed, else the first listed. The server has one more
+ * fallback between the two; the client takes the wanted name from the project file (`createDefaults`) and names none itself.
+ */
 function listedDefault(list: readonly string[], want: string): string {
-  return [want, 'normal'].find((name) => list.includes(name)) ?? list[0] ?? 'normal';
+  return list.includes(want) ? want : (list[0] ?? '');
 }
 
 /** Items with an order first, by it; the rest after. */

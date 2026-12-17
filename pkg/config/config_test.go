@@ -1944,6 +1944,9 @@ func TestSaveAtomic(t *testing.T) {
 
 // TestSavePreservesFileMode verifies that Save() preserves the existing file mode.
 func TestSavePreservesFileMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no file modes")
+	}
 	tmpDir := t.TempDir()
 
 	cfg := &Config{

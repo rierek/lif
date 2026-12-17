@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -114,6 +115,9 @@ func TestT04_TrustFileIsPrivate(t *testing.T) {
 	dir := filepath.Join(home, config.HomeDir)
 	file := filepath.Join(dir, "allowed-hooks.yml")
 
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX file modes do not exist on Windows")
+	}
 	if info, err := os.Stat(file); err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("trust file: %v, %v; want mode 0600", info, err)
 	}

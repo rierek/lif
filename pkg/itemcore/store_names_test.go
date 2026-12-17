@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -113,6 +114,9 @@ func TestRebrandConfigWriteError_NamesTheConfigFileInUse(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("running as root: chmod does not prevent the write")
 	}
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows ignores the read-only bit on directories")
+	}
 	for _, tc := range []struct{ file, key string }{
 		{config.ConfigFileName, config.SectionKey},
 		{config.LegacyConfigFileName, config.LegacySectionKey},
@@ -141,6 +145,9 @@ func TestRebrandConfigWriteError_NamesTheConfigFileInUse(t *testing.T) {
 func TestOrphanBackupFailureWarnings_NameTheStoreDirectoryInUse(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("running as root: chmod does not prevent the failures")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows ignores the read-only bit on directories")
 	}
 	for _, store := range []string{config.DefaultStoreDir, config.LegacyDefaultStoreDir} {
 		run := func(t *testing.T, mkStore, mkBackup bool) string {

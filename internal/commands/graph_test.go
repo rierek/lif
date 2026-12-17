@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -571,6 +572,9 @@ func TestGraphMermaidNeutralisesHTMLInLabels(t *testing.T) {
 // statement into fragments Mermaid cannot read. The hyphen is exempt -- it
 // parses -- so the guard has to be narrow rather than a blanket rewrite.
 func TestGraphMermaidHandlesAConfiguredPrefix(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the item ID holds a quote, which Windows does not allow in a file name")
+	}
 	setupGraphTest(t)
 	resetGraphFlags(t)
 

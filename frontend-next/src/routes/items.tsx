@@ -14,7 +14,7 @@ import { closeStep, OPENED_HERE } from '@/lib/history';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import { useFound } from '@/lib/use-find';
 import { useDesk } from '@/lib/use-desk';
-import { useNarrow } from '@/lib/use-narrow';
+import { useNarrowArea } from '@/lib/use-narrow';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { searchToView, viewToSearch } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
@@ -41,7 +41,9 @@ export function ItemsPage() {
   // The column stays until the panel has left, so the drawer is not moved out of it (and re-mounted as a modal) while it exits.
   const [held, setHeld] = useState(itemId !== null);
   if (itemId !== null && !held) setHeld(true);
-  const narrow = useNarrow();
+  // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
+  const [area, setArea] = useState<HTMLElement | null>(null);
+  const narrow = useNarrowArea(area);
   const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
@@ -127,7 +129,7 @@ export function ItemsPage() {
   return (
     <div className={docked ? cn('grid items-start', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_28rem] gap-4') : undefined}>
       {/* Expanded, the list gives up its room but keeps its width and scroll; hidden, it leaves the tab order and the accessibility tree. */}
-      <div className={cn('min-w-0', docked && expanded && 'invisible h-0 overflow-hidden')}>
+      <div ref={setArea} className={cn('min-w-0', docked && expanded && 'invisible h-0 overflow-hidden')}>
         <FindBar
           state={state}
           onChange={change}
@@ -172,6 +174,7 @@ export function ItemsPage() {
             dock={dock}
             expanded={expanded}
             onExpandedChange={setExpanded}
+            onScope={(scope) => change({ ...state, scope }, true)}
             onClose={closeItem}
             onClosed={() => setHeld(false)}
           />

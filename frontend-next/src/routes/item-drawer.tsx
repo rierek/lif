@@ -15,6 +15,8 @@ export interface ItemDrawerProps {
   dock: HTMLElement | null;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
+  /** Set the list scope to an item (a view change: the open item stays, the drawer's history mark goes). */
+  onScope: (id: string) => void;
   /** Take `item` out of the URL (`closeItem` of the items page). */
   onClose: () => void;
   /** The panel has left, after its exit animation. */
@@ -32,7 +34,7 @@ const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse
  * and closes by removing `item`, so every user close (button, Escape, outside press, swipe) acts through `onClose` and nothing here
  * moves history.
  */
-export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedChange, onClose, onClosed }: ItemDrawerProps) {
+export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedChange, onScope, onClose, onClosed }: ItemDrawerProps) {
   const item = useItem(id);
   const loaded = useStoreLoaded();
   // The store holds no archived item, so a row that was never there says nothing: the content asks the server. An item that was
@@ -56,7 +58,7 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
         <DrawerHeader ref={title} tabIndex={-1} labels={LABELS} meta={<ItemHeaderMeta id={id} />} className="outline-none">
           {item?.title ?? (loaded ? id : 'Loading')}
         </DrawerHeader>
-        <ItemDetails key={gone ? 'gone' : 'here'} id={id} />
+        <ItemDetails key={gone ? 'gone' : 'here'} id={id} onScope={onScope} />
       </DrawerContent>
     </Drawer>
   );

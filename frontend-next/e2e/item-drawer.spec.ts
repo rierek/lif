@@ -210,6 +210,26 @@ test.describe('item drawer', () => {
       test.skip(testInfo.project.name === 'phone', 'the docked column and the usable list need md and above');
     });
 
+    test('a docked drawer leaves the title room: the narrow columns apply while it is open, the full set returns at close', async ({ page, lif, app }) => {
+      const { a } = await seed(lif);
+      await app.goto('/items');
+      const title = page.getByRole('columnheader', { name: 'Title' });
+      const type = page.getByRole('columnheader', { name: 'Type' });
+      const sideways = () => page.locator('[role="grid"]').evaluate((grid) => grid.parentElement!.scrollWidth > grid.parentElement!.clientWidth);
+      await expect(type).toBeVisible();
+
+      await app.goto(`/items?item=${a}`);
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      await expect(type).toBeHidden();
+      await expect(page).not.toHaveURL(/view=/); // a default, not a choice: nothing is written
+      expect((await title.boundingBox())!.width).toBeGreaterThanOrEqual(300);
+      expect(await sideways()).toBe(false);
+
+      await app.items.closeButton().click();
+      await expect(app.items.drawer()).toBeHidden();
+      await expect(type).toBeVisible();
+    });
+
     test('selecting another row replaces item and adds no entry', async ({ page, lif, app }) => {
       const { a, b } = await seed(lif);
       await app.goto(`/items?item=${a}`);

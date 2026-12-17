@@ -52,7 +52,8 @@ export interface Countable {
 
 /**
  * How many of `rows` have each value of the facet `field` (a row counts once per tag). A row without a value counts
- * under `none` when that is given, else not at all: the server's filter reads an item without a priority as the default.
+ * under `none` when that is given, else not at all. For priority, `none` is the default priority: the server's Only and Not
+ * filter read an item without one as that same default.
  */
 export function countValues(rows: readonly Countable[], field: string, none = ''): Map<string, number> {
   const counts = new Map<string, number>();

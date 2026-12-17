@@ -83,7 +83,9 @@ export function ItemsPage() {
           filtered ? (
             <FoundNothing state={state} onChange={change} />
           ) : (
-            <p className="p-4 text-text-muted">No items yet. Create one with `lif create`.</p>
+            <p className="p-4 text-text-muted">
+              No items yet. Create one with <code className="font-mono">lif create</code>.
+            </p>
           )
         }
       />

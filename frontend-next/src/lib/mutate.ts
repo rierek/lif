@@ -1,4 +1,4 @@
-import type { Client, TypedDocumentNode } from 'urql';
+import type { Client, CombinedError, TypedDocumentNode } from 'urql';
 import {
   AddBlockedByDocument,
   AddBlockingDocument,
@@ -44,6 +44,18 @@ export interface Mutator {
 }
 
 type Link = Pick<Connection, 'assertWritable' | 'wrote'>;
+
+/** Reports the answer of a write to the connection state and throws the error of a refused or failed one. */
+export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | undefined): void {
+  // A response of any kind tells the status; a failed connection says nothing about permission.
+  const status: number | undefined = error ? error.response?.status : 200;
+  if (status !== undefined) link.wrote(status);
+  if (!error) return;
+  const first = error.graphQLErrors[0];
+  const code = first?.extensions?.code;
+  if (code === 'CONFLICT') throw new ConflictError(first.message);
+  throw new WriteError(first?.message ?? error.message, typeof code === 'string' ? code : undefined);
+}
 type Row = { [field: string]: ItemRowFragment };
 
 export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mutator {
@@ -55,16 +67,7 @@ export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mut
     if (!etag) throw new TypeError('a write needs the etag of the item');
     link.assertWritable();
     const result = await client.mutation(document, variables).toPromise();
-    const { error } = result;
-    // A response of any kind tells the status; a failed connection says nothing about permission.
-    const status: number | undefined = error ? error.response?.status : 200;
-    if (status !== undefined) link.wrote(status);
-    if (error) {
-      const first = error.graphQLErrors[0];
-      const code = first?.extensions?.code;
-      if (code === 'CONFLICT') throw new ConflictError(first.message);
-      throw new WriteError(first?.message ?? error.message, typeof code === 'string' ? code : undefined);
-    }
+    raise(link, result.error);
     return Object.values(result.data as Data)[0];
   }
 

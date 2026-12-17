@@ -13,15 +13,17 @@ const files = (dir: string): string[] =>
  * made on purpose.
  */
 const ALLOWED = {
-  query: ['item', 'items', 'statuses', 'types', 'priorities', 'createDefaults'],
-  /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `createItem`/`deleteItem` take none. */
+  query: ['item', 'items', 'statuses', 'types', 'priorities', 'createDefaults', 'trashedItems'],
+  /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `createItem`/`deleteItem` take none, and neither do the two trash verbs: a restore names an ID in the trash (no file to compare) and emptying is global. */
   mutation: {
     updateItem: 'input',
     setParent: 'argument',
     addBlocking: 'argument',
     removeBlocking: 'argument',
     addBlockedBy: 'argument',
-    removeBlockedBy: 'argument'
+    removeBlockedBy: 'argument',
+    restoreItem: 'none',
+    emptyTrash: 'none'
   },
   subscription: ['itemChanged', 'itemIdsChanged']
 } as const;
@@ -51,6 +53,7 @@ it('sends every mutation with an ifMatch', () => {
   for (const op of operations.filter((o) => o.operation === 'mutation')) {
     for (const field of rootFields(op)) {
       const how = ALLOWED.mutation[field.name.value as keyof typeof ALLOWED.mutation];
+      if (how === 'none') continue;
       if (how === 'argument') {
         const arg = field.arguments?.find((a) => a.name.value === 'ifMatch');
         expect(arg, `${op.name?.value} passes no ifMatch`).toBeDefined();

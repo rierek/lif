@@ -41,7 +41,7 @@ curl -s -X POST http://localhost:8080/api/graphql \
 
 One schema file holds the item operations and, next to them, operations for `lif-serve` only: worktrees, agent sessions, terminal, file changes and diffs, run and stop, open in editor. In the CLI mode the mutations of that group fail (`worktree support not available`, `agent manager not available`, `terminal support not available`). Some query-only fields of the group still answer in the CLI when they need no manager, such as `{ agentEnabled }`.
 
-Item operations: `item`, `items`, `createItem`, `updateItem`, `deleteItem`, `setParent`, `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`, `archiveItem`, `saveItem`, `saveDirtyItems`, and the subscription `itemChanged`.
+Item operations: `item`, `items`, `createItem`, `updateItem`, `deleteItem`, `restoreItem`, `emptyTrash`, `trashedItems`, `setParent`, `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`, `archiveItem`, `saveItem`, `saveDirtyItems`, and the subscription `itemChanged`.
 
 `status`, `type` and `priority` are plain `String` fields, not enums. Valid values come from the [configuration](../configuration/). Custom scalars: `Time`, `Map`.
 
@@ -63,6 +63,7 @@ Main fields of `Item`:
 
 - `item(id: ID!)`: full ID or short ID without prefix. Returns `null` if nothing matches.
 - `items(filter: ItemFilter)`: all matching items, in the default sort order of `lif list`.
+- `trashedItems`: the deleted items that wait in the trash, newest first: `id`, `title`, `type`, `deletedAt`.
 - `projectName`, `mainBranch`: project data.
 - `statuses`, `types`, `priorities`: the configured names in config order. Each entry has `name` and `color`: a tone name such as `green`, a lowercase `#rrggbb` or `#rgb` code, or an empty string when the config sets no valid color. The web UI reads them.
 
@@ -84,7 +85,9 @@ GraphQL has no `ready` argument. `lif next` and `lif list --ready` build "ready"
 
 - `createItem(input: CreateItemInput!)`: `title`, `type`, `status`, `priority`, `tags`, `body`, `parent`, `blocking`, `blockedBy`, `prefix`.
 - `updateItem(id, input: UpdateItemInput!)`: the same fields, plus `addTags`/`removeTags`, `bodyMod`, `order`, `ifMatch`. Only supplied fields change.
-- `deleteItem(id, ifMatch)`: removes incoming links in other items automatically. An `ifMatch` that differs from the etag of the item file fails with `CONFLICT` before any file changes; with `require_if_match` set, a missing `ifMatch` is refused like an update.
+- `deleteItem(id, ifMatch)`: moves the item into the trash (see `restoreItem`) and removes incoming links in other items automatically. An `ifMatch` that differs from the etag of the item file fails with `CONFLICT` before any file changes; with `require_if_match` set, a missing `ifMatch` is refused like an update.
+- `restoreItem(id)`: brings a trashed item back with its attachments and the links whose linking item still exists. Returns `item` and `notRestoredLinks` (`from`, `kind`): links that could not come back because the linking item is gone, has another parent or cannot be written. Fails with `CONFLICT` when the ID or its path is in use again.
+- `emptyTrash(before)`: removes trashed items for good, all of them or those deleted before `before`, and returns how many.
 - `setParent(id, parentId, ifMatch)`: checks the type hierarchy.
 - `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`: each with `ifMatch`.
 - `archiveItem(id)`: moves an item with an archive status to `archive/`.

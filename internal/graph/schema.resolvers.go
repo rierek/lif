@@ -121,6 +121,16 @@ func (r *mutationResolver) DeleteItem(ctx context.Context, id string, ifMatch *s
 	return r.CoreResolver.DeleteItem(ctx, id, ifMatch)
 }
 
+// RestoreItem is the resolver for the restoreItem field.
+func (r *mutationResolver) RestoreItem(ctx context.Context, id string) (*itemgraph.RestoreResult, error) {
+	return r.CoreResolver.RestoreItem(ctx, id)
+}
+
+// EmptyTrash is the resolver for the emptyTrash field.
+func (r *mutationResolver) EmptyTrash(ctx context.Context, before *time.Time) (int, error) {
+	return r.CoreResolver.EmptyTrash(ctx, before)
+}
+
 // SetParent is the resolver for the setParent field.
 func (r *mutationResolver) SetParent(ctx context.Context, id string, parentID *string, ifMatch *string) (*item.Item, error) {
 	return r.CoreResolver.SetParent(ctx, id, parentID, ifMatch)
@@ -529,6 +539,11 @@ func (r *mutationResolver) OpenInEditor(ctx context.Context, workspaceID string)
 	go cmd.Wait()
 
 	return true, nil
+}
+
+// TrashedItems is the resolver for the trashedItems field.
+func (r *queryResolver) TrashedItems(ctx context.Context) ([]*itemcore.TrashEntry, error) {
+	return r.CoreResolver.TrashedItems(ctx)
 }
 
 // Item is the resolver for the item field.

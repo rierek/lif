@@ -3440,3 +3440,73 @@ func TestItemIncomingLinks(t *testing.T) {
 		t.Errorf("IncomingLinks() of an unlinked item = %v, %v; want empty non-nil list", none, err)
 	}
 }
+
+func TestTrashVerbs(t *testing.T) {
+	ctx := context.Background()
+	resolver, core := setupTestResolver(t)
+	core.Create(&item.Item{ID: "tr-parent", Title: "Trash parent", Status: "todo", Type: "epic"})
+	core.Create(&item.Item{ID: "tr-child", Title: "Trash child", Status: "todo", Type: "task", Parent: "tr-parent"})
+
+	if got, err := resolver.Query().TrashedItems(ctx); err != nil || len(got) != 0 {
+		t.Fatalf("TrashedItems() on a fresh store = %v, %v", got, err)
+	}
+
+	if _, err := resolver.Mutation().DeleteItem(ctx, "tr-parent", nil); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := resolver.Query().TrashedItems(ctx)
+	if err != nil || len(listed) != 1 {
+		t.Fatalf("TrashedItems() = %v, %v, want one entry", listed, err)
+	}
+	if e := listed[0]; e.ID != "tr-parent" || e.Title != "Trash parent" || e.Type != "epic" || e.DeletedAt.IsZero() {
+		t.Errorf("TrashedItems()[0] = %+v", e)
+	}
+
+	t.Run("restore puts the item and its links back", func(t *testing.T) {
+		res, err := resolver.Mutation().RestoreItem(ctx, "tr-parent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Item.ID != "tr-parent" || len(res.NotRestoredLinks) != 0 {
+			t.Errorf("RestoreItem() = %+v, want the item and no skipped links", res)
+		}
+		if child, err := core.Get("tr-child"); err != nil || child.Parent != "tr-parent" {
+			t.Errorf("child after restore = %+v, %v; want parent tr-parent", child, err)
+		}
+		if left, _ := resolver.Query().TrashedItems(ctx); len(left) != 0 {
+			t.Errorf("trash after restore = %v, want empty", left)
+		}
+	})
+
+	t.Run("restore names the links that cannot come back", func(t *testing.T) {
+		resolver.Mutation().DeleteItem(ctx, "tr-parent", nil)
+		resolver.Mutation().DeleteItem(ctx, "tr-child", nil)
+		res, err := resolver.Mutation().RestoreItem(ctx, "tr-parent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.NotRestoredLinks) != 1 || res.NotRestoredLinks[0].From != "tr-child" || res.NotRestoredLinks[0].Kind != "parent" {
+			t.Errorf("NotRestoredLinks = %+v, want child's parent link", res.NotRestoredLinks)
+		}
+	})
+
+	t.Run("restore of an unknown ID fails", func(t *testing.T) {
+		if _, err := resolver.Mutation().RestoreItem(ctx, "tr-nothing"); err == nil {
+			t.Error("RestoreItem(unknown) succeeded")
+		}
+	})
+
+	t.Run("emptyTrash honours before and counts", func(t *testing.T) {
+		// tr-child is still in the trash from the previous case.
+		past := time.Now().Add(-time.Hour)
+		if n, err := resolver.Mutation().EmptyTrash(ctx, &past); err != nil || n != 0 {
+			t.Fatalf("EmptyTrash(before an hour ago) = %d, %v, want 0", n, err)
+		}
+		if n, err := resolver.Mutation().EmptyTrash(ctx, nil); err != nil || n != 1 {
+			t.Fatalf("EmptyTrash(nil) = %d, %v, want 1", n, err)
+		}
+		if left, _ := resolver.Query().TrashedItems(ctx); len(left) != 0 {
+			t.Errorf("trash after emptying = %v", left)
+		}
+	})
+}

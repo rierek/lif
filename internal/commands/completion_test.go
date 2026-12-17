@@ -40,9 +40,12 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	}
 
+	removeTemp := keepTempClearOfConfig()
+
 	binDir, err := os.MkdirTemp("", "beans-completion-bin")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "beans-completion-bin mkdtemp:", err)
+		removeTemp()
 		os.Exit(1)
 	}
 
@@ -50,6 +53,7 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "resolve repo root:", err)
 		os.RemoveAll(binDir)
+		removeTemp()
 		os.Exit(1)
 	}
 
@@ -64,6 +68,7 @@ func TestMain(m *testing.M) {
 	if out, err := build.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "building lif binary: %v\n%s", err, out)
 		os.RemoveAll(binDir)
+		removeTemp()
 		os.Exit(1)
 	}
 
@@ -77,6 +82,7 @@ func TestMain(m *testing.M) {
 	if err := pinGoDirs(); err != nil {
 		fmt.Fprintln(os.Stderr, "go env:", err)
 		os.RemoveAll(binDir)
+		removeTemp()
 		os.Exit(1)
 	}
 
@@ -85,6 +91,7 @@ func TestMain(m *testing.M) {
 	// relying on a defer that the exit code would skip.
 	code := testhome.Run(m)
 	os.RemoveAll(binDir)
+	removeTemp()
 	os.Exit(code)
 }
 
@@ -106,6 +113,28 @@ func pinGoDirs() error {
 		}
 	}
 	return nil
+}
+
+// keepTempClearOfConfig moves the temp directory out of a tree that holds a
+// lif config file. Config discovery walks up to the filesystem root, so a
+// developer's project config above %TEMP% (under the home directory on
+// Windows) would otherwise be found from every test directory. It returns
+// the cleanup; without a config above, nothing moves.
+func keepTempClearOfConfig() func() {
+	tmp := os.TempDir()
+	if found, err := config.FindConfig(tmp); err != nil || found == "" {
+		return func() {}
+	}
+	dir, err := os.MkdirTemp(filepath.VolumeName(tmp)+string(filepath.Separator), "lif-gotest-")
+	if err != nil {
+		return func() {}
+	}
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		if os.Getenv(name) != "" {
+			os.Setenv(name, dir)
+		}
+	}
+	return func() { os.RemoveAll(dir) }
 }
 
 // writeFixtureStore creates a real .beans store on disk (not the

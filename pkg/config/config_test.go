@@ -2045,7 +2045,10 @@ func TestConfigFile(t *testing.T) {
 	})
 
 	t.Run("LoadFromDirectory without a config file records nothing", func(t *testing.T) {
-		cfg, err := LoadFromDirectory(t.TempDir())
+		// The search stops at dir: the temp directory can sit under a home
+		// directory that has a config file of its own, as it does on Windows.
+		dir := t.TempDir()
+		cfg, err := LoadFromDirectoryWithin(dir, dir)
 		if err != nil {
 			t.Fatalf("LoadFromDirectory() error = %v", err)
 		}

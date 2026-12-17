@@ -121,10 +121,10 @@ test.describe('item drawer', () => {
     await expect(app.items.domRow('Drawer Bravo')).toBeFocused();
   });
 
-  test('item=<id> of no item shows Item not found with the id and a working close button', async ({ page, lif, app }) => {
+  test('item=<id> of no item shows that it does not exist, with the id and a working close button', async ({ page, lif, app }) => {
     await seed(lif);
     await app.goto('/items?item=nope-1');
-    await expect(app.items.drawer().getByText('Item not found')).toBeVisible();
+    await expect(app.items.drawer().getByText('This item does not exist.')).toBeVisible();
     await expect(app.items.drawer()).toContainText('nope-1');
     await app.items.closeButton().click();
     await expect(app.items.drawer()).toBeHidden();
@@ -132,7 +132,7 @@ test.describe('item drawer', () => {
     await expect(app.items.domRow('Drawer Alpha')).toBeVisible();
   });
 
-  test('an open item that is deleted shows Item not found without a console error', async ({ page, lif, app }) => {
+  test('an open item that is deleted shows that it does not exist, without a console error', async ({ page, lif, app }) => {
     const { a } = await seed(lif);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -141,7 +141,23 @@ test.describe('item drawer', () => {
     await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
 
     lif.run(['delete', '-f', a]);
-    await expect(app.items.drawer().getByText('Item not found')).toBeVisible();
+    await expect(app.items.drawer().getByText('This item does not exist.')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('an open item that is archived leaves the list and the drawer says what the server says, without a console error', async ({ page, lif, app }) => {
+    const done = await lif.create('Drawer Done', { status: 'completed', type: 'task' });
+    await lif.create('Drawer Other', { status: 'todo', type: 'task' });
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await app.goto(`/items?item=${done}`);
+    await expect(app.items.drawerTitle('Drawer Done')).toBeVisible();
+
+    lif.run(['archive']);
+    await expect(app.items.row(/Drawer Done/)).toHaveCount(0);
+    await expect(app.items.drawer().getByText('This item does not exist.')).toBeVisible();
+    await expect(app.items.drawerTitle(done)).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -219,7 +235,8 @@ test.describe('item drawer', () => {
         const root = document.documentElement;
         root.dataset.modal = '0';
         new MutationObserver(() => {
-          if (document.querySelector('body > [role="dialog"], body > * > .bg-scrim, [data-base-ui-inert]')) root.dataset.modal = String(Number(root.dataset.modal) + 1);
+          const hit = document.querySelector('body > [role="dialog"], body > * > .bg-scrim, [data-base-ui-inert]');
+          if (hit) root.dataset.modal = String(Number(root.dataset.modal) + 1) + hit.outerHTML.slice(0, 160);
         }).observe(document.body, { childList: true, subtree: true, attributes: true });
       });
       await app.items.closeButton().click();

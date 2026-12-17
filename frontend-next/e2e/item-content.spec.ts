@@ -112,7 +112,7 @@ test.describe('item content', () => {
     const second = await lif.create('Blocker B');
     const subject = await lif.create('Held', { blockedBy: first });
     lif.run(['update', subject, '--blocked-by', second]);
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     const blockers = app.items.details().getByTestId('blocker');
     await expect(blockers).toHaveCount(2);
     lif.update(first, { status: 'completed' });
@@ -126,7 +126,7 @@ test.describe('item content', () => {
     const parent = await lif.create('Held parent', { type: 'epic', blockedBy: gate });
     const subject = await lif.create('Held child', { parent });
     const other = await lif.create('Gate two');
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     const blockers = app.items.details().getByTestId('blocker');
     await expect(blockers).toHaveCount(1);
     lif.run(['update', parent, '--blocked-by', other]);
@@ -149,7 +149,7 @@ test.describe('item content', () => {
     app.page.on('request', (request) => {
       if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
-    await app.goto(`/items/${subject}/details`);
+    await app.goto(`/items?item=${subject}`);
     await expect(app.items.details().getByTestId('blocker')).toHaveCount(1);
     await app.page.waitForTimeout(1_500);
     expect(asks).toHaveLength(1);
@@ -158,7 +158,7 @@ test.describe('item content', () => {
   test('the drawer fills without a live connection', async ({ app, lif }) => {
     const id = await lif.create('Offline body', { body: 'Text that arrives by query.' });
     await app.page.routeWebSocket(() => true, (socket) => socket.close());
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     await expect(app.items.details().getByTestId('title')).toHaveText('Offline body');
     await expect(app.items.details().getByText('Text that arrives by query.')).toBeVisible();
   });
@@ -175,7 +175,7 @@ test.describe('item content', () => {
     app.page.on('request', (request) => {
       if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
-    await app.goto(`/items/${id}/details`);
+    await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByTestId('title')).toHaveText('Old task');
     await expect(details.getByText('Old parent').first()).toBeVisible();
@@ -190,7 +190,7 @@ test.describe('item content', () => {
   test('an item under a finished parent says which status it inherits, also when that happens while open', async ({ app, lif }) => {
     const parent = await lif.create('Wrapping epic', { type: 'epic' });
     const child = await lif.create('Inner task', { parent });
-    await app.goto(`/items/${child}/details`);
+    await app.goto(`/items?item=${child}`);
     const implicit = app.items.details().getByTestId('implicit-status');
     await expect(implicit).toHaveCount(0);
     lif.update(parent, { status: 'completed' });

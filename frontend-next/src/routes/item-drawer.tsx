@@ -1,6 +1,6 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Drawer, DrawerContent, DrawerHeader } from '@/components/ui/drawer';
-import { useItem, useStoreLoaded } from '@/lib/use-items';
+import { useItem } from '@/lib/use-items';
 import { ItemDetails } from './item-details';
 
 export interface ItemDrawerProps {
@@ -27,7 +27,11 @@ const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse
  */
 export default function ItemDrawer({ id, open, dock, expanded, onExpandedChange, onClose, onClosed }: ItemDrawerProps) {
   const item = useItem(id);
-  const missing = useStoreLoaded() && !item;
+  // The store holds no archived item, so a row that was never there says nothing: the content asks the server. An item that was
+  // in the store and left it (deleted, archived) remounts the content, which asks again and shows what the server says now.
+  const [seen, setSeen] = useState<string | null>(null);
+  if (item && seen !== id) setSeen(id);
+  const gone = seen === id && !item;
   const title = useRef<HTMLHeadingElement>(null);
   return (
     <Drawer
@@ -42,15 +46,9 @@ export default function ItemDrawer({ id, open, dock, expanded, onExpandedChange,
     >
       <DrawerContent container={dock ?? undefined} width="28rem" initialFocus={title} finalFocus={false}>
         <DrawerHeader ref={title} tabIndex={-1} labels={LABELS}>
-          {item?.title ?? (missing ? 'Item not found' : id)}
+          {item?.title ?? id}
         </DrawerHeader>
-        {missing ? (
-          <p className="text-text-muted">
-            No item <code className="font-mono">{id}</code> in the store.
-          </p>
-        ) : (
-          <ItemDetails id={id} />
-        )}
+        <ItemDetails key={gone ? 'gone' : 'here'} id={id} />
       </DrawerContent>
     </Drawer>
   );

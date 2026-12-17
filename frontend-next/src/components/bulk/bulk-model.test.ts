@@ -134,6 +134,11 @@ describe('outcomeOf', () => {
     expect(outcomeOf(error)).toEqual({ kind: 'partial', changed: 2, stoppedAt: failure('c', 'FILE_ERROR'), notChanged: 3 });
   });
 
+  it('the item a stop names is not counted as unchanged when the server wrote its own file', () => {
+    const error = new BatchError('x', 'FILE_ERROR', [failure('c', 'FILE_ERROR')], [{ id: 'a', etag: 'n' }, { id: 'c', etag: 'n' }], ['d']);
+    expect(outcomeOf(error)).toMatchObject({ kind: 'partial', changed: 2, notChanged: 1 });
+  });
+
   it('a failed first write writes nothing, so it is a refusal', () => {
     expect(outcomeOf(new BatchError('x', 'FILE_ERROR', [failure('a', 'FILE_ERROR')], [], ['b']))).toMatchObject({ kind: 'refused' });
   });

@@ -120,7 +120,7 @@ type Result =
   | { kind: 'undo-refused'; failures: readonly BatchFailure[] }
   /** The server refused the call and wrote nothing. `again`: a refusal is a conflict, so repeating the action on the current rows may work. */
   | { kind: 'refused'; failures: readonly BatchFailure[]; again: boolean }
-  /** A write failed after `changed` items were written: it stopped at `stoppedAt`; `notChanged` items (that one and the rest) are as they were. */
+  /** A write failed after `changed` items were written: it stopped at `stoppedAt`; `notChanged` items (that one, unless the server wrote its own file, and the rest) are as they were. */
   | { kind: 'partial'; changed: number; stoppedAt: BatchFailure; notChanged: number }
   /** Anything else: the connection is stale, the server did not answer, an unknown error. */
   | { kind: 'error'; message: string };
@@ -129,7 +129,7 @@ export function outcomeOf(error: unknown): BulkOutcome {
   if (!(error instanceof BatchError)) return { kind: 'error', message: error instanceof Error ? error.message : String(error) };
   if (error.written.length > 0) {
     const stoppedAt = error.failures[0] ?? { id: error.skipped[0] ?? '', code: error.code ?? '', message: error.message };
-    return { kind: 'partial', changed: error.written.length, stoppedAt, notChanged: error.skipped.length + 1 };
+    return { kind: 'partial', changed: error.written.length, stoppedAt, notChanged: error.skipped.length + (error.written.some((item) => item.id === stoppedAt.id) ? 0 : 1) };
   }
   return { kind: 'refused', failures: error.failures, again: error.failures.some((failure) => failure.code === 'CONFLICT') };
 }

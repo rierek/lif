@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
@@ -10,8 +10,11 @@ import { StatusBadge, TypeBadge, PriorityBadge } from '@/lib/workflow-badge';
 import { useWorkflow, type Entry } from '@/lib/workflow';
 import { TitleCell } from './title-cell';
 import { buildLines, lineKey, type Line } from './model';
+import { useFillHeight } from './use-fill-height';
 
 const ROW_HEIGHT = 37;
+/** The scroll box height until the page has measured the room below it. */
+const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
 const names = (entries: readonly Entry[]) => entries.map((entry) => entry.name);
 const ofItem = <V,>(get: (line: Line & { kind: 'item' }) => V, other: V) => (line: Line) => (line.kind === 'item' ? get(line) : other);
 
@@ -40,6 +43,8 @@ export function ItemsTable({ rows, loading, filtered, state, onStateChange, scop
   const stale = useConnectionState() === 'stale';
   const navigate = useNavigate();
   const selected = useParams({ strict: false }).id ?? null;
+  const root = useRef<HTMLDivElement>(null);
+  const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
 
   const sections = state.sort.length === 0 && !filtered;
   // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.
@@ -103,7 +108,7 @@ export function ItemsTable({ rows, loading, filtered, state, onStateChange, scop
   // The facet bar of the page shows the count.
   const labels = useMemo(() => ({ hits: () => '' }), []);
   return (
-    <div data-stale={stale || undefined} className={stale ? 'opacity-60' : undefined}>
+    <div ref={root} data-stale={stale || undefined} className={stale ? 'opacity-60' : undefined}>
       <DataView
         label="Items"
         rows={lines}
@@ -112,7 +117,7 @@ export function ItemsTable({ rows, loading, filtered, state, onStateChange, scop
         viewState={view}
         onViewStateChange={change}
         narrowed
-        virtual={{ rowHeight: ROW_HEIGHT, maxHeight: 'min(calc(100vh - 12rem), 600px)' }}
+        virtual={{ rowHeight: ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
         rowActions={(line) =>
           line.kind === 'item' && scopable.has(line.row.id)

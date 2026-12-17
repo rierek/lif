@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -52,7 +53,12 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
-	completionTestBinary = filepath.Join(binDir, "lif")
+	// Windows only runs files with an executable extension.
+	binName := "lif"
+	if runtime.GOOS == "windows" {
+		binName = "lif.exe"
+	}
+	completionTestBinary = filepath.Join(binDir, binName)
 	build := exec.Command("go", "build", "-o", completionTestBinary, "./cmd/lif")
 	build.Dir = repoRoot
 	if out, err := build.CombinedOutput(); err != nil {

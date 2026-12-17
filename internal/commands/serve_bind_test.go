@@ -38,7 +38,7 @@ func serveTestBinary(t *testing.T) string {
 			serveBinaryErr = err
 			return
 		}
-		serveBinaryPath = filepath.Join(filepath.Dir(completionTestBinary), "lif-serve")
+		serveBinaryPath = filepath.Join(filepath.Dir(completionTestBinary), pick("lif-serve", "lif-serve.exe"))
 		build := exec.Command("go", "build", "-o", serveBinaryPath, "./cmd/lif-serve")
 		build.Dir = repoRoot
 		if out, err := build.CombinedOutput(); err != nil {

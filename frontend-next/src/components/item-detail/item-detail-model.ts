@@ -43,11 +43,18 @@ export function blockers(
   return active.map((ref) => ({ ...(rows.get(ref.id) ?? ref), fromParent: !direct.has(ref.id) }));
 }
 
-/** The chain above an item, outermost first, the parent last. It ends at a parent the store lacks, which has no row. */
-export function ancestors(rows: ReadonlyMap<string, Row>, id: string): { id: string; row?: Row }[] {
+/**
+ * The chain above an item, outermost first, the parent last. It ends at a parent the store lacks, which has no row.
+ * `parentId` defaults to the parent of the item's row; an item without a row (archived) passes its own.
+ */
+export function ancestors(
+  rows: ReadonlyMap<string, Row>,
+  id: string,
+  parentId: string | null | undefined = rows.get(id)?.parentId
+): { id: string; row?: Row }[] {
   const chain: { id: string; row?: Row }[] = [];
   const seen = new Set([id]);
-  for (let next = rows.get(id)?.parentId; next && !seen.has(next); next = rows.get(next)?.parentId) {
+  for (let next = parentId; next && !seen.has(next); next = rows.get(next)?.parentId) {
     seen.add(next);
     const row = rows.get(next);
     chain.unshift({ id: next, row });

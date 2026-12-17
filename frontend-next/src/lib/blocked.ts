@@ -16,11 +16,14 @@ const same = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.si
  */
 export function createBlockedStore() {
   let ids = NONE;
+  let settled = false;
   let running = false;
   let again = false;
   const listeners = new Set<() => void>();
   return {
     getIds: (): ReadonlySet<string> => ids,
+    /** True once the first fetch has ended, with an answer or an error. */
+    isSettled: (): boolean => settled,
     subscribe(fn: () => void): () => void {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -36,8 +39,10 @@ export function createBlockedStore() {
           again = false;
           try {
             const next = new Set(await fetchIds());
-            if (!same(ids, next)) {
-              ids = next;
+            const changed = !same(ids, next);
+            ids = next;
+            if (changed || !settled) {
+              settled = true;
               listeners.forEach((fn) => fn());
             }
           } catch {
@@ -46,6 +51,10 @@ export function createBlockedStore() {
         } while (again);
       } finally {
         running = false;
+        if (!settled) {
+          settled = true;
+          listeners.forEach((fn) => fn());
+        }
       }
     }
   };
@@ -73,6 +82,11 @@ export function startBlockedStore(client: Client, live: LiveStore = liveStore, s
 /** Whether the server judges the item blocked; the component re-renders only when this answer changes. */
 export function useBlocked(id: string): boolean {
   return useSyncExternalStore(blockedStore.subscribe, () => blockedStore.getIds().has(id));
+}
+
+/** Whether the first answer of the server is in; a view that mirrors the blocked rule waits for it before it asks for more. */
+export function useBlockedSettled(): boolean {
+  return useSyncExternalStore(blockedStore.subscribe, blockedStore.isSettled);
 }
 
 async function fetchBlocked(client: Client): Promise<readonly string[]> {

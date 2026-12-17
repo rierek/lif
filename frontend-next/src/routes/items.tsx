@@ -42,7 +42,7 @@ export function ItemsPage() {
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step.
-  const change = (next: DataViewState, replace = false) => navigate({ to: '.', search: () => viewToSearch(next, narrow), replace });
+  const change = (next: DataViewState, replace = false) => navigate({ to: '.', search: (previous) => viewToSearch(next, narrow, previous), replace });
 
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
   const tableColumns = useMemo(() => itemsColumns(workflow), [workflow]);

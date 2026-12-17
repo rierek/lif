@@ -41,6 +41,31 @@ describe('view URL', () => {
     expect(viewToSearch({ ...searchToView({}), hidden: ['tags'] }).view).toBeUndefined();
   });
 
+  it('keeps a choice made at the other width through a change, until the person undoes it', () => {
+    // Phone: ID shown (show=id). Widen and press Blocked: ID is a wide default, yet show=id stays.
+    const wide = { ...searchToView({ view: 'show=id' }, false), blocked: true };
+    expect(viewToSearch(wide, false, { view: 'show=id' }).view).toBe('blocked=1&show=id');
+    // Narrow again: ID is shown. Hiding it undoes the choice.
+    const narrow = searchToView({ view: 'blocked=1&show=id' }, true);
+    expect(narrow.hidden).toEqual(['type', 'priority', 'tags']);
+    expect(viewToSearch({ ...narrow, hidden: [...narrow.hidden, 'id'] }, true, { view: 'blocked=1&show=id' }).view).toBe('blocked=1');
+    // Desk: Priority hidden (hide=priority). Narrow it is a default; a change keeps hide=priority, and showing it drops it.
+    const phone = { ...searchToView({ view: 'hide=priority' }, true), blocked: true };
+    expect(viewToSearch(phone, true, { view: 'hide=priority' }).view).toBe('blocked=1&hide=priority');
+    expect(viewToSearch({ ...phone, hidden: phone.hidden.filter((id) => id !== 'priority') }, true, { view: 'hide=priority' }).view).toBe('blocked=1&show=priority');
+    const deskAgain = { ...searchToView({ view: 'hide=priority' }, false), hidden: ['tags'] };
+    expect(viewToSearch(deskAgain, false, { view: 'hide=priority' }).view).toBeUndefined();
+  });
+
+  it('lets hide win over show for one column, and carries a column id it does not know', () => {
+    expect(searchToView({ view: 'show=id&hide=id' }, true).hidden).toContain('id');
+    expect(searchToView({ view: 'show=id&hide=id' }, false).hidden).toContain('id');
+    const odd = searchToView({ view: 'hide=nope&show=nada' }, false);
+    expect(odd.hidden).toEqual(['tags', 'nope']);
+    // `hide=nope` stays while it is hidden; `show=nada` stays while it is visible (always, it is no column). Both are the person's text.
+    expect(viewToSearch(odd, false, { view: 'hide=nope&show=nada' }).view).toBe('hide=nope&show=nada');
+  });
+
   it('still reads an old link with a full hide list, and an empty hide hides nothing more than the default', () => {
     expect(searchToView({ view: 'hide=type&hide=id&hide=tags' }).hidden).toEqual(['tags', 'type', 'id']);
     expect(searchToView({ view: 'hide=' }).hidden).toEqual(['tags']);

@@ -3,6 +3,7 @@ package itemgraph
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sort"
 	"time"
@@ -337,7 +338,10 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 		return nil, renameErr
 	}
 	if edgeErr != nil {
-		return nil, edgeErr
+		// The item itself is written. A crash between its write and this edit
+		// leaves the link declared in the other file; removing it again
+		// finishes the job.
+		return r.refreshed(b, ran), fmt.Errorf("%s is written, but removing its link from the other file failed: %w", b.ID, edgeErr)
 	}
 
 	return r.refreshed(b, ran), nil

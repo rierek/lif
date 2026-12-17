@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/rierek/lif/internal/hooks"
@@ -439,8 +440,14 @@ func updateFailure(jsonMode, several bool, err error) error {
 	if !batch.Refused {
 		return emitBatchFailure(jsonMode, batch.Written, first.Err)
 	}
-	if several && !strings.Contains(first.Err.Error(), first.ID) {
+	if several && !namesID(first.Err.Error(), first.ID) {
 		return cmdError(jsonMode, mutationErrorCode(first.Err), "%s: %s", first.ID, first.Err)
 	}
 	return mutationError(jsonMode, first.Err)
+}
+
+// namesID reports whether text names the item id as a whole word: beans-ab is
+// not named by beans-abc.
+func namesID(text, id string) bool {
+	return regexp.MustCompile(`(^|[^\w-])` + regexp.QuoteMeta(id) + `($|[^\w-])`).MatchString(text)
 }

@@ -1,6 +1,11 @@
 package itemcore
 
-import "github.com/rierek/lif/pkg/item"
+import (
+	"io"
+	"maps"
+
+	"github.com/rierek/lif/pkg/item"
+)
 
 // CheckUpdate runs the rules of Update that need no write, on the stored item
 // prev and the item next as the change would leave it: the etag (an If-Match
@@ -26,4 +31,32 @@ func (c *Core) CheckUpdate(prev, next *item.Item, ifMatch *string, opts ...Updat
 		}
 	}
 	return nil
+}
+
+// Projection returns a copy of c to judge a series of changes against, each
+// as if the ones before it were written: the batch check puts every checked
+// change in with Project, and reads (Get, DetectCycle, ValidateTypeChange,
+// ...) see the result. It shares the stored items, never changes them, and
+// must not be written to: Update, Create and Delete on it would touch the files
+// of the store.
+func (c *Core) Projection() *Core {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return &Core{
+		root:          c.root,
+		config:        c.config,
+		items:         maps.Clone(c.items),
+		dirty:         map[string]bool{},
+		worktreeLinks: maps.Clone(c.worktreeLinks),
+		mainPaths:     maps.Clone(c.mainPaths),
+		subscribers:   map[uint64]*subscription{},
+		warnWriter:    io.Discard,
+	}
+}
+
+// Project puts a copy of b in place of the item with its ID in a Projection.
+func (c *Core) Project(b *item.Item) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.setItemLocked(b.ID, b.Clone())
 }

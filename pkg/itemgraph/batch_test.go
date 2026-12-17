@@ -155,7 +155,17 @@ func TestUpdateItemsRefusesDuplicatesAndBadSizes(t *testing.T) {
 }
 
 func TestUpdateItemsStopsAtFailedWrite(t *testing.T) {
-	r := newTestResolver(t)
+	cfg := config.Default()
+	cfg.Items.Prefix = "beans-" // so that "b3" is a short ID
+	itemsDir := filepath.Join(t.TempDir(), ".beans")
+	if err := os.MkdirAll(itemsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	core := itemcore.New(itemsDir, cfg)
+	if err := core.Load(); err != nil {
+		t.Fatal(err)
+	}
+	r := &CoreResolver{Core: core}
 	items := batchItems(t, r, 3)
 	stop := errors.New("gate says no")
 	gateCalls := 0
@@ -170,7 +180,7 @@ func TestUpdateItemsStopsAtFailedWrite(t *testing.T) {
 	_, err := r.UpdateItems(context.Background(), []ItemChange{
 		{ID: items[0].ID, Input: status("in-progress")},
 		{ID: items[1].ID, Input: status("in-progress")},
-		{ID: items[2].ID, Input: status("in-progress")},
+		{ID: "b3", Input: status("in-progress")}, // short ID: reported as sent
 	})
 	var be *BatchError
 	if !errors.As(err, &be) || !errors.Is(err, stop) {
@@ -178,7 +188,7 @@ func TestUpdateItemsStopsAtFailedWrite(t *testing.T) {
 	}
 	if len(be.Failures) != 1 || be.Failures[0].ID != items[1].ID ||
 		len(be.Written) != 1 || be.Written[0].ID != items[0].ID ||
-		!reflect.DeepEqual(be.Skipped, []string{items[2].ID}) {
+		!reflect.DeepEqual(be.Skipped, []string{"b3"}) {
 		t.Errorf("failures %v written %v skipped %v", be.Failures, be.Written, be.Skipped)
 	}
 	if gateCalls != 2 {
@@ -333,3 +343,135 @@ func TestUpdateItemsLinkRemovalAndEtags(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// A rule that spans changes refuses the batch at the check: each change is
+// judged as if the ones before it were written.
+func TestUpdateItemsChecksChangesAgainstTheEarlierOnes(t *testing.T) {
+	ctx := context.Background()
+	refused := func(t *testing.T, err error, id string) {
+		t.Helper()
+		var be *BatchError
+		if !errors.As(err, &be) || !be.Refused || len(be.Failures) != 1 || be.Failures[0].ID != id || len(be.Written) != 0 {
+			t.Fatalf("error = %v, want the check to refuse %s alone, nothing written", err, id)
+		}
+	}
+
+	t.Run("two crossing links close a cycle", func(t *testing.T) {
+		r := newTestResolver(t)
+		items := batchItems(t, r, 2)
+		a, b := items[0].ID, items[1].ID
+		_, err := r.UpdateItems(ctx, []ItemChange{
+			{ID: a, Input: model.UpdateItemInput{AddBlocking: []string{b}}},
+			{ID: b, Input: model.UpdateItemInput{AddBlocking: []string{a}}},
+		})
+		refused(t, err, b)
+		if !strings.Contains(err.Error(), "cycle") {
+			t.Errorf("error = %v, want a cycle", err)
+		}
+		if got, _ := r.Core.Get(a); len(got.Blocking) != 0 {
+			t.Errorf("%s blocking = %v: the first change was written", a, got.Blocking)
+		}
+	})
+
+	t.Run("both sides declare the same link", func(t *testing.T) {
+		r := newTestResolver(t)
+		items := batchItems(t, r, 2)
+		a, b := items[0].ID, items[1].ID
+		_, err := r.UpdateItems(ctx, []ItemChange{
+			{ID: a, Input: model.UpdateItemInput{AddBlocking: []string{b}}},
+			{ID: b, Input: model.UpdateItemInput{AddBlockedBy: []string{a}}},
+		})
+		refused(t, err, b)
+		if !strings.Contains(err.Error(), a+" already blocks "+b) {
+			t.Errorf("error = %v, want the already-blocks refusal", err)
+		}
+	})
+
+	t.Run("a type change of a parent and of its child", func(t *testing.T) {
+		itemsDir := filepath.Join(t.TempDir(), ".beans")
+		if err := os.MkdirAll(itemsDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		epic, epicOnly, epicOrFeature := []string{"epic"}, []string{"epic"}, []string{"epic", "feature"}
+		cfg := config.Default()
+		cfg.Types = []config.TypeOverride{
+			{Name: "epic", Parents: &epic},
+			{Name: "feature", Parents: &epicOnly},
+			{Name: "bug", Parents: &epicOrFeature},
+		}
+		core := itemcore.New(itemsDir, cfg)
+		if err := core.Load(); err != nil {
+			t.Fatal(err)
+		}
+		r := &CoreResolver{Core: core}
+		createTyped(t, r, "beans-e000", "epic", "")
+		createTyped(t, r, "beans-p000", "epic", "beans-e000")
+		createTyped(t, r, "beans-c000", "bug", "beans-p000")
+		// Alone, each is valid: a feature may hang under epic e000, and a
+		// feature c000 may hang under epic p000. Together p000 is a feature
+		// and c000 a feature below it.
+		_, err := r.UpdateItems(ctx, []ItemChange{
+			{ID: "beans-p000", Input: model.UpdateItemInput{Type: strptr("feature")}},
+			{ID: "beans-c000", Input: model.UpdateItemInput{Type: strptr("feature")}},
+		})
+		refused(t, err, "beans-c000")
+		if got, _ := r.Core.Get("beans-p000"); got.Type != "epic" {
+			t.Errorf("p000 type = %q: the first change was written", got.Type)
+		}
+	})
+}
+
+func TestUpdateItemsLinkRemovalFailures(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("the other file cannot be written: the item is still reported written", func(t *testing.T) {
+		r := newTestResolver(t)
+		a, b := edgeItems(t, r)
+		file := filepath.Join(r.Core.Root(), b.Path)
+		if err := os.Chmod(file, 0o444); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(file, 0o644) })
+		if f, err := os.OpenFile(file, os.O_WRONLY, 0); err == nil {
+			f.Close()
+			t.Skip("the file stays writable here (running as root?)")
+		}
+
+		_, err := r.UpdateItems(ctx, []ItemChange{
+			{ID: a.ID, Input: model.UpdateItemInput{RemoveBlocking: []string{b.ID}}},
+		})
+		var be *BatchError
+		if !errors.As(err, &be) || len(be.Written) != 1 || be.Written[0].ID != a.ID {
+			t.Fatalf("error = %v, want %s in written", err, a.ID)
+		}
+		if !strings.Contains(err.Error(), "is written, but removing its link") {
+			t.Errorf("error = %v, want it to say the item is written", err)
+		}
+	})
+
+	t.Run("the item that carries the removal fails: the link is still declared", func(t *testing.T) {
+		r := newTestResolver(t)
+		a, b := edgeItems(t, r)
+		stop := errors.New("gate says no")
+		r.BeforeMutation = func(m Mutation) (bool, error) {
+			if m.Item.ID == b.ID {
+				return false, stop
+			}
+			return false, nil
+		}
+		_, err := r.UpdateItems(ctx, []ItemChange{
+			{ID: a.ID, Input: model.UpdateItemInput{RemoveBlocking: []string{b.ID}}},
+			{ID: b.ID, Input: status("in-progress")},
+		})
+		var be *BatchError
+		if !errors.As(err, &be) || !errors.Is(err, stop) || len(be.Written) != 1 {
+			t.Fatalf("error = %v, want %s written and the gate's error", err, a.ID)
+		}
+		if want := "the link with " + a.ID + " is still declared"; !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %v, want %q", err, want)
+		}
+		if _, inB := edgeDeclared(t, r, a.ID, b.ID); !inB {
+			t.Error("the edge is gone from b although b was not written")
+		}
+	})
+}

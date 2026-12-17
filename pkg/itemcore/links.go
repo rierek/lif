@@ -2,6 +2,7 @@ package itemcore
 
 import (
 	"cmp"
+	"errors"
 	"maps"
 	"slices"
 	"sort"
@@ -1066,12 +1067,12 @@ type BlockingEdge struct {
 // RemoveBlockingEdges removes every given edge from the item that declares it:
 // from the blocked_by list of the waiting item and from the blocking list of
 // the blocker, wherever the edge is declared (one or both). Every other link,
-// including parent, stays. Each changed item is saved once, through the same
-// path as FixBrokenLinks. An edge nobody declares is ignored.
+// including parent, stays. Each changed item is saved once, through Update, so
+// the write runs under the file lock, against the etag of the file as it is
+// now (a stale copy is reloaded and the edit applied again), and goes to the
+// worktree an item is linked to; an item with unsaved edits stays unsaved. An
+// edge nobody declares is ignored.
 func (c *Core) RemoveBlockingEdges(edges []BlockingEdge) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
 	drop := make(map[BlockingEdge]bool, len(edges))
 	touched := make([]string, 0, 2*len(edges))
 	for _, e := range edges {
@@ -1082,20 +1083,46 @@ func (c *Core) RemoveBlockingEdges(edges []BlockingEdge) error {
 	touched = slices.Compact(touched)
 
 	for _, id := range touched {
-		b, ok := c.items[id]
-		if !ok {
-			continue
-		}
-		blockedBy, blocking := len(b.BlockedBy), len(b.Blocking)
-		b.BlockedBy = slices.DeleteFunc(b.BlockedBy, func(x string) bool { return drop[BlockingEdge{Blocker: x, Waiting: id}] })
-		b.Blocking = slices.DeleteFunc(b.Blocking, func(x string) bool { return drop[BlockingEdge{Blocker: id, Waiting: x}] })
-		if len(b.BlockedBy) == blockedBy && len(b.Blocking) == blocking {
-			continue
-		}
-		c.invalidateIncomingLocked()
-		if err := c.saveToDisk(b); err != nil {
+		if err := c.dropEdgesFrom(id, drop); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// staleRetries bounds the reload and retry of dropEdgesFrom: every failed
+// attempt means another writer succeeded in between.
+const staleRetries = 100
+
+// dropEdgesFrom removes the edges of drop that item id declares, with one
+// Update. An id that is not an item is skipped.
+func (c *Core) dropEdgesFrom(id string, drop map[BlockingEdge]bool) error {
+	for attempt := 0; ; attempt++ {
+		b, err := c.Get(id)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		blockedBy, blocking := len(b.BlockedBy), len(b.Blocking)
+		etag := b.ETag()
+		b.BlockedBy = slices.DeleteFunc(b.BlockedBy, func(x string) bool { return drop[BlockingEdge{Blocker: x, Waiting: id}] })
+		b.Blocking = slices.DeleteFunc(b.Blocking, func(x string) bool { return drop[BlockingEdge{Blocker: id, Waiting: x}] })
+		if len(b.BlockedBy) == blockedBy && len(b.Blocking) == blocking {
+			return nil
+		}
+		var opts []UpdateOption
+		if c.IsDirty(id) && c.WorktreeForItem(id) == "" {
+			opts = append(opts, WithPersist(false))
+		}
+		err = c.Update(b, &etag, opts...)
+		var mismatch *ETagMismatchError
+		if !errors.As(err, &mismatch) || attempt >= staleRetries {
+			return err
+		}
+		if err := c.ReloadItem(id); err != nil {
+			return err
+		}
+	}
 }

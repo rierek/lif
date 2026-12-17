@@ -2,6 +2,7 @@ package itemcore
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -410,5 +411,43 @@ func TestDelete_keepsTheItemRecoverableWhenALinkCannotBeRemoved(t *testing.T) {
 	}
 	if w, _ := c.Get("tp-dddd"); len(w.BlockedBy) != 1 || w.BlockedBy[0] != "tp-aaaa" {
 		t.Errorf("blocked_by of the waiter = %v, want the link back", w.BlockedBy)
+	}
+}
+
+func TestRestore_afterADeleteTheWatcherHasNotSeenYet(t *testing.T) {
+	c := newTrashCore(t)
+	stale, err := c.Get("tp-aaaa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Delete("tp-aaaa", nil); err != nil {
+		t.Fatal(err)
+	}
+	// Another process deleted the file; this core still holds the item.
+	c.mu.Lock()
+	c.setItemLocked(stale.ID, stale)
+	c.mainPaths[stale.ID] = stale.Path
+	c.mu.Unlock()
+
+	if _, _, err := c.Restore("tp-aaaa"); err != nil {
+		t.Fatalf("Restore refused an item whose file is gone from disk: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(c.Root(), stale.Path)); err != nil {
+		t.Errorf("the item file is not back: %v", err)
+	}
+}
+
+func TestRestore_stillRefusesAnItemWhoseFileIsThere(t *testing.T) {
+	c := newTrashCore(t)
+	if err := c.Delete("tp-aaaa", nil); err != nil {
+		t.Fatal(err)
+	}
+	// A new item takes the ID with a file of its own.
+	other := filepath.Join(c.Root(), "tp-aaaa--other.md")
+	if err := os.WriteFile(other, []byte("---\n# tp-aaaa\ntitle: Other\nstatus: todo\ntype: epic\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.Restore("tp-aaaa"); !errors.Is(err, ErrRestoreConflict) {
+		t.Fatalf("err = %v, want a restore conflict", err)
 	}
 }

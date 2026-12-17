@@ -136,7 +136,7 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 /** A cell of the button group. */
 const CELL = cn("inline-flex min-h-9 items-center gap-1.5 px-3 text-sm text-text hover:bg-inset data-popup-open:bg-inset", FOCUS)
 /** Narrower than 28rem the cells give up some padding so the group, with two host switches, fits a phone. */
-const CELL_TIGHT = "@max-md:px-2"
+const CELL_TIGHT = "@max-md/toolbar:px-2"
 const BADGE = "rounded-full bg-brand px-1.5 text-xs font-semibold text-brand-text"
 
 /** A switch for the `menu` slot: a cell of the group that stays pressed (`aria-pressed`), neutral tint and bold text when on. */
@@ -197,7 +197,7 @@ export function DataViewToolbar<T>({
   }
 
   return (
-    <div ref={root} className={cn("@container flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
+    <div ref={root} className={cn("@container/toolbar flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         {before}
         <div role="group" aria-label={labels.group} className="inline-flex items-stretch divide-x divide-border overflow-hidden rounded-md border border-border-strong bg-canvas">
@@ -207,13 +207,13 @@ export function DataViewToolbar<T>({
             placeholder={labels.search}
             value={state.search}
             onChange={(e) => onChange({ ...state, search: e.target.value })}
-            className="min-h-9 w-48 min-w-0 bg-transparent @max-2xl:w-36 @max-md:w-32 px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
+            className="min-h-9 w-48 min-w-0 bg-transparent @max-2xl/toolbar:w-36 @max-md/toolbar:w-32 px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
           />
           <button {...filterPopup.props} aria-label={chips.length > 0 ? labels.filterSet(chips.length) : undefined} title={labels.filter} className={CELL}>
             <Icon>
               <path d="M2 3h12L9.5 8.5V13l-3 1V8.5z" />
             </Icon>
-            <span className="@max-2xl:sr-only">{labels.filter}</span>
+            <span className="@max-2xl/toolbar:sr-only">{labels.filter}</span>
             {chips.length > 0 && " "}
             {chips.length > 0 && (
               <span aria-hidden className={BADGE} data-slot="filter-count">
@@ -225,7 +225,7 @@ export function DataViewToolbar<T>({
             <Icon>
               <path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5" />
             </Icon>
-            <span className="@max-2xl:sr-only">{sortName}</span>
+            <span className="@max-2xl/toolbar:sr-only">{sortName}</span>
             {state.sort.length > 0 && " "}
             {state.sort.length > 0 && (
               <span aria-hidden className={BADGE} data-slot="sort-count">
@@ -245,15 +245,15 @@ export function DataViewToolbar<T>({
               onChange(clearAll(state))
             }}
             title={labels.clearAll}
-            className={cn("inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 whitespace-nowrap text-text-muted hover:text-text @max-2xl:min-w-9 @2xl:underline", FOCUS, !hasFilter(state, columns) && "invisible")}
+            className={cn("inline-flex min-h-9 items-center justify-center gap-1 rounded-md px-2 whitespace-nowrap text-text-muted hover:text-text @max-2xl/toolbar:min-w-9 @2xl/toolbar:underline", FOCUS, !hasFilter(state, columns) && "invisible")}
           >
             {/* Under 42rem the bar has no room for the word: a cross stands for it and the name stays for screen readers. */}
-            <span className="@2xl:hidden">
+            <span className="@2xl/toolbar:hidden">
               <Icon>
                 <path d="m4 4 8 8M12 4l-8 8" />
               </Icon>
             </span>
-            <span className="@max-2xl:sr-only">{labels.clearAll}</span>
+            <span className="@max-2xl/toolbar:sr-only">{labels.clearAll}</span>
           </button>
           <span role="status" data-slot="result" className="whitespace-nowrap text-text-muted">
             {labels.result(counted, total ?? rows.length)}

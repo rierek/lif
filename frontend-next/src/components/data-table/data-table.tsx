@@ -215,19 +215,32 @@ function HeaderMenu<T>({
  * The Columns button and its menu: show and hide columns, the last visible column stays. The table renders it in its own toolbar row;
  * a host that turns that row off with `toolbarRow={false}` places it in its own bar. The menu changes only `view.hidden`.
  */
-export function DataTableColumnsMenu<T>({ columns, view, labels: custom, onView }: { columns: readonly Column<T>[]; view: TableView; labels?: Partial<DataTableLabels>; onView: (view: TableView) => void }) {
+export function DataTableColumnsMenu<T>({
+  columns,
+  view,
+  labels: custom,
+  onView,
+  elsewhere,
+}: {
+  columns: readonly Column<T>[]
+  view: TableView
+  labels?: Partial<DataTableLabels>
+  onView: (view: TableView) => void
+  /** Columns the host shows in another way (id: where), say in group headings: listed unchecked and disabled, with that hint. */
+  elsewhere?: Readonly<Record<string, string>>
+}) {
   const { mod, props, popup } = useMenuTrigger(loadTableMenus)
   const labels = { ...DEFAULT_LABELS, ...custom }
   return (
     <>
       {/* In a toolbar that is a container narrower than 42rem the word gives way to an icon; the name stays (title and screen reader). */}
-      <button {...props} title={labels.columns} className={cn(BUTTON, "@max-2xl:inline-flex @max-2xl:min-h-9 @max-2xl:items-center")}>
-        <svg viewBox="0 0 16 16" aria-hidden className="hidden size-3.5 shrink-0 fill-none stroke-current stroke-2 @max-2xl:block">
+      <button {...props} title={labels.columns} className={cn(BUTTON, "@max-2xl/toolbar:inline-flex @max-2xl/toolbar:min-h-9 @max-2xl/toolbar:items-center")}>
+        <svg viewBox="0 0 16 16" aria-hidden className="hidden size-3.5 shrink-0 fill-none stroke-current stroke-2 @max-2xl/toolbar:block">
           <path d="M2.5 3.5h11v9h-11zM6.2 3.5v9M9.8 3.5v9" />
         </svg>
-        <span className="@max-2xl:sr-only">{labels.columns}</span>
+        <span className="@max-2xl/toolbar:sr-only">{labels.columns}</span>
       </button>
-      {mod && <mod.ColumnsPopup popup={popup} columns={columns} view={view} onView={onView} />}
+      {mod && <mod.ColumnsPopup popup={popup} columns={columns} view={view} onView={onView} elsewhere={elsewhere} />}
     </>
   )
 }
@@ -422,7 +435,9 @@ export function DataTable<T>({
     const height = headRef.current?.offsetHeight ?? 0
     if (virtual && height !== headHeight) setHeadHeight(height)
   })
-  const heightOf = (data: T) => (heading?.(data) !== undefined ? virtual?.headingHeight : undefined) ?? virtual?.rowHeight ?? 0
+  // A heading row: `heading` returns content for it. `null` is no content, the same here and where the row is drawn.
+  const headingOf = (data: T) => heading?.(data) ?? undefined
+  const heightOf = (data: T) => (headingOf(data) !== undefined ? virtual?.headingHeight : undefined) ?? virtual?.rowHeight ?? 0
   const virtualizer = useVirtualizer({
     count: virtual ? sorted.length : 0,
     getScrollElement: () => scrollRef.current,
@@ -431,19 +446,29 @@ export function DataTable<T>({
     scrollMargin: headHeight,
     scrollPaddingStart: headHeight,
   })
-  // The virtualizer keeps measured sizes until told: a new row height (a narrower window) needs a new measure. The same rows stay in view:
-  // the offset follows the height, from the last offset the person scrolled to (the browser's own scroll anchoring is off, see below).
+  // The virtualizer keeps measured sizes until told: a new row height (a narrower window) needs a new measure, and so do rows that change
+  // order while heading rows differ in height from the others (the headings in between change index, the sizes stay with the old index).
+  // On a new row height the same rows stay in view: the first row below the header keeps its place, from the last offset the person
+  // scrolled to (the browser's own scroll anchoring is off, see below).
   const top = useRef(0)
   const lastRowHeight = useRef(virtual?.rowHeight)
   useLayoutEffect(() => {
     const was = lastRowHeight.current
     lastRowHeight.current = virtual?.rowHeight
-    if (scrollRef.current && was && virtual?.rowHeight && was !== virtual.rowHeight) {
-      top.current = (top.current * virtual.rowHeight) / was // not waiting for the scroll event: a second change may come first
-      scrollRef.current.scrollTop = top.current
+    const box = scrollRef.current
+    let anchor: { index: number; part: number } | undefined
+    if (box && was && virtual?.rowHeight && was !== virtual.rowHeight) {
+      const at = top.current + headHeight // the first row below the sticky header
+      const item = virtualizer.getVirtualItems().find((v) => v.end > at)
+      if (item) anchor = { index: item.index, part: (at - item.start) / item.size }
     }
     virtualizer.measure()
-  }, [virtual?.rowHeight, virtual?.headingHeight])
+    if (box && anchor) {
+      const [start] = virtualizer.getOffsetForIndex(anchor.index, "start") ?? [0] // where the row sits below the header
+      top.current = start + anchor.part * heightOf(sorted[anchor.index]!.original) // not waiting for the scroll event: a second change may come first
+      box.scrollTop = top.current
+    }
+  }, [virtual?.rowHeight, virtual?.headingHeight, virtual?.headingHeight && sorted])
   // The key of the row that gets focus as soon as it is rendered: a row that is scrolled to is not in the page yet. A key, not an index:
   // a sort between the key press and the render cannot move the focus to another row.
   const wanted = useRef<string | null>(null)
@@ -610,7 +635,7 @@ export function DataTable<T>({
                   tabIndex={row.id === stop ? 0 : -1}
                   actions={actionsFor(row.original)}
                   quietActions={actionsOnHover}
-                  heading={heading?.(row.original) ?? undefined}
+                  heading={headingOf(row.original)}
                   span={spanAll}
                   labels={labels}
                   height={virtual && heightOf(row.original)}

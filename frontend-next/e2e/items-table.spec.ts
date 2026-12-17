@@ -193,4 +193,32 @@ test.describe('items table', () => {
     await page.keyboard.press('Escape');
     await expect(row.getByTestId('meta')).toHaveText('epic · high');
   });
+
+  test('the Columns menu lists Status as taken while it shows in the headings, and on a phone under the title', async ({ page, lif }, testInfo) => {
+    const phone = testInfo.project.name === 'phone';
+    await lif.create('Phone status', { status: 'todo', type: 'task' });
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(page.getByRole('row', { name: /Phone status/ })).toBeVisible();
+    const status = () => page.getByRole('menuitemcheckbox', { name: /^Status/ });
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await expect(status()).toHaveAttribute('aria-checked', 'false');
+    await expect(status()).toHaveAttribute('aria-disabled', 'true');
+    await expect(status()).toContainText('Shown in the group headings');
+    await page.keyboard.press('Escape');
+    // Searched, the headings are gone: a desk shows the column, a phone the status in the line under the title.
+    await page.getByRole('searchbox').fill('status');
+    const row = page.getByRole('row', { name: /Phone status/ });
+    await expect(row).toBeVisible();
+    await page.getByRole('button', { name: 'Columns' }).click();
+    if (phone) {
+      await expect(page.getByRole('columnheader', { name: /Status/ })).toBeHidden();
+      await expect(row.getByTestId('meta')).toContainText('todo');
+      await expect(status()).toHaveAttribute('aria-disabled', 'true');
+      await expect(status()).toContainText('Shown under the title');
+    } else {
+      await expect(page.getByRole('columnheader', { name: /Status/ })).toBeVisible();
+      await expect(status()).toHaveAttribute('aria-checked', 'true');
+      await expect(status()).not.toHaveAttribute('aria-disabled', 'true');
+    }
+  });
 });

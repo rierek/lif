@@ -100,6 +100,12 @@ export interface ItemsTableProps {
   narrow?: boolean;
 }
 
+/** Where the Status column goes when it is not a column: in the section headings while grouped, under the title on a phone. Undefined: it is a column. */
+export function statusElsewhere(state: DataViewState, filtered: boolean, narrow: boolean): string | undefined {
+  if (state.sort.length === 0 && !filtered) return 'Shown in the group headings';
+  return narrow ? 'Shown under the title' : undefined;
+}
+
 /**
  * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows.
  * The host (the items page) has already searched and filtered `rows`.
@@ -113,8 +119,8 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
   const sections = state.sort.length === 0 && !filtered;
   // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.
   const own = isOwnSort(state.sort);
-  // The section headings carry the status, so the Status column shows only where there are none. The state keeps what a person chose.
-  const dropped = sections && !state.hidden.includes('status');
+  // The section headings carry the status, and a phone puts it under the title: the Status column shows only where neither is so. The state keeps what a person chose.
+  const dropped = statusElsewhere(state, filtered, narrow) !== undefined && !state.hidden.includes('status');
   const view = useMemo(
     () => ({ ...state, sort: own ? [] : state.sort, hidden: dropped ? [...state.hidden, 'status'] : state.hidden }),
     [own, state, dropped]

@@ -1,5 +1,6 @@
 import { useNavigate, useParams, useRouter } from '@tanstack/react-router';
 import { useMemo } from 'react';
+import { ItemHeaderMeta } from '@/components/item-detail/header-meta';
 import { ItemContent, type ItemNav } from '@/components/item-detail/item-content';
 import { searchToView, viewToSearch } from '@/lib/view-url';
 
@@ -18,5 +19,11 @@ export function ItemDetails() {
     }),
     [navigate, router]
   );
-  return <ItemContent id={id} nav={nav} />;
+  // Interim: the drawer shell of beans-1osa puts ItemHeaderMeta in its header under the title; then drop it here.
+  return (
+    <div className="@container grid grid-cols-1 gap-5">
+      <ItemHeaderMeta id={id} />
+      <ItemContent id={id} nav={nav} />
+    </div>
+  );
 }

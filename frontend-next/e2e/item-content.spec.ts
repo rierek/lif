@@ -3,19 +3,25 @@ import { test, expect } from './app';
 // The drawer content: every field of an item with its relations and children, read only.
 
 test.describe('item content', () => {
-  test('a bare item shows every group, None where it has no content', async ({ app, lif }) => {
+  test('a bare item shows one quiet line for no relations and nothing else empty', async ({ app, lif }) => {
     const id = await lif.create('Bare');
     await app.goto(`/items/${id}/details`);
     const details = app.items.details();
-    for (const name of ['Parent', 'Children', 'Blocked by', 'Blocking', 'Extra keys', 'Description', 'Attachments']) {
-      const group = details.locator('section', { has: app.page.getByRole('heading', { name: new RegExp(`^${name}`) }) });
-      await expect(group, name).toContainText('None');
+    await expect(details).toContainText('No children, not blocking, not blocked.');
+    for (const name of ['Parent', 'Children', 'Blocked by', 'Blocking', 'Properties', 'Description', 'Attachments']) {
+      await expect(details.getByRole('heading', { name: new RegExp(`^${name}`) }), name).toHaveCount(0);
     }
+    await expect(details.getByText('None', { exact: true })).toHaveCount(0);
     await expect(details.getByRole('heading', { name: 'File' })).toBeVisible();
     await expect(details.getByTestId('etag')).not.toBeEmpty();
     await expect(details.getByTestId('path')).toContainText(id);
     await expect(details.locator('time')).toHaveCount(2);
     await expect(details.getByTestId('blocked')).toHaveCount(0);
+    // The id, status, type and priority are one quiet line, the id a button that copies it.
+    const meta = app.page.getByTestId('item-meta');
+    await expect(meta.getByRole('button', { name: new RegExp(id) })).toHaveText(id);
+    await expect(meta.getByTestId('status')).toBeVisible();
+    await expect(meta.getByTestId('type')).toBeVisible();
   });
 
   test('the body is Markdown (HTML stays text), extra keys are sorted, attachments are plain names', async ({ app, lif }) => {
@@ -34,7 +40,7 @@ test.describe('item content', () => {
     await expect(description).toContainText('<b>raw</b>');
     await expect(description.locator('a[href^="javascript"]')).toHaveCount(0);
     await expect(details.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['alpha', 'beta']);
-    await expect(details.locator('dt.font-mono')).toHaveText(['alpha', 'zeta']);
+    await expect(details.getByTestId('extra-key')).toHaveText(['alpha', 'zeta']);
     const attachments = details.locator('section', { has: app.page.getByRole('heading', { name: 'Attachments' }) });
     await expect(attachments.getByRole('listitem')).toHaveText(['a.png', 'b.txt']);
     await expect(attachments.locator('a')).toHaveCount(0);
@@ -50,7 +56,7 @@ test.describe('item content', () => {
     await lif.create('Kid one', { parent: subject, status: 'in-progress' });
     await app.goto(`/items/${subject}/details`);
     const details = app.items.details();
-    const parent = details.locator('section', { has: app.page.getByRole('heading', { name: 'Parent' }) });
+    const parent = details.getByTestId('parent');
     await expect(parent.getByRole('link', { name: 'Mid' })).toHaveAttribute('href', new RegExp(`/items/${mid}/details`));
     const kids = details.getByTestId('child');
     await expect(details.getByRole('heading', { name: /^Children/ })).toContainText('(2)');
@@ -66,36 +72,49 @@ test.describe('item content', () => {
     await expect(app.items.drawerTitle('Mid')).toBeVisible();
   });
 
-  test('a long child title is cut to one line; the chips drop below it on the narrow drawer', async ({ app, lif }) => {
+  test('a long child title takes two lines at most; status is the dot, no chips take the row', async ({ app, lif }) => {
     const parent = await lif.create('Holder', { type: 'epic' });
     const long = `A child title that is far too long for one line of the drawer ${'and goes on '.repeat(12)}to the end`;
-    await lif.create(long, { parent, priority: 'high' });
+    await lif.create(long, { parent, priority: 'high', status: 'in-progress' });
     await app.goto(`/items/${parent}/details`);
     const row = app.items.details().getByTestId('child');
     await expect(row).toHaveCount(1);
     const link = row.getByRole('link');
     await expect(link).toHaveAttribute('title', long);
-    const [rowBox, linkBox, chipBox] = await Promise.all([row.boundingBox(), link.boundingBox(), row.getByTestId('status').boundingBox()]);
-    const em = await row.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    expect(linkBox!.height).toBeLessThan(40); // one text line, not a wrapped block
-    expect(linkBox!.width).toBeGreaterThan(em * 6); // 12ch is the least the title gets
-    expect(rowBox!.height).toBeLessThan(70); // title line plus chip line
-    // The 320 px drawer cannot hold three chips and 12ch of title: the chips sit whole below the title, inside the row.
-    expect(chipBox!.y).toBeGreaterThanOrEqual(linkBox!.y + linkBox!.height - 1);
-    expect(chipBox!.y + chipBox!.height).toBeLessThanOrEqual(rowBox!.y + rowBox!.height);
-    expect(chipBox!.x + chipBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
-    expect(await link.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    const dot = row.getByTestId('status');
+    await expect(dot).toHaveAccessibleName('in-progress');
+    await expect(row).not.toContainText('in-progress'); // the status word is the dot's name and tooltip only
+    const [rowBox, linkBox, dotBox] = await Promise.all([row.boundingBox(), link.boundingBox(), dot.boundingBox()]);
+    const line = await link.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+    expect(linkBox!.height).toBeLessThanOrEqual(line * 2 + 1); // two lines at most
+    expect(rowBox!.height).toBeLessThan(line * 2 + 16);
+    expect(dotBox!.x + dotBox!.width).toBeLessThanOrEqual(linkBox!.x + 1); // the dot sits left of the title
+    expect(linkBox!.width).toBeGreaterThan(rowBox!.width * 0.8); // and the title gets the room
+    expect(await link.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true); // cut with an ellipsis
+  });
+
+  test('a long extra value shows two lines, the button opens it in place', async ({ app, lif }) => {
+    const id = await lif.create('Clamp', { extra: { summary: `Words that go on ${'and on '.repeat(40)}to the end.` } });
+    await app.goto(`/items/${id}/details`);
+    const value = app.items.details().getByTestId('extra');
+    const text = value.locator('span');
+    const line = await text.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+    expect((await text.boundingBox())!.height).toBeLessThanOrEqual(line * 2 + 1);
+    await value.getByRole('button', { name: 'Show more' }).click();
+    expect((await text.boundingBox())!.height).toBeGreaterThan(line * 3);
+    await expect(value.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   test('an extra-key value wraps at spaces; one long token breaks inside the drawer', async ({ app, lif }) => {
     const id = await lif.create('Extras', { extra: { goal: 'leaving '.repeat(40).trim(), token: 'x'.repeat(300) } });
     await app.goto(`/items/${id}/details`);
     const details = app.items.details();
-    const [goal, token] = [details.locator('dd', { hasText: 'leaving' }), details.locator('dd', { hasText: /^x{300}$/ })];
+    const [goal, token] = [details.getByTestId('extra').filter({ hasText: 'leaving' }), details.getByTestId('extra').filter({ hasText: 'xxxxxxxxxx' })];
     await expect(goal).toHaveCount(1);
+    await goal.getByRole('button', { name: 'Show more' }).click(); // the clamp hides the rest; wrapping is read on the whole text
     // Every word sits on one line: no word is split across two line boxes.
     const split = await goal.evaluate((dd) => {
-      const text = dd.firstChild as Text;
+      const text = dd.querySelector('span')!.firstChild as Text;
       return [...text.data.matchAll(/\S+/g)].filter((m) => {
         const range = document.createRange();
         range.setStart(text, m.index!);
@@ -118,22 +137,91 @@ test.describe('item content', () => {
     for (const what of ['Parent', 'Blocker']) {
       const link = details.locator(`a[title^="${what} title"]`).first();
       await expect(link).toBeVisible();
-      expect(await link.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+      expect(await link.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true); // cut after two lines
     }
     const dialog = app.page.getByRole('dialog');
     expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+
+  test('a long description is a preview with a button; the modal reads it whole and returns focus', async ({ app, lif }) => {
+    const long = Array.from({ length: 60 }, (_, n) => `Line ${n + 1} of the description.`).join('\n\n');
+    const id = await lif.create('Long text', { body: long });
+    const short = await lif.create('Short text', { body: 'Just one line.' });
+    await app.goto(`/items/${short}/details`);
+    await expect(app.items.details()).toContainText('Just one line.');
+    await expect(app.page.getByRole('button', { name: 'Read full description' })).toHaveCount(0);
+
+    await app.goto(`/items/${id}/details`);
+    const details = app.items.details();
+    await expect(details).toContainText('Line 1 of');
+    const button = app.page.getByRole('button', { name: 'Read full description' });
+    await expect(button).toBeVisible();
+    await expect(details.getByText('Line 60 of the description.')).not.toBeInViewport(); // cut off in the preview
+    await button.click();
+    const modal = app.page.getByRole('dialog', { name: 'Long text: description' });
+    await expect(modal.getByText('Line 60 of the description.')).toBeVisible();
+    const width = await modal.getByText('Line 1 of').evaluate((el) => el.getBoundingClientRect().width);
+    expect(width).toBeLessThanOrEqual(80 * 16);
+    await app.page.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    await expect(details).toBeVisible(); // the drawer stays
+    await expect(button).toBeFocused();
+  });
+
+  test('remote media waits for a click: no request before it, the one embed after it', async ({ app, lif }) => {
+    const requested: string[] = [];
+    await app.page.route('http://media.example.test/**', (route) => {
+      requested.push(route.request().url());
+      // A 1x1 transparent PNG.
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+      return route.fulfill({ contentType: 'image/png', body: png });
+    });
+    const id = await lif.create('Pictures', {
+      body: 'Intro\n\n![first](http://media.example.test/one.png)\n\n![second](http://media.example.test/two.png)\n\n[a file](http://media.example.test/doc.pdf)'
+    });
+    await app.goto(`/items/${id}/details`);
+    const details = app.items.details();
+    const placeholders = details.getByRole('link', { name: 'Load image from media.example.test' });
+    await expect(placeholders).toHaveCount(2);
+    await expect(details.locator('img')).toHaveCount(0);
+    await app.page.waitForLoadState('networkidle');
+    expect(requested).toEqual([]);
+    await placeholders.first().click();
+    await expect(details.locator('img')).toHaveCount(1);
+    await expect(placeholders).toHaveCount(1); // the other stays a placeholder
+    await expect.poll(() => requested).toEqual(['http://media.example.test/one.png']);
+  });
+
+  test('wide: main column beside a side column; the description shows whole, no button', async ({ app, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'a phone sheet is never wide');
+    const long = Array.from({ length: 60 }, (_, n) => `Line ${n + 1} of the description.`).join('\n\n');
+    const parent = await lif.create('Holder', { type: 'milestone' });
+    const id = await lif.create('Wide', { type: 'epic', body: long, parent, extra: { goal: 'a goal' } });
+    await lif.create('Kid', { parent: id });
+    await app.goto(`/items/${id}/details`);
+    const details = app.items.details();
+    await expect(details.getByText('Line 1 of')).toBeVisible();
+    await app.page.addStyleTag({ content: '[role=dialog]{width:70rem!important;max-width:none!important}' }); // a wide drawer
+    await expect(details.getByText('Line 60 of the description.')).toBeVisible();
+    await expect(app.page.getByRole('button', { name: 'Read full description' })).toHaveCount(0);
+    const [main, side] = await Promise.all([
+      details.getByRole('heading', { name: /^Children/ }).boundingBox(),
+      details.getByRole('heading', { name: 'Properties' }).boundingBox()
+    ]);
+    expect(side!.x).toBeGreaterThan(main!.x + 300); // the side column sits right of the main column
+    expect(side!.y).toBeLessThan(main!.y + 40); // and starts at the top with it
   });
 
   test('children follow the store while the drawer is open', async ({ app, lif }) => {
     const parent = await lif.create('Holder', { type: 'epic' });
     await app.goto(`/items/${parent}/details`);
     const details = app.items.details();
-    await expect(details.getByRole('heading', { name: /^Children/ })).toContainText('(0)');
+    await expect(details).toContainText('No children, not blocking, not blocked.');
     const kid = await lif.create('Late kid', { parent });
     await expect(details.getByTestId('child')).toHaveCount(1, { timeout: 5_000 });
     await expect(details.getByRole('heading', { name: /^Children/ })).toContainText('(1)');
     lif.update(kid, { status: 'completed' });
-    await expect(details.getByTestId('child').getByTestId('status')).toContainText('completed');
+    await expect(details.getByTestId('child').getByTestId('status')).toHaveAccessibleName('completed');
   });
 
   test('blocked by and blocking say where the link is written; a done blocker is marked', async ({ app, lif }) => {
@@ -148,13 +236,14 @@ test.describe('item content', () => {
     const details = app.items.details();
     const blockedBy = details.locator('section', { has: app.page.getByRole('heading', { name: 'Blocked by' }) });
     const entry = (name: string) => blockedBy.getByTestId('relation').filter({ hasText: name });
-    await expect(entry('Own blocker')).toContainText('listed here');
-    await expect(entry('Blocks subject')).toContainText('listed on the other item');
+    // Listed on the other item: a small icon with its tooltip; written here: none.
+    await expect(entry('Own blocker').getByTestId('listed-other')).toHaveCount(0);
+    await expect(entry('Blocks subject').getByTestId('listed-other')).toHaveAccessibleName('Listed on the other item');
     await expect(entry('Done blocker')).toHaveAttribute('data-done', 'true');
     await expect(entry('Own blocker')).toHaveAttribute('data-done', 'false');
     const blocking = details.locator('section', { has: app.page.getByRole('heading', { name: 'Blocking' }) });
-    await expect(blocking.getByTestId('relation').filter({ hasText: 'Later work' })).toContainText('listed here');
-    await expect(blocking.getByTestId('relation').filter({ hasText: 'Waits on subject' })).toContainText('listed on the other item');
+    await expect(blocking.getByTestId('relation').filter({ hasText: 'Later work' }).getByTestId('listed-other')).toHaveCount(0);
+    await expect(blocking.getByTestId('relation').filter({ hasText: 'Waits on subject' }).getByTestId('listed-other')).toHaveCount(1);
     // The server's filters name the same items: those that block the subject, and those it blocks.
     const titles = async (filter: string) =>
       (await lif.graphql<{ items: { title: string }[] }>(`{ items(filter: { ${filter}: "${subject}" }) { title } }`)).items.map((i) => i.title);

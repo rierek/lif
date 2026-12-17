@@ -29,6 +29,10 @@ export function ParentControls({ id, parentId }: { id: string; parentId: string 
     giveBack.current = true;
     setPicking(false);
   };
+  // A write that goes off while the picker is open (conflict, stale item): close it; focus lands on Change parent, which names the reason.
+  useEffect(() => {
+    if (off !== null && picking) close();
+  }, [off, picking]);
   // A control that is off stays in the page order and names its reason; it does nothing.
   const guard = (run: () => void) => () => {
     if (off === null) run();
@@ -44,7 +48,6 @@ export function ParentControls({ id, parentId }: { id: string; parentId: string 
               parentFor={{ items: id }}
               label="New parent"
               exclude={parentId ? [parentId] : undefined}
-              off={off}
               autoFocus
               onPick={(parent) => {
                 close();

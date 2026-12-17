@@ -2,6 +2,8 @@ import { test, expect } from './app';
 
 // Undo of the last bulk change (desk only).
 
+const GRID = '[role="grid"][aria-label="Items"]';
+
 const metaOf = (lif: { run: (args: string[]) => string }, id: string) => () => lif.run(['show', id, '--meta']);
 
 test.beforeEach(({}, testInfo) => {
@@ -110,7 +112,7 @@ test.describe('bulk undo', () => {
     await expect(app.bulk.count()).toBeFocused();
   });
 
-  test('the bar, its result and Undo stay when the change moves the checked rows out of the view', async ({ lif, app }) => {
+  test('the bar, its result and Undo stay when the change moves the checked rows out of the view', async ({ page, lif, app }) => {
     const a = await lif.create('Um A', { status: 'todo' });
     const b = await lif.create('Um B', { status: 'todo' });
     await app.goto('/items?f.status=todo');
@@ -131,7 +133,32 @@ test.describe('bulk undo', () => {
     await expect.poll(metaOf(lif, a)).toContain('status: todo');
     expect(metaOf(lif, b)()).toContain('status: todo');
     await expect(app.bulk.undo()).toHaveCount(0);
-    await app.bulk.done().click();
+    // Clear closes the bar, and the button went with it: the focus goes to the list.
+    await app.bulk.clear().click();
+    await expect(app.bulk.bar()).toHaveCount(0);
+    await expect(page.locator(`${GRID} :focus, ${GRID}:focus`)).toHaveCount(1);
+  });
+
+  test('the bar stays when the push of the list removes the rows before the answer of the write arrives', async ({ page, lif, app }) => {
+    await lif.create('Ud A', { status: 'todo' });
+    await lif.create('Ud B', { status: 'todo' });
+    await page.route(
+      (url) => url.pathname.endsWith('/api/graphql'),
+      async (route) => {
+        if (route.request().method() !== 'POST' || !/UpdateItems/.test(route.request().postData() ?? '')) return route.fallback();
+        const response = await route.fetch(); // the server writes now, the list is pushed, the page hears the answer 2 s later
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await route.fulfill({ response });
+      }
+    );
+    await app.goto('/items?f.status=todo');
+    for (const title of ['Ud A', 'Ud B']) await app.bulk.box(title).check();
+    await app.bulk.action('Status').click();
+    await app.bulk.choice('in-progress').click();
+    await expect(app.bulk.box('Ud A')).toHaveCount(0);
+    await expect(app.bulk.bar()).toBeVisible();
+    await expect(app.bulk.done()).toHaveText('Changed 2 items', { timeout: 10_000 });
+    await expect(app.bulk.undo()).toBeVisible();
   });
 
   test('a parent the change created is kept, and the bar says so', async ({ page, lif, app }) => {

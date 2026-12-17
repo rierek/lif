@@ -29,6 +29,18 @@ const ItemDrawer = lazy(() => import('@/routes/item-drawer'));
 const NONE: ReadonlySet<string> = new Set();
 const TABLE = '[role="grid"][aria-label="Items"]';
 
+/** Where the focus goes when nothing in the list names a row: the grid's tab stop, else the table, else (no grid is drawn) the search box. */
+function listStop(): HTMLElement | null {
+  const table = document.querySelector<HTMLElement>(TABLE);
+  const stop = table?.querySelector<HTMLElement>('tr[tabindex="0"]');
+  if (stop) return stop;
+  if (table) {
+    table.tabIndex = -1; // a table takes the focus only by script
+    return table;
+  }
+  return document.querySelector<HTMLElement>('input[aria-label="Search items"]');
+}
+
 export function ItemsPage() {
   const navigate = useNavigate();
   const { history } = useRouter();
@@ -72,6 +84,13 @@ export function ItemsPage() {
   const [checked, setChecked] = useState<ReadonlySet<string>>(NONE);
   // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
   const [keepBar, setKeepBar] = useState(false);
+  const barOpen = checked.size > 0 || keepBar;
+  const barWasOpen = useRef(false);
+  useEffect(() => {
+    // The bar and the button that closed it are gone: the focus is on the page, so it goes to the list.
+    if (barWasOpen.current && !barOpen && document.activeElement === document.body) listStop()?.focus();
+    barWasOpen.current = barOpen;
+  }, [barOpen]);
   const shownChecked = desk ? pruneChecked(checked, rows) : NONE;
   if (shownChecked !== checked) setChecked(shownChecked);
 
@@ -101,7 +120,7 @@ export function ItemsPage() {
 
   // At close the focus returns to the row of the item that was open, looked up by the id in its title cell (the row is no longer
   // selected, and a virtual list may have dropped the node). A row that is not rendered (scrolled away, filtered out, no such item)
-  // gives the focus to the grid's tab stop, else to the table, else (no grid) to the search box. A list hidden by the expanded drawer takes no focus: it waits for
+  // gives the focus to the list stop. A list hidden by the expanded drawer takes no focus: it waits for
   // the end of the exit.
   const openId = useRef<string | null>(null);
   const left = useRef<string | null>(null);
@@ -109,13 +128,7 @@ export function ItemsPage() {
   const returnFocus = () => {
     const table = document.querySelector<HTMLElement>(TABLE);
     const mark = left.current ? table?.querySelector(`[data-id="${CSS.escape(left.current)}"]`) : null;
-    let target = mark?.closest<HTMLElement>('tr') ?? table?.querySelector<HTMLElement>('tr[tabindex="0"]');
-    if (!target && table) {
-      table.tabIndex = -1; // a table takes the focus only by script
-      target = table;
-    }
-    // No grid is drawn when the search or a filter leaves no row: the search box is the way on.
-    target ??= document.querySelector<HTMLElement>('input[aria-label="Search items"]');
+    const target = mark?.closest<HTMLElement>('tr') ?? listStop();
     target?.focus();
     focusLater.current = !!target && document.activeElement !== target;
   };
@@ -156,7 +169,7 @@ export function ItemsPage() {
           error={found.error}
           after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} elsewhere={status ? { status } : undefined} onView={(view) => change({ ...state, hidden: view.hidden })} />}
         />
-        {(checked.size > 0 || keepBar) && (
+        {barOpen && (
           <Suspense fallback={null}>
             <BulkBar
               rows={checkedRows(checked, rows)}

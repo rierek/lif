@@ -32,14 +32,14 @@ export function useBulk(): Bulk {
 /**
  * The bar above the list while rows are checked: the count, Clear, the field actions and what the last write did.
  * `rows` are the checked rows the list shows. A change can move the rows out of the view (a filter on the old value): the page then
- * checks none, and the bar stays, with the result and Undo, while `onKeep(true)` says there is something to show or undo.
+ * checks none, and the bar stays, with the result and Undo, while `onKeep(true)` says a write runs or there is something to show or undo (the push of the list can remove the rows before the answer of the write arrives).
  */
 export function BulkBar({ rows, onClear, onKeep }: { rows: readonly Row[]; onClear: () => void; onKeep: (keep: boolean) => void }) {
   const workflow = useWorkflow();
   const connection = useConnectionState();
   const { busy, outcome, run, again, dismiss, undo } = useBulkRun(rows);
   const count = useRef<HTMLSpanElement>(null);
-  useEffect(() => onKeep(outcome !== null || undo !== null), [onKeep, outcome, undo]);
+  useEffect(() => onKeep(busy || outcome !== null || undo !== null), [onKeep, busy, outcome, undo]);
   // A button that removes itself would drop the focus to the page: the count takes it first.
   const focusCount = () => count.current?.focus();
   const onAgain = () => {

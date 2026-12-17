@@ -15,6 +15,9 @@ import (
 // A title edit that makes an item start to match the search text must reach
 // an itemIdsChanged subscriber: the set is recomputed after the search index
 // holds the new title.
+// Integration check only: without the watcher fix it fails just some of the
+// time (batch map order). The deterministic proof is in pkg/itemcore
+// watcher_reslug_test.go.
 func TestItemIdsChangedSearchFollowsTitleEdit(t *testing.T) {
 	for _, mode := range []string{"update", "rename"} {
 		t.Run(mode, func(t *testing.T) {

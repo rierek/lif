@@ -60,7 +60,7 @@ test.describe('live rows', () => {
     await expect(page.getByTestId('blocked')).toHaveCount(0, { timeout: 2000 });
   });
 
-  test('200 file writes in one batch keep the table responsive and cost few blocked-set requests', async ({ page, lif }) => {
+  test('200 file writes in one batch keep the table responsive and cost few blocked-set requests', { tag: '@timing' }, async ({ page, lif }) => {
     lif.writeItems(2000);
     await lif.waitCount(2000);
     await instrument(page);
@@ -83,7 +83,7 @@ test.describe('live rows', () => {
     expect(blockedRequests - before).toBeLessThanOrEqual(4);
   });
 
-  test('the blocked-set query at 6,000 items', async ({ page, lif }, testInfo) => {
+  test('the blocked-set query at 6,000 items', { tag: '@timing' }, async ({ page, lif }, testInfo) => {
     const ids = lif.writeItems(6000);
     const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
     // 300 items blocked by the first one.

@@ -4,7 +4,7 @@
 //   milestone (7) > epic (6 each) > feature (7 each) > task (the rest, spread evenly),
 //   plus about one task in ten blocked by one or two earlier tasks, one to three tags
 //   per item, mixed statuses and priorities, and bodies from 80 to 2,500 characters.
-// `buildItems` is pure (tested); `writeStore` writes the files and runs `lif init` and `lif check`.
+// `buildItems` and `buildBurst` (new tasks under existing features) are pure (tested); `writeStore` writes the files and runs `lif init` and `lif check`.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -36,9 +36,9 @@ function rng(seed) {
   };
 }
 
-function idStream() {
+function idStream(start = 0) {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let n = 0;
+  let n = start;
   return () => {
     let s = '';
     for (let i = 0, k = n++; i < 4; i++, k = Math.floor(k / alphabet.length)) s = alphabet[k % alphabet.length] + s;
@@ -106,6 +106,23 @@ export function buildItems(n = 2100, seed = 1) {
     }
   }
   return items;
+}
+
+/** `count` new tasks for a store of `items`: each under an existing feature, with a title and an ID no item has yet. */
+export function buildBurst(items, count) {
+  const features = items.filter((i) => i.type === 'feature');
+  const nextId = idStream(items.length);
+  return Array.from({ length: count }, (_, i) => ({
+    id: nextId(),
+    type: 'task',
+    title: `Burst task ${i}`,
+    parent: features[i % features.length].id,
+    status: 'todo',
+    priority: 'normal',
+    tags: ['perf'],
+    blockedBy: [],
+    body: 'A task that arrives with the rest of its burst in one watcher batch.'
+  }));
 }
 
 const slug = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

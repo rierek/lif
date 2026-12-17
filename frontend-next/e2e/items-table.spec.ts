@@ -58,7 +58,7 @@ for (const [name, viewport] of [
       await expect(page.getByRole('row', { name: /Sort me/ })).toBeVisible();
     });
 
-    test('6,000 items render at most 36 rows and scrolling causes no long task', async ({ page, lif }) => {
+    test('6,000 items render at most 36 rows and scrolling causes no long task', { tag: '@timing' }, async ({ page, lif }) => {
       lif.writeItems(6000);
       await lif.waitCount(6000);
       await instrument(page);
@@ -78,7 +78,7 @@ for (const [name, viewport] of [
       expect(await longTasks(page)).toEqual([]);
     });
 
-    test('2,100 items show their first row within 50 ms of the snapshot', async ({ page, lif }) => {
+    test('2,100 items show their first row within 50 ms of the snapshot', { tag: '@timing' }, async ({ page, lif }) => {
       lif.writeItems(2100);
       await lif.waitCount(2100);
       await instrument(page);

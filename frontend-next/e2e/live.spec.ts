@@ -8,7 +8,7 @@ const rowCount = async (page: Page) =>
   Number(/^(\d+) items?$/.exec((await page.getByRole('status').filter({ hasText: /items?$/ }).textContent()) ?? '')?.[1] ?? -1);
 
 test.describe('live store', () => {
-  test('a snapshot of 6,000 items reaches the map in 10 ms and a row in 30 ms', async ({ page, lif }, testInfo) => {
+  test('a snapshot of 6,000 items reaches the map in 10 ms and a row in 30 ms', { tag: '@timing' }, async ({ page, lif }, testInfo) => {
     lif.writeItems(6000);
     await lif.waitCount(6000);
     await instrument(page);
@@ -28,7 +28,7 @@ test.describe('live store', () => {
     expect(await page.locator('tbody tr').count()).toBeLessThan(200);
   });
 
-  test('a burst of 1,000 file writes shows at most 3 long frames, none above 100 ms', async ({ page, lif }) => {
+  test('a burst of 1,000 file writes shows at most 3 long frames, none above 100 ms', { tag: '@timing' }, async ({ page, lif }) => {
     lif.writeItems(10);
     await lif.waitCount(10);
     await instrument(page);
@@ -69,7 +69,7 @@ test.describe('live store', () => {
     expect(bodyRequests).toHaveLength(1);
   });
 
-  test('on a 400 kbit/s link the rows show when the frame ends and the page stays responsive', async ({ page, lif }, testInfo) => {
+  test('on a 400 kbit/s link the rows show when the frame ends and the page stays responsive', { tag: '@timing' }, async ({ page, lif }, testInfo) => {
     lif.writeItems(6000);
     await lif.waitCount(6000);
     const port = Number(new URL(lif.baseURL).port);

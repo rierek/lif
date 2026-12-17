@@ -1,6 +1,7 @@
 # Quality gates of the new web UI (frontend-next/). The old frontend is built
 # and tested by test.yml, which this file leaves alone.
 # Locally: `just verify-web-next` runs the same steps.
+# The e2e, size and render steps start lif-serve, so a change to the Go code or the schema runs them too.
 
 name: frontend-next
 
@@ -8,42 +9,63 @@ on:
   push:
     paths:
       - "frontend-next/**"
-      - "internal/graph/schema.graphqls"
+      - "internal/**"
+      - "cmd/**"
       - "pkg/**"
+      - "go.mod"
+      - "go.sum"
       - ".github/workflows/frontend-next.yml"
   pull_request:
     paths:
       - "frontend-next/**"
-      - "internal/graph/schema.graphqls"
+      - "internal/**"
+      - "cmd/**"
       - "pkg/**"
+      - "go.mod"
+      - "go.sum"
       - ".github/workflows/frontend-next.yml"
 
 permissions:
   contents: read
 
+concurrency:
+  group: frontend-next-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend-next
     steps:
       - uses: actions/checkout@v7
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
+      # Go, Node and pnpm come from mise.toml (the pnpm version is pinned there and nowhere else).
+      - name: Set up Go, Node.js and pnpm (mise.toml)
+        uses: jdx/mise-action@v5
         with:
-          version: 10
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+          install_args: go node pnpm
+      - name: Show tool versions
+        run: go version && node --version && pnpm --version
+      - name: Find the pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache the pnpm store
+        uses: actions/cache@v4
         with:
-          node-version: "24"
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('frontend-next/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
-      - name: Codegen, typecheck, lint, test, build, e2e, size, render guard
+      - name: Codegen, typecheck, lint, test, build, e2e, size
         run: pnpm verify
+      # The render limit (28 ms) comes from a 32-core dev machine and is not measured on a runner yet.
+      # The step reports and does not fail the job until a first CI run sets PERF_RENDER_MS (beans-fn1y);
+      # then set that value in `env` and remove continue-on-error.
+      - name: Render guard (report only)
+        continue-on-error: true
+        run: pnpm perf

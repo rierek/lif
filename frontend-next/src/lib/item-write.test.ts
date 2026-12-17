@@ -117,6 +117,20 @@ describe('writer', () => {
     expect(t.writer.pending('x-1')).toEqual({});
   });
 
+  it('sends a second change before the live event of the first on the etag the first returned', async () => {
+    const t = setup();
+    const first = t.writer.write('x-1', { priority: '' });
+    t.answer();
+    await first;
+    const second = t.writer.write('x-1', { priority: 'low' });
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e2', { priority: 'low' });
+    t.answer();
+    await second;
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+    t.live();
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+  });
+
   it('sends one write at a time and the waiting edit with the etag the server returned', async () => {
     const t = setup();
     const first = t.writer.write('x-1', { status: 'done' });

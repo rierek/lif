@@ -71,7 +71,8 @@ export class ItemsPage {
   };
 
   drawer = () => this.page.getByRole('dialog');
-  drawerTitle = (title: string) => this.drawer().getByText(title, { exact: true });
+  /** The heading of the drawer: its name is the stored title, the button and field inside it come from `ItemEditPage`. */
+  drawerTitle = (title: string) => this.drawer().getByRole('heading', { name: title, exact: true });
   closeButton = () => this.drawer().getByRole('button', { name: 'Close' });
   /** The row of the open item. */
   selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
@@ -93,6 +94,10 @@ export class ItemEditPage {
     await this.menuButton(field).click();
     await this.choice(field, name).click();
   }
+
+  /** The title: the button that opens the field, and the field. */
+  titleButton = () => this.drawer().getByRole('button', { name: 'Edit title' });
+  titleField = () => this.drawer().getByRole('textbox', { name: 'Title' });
 
   /** The message of a refused write, below the header. */
   notice = () => this.drawer().getByTestId('write-notice');

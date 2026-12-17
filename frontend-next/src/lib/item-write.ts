@@ -101,10 +101,10 @@ interface Slot {
   conflicted: boolean;
   failure?: string;
   /**
-   * The server holds `patch`, but the row of the store is still the one with etag `stale`: the live event of our own write has not come.
-   * Until it does, the patch stays on screen and the row's old etag is no foreign change.
+   * The server holds `patch` under `etag`, but the row of the store is still the one with etag `stale`: the live event of our own write
+   * has not come. Until it does, the patch stays on screen, the row's old etag is no foreign change, and a new edit starts from `etag`.
    */
-  landed?: { patch: ItemPatch; stale: string };
+  landed?: { patch: ItemPatch; stale: string; etag: string };
   view?: { inputs: unknown[]; value: WriteView };
   shown?: { inputs: unknown[]; value: ItemPatch };
 }
@@ -185,7 +185,7 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
       const saved = await mutator.updateItem(id, draft.baseEtag, draft.patch);
       s.inflight = false;
       const now = row(id);
-      s.landed = now && now.etag !== saved.etag ? { patch: draft.patch, stale: now.etag } : undefined;
+      s.landed = now && now.etag !== saved.etag ? { patch: draft.patch, stale: now.etag, etag: saved.etag } : undefined;
       store.settleDraft(id, draft, saved.etag, s.waiting); // notifies
       const next = store.getDraft(id);
       s.waiting = NO_PATCH;
@@ -233,8 +233,12 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
       };
     },
     edit(id, patch) {
-      if (!store.beginDraft(id)) return; // not in the store: nothing to base an edit on
+      const draft = store.beginDraft(id);
+      if (!draft) return; // not in the store: nothing to base an edit on
       const s = slot(id);
+      const landed = landedOf(id, s);
+      // A change of the person that starts before the live event of the last write: the row on screen still has the old etag, the file the new one.
+      if (landed && Object.keys(draft.patch).length === 0 && draft.baseEtag === landed.stale) store.rebaseDraft(id, landed.etag);
       s.failure = undefined;
       if (s.inflight) s.waiting = mergePatch(s.waiting, patch);
       store.editDraft(id, patch); // notifies

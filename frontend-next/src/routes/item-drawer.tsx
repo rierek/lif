@@ -4,6 +4,7 @@ import { useItem, useStoreLoaded } from '@/lib/use-items';
 import { ItemHeaderMeta } from '@/components/item-detail/header-meta';
 import { ConflictBanner } from '@/components/item-edit/conflict-banner';
 import { conflictBannerProps } from '@/components/item-edit/conflict-banner-model';
+import { TitleField } from '@/components/item-edit/title-field';
 import { WriteNotice } from '@/components/item-edit/write-notice';
 import { useItemWrite } from '@/lib/use-item-write';
 import { ItemDetails } from './item-details';
@@ -71,12 +72,16 @@ export default function ItemDrawer({ id, open, desk, dock, expanded, onExpandedC
       onExpandedChange={onExpandedChange}
       // A docked drawer sits beside the list: a click on a row is no outside press, it switches the item.
       disablePointerDismissal={desk}
-      onOpenChange={(next) => !next && onClose()}
+      onOpenChange={(next, details) => {
+        // A field with its own Escape (the title field) handled the key: it is none of the drawer's. The docked drawer has the same rule inside.
+        if (!next && details.reason === 'escape-key' && details.event?.defaultPrevented) return details.cancel();
+        if (!next) onClose();
+      }}
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
       <DrawerContent container={dock ?? undefined} width="28rem" className={dock ? DOCKED : undefined} initialFocus={title} finalFocus={false}>
-        <DrawerHeader ref={title} tabIndex={-1} labels={LABELS} meta={<ItemHeaderMeta id={id} />} className="not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
-          {item?.title ?? (loaded ? id : 'Loading')}
+        <DrawerHeader ref={title} tabIndex={-1} aria-label={item?.title} labels={LABELS} meta={<ItemHeaderMeta id={id} />} className="not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+          <TitleField id={id} fallback={loaded ? id : 'Loading'} />
         </DrawerHeader>
         <ItemConflict id={id} />
         <ItemDetails key={gone ? 'gone' : 'here'} id={id} onScope={onScope} />

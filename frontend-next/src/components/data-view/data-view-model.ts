@@ -3,6 +3,9 @@ import type { Column, TableView } from "@/components/data-table/data-table"
 /** At most this many sort keys, as in the table. */
 export const MAX_SORT = 3
 
+/** At most this many include values, and as many exclude values, per field when a state is read from a URL: a crafted link cannot make the view slow. */
+export const MAX_FACET_VALUES = 1000
+
 /** How the rows are drawn. Only `table` is drawn so far; `list` and `tree` are held and carried in the URL until their modes exist. */
 export const MODES = ["table", "list", "tree"] as const
 export type Mode = (typeof MODES)[number]
@@ -60,11 +63,13 @@ export function toTableView(state: DataViewState): TableView {
 
 /** The state after the table changed its view: the view replaces search, include values, sort and hidden columns; the exclude values stay. */
 export function withTableView(state: DataViewState, view: TableView): DataViewState {
-  const facets: DataViewState["facets"] = {}
-  for (const id of new Set([...Object.keys(state.facets), ...Object.keys(view.filter)])) {
-    const choice = { include: view.filter[id] ?? [], exclude: state.facets[id]?.exclude ?? [] }
-    if (choice.include.length > 0 || choice.exclude.length > 0) facets[id] = choice
-  }
+  // Own keys only, and fromEntries (not `facets[id] = ...`): a field called `__proto__` or `constructor` stays a field.
+  const own = <V>(record: Record<string, V>, id: string) => (Object.hasOwn(record, id) ? record[id] : undefined)
+  const facets = Object.fromEntries(
+    [...new Set([...Object.keys(state.facets), ...Object.keys(view.filter)])]
+      .map((id): [string, FacetChoice] => [id, { include: own(view.filter, id) ?? [], exclude: own(state.facets, id)?.exclude ?? [] }])
+      .filter(([, choice]) => choice.include.length > 0 || choice.exclude.length > 0),
+  )
   return { ...state, search: view.search, facets, sort: view.sort, hidden: view.hidden }
 }
 

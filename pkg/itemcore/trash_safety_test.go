@@ -451,3 +451,37 @@ func TestRestore_stillRefusesAnItemWhoseFileIsThere(t *testing.T) {
 		t.Fatalf("err = %v, want a restore conflict", err)
 	}
 }
+
+func TestRestore_doesNotWriteBackALinkingItemThatIsGone(t *testing.T) {
+	c := newTrashCore(t)
+	stale, err := c.Get("tp-cccc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale = stale.Clone()
+	if err := c.Delete("tp-aaaa", nil); err != nil {
+		t.Fatal(err)
+	}
+	// The child is deleted by another process; this core still holds it.
+	if err := c.Delete("tp-cccc", nil); err != nil {
+		t.Fatal(err)
+	}
+	c.mu.Lock()
+	c.setItemLocked(stale.ID, stale)
+	c.mainPaths[stale.ID] = stale.Path
+	c.mu.Unlock()
+
+	_, notRestored, err := c.Restore("tp-aaaa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !containsLink(notRestored, RemovedLink{From: "tp-cccc", Kind: "parent"}) {
+		t.Errorf("notRestored = %v, want the child's parent link", notRestored)
+	}
+	if _, err := os.Stat(filepath.Join(c.Root(), stale.Path)); !os.IsNotExist(err) {
+		t.Errorf("the deleted child was written back into the store: %v", err)
+	}
+	if !c.inTrash("tp-cccc") {
+		t.Error("the child left the trash")
+	}
+}

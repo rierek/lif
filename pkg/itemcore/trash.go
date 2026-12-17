@@ -457,6 +457,9 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 // different parent now, that cannot hold the link any more (parent type rule,
 // a cycle through the new link) or that cannot be written does not get it.
 func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
+	// A linking item that another process deleted and the watcher has not reported yet: writing it
+	// back here would undo that delete.
+	c.dropVanishedLocked(l.From)
 	from, ok := c.items[l.From]
 	if !ok {
 		return false

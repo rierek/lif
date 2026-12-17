@@ -16,6 +16,10 @@ export interface Entry {
   /** Types: hierarchy rank (a parent has a smaller rank); null for statuses and priorities. */
   rank: number | null;
   emphasis: boolean;
+  /** Priorities: the compact glyph; empty when there is none. */
+  symbol: string;
+  /** Statuses and types: the configured or built-in description; empty when there is none. */
+  description: string;
   /** Types: false when hidden from roadmap views. */
   roadmap: boolean;
   /** Types: the complete set of allowed parent types; null lets the rank rule decide. */
@@ -45,6 +49,8 @@ function entry(value: WorkflowValueFragment, order: number): Entry {
     archive: value.archive ?? false,
     rank: value.rank ?? null,
     emphasis: value.emphasis ?? false,
+    symbol: value.symbol ?? '',
+    description: value.description ?? '',
     roadmap: value.roadmap ?? true,
     allowedParents: value.allowedParents ?? null,
     known: true
@@ -61,6 +67,8 @@ function unknownEntry(name: string): Entry {
     archive: false,
     rank: null,
     emphasis: false,
+    symbol: '',
+    description: '',
     roadmap: true,
     allowedParents: null,
     known: false
@@ -98,6 +106,8 @@ export interface Section<T> {
 /**
  * Groups rows by status: every configured status in config order (empty ones too, for board columns),
  * then one section per status the configuration lacks, by name. No row is dropped.
+ * Callers must check `workflow.ready` first: before the first load no status is configured, so every row
+ * lands in an unknown section.
  */
 export function groupByStatus<T extends { status: string }>(workflow: Workflow, rows: Iterable<T>): Section<T>[] {
   const sections = new Map<string, Section<T>>(workflow.statuses.map((status) => [status.name, { status, rows: [] }]));

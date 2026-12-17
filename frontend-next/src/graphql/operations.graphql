@@ -84,6 +84,8 @@ fragment WorkflowValue on ConfigValue {
   color
   archive
   short
+  symbol
+  description
   rank
   emphasis
   roadmap

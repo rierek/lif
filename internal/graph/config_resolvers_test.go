@@ -127,6 +127,7 @@ types:
     rank: 1
     emphasis: true
     short: E
+    description: A container
   - name: story
     rank: 2
     roadmap: false
@@ -137,6 +138,7 @@ types:
 statuses:
   - name: todo
     short: T
+    description: Waiting for a hand
   - name: shipped
     color: green
     archive: true
@@ -144,6 +146,7 @@ statuses:
 priorities:
   - name: urgent
     color: red
+    symbol: "!!"
 `
 
 // The API carries the fields a view needs to follow the project file, equal
@@ -165,7 +168,10 @@ func TestConfigValuesMatchProjectFile(t *testing.T) {
 		if s.Name != w.Name || s.Archive == nil || *s.Archive != w.Archive || s.Short == nil || *s.Short != cfg.ShortOfStatus(w.Name) {
 			t.Errorf("status[%d] = %+v, want name %s archive %v short %s", i, s, w.Name, w.Archive, cfg.ShortOfStatus(w.Name))
 		}
-		if s.Rank != nil || s.AllowedParents != nil || s.Emphasis != nil || s.Roadmap != nil {
+		if s.Description == nil || *s.Description != w.Description {
+			t.Errorf("status %s description = %v, want %q", s.Name, s.Description, w.Description)
+		}
+		if s.Rank != nil || s.AllowedParents != nil || s.Emphasis != nil || s.Roadmap != nil || s.Symbol != nil {
 			t.Errorf("status %s carries type-only fields: %+v", s.Name, s)
 		}
 	}
@@ -176,8 +182,8 @@ func TestConfigValuesMatchProjectFile(t *testing.T) {
 	if v := byName["shipped"]; v == nil || !*v.Archive || *v.Short != "S" || v.Color != "green" {
 		t.Errorf("shipped = %+v, want archive, short S, green", v)
 	}
-	if v := byName["todo"]; v == nil || *v.Short != "T" {
-		t.Errorf("todo = %+v, want short T from the file", v)
+	if v := byName["todo"]; v == nil || *v.Short != "T" || *v.Description != "Waiting for a hand" {
+		t.Errorf("todo = %+v, want short T and the description from the file", v)
 	}
 
 	types, err := resolver.Query().Types(ctx)
@@ -195,8 +201,11 @@ func TestConfigValuesMatchProjectFile(t *testing.T) {
 			!slices.Equal(ty.AllowedParents, w.Parents) || (ty.AllowedParents == nil) != (w.Parents == nil) {
 			t.Errorf("type[%d] = %+v, want %+v", i, ty, w)
 		}
-		if ty.Archive != nil {
-			t.Errorf("type %s carries archive", ty.Name)
+		if ty.Archive != nil || ty.Symbol != nil {
+			t.Errorf("type %s carries a status or priority field: %+v", ty.Name, ty)
+		}
+		if ty.Description == nil || *ty.Description != w.Description {
+			t.Errorf("type %s description = %v, want %q", ty.Name, ty.Description, w.Description)
 		}
 	}
 	// Absent parents (rank rule decides) differ from an empty list (top level).
@@ -214,6 +223,34 @@ func TestConfigValuesMatchProjectFile(t *testing.T) {
 	}
 	if *types[0].Short != "E" || *types[1].Short != "S" {
 		t.Errorf("short = %s, %s; want E (file), S (first letter)", *types[0].Short, *types[1].Short)
+	}
+
+	if *types[0].Description != "A container" {
+		t.Errorf("epic description = %q, want the one from the file", *types[0].Description)
+	}
+
+	priorities, err := resolver.Query().Priorities(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPriorities := cfg.PriorityList()
+	if len(priorities) != len(wantPriorities) {
+		t.Fatalf("priorities = %v, want %d entries", valueNames(priorities), len(wantPriorities))
+	}
+	for i, p := range priorities {
+		w := wantPriorities[i]
+		if p.Name != w.Name || p.Symbol == nil || *p.Symbol != w.Symbol {
+			t.Errorf("priority[%d] = %+v, want name %s symbol %q", i, p, w.Name, w.Symbol)
+		}
+		if p.Description != nil || p.Short != nil || p.Archive != nil || p.Rank != nil {
+			t.Errorf("priority %s carries a status or type field: %+v", p.Name, p)
+		}
+	}
+	if last := priorities[len(priorities)-1]; last.Name != "urgent" || *last.Symbol != "!!" {
+		t.Errorf("last priority = %+v, want urgent with the file symbol", last)
+	}
+	if *priorities[0].Symbol != "\u203c" {
+		t.Errorf("critical symbol = %q, want the built-in one", *priorities[0].Symbol)
 	}
 
 	defaults, err := resolver.Query().CreateDefaults(ctx)
@@ -238,8 +275,9 @@ func TestCreateDefaultsFallBack(t *testing.T) {
 	}
 }
 
-// Editing the project file changes the answer: rename, add, remove and
-// reorder of types and statuses all reach the API after a reload.
+// Editing the project file changes the answer after a reload: types are
+// renamed, added, removed and reordered (types_exclusive); statuses and
+// priorities are appended, and a built-in priority is overridden.
 func TestConfigValuesFollowFileChanges(t *testing.T) {
 	ctx := context.Background()
 	before, _ := loadFixtureResolver(t, workflowFixture)
@@ -256,6 +294,11 @@ types:
 statuses:
   - name: reviewing
     short: R
+priorities:
+  - name: high
+    symbol: "!!"
+  - name: blocker
+    color: red
 `)
 	typesBefore, _ := before.Query().Types(ctx)
 	typesAfter, _ := after.Query().Types(ctx)
@@ -271,6 +314,22 @@ statuses:
 	got := valueNames(statusesAfter)
 	if got[len(got)-1] != "reviewing" || slices.Contains(valueNames(statusesBefore), "reviewing") {
 		t.Errorf("statuses after = %v, want reviewing appended and absent before", got)
+	}
+	prioritiesBefore, _ := before.Query().Priorities(ctx)
+	prioritiesAfter, _ := after.Query().Priorities(ctx)
+	if p := valueNames(prioritiesAfter); p[len(p)-1] != "blocker" || slices.Contains(p, "urgent") || !slices.Contains(valueNames(prioritiesBefore), "urgent") {
+		t.Errorf("priorities before %v after %v, want blocker appended, urgent gone", valueNames(prioritiesBefore), p)
+	}
+	symbolOf := func(vals []*model.ConfigValue, name string) string {
+		for _, v := range vals {
+			if v.Name == name {
+				return *v.Symbol
+			}
+		}
+		return "<missing>"
+	}
+	if b, a := symbolOf(prioritiesBefore, "high"), symbolOf(prioritiesAfter, "high"); b != "!" || a != "!!" {
+		t.Errorf("high symbol before %q after %q, want ! then !!", b, a)
 	}
 	if !slices.Contains(valueNames(statusesBefore), "shipped") || slices.Contains(got, "shipped") {
 		t.Errorf("shipped should be added by the file before and gone after; before %v after %v",

@@ -12,7 +12,8 @@ import { router } from '@/router';
 import './index.css';
 
 startLiveStore();
-void startWorkflowStore(client);
+// The marker lets e2e tests tell "status unknown" from "workflow not loaded yet".
+void startWorkflowStore(client).then(() => document.documentElement.setAttribute('data-workflow', 'ready'));
 startBlockedStore(client);
 
 // A deep link must not be the only entry: system Back shows the list.

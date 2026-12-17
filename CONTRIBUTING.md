@@ -2,9 +2,24 @@
 
 ## Where to go
 
-- **Bug or concrete feature request:** open an [issue](https://github.com/rierek/lif/issues). Include observed behavior, expected behavior, `lif version`, and the smallest store shape that reproduces it.
-- **Questions, ideas, and projects built around Lif:** use [Discussions](https://github.com/rierek/lif/discussions).
-- **Code or docs change:** open a pull request. For anything larger than a small fix, start with an issue or discussion so the direction is agreed before you build it.
+- **Question:** ask in [Q&A](https://github.com/rierek/lif/discussions/categories/q-a). Check the [Known Limitations](https://rierek.github.io/lif/known-limitations/) page and the CLI reference first.
+- **Idea or feature request:** open one discussion per proposal in [Ideas & Proposals](https://github.com/rierek/lif/discussions/categories/ideas-proposals). If we agree on it, I turn it into an issue.
+- **Bug:** open an [issue](https://github.com/rierek/lif/issues/new?template=bug_report.yml) with the bug form. I need `lif version`, the command and flags, what you saw, what you expected, and steps to reproduce.
+- **Code or docs change:** open a pull request, after an issue exists (Dependabot is exempt). For anything larger than a small fix, agree on the direction in the issue first.
+
+## How I answer issues
+
+An open issue without a status label is new. I use these labels:
+
+- `status: in progress`: I am working on it.
+- `status: waiting for input`: I need something from you.
+- `status: planned`: accepted, not started.
+
+I close an issue with a closing comment when it is done. A reproduced bug without a planned fix stays open.
+
+## Fixing a bug yourself
+
+The bug form asks whether you want to fix it. If you do, I add the label `contributor fix proposed`. We agree on the expected behavior and scope in the issue. Then I invite you to open a pull request that links the issue.
 
 ## Branches
 
@@ -21,6 +36,8 @@
 - Behavior changes come with a test that fails without them.
 - User-visible changes update `README.md` or the matching page under `wiki/`.
 - Commit titles follow Conventional Commits: `<type>(<scope>): <subject>`, for example `fix(cli): reject empty titles`.
+
+Describe the change as Why (why it is needed), How (the approach), and What (what changes). The pull request template has the headings. Keep commits meaningful. After the merge I comment in the issue with what landed in the release line.
 
 CI runs on every pull request. For first-time contributors GitHub holds it until the maintainer approves the run.
 

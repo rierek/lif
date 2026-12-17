@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in lif does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check the [Known Limitations](https://rierek.github.io/lif/known-limitations/) page and the CLI reference first.
+  - type: input
+    id: version
+    attributes:
+      label: lif version
+      description: Output of `lif version`.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command and flags
+      placeholder: lif list --status todo
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from an empty store if you can.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+  - type: textarea
+    id: store
+    attributes:
+      label: Store shape
+      description: The smallest set of items (front matter) that reproduces the bug.
+  - type: dropdown
+    id: fix
+    attributes:
+      label: Would you like to fix this yourself?
+      options:
+        - I would like to work on a fix
+        - I have an approach (sketched below)
+        - I leave it to the maintainer
+    validations:
+      required: true
+  - type: textarea
+    id: approach
+    attributes:
+      label: Your approach
+      description: Optional. Sketch how you would fix it.

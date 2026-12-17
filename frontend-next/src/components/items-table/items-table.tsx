@@ -8,6 +8,7 @@ import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
 import { StatusBadge, TypeBadge, PriorityBadge } from '@/lib/workflow-badge';
 import { useWorkflow, type Entry } from '@/lib/workflow';
+import { TitleCell } from './title-cell';
 import { buildLines, lineKey, type Line } from './model';
 
 const ROW_HEIGHT = 37;
@@ -85,7 +86,7 @@ export function ItemsTable({ rows, loading, filtered, state, onStateChange, scop
         id: 'title',
         title: 'Title',
         value: ofItem((l) => l.row.title, null),
-        cell: ofItem((l) => <span className="block max-w-[60ch] truncate">{l.row.title}</span>, null)
+        cell: ofItem((l) => <TitleCell id={l.row.id} title={l.row.title} />, null)
       },
       // The tag facet of the page needs a column; it is hidden until a person shows it.
       {

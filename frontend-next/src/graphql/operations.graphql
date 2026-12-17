@@ -106,3 +106,10 @@ query Workflow {
     priority
   }
 }
+
+# The IDs the server judges blocked (explicitly or through an ancestor); the table marks these rows.
+query BlockedIds {
+  items(filter: { isBlocked: true }) {
+    id
+  }
+}

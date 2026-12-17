@@ -75,5 +75,13 @@ test.describe('the bar and the table', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     for (const column of ['Status', 'Type', 'Priority', 'ID', 'Title'])
       await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
+
+    // A change at this width keeps the choice made on the phone, and the phone shows it again.
+    await page.getByRole('searchbox').fill('Alpha');
+    await expect(page).toHaveURL(/show=id/);
+    await expect(page).toHaveURL(/q=Alpha/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole('columnheader', { name: 'ID' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeHidden();
   });
 });

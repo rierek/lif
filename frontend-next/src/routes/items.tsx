@@ -69,7 +69,7 @@ export function ItemsPage() {
   // A view change keeps the open item. It also drops the mark of the open: the entry below is no longer the page as it was.
   const change = useCallback(
     (next: DataViewState, replace = false) =>
-      navigate({ to: '.', search: (prev) => ({ ...viewToSearch(next, narrow), item: prev.item }), replace, state: () => ({}) }),
+      navigate({ to: '.', search: (prev) => ({ ...viewToSearch(next, narrow, prev), item: prev.item }), replace, state: () => ({}) }),
     [navigate, narrow]
   );
   const scopeTo = useCallback((scope: string) => change({ ...state, scope }, true), [change, state]);

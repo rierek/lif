@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/rierek/lif/internal/gitutil"
+	"github.com/rierek/lif/internal/stepshell"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/safepath"
@@ -512,7 +513,7 @@ func (m *Manager) Create(name string) (*Worktree, error) {
 
 		go func() {
 			log.Printf("[worktree] running setup command in %s: %s", worktreePath, m.setupCommand)
-			setupCmd := exec.Command("sh", "-c", m.setupCommand)
+			setupCmd := stepshell.Command(context.Background(), m.setupCommand, "sh", nil, false)
 			setupCmd.Dir = worktreePath
 			out, err := setupCmd.CombinedOutput()
 

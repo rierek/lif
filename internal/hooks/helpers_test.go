@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -33,6 +34,26 @@ func isolate(t *testing.T) (home string) {
 	t.Setenv("HOME", home)
 	t.Setenv("LIF_NO_HOOKS", "")
 	return home
+}
+
+// pick returns the Unix or the Windows form of a step. Windows steps run in
+// PowerShell; they write with [Console]::Out.Write where a test compares the
+// bytes, so a line ends in \n, not \r\n.
+func pick(unix, windows string) string {
+	if runtime.GOOS == "windows" {
+		return windows
+	}
+	return unix
+}
+
+// touchRoot is the step that creates the empty file name in $LIF_ROOT.
+func touchRoot(name string) string {
+	return pick(`touch "$LIF_ROOT/`+name+`"`, `New-Item -ItemType File -Force -Path "$env:LIF_ROOT/`+name+`" | Out-Null`)
+}
+
+// appendRoot is the step that appends line and a newline to the file name in $LIF_ROOT.
+func appendRoot(line, name string) string {
+	return pick(`echo `+line+` >> "$LIF_ROOT/`+name+`"`, `[IO.File]::AppendAllText("$env:LIF_ROOT/`+name+`", "`+line+"`n"+`")`)
 }
 
 // task renders one entry of a tasks: section. extra lines (args:, deps:) sit

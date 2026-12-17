@@ -75,7 +75,7 @@ server:
 | | `commit_field` | `commit` |
 | `worktree` | `base_ref` | `main` |
 | | `path` | `~/.lif/worktrees/<project>/`; a leading `~` is expanded. An existing legacy `~/.beans/worktrees/<project>/` is used instead. |
-| | `setup`, `run` | empty; `setup` is a shell command run in each new worktree (for example `pnpm install`). Both run with `sh -c` and are outside the [hook trust](hooks/#trust): read them in a cloned repository before you create a worktree or start a run in `lif-serve`. |
+| | `setup`, `run` | empty; `setup` is a shell command run in each new worktree (for example `pnpm install`). Both run with `sh -c` (on Windows, `setup` runs in PowerShell, as [task steps](tasks/) do) and are outside the [hook trust](hooks/#trust): read them in a cloned repository before you create a worktree or start a run in `lif-serve`. |
 | | `integrate` | `local` (or `pr`). `local` squash-merges in the local repository and hides the PR buttons; `pr` pushes the branch and opens a PR. |
 | | `fetch_timeout` | 10 seconds; 0 disables the fetch |
 | `agent` | `enabled` | true. `false` is files-only mode: `lif-serve` turns the whole hub off (worktrees, agent sessions, terminal, file changes, editor) and ignores worktrees that already exist; see [Files-only mode](../web-server/#files-only-mode). |

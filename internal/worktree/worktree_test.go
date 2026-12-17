@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -677,7 +678,12 @@ func TestCreateRunsSetupCommand(t *testing.T) {
 	repoDir, _, wtRoot := initTestRepo(t)
 
 	// Use a setup command that creates a marker file
-	mgr := NewManager(repoDir, wtRoot, "", "touch .setup-done")
+	// The setup command runs in PowerShell on Windows.
+	setup := "touch .setup-done"
+	if runtime.GOOS == "windows" {
+		setup = "New-Item -ItemType File .setup-done"
+	}
+	mgr := NewManager(repoDir, wtRoot, "", setup)
 
 	// Track setup completion via callback
 	done := make(chan bool, 1)

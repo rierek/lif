@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -21,6 +22,15 @@ func TestMain(m *testing.M) {
 }
 
 func steps(s ...string) config.Task { return config.Task{Steps: s} }
+
+// pick returns the Unix or the Windows form of a step. Windows steps run in
+// PowerShell; they write with [Console]::Out.Write so a line ends in \n, not \r\n.
+func pick(unix, windows string) string {
+	if runtime.GOOS == "windows" {
+		return windows
+	}
+	return unix
+}
 
 // runTask plans and runs name; it returns stdout, stderr and the run error.
 func runTask(t *testing.T, set Set, name string, forceGlobal bool, args []string, stdin string, extraEnv []string) (string, string, error) {
@@ -74,9 +84,9 @@ func TestTP03_UnknownTask(t *testing.T) {
 
 func TestTP04_DepsOrderEachOnce(t *testing.T) {
 	set := Set{Root: t.TempDir(), Project: map[string]config.Task{
-		"a": {Deps: []string{"b", "c"}, Steps: []string{"echo a"}},
-		"b": {Deps: []string{"c"}, Steps: []string{"echo b"}},
-		"c": steps("echo c"),
+		"a": {Deps: []string{"b", "c"}, Steps: []string{pick("echo a", "[Console]::Out.Write(\"a`n\")")}},
+		"b": {Deps: []string{"c"}, Steps: []string{pick("echo b", "[Console]::Out.Write(\"b`n\")")}},
+		"c": steps(pick("echo c", "[Console]::Out.Write(\"c`n\")")),
 	}}
 	out, _, err := runTask(t, set, "a", false, nil, "", nil)
 	if err != nil {
@@ -174,7 +184,9 @@ func TestTP09_CheckArgsMissing(t *testing.T) {
 
 func TestTP10_ArgsAndPositional(t *testing.T) {
 	set := Set{Root: t.TempDir(), Project: map[string]config.Task{
-		"show": {Args: []string{"a"}, Steps: []string{`printf '%s|%s|%s' "$0" "$a" "$*"`}},
+		"show": {Args: []string{"a"}, Steps: []string{pick(`printf '%s|%s|%s' "$0" "$a" "$*"`,
+			// There is no $0 in PowerShell; LIF_TASK is the task name.
+			`[Console]::Out.Write("$env:LIF_TASK|$env:a|$($args -join ' ')")`)}},
 	}}
 	out, _, err := runTask(t, set, "show", false, []string{"x", "y", "z"}, "", nil)
 	if err != nil {
@@ -187,8 +199,8 @@ func TestTP10_ArgsAndPositional(t *testing.T) {
 
 func TestTP11_DepGetsNoArgs(t *testing.T) {
 	set := Set{Root: t.TempDir(), Project: map[string]config.Task{
-		"top": {Args: []string{"id"}, Deps: []string{"dep"}, Steps: []string{`printf 'top%s' "$#"`}},
-		"dep": steps(`printf '%s ' "$#"`),
+		"top": {Args: []string{"id"}, Deps: []string{"dep"}, Steps: []string{pick(`printf 'top%s' "$#"`, `[Console]::Out.Write("top$($args.Count)")`)}},
+		"dep": steps(pick(`printf '%s ' "$#"`, `[Console]::Out.Write("$($args.Count) ")`)),
 	}}
 	out, _, err := runTask(t, set, "top", false, []string{"7"}, "", nil)
 	if err != nil {
@@ -204,7 +216,8 @@ func TestTP12_StepEnvironment(t *testing.T) {
 	LifPath = "/literal/path/to/lif"
 	t.Cleanup(func() { LifPath = old })
 	root := t.TempDir()
-	step := `echo "$LIF_TASK $LIF_TASK_ORIGIN $LIF_ROOT $LIF"`
+	step := pick(`echo "$LIF_TASK $LIF_TASK_ORIGIN $LIF_ROOT $LIF"`,
+		`[Console]::Out.Write("$env:LIF_TASK $env:LIF_TASK_ORIGIN $env:LIF_ROOT $env:LIF`+"`n"+`")`)
 	set := Set{
 		Root:    root,
 		Project: map[string]config.Task{"b": steps(step)},
@@ -223,7 +236,7 @@ func TestTP12_StepEnvironment(t *testing.T) {
 
 func TestTP13_ExtraEnvAndArgPrecedence(t *testing.T) {
 	set := Set{Root: t.TempDir(), Project: map[string]config.Task{
-		"t": {Args: []string{"a"}, Steps: []string{`printf '%s|%s' "$E" "$a"`}},
+		"t": {Args: []string{"a"}, Steps: []string{pick(`printf '%s|%s' "$E" "$a"`, `[Console]::Out.Write("$env:E|$env:a")`)}},
 	}}
 	out, _, err := runTask(t, set, "t", false, []string{"arg"}, "", []string{"E=1", "a=env"})
 	if err != nil {
@@ -236,7 +249,7 @@ func TestTP13_ExtraEnvAndArgPrecedence(t *testing.T) {
 
 func TestTP14_ArgsStayInert(t *testing.T) {
 	set := Set{Root: t.TempDir(), Project: map[string]config.Task{
-		"t": {Args: []string{"a"}, Steps: []string{`printf '%s' "$a"`}},
+		"t": {Args: []string{"a"}, Steps: []string{pick(`printf '%s' "$a"`, `[Console]::Out.Write($env:a)`)}},
 	}}
 	out, _, err := runTask(t, set, "t", false, []string{"$(echo pwned)"}, "", nil)
 	if err != nil {
@@ -249,7 +262,7 @@ func TestTP14_ArgsStayInert(t *testing.T) {
 
 func TestTP15_MultiLineStepIsOneScript(t *testing.T) {
 	set := Set{Root: t.TempDir(), Project: map[string]config.Task{
-		"t": steps("v=1\necho \"$v\""),
+		"t": steps(pick("v=1\necho \"$v\"", "$v = 1\n[Console]::Out.Write(\"$v`n\")")),
 	}}
 	out, _, err := runTask(t, set, "t", false, nil, "", nil)
 	if err != nil {
@@ -280,6 +293,9 @@ func TestTP16_FailingStepStopsRun(t *testing.T) {
 }
 
 func TestTP17_SignalIsStepErrorWithoutCode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a step ends by a signal on Unix only")
+	}
 	set := Set{Root: t.TempDir(), Project: map[string]config.Task{
 		"x": steps("kill -TERM $$"),
 	}}
@@ -295,8 +311,9 @@ func TestTP17_SignalIsStepErrorWithoutCode(t *testing.T) {
 
 func TestTP17b_FailingNonLastCommandStopsStep(t *testing.T) {
 	set := Set{Root: t.TempDir(), Project: map[string]config.Task{
-		"x": steps("false\necho after"),
-		"y": steps("false || true\necho after"),
+		"x": steps(pick("false\necho after", "Get-Item -LiteralPath 'no such file'\necho after")),
+		"y": steps(pick("false || true\necho after",
+			"Get-Item -LiteralPath 'no such file' -ErrorAction SilentlyContinue\n[Console]::Out.Write(\"after`n\")")),
 	}}
 	out, _, err := runTask(t, set, "x", false, nil, "", nil)
 	var se *StepError
@@ -311,7 +328,7 @@ func TestTP17b_FailingNonLastCommandStopsStep(t *testing.T) {
 
 func TestTP18_StepsRunInRoot(t *testing.T) {
 	root := t.TempDir()
-	set := Set{Root: root, Project: map[string]config.Task{"x": steps("pwd")}}
+	set := Set{Root: root, Project: map[string]config.Task{"x": steps(pick("pwd", "(Get-Location).Path"))}}
 	out, _, err := runTask(t, set, "x", false, nil, "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -325,7 +342,7 @@ func TestTP18_StepsRunInRoot(t *testing.T) {
 
 func TestTP19_StdinReachesStep(t *testing.T) {
 	set := Set{Root: t.TempDir(), Project: map[string]config.Task{
-		"x": steps(`read l; echo "$l"`),
+		"x": steps(pick(`read l; echo "$l"`, "$l = [Console]::In.ReadLine(); [Console]::Out.Write(\"$l`n\")")),
 	}}
 	out, _, err := runTask(t, set, "x", false, nil, "hi\n", nil)
 	if err != nil {
@@ -342,7 +359,7 @@ func TestTP20_EmptyLifPath(t *testing.T) {
 	t.Cleanup(func() { LifPath = old })
 	root := t.TempDir()
 	marker := filepath.Join(root, "marker")
-	set := Set{Root: root, Project: map[string]config.Task{"x": steps("touch " + marker + `; "$LIF" version`)}}
+	set := Set{Root: root, Project: map[string]config.Task{"x": steps(pick("touch "+marker+`; "$LIF" version`, "New-Item -ItemType File -Path '"+marker+"' | Out-Null; & $env:LIF version"))}}
 	plan, err := set.Plan("x", false)
 	if err != nil {
 		t.Fatal(err)
@@ -356,6 +373,23 @@ func TestTP20_EmptyLifPath(t *testing.T) {
 	}
 }
 
+// PowerShell variable names ignore case, so $Env:LIF is $env:LIF.
+func TestLifVar(t *testing.T) {
+	for step, want := range map[string]bool{
+		`"$LIF" version`:     true,
+		`"${LIF}" version`:   true,
+		`& $env:LIF version`: true,
+		`& $Env:LIF version`: true,
+		`& $ENV:LIF version`: true,
+		`cd "$LIF_ROOT"`:     false,
+		`cd $Env:LIF_ROOT`:   false,
+	} {
+		if got := lifVar.MatchString(step); got != want {
+			t.Errorf("lifVar.MatchString(%q) = %v, want %v", step, got, want)
+		}
+	}
+}
+
 // A task that never refers to $LIF runs without a lif binary; $LIF_ROOT is not $LIF.
 func TestEmptyLifPathRunsTasksThatDoNotUseLif(t *testing.T) {
 	old := LifPath
@@ -363,7 +397,7 @@ func TestEmptyLifPathRunsTasksThatDoNotUseLif(t *testing.T) {
 	t.Cleanup(func() { LifPath = old })
 	root := t.TempDir()
 	marker := filepath.Join(root, "marker")
-	set := Set{Root: root, Project: map[string]config.Task{"x": steps(`touch "$LIF_ROOT/marker"`)}}
+	set := Set{Root: root, Project: map[string]config.Task{"x": steps(pick(`touch "$LIF_ROOT/marker"`, `New-Item -ItemType File -Path "$env:LIF_ROOT/marker" | Out-Null`))}}
 	plan, err := set.Plan("x", false)
 	if err != nil {
 		t.Fatal(err)
@@ -378,7 +412,8 @@ func TestEmptyLifPathRunsTasksThatDoNotUseLif(t *testing.T) {
 
 func TestTP21_BackgroundChildDoesNotHang(t *testing.T) {
 	set := Set{Root: t.TempDir(), Project: map[string]config.Task{
-		"x": steps("sleep 5 & exit 0"),
+		"x": steps(pick("sleep 5 & exit 0",
+			"Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-Command','Start-Sleep 5' -WorkingDirectory $env:SystemRoot -NoNewWindow\nexit 0")),
 	}}
 	start := time.Now()
 	_, _, err := runTask(t, set, "x", false, nil, "", nil)
@@ -410,7 +445,7 @@ func TestTP22_CycleKeyedByOrigin(t *testing.T) {
 func TestTP23_ShellFallbackWithoutPath(t *testing.T) {
 	t.Setenv("PATH", "/nonexistent")
 	root := t.TempDir()
-	set := Set{Root: root, Project: map[string]config.Task{"x": steps("echo hi")}}
+	set := Set{Root: root, Project: map[string]config.Task{"x": steps(pick("echo hi", "[Console]::Out.Write(\"hi`n\")"))}}
 	out, _, err := runTask(t, set, "x", false, nil, "", nil)
 	if err != nil || out != "hi\n" {
 		t.Fatalf("out = %q, err = %v", out, err)

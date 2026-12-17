@@ -72,6 +72,7 @@ type serveOptions struct {
 	tlsKey              string   // --tls-key
 	publicURL           *url.URL // nil unless --public-url
 	tailnetName         string   // set by --host tailscale: the MagicDNS name of this machine
+	uiDir               string   // --ui-dir
 }
 
 // parsePublicURL checks the value of --public-url: the address of the server

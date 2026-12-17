@@ -31,7 +31,6 @@ import (
 	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/internal/portalloc"
 	"github.com/rierek/lif/internal/terminal"
-	"github.com/rierek/lif/internal/web"
 	"github.com/rierek/lif/internal/worktree"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
@@ -48,6 +47,7 @@ var (
 	serveTokenFile      string
 	serveTLSCert        string
 	serveTLSKey         string
+	serveUIDir          string
 )
 
 const centralAgentPrompt = `You are the planning agent for this project. Your primary role is to help manage and organize work through items.
@@ -115,6 +115,7 @@ HTTPS.`,
 			tlsCert:             serveTLSCert,
 			tlsKey:              serveTLSKey,
 			publicURL:           publicURL,
+			uiDir:               serveUIDir,
 		})
 	},
 }
@@ -162,6 +163,12 @@ func loadTLSConfig(certFile, keyFile string) (*tls.Config, error) {
 func runServer(host string, port int, origins []string, opts serveOptions) error {
 	// A certificate that does not load fails before anything is bound.
 	tlsConfig, err := loadTLSConfig(opts.tlsCert, opts.tlsKey)
+	if err != nil {
+		return err
+	}
+
+	// A web UI build that cannot be served fails before anything is bound.
+	ui, err := newUIHandler(opts.uiDir)
 	if err != nil {
 		return err
 	}
@@ -321,9 +328,9 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 		registerTerminalDisabled(router)
 	}
 
-	// Serve the embedded frontend SPA. A path under /api/ without a route is
+	// Serve the frontend SPA. A path under /api/ without a route is
 	// no page of the UI: it answers 404 instead of index.html.
-	spa := gin.WrapH(web.Handler())
+	spa := gin.WrapH(ui)
 	router.NoRoute(func(c *gin.Context) {
 		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
 			c.Status(http.StatusNotFound)
@@ -345,8 +352,8 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 
 	// The listener is already open: print what it exposes, then serve on it.
 	interfaceAddrs, _ := net.InterfaceAddrs() // none: a listener on all interfaces is shown as localhost
-	if !web.Built() {
-		fmt.Println("[lif] WARNING: the web UI is not built into this binary; run just build")
+	if line := uiStartupLine(opts.uiDir); line != "" {
+		fmt.Println(line)
 	}
 	if access.filesOnly {
 		for _, line := range ignoredWorktrees() {
@@ -421,6 +428,7 @@ func RegisterServeCmd(root *cobra.Command) {
 	serveCmd.Flags().StringVar(&serveTokenFile, "token-file", "", "File that holds the access token, created with mode 0600 when missing, so the token survives restarts (alternative: the LIF_SERVE_TOKEN environment variable); used only when the server requires a token")
 	serveCmd.Flags().StringVar(&serveTLSCert, "tls-cert", "", "Certificate file (PEM) to serve HTTPS; needs --tls-key")
 	serveCmd.Flags().StringVar(&serveTLSKey, "tls-key", "", "Private key file (PEM) of --tls-cert")
+	serveCmd.Flags().StringVar(&serveUIDir, "ui-dir", "", "Serve the web UI build in this directory instead of the embedded one; the build is read at start")
 	root.AddCommand(serveCmd)
 }
 

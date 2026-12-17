@@ -15,24 +15,35 @@ describe('view URL', () => {
     expect(stringifySearch(viewToSearch(start))).toBe('');
   });
 
-  it('starts narrow with only status and title, writes nothing for that, and keeps a column choice of the URL on every width', () => {
+  it('starts narrow with only status and title and writes nothing for that', () => {
     const narrow = searchToView({}, true);
     expect(narrow.hidden).toEqual(['type', 'priority', 'id', 'tags']);
     expect(viewToSearch(narrow, true).view).toBeUndefined();
-    // A person shows Priority on a phone: that is written, and read back the same at any width.
-    const chosen = { ...narrow, hidden: ['type', 'id', 'tags'] };
-    const written = viewToSearch(chosen, true);
-    expect(written.view).toBeDefined();
-    expect(searchToView(written, true).hidden).toEqual(['type', 'id', 'tags']);
-    expect(searchToView(written, false).hidden).toEqual(['type', 'id', 'tags']);
+  });
+
+  it('writes a column choice as the difference from the default of the width, so the choice survives a change of width', () => {
+    const narrow = searchToView({}, true);
+    // Narrow: ID shown. Only `show=id` is written; wide, the defaults of the wide view stay and ID is shown.
+    const written = viewToSearch({ ...narrow, hidden: ['type', 'priority', 'tags'] }, true);
+    expect(written.view).toBe('show=id');
+    expect(searchToView(written, true).hidden).toEqual(['type', 'priority', 'tags']);
+    expect(searchToView(written, false).hidden).toEqual(['tags']);
+    // Wide: Priority hidden. Only `hide=priority`; narrow it adds nothing new to the narrow default.
+    const wide = viewToSearch({ ...searchToView({}), hidden: ['tags', 'priority'] });
+    expect(wide.view).toBe('hide=priority');
+    expect(searchToView(wide, false).hidden).toEqual(['tags', 'priority']);
+    expect(searchToView(wide, true).hidden).toEqual(['type', 'priority', 'id', 'tags']);
   });
 
   it('writes nothing when a column is shown and hidden again, whatever the order of the hidden list', () => {
     const narrow = searchToView({}, true);
-    // Priority shown, then hidden again: the table puts it last.
-    const again = { ...narrow, hidden: ['type', 'id', 'tags', 'priority'] };
-    expect(viewToSearch(again, true).view).toBeUndefined();
+    expect(viewToSearch({ ...narrow, hidden: ['type', 'id', 'tags', 'priority'] }, true).view).toBeUndefined();
     expect(viewToSearch({ ...searchToView({}), hidden: ['tags'] }).view).toBeUndefined();
+  });
+
+  it('still reads an old link with a full hide list, and an empty hide hides nothing more than the default', () => {
+    expect(searchToView({ view: 'hide=type&hide=id&hide=tags' }).hidden).toEqual(['tags', 'type', 'id']);
+    expect(searchToView({ view: 'hide=' }).hidden).toEqual(['tags']);
   });
 
   it('falls back to the default for a parameter it cannot read', () => {

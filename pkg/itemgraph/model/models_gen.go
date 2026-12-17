@@ -125,11 +125,37 @@ type BranchStatus struct {
 	HasConflicts bool `json:"hasConflicts"`
 }
 
-// A configured status, type or priority and its display colour.
+// A configured status, type or priority with the fields a view needs to follow
+// the project file. An optional field is null where the entry does not have it
+// (`archive` on a type, `rank` on a status, ...).
 type ConfigValue struct {
 	Name string `json:"name"`
 	// Catppuccin tone name (e.g. "green") or "#rrggbb"; empty when unset or invalid.
 	Color string `json:"color"`
+	// Statuses: true when an item in this status belongs in the archive.
+	Archive *bool `json:"archive,omitempty"`
+	// Statuses and types: the single-character code the narrow list view renders;
+	// the configured one, else the upper-cased first letter of the name.
+	Short *string `json:"short,omitempty"`
+	// Types: hierarchy rank. A parent is valid when the child's rank is strictly
+	// greater; 1 to 3 are container ranks, 4 is the leaf rank.
+	Rank *int `json:"rank,omitempty"`
+	// Types: true when the type carries bold emphasis (container types by default).
+	Emphasis *bool `json:"emphasis,omitempty"`
+	// Types: false when the type is hidden from roadmap views.
+	Roadmap *bool `json:"roadmap,omitempty"`
+	// Types: the complete set of allowed parent types when `parents:` is set in
+	// the project file (an empty list means top level only); null lets the rank
+	// rule decide.
+	AllowedParents []string `json:"allowedParents,omitempty"`
+}
+
+// What a create form starts with. `priority` is `lif.default_priority`, else
+// "normal", which is what the server gives an item created without one.
+type CreateDefaults struct {
+	Status   string `json:"status"`
+	Type     string `json:"type"`
+	Priority string `json:"priority"`
 }
 
 // Input for creating a new item

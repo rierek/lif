@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/rierek/lif/internal/filelock"
+	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/internal/search"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
@@ -514,7 +515,11 @@ func (c *Core) Refresh(id string) (*item.Item, error) {
 
 // loadItem reads and parses a single item file.
 func (c *Core) loadItem(path string) (*item.Item, error) {
-	f, err := os.Open(path)
+	var f *os.File
+	err := fsretry.Do(func() (err error) {
+		f, err = os.Open(path)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -1148,8 +1153,10 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	wantsETagFromDisk := ifMatch != nil && *ifMatch != ""
 	var lock *filelock.Lock
 	if wantsETagFromDisk && o.persist && wtPath == "" && storedItem.Path != "" {
-		var err error
-		lock, err = filelock.Acquire(filepath.Join(c.root, storedItem.Path), itemLockTimeout)
+		err := fsretry.Do(func() (err error) {
+			lock, err = filelock.Acquire(filepath.Join(c.root, storedItem.Path), itemLockTimeout)
+			return err
+		})
 		switch {
 		case err == nil:
 			defer lock.Release()

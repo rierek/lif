@@ -24,7 +24,8 @@ const itemsRoute = createRoute({
   })
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, itemsRoute]);
+// Exported for the page stories, which build their own router on a memory history.
+export const routeTree = rootRoute.addChildren([indexRoute, itemsRoute]);
 
 // basepath comes from document.baseURI, which lif-serve sets per request.
 export const router = createRouter({ routeTree, basepath, parseSearch, stringifySearch });

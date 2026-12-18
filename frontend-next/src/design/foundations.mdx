@@ -1,0 +1,15 @@
+import { Meta, Unstyled } from '@storybook/addon-docs/blocks';
+import * as TokenTableStories from './token-table.stories';
+import { TokenTable } from './token-table';
+
+<Meta of={TokenTableStories} name="Overview" />
+
+# Tokens
+
+The token values live in `src/styles/fek-theme.css` and `src/styles/ctp-tones.css`. This page only renders them and holds no value of its own.
+
+Names come from those files, values come from the browser, and the page follows the theme toolbar, so a changed token shows here without an edit.
+
+<Unstyled>
+  <TokenTable />
+</Unstyled>

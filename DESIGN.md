@@ -1,0 +1,78 @@
+---
+name: lif web UI
+description: Design seed of the lif web UI in frontend-next. It holds the design idea, the guiding rules and the way to the tokens, conventions and examples. Palette, type, density and motion values are not decided yet.
+---
+
+<!-- SEED: established with the user before implementation; re-run $impeccable document once there's code to capture the actual tokens and components. -->
+<!-- Token values of this repository live only in frontend-next/src/styles/. A later `document` run must not add token keys to this frontmatter while the conformance test (frontend-next/src/design/design.test.ts) guards it. Change the test and this note together. -->
+
+# Design System: lif web UI
+
+## Overview
+
+The web UI is as deliberately designed and crafted as the TUI and the CLI of lif. It is terminal-like without excess: angular, with hard edges, and with strong, purposeful motion.
+
+Guiding values: visual salience (the relevant stands out), progressive disclosure, clear interaction paradigms, expected behaviour, and support with complexity.
+
+Two pillars carry the design:
+
+- **Entry and re-entry into the work.** The UI shows where the work stands, what happened and what comes next.
+- **Easy planning and shaping.** Flows are visible. The UI offers only what the rules of the store allow. An error states the cause and offers the fix.
+
+**The Salience Rule.** What is relevant stands out and the rest steps back; nothing competes for attention without a reason.
+
+**The Disclosure Rule.** Show the least that serves the task and open the rest on request. A list never forces a switch to the full view: details open beside the list.
+
+**The Allowed-Only Rule.** Offer only what the rules of the store allow. A parent picker lists only eligible items. An error names its cause and offers the fix in place.
+
+**The Two Ways Rule.** Every action has a keyboard way and a touch way.
+
+**The Phone Width Rule.** Every view works at phone width from the first build.
+
+## Colors
+
+[to be resolved during implementation]
+
+## Typography
+
+[to be resolved during implementation]
+
+## Layout
+
+Details open beside the list, as an overlay at phone width. Density and control sizes are not decided.
+
+## Elevation & Depth
+
+Not decided.
+
+## Shapes
+
+Angular, with hard edges.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** take a shared part from the frontend kit (FEK) before an own build.
+- **Do** keep every colour and every token in `frontend-next/src/styles/`. `pnpm lint` fails on a colour literal, a Tailwind palette class or a custom property declaration in `frontend-next/src/` outside `styles/`, in this file, in a root `PRODUCT.md` and in `frontend-next/.storybook/*.css`.
+
+### Don't:
+
+- **Don't** state a design value in a document that a token already holds. Link the token instead.
+
+## Not decided yet
+
+Palette, type, density, control sizes and motion values. The tokens in `frontend-next/src/styles/` are the incumbent values, not the decided ones. The owner decides on variants of the reference view, the item list, and then this file captures the result.
+
+## Where things live
+
+- `PRODUCT.md` (pending): users, purpose and tone. The owner writes it; it does not exist yet.
+- Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered at Storybook `Foundations/Tokens`.
+- Conventions: [`frontend-next/src/design/conventions/`](frontend-next/src/design/conventions/), Storybook area `Conventions`.
+- Page examples: Storybook area `Pages`, on sample data.
+- Component sources: the FEK copies in [`frontend-next/README.md`](frontend-next/README.md), with the drift check.
+- Start Storybook: `cd frontend-next && mise exec -- pnpm storybook`.
+
+## Conventions
+
+- [Open an item from a list](frontend-next/src/design/conventions/open-item-from-list.mdx): how the item list opens, switches and closes the preview.

@@ -1,0 +1,61 @@
+/* Layout of the token page only. Plain CSS, not Tailwind utilities: Tailwind scans src/ and would add them to the shipped stylesheet. */
+.tokens {
+  padding: 1rem;
+  background: var(--canvas);
+  color: var(--text);
+}
+.tokens section {
+  margin-bottom: 2rem;
+}
+.tokens h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.tokens table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.tokens thead tr {
+  border-bottom: 1px solid var(--border-strong);
+}
+.tokens tbody tr {
+  border-bottom: 1px solid var(--border);
+}
+.tokens th,
+.tokens td {
+  padding: 0.5rem;
+  text-align: left;
+  font-weight: normal;
+}
+.tokens thead th {
+  font-weight: 600;
+}
+.tokens tbody th,
+.tokens td:last-child {
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+}
+.tokens .swatch {
+  width: 6rem;
+  height: 1.5rem;
+  border: 1px solid var(--border-strong);
+}
+.tokens .shape {
+  width: 6rem;
+  height: 2rem;
+  border: 1px solid var(--border-strong);
+  background: var(--tile);
+}
+.tokens .bar {
+  height: 0.5rem;
+  background: var(--brand);
+}
+.tokens th:first-child {
+  width: 30%;
+}
+.tokens th:last-child {
+  width: 30%;
+}

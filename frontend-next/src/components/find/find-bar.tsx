@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
-import { isFiltered } from '@/components/find/facet-state';
+import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels } from '@/components/data-view-toolbar/data-view-toolbar';
 import type { Row } from '@/lib/live-store';
@@ -22,6 +22,8 @@ export interface FindBarProps {
   error: string | undefined;
   /** The end of the bar: the Columns menu of the table. */
   after: ReactNode;
+  /** An icon bar for the top of a page: search opens into a field, the filter chips and one Clear all go below it. Pass `after` as `IconButton`s. */
+  compact?: boolean;
 }
 
 const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
@@ -44,7 +46,7 @@ function Toggle({ pressed, onClick, children, testId }: { pressed: boolean; onCl
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function FindBar({ state, onChange, columns, rows, total, scopeLabel, error, after }: FindBarProps) {
+export function FindBar({ state, onChange, columns, rows, total, scopeLabel, error, after, compact }: FindBarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -68,6 +70,23 @@ export function FindBar({ state, onChange, columns, rows, total, scopeLabel, err
     onChange({ ...next, hidden: state.hidden }, typed && state.search !== '');
   };
 
+  const scopeChip =
+    state.scope !== null ? (
+    <span data-testid="scope" className="inline-flex min-h-(--control-height) items-center gap-1 rounded-md border border-border-strong bg-inset pl-3 text-sm">
+      <span>
+        In <span className="font-semibold">{scopeLabel ?? state.scope}</span>
+      </span>
+      <button
+        type="button"
+        aria-label="Clear scope"
+        onClick={() => change({ ...shown, scope: null })}
+        className={cn('grid size-(--control-height) place-items-center rounded-md hover:bg-canvas', FOCUS)}
+      >
+        ×
+      </button>
+    </span>
+    ) : null;
+
   return (
     <div className="mb-3 grid gap-1">
       <DataViewToolbar
@@ -80,6 +99,10 @@ export function FindBar({ state, onChange, columns, rows, total, scopeLabel, err
         total={total}
         labels={labels}
         after={after}
+        compact={compact}
+        extraChips={scopeChip}
+        clear={compact ? clearFilters : undefined}
+        active={compact ? filtered : undefined}
         extra={
           <>
             <Toggle pressed={state.blocked} onClick={() => change({ ...shown, blocked: !state.blocked })} testId="filter-blocked">
@@ -88,21 +111,7 @@ export function FindBar({ state, onChange, columns, rows, total, scopeLabel, err
             <Toggle pressed={state.blocking} onClick={() => change({ ...shown, blocking: !state.blocking })} testId="filter-blocking">
               Blocking
             </Toggle>
-            {state.scope !== null && (
-              <span data-testid="scope" className="inline-flex min-h-9 items-center gap-1 rounded-md border border-border-strong bg-inset pl-3 text-sm">
-                <span>
-                  In <span className="font-semibold">{scopeLabel ?? state.scope}</span>
-                </span>
-                <button
-                  type="button"
-                  aria-label="Clear scope"
-                  onClick={() => change({ ...shown, scope: null })}
-                  className={cn('grid size-9 place-items-center rounded-md hover:bg-canvas', FOCUS)}
-                >
-                  ×
-                </button>
-              </span>
-            )}
+            {!compact && scopeChip}
           </>
         }
       />

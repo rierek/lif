@@ -1,0 +1,94 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { CircleHelp, List, ListTree, Settings } from 'lucide-react';
+import { useState } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
+import { EMPTY_STATE, type DataViewState } from '@/components/data-view/data-view';
+import { IconButton } from '@/components/ui/icon-button';
+import { buildWorkflow } from '@/lib/workflow';
+import { items, workflow } from '@/testing/items';
+import { findColumns } from './find-columns';
+import { FindBar, type FindBarProps } from './find-bar';
+
+const wf = buildWorkflow(workflow);
+const columns = findColumns(wf, ['web', 'design']);
+
+/** The end of the bar: a view switch, then settings and help, as `IconButton`s. */
+function Tools() {
+  const [view, setView] = useState<'list' | 'tree'>('list');
+  return (
+    <>
+      <div role="group" aria-label="View" className="inline-flex">
+        <IconButton label="List" pressed={view === 'list'} onClick={() => setView('list')}>
+          <List aria-hidden className="size-4" />
+        </IconButton>
+        <IconButton label="Tree" pressed={view === 'tree'} onClick={() => setView('tree')}>
+          <ListTree aria-hidden className="size-4" />
+        </IconButton>
+      </div>
+      <IconButton label="Settings">
+        <Settings aria-hidden className="size-4" />
+      </IconButton>
+      <IconButton label="Help">
+        <CircleHelp aria-hidden className="size-4" />
+      </IconButton>
+    </>
+  );
+}
+
+/** The page keeps the state; the story keeps it here. */
+function Stateful({ start, ...props }: Omit<FindBarProps, 'state' | 'onChange'> & { start: DataViewState }) {
+  const [state, setState] = useState(start);
+  return <FindBar {...props} state={state} onChange={setState} />;
+}
+
+const meta = {
+  title: 'Molecules/FindBar',
+  component: Stateful,
+  tags: ['autodocs'],
+  parameters: { layout: 'padded' },
+  args: {
+    start: EMPTY_STATE,
+    columns,
+    rows: items,
+    total: items.length,
+    scopeLabel: undefined,
+    error: undefined,
+    after: <Tools />,
+    compact: true
+  }
+} satisfies Meta<typeof Stateful>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** The icon bar at the top right: search opens into a field, then filter, sort, view switch, settings and help. */
+export const Ready: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const name of ['Search items', 'Filter', 'Sort', 'List', 'Tree', 'Settings', 'Help']) {
+      await expect(canvas.getByRole('button', { name })).toBeVisible();
+    }
+    expect(canvas.queryByRole('searchbox')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Search items' }));
+    await expect(await canvas.findByRole('searchbox', { name: 'Search items' })).toHaveFocus();
+  }
+};
+
+/** A filter, a scope and a switch are set: the chips stand below the bar and one Clear all resets them all. */
+export const Filtered: Story = {
+  args: {
+    start: { ...EMPTY_STATE, facets: { status: { include: [wf.statuses[1].name], exclude: [] } }, blocked: true, scope: 'demo-e002' },
+    scopeLabel: 'Items page'
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvasElement.querySelector('[data-slot="chip"]')).toHaveTextContent('Status:');
+    await expect(canvas.getByTestId('scope')).toHaveTextContent('Items page');
+    await expect(canvas.getByTestId('filter-blocked')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear all' }));
+    await expect(canvasElement.querySelector('[data-slot="chip"]')).toBeNull();
+    await expect(canvas.queryByTestId('scope')).toBeNull();
+    await expect(canvas.getByTestId('filter-blocked')).toHaveAttribute('aria-pressed', 'false');
+    await expect(canvas.queryByRole('button', { name: 'Clear all' })).toBeNull();
+  }
+};

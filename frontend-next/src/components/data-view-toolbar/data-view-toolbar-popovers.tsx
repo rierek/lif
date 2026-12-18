@@ -23,8 +23,8 @@ import {
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 const FIELD =
-  "min-h-9 w-full rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-const ROW = "flex min-h-9 items-center gap-2 rounded-md px-2 text-sm"
+  "min-h-(--control-height) w-full rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+const ROW = "flex min-h-(--control-height) items-center gap-2 rounded-md px-2 text-sm"
 const SMALL = cn("grid size-8 shrink-0 place-items-center rounded-md border border-border-strong text-text hover:bg-inset disabled:opacity-40", FOCUS)
 
 interface PopupProps {
@@ -78,7 +78,7 @@ function Popup({ open, onOpenChange, onClosed, trigger, title, labels, result, c
             </p>
             {children}
             {/* Base UI traps the Tab key only when the popup holds a close part. It comes last, so the opening focus stays on the first field. */}
-            <Popover.Close className={cn("min-h-9 self-end rounded-md px-3 text-text-muted hover:text-text", FOCUS)}>{labels.close}</Popover.Close>
+            <Popover.Close className={cn("min-h-(--control-height) self-end rounded-md px-3 text-text-muted hover:text-text", FOCUS)}>{labels.close}</Popover.Close>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -306,7 +306,7 @@ export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, on
           data-act="add"
           disabled={state.sort.length >= MAX_SORT || freeSortColumns(state, columns, state.sort.length).length === 0}
           onClick={() => change(addSortKey(state, columns), [act(state.sort.length, "field")])}
-          className={cn("min-h-9 rounded-md border border-border-strong px-3 hover:bg-inset disabled:opacity-40", FOCUS)}
+          className={cn("min-h-(--control-height) rounded-md border border-border-strong px-3 hover:bg-inset disabled:opacity-40", FOCUS)}
         >
           {labels.addKey}
         </button>

@@ -73,7 +73,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       bad++;
     }
     // The FEK markdown item names callout kinds (`todo`, `bug`, ...): Markdown syntax, not a workflow.
-    if (file.endsWith('markdown-format.ts')) continue;
+    // The sample data of the stories is a workflow of its own, written out in full.
+    if (file.endsWith('markdown-format.ts') || relative(src, file).startsWith(`testing${sep}`)) continue;
     const hits = file.endsWith('.css') ? cssNameLines(code) : hardCodedNameLines(code);
     for (const { line, text } of hits) {
       console.error(`${file}:${line}: hard-coded status, type or priority name (read it from useWorkflow() in @/lib/workflow): ${text}`);

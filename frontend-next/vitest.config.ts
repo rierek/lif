@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import tailwindcss from '@tailwindcss/vite';
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
@@ -8,7 +9,8 @@ const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
 // Every story runs once per theme (see `initialGlobals` in .storybook/preview.tsx).
 const storyProject = (theme: 'light' | 'dark') => ({
   resolve: { alias },
-  plugins: [storybookTest({ configDir: '.storybook' })],
+  // The story project does not read vite.config.ts, so it brings the Tailwind plugin that src/index.css needs.
+  plugins: [tailwindcss(), storybookTest({ configDir: '.storybook' })],
   test: {
     name: `stories-${theme}`,
     env: { STORYBOOK_THEME: theme },

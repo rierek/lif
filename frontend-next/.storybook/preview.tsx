@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { GLOBALS_UPDATED } from 'storybook/internal/core-events';
 import { addons } from 'storybook/preview-api';
 import { themes } from 'storybook/theming';
+import { client } from '@/lib/client';
+import { startWorkflowStore } from '@/lib/workflow';
 import './storybook.css';
 
 const root = document.documentElement;
@@ -34,6 +36,8 @@ const withTheme: Decorator = (Story, context) => {
 
 const preview: Preview = {
   decorators: [withTheme],
+  // The atoms read status and type colours from the workflow store; `client` is the fake (main.ts).
+  loaders: [() => startWorkflowStore(client)],
   // The story tests run once per theme: vitest.config.ts sets STORYBOOK_THEME for each project.
   initialGlobals: { theme: import.meta.env.STORYBOOK_THEME === 'dark' ? 'dark' : 'light' },
   globalTypes: {

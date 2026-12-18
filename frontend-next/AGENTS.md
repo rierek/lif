@@ -4,9 +4,10 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 
 ## Plan before code
 
-1. Plan every new component, story file, MDX page and token file first: add its register row (ID, name, level, file, story title, story exports) and commit the plan before the code. Props go in the JSDoc of the component, not in the register. `pnpm test` fails on an `Atoms/`, `Molecules/` or `Organisms/` story without a register row.
-2. A renamed part changes its register row in the same commit. The ID stays.
-3. Build nothing that an existing part plus a prop or a composition already does.
+1. Plan every new component (Atoms, Molecules, Organisms), Lab page with its guide, and token file first: add its register row (ID, name, level, file, story title, story exports, status `draft`) and commit the plan before the code. A Pages story or convention is planned in its lif item, not in the register. Props go in the JSDoc of the component, not in the register. `pnpm test` fails on an `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file.
+2. A renamed part changes its register row in the same commit. The ID stays on a rename and on a level change.
+3. Status vocabulary: `draft`, `active`, `deprecated`, `retired`. The commit that lands the code with green gates sets the status to `active`. A removed part becomes `retired`; its ID stays.
+4. Build nothing that an existing part plus a prop or a composition already does.
 
 ## Reuse ladder
 
@@ -24,7 +25,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 
 ## Levels and placement
 
-- Atom: made of no other named lif part (an icon button is an atom). Molecule: atoms composed for one job. Organism: a section of a view (tree table, detail). Page: a route in `src/routes/`.
+- Level definitions (Atom, Molecule, Organism, Page) are in the register `src/design/components.mdx`.
 - Folders follow the domain, not the level. `src/components/ui/` holds parts without lif knowledge (plain-value props: `IconButton`, `ProgressBar`, `IdText`, FEK `surface`, `drawer`). `src/components/<domain>/` holds parts that know items or the workflow (`item/`, `tree/`, `find/`).
 - Imports go down only: an atom imports no molecule, a molecule no organism (no check yet).
 - Status, type and priority names come from `useWorkflow()`, never as literals (`pnpm lint`).
@@ -33,7 +34,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 ## Stories and MDX
 
 - Title = level/Name (`Atoms/TypeIcon`). Areas are the `storySort` list in `.storybook/preview.tsx`; `pnpm test` rejects any other title start. `Lab/<topic>` holds open owner choices. `DESIGN.md` and `PRODUCT.md` stay in the repository root.
-- Variants are args with radio or select controls, not extra stories. Exports: `Ready` first, then the states the part can take (`Empty`, `Error`, `Loading`, `Disabled`), plus one full-set story where an item asks for it (`AllTypes`).
+- Variants are args with radio or select controls, not extra stories. A variant gets its own story only when it carries a play test (`Coarse`: height >= 44 px). Exports: `Ready` first, then the states the part can take (`Empty`, `Error`, `Loading`, `Disabled`), plus one full-set story where an item asks for it (`AllTypes`).
 - Component docs: `tags: ['autodocs']` and the JSDoc of the props. MDX only for conventions, the register and Lab guides.
 - Conventions are MDX pages in `src/design/conventions/` (area `Conventions`). Each has the sections Purpose, Scope, Behaviour, Exceptions, Proof, Components; the proof is an e2e spec and an embedded story. Link a new page from `DESIGN.md`.
 - Sample data only from `src/testing/`. Every story passes axe (error level) in light and dark.
@@ -41,7 +42,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 
 ## Tokens
 
-- Values only in `src/styles/`: `fek-theme.css` (FEK names, palette values), `ctp-tones.css` (workflow tones), `lif-theme.css` (lif roles, fonts, sizes, motion), `lab.css` (Storybook only). A colour literal, a palette class or a custom property declaration elsewhere fails `pnpm lint`. Do not state a token value in a document; link the token.
+- Values only in `src/styles/`: `fek-theme.css` (FEK names, palette values), `ctp-tones.css` (workflow tones), `lif-theme.css` (lif roles, fonts, sizes, motion), `lab.css` (Storybook only). Colour and token rules: `../DESIGN.md` Do's and Don'ts.
 - Use semantic names (`bg-canvas`, `text-text-faint`, `h-(--control-height)`); `--ctp-*` only through `colorValue()`. No fixed control heights (`h-7`, `min-h-9`): `--control-height` gives 44 px under a coarse pointer.
 
 ## Checks

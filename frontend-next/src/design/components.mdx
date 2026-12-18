@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Components
 
-The register is the naming plan. A component, story file, MDX page or token file gets its row here, and the plan is committed before the code. `pnpm test` fails on an `Atoms/`, `Molecules/` or `Organisms/` story whose title has no row in the "Location" tables. Props live in the JSDoc of the component, not here. The rules are in `frontend-next/AGENTS.md`.
+The register is the naming plan. The plan is committed before the code. It covers components (Atoms, Molecules, Organisms), Lab pages with their guides, and token files. `pnpm test` fails on an `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file. Props live in the JSDoc of the component, not here. The rules are in `frontend-next/AGENTS.md`.
 
 ## Levels
 
@@ -13,22 +13,20 @@ The register is the naming plan. A component, story file, MDX page or token file
 - Organism: a section of a view, such as the tree table or the detail.
 - Page: a route in `src/routes/`.
 
-Folders follow the domain, not the level. `src/components/ui/` holds parts without lif knowledge; `src/components/<domain>/` holds parts that know items or the workflow.
-
 ## Identity
 
-The ID follows ADR-0009: `lif.<level>.<kebab-name>`. It stays when the name changes.
+The ID follows ADR-0009: `lif.<level>.<kebab-name>`. The ID stays on a rename and on a level change. Status is draft, active, deprecated or retired; the rules for changing it are in `frontend-next/AGENTS.md`.
 
 | ID                      | Name        | Level    | Status  |
 | ----------------------- | ----------- | -------- | ------- |
-| `lif.atom.type-icon`    | TypeIcon    | Atom     | planned |
-| `lif.atom.status-glyph` | StatusGlyph | Atom     | planned |
-| `lif.atom.progress-bar` | ProgressBar | Atom     | planned |
-| `lif.atom.id-text`      | IdText      | Atom     | planned |
-| `lif.atom.icon-button`  | IconButton  | Atom     | planned |
-| `lif.molecule.find-bar` | FindBar     | Molecule | planned |
-| `lif.molecule.tree-row` | TreeRow     | Molecule | planned |
-| `lif.lab.nucleus`       | Nucleus     | Lab      | planned |
+| `lif.atom.type-icon`    | TypeIcon    | Atom     | draft   |
+| `lif.atom.status-glyph` | StatusGlyph | Atom     | draft   |
+| `lif.atom.progress-bar` | ProgressBar | Atom     | draft   |
+| `lif.atom.id-text`      | IdText      | Atom     | draft   |
+| `lif.atom.icon-button`  | IconButton  | Atom     | draft   |
+| `lif.molecule.find-bar` | FindBar     | Molecule | draft   |
+| `lif.molecule.tree-row` | TreeRow     | Molecule | draft   |
+| `lif.lab.nucleus`       | Nucleus     | Lab      | draft   |
 
 `FindBar` exists in `src/components/find/`; its row plans the `compact` prop and its story.
 

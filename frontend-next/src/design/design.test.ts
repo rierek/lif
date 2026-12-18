@@ -55,8 +55,10 @@ it('has a register row for every Atoms, Molecules and Organisms story', () => {
   const problems: string[] = [];
   for (const file of files(src, '.stories.tsx')) {
     const title = /(?:\bmeta\b[^=\n]*=|export default)\s*\{\s*title:\s*(['"`])([^'"`]+)\1/.exec(read(file))?.[2];
-    if (title && /^(Atoms|Molecules|Organisms)\//.test(title) && !rows.some((row) => row.includes(`\`${title}\``))) {
-      problems.push(`${rel(file)}: the story title "${title}" has no row in frontend-next/src/design/components.mdx. Add the row (ID, name, file, story title, story exports) and commit it before the code.`);
+    if (!title || !/^(Atoms|Molecules|Organisms)\//.test(title)) continue;
+    const planned = relative(app, file).replace('.stories.tsx', '.tsx');
+    if (!rows.some((row) => row.includes(`\`${title}\``) && row.includes(`\`${planned}\``))) {
+      problems.push(`${rel(file)}: no row in frontend-next/src/design/components.mdx holds both the story title "${title}" and the file \`${planned}\`. Add the row (ID, name, level, file, story title, story exports, status \`draft\`) and commit it before the code.`);
     }
   }
   fail(problems);

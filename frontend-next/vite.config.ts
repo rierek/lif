@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { forbiddenInFirstLoad } from './scripts/first-load-guard';
+import { shippedNonProduct } from './scripts/shipped-module-guard';
 
 // `lif-serve` injects <base href> per request; the dev server does not, so on a deep link
 // (/items/abc) document.baseURI would be the page URL. The dev server runs at the origin root.
@@ -26,12 +27,11 @@ const firstLoadGuard = (): Plugin => ({
 });
 
 // Documentation and test support never ship: a module of theirs in any chunk fails the build.
-const notShipped = /\.stories\.|[\\/]src[\\/](?:design|testing)[\\/]|[\\/]@storybook[\\/+]/;
 const shippedModuleGuard = (): Plugin => ({
   name: 'lif-shipped-module-guard',
   apply: 'build',
   generateBundle(_options, bundle) {
-    const found = Object.values(bundle).flatMap((o) => (o.type === 'chunk' ? Object.keys(o.modules).filter((id) => notShipped.test(id)).map((id) => `${o.fileName} contains ${id}`) : []));
+    const found = shippedNonProduct(Object.values(bundle).filter((o) => o.type === 'chunk'));
     if (found.length) this.error(found.join('\n'));
   }
 });

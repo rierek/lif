@@ -4,6 +4,7 @@ description: Design seed of the lif web UI in frontend-next. It holds the design
 ---
 
 <!-- SEED: established with the user before implementation; re-run $impeccable document once there's code to capture the actual tokens and components. -->
+<!-- Token values of this repository live only in frontend-next/src/styles/. A later `document` run must not add token keys to this frontmatter while the conformance test (frontend-next/src/design/design.test.ts) guards it. Change the test and this note together. -->
 
 # Design System: lif web UI
 
@@ -53,7 +54,7 @@ Angular, with hard edges.
 ### Do:
 
 - **Do** take a shared part from the frontend kit (FEK) before an own build.
-- **Do** keep every colour and every token in `frontend-next/src/styles/`; `pnpm lint` fails on a literal elsewhere.
+- **Do** keep every colour and every token in `frontend-next/src/styles/`. `pnpm lint` fails on a colour literal, a Tailwind palette class or a custom property declaration in `frontend-next/src/` outside `styles/`, in this file, in a root `PRODUCT.md` and in `frontend-next/.storybook/*.css`.
 
 ### Don't:
 

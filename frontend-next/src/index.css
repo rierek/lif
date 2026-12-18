@@ -5,6 +5,11 @@
 @import "./styles/fek-theme.css";
 @import "./styles/ctp-tones.css";
 
+/* Documentation and test support never ship; a class used only there must not reach the app's stylesheet. Storybook adds them back (.storybook/storybook.css). */
+@source not "./design";
+@source not "./testing";
+@source not "./**/*.stories.tsx";
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

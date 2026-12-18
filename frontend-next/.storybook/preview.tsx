@@ -4,8 +4,7 @@ import { useEffect, useState } from 'react';
 import { GLOBALS_UPDATED } from 'storybook/internal/core-events';
 import { addons } from 'storybook/preview-api';
 import { themes } from 'storybook/theming';
-import '../src/index.css';
-import './docs.css';
+import './storybook.css';
 
 const root = document.documentElement;
 // First paint: the URL carries the theme global (`globals=theme:dark`). After that the `.dark` class on <html> holds the theme; it survives the remount of a docs page.

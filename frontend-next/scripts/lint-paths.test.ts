@@ -1,6 +1,9 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import { expect, test } from 'vitest';
 // @ts-expect-error plain .mjs without types
-import { colourLines, cssNameLines, hardCodedNameLines, propertyDeclarationLines, rootAbsoluteLines } from './lint-paths.mjs';
+import { colourLines, cssNameLines, designFiles, hardCodedNameLines, propertyDeclarationLines, rootAbsoluteLines } from './lint-paths.mjs';
 
 test('flags a root-absolute /api or /assets string in every quote style', () => {
   for (const code of ["fetch('/api/graphql')", 'fetch("/api/graphql")', 'img(`/assets/${name}.png`)']) {
@@ -46,8 +49,13 @@ test('flags a colour literal and a Tailwind palette class', () => {
   for (const line of code) expect(colourLines(line), line).toHaveLength(1);
 });
 
+test('flags white, black and the Tailwind 4.3 palettes', () => {
+  const code = ['className="bg-white"', 'className="text-black/50"', 'className="ring-offset-white"', 'className="bg-mauve-500"', 'className="text-olive-100"', 'className="border-mist-200"', 'className="fill-taupe-950"'];
+  for (const line of code) expect(colourLines(line), line).toHaveLength(1);
+});
+
 test('lets tokens, words and anchors through the colour check', () => {
-  const code = ['className="bg-popover text-text-muted"', "color: var(--brand)", 'href="#items"', 'to="/items#top"', "'tired-100'", 'label(x)', 'const sky = 1', 'w-100'];
+  const code = ['className="bg-popover text-text-muted"', "color: var(--brand)", 'href="#items"', 'to="/items#top"', "'tired-100'", 'label(x)', 'const sky = 1', 'w-100', 'className="bg-whitespace text-blacksmith"', "'mist-weather'"];
   for (const line of code) expect(colourLines(line), line).toEqual([]);
 });
 
@@ -60,6 +68,21 @@ test('flags a custom property declaration', () => {
 test('lets a runtime variable, a use and a Tailwind arbitrary property through', () => {
   const code = ["style={{ '--dock-h': room }}", "{ '--rows': `${n}fr` }", 'className="h-(--dock-h) [--drawer-px:1rem]"', 'color: var(--brand);'];
   for (const line of code) expect(propertyDeclarationLines(line), line).toEqual([]);
+});
+
+test('scans the design documents and the Storybook CSS outside src/', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lint-paths-'));
+  const app = join(root, 'frontend-next');
+  mkdirSync(join(app, '.storybook'), { recursive: true });
+  for (const file of ['DESIGN.md', 'PRODUCT.md', 'frontend-next/.storybook/docs.css', 'frontend-next/.storybook/main.ts']) writeFileSync(join(root, file), '');
+  expect(designFiles(app).map((f: string) => basename(f)).sort()).toEqual(['DESIGN.md', 'PRODUCT.md', 'docs.css']);
+});
+
+test('skips a PRODUCT.md that does not exist', () => {
+  const root = mkdtempSync(join(tmpdir(), 'lint-paths-'));
+  mkdirSync(join(root, 'frontend-next'));
+  writeFileSync(join(root, 'DESIGN.md'), '');
+  expect(designFiles(join(root, 'frontend-next')).map((f: string) => basename(f))).toEqual(['DESIGN.md']);
 });
 
 test('reports the 1-based line number', () => {

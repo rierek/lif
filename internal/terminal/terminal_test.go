@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	gopty "github.com/aymanbagabas/go-pty"
 )
 
 // testOverallBudget bounds the total wait. No inactivity timer: the first
@@ -146,6 +148,29 @@ func TestSessionResize(t *testing.T) {
 
 	if err := sess.Resize(120, 40); err != nil {
 		t.Fatalf("Resize failed: %v", err)
+	}
+}
+
+// resizePty is a pty that only counts Resize calls and closes.
+type resizePty struct {
+	gopty.Pty
+	resized int
+}
+
+func (p *resizePty) Resize(int, int) error { p.resized++; return nil }
+func (p *resizePty) Close() error          { return nil }
+
+// On Windows a resize after the pseudo console is closed would use a freed
+// handle, so Resize must not reach the pty then.
+func TestSessionResizeAfterClose(t *testing.T) {
+	p := &resizePty{}
+	s := &Session{pty: p}
+	if err := s.Resize(100, 30); err != nil || p.resized != 1 {
+		t.Fatalf("Resize before close: err %v, %d resizes; want nil, 1", err, p.resized)
+	}
+	s.closePty()
+	if err := s.Resize(120, 40); err != nil || p.resized != 1 {
+		t.Fatalf("Resize after close: err %v, %d resizes; want nil, 1", err, p.resized)
 	}
 }
 
@@ -388,10 +413,6 @@ func TestCreateWithCommand(t *testing.T) {
 }
 
 func TestCreateWithCommandExits(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		// ConPTY keeps the output open after the command exits.
-		t.Skip("sessions do not end on Windows when the command exits")
-	}
 	mgr := NewManager(nil)
 	defer mgr.Shutdown()
 

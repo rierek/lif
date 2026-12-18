@@ -5,6 +5,8 @@ import (
 	"os"
 	"runtime"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	gopty "github.com/aymanbagabas/go-pty"
 
@@ -12,6 +14,13 @@ import (
 )
 
 const scrollbackSize = 64 * 1024 // 64KB
+
+// On Windows the output goes quiet for flushQuiet after the process exits
+// before the pty is closed, but never waits longer than flushMax.
+const (
+	flushQuiet = 150 * time.Millisecond
+	flushMax   = 2 * time.Second
+)
 
 // RingBuffer is a fixed-size circular buffer for terminal scrollback.
 type RingBuffer struct {
@@ -85,6 +94,10 @@ type Session struct {
 	done chan struct{} // closed when readLoop exits (shell exited)
 
 	closeOnce sync.Once
+	ptyOnce   sync.Once     // the pty must be closed exactly once, by waitLoop or Close
+	closed    bool          // set under mu once the pty is closed; Resize then does nothing
+	waited    chan struct{} // closed when waitLoop exits
+	lastRead  atomic.Int64  // unix nanoseconds of the last output read
 }
 
 // Write sends input to the PTY.
@@ -92,10 +105,14 @@ func (s *Session) Write(data []byte) (int, error) {
 	return s.pty.Write(data)
 }
 
-// Resize changes the PTY window size.
+// Resize changes the PTY window size. After the pty is closed it does nothing:
+// on Windows the pseudo console handle is freed by then.
 func (s *Session) Resize(cols, rows uint16) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.closed {
+		return nil
+	}
 	return s.pty.Resize(int(cols), int(rows))
 }
 
@@ -155,6 +172,7 @@ func (s *Session) readLoop() {
 	for {
 		n, err := s.pty.Read(buf)
 		if n > 0 {
+			s.lastRead.Store(time.Now().UnixNano())
 			data := make([]byte, n)
 			copy(data, buf[:n])
 
@@ -180,17 +198,49 @@ func (s *Session) readLoop() {
 	}
 }
 
-// Close kills the process and closes the PTY. Later calls do nothing: on
-// Windows a second close of the pseudo console corrupts the heap.
-func (s *Session) Close() {
-	s.closeOnce.Do(func() {
+// waitLoop waits for the process to exit. On Windows ConPTY keeps the output
+// open until the pseudo console is closed, so readLoop would never end: once
+// the output has gone quiet (so the last of it is not lost) the pty is closed
+// here, which makes readLoop fail and close done.
+func (s *Session) waitLoop() {
+	defer close(s.waited)
+	_ = s.cmd.Wait()
+	if runtime.GOOS != "windows" {
+		return
+	}
+	start := time.Now()
+	for time.Since(start) < flushMax {
+		last := time.Unix(0, s.lastRead.Load())
+		if last.Before(start) {
+			last = start
+		}
+		if time.Since(last) >= flushQuiet {
+			break
+		}
+		time.Sleep(flushQuiet / 3)
+	}
+	s.closePty()
+}
+
+// closePty closes the pty once: on Windows a second close of the pseudo
+// console corrupts the heap.
+func (s *Session) closePty() {
+	s.ptyOnce.Do(func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		s.closed = true
+		_ = s.pty.Close()
+	})
+}
+
+// Close kills the process and closes the PTY. Later calls do nothing.
+func (s *Session) Close() {
+	s.closeOnce.Do(func() {
 		if s.cmd.Process != nil {
 			_ = s.cmd.Process.Kill()
 		}
-		_ = s.pty.Close()
-		_ = s.cmd.Wait()
+		s.closePty()
+		<-s.waited
 	})
 }
 
@@ -320,9 +370,11 @@ func (m *Manager) createLocked(sessionID, workDir string, cols, rows uint16) (*S
 		cmd:        cmd,
 		scrollback: NewRingBuffer(scrollbackSize),
 		done:       make(chan struct{}),
+		waited:     make(chan struct{}),
 	}
 
 	go sess.readLoop()
+	go sess.waitLoop()
 
 	m.sessions[sessionID] = sess
 	return sess, nil
@@ -374,9 +426,11 @@ func (m *Manager) CreateWithCommand(sessionID, workDir string, cols, rows uint16
 		cmd:        cmd,
 		scrollback: NewRingBuffer(scrollbackSize),
 		done:       make(chan struct{}),
+		waited:     make(chan struct{}),
 	}
 
 	go sess.readLoop()
+	go sess.waitLoop()
 
 	m.sessions[sessionID] = sess
 	return sess, nil

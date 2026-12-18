@@ -69,6 +69,10 @@ Palette, type, density, control sizes and motion values. The tokens in `frontend
 - `PRODUCT.md` (pending): users, purpose and tone. The owner writes it; it does not exist yet.
 - Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered at Storybook `Foundations/Tokens`.
 - Conventions: [`frontend-next/src/design/conventions/`](frontend-next/src/design/conventions/), Storybook area `Conventions`.
+- Component register: [`frontend-next/src/design/components.mdx`](frontend-next/src/design/components.mdx), Storybook `Foundations/Components`. It holds the planned names; the agent rules are in [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md).
+- Component examples: Storybook areas `Atoms` and `Molecules`, one story file per component.
+- Owner choices: Storybook area `Lab`; its values live in `lab.css`.
+- Token files: `lif-theme.css` (lif roles, fonts, sizes, motion) and `lab.css` (Storybook only) in `frontend-next/src/styles/`, beside the FEK files.
 - Page examples: Storybook area `Pages`, on sample data.
 - Component sources: the FEK copies in [`frontend-next/README.md`](frontend-next/README.md), with the drift check.
 - Start Storybook: `cd frontend-next && mise exec -- pnpm storybook`.

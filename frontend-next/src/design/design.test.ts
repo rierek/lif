@@ -48,6 +48,20 @@ it('starts every story title and every MDX title with a story area', () => {
   fail(problems);
 });
 
+it('has a register row for every Atoms, Molecules and Organisms story', () => {
+  const rows = read(join(src, 'design', 'components.mdx'))
+    .split('\n')
+    .filter((line) => line.startsWith('|'));
+  const problems: string[] = [];
+  for (const file of files(src, '.stories.tsx')) {
+    const title = /(?:\bmeta\b[^=\n]*=|export default)\s*\{\s*title:\s*(['"`])([^'"`]+)\1/.exec(read(file))?.[2];
+    if (title && /^(Atoms|Molecules|Organisms)\//.test(title) && !rows.some((row) => row.includes(`\`${title}\``))) {
+      problems.push(`${rel(file)}: the story title "${title}" has no row in frontend-next/src/design/components.mdx. Add the row (ID, name, file, story title, story exports) and commit it before the code.`);
+    }
+  }
+  fail(problems);
+});
+
 const SECTIONS = ['Purpose', 'Scope', 'Behaviour', 'Exceptions', 'Proof', 'Components'];
 const conventions = files(join(src, 'design', 'conventions'), '.mdx');
 

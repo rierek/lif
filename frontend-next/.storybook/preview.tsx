@@ -54,7 +54,7 @@ const preview: Preview = {
     layout: 'fullscreen',
     docs: { container: ThemedDocsContainer },
     // Storybook reads storySort statically, so the order is a literal. The conformance gate reads this list.
-    options: { storySort: { order: ['Foundations', 'Conventions', 'Pages'] } },
+    options: { storySort: { order: ['Foundations', 'Atoms', 'Molecules', 'Lab', 'Conventions', 'Pages'] } },
     // An axe violation fails the story in the test run.
     a11y: { test: 'error' }
   }

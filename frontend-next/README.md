@@ -12,9 +12,7 @@ The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and ten 
 ## Storybook and the design docs
 
 - `pnpm storybook` serves Storybook on port 6106. `pnpm build-storybook` builds it; `pnpm test:stories` runs every story in the browser, once per theme, with an axe check.
-- Stories sort into three areas: `Foundations` (the token page), `Conventions` (one MDX page per convention, in `src/design/conventions/`), `Pages` (a view on sample data from `src/testing/fake-client.ts`).
-- `pnpm test` includes `src/design/design.test.ts`. It checks the story areas, the sections of each convention, the links in `../DESIGN.md` and that no `DESIGN.md` or `PRODUCT.md` stands in this folder. Each failure names the file and the fix.
-- `../DESIGN.md` and `../PRODUCT.md` stay in the repository root.
+- The story areas, the register of planned components, the conventions and the checks are in [`AGENTS.md`](AGENTS.md). `pnpm test` includes `src/design/design.test.ts`, which enforces them; each failure names the file and the fix.
 
 ## FEK copies
 

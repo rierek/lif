@@ -24,10 +24,10 @@ jobs:
         uses: jdx/mise-action@v5
         with:
           install_args: go
-      - name: Install VHS (ttyd, ffmpeg, JetBrains Mono)
+      - name: Install VHS (ffmpeg, JetBrains Mono)
         uses: charmbracelet/vhs-action@v3
         with:
-          version: v0.12.1
+          version: v2.0.1
       - name: Generate TUI screenshots and GIFs
         run: bash scripts/doc-media.sh "$RUNNER_TEMP/lif-doc-media"
       - uses: actions/setup-node@v7

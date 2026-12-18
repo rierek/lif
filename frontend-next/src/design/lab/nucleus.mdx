@@ -1,0 +1,43 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import * as NucleusStories from './nucleus.stories';
+
+<Meta of={NucleusStories} name="Guide" />
+
+# Nucleus: pick the look
+
+This page is a guide. It holds no colours and no sizes. The two stories beside it show a slice of the roadmap (search bar, item tree, a few small parts) with the options you choose.
+
+## The five choices
+
+| Choice    | Options                  | What it changes                                                                                          |
+| --------- | ------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `palette` | `fek-blue`, `catppuccin` | The colours of the whole screen: backgrounds, text, status colours.                                      |
+| `font`    | `geist`, `inter`         | The typeface of all text.                                                                                |
+| `density` | `regular`, `compact`     | How much air rows and buttons have. Compact fits more rows on the screen.                                |
+| `motion`  | `standard`, `calm`       | How fast things move. Calm moves less and slower.                                                        |
+| `pointer` | `auto`, `coarse`         | `coarse` makes every button finger-sized, as on a phone. `auto` follows your device. Try it with a mouse. |
+
+The first option of each choice is what the app uses today. The page opens with those options.
+
+## How to pick
+
+1. Open the story **Lab / Nucleus / Pick**.
+2. Open the **Controls** panel at the bottom of the window. Click an option for each of the five choices.
+3. Look at the slice. Light or dark: use the **Theme** switch in the toolbar at the top.
+4. Check both themes. A choice must look right in light and in dark.
+5. Under the slice, the line `palette=… · font=… · density=… · motion=… · pointer=…` shows your choice in words.
+
+## How to send it
+
+- **URL:** copy the address of the browser tab. It holds your choices and the theme. Send it as it is.
+- **Screenshot:** take one of the whole slice with the choice line below it. The line is enough to read your choice. Say which theme you looked at.
+
+## Compare side by side
+
+The story **Compare** shows one choice with all its options next to each other. Use **axis** in Controls to switch between `palette`, `font`, `density` and `motion`. Each column carries its option in the heading.
+
+Compare is only for looking. **Pick is the authority**: some shadcn colours in a Compare column still follow the palette of the whole page. If the two disagree, trust Pick.
+
+## After you pick
+
+The winner of each choice becomes the default of the app. The other option is deleted, together with its entry in this page. After that the choice no longer appears in Controls.

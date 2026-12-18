@@ -25,7 +25,7 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const FIELD =
   "min-h-(--control-height) w-full rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 const ROW = "flex min-h-(--control-height) items-center gap-2 rounded-md px-2 text-sm"
-const SMALL = cn("grid size-8 shrink-0 place-items-center rounded-md border border-border-strong text-text hover:bg-inset disabled:opacity-40", FOCUS)
+const SMALL = cn("grid size-(--control-height) shrink-0 place-items-center rounded-md border border-border-strong text-text hover:bg-inset disabled:opacity-40", FOCUS)
 
 interface PopupProps {
   open: boolean
@@ -186,7 +186,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
                 aria-label={labels.onlyValue(name)}
                 aria-describedby={hits}
                 onClick={() => onChange(toggleOnly(state, column.id, value))}
-                className={cn("min-h-8 rounded-md border px-2 text-xs", only ? "border-brand bg-brand text-brand-text" : "border-border-strong hover:bg-inset", FOCUS)}
+                className={cn("min-h-(--control-height) rounded-md border px-2 text-xs", only ? "border-brand bg-brand text-brand-text" : "border-border-strong hover:bg-inset", FOCUS)}
               >
                 {labels.only}
               </button>
@@ -196,7 +196,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
                 aria-label={labels.notValue(name)}
                 aria-describedby={hits}
                 onClick={() => onChange(toggleNot(state, column.id, value))}
-                className={cn("min-h-8 rounded-md border px-2 text-xs", not ? "border-status-danger bg-status-danger-soft text-status-danger" : "border-border-strong hover:bg-inset", FOCUS)}
+                className={cn("min-h-(--control-height) rounded-md border px-2 text-xs", not ? "border-status-danger bg-status-danger-soft text-status-danger" : "border-border-strong hover:bg-inset", FOCUS)}
               >
                 {labels.not}
               </button>

@@ -72,19 +72,19 @@ export function FindBar({ state, onChange, columns, rows, total, scopeLabel, err
 
   const scopeChip =
     state.scope !== null ? (
-    <span data-testid="scope" className="inline-flex min-h-(--control-height) items-center gap-1 rounded-md border border-border-strong bg-inset pl-3 text-sm">
-      <span>
-        In <span className="font-semibold">{scopeLabel ?? state.scope}</span>
+      <span data-testid="scope" className="inline-flex min-h-(--control-height) items-center gap-1 rounded-md border border-border-strong bg-inset pl-3 text-sm">
+        <span>
+          In <span className="font-semibold">{scopeLabel ?? state.scope}</span>
+        </span>
+        <button
+          type="button"
+          aria-label="Clear scope"
+          onClick={() => change({ ...shown, scope: null })}
+          className={cn('grid size-(--control-height) place-items-center rounded-md hover:bg-canvas', FOCUS)}
+        >
+          ×
+        </button>
       </span>
-      <button
-        type="button"
-        aria-label="Clear scope"
-        onClick={() => change({ ...shown, scope: null })}
-        className={cn('grid size-(--control-height) place-items-center rounded-md hover:bg-canvas', FOCUS)}
-      >
-        ×
-      </button>
-    </span>
     ) : null;
 
   return (

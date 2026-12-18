@@ -44,6 +44,8 @@ for i in surface drawer; do diff -B "$FEK/$i/$i.tsx" "src/components/ui/$i.tsx";
 diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 ```
 
+`data-view-toolbar` differs by design: compact mode, `--control-height`, IconButton; upstream proposal in beans-9q37.
+
 `theme` is the FEK file unchanged: `diff -B "$FEK/theme/theme.css" src/styles/fek-theme.css` shows nothing. The lif additions (roles, fonts, sizes, motion, radius) live in `src/styles/lif-theme.css`; Storybook-only options live in `src/styles/lab.css`.
 
 Add a FEK item: `cd <FEK>/public/r && mise exec -- npx shadcn@latest add ./<item>.json --cwd <absolute project dir> -o -y` (theme first; local registry dependencies resolve against the directory the command runs in, so run it from `public/r`; do not use `mise exec -C`). `-o` is needed because `src/lib/utils.ts` exists; a non-TTY run stops at that overwrite prompt, exits 0 and writes only some files. Do not run `shadcn init`: it adds a `button.tsx` and a `cn` package that the skeleton does not use.

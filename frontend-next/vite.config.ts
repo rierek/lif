@@ -25,12 +25,23 @@ const firstLoadGuard = (): Plugin => ({
   }
 });
 
+// Documentation and test support never ship: a module of theirs in any chunk fails the build.
+const notShipped = /\.stories\.|[\\/]src[\\/](?:design|testing)[\\/]|[\\/]@storybook[\\/+]/;
+const shippedModuleGuard = (): Plugin => ({
+  name: 'lif-shipped-module-guard',
+  apply: 'build',
+  generateBundle(_options, bundle) {
+    const found = Object.values(bundle).flatMap((o) => (o.type === 'chunk' ? Object.keys(o.modules).filter((id) => notShipped.test(id)).map((id) => `${o.fileName} contains ${id}`) : []));
+    if (found.length) this.error(found.join('\n'));
+  }
+});
+
 export default defineConfig({
   // Relative asset URLs: lif-serve injects <base href> per request (internal/web/embed.go).
   base: './',
   // A run of the e2e suite gives its dev servers their own optimizer cache (run.sh), so two runs at once do not share one.
   cacheDir: process.env.LIF_VITE_CACHE || undefined,
-  plugins: [devBase(), react(), tailwindcss(), firstLoadGuard()],
+  plugins: [devBase(), react(), tailwindcss(), firstLoadGuard(), shippedModuleGuard()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // No `build.manifest`: it would put `.vite/manifest.json` into dist/, the folder lif-serve --ui-dir serves.
   server: { proxy: { '/api': { target: process.env.LIF_DEV_API ?? 'http://127.0.0.1:22800', ws: true } } }

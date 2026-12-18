@@ -1,7 +1,27 @@
 import { fileURLToPath } from 'node:url';
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
+import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
+const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
+
+// Every story runs once per theme (see `initialGlobals` in .storybook/preview.tsx).
+const storyProject = (theme: 'light' | 'dark') => ({
+  resolve: { alias },
+  plugins: [storybookTest({ configDir: '.storybook' })],
+  test: {
+    name: `stories-${theme}`,
+    env: { STORYBOOK_THEME: theme },
+    browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: 'chromium' as const }] }
+  }
+});
+
 export default defineConfig({
-  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  test: { include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'] }
+  test: {
+    projects: [
+      { resolve: { alias }, test: { name: 'unit', include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'] } },
+      storyProject('light'),
+      storyProject('dark')
+    ]
+  }
 });

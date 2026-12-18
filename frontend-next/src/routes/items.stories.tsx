@@ -9,7 +9,6 @@ import { client } from '@/lib/client';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
 import { parseSearch, stringifySearch } from '@/lib/view-url';
-import { startWorkflowStore } from '@/lib/workflow';
 import { routeTree } from '@/router';
 import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
@@ -41,7 +40,6 @@ const meta = {
     localStorage.setItem(THEME.storageKey, globals.theme);
     reset(args.rows);
     const stops = [startLiveStore(), startBlockedStore(client)];
-    void startWorkflowStore(client);
     return () => {
       stops.forEach((stop) => stop());
       localStorage.removeItem(THEME.storageKey);

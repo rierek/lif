@@ -9,5 +9,5 @@ interface IdTextProps {
 
 /** An item ID in the code font, quiet by default (`text-text-faint`). */
 export function IdText({ id, dim }: IdTextProps) {
-  return <span className={cn('font-(family-name:--font-code) text-xs whitespace-nowrap', dim ? 'text-text-dim' : 'text-text-faint')}>{id}</span>;
+  return <span className={cn('font-mono text-xs whitespace-nowrap', dim ? 'text-text-dim' : 'text-text-faint')}>{id}</span>;
 }

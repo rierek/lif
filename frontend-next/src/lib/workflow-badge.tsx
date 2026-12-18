@@ -16,8 +16,11 @@ export const PriorityBadge = ({ priority }: { priority: string }) => (
   <Badge entry={useWorkflow().priority(priority)} testId="priority" />
 );
 
-/** The status as a colour dot and its glyph (symbol, else short), so the meaning does not hang on colour; the name is the accessible name and the tooltip. */
-// Replaced by `StatusGlyph` (src/components/item/status-glyph.tsx); the switch-over is beans-7883.
+/**
+ * The status as a colour dot and its glyph (symbol, else short), so the meaning does not hang on colour; the name is the accessible name and the tooltip.
+ *
+ * @deprecated Use StatusGlyph (src/components/item/status-glyph.tsx); switch-over in beans-7883.
+ */
 export function StatusDot({ status }: { status: string }) {
   const entry = useWorkflow().status(status);
   return (

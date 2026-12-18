@@ -24,7 +24,10 @@ export const Ready: Story = {
   }
 };
 
-/** Every configured type, then a name the configuration lacks: the fallback icon in the neutral colour. */
+/**
+ * Every configured type, then a name the configuration lacks and a dim icon. An empty colour and the unconfigured name
+ * read as neutral text, a configured colour is inline, `dim` is the dim text colour alone.
+ */
 export const AllTypes: Story = {
   render: () => (
     <ul className="flex flex-col gap-2">
@@ -34,9 +37,26 @@ export const AllTypes: Story = {
           {type}
         </li>
       ))}
+      <li data-dim className="flex items-center gap-2 text-sm text-text">
+        <TypeIcon type={types[0]} dim decorative />
+        dim
+      </li>
     </ul>
   ),
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-testid="type-icon"]')).toHaveLength(types.length + 1);
+    const icons = [...canvasElement.querySelectorAll<SVGElement>('[data-testid="type-icon"]')];
+    await expect(icons).toHaveLength(types.length + 2);
+    const colours = [...workflow.types.map((t) => t.color), ''];
+    colours.forEach((color, i) => {
+      if (color === '') {
+        expect(icons[i]).toHaveClass('text-text-muted');
+        expect(icons[i].style.color).toBe('');
+      } else {
+        expect(icons[i].style.color).not.toBe('');
+      }
+    });
+    const dim = canvasElement.querySelector<SVGElement>('[data-dim] svg')!;
+    await expect(dim).toHaveClass('text-text-dim');
+    await expect(dim.style.color).toBe('');
   }
 };

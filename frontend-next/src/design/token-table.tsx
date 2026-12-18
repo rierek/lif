@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import fekTheme from '@/styles/fek-theme.css?raw';
 import ctpTones from '@/styles/ctp-tones.css?raw';
+import lifTheme from '@/styles/lif-theme.css?raw';
 import './token-table.css';
 
-// Token names and the formulas of radius and font come from the stylesheets as text.
+// Token names and the formulas of radius and font come from the stylesheets as text (the option blocks of lab.css are not listed).
 // Every value shown is read from the browser: the page cannot drift from the tokens.
 const sources = import.meta.glob(['/src/**/*.tsx', '!/src/design/**', '!/src/testing/**', '!/src/**/*.stories.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const usedClasses = Object.values(sources).join('\n');
@@ -15,15 +16,16 @@ function declarations(css: string) {
   return found;
 }
 
-/** The names of the first `:root` block, grouped by its one-line comments. */
+/** The names of the `:root` blocks (selector `:root` or `:root, .dark` on one line), grouped by their one-line comments. */
 function groups(css: string, fallback: string) {
-  const block = css.match(/^:root\s*\{([^}]*)\}/m)?.[1] ?? '';
   const out = [{ title: fallback, names: [] as string[] }];
-  for (const line of block.split('\n')) {
-    const title = line.match(/^\s*\/\*\s*(.+?)\s*\*\/\s*$/)?.[1];
-    if (title) out.push({ title, names: [] });
-    const name = line.match(/^\s*(--[\w-]+)\s*:/)?.[1];
-    if (name) out.at(-1)!.names.push(name);
+  for (const [, block] of css.matchAll(/^:root(?:, \.dark)?\s*\{([^}]*)\}/gm)) {
+    for (const line of block.split('\n')) {
+      const title = line.match(/^\s*\/\*\s*(.+?)\s*\*\/\s*$/)?.[1];
+      if (title) out.push({ title, names: [] });
+      const name = line.match(/^\s*(--[\w-]+)\s*:/)?.[1];
+      if (name) out.at(-1)!.names.push(name);
+    }
   }
   return out.filter((g) => g.names.length);
 }
@@ -82,20 +84,33 @@ const computed = (...props: string[]) => (el: HTMLElement) => props.map((p) => g
 const rootValue = (name: string) => () => getComputedStyle(root).getPropertyValue(name).trim();
 
 export function TokenTable() {
-  const fek = declarations(fekTheme);
+  const lif = declarations(lifTheme);
   const roles = groups(fekTheme, 'colour roles');
   const tones = groups(ctpTones, 'tones');
-  const radii = [...fek].filter(([name]) => name.startsWith('--radius'));
-  const fonts = [...fek].filter(([name]) => name.startsWith('--font'));
+  const lifGroups = groups(lifTheme, 'lif');
+  const lifNames = (title: string) => lifGroups.find((g) => g.title === title)?.names ?? [];
+  const radii = [...lif].filter(([name]) => name.startsWith('--radius'));
+  const fonts = [...lif].filter(([name]) => name.startsWith('--font'));
+  const colours = ['text roles', 'lines and washes'].flatMap((title) => lifGroups.filter((g) => g.title === title));
   return (
     <div className="tokens">
-      {[...roles, ...tones].map(({ title, names }) => (
+      {[...roles, ...colours, ...tones].map(({ title, names }) => (
         <Section key={title} title={title}>
           {names.map((name) => (
             <Row key={name} label={name} read={rootValue(name)} className="swatch" style={{ background: `var(${name})` }} />
           ))}
         </Section>
       ))}
+      <Section title="control and row sizes">
+        {lifNames('control and row sizes').map((name) => (
+          <Row key={name} label={name} read={computed('height')} className="shape" style={{ height: `var(${name})`, borderRadius: 0 }} />
+        ))}
+      </Section>
+      <Section title="motion">
+        {lifNames('motion').map((name) => (
+          <Row key={name} label={name} read={rootValue(name)} />
+        ))}
+      </Section>
       <Section title="radius">
         {radii.map(([name, formula]) => (
           <Row key={name} label={name} read={computed('border-top-left-radius')} className="shape" style={{ borderRadius: formula }} />

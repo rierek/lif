@@ -1,0 +1,83 @@
+/*
+ * lif theme: the roles, fonts, sizes, motion and shape lif adds to the FEK theme (fek-theme.css).
+ * Components use these names; the values below are the defaults. Storybook alone may override them
+ * through the option blocks of lab.css.
+ *
+ * Text roles (`--text-dim`, `--text-faint`) keep AA contrast on canvas, shell and group.
+ * Rows recede by colour, never by opacity.
+ */
+
+:root {
+  /* text roles */
+  --text-dim: #54627a;
+  --text-faint: #5f6d82;
+
+  /* fonts */
+  --font-ui: 'Geist Variable', sans-serif;
+  --font-code: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* control and row sizes */
+  --control-height: 2.25rem;
+  --control-height-coarse: 2.75rem;
+  --row-height: 2.3125rem;
+  --row-height-group: 2.5rem;
+
+  /* motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-hover: 140ms;
+  --motion-open: 260ms;
+
+  /* shape */
+  --radius: 0.625rem;
+}
+
+.dark {
+  --text-dim: #9aa7ba;
+  --text-faint: #8f9db2;
+}
+
+/* Derived from the palette, so they follow it. Declared for :root and .dark like the shadcn aliases. */
+:root, .dark {
+  /* lines and washes */
+  --hairline: color-mix(in srgb, var(--border) 60%, transparent);
+  --wash: color-mix(in srgb, var(--text) 3%, transparent);
+  --wash-current: color-mix(in srgb, var(--text) 5.5%, transparent);
+}
+
+/* 44 px touch targets under a coarse pointer (DESIGN.md). */
+@media (pointer: coarse) {
+  :root {
+    --control-height: var(--control-height-coarse);
+    --row-height: var(--control-height-coarse);
+    --row-height-group: var(--control-height-coarse);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@theme inline {
+  --color-text-dim: var(--text-dim);
+  --color-text-faint: var(--text-faint);
+  --color-hairline: var(--hairline);
+  --color-wash: var(--wash);
+  --color-wash-current: var(--wash-current);
+
+  --font-sans: var(--font-ui);
+  --font-heading: var(--font-ui);
+  --font-mono: var(--font-code);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}

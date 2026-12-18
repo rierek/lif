@@ -1,0 +1,4 @@
+/* Tailwind preflight removes the numbers of an ordered list; the numbered lists of the convention pages need them. */
+.sbdocs-content ol {
+  list-style: decimal;
+}

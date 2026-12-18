@@ -1,0 +1,62 @@
+import { Meta, Canvas } from '@storybook/addon-docs/blocks';
+import * as ItemsStories from '../../routes/items.stories';
+
+<Meta title="Conventions/Open an item from a list" />
+
+# Open an item from a list
+
+This page describes the present behaviour; the design brief of the item list may change it.
+
+## Purpose
+
+A person reads one item without losing the place in the list. The preview opens beside the list, and closing it returns to the list as it was.
+
+## Scope
+
+The items list in `src/routes/items.tsx` and the preview of one item in `src/routes/item-drawer.tsx`. The URL parameter `item` is the open item. The rest of the view (search, filters, sort, columns) stays in the other URL parameters (`src/lib/view-url.ts`).
+
+## Behaviour
+
+1. From 768 px up, the preview docks in a 28 rem column beside the list. The list stays usable: search, facets and sort change while the preview is open and keep the open item.
+2. Below 768 px, the preview is a modal drawer over the list.
+3. A click or Enter on a focused row opens the preview. The row is selected, `item=<id>` is in the URL, and focus moves to the title of the preview. Enter shows a focus ring on the title; a click does not.
+4. An open from the list adds one history entry. A load with `item=<id>` shows the list and the preview on that item.
+5. A click on another row (docked) replaces `item`, adds no history entry, and moves the selection. One Back step closes the preview however many items were read.
+6. Expand widens the preview over the list. The list leaves the tab order and the accessibility tree. Collapse restores it. Closing while expanded ends the expanded state.
+7. Close, Escape and browser Back close the preview and keep the search term, the filters and the sort. After an open from the list this is one history step back. After a load with `item=<id>` Close replaces the entry and the history does not grow. Two quick clicks on Close step back once.
+8. Escape in a text field does not close the docked preview. Escape from the list does.
+9. After Back the list is at the scroll position it had before the open.
+10. At close, focus returns to the row of the item. If that row is not drawn (filtered out, no such item), focus goes to the tab stop of the grid. If the search finds nothing, focus goes to the search box.
+
+## Exceptions
+
+Known limits. Each is an open decision, not a rule:
+
+- The expanded view has no address of its own: a reload or a shared link opens the docked preview.
+- At tablet widths, the docked preview leaves too little room for the list.
+- The list position is lost on reload.
+
+Cases the specs cover:
+
+- A deep link `item=<id>` of an item that does not exist shows "This item does not exist." with the id; Close works.
+- An open item that is deleted shows the same message, with no console error.
+- An open item that is archived leaves the list, and the preview shows what the server says.
+
+## Proof
+
+The stories `Pages/Items` `Preview` (the preview open) and `Expanded` (expand applied).
+
+<Canvas of={ItemsStories.Preview} />
+
+<Canvas of={ItemsStories.Expanded} />
+
+The specs `e2e/item-drawer.spec.ts` (open, switch, expand, close, focus, history, missing item), `e2e/shell.spec.ts` (Back keeps the list position, Escape keeps the history) and `e2e/view-url.spec.ts` (Back restores the view).
+
+## Components
+
+FEK items, with their titles in the FEK Storybook. Their docs are there; this page does not copy them.
+
+- `drawer`: `UI System/Molecules/Drawer`
+- `data-table`: `UI System/Sections/DataTable`
+- `data-view`: `UI System/Sections/DataView`
+- `data-view-toolbar`: `Modules/Data/Organisms/DataViewToolbar`

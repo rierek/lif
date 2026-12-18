@@ -67,11 +67,11 @@ Palette, type, density, control sizes and motion values. The tokens in `frontend
 
 - `PRODUCT.md` (pending): users, purpose and tone. The owner writes it; it does not exist yet.
 - Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered at Storybook `Foundations/Tokens`.
-- Conventions: `frontend-next/src/design/conventions/`, Storybook area `Conventions`.
+- Conventions: [`frontend-next/src/design/conventions/`](frontend-next/src/design/conventions/), Storybook area `Conventions`.
 - Page examples: Storybook area `Pages`, on sample data.
 - Component sources: the FEK copies in [`frontend-next/README.md`](frontend-next/README.md), with the drift check.
 - Start Storybook: `cd frontend-next && mise exec -- pnpm storybook`.
 
 ## Conventions
 
-- None yet.
+- [Open an item from a list](frontend-next/src/design/conventions/open-item-from-list.mdx): how the item list opens, switches and closes the preview.

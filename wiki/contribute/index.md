@@ -42,7 +42,7 @@ Then use `just`:
 | `just docs-build` | Generates the command pages and builds the docs site. |
 | `just docs-dev` | Serves the docs site with live reload. |
 
-TUI screenshots and GIFs are generated, not committed: `just doc-media` needs vhs, ttyd and ffmpeg; `just docs-build` runs it, and the docs workflow runs it on every deploy.
+TUI screenshots and GIFs are generated, not committed: `just doc-media` needs vhs (v2 or later) and ffmpeg; `just docs-build` runs it, and the docs workflow runs it on every deploy.
 
 ### Nix development shell
 

@@ -12,9 +12,9 @@ import { IconButton } from '@/components/ui/icon-button';
 import { IdText } from '@/components/ui/id-text';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { buildWorkflow } from '@/lib/workflow';
-import { items, workflow } from '@/testing/items';
+import { items, tree, workflow } from '@/testing/items';
 
-/** The open choices. The first option of each axis is the incumbent: it has no value block in `src/styles/lab.css`. */
+/** The first option of each axis is the incumbent. Pointer is a permanent preview aid, not a choice: its hook stays in `src/styles/lif-theme.css`. */
 const AXES = {
   palette: ['fek-blue', 'catppuccin'],
   font: ['geist', 'inter'],
@@ -45,20 +45,7 @@ interface NucleusArgs {
 
 const wf = buildWorkflow(workflow);
 const columns = findColumns(wf, ['web', 'design']);
-const archive = new Set(wf.statuses.filter((status) => status.archive).map((status) => status.name));
 const noop = () => {};
-
-/** The sample items in tree order, each with its depth and, for a container, the progress of its children. */
-function flatten(parentId: string | null, depth: number): { row: (typeof items)[number]; depth: number; progress?: { done: number; total: number } }[] {
-  return items
-    .filter((item) => item.parentId === parentId)
-    .flatMap((row) => {
-      const children = items.filter((item) => item.parentId === row.id);
-      const progress = children.length ? { done: children.filter((child) => archive.has(child.status)).length, total: children.length } : undefined;
-      return [{ row, depth, progress }, ...flatten(row.id, depth + 1)];
-    });
-}
-const tree = flatten(null, 0);
 const CURRENT = 'demo-f004';
 
 /** The end of the bar: a view switch, then settings and help. */

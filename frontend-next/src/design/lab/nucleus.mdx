@@ -7,22 +7,29 @@ import * as NucleusStories from './nucleus.stories';
 
 This page is a guide. It holds no colours and no sizes. The two stories beside it show a slice of the roadmap (search bar, item tree, a few small parts) with the options you choose.
 
-## The five choices
+## The four choices
 
-| Choice    | Options                  | What it changes                                                                                          |
-| --------- | ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `palette` | `fek-blue`, `catppuccin` | The colours of the whole screen: backgrounds, text, status colours.                                      |
-| `font`    | `geist`, `inter`         | The typeface of all text.                                                                                |
-| `density` | `regular`, `compact`     | How much air rows and buttons have. Compact fits more rows on the screen.                                |
-| `motion`  | `standard`, `calm`       | How fast things move. Calm moves less and slower.                                                        |
-| `pointer` | `auto`, `coarse`         | `coarse` makes every button finger-sized, as on a phone. `auto` follows your device. Try it with a mouse. |
+| Choice    | Options                  | What it changes                                              |
+| --------- | ------------------------ | ------------------------------------------------------------ |
+| `palette` | `fek-blue`, `catppuccin` | The colours of the whole screen: backgrounds, text, status.  |
+| `font`    | `geist`, `inter`         | The typeface of all text.                                    |
+| `density` | `regular`, `compact`     | How much air rows and buttons have. Compact fits more rows.  |
+| `motion`  | `standard`, `calm`       | How fast things move. Calm moves less and slower.            |
 
 The first option of each choice is what the app uses today. The page opens with those options.
+
+## The preview aid
+
+| Aid       | Options          | What it does                                             |
+| --------- | ---------------- | -------------------------------------------------------- |
+| `pointer` | `auto`, `coarse` | `coarse` gives finger-sized buttons. `auto` follows you. |
+
+`pointer` is not a choice. It stays for good, so you can try finger sizes with a mouse. Leave it on `auto` unless you test touch.
 
 ## How to pick
 
 1. Open the story **Lab / Nucleus / Pick**.
-2. Open the **Controls** panel at the bottom of the window. Click an option for each of the five choices.
+2. Open the **Controls** panel at the bottom of the window. Click an option for each of the four choices.
 3. Look at the slice. Light or dark: use the **Theme** switch in the toolbar at the top.
 4. Check both themes. A choice must look right in light and in dark.
 5. Under the slice, the line `palette=… · font=… · density=… · motion=… · pointer=…` shows your choice in words.
@@ -40,4 +47,4 @@ Compare is only for looking. **Pick is the authority**: some shadcn colours in a
 
 ## After you pick
 
-The winner of each choice becomes the default of the app. The other option is deleted, together with its entry in this page. After that the choice no longer appears in Controls.
+The winner of each choice becomes the default of the app. The other option is deleted, together with its entry in this page. After that the choice no longer appears in Controls. `pointer` stays.

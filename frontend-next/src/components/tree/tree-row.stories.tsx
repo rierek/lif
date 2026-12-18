@@ -1,21 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { items, workflow } from '@/testing/items';
+import { items, tree } from '@/testing/items';
 import { TreeRow } from './tree-row';
-
-const archive = new Set(workflow.statuses.filter((s) => s.archive).map((s) => s.name));
-
-/** The sample items in tree order, each with its depth and, for a container, the progress of its children. */
-function flatten(parentId: string | null, depth: number): { row: (typeof items)[number]; depth: number; progress?: { done: number; total: number } }[] {
-  return items
-    .filter((item) => item.parentId === parentId)
-    .flatMap((row) => {
-      const children = items.filter((item) => item.parentId === row.id);
-      const progress = children.length ? { done: children.filter((child) => archive.has(child.status)).length, total: children.length } : undefined;
-      return [{ row, depth, progress }, ...flatten(row.id, depth + 1)];
-    });
-}
-const tree = flatten(null, 0);
 
 const meta = {
   title: 'Molecules/TreeRow',

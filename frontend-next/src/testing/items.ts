@@ -128,3 +128,25 @@ export const workflow: WorkflowQuery = {
   ],
   createDefaults: { status: 'todo', type: 'task', priority: 'normal' }
 };
+
+const archive = new Set(workflow.statuses.filter((status) => status.archive).map((status) => status.name));
+
+export interface TreeEntry {
+  row: ItemRowFragment;
+  depth: number;
+  /** Children done over all children; set for a container only. */
+  progress?: { done: number; total: number };
+}
+
+function flatten(parentId: string | null, depth: number): TreeEntry[] {
+  return items
+    .filter((item) => item.parentId === parentId)
+    .flatMap((row) => {
+      const children = items.filter((item) => item.parentId === row.id);
+      const progress = children.length ? { done: children.filter((child) => archive.has(child.status)).length, total: children.length } : undefined;
+      return [{ row, depth, progress }, ...flatten(row.id, depth + 1)];
+    });
+}
+
+/** The sample items in tree order, each with its depth and, for a container, the progress of its children. */
+export const tree: TreeEntry[] = flatten(null, 0);

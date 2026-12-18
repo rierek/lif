@@ -2,7 +2,7 @@
 
 The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and ten FEK items (table below). The old UI in `../frontend` is untouched. The design idea and its rules are in `../DESIGN.md`.
 
-- `pnpm dev` | `build` | `typecheck` | `lint` | `test` | `codegen`. `lint` fails on a root-absolute `/api` or `/assets` path in `src/`.
+- `pnpm dev` | `build` | `typecheck` | `lint` | `test` | `codegen`. `lint` fails on a root-absolute `/api` or `/assets` path in `src/` (the path gate), on a colour literal, a Tailwind palette class or a custom property declaration outside `src/styles/` (the colour gate; it also scans `../DESIGN.md`, a root `PRODUCT.md` and `.storybook/*.css`), and on a built-in status, type or priority name as a string literal (the name gate).
 - `pnpm codegen` regenerates `src/graphql/generated.ts` from `../internal/graph/schema.graphqls` (the server has introspection off).
 - Serve a build: `lif-serve --ui-dir frontend-next/dist`. lif-serve injects `<base href>` per request (`internal/web/embed.go`); `src/lib/paths.ts` derives the router basepath and the API URL from `document.baseURI`. The build uses `base: './'` and writes no Vite manifest (it would land in `dist/`, the served folder).
 - `pnpm test:e2e` (`bash e2e/run.sh --project=desk --project=phone`) builds the app and both binaries; each spec starts `lif-serve --ui-dir dist` behind a proxy that mounts it under `/lif` and strips the prefix. `lif.create` in `e2e/fixtures.ts` waits until `item(id)` returns the item.
@@ -20,7 +20,7 @@ The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and ten 
 
 The items below are copies of the frontend kit (FEK), taken at the FEK commit in the last column.
 
-| FEK item            | Folder here                                   | FEK commit |
+| FEK item            | Path here                                     | FEK commit |
 | ------------------- | --------------------------------------------- | ---------- |
 | `theme`             | `src/styles/fek-theme.css` (lif block at end) | `67f6bee`  |
 | `surface`           | `src/components/ui/surface.tsx`               | `67f6bee`  |
@@ -33,7 +33,7 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | `data-view-toolbar` | `src/components/data-view-toolbar/`           | `67f6bee`  |
 | `theme-control`     | `src/components/theme-control/`               | `67f6bee`  |
 
-`src/lib/utils.ts` is the kit's `lib/utils.ts`. The other folders in `src/components/` (`connection-indicator`, `find`, `item-detail`, `items-table`, `shell`) are lif code.
+`src/lib/utils.ts` is the kit's `lib/utils.ts`. The other entries in `src/components/` (the file `connection-indicator.tsx` and the folders `find`, `item-detail`, `items-table`, `shell`) are lif code.
 
 Check drift, from this folder. `FEK` is the kit checkout. A line of output is a file that differs; the kit's stories, tests and docs are not copied, so skip `Only in` lines of the kit.
 

@@ -32,19 +32,10 @@ function isBlocked(r: ItemRowFragment): boolean {
   return activeBlockers(r).length > 0 || (parent !== undefined && isBlocked(parent));
 }
 
-// ponytail: the search is a case-insensitive substring of the title and the list facets are equalities; the server's Bleve syntax is not reproduced.
+// ponytail: the search is a case-insensitive substring of the title; the server's Bleve syntax and the facets are not reproduced (no story filters).
 function matching(f: ItemFilter | undefined): string[] {
   const q = f?.search?.toLowerCase();
-  return rows
-    .filter(
-      (r) =>
-        (!q || r.title.toLowerCase().includes(q)) &&
-        (!f?.status?.length || f.status.includes(r.status)) &&
-        (!f?.type?.length || f.type.includes(r.type)) &&
-        (!f?.priority?.length || f.priority.includes(r.priority)) &&
-        (!f?.tags?.length || r.tags.some((t) => f.tags!.includes(t)))
-    )
-    .map((r) => r.id);
+  return rows.filter((r) => !q || r.title.toLowerCase().includes(q)).map((r) => r.id);
 }
 
 function answer(name: string, variables: Record<string, unknown>): object {

@@ -26,7 +26,7 @@
             pnpmDeps = (pkgs.fetchPnpmDeps.override { pnpm = pkgs.pnpm_10; }) {
               inherit (finalAttrs) pname version src;
               fetcherVersion = 4;
-              hash = "sha256-090lJX9IOYQQYfQctueuQ+MG/l5GpPbSZKwEg7XhGyc=";
+              hash = "sha256-0g5EbGid3qM1y//+m+NzH96ihUcPmMgsTG4V1zJp1a4=";
             };
 
             nativeBuildInputs = [
@@ -55,7 +55,7 @@
 
             src = ./.;
 
-            vendorHash = "sha256-ddhfs4qax+GzrFeodnHprURxCTwu1OKwLh+hiyfJSyk=";
+            vendorHash = "sha256-e5RhtV+l9AhWVnbU7pPyG2l7ylAtb3x8/NLm8Pm/Sjw=";
 
             preBuild = ''
               rm -rf internal/web/dist

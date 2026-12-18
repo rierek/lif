@@ -17,8 +17,8 @@ The items list in `src/routes/items.tsx` and the preview of one item in `src/rou
 
 ## Behaviour
 
-1. From 768 px up, the preview docks in a 28 rem column beside the list. The list stays usable: search, facets and sort change while the preview is open and keep the open item.
-2. Below 768 px, the preview is a modal drawer over the list.
+1. On a wide screen (the specs check 1280 px), the preview docks in a 28 rem column beside the list. The list stays usable: search, facets and sort change while the preview is open and keep the open item.
+2. On a narrow screen (the specs check 390 px), the preview is a modal drawer over the list.
 3. A click or Enter on a focused row opens the preview. The row is selected, `item=<id>` is in the URL, and focus moves to the title of the preview. Enter shows a focus ring on the title; a click does not.
 4. An open from the list adds one history entry. A load with `item=<id>` shows the list and the preview on that item.
 5. A click on another row (docked) replaces `item`, adds no history entry, and moves the selection. One Back step closes the preview however many items were read.
@@ -44,11 +44,9 @@ Cases the specs cover:
 
 ## Proof
 
-The stories `Pages/Items` `Preview` (the preview open) and `Expanded` (expand applied).
+The story `Pages/Items` `Preview` (the preview open) is shown here. The story `Pages/Items` `Expanded` (expand applied) is in the story list of Storybook; this page shows one story only, because the stories share their stores.
 
 <Canvas of={ItemsStories.Preview} />
-
-<Canvas of={ItemsStories.Expanded} />
 
 The specs `e2e/item-drawer.spec.ts` (open, switch, expand, close, focus, history, missing item), `e2e/shell.spec.ts` (Back keeps the list position, Escape keeps the history) and `e2e/view-url.spec.ts` (Back restores the view).
 

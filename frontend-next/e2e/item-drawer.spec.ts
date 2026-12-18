@@ -70,17 +70,33 @@ test.describe('item drawer', () => {
 
   test('Back after an open closes the drawer in one step and keeps search and sort', async ({ page, lif, app }) => {
     await seed(lif);
-    await app.goto('/items?q=Drawer');
+    await app.goto('/items?q=Drawer&sort=-title');
     await expect(app.items.domRow('Drawer Alpha')).toBeVisible();
     const list = page.url();
+    const sort = () => new URL(page.url()).searchParams.getAll('sort');
+    expect(sort()).toEqual(['-title']);
 
     await app.items.select(/Drawer Alpha/);
     await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+    expect(sort()).toEqual(['-title']);
     await page.goBack();
     await expect(app.items.drawer()).toBeHidden();
     expect(page.url()).toBe(list);
+    expect(sort()).toEqual(['-title']);
     await expect(app.items.domRow('Drawer Alpha')).toBeFocused();
     await expect(new FindBarPage(page).search()).toHaveValue('Drawer');
+  });
+
+  test('on the phone the drawer is a modal overlay: it covers the list and takes it from the accessibility tree', async ({ page, lif, app }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'the docked column is the layout of the desk project');
+    const { a } = await seed(lif);
+    await app.goto(`/items?item=${a}`);
+    await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+    await expect(page.getByRole('row')).toHaveCount(0);
+    const row = (await app.items.domRow('Drawer Alpha').boundingBox())!;
+    const drawer = (await app.items.drawer().boundingBox())!;
+    // It overlays the list: it starts inside the row's width instead of beside it.
+    expect(drawer.x).toBeLessThan(row.x + row.width);
   });
 
   for (const how of ['button', 'Escape'] as const) {

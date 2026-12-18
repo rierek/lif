@@ -7,7 +7,7 @@
 
   outputs = { self, nixpkgs }:
     let
-      version = "0.22.0";
+      version = "0.22.1";
 
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
@@ -26,7 +26,7 @@
             pnpmDeps = (pkgs.fetchPnpmDeps.override { pnpm = pkgs.pnpm_10; }) {
               inherit (finalAttrs) pname version src;
               fetcherVersion = 4;
-              hash = "sha256-0g5EbGid3qM1y//+m+NzH96ihUcPmMgsTG4V1zJp1a4=";
+              hash = "sha256-3AU/nyNyiABh1d+QoEoxR2rX5Ad7ZxzkFq2RZTa8tWA=";
             };
 
             nativeBuildInputs = [

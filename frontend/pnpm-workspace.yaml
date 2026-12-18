@@ -5,3 +5,5 @@ onlyBuiltDependencies:
 overrides:
   "@graphql-tools/utils": ">=12.0.1"
   "minimatch@10.2.6": "11.0.10"
+  "cross-spawn": ">=7.1.1 <8"
+  "css-what": ">=8.1.0 <9"

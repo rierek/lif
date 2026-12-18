@@ -69,8 +69,8 @@ export function TreeRow({ row, depth, progress, expanded, onToggle, current, onO
           <IconButton
             label={`${expanded ? 'Collapse' : 'Expand'} ${row.title}`}
             aria-expanded={Boolean(expanded)}
-            // A 24 px button with a hit area that grows to 44 px (the row height under a coarse pointer).
-            className="relative size-6 after:absolute after:-inset-2.5"
+            // A 24 px button whose hit area grows to the row height (44 px under a coarse pointer), never past the row.
+            className="relative size-6 after:absolute after:-inset-x-2.5 after:-inset-y-[calc((var(--row-height)-1.5rem)/2)]"
             onClick={(event) => {
               event.stopPropagation();
               onToggle();

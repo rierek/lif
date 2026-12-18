@@ -39,6 +39,7 @@
  */
 :root {
   --tone-darken: 20%;
+  --tone-shade: black;
 }
 
 .dark {

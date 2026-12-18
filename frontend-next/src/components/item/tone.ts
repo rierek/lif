@@ -7,7 +7,7 @@ const GREY = /^(?:text|subtext|overlay|surface|base)\d?$/;
 /** A tone drawn as a glyph or icon: darkened on a light surface (`--tone-darken`) to reach 3:1. A `#rrggbb` colour is the owner's and stays as it is. */
 function graphicColor(color: string) {
   const value = colorValue(color);
-  return color.startsWith('#') ? value : `color-mix(in srgb, ${value} calc(100% - var(--tone-darken)), black)`;
+  return color.startsWith('#') ? value : `color-mix(in srgb, ${value} calc(100% - var(--tone-darken)), var(--tone-shade))`;
 }
 
 /** The colour of a workflow entry as a class and an inline colour: neutral text for a grey, else the configured colour. `dim` always wins. */

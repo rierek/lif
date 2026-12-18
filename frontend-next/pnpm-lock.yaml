@@ -20,12 +20,6 @@ importers:
       '@fontsource-variable/geist':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/inter':
-        specifier: ^5.3.2
-        version: 5.3.2
-      '@fontsource-variable/jetbrains-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@lezer/common':
         specifier: 1.5.6
         version: 1.5.6
@@ -81,6 +75,12 @@ importers:
         specifier: ^5.0.5
         version: 5.0.5(@urql/core@6.0.4(graphql@17.1.0))(react@19.3.1)
     devDependencies:
+      '@fontsource-variable/inter':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@graphql-codegen/add':
         specifier: ^8.0.0
         version: 8.0.0(graphql@17.1.0)

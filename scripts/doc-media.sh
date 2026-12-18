@@ -14,7 +14,7 @@ sel="${2:-}"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tapes="$repo/scripts/doc-media"
 
-for c in vhs ttyd ffmpeg; do
+for c in vhs ffmpeg; do
 	command -v "$c" >/dev/null || { echo "$c fehlt" >&2; exit 1; }
 done
 

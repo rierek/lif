@@ -19,14 +19,14 @@ The ID follows ADR-0009: `lif.<level>.<kebab-name>`. The ID stays on a rename an
 
 | ID                      | Name        | Level    | Status  |
 | ----------------------- | ----------- | -------- | ------- |
-| `lif.atom.type-icon`    | TypeIcon    | Atom     | draft   |
-| `lif.atom.status-glyph` | StatusGlyph | Atom     | draft   |
-| `lif.atom.progress-bar` | ProgressBar | Atom     | draft   |
-| `lif.atom.id-text`      | IdText      | Atom     | draft   |
-| `lif.atom.icon-button`  | IconButton  | Atom     | draft   |
-| `lif.molecule.find-bar` | FindBar     | Molecule | draft   |
-| `lif.molecule.tree-row` | TreeRow     | Molecule | draft   |
-| `lif.lab.nucleus`       | Nucleus     | Lab      | draft   |
+| `lif.atom.type-icon`    | TypeIcon    | Atom     | active  |
+| `lif.atom.status-glyph` | StatusGlyph | Atom     | active  |
+| `lif.atom.progress-bar` | ProgressBar | Atom     | active  |
+| `lif.atom.id-text`      | IdText      | Atom     | active  |
+| `lif.atom.icon-button`  | IconButton  | Atom     | active  |
+| `lif.molecule.find-bar` | FindBar     | Molecule | active  |
+| `lif.molecule.tree-row` | TreeRow     | Molecule | active  |
+| `lif.lab.nucleus`       | Nucleus     | Lab      | active  |
 
 `FindBar` exists in `src/components/find/`; its row plans the `compact` prop and its story.
 
@@ -55,8 +55,8 @@ The ID follows ADR-0009: `lif.<level>.<kebab-name>`. The ID stays on a rename an
 
 ## Other planned files
 
-| File                         | Content                                                |
-| ---------------------------- | ------------------------------------------------------ |
-| `src/styles/lif-theme.css`   | token file: lif roles, fonts, sizes, motion            |
-| `src/styles/lab.css`         | token file: values for the Lab choices, Storybook only |
-| `src/design/lab/nucleus.mdx` | Lab guide: how the owner picks and sends the URL       |
+| File                         | Content                                                | Status |
+| ---------------------------- | ------------------------------------------------------ | ------ |
+| `src/styles/lif-theme.css`   | token file: lif roles, fonts, sizes, motion            | active |
+| `src/styles/lab.css`         | token file: values for the Lab choices, Storybook only | active |
+| `src/design/lab/nucleus.mdx` | Lab guide: how the owner picks and sends the URL       | active |

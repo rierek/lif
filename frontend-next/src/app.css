@@ -1,0 +1,11 @@
+/* The CSS entry of the app: the shared stylesheet minus the sources the app never renders.
+   Tailwind applies `@source not` to the whole build, so these lines must stay out of src/index.css,
+   which Storybook imports as well (.storybook/storybook.css). */
+@import './index.css';
+
+/* Their strings name classes the app never uses: the design docs, the test fakes, the stories, the e2e specs and scripts. */
+@source not "../e2e";
+@source not "../scripts";
+@source not "./design";
+@source not "./testing";
+@source not "./**/*.stories.tsx";

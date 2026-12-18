@@ -1,7 +1,4 @@
-/* The CSS entry of Storybook: the app's stylesheet plus the sources the app build leaves out (src/index.css). */
+/* The CSS entry of Storybook: the shared stylesheet without the app source exclusions of src/app.css, so the classes of the design docs, test fakes and stories get generated. */
 @import '../src/index.css';
 @import './docs.css';
 @import '../src/styles/lab.css';
-@source "../src/design/**/*.{ts,tsx,mdx}";
-@source "../src/testing/**/*.ts";
-@source "../src/**/*.stories.tsx";

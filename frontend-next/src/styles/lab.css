@@ -5,7 +5,7 @@
  *   data-font     geist | inter
  *   data-density  regular | compact
  *   data-motion   standard | calm
- *   data-pointer  auto | coarse
+ *   (data-pointer auto | coarse is no lab option: it is a permanent simulation hook in lif-theme.css.)
  * Set the attribute on <html> (Pick) or on a scope element (Compare). When the owner picks a winner,
  * its values move to fek-theme.css or lif-theme.css and the block is deleted here.
  */
@@ -108,7 +108,7 @@
 
 /* Fine pointer only: a coarse pointer keeps 44 px targets (lif-theme.css), so compact never shrinks them. */
 @media (pointer: fine) {
-  [data-density='compact'] {
+  [data-density='compact']:not([data-pointer='coarse']) {
     --control-height: 1.75rem;
     --row-height: 2rem;
     --row-height-group: 2.25rem;
@@ -118,11 +118,4 @@
 [data-motion='calm'] {
   --default-transition-timing-function: var(--ease-out-expo);
   --default-transition-duration: var(--motion-hover);
-}
-
-/* Forces the coarse sizes on a desktop browser. Keep it after the density block. */
-[data-pointer='coarse'] {
-  --control-height: var(--control-height-coarse);
-  --row-height: var(--control-height-coarse);
-  --row-height-group: var(--control-height-coarse);
 }

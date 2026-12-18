@@ -31,7 +31,18 @@
   --radius: 2px; /* DESIGN.md: "Angular, with hard edges" */
 }
 
+/*
+ * Workflow tones drawn as glyphs and icons (item/tone.ts) need 3:1 against the surface (WCAG 1.4.11).
+ * On a light surface the Catppuccin tones do not (peach 2.98:1 on canvas, yellow 2.4:1), so they are mixed
+ * with black by this share; at 20% the weakest tone (yellow) reaches 3.65:1 on canvas and shell.
+ * Dark surfaces need no mix.
+ */
+:root {
+  --tone-darken: 20%;
+}
+
 .dark {
+  --tone-darken: 0%;
   --text-dim: #9aa7ba;
   --text-faint: #8f9db2;
 }
@@ -51,6 +62,13 @@
     --row-height: var(--control-height-coarse);
     --row-height-group: var(--control-height-coarse);
   }
+}
+
+/* Simulates a coarse pointer on a fine one (stories, tests). Permanent: the Coarse stories rely on it. */
+[data-pointer='coarse'] {
+  --control-height: var(--control-height-coarse);
+  --row-height: var(--control-height-coarse);
+  --row-height-group: var(--control-height-coarse);
 }
 
 @media (prefers-reduced-motion: reduce) {

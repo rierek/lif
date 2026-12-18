@@ -321,9 +321,22 @@ test.describe('item drawer', () => {
       expect(itemParam(page)).toBe(a);
       expect(new URL(page.url()).searchParams.get('q')).toBe('Bravo');
 
+      await new FindBarPage(page).sortBy('Title');
+      await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
+      const sort = () => new URL(page.url()).searchParams.getAll('sort');
+      expect(itemParam(page)).toBe(a);
+      expect(sort()).toEqual(['title']);
+
       await app.items.closeButton().click();
       await expect(app.items.drawer()).toBeHidden();
       expect(new URL(page.url()).searchParams.get('q')).toBe('Bravo');
+      expect(sort()).toEqual(['title']);
+
+      await app.items.select(/Drawer Bravo/);
+      await expect(app.items.drawerTitle('Drawer Bravo')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(app.items.drawer()).toBeHidden();
+      expect(sort()).toEqual(['title']);
     });
 
     test('a facet beside the open drawer keeps item; closing keeps the facet', async ({ page, lif, app }) => {

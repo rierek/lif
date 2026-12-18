@@ -15,8 +15,8 @@ const names = 'todo|in-progress|completed|scrapped|draft|milestone|epic|feature|
 const hardCodedName = new RegExp(`(['"\`])(${names})\\1`);
 // Colour literals and palette classes, after the FEK gate (scripts/lint-patterns.mjs of the FEK repo).
 const colourLiteral = /#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|\b(?:rgba?|hsla?|hwb|oklab|oklch|lab|lch)\(/;
-// Tailwind 4.3 palettes (numbered shades) and the two unnumbered colours: `bg-white`, `text-black/50`.
-const paletteClass = /\b(?:(?:slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}|[a-z]+-(?:white|black))\b/;
+// Tailwind 4.3 palettes (numbered shades) and the two unnumbered colours: `bg-white`, `text-black/50`; not the font weight `font-black`.
+const paletteClass = /\b(?:(?:slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}|(?!font-black\b)[a-z]+-(?:white|black))\b/;
 // `--x:` at the start of a line or after `;` or `{`. A quoted style key (`'--dock-h': v`) and a Tailwind
 // arbitrary property (`[--drawer-px:1rem]`) are local layout variables, not theme tokens, and pass.
 const propertyDeclaration = /(?:^|[;{])\s*--[\w-]+\s*:/;

@@ -55,7 +55,7 @@ test('flags white, black and the Tailwind 4.3 palettes', () => {
 });
 
 test('lets tokens, words and anchors through the colour check', () => {
-  const code = ['className="bg-popover text-text-muted"', "color: var(--brand)", 'href="#items"', 'to="/items#top"', "'tired-100'", 'label(x)', 'const sky = 1', 'w-100', 'className="bg-whitespace text-blacksmith"', "'mist-weather'"];
+  const code = ['className="bg-popover text-text-muted"', "color: var(--brand)", 'href="#items"', 'to="/items#top"', "'tired-100'", 'label(x)', 'const sky = 1', 'w-100', 'className="bg-whitespace text-blacksmith"', 'className="font-black"', "'mist-weather'"];
   for (const line of code) expect(colourLines(line), line).toEqual([]);
 });
 

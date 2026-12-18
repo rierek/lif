@@ -66,7 +66,7 @@ Palette, type, density, control sizes and motion values. The tokens in `frontend
 
 ## Where things live
 
-- `PRODUCT.md` (pending): users, purpose and tone. The owner writes it; it does not exist yet.
+- [`PRODUCT.md`](PRODUCT.md): users, purpose, constraints, brand commitments and tone, confirmed by the owner.
 - Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered at Storybook `Foundations/Tokens`.
 - Conventions: [`frontend-next/src/design/conventions/`](frontend-next/src/design/conventions/), Storybook area `Conventions`.
 - Component register: [`frontend-next/src/design/components.mdx`](frontend-next/src/design/components.mdx), Storybook `Foundations/Components`. It holds the planned names; the agent rules are in [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md).

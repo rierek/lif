@@ -10,13 +10,14 @@
 // - retired-name:     no import of a file that the register marks retired.
 // Today's violations are frozen in lint-tiers-baseline.json: a new one fails, and a count below the baseline
 // fails until the baseline is lowered (`node scripts/lint-tiers.mjs --write-baseline`). The baseline may not
-// grow over its state at the merge base with the integration line (BASE_LINE).
+// grow over its reference: its state at the merge base with the integration line (BASE_LINE), else the commit
+// that added it.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { parseAst } from 'vite';
 
-/** The integration line whose merge base holds the baseline a branch may only shrink. */
+/** The integration line whose merge base holds the reference of a baseline. */
 export const BASE_LINE = 'release/web-ui';
 
 /** The rank of each story area; Lab and Conventions have none. */
@@ -50,23 +51,33 @@ export function retiredPaths(register, app) {
   return paths;
 }
 
-/** The baseline file `path` (relative to the repository root) at the merge base of HEAD and BASE_LINE; null when git, the line or the file is missing. */
-export function baselineAtBase(path, cwd) {
+/**
+ * The reference of the baseline file `path` (relative to the repository root): the file at the merge base of HEAD
+ * and BASE_LINE, else the file as the commit that added it wrote it. Null when git or both refs are unavailable
+ * (a shallow clone).
+ */
+export function baselineReference(path, cwd) {
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const at = (rev) => JSON.parse(git('show', `${rev}:${path}`));
   try {
-    const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    return JSON.parse(git('show', `${git('merge-base', 'HEAD', BASE_LINE).trim()}:${path}`));
+    return at(git('merge-base', 'HEAD', BASE_LINE).trim());
   } catch {
-    return null;
+    try {
+      const added = git('log', '--diff-filter=A', '--format=%H', '-1', '--', `:(top)${path}`).trim();
+      return added ? at(added) : null;
+    } catch {
+      return null;
+    }
   }
 }
 
-/** The entries of `baseline` (counts per file and rule) above `base`: a hand raise. */
+/** The entries of `baseline` (counts per file and rule) above its reference `base`: a hand raise. */
 export function raisedOver(baseline, base) {
   const problems = [];
   for (const [file, rules] of Object.entries(baseline)) {
     for (const [rule, n] of Object.entries(rules)) {
       const allowed = base[file]?.[rule] ?? 0;
-      if (n > allowed) problems.push(`${file}: ${rule}: the baseline says ${n}, ${allowed} at the merge base with ${BASE_LINE}. The baseline only shrinks; fix the violation instead.`);
+      if (n > allowed) problems.push(`${file}: ${rule}: the baseline says ${n}, its reference ${allowed}. The baseline only shrinks; fix the violation instead.`);
     }
   }
   return problems;
@@ -306,9 +317,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const baseline = existsSync(baselinePath) ? JSON.parse(read(baselinePath)) : {};
   const violations = scan(app);
   const problems = compare(violations, baseline);
-  const base = baselineAtBase('frontend-next/scripts/lint-tiers-baseline.json', app);
+  const base = baselineReference('frontend-next/scripts/lint-tiers-baseline.json', app);
   if (base) problems.push(...raisedOver(baseline, base));
-  else console.error(`lint-tiers: note: no baseline at the merge base with ${BASE_LINE}; the hand-raise check is skipped.`);
+  else console.error('lint-tiers: note: git or the reference of the baseline is unavailable; the hand-raise check is skipped.');
   if (process.argv.includes('--write-baseline')) {
     const counts = countOf(violations);
     const raised = existsSync(baselinePath) && Object.entries(counts).some(([f, r]) => Object.entries(r).some(([k, n]) => n > (baseline[f]?.[k] ?? 0)));

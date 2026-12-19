@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { beforeAll, expect, test } from 'vitest';
 // @ts-expect-error plain .mjs without types
-import { baselineAtBase, compare, raisedOver, scan } from './lint-tiers.mjs';
+import { baselineReference, compare, raisedOver, scan } from './lint-tiers.mjs';
 
 type Violation = { file: string; line: number; rule: string; message: string };
 
@@ -142,7 +142,7 @@ test('the baseline lets frozen violations pass and fails on a new one', () => {
   expect(compare([v('tier-boundary')], {})).toEqual(['a.tsx:1: tier-boundary: x.']);
 });
 
-test('a baseline raised by hand over its state at the merge base fails', () => {
+test('a baseline raised by hand over its reference fails', () => {
   const base = { 'a.tsx': { 'compose-only': 2 } };
   expect(raisedOver({ 'a.tsx': { 'compose-only': 2 } }, base)).toEqual([]);
   expect(raisedOver({ 'a.tsx': { 'compose-only': 1 } }, base)).toEqual([]);
@@ -150,24 +150,33 @@ test('a baseline raised by hand over its state at the merge base fails', () => {
   expect(raisedOver({ 'b.tsx': { 'tier-boundary': 1 } }, base)).toHaveLength(1);
 });
 
-test('a hand raise on a branch is caught against the baseline committed on the integration line', () => {
+test('a hand raise is caught against the baseline at the merge base, else against the commit that added it', () => {
   const repo = mkdtempSync(join(tmpdir(), 'lint-tiers-git-'));
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, stdio: 'ignore' });
   const path = 'frontend-next/scripts/lint-tiers-baseline.json';
-  expect(baselineAtBase(path, repo)).toBeNull(); // no git repository: skipped
+  const commit = (file: string, counts: object, message: string) => {
+    writeFileSync(join(repo, file), JSON.stringify(counts));
+    git('add', '.');
+    git('commit', '-q', '-m', message);
+  };
+  expect(baselineReference(path, repo)).toBeNull(); // no git repository: skipped
   git('init', '-q', '-b', 'release/web-ui');
   mkdirSync(join(repo, 'frontend-next', 'scripts'), { recursive: true });
-  writeFileSync(join(repo, path), JSON.stringify({ 'a.tsx': { 'compose-only': 2 } }));
-  git('add', '.');
-  git('commit', '-q', '-m', 'base');
+  commit(path, { 'a.tsx': { 'compose-only': 2 } }, 'base');
   git('switch', '-q', '-c', 'feat/x');
-  const raised = { 'a.tsx': { 'compose-only': 5 } };
-  writeFileSync(join(repo, path), JSON.stringify(raised));
-  git('commit', '-q', '-am', 'raise');
-  const base = baselineAtBase(path, repo);
-  expect(base).toEqual({ 'a.tsx': { 'compose-only': 2 } });
-  expect(raisedOver(raised, base)).toHaveLength(1);
-  expect(baselineAtBase('frontend-next/missing.json', repo)).toBeNull(); // absent at the merge base: skipped
+  // On the merge base: the reference is the line's file.
+  commit(path, { 'a.tsx': { 'compose-only': 5 } }, 'raise');
+  expect(baselineReference(path, repo)).toEqual({ 'a.tsx': { 'compose-only': 2 } });
+  expect(raisedOver({ 'a.tsx': { 'compose-only': 5 } }, baselineReference(path, repo))).toHaveLength(1);
+  // Absent at the merge base: the reference is the file as the branch commit that added it wrote it.
+  const fresh = 'frontend-next/src/design-baseline.json';
+  mkdirSync(join(repo, 'frontend-next', 'src'), { recursive: true });
+  commit(fresh, { 'b.tsx': { mdx: 1 } }, 'add');
+  commit(fresh, { 'b.tsx': { mdx: 1 }, 'c.tsx': { mdx: 1 } }, 'raise by a new key');
+  const reference = baselineReference(fresh, repo);
+  expect(reference).toEqual({ 'b.tsx': { mdx: 1 } });
+  expect(raisedOver({ 'b.tsx': { mdx: 1 }, 'c.tsx': { mdx: 1 } }, reference)).toHaveLength(1);
+  expect(baselineReference('frontend-next/missing.json', repo)).toBeNull(); // never committed: skipped
 });
 
 test('the baseline only shrinks: a count below it fails until it is lowered', () => {

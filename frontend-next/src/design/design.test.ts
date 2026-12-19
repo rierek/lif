@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 // @ts-expect-error plain .mjs without types
-import { BASE_LINE, baselineAtBase } from '../../scripts/lint-tiers.mjs';
+import { baselineReference } from '../../scripts/lint-tiers.mjs';
 
 // The conformance gate of the design docs: DESIGN.md, the conventions and the Storybook areas stay in the form the docs promise.
 // Every rule names the file and the fix.
@@ -71,18 +71,19 @@ it('has a register row for every Layouts, Atoms, Molecules and Organisms story',
   fail(problems);
 });
 
-// Today's misses of the component docs rules, frozen; the list only shrinks, also against its state at the merge base.
+// Today's misses of the component docs rules, frozen; the list only shrinks, also against its reference (the file at
+// the merge base with the integration line, else as the commit that added it wrote it).
 const baselinePath = join(src, 'design', 'design-baseline.json');
 const baseline: string[] = JSON.parse(read(baselinePath));
-const baseBaseline: string[] | null = baselineAtBase('frontend-next/src/design/design-baseline.json', app);
+const reference: string[] | null = baselineReference('frontend-next/src/design/design-baseline.json', app);
 
-it('keeps the docs baseline within its state at the merge base with the integration line', (context) => {
-  if (!baseBaseline) {
-    console.warn(`design-baseline: note: no baseline at the merge base with ${BASE_LINE}; the hand-raise check is skipped.`);
+it('keeps the docs baseline within its reference', (context) => {
+  if (!reference) {
+    console.warn('design-baseline: note: git or the reference of the baseline is unavailable; the hand-raise check is skipped.');
     context.skip();
   }
-  const added = baseline.filter((key) => !baseBaseline!.includes(key));
-  expect(added, `${rel(baselinePath)}: entries added over the merge base with ${BASE_LINE}. The baseline only shrinks; fix the miss instead.`).toEqual([]);
+  const added = baseline.filter((key) => !reference!.includes(key));
+  expect(added, `${rel(baselinePath)}: entries added over its reference. The baseline only shrinks; fix the miss instead.`).toEqual([]);
 });
 
 /** Fails on a miss not in the baseline and on a baseline entry of this kind that is fixed. */

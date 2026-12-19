@@ -34,7 +34,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Imports go down only: a part imports parts of its own rank or below; type-only imports are free.
 - Raw primitives (`<button>`, `<input>`, `<select>`, `<textarea>`) only in Layouts and Atoms.
 - Compose only: an Organism or a Page defines nothing inline. It renders registered parts only: no lowercase element (`<div>`, `<p>`), no `className`, no `style`, and one function that returns JSX per file. Markup it needs becomes a Layout, Atom or Molecule first.
-- `pnpm lint` checks these tier rules (`scripts/lint-tiers.mjs`). Today's violations are frozen in `scripts/lint-tiers-baseline.json`; the file only shrinks, also against its state at the merge base with `release/web-ui`. After a fix, lower it with `node scripts/lint-tiers.mjs --write-baseline`; never add an entry.
+- `pnpm lint` checks these tier rules (`scripts/lint-tiers.mjs`). Today's violations are frozen in `scripts/lint-tiers-baseline.json`; the file only shrinks, also against its reference (the file at the merge base with `release/web-ui`, else as the commit that added it wrote it). After a fix, lower it with `node scripts/lint-tiers.mjs --write-baseline`; never add an entry.
 - Status, type and priority names come from `useWorkflow()`, never as literals (`pnpm lint`).
 - A new view gets a story in the area `Pages` on sample data (`src/testing/fake-client.ts`). It follows a convention or adds one.
 

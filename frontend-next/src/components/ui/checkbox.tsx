@@ -28,7 +28,7 @@ type CheckboxProps = {
  */
 export function Checkbox({ checked, indeterminate = false, onCheckedChange, disabled, children, label, 'aria-describedby': describedBy, ...data }: CheckboxProps) {
   return (
-    <label className={cn('inline-flex min-h-(--control-height) cursor-pointer items-center gap-2 text-sm', disabled && 'cursor-default opacity-60')}>
+    <label className={cn('inline-flex min-h-(--control-height) cursor-pointer items-center gap-2 text-sm', disabled && 'cursor-default text-text-faint')}>
       <Primitive.Root
         {...data}
         checked={checked}

@@ -102,8 +102,9 @@ export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEs
   const open = (row: RoadmapRow) => {
     setCursor(row.key);
     if (row.note) return;
-    if (row.node.container) toggle(row, !row.open);
-    else if (row.node.row) onOpenItem(row.node.row.id);
+    // Every item row opens its detail, a line or an epic too (beans-7883); a row that folds a set of rows folds.
+    if (row.node.row) onOpenItem(row.node.row.id);
+    else toggle(row, !row.open);
   };
 
   return (

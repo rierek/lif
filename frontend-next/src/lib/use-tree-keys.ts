@@ -18,7 +18,7 @@ export const TREE_KEYS: readonly { keys: readonly string[]; action: string }[] =
   { keys: ['k', '↑'], action: 'Move up' },
   { keys: ['l', '→'], action: 'Unfold; on an open row, go to its first row' },
   { keys: ['h', '←'], action: 'Fold; on a folded row, go to its parent' },
-  { keys: ['Enter', 'Space'], action: 'Open the item, or fold the row' },
+  { keys: ['Enter', 'Space'], action: 'Open the item; on a group, fold it' },
   { keys: ['g', 'Home'], action: 'Go to the first row' },
   { keys: ['G', 'End'], action: 'Go to the last row' },
   { keys: ['PageUp', 'PageDown'], action: 'Move ten rows' },

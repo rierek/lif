@@ -1,7 +1,7 @@
 // The roadmap: release lines with their work, grouped and ordered from the rows of the live store and the traits of the
-// workflow. No status or type name is written here: `rank` says which type is a line (the smallest), which types hold work
-// (every rank above the leaf rank) and how siblings rank; `archive` says what is closed; `roadmap: false` hides a type and
-// everything under it. The first archive status in config order is done work (it counts); a later one is dropped (it does not).
+// workflow. No status or type name is written here: the fixed ranks of the schema say which type is a line (rank 1), which
+// types hold work (ranks 1 to 3, the leaf rank is 4) and how siblings rank; `archive` says what is closed; `roadmap: false`
+// on a container rank hides the type and everything under it (on the leaf rank it is inert, as in pkg/roadmap). The first archive status in config order is done work (it counts); a later one is dropped (it does not).
 import type { Row } from './live-store';
 import type { OrderConfig, SortKey } from './order';
 import { orderRows } from './order';
@@ -48,8 +48,6 @@ export interface RoadmapModel {
 
 /** The traits of the workflow the roadmap reads. */
 interface Traits {
-  lineRank: number;
-  leafRank: number;
   rank: (type: string) => number;
   hidden: (type: string) => boolean;
   closed: (status: string | null) => boolean;
@@ -60,20 +58,21 @@ interface Traits {
   order: OrderConfig;
 }
 
+/** The fixed ranks of the schema (pkg/config): a line is rank 1, ranks 1 to 3 hold work, 4 is the leaf rank. */
+const LINE_RANK = 1;
+const LEAF_RANK = 4;
+
 function traitsOf(workflow: Workflow): Traits {
-  const ranks = workflow.types.flatMap((t) => (t.rank === null ? [] : [t.rank]));
-  const lineRank = ranks.length ? Math.min(...ranks) : 1;
-  const leafRank = ranks.length ? Math.max(...ranks) : 1;
+  // A type without a rank is a leaf (pkg/config RankOf).
+  const rank = (type: string) => workflow.type(type).rank ?? LEAF_RANK;
   return {
-    lineRank,
-    leafRank,
-    rank: (type) => workflow.type(type).rank ?? leafRank + 1,
-    hidden: (type) => !workflow.type(type).roadmap,
+    rank,
+    hidden: (type) => rank(type) < LEAF_RANK && !workflow.type(type).roadmap,
     closed: (status) => status !== null && workflow.status(status).archive,
     done: workflow.statuses.find((s) => s.archive)?.name ?? null,
     active: workflow.statuses[0]?.name ?? null,
     defaultType: workflow.defaults.type,
-    lineName: workflow.types.find((t) => t.rank === lineRank)?.name ?? 'line',
+    lineName: workflow.types.find((t) => t.rank === LINE_RANK)?.name ?? 'line',
     order: {
       statuses: workflow.statuses.map((e) => e.name),
       priorities: workflow.priorities.map((e) => e.name),
@@ -148,7 +147,7 @@ export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapMo
   const natural = naturalOf(t);
   const all = new Map<string, Row>();
   for (const row of source) all.set(row.id, row);
-  // A hidden type takes its whole subtree out (pkg/roadmap: a hidden container hides every rank beneath it).
+  // A hidden container type takes its whole subtree out (pkg/roadmap HiddenSubtrees).
   const out = new Map<string, boolean>();
   const isOut = (row: Row): boolean => {
     let v = out.get(row.id);
@@ -172,7 +171,7 @@ export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapMo
   // Progress counts leaves: a node without children is one unit of work; a dropped one is left out.
   const count = (n: RoadmapNode) => {
     n.kids.forEach(count);
-    const holds = t.rank(n.type!) < t.leafRank;
+    const holds = t.rank(n.type!) < LEAF_RANK;
     n.container = n.kids.length > 0 || holds;
     n.isEmpty = !n.kids.length && holds && !t.closed(n.status);
     if (n.kids.length) {
@@ -185,8 +184,8 @@ export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapMo
   };
   roots.forEach(count);
 
-  const lines = roots.filter((r) => t.rank(r.type!) === t.lineRank);
-  const loose = roots.filter((r) => t.rank(r.type!) !== t.lineRank);
+  const lines = roots.filter((r) => t.rank(r.type!) === LINE_RANK);
+  const loose = roots.filter((r) => t.rank(r.type!) !== LINE_RANK);
   const open = lines.filter((m) => !t.closed(m.status));
   const groups: RoadmapNode[] = [];
   if (loose.length) groups.push(folded('g:unscheduled', 'group', 'Unscheduled', loose, null, `${loose.reduce((sum, k) => sum + k.total, 0)} items`));
@@ -233,7 +232,7 @@ const leavesKey = (n: RoadmapNode, type: string) => `leaves:${type}:${n.key}`;
 function leafSets(n: RoadmapNode, t: Traits): Map<string, RoadmapNode[]> {
   const sets = new Map<string, RoadmapNode[]>();
   for (const k of n.kids) {
-    if (k.kind !== 'item' || k.kids.length || k.type === t.defaultType || t.rank(k.type!) !== t.leafRank) continue;
+    if (k.kind !== 'item' || k.kids.length || k.type === t.defaultType || t.rank(k.type!) !== LEAF_RANK) continue;
     sets.set(k.type!, [...(sets.get(k.type!) ?? []), k]);
   }
   return sets;
@@ -379,7 +378,7 @@ export function isDone(n: RoadmapNode, workflow: Workflow): boolean {
   return closed || (n.kind === 'group' && n.total > 0 && n.done === n.total);
 }
 
-/** What the page needs to name things: the line type (the smallest rank) and the status that moves first. */
+/** What the page needs to name things: the line type (rank 1) and the status that moves first. */
 export function roadmapNames(workflow: Workflow): { line: string; active: string | null } {
   const t = traitsOf(workflow);
   return { line: t.lineName, active: t.active };

@@ -51,6 +51,7 @@ flowchart LR
 
 - Wave 7, catalogue 115, after the lab draft (owner lesson 4): type icon at the row start, status with its name, progress as bar, percentage and done of all; a top row heads each section, section lines show what an open row holds.
 - No status or type names: the line type is the smallest `rank`, a work-holding type any rank above the leaf rank, done work the first `archive` status, a later one dropped; a type with `roadmap: false` stays out with its subtree.
+- Every item row opens its detail, a line and an epic too (beans-7883, "every row opens the preview"); the lab folded a container on Enter. The toggle, the arrows and h/l fold.
 - The lab's bug group became a leaf set: the childless children of a leaf-rank type other than the default type fold into one row per type ("Bugs · 3 (2 open)").
 - Not ported: the row motion (height and fade), the search highlight, the two-line phone row and the "Colour type icons" setting (beans-o65s).
 
@@ -60,7 +61,19 @@ Rows of items, of groups, runs and leaf sets, and notes.
 
 ## Variants
 
-None.
+### Leaf sets
+
+#### Purpose
+
+Many childless items of a leaf type other than the default fold into one leaf set per type.
+
+#### Preview
+
+<Canvas of={Stories.varLeafSets} />
+
+#### Decisions & Information
+
+- A set needs two items or more; a single one stays an item row. A set of up to four starts open, from five on folded.
 
 ## States
 
@@ -68,13 +81,17 @@ None.
 
 ## Accessibility
 
-A `treegrid` whose rows carry `aria-level`, `aria-setsize`, `aria-posinset` and, for a container, `aria-expanded`. One row is the tab stop; j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens a leaf or folds a container, Escape clears the search or closes the item, `?` opens the help.
+A `treegrid` whose rows carry `aria-level`, `aria-setsize`, `aria-posinset` and, for a container, `aria-expanded`. One row is the tab stop; j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item (a line too) or folds a group, Escape clears the search or closes the item, `?` opens the help.
 
 The keys move the cursor and fold: j moves down, h folds the open row, l unfolds it again.
 
 <Canvas of={Stories.interactionKeys} />
 
-Enter on a leaf opens it; on a container it folds.
+The grid is one tab stop: the toggles and the other rows are not, so Tab leaves the grid from the cursor row.
+
+<Canvas of={Stories.interactionTabStop} />
+
+Enter opens every item, a line as well as a leaf; on a group (here a leaf set) it folds.
 
 <Canvas of={Stories.interactionOpen} />
 

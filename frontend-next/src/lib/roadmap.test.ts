@@ -73,6 +73,23 @@ describe('buildModel', () => {
     expect(m.byKey.has('t1')).toBe(false);
     expect(m.byKey.has('m1')).toBe(true);
   });
+
+  test('roadmap: false on the leaf rank hides nothing (pkg/config: inert on a leaf)', () => {
+    const hidden: WorkflowQuery = { ...builtIn, types: builtIn.types.map((t) => (t.name === 'task' ? { ...t, roadmap: false } : t)) };
+    const m = buildModel(sample, buildWorkflow(hidden));
+    expect(m.byKey.has('t1')).toBe(true);
+    expect([m.byKey.get('e1')!.done, m.byKey.get('e1')!.total]).toEqual([2, 4]);
+  });
+
+  test('the ranks are the fixed ones of the schema: without a rank-1 type there is no line, and the roots wait in Unscheduled', () => {
+    const noLines: WorkflowQuery = { ...builtIn, types: builtIn.types.filter((t) => t.name !== 'milestone') };
+    const m = buildModel(
+      sample.filter((r) => r.type !== 'milestone').map((r) => (r.parentId?.startsWith('m') ? { ...r, parentId: null } : r)),
+      buildWorkflow(noLines)
+    );
+    expect(m.open).toEqual([]);
+    expect(m.groups[0].kids.map((k) => k.key).sort()).toEqual(['e1', 't9']);
+  });
 });
 
 describe('flatten', () => {

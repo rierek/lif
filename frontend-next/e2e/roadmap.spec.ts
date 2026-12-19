@@ -53,6 +53,26 @@ test.describe('roadmap', () => {
     await expect(app.roadmap.row('Task Open')).toBeFocused();
   });
 
+  test('a line opens in the side sheet too: every item row opens its detail', async ({ lif, app, page }) => {
+    await seed(lif);
+    await app.goto('/roadmap');
+    await app.roadmap.row('Line Now').click();
+    await expect(page.getByRole('dialog', { name: 'Line Now' })).toBeVisible();
+  });
+
+  test('under a coarse pointer a row is 44 px high and a tap at its top edge still hits the toggle', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'the coarse pointer is the touch of the phone project');
+    await seed(lif);
+    await app.goto('/roadmap');
+    const epic = app.roadmap.row('Epic Now');
+    const row = (await epic.boundingBox())!;
+    const toggle = (await epic.getByRole('button', { name: 'Collapse Epic Now' }).boundingBox())!;
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    await page.touchscreen.tap(toggle.x + toggle.width / 2, row.y + 2);
+    await expect(epic).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('hide done is a setting in the URL: it hides the done task and the closed group, and survives a reload', async ({ lif, app, page }) => {
     await seed(lif);
     await app.goto('/roadmap');

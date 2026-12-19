@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { items, workflow } from '@/testing/items';
 
 // Every item closed: the first archive status of the sample workflow is done work, the closed ones keep theirs.
@@ -66,5 +66,20 @@ export const stateNoMatches: Story = {
   parameters: { app: { url: '/roadmap?q=zzz-nothing' } },
   play: async ({ canvas }) => {
     await canvas.findByTestId('clear-search', {}, LAZY);
+  }
+};
+
+/** Every row opens the detail beside the list: a line, then a leaf of a feature unfolded with its toggle. */
+export const interactionOpen: Story = {
+  play: async ({ canvas }) => {
+    const line = items.find((r) => r.id === 'demo-m001')!;
+    const feature = items.find((r) => r.id === 'demo-f004')!;
+    const leaf = items.find((r) => r.id === 'demo-t007')!;
+    const grid = await canvas.findByRole('treegrid', { name: 'Roadmap' }, LAZY);
+    await userEvent.click(within(grid).getByTitle(line.title));
+    await screen.findByRole('dialog', { name: line.title }, LAZY);
+    await userEvent.click(within(grid).getByRole('button', { name: `Expand ${feature.title}` }));
+    await userEvent.click(await within(grid).findByTitle(leaf.title));
+    await screen.findByRole('dialog', { name: leaf.title }, LAZY);
   }
 };

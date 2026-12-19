@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import type { Row } from '@/lib/live-store';
 import { buildModel, flatten } from '@/lib/roadmap';
 import { useFold } from '@/lib/use-fold';
 import { buildWorkflow } from '@/lib/workflow';
@@ -8,15 +9,14 @@ import { items, workflow as sampleWorkflow } from '@/testing/items';
 import { ItemRoadmap } from './item-roadmap';
 
 const workflow = buildWorkflow(sampleWorkflow);
-const model = buildModel(items, workflow);
-// The feature with tasks under it starts open too, so the stories have leaves to open.
-const initial = new Set([...model.expanded, 'demo-f004']);
 
 /** Folds rows and keeps the open item, as the roadmap page does. */
-function Stateful({ onOpenItem }: { onOpenItem: (id: string) => void }) {
-  const folds = useFold(initial, false);
+function Stateful({ source, onOpenItem }: { source: readonly Row[]; onOpenItem: (id: string) => void }) {
+  const model = useMemo(() => buildModel(source, workflow), [source]);
+  // The feature with tasks under it starts open too, so the stories have leaves to open.
+  const folds = useFold(new Set([...model.expanded, 'demo-f004']), false);
   const [selected, setSelected] = useState<string | null>(null);
-  const rows = useMemo(() => flatten(model, workflow, { filtering: false, matched: new Set(), hideDone: false, fold: true, unfold: new Set(), sort: [] }, folds.expanded), [folds.expanded]);
+  const rows = useMemo(() => flatten(model, workflow, { filtering: false, matched: new Set(), hideDone: false, fold: true, unfold: new Set(), sort: [] }, folds.expanded), [model, folds.expanded]);
   return (
     <ItemRoadmap
       rows={rows}
@@ -38,8 +38,9 @@ const meta = {
   component: ItemRoadmap,
   parameters: { layout: 'padded' },
   args: { rows: [], selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn(), onHelp: fn() },
-  render: function Render(args) {
-    return <Stateful onOpenItem={args.onOpenItem} />;
+  // `parameters.source`: the rows of the store; the sample items by default.
+  render: function Render(args, { parameters }) {
+    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} onOpenItem={args.onOpenItem} />;
   }
 } satisfies Meta<typeof ItemRoadmap>;
 export default meta;
@@ -55,6 +56,24 @@ export const Default: Story = {
     await expect(rows[0]).toHaveAttribute('aria-expanded', 'true');
     await expect(rows[0]).toHaveAttribute('aria-posinset', '1');
     await expect(rows.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+  }
+};
+
+// Four more childless items of the leaf-rank type besides the default one under the open feature: five in all.
+const odd = items.find((r) => r.id === 'demo-b008')!;
+const manyOdd = [
+  ...items,
+  ...['The toggle of a row has no hover wash', 'A long title of a row truncates before the id and keeps its tooltip with the whole of it', 'The help lists a key twice', 'The picker loses its value on reload'].map((title, i) => ({ ...odd, id: `demo-b10${i}`, title }))
+];
+
+/** Many childless items of a leaf type other than the default fold into one leaf set per type ("Bugs · 5 (5 open)"); from five on it starts folded. */
+export const varLeafSets: Story = {
+  parameters: { source: manyOdd },
+  play: async ({ canvasElement }) => {
+    const grid = within(canvasElement).getByRole('treegrid', { name: 'Roadmap' });
+    const sets = within(grid).getAllByTestId('roadmap-group').filter((r) => / · 5 \(5 open\)/.test(r.textContent ?? ''));
+    await expect(sets).toHaveLength(1);
+    await expect(within(grid).queryByTitle(odd.title)).toBeNull();
   }
 };
 
@@ -75,13 +94,36 @@ export const interactionKeys: Story = {
   }
 };
 
-/** Enter on a leaf opens it; on a container it folds. */
+/** The grid is one tab stop: the toggles and other rows are not, so Tab leaves the grid from the cursor row. */
+export const interactionTabStop: Story = {
+  play: async ({ canvasElement }) => {
+    const grid = within(canvasElement).getByRole('treegrid');
+    const first = within(grid).getAllByRole('row').find((r) => r.hasAttribute('data-key'))!;
+    first.focus();
+    await userEvent.tab();
+    if (grid.contains(document.activeElement)) await userEvent.tab();
+    await expect(grid.contains(document.activeElement)).toBe(false);
+  }
+};
+
+/** Enter opens every item, a line as well as a leaf; on a group (here a leaf set) it folds. */
 export const interactionOpen: Story = {
+  parameters: { source: manyOdd },
   play: async ({ args, canvasElement }) => {
     const grid = within(canvasElement).getByRole('treegrid');
-    const leaf = within(grid).getAllByRole('row').find((r) => r.hasAttribute('data-key') && !r.hasAttribute('aria-expanded') && r.dataset.testid === 'item-row')!;
-    leaf.focus();
+    const rows = within(grid).getAllByRole('row').filter((r) => r.hasAttribute('data-key'));
+    const line = rows.find((r) => r.dataset.testid === 'item-row' && r.getAttribute('aria-level') === '1')!;
+    const leaf = rows.find((r) => r.dataset.testid === 'item-row' && !r.hasAttribute('aria-expanded'))!;
+    const group = rows.find((r) => r.dataset.testid === 'roadmap-group')!;
+    for (const row of [line, leaf]) {
+      row.focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(args.onOpenItem).toHaveBeenLastCalledWith(row.dataset.key);
+    }
+    const open = group.getAttribute('aria-expanded');
+    group.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(args.onOpenItem).toHaveBeenCalledWith(leaf.dataset.key);
+    await expect(group).not.toHaveAttribute('aria-expanded', open!);
+    await expect(args.onOpenItem).toHaveBeenCalledTimes(2);
   }
 };

@@ -109,7 +109,7 @@ export function ItemRow({ row, level, progress, empty, chips = [], expanded, onT
       </GridCell>
       {/* Every row has the menu cell, empty without actions. The menu and its items (in a portal, but inside this row for React) do not open the row. */}
       <GridCell width="menu" ownsClicks={actions.length > 0}>
-        {actions.length > 0 && <ItemMenu title={row.title} actions={actions} size="small" />}
+        {actions.length > 0 && <ItemMenu title={row.title} actions={actions} size="small" tabbable={tabbable ?? true} />}
       </GridCell>
     </GridRow>
   );

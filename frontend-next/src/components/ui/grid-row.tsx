@@ -111,6 +111,8 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
               label={toggleLabel ?? (expanded ? 'Collapse' : 'Expand')}
               size="small"
               aria-expanded={Boolean(expanded)}
+              // Not a tab stop: in a treegrid the row folds with the arrow keys, so Tab leaves the grid from the row.
+              tabIndex={-1}
               className="[&_svg]:transition-transform aria-expanded:[&_svg]:rotate-90"
               onClick={(event) => {
                 event.stopPropagation();

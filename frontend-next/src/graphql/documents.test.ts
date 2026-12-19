@@ -8,12 +8,12 @@ const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
 
 /**
- * Every root field the UI may send. Item class only: reading items and their enums, writing items, the item feed.
+ * Every root field the UI may send. Item class only: reading items and their enums, writing items, the item feed, the saved views.
  * Worktree, agent, terminal, file-change and editor operations are absent on purpose; a new root field needs a line here,
  * made on purpose.
  */
 const ALLOWED = {
-  query: ['item', 'items', 'statuses', 'types', 'priorities', 'createDefaults'],
+  query: ['item', 'items', 'statuses', 'types', 'priorities', 'createDefaults', 'views'],
   /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `createItem`/`deleteItem` take none. */
   mutation: {
     updateItem: 'input',
@@ -21,7 +21,8 @@ const ALLOWED = {
     addBlocking: 'argument',
     removeBlocking: 'argument',
     addBlockedBy: 'argument',
-    removeBlockedBy: 'argument'
+    removeBlockedBy: 'argument',
+    setViews: 'argument'
   },
   subscription: ['itemChanged', 'itemIdsChanged']
 } as const;

@@ -137,3 +137,26 @@ query BlockedIds {
     id
   }
 }
+
+# The saved views of the project (views.yml), written as one whole against the version read.
+fragment SavedViewsAll on SavedViews {
+  views {
+    id
+    name
+    query
+  }
+  home
+  version
+}
+
+query Views {
+  views {
+    ...SavedViewsAll
+  }
+}
+
+mutation SetViews($views: [SavedViewInput!]!, $home: ID, $ifMatch: String!) {
+  setViews(views: $views, home: $home, ifMatch: $ifMatch) {
+    ...SavedViewsAll
+  }
+}

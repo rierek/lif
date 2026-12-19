@@ -1,3 +1,4 @@
+import { Ban, Construction } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
 import { clearFilters, isFiltered } from '@/components/find/facet-state';
@@ -35,11 +36,16 @@ const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
 
-// The switches only lif has; the group frames them, and in a narrow toolbar row they give up some padding.
+// The switches only lif has; the group frames them. In the icon bar they are icons too, named and titled by their label:
+// Ban (a no-entry sign) for an item that cannot go on, Construction (a roadblock) for one that holds others up.
 const SWITCHES = [
   { value: 'blocked', label: 'Blocked', 'data-testid': 'filter-blocked' },
   { value: 'blocking', label: 'Blocking', 'data-testid': 'filter-blocking' }
 ] as const;
+const ICON_SWITCHES = [
+  { ...SWITCHES[0], icon: Ban },
+  { ...SWITCHES[1], icon: Construction }
+];
 
 /**
  * The search, filters and sort of the items page: the FEK data-view toolbar, plus the switches only lif has (Blocked, Blocking) and the
@@ -97,7 +103,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
             <ToggleGroup
               label="Blocked or blocking"
               multiple
-              options={SWITCHES}
+              options={compact ? ICON_SWITCHES : SWITCHES}
               value={SWITCHES.filter((s) => state[s.value]).map((s) => s.value)}
               onValueChange={(on) => change({ ...shown, blocked: on.includes('blocked'), blocking: on.includes('blocking') })}
             />

@@ -64,14 +64,21 @@ export const Default: Story = {
   }
 };
 
-/** The icon bar at the top right: search opens into a field, then filter, sort, view switch, settings and help. */
+/** The icon bar at the top right: search opens into a field, then filter, sort, the Blocked and Blocking switches as icons, view switch, settings and help. */
 export const varCompact: Story = {
   args: { after: <Tools />, compact: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    for (const name of ['Search items', 'Filter', 'Sort', 'List', 'Tree', 'Settings', 'Help']) {
+    for (const name of ['Search items', 'Filter', 'Sort', 'Blocked', 'Blocking', 'List', 'Tree', 'Settings', 'Help']) {
       await expect(canvas.getByRole('button', { name })).toBeVisible();
     }
+    // The switches show no text: the icon carries the look, the label the name and the tooltip.
+    for (const name of ['Blocked', 'Blocking']) {
+      const button = canvas.getByRole('button', { name });
+      await expect(button).toHaveTextContent(/^$/);
+      await expect(button).toHaveAttribute('title', name);
+    }
+    await expect(canvas.getByRole('group', { name: 'Blocked or blocking' })).toBeVisible();
     expect(canvas.queryByRole('searchbox')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Search items' }));
     await expect(await canvas.findByRole('searchbox', { name: 'Search items' })).toHaveFocus();
@@ -91,11 +98,12 @@ export const stateFiltered: Story = {
   }
 };
 
-/** In the icon bar one Clear all resets the filter, the scope and the switch. */
+/** In the icon bar one Clear all resets the filter, the scope and the switch; a pressed icon switch shows its ring. */
 export const interactionClearAll: Story = {
   args: { start: FILTERED, scopeLabel: 'Items page', after: <Tools />, compact: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(getComputedStyle(canvas.getByTestId('filter-blocked')).boxShadow).not.toBe('none');
     await userEvent.click(canvas.getByRole('button', { name: 'Clear all' }));
     await expect(canvasElement.querySelector('[data-slot="chip"]')).toBeNull();
     await expect(canvas.queryByTestId('scope')).toBeNull();

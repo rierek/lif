@@ -106,7 +106,7 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.organism.item-list`         | `item/item-list.tsx`                | `Organisms/ItemList`         | 111  | draft  |
 | `lif.organism.item-tree`         | `item/item-tree.tsx`                | `Organisms/ItemTree`         | 114  | draft  |
 
-`ItemToolbar` lives in `find/` with the filter logic; it composes the FEK `DataViewToolbar`, and its `compact` prop turns on the icon bar. Its ID keeps the old level (`lif.molecule.find-bar`); the level changed to Organism.
+`ItemToolbar` lives in `find/` with the filter logic; it composes the FEK `DataViewToolbar`, and its `compact` prop turns on the icon bar, where the Blocked and Blocking switches are icons (`Ban`, `Construction`). Its ID keeps the old level (`lif.molecule.find-bar`); the level changed to Organism.
 
 `ItemTable` replaces `ItemsTable`, `ItemSideSheet` replaces the route `src/routes/item-drawer.tsx`, and `AppShell` with `TopNavigation`, `NavigationRail`, `Sidebar` and `BottomNavigation` on `NavigationList` replaces `shell/shell.tsx` (wave 6c). `ItemRow` becomes an Organism on the `GridRow` molecule (wave 6b); its ID stays. `TopNavigation` was `AppBar`; its ID stays.
 

@@ -39,12 +39,13 @@ const STEP: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
  * frame, the spacing and the selected look, a grey wash; the options are Buttons without a look of their own for it.
  * Arrow keys move between the options (round the ends), Tab enters and leaves the group at one stop: the option last
  * focused, else the first pressed one, else the first. Built on the Button atom alone: the Base UI toggle group and its
- * composite focus machinery would put about 10 KB gzip into the first load for these few lines.
+ * composite focus machinery would put about 4.6 KB gzip into the first load for these few lines.
  */
 export function ToggleGroup({ label, options, value, onValueChange, multiple = false }: ToggleGroupProps) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const [focused, setFocused] = useState<number | null>(null);
-  const stop = focused ?? Math.max(0, options.findIndex((option) => value.includes(option.value)));
+  // The last focused option, while it still exists (the options may shrink), else the first pressed one, else the first.
+  const stop = focused !== null && focused < options.length ? focused : Math.max(0, options.findIndex((option) => value.includes(option.value)));
   const press = (option: string) => {
     const on = value.includes(option);
     if (multiple) onValueChange(on ? value.filter((v) => v !== option) : [...value, option]);

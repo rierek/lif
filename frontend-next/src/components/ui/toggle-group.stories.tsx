@@ -90,15 +90,48 @@ export const varMultiple: Story = {
   }
 };
 
-/** A single choice never lets go of its last value; arrow keys move between the options. */
+/**
+ * A single choice never lets go of its last value. The group is one tab stop (the pressed option until another one had
+ * the focus); arrow keys move round the ends, Home and End jump to them.
+ */
 export const interactionKeyboard: Story = {
+  args: { value: ['dark'] },
+  render: (args) => (
+    <>
+      <button type="button">Before</button>
+      {meta.render(args)}
+      <button type="button">After</button>
+    </>
+  ),
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const light = canvas.getByRole('button', { name: 'Light' });
-    await userEvent.click(light);
-    await expect(light).toHaveAttribute('aria-pressed', 'true');
-    await expect(args.onValueChange).not.toHaveBeenCalled();
+    const [light, dark, system] = ['Light', 'Dark', 'System'].map((name) => canvas.getByRole('button', { name }));
+    const stops = () => [light, dark, system].filter((b) => b.tabIndex === 0);
+    // Without prior focus the pressed option is the only tab stop.
+    await expect(stops()).toEqual([dark]);
+    canvas.getByRole('button', { name: 'Before' }).focus();
+    await userEvent.tab();
+    await expect(dark).toHaveFocus();
     await userEvent.keyboard('{ArrowRight}');
-    await expect(canvas.getByRole('button', { name: 'Dark' })).toHaveFocus();
+    await expect(system).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(light).toHaveFocus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(system).toHaveFocus();
+    await userEvent.keyboard('{Home}');
+    await expect(light).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    await expect(system).toHaveFocus();
+    await expect(stops()).toEqual([system]);
+    // Tab leaves the group; Shift+Tab comes back to the option focused last.
+    await userEvent.tab();
+    await expect(canvas.getByRole('button', { name: 'After' })).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await expect(system).toHaveFocus();
+    // A pressed single choice does not let go.
+    await userEvent.click(light);
+    await userEvent.click(light);
+    await expect(args.onValueChange).toHaveBeenCalledTimes(1);
+    await expect(light).toHaveAttribute('aria-pressed', 'true');
   }
 };

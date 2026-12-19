@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { EMPTY_STATE } from '@/components/data-view/data-view';
 import { EmptyState } from '@/components/ui/empty-state';
-import { client } from '@/lib/client';
+import { client, connection } from '@/lib/client';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
 import { reset } from '@/testing/fake-client';
@@ -30,10 +30,12 @@ const meta = {
     selected: null,
     onOpen: fn()
   },
-  // A live connection (else the table fades as stale) and the blocked marks of the fake server.
-  beforeEach: () => {
+  // A live connection (else the table recedes as stale) and the blocked marks of the fake server. `parameters.stale` leaves
+  // the live store out and ends the feed a story before may have left live.
+  beforeEach: ({ parameters }) => {
     reset(items);
-    const stops = [startLiveStore(), startBlockedStore(client)];
+    if (parameters.stale) connection.lost();
+    const stops = [...(parameters.stale ? [] : [startLiveStore()]), startBlockedStore(client)];
     return () => stops.forEach((stop) => stop());
   }
 } satisfies Meta<typeof Stateful>;
@@ -76,5 +78,16 @@ export const stateRowSelected: Story = {
   args: { selected: items[3].id },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector(`[data-id="${items[3].id}"]`)?.closest('tr')).toHaveAttribute('aria-selected', 'true');
+  }
+};
+
+/** No live connection: the list may be out of date and recedes by colour, not by opacity, and keeps AA (the axe check runs). */
+export const stateStale: Story = {
+  parameters: { stale: true },
+  play: async ({ canvasElement }) => {
+    const frame = canvasElement.querySelector<HTMLElement>('[data-stale]')!;
+    await expect(getComputedStyle(frame).opacity).toBe('1');
+    const title = within(canvasElement).getAllByTestId('title')[0]!;
+    await expect(getComputedStyle(title).color).toBe(getComputedStyle(frame).color);
   }
 };

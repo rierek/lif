@@ -50,11 +50,11 @@ flowchart LR
 ## Decisions & Information
 
 - `justify` and `align` came with the shell family (wave 6c): the sidebar spreads its content to the top and the foot, the top navigation centres its parts across the bar.
-- `dimmed` fades the stale items table below the contrast minimum; beans-30vq replaces it by a colour that passes AA.
+- `tone="dim"` replaced the opacity-based `dimmed` (beans-30vq): the content recedes by colour, every text inside takes `text-dim` over the colours its parts set, and keeps AA (DESIGN.md: never opacity). `text-dim` passes AA on canvas, shell, group and the selected wash; on tile or inset it does not.
 
 ### Information
 
-Plain or dimmed; packed or spread along the line, stretched, packed or centred across it.
+Plain or receding by colour; packed or spread along the line, stretched, packed or centred across it.
 
 ## Variants
 
@@ -102,15 +102,15 @@ None recorded.
 
 ## States
 
-### Dimmed
+### Dim
 
 #### Purpose
 
-The content may be out of date (a stale connection): faded.
+The content may be out of date (a stale connection): it recedes by colour, over the text colour its parts set, and keeps AA.
 
 #### Preview
 
-<Canvas of={Stories.stateDimmed} />
+<Canvas of={Stories.stateDim} />
 
 #### Decisions & Information
 
@@ -118,7 +118,7 @@ None recorded.
 
 ## Accessibility
 
-A frame without a role: the children keep their own roles and order. Dimmed content stays readable and usable.
+A frame without a role: the children keep their own roles and order. Content that recedes stays readable (AA contrast) and usable.
 
 ## Properties
 

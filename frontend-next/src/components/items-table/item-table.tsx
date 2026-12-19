@@ -78,7 +78,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
   );
 
   return (
-    <Stack ref={root} dimmed={stale} data-stale={stale || undefined}>
+    <Stack ref={root} tone={stale ? 'dim' : 'default'} data-stale={stale || undefined}>
       <DataView
         label="Items"
         rows={lines}

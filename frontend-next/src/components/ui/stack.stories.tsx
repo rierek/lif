@@ -13,7 +13,8 @@ const meta = {
     gap: { control: 'radio', options: [undefined, 1, 2, 3, 4] },
     direction: { control: 'radio', options: ['column', 'row'] },
     justify: { control: 'radio', options: ['start', 'between'] },
-    align: { control: 'radio', options: ['stretch', 'start', 'center'] }
+    align: { control: 'radio', options: ['stretch', 'start', 'center'] },
+    tone: { control: 'radio', options: ['default', 'dim'] }
   },
   args: {
     gap: 3,
@@ -62,9 +63,22 @@ export const varStart: Story = {
   }
 };
 
-/** The content may be out of date (a stale connection): faded. */
-export const stateDimmed: Story = {
-  args: { dimmed: true },
-  // Faded text is below the contrast minimum: the look of the stale items table, kept as it is until beans-30vq ("Stale list recedes by colour and passes AA").
-  parameters: { a11y: { config: { rules: [{ id: 'color-contrast', enabled: false }] } } }
+/** The content may be out of date (a stale connection): it recedes by colour, over the text colour its parts set, and keeps AA. */
+export const stateDim: Story = {
+  args: {
+    tone: 'dim',
+    children: (
+      <>
+        <p className="text-text">Toolbar</p>
+        <p className="text-text">Table</p>
+        <p className="text-text">Footer</p>
+      </>
+    )
+  },
+  play: async ({ canvasElement }) => {
+    const stack = canvasElement.querySelector<HTMLElement>(':scope > div')!;
+    await expect(getComputedStyle(stack).opacity).toBe('1');
+    for (const part of stack.querySelectorAll('p')) await expect(getComputedStyle(part).color).toBe(getComputedStyle(stack).color);
+    await expect(getComputedStyle(stack).color).not.toBe(getComputedStyle(canvasElement).color);
+  }
 };

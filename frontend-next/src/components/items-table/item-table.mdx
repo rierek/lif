@@ -49,7 +49,7 @@ flowchart LR
 
 ### Information
 
-Loading, sections, narrowed, empty, a selected row. A stale connection fades the table (`data-stale`).
+Loading, sections, narrowed, empty, a selected row. A stale connection lets the table recede by colour (`data-stale`, Stack `tone="dim"`).
 
 ## Variants
 
@@ -110,6 +110,20 @@ The open item: its row is marked selected.
 #### Decisions & Information
 
 None recorded.
+
+### Stale
+
+#### Purpose
+
+No live connection: the list may be out of date and recedes by colour, not by opacity, and keeps AA.
+
+#### Preview
+
+<Canvas of={Stories.stateStale} />
+
+#### Decisions & Information
+
+- Opacity faded the text below the contrast minimum; the Stack tone `dim` takes `text-dim` instead (beans-30vq). The colour dots of status, type and priority keep their colour; the name beside each carries the meaning. On the hover surface (`inset`) `text-dim` stays just under AA in the light theme, the limit of the token (lif-theme.css).
 
 ## Accessibility
 

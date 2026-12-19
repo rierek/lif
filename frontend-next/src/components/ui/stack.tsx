@@ -6,6 +6,8 @@ const GAP = { 1: 'gap-1', 2: 'gap-2', 3: 'gap-3', 4: 'gap-4' } as const;
 const DIRECTION = { column: 'flex-col', row: 'flex-row' } as const;
 const JUSTIFY = { start: 'justify-start', between: 'justify-between' } as const;
 const ALIGN = { stretch: 'items-stretch', start: 'items-start', center: 'items-center' } as const;
+// `dim` recedes by colour, never by opacity (DESIGN.md): every text inside takes `text-dim`, over the colours the parts set.
+const TONE = { default: '', dim: 'text-text-dim **:text-text-dim' } as const;
 
 export type StackProps = Omit<ComponentProps<'div'>, 'className' | 'style'> & {
   /** The space between the children, a step of the spacing scale (`gap-1` = 0.25rem); none without it. */
@@ -16,11 +18,11 @@ export type StackProps = Omit<ComponentProps<'div'>, 'className' | 'style'> & {
   justify?: keyof typeof JUSTIFY;
   /** Across the line: `stretch` (default) makes each child as wide (column) or tall (row) as the stack; `start` and `center` keep their own size. */
   align?: keyof typeof ALIGN;
-  /** The content may be out of date (a stale connection): the stack shows it faded. */
-  dimmed?: boolean;
+  /** `dim`: the content may be out of date (a stale connection) and recedes by colour. `text-dim` passes AA on canvas, shell, group and the selected wash; the parts inside must not sit on tile or inset. */
+  tone?: keyof typeof TONE;
 };
 
 /** Children in one line, a fixed gap apart. Further props (`ref`, `data-*`, `aria-*`) go to the frame. */
-export function Stack({ gap, direction = 'column', justify = 'start', align = 'stretch', dimmed, ...props }: StackProps) {
-  return <div {...props} className={cn('flex', DIRECTION[direction], JUSTIFY[justify], ALIGN[align], gap && GAP[gap], dimmed && 'opacity-60')} />;
+export function Stack({ gap, direction = 'column', justify = 'start', align = 'stretch', tone = 'default', ...props }: StackProps) {
+  return <div {...props} className={cn('flex', DIRECTION[direction], JUSTIFY[justify], ALIGN[align], gap && GAP[gap], TONE[tone])} />;
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/views"
 )
 
 // IsDirty is the resolver for the isDirty field.
@@ -523,6 +524,11 @@ func (r *mutationResolver) OpenInEditor(ctx context.Context, workspaceID string)
 	return true, nil
 }
 
+// SetViews is the resolver for the setViews field.
+func (r *mutationResolver) SetViews(ctx context.Context, views []*views.View, home *string, ifMatch string) (*model.SavedViews, error) {
+	return r.setViews(views, home, ifMatch)
+}
+
 // Item is the resolver for the item field.
 func (r *queryResolver) Item(ctx context.Context, id string) (*item.Item, error) {
 	return r.CoreResolver.Item(ctx, id)
@@ -1011,6 +1017,15 @@ func (r *queryResolver) ListFiles(ctx context.Context, workspaceID *string, pref
 	}
 
 	return results, nil
+}
+
+// Views is the resolver for the views field.
+func (r *queryResolver) Views(ctx context.Context) (*model.SavedViews, error) {
+	set, err := views.Read(r.Core.Root(), r.Core.Config())
+	if err != nil {
+		return nil, err
+	}
+	return savedViewsModel(set), nil
 }
 
 // ItemChanged is the resolver for the itemChanged field.

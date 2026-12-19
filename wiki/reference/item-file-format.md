@@ -76,6 +76,16 @@ An extra key must not hold `.nan`, `.inf` or `-.inf`, alone or inside a list or 
 - The store directory is `.lif/` next to `.lif.yml`. A legacy `.beans/` is used if it exists. `lif.path` overrides both.
 - New items go flat into the store root.
 - On load Lif reads all `*.md` files recursively. It skips directories with a leading dot and `attachments/`. `archive/` is loaded: archived items stay addressable.
+- `views.yml` holds the saved views of the web UI. Lif-serve writes it as a whole; the item loader skips it. `query` is the view part of the items URL, stored as the web UI writes it. `home` is optional. An unknown key or a broken file is an error, and Lif then never overwrites the file. Without the file the web UI shows starter views; after the first write an empty list stays empty.
+
+  ```yaml
+  home: wip
+  views:
+      - id: wip
+        name: WIP
+        query: f.status=in-progress&sort=-updated
+  ```
+
 - `attachments/<item-id>/` holds attachments per item. `lif init` writes `<store>/.gitignore` with `.conversations/`.
 - An unreadable `.md` file stops loading with `loading <path>: ...`.
 

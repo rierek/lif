@@ -15,6 +15,7 @@ const COLUMNS: readonly TreeGridColumn[] = [
   { label: 'Title', width: 'fill' },
   { label: 'Id', width: 'id' },
   { label: 'Status', width: 'status' },
+  { label: 'Blocked', width: 'flag' },
   { label: 'Progress', width: 'bar' },
   { label: 'Percent done', width: 'percent', hidden: true },
   { label: 'Done', width: 'count' }
@@ -176,6 +177,7 @@ export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEs
             </GridCell>
             <GridCell width="id" />
             <GridCell width="status" />
+            <GridCell width="flag" />
             <GridCell width="bar">{n.total > 0 && <ProgressBar done={n.done} total={n.total} label="Work done" dim={done} />}</GridCell>
             <GridCell width="percent">{n.total > 0 && `${percent}%`}</GridCell>
             <GridCell width="count" title={n.total > 0 ? `${n.done} of ${n.total} items done` : undefined}>

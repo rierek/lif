@@ -24,6 +24,17 @@ test.describe('roadmap', () => {
     await expect(app.roadmap.summary()).toHaveText('2 of 3 items done');
   });
 
+  test('a blocked item shows the Blocked glyph in its own column; a free one leaves it empty', async ({ lif, app, page }) => {
+    const { epic } = await seed(lif);
+    const waiting = await lif.create('Task Waiting', { type: 'task', status: 'todo', parent: epic });
+    const blocker = await lif.create('Blocker Task', { type: 'task', status: 'todo' });
+    lif.run(['update', waiting, '--blocked-by', blocker]);
+    await app.goto('/roadmap');
+    await expect(page.getByRole('columnheader', { name: 'Blocked' })).toHaveCount(1);
+    await expect(app.roadmap.row('Task Waiting').getByRole('img', { name: 'Blocked' })).toBeVisible();
+    await expect(app.roadmap.row('Task Open').getByTestId('blocked')).toHaveCount(0);
+  });
+
   test('the keys move and fold; ? opens the help with the keys', async ({ lif, app, page }) => {
     await seed(lif);
     await app.goto('/roadmap');

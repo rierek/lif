@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { GridCell, GridRow, type RowGuides } from '@/components/ui/grid-row';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Text } from '@/components/ui/text';
+import { BlockedGlyph } from './blocked-glyph';
 import { ItemMenu } from './item-menu';
 import { StatusLabel } from './status-label';
 import { TypeGlyph } from './type-glyph';
@@ -49,7 +50,7 @@ interface ItemRowProps {
 }
 
 /**
- * One item as a row of a list or a tree grid: type, title, ID, status with its name, for a container its progress (bar,
+ * One item as a row of a list or a tree grid: type, title, ID, status with its name, the blocked glyph, for a container its progress (bar,
  * percentage, done of all), and its menu; in a tree also the toggle and the guide lines (GridRow). Render it inside
  * `role="grid"` or `role="treegrid"`. The whole row opens the preview.
  */
@@ -98,6 +99,9 @@ export function ItemRow({ row, level, progress, empty, chips = [], expanded, onT
       </GridCell>
       <GridCell width="status">
         <StatusLabel status={row.status} dim={dim} />
+      </GridCell>
+      <GridCell width="flag">
+        <BlockedGlyph id={row.id} dim={dim} />
       </GridCell>
       <GridCell width="bar">{bar && <ProgressBar done={bar.done} total={bar.total} label="Work done" dim={dim} />}</GridCell>
       <GridCell width="percent">{bar && `${percent}%`}</GridCell>

@@ -1,0 +1,89 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './blocked-glyph.stories';
+
+<Meta of={Stories} />
+
+# BlockedGlyph
+
+## Purpose
+
+The blocked state of an item as one glyph: the `Ban` sign of the toolbar's Blocked switch in the danger colour. A free item shows nothing.
+
+Use it in the Blocked column of an item row (ItemRow, ItemTable). It is not a filter; the toolbar's Blocked switch filters.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  BlockedGlyph["BlockedGlyph (Molecule)"]:::self
+  Icon["Icon (Atom)"]
+  Icon -->|"label=Blocked"| BlockedGlyph
+  ItemRow["ItemRow (Organism)"]
+  BlockedGlyph --> ItemRow
+  ItemTable["ItemTable (Organism)"]
+  BlockedGlyph --> ItemTable
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Blocked is its own column, not part of the title (owner decision 2026-12-19, beans-hzp3, plan sec. 20.4). It replaces the framed "blocked" mark that led the title (ItemTitle, retired).
+- The same glyph as the toolbar's Blocked switch, so the column and the filter read as one thing.
+
+### Information
+
+The state comes from the server (`useBlocked`); the app never works the blocked rule out itself.
+
+## Variants
+
+None.
+
+## States
+
+### ItemFree
+
+#### Purpose
+
+A free item: the cell stays empty.
+
+#### Preview
+
+<Canvas of={Stories.stateItemFree} />
+
+#### Decisions & Information
+
+None.
+
+### Dim
+
+#### Purpose
+
+Done or context rows: it recedes by colour, never by opacity.
+
+#### Preview
+
+<Canvas of={Stories.stateDim} />
+
+#### Decisions & Information
+
+None.
+
+## Accessibility
+
+An image named "Blocked" (`role="img"`, `aria-label`, a `<title>` tooltip). The shape says it; the colour only supports it.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -28,6 +28,8 @@ flowchart LR
   ItemRow["ItemRow (Organism)"]:::self
   Badge["Badge (Molecule)"]
   Badge -->|"appearance=outline"| ItemRow
+  BlockedGlyph["BlockedGlyph (Molecule)"]
+  BlockedGlyph --> ItemRow
   GridRow["GridRow (Molecule)"]
   GridRow --> ItemRow
   ItemMenu["ItemMenu (Molecule)"]
@@ -53,6 +55,7 @@ flowchart LR
 - Type and status come from TypeGlyph and StatusLabel, the cells the Items table shares (beans-7icb).
 - One naming scheme for list and tree rows: without `level` it is a list row (owner, 2026-12-19).
 - ItemRow is an Organism (owner, 2026-12-19); it changed level in wave 6b and composes GridRow, which holds the row frame and cells.
+- Blocked is its own cell after the status (beans-hzp3): BlockedGlyph, empty for a free item, the same cell as ItemTable.
 - Wave 7 (the roadmap, its first page): the lab columns, status with its name, progress as bar, percentage and done of all (`empty` shows a dash), chips after the title, and the tree props of GridRow (`section`, `guides`, `position`, `tabbable`, `rowRef`, `context`).
 
 ### Information

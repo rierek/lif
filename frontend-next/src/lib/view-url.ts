@@ -2,10 +2,10 @@ import { FACET_FIELDS } from '@/components/find/item-filter';
 import { decode, encode, type DataViewState, type UrlBase } from '@/components/data-view/data-view';
 
 /**
- * What the items view starts with: the default order (no sort), the tag column hidden, and on a narrow window also Type, Priority and ID,
+ * What the items view starts with: the default order (no sort), the tag column hidden, and on a narrow window also Type, Blocked, Priority and ID,
  * so the title fits. A state equal to it leaves the URL clean; a column choice is written against it (`viewToSearch`).
  */
-export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narrow ? ['type', 'priority', 'id', 'tags'] : ['tags'] });
+export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narrow ? ['type', 'blocked', 'priority', 'id', 'tags'] : ['tags'] });
 
 /**
  * The router keeps the data-view query string whole under `view`, so repeated parameters (`f.status=a&f.status=b`) survive.

@@ -139,6 +139,8 @@ const WIDTH = {
   chips: 'flex shrink-0 items-center gap-1',
   id: 'flex shrink-0 items-center w-24 @max-2xl:hidden',
   status: 'flex shrink-0 items-center gap-2 w-28 text-xs text-text-muted group-data-[tone]/row:text-current @max-3xl:w-4 @max-3xl:[&_[data-slot=status-name]]:sr-only',
+  // One glyph under a word header ("Blocked"): the header sets the width; narrow, it shrinks to the glyph.
+  flag: 'flex shrink-0 items-center w-18 text-xs text-text-muted @max-3xl:w-4',
   meter: 'flex shrink-0 items-center w-16',
   bar: 'flex shrink-0 items-center w-35 @max-2xl:w-16 @max-md:hidden',
   percent: 'flex shrink-0 items-center justify-end w-10 text-xs tabular-nums text-text-muted group-data-[tone]/row:text-current @max-xl:hidden',
@@ -149,7 +151,7 @@ const WIDTH = {
 type GridCellProps = {
   /**
    * The width: `toggle` and `menu` a 24 px box, `glyph` 1rem (an icon), `fill` the rest of the row, `id` 6rem, `status` 7rem (a glyph and
-   * its name), `chips` its content, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem.
+   * its name), `flag` 4.5rem (one glyph under a word header), `chips` its content, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem.
    */
   width: keyof typeof WIDTH;
   /** A column header (`columnheader`) in the header row of a grid, not a cell (`gridcell`). */

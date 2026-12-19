@@ -48,7 +48,8 @@ test.describe('live rows', () => {
   test('a blocked item carries the mark until its blocker completes', async ({ page, lif }) => {
     const blocker = await lif.create('Blocker', { status: 'todo', type: 'task' });
     const waiting = await lif.create('Waiting', { status: 'todo', type: 'task' });
-    await page.goto(`${lif.baseURL}/items`);
+    // A narrow list hides the Blocked column by default; show it, so the phone checks it too.
+    await page.goto(`${lif.baseURL}/items?show=blocked`);
     await expect(page.getByRole('row', { name: /Waiting/ })).toBeVisible();
     await expect(page.getByTestId('blocked')).toHaveCount(0);
 

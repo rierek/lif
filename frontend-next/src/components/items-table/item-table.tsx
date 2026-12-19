@@ -1,6 +1,7 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
+import { blockedStore } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
 import { itemActions } from '@/lib/item-actions';
 import { isOwnSort } from '@/lib/order';
@@ -9,7 +10,7 @@ import { GroupLabel } from '@/components/ui/group-label';
 import { Stack } from '@/components/ui/stack';
 import { useWorkflow } from '@/lib/workflow';
 import { itemTableColumns, ofItem } from './columns';
-import { ItemTitle } from '@/components/item/item-title';
+import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { PriorityLabel } from '@/components/item/priority-label';
 import { StatusLabel } from '@/components/item/status-label';
 import { TypeGlyph } from '@/components/item/type-glyph';
@@ -50,6 +51,8 @@ export interface ItemTableProps {
  */
 export function ItemTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemTableProps) {
   const workflow = useWorkflow();
+  // The Blocked column sorts by the server's set: a new set gives new columns, so a sort by it follows.
+  const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
   const stale = useConnectionState() === 'stale';
   const root = useRef<HTMLDivElement>(null);
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
@@ -64,6 +67,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
           {l.row.id}
         </Text>
       ), null),
+      blocked: ofItem((l) => <BlockedGlyph id={l.row.id} />, null),
       priority: ofItem((l) => <PriorityLabel priority={l.row.priority} />, null),
       // A section line heads its status in the wide title column, whatever columns a person hides.
       title: (line) =>
@@ -72,11 +76,14 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
             <StatusLabel status={line.status.name} />
           </GroupLabel>
         ) : (
-          <ItemTitle id={line.row.id} title={line.row.title} />
+          // `data-id` marks the row for the focus return after the side sheet closes (use-return-focus.ts).
+          <Text variant="body" title={line.row.title} data-testid="title" data-id={line.row.id}>
+            {line.row.title}
+          </Text>
         )
     };
     return itemTableColumns(workflow).map((column) => ({ ...column, cell: cells[column.id] }));
-  }, [workflow]);
+  }, [workflow, blocked]); // eslint-disable-line react-hooks/exhaustive-deps -- `blocked` renews the sort values of the Blocked column
 
   const sections = state.sort.length === 0 && !filtered;
   // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.

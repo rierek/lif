@@ -6,7 +6,7 @@ export interface TreeGridColumn {
   label: string;
   /** The name is for assistive technology only (a column that shares the visible header before it). */
   hidden?: boolean;
-  width: 'fill' | 'id' | 'status' | 'bar' | 'percent' | 'count';
+  width: 'fill' | 'id' | 'status' | 'flag' | 'bar' | 'percent' | 'count';
 }
 
 type TreeGridProps = {

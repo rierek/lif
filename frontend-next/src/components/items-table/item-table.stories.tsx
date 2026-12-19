@@ -60,6 +60,16 @@ export const varNarrowed: Story = {
   }
 };
 
+/** A narrow list hides the Blocked column: the status cell carries the glyph, so a phone keeps the mark. */
+export const varBlockedColumnHidden: Story = {
+  render: (args) => <ItemTable {...args} state={{ ...EMPTY_STATE, hidden: ['tags', 'blocked'] }} onStateChange={fn()} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('columnheader', { name: /Blocked/ })).toBeNull();
+    await expect((await canvas.findAllByRole('img', { name: 'Blocked' })).length).toBeGreaterThan(0);
+  }
+};
+
 /** Nothing found: the table shows what the page passes as `empty`. */
 export const stateEmpty: Story = {
   args: { filtered: true, rows: [] },
@@ -110,15 +120,5 @@ export const stateStale: Story = {
     const inset = getComputedStyle(document.documentElement).getPropertyValue('--inset').trim();
     await expect(inset).toMatch(/^#/);
     await expect(contrast(text, inset)).toBeGreaterThanOrEqual(4.5);
-  }
-};
-
-/** A narrow list hides the Blocked column: the status cell carries the glyph, so a phone keeps the mark. */
-export const varBlockedColumnHidden: Story = {
-  render: (args) => <ItemTable {...args} state={{ ...EMPTY_STATE, hidden: ['tags', 'blocked'] }} onStateChange={fn()} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByRole('columnheader', { name: /Blocked/ })).toBeNull();
-    await expect((await canvas.findAllByRole('img', { name: 'Blocked' })).length).toBeGreaterThan(0);
   }
 };

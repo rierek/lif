@@ -89,7 +89,7 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.navigation-list`      | `shell/navigation-list.tsx`      | `Molecules/NavigationList`      | 111  | active |
 | `lif.molecule.tree-grid`            | `ui/tree-grid.tsx`               | `Molecules/TreeGrid`            | 115  | draft  |
 
-FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title. GroupLabel heads a group of rows: its name (a Badge) and its count, as in the status sections of ItemTable. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. It became an Organism on GridRow (wave 6b); the ID `lif.molecule.tree-row` stays. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item". List: plain items as a list, in a column or wrapping in a row (attachments, tags). Breadcrumb: the trail of ancestors, each a button. Wave 6d moved the inline parts of ItemContent into these Molecules; the description preview folded into ItemContent and Disclosure, the title cell of ItemTable became ItemTitle.
+FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title. GroupLabel heads a group of rows: its name (a Badge) and its count, as in the status sections of ItemTable. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. It became an Organism on GridRow (wave 6b); the ID `lif.molecule.tree-row` stays. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item". List: plain items as a list, in a column or wrapping in a row (attachments, tags). Breadcrumb: the trail of ancestors, each a button. Wave 6d moved the inline parts of ItemContent into these Molecules; the description preview folded into ItemContent and Disclosure, the title cell of ItemTable became ItemTitle. Wave 7: DropdownMenu gains DropdownMenuCheckboxItem (a setting that is on or off, the roadmap settings); GridRow gains a header cell, the set position, a roving tab stop, section guides, a top-section look and a tone in place of `dim`; TreeGrid is the `treegrid` frame with a header row and the keys of `src/lib/use-tree-keys.ts`.
 
 ## Organisms
 
@@ -109,6 +109,8 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.organism.help-dialog`       | `shell/help-dialog.tsx`             | `Organisms/HelpDialog`       | 46   | draft  |
 | `lif.organism.item-list`         | `item/item-list.tsx`                | `Organisms/ItemList`         | 111  | draft  |
 | `lif.organism.item-tree`         | `item/item-tree.tsx`                | `Organisms/ItemTree`         | 114  | draft  |
+
+ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed lines, as a TreeGrid of ItemRow and group rows (GroupLabel); the grouping comes from `src/lib/roadmap.ts`. HelpDialog shows the legend of statuses and types and the keys of the tree from `src/lib/use-tree-keys.ts`.
 
 `ItemToolbar` lives in `find/` with the filter logic; it composes the FEK `DataViewToolbar`, and its `compact` prop turns on the icon bar, where the Blocked and Blocking switches are icons (`Ban`, `Construction`). Its ID keeps the old level (`lif.molecule.find-bar`); the level changed to Organism.
 
@@ -135,6 +137,8 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `src/lib/use-tree-keys.ts`                 | hook: the keys of a tree grid                                            | draft   |
 | `src/lib/use-fold.ts`                      | hook: the folded rows of a tree                                          | draft   |
 | `src/lib/roadmap.ts`                       | data: the roadmap groups and order from the live store                   | draft   |
+| `src/lib/use-item-sheet.ts`                | hook: the item side sheet of a page (open, switch, close, Back)          | draft   |
+| `src/routes/roadmap.tsx`                   | Page: the roadmap route                                                  | draft   |
 | `src/lib/workflow-badge.tsx`               | replaced by `Badge`                                                      | retired |
 | `shell/shell.tsx`                          | replaced by `AppShell` and the root route                                | retired |
 | `item-detail/description.tsx`              | folded into `ItemContent` and `Disclosure`                               | retired |

@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
+import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { TREE_KEYS } from '@/lib/use-tree-keys';
+import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
 import { HelpDialog } from './help-dialog';
 
 /** Holds `open`, as the page does. */
@@ -42,5 +44,21 @@ export const varPlain: Story = {
     const dialog = await screen.findByRole('dialog', { name: 'Key' });
     await expect(within(dialog).queryByRole('region', { name: 'Keys' })).toBeNull();
     await expect(within(dialog).getByRole('region', { name: 'Status, the glyph in its column' })).toBeInTheDocument();
+  }
+};
+
+/** "Coloured type icons" off in the app settings: the type icons of the key take the text colour as well. */
+export const stateTypeIconsNeutral: Story = {
+  args: { tree: false },
+  beforeEach: () => storeColouredTypeIcons(true),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Key' });
+    const types = within(dialog).getByRole('region', { name: 'Type, the icon before a title' });
+    const glyphs = () => [...types.querySelectorAll('svg')];
+    const neutral = () => glyphs().every((g) => getComputedStyle(g).color === getComputedStyle(g.parentElement!).color);
+    await waitFor(() => expect(neutral()).toBe(false));
+    setColouredTypeIcons(false);
+    await waitFor(() => expect(neutral()).toBe(true));
   }
 };

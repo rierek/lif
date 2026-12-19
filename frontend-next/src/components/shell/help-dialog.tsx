@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon';
 import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { useColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { TREE_KEYS } from '@/lib/use-tree-keys';
 import { useWorkflow } from '@/lib/workflow';
 
@@ -26,6 +27,7 @@ type HelpDialogProps = {
  */
 export function HelpDialog({ open, onOpenChange, tree = false, trigger = true }: HelpDialogProps) {
   const workflow = useWorkflow();
+  const colouredTypeIcons = useColouredTypeIcons();
   return (
     <Dialog
       open={open}
@@ -44,7 +46,7 @@ export function HelpDialog({ open, onOpenChange, tree = false, trigger = true }:
               .map((type) => (
                 <DescriptionItem key={type.name} label={type.name}>
                   <Stack direction="row" gap={2} align="center">
-                    <Icon glyph={type.glyph} tone={type.color} />
+                    <Icon glyph={type.glyph} tone={colouredTypeIcons ? type.color : undefined} />
                     <Text variant="body">{type.description}</Text>
                   </Stack>
                 </DescriptionItem>

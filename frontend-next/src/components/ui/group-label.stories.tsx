@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { buildWorkflow, entryBadge } from '@/lib/workflow';
+import { buildWorkflow } from '@/lib/workflow';
 import { workflow } from '@/testing/items';
 import { Badge } from './badge';
 import { GroupLabel } from './group-label';
@@ -11,7 +11,7 @@ const meta = {
   title: 'Molecules/GroupLabel',
   component: GroupLabel,
   parameters: { layout: 'padded' },
-  args: { count: 3, children: <Badge {...entryBadge(wf.statuses[1])} /> }
+  args: { count: 3, children: <Badge color={wf.statuses[1].color}>{wf.statuses[1].name}</Badge> }
 } satisfies Meta<typeof GroupLabel>;
 export default meta;
 

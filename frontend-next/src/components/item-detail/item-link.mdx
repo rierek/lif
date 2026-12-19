@@ -9,7 +9,7 @@ import * as Stories from './item-link.stories';
 
 A link to an item: a plain click opens it in the host, a click with a modifier is the browser's (a new tab).
 
-RelationList uses it for each row.
+The item drawer uses it for the parent of an item.
 
 ## Preview
 
@@ -26,8 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemLink["ItemLink (Molecule)"]:::self
-  RelationList["RelationList (Molecule)"]
-  ItemLink --> RelationList
+  ItemContent["ItemContent (Organism)"]
+  ItemLink --> ItemContent
   classDef self stroke-width:3px
 ```
 

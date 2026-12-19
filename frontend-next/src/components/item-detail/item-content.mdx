@@ -28,8 +28,8 @@ flowchart LR
   ItemContent["ItemContent (Organism)"]:::self
   Alert["Alert (Molecule)"]
   Alert --> ItemContent
-  Badge["Badge (Molecule)"]
-  Badge -->|"appearance=outline"| ItemContent
+  BlockedGlyph["BlockedGlyph (Molecule)"]
+  BlockedGlyph --> ItemContent
   Breadcrumb["Breadcrumb (Molecule)"]
   Breadcrumb -->|"label=Ancestors"| ItemContent
   DescriptionList["DescriptionList (Molecule)"]
@@ -42,16 +42,20 @@ flowchart LR
   Disclosure -->|"form=preview, openLabel=Read full description"| ItemContent
   GatedMarkdown["GatedMarkdown (Molecule)"]
   GatedMarkdown --> ItemContent
+  ItemLink["ItemLink (Molecule)"]
+  ItemLink --> ItemContent
+  ItemList["ItemList (Organism)"]
+  ItemList -->|"label=Children, label=Blocked by, label=Blocking"| ItemContent
   ItemMeta["ItemMeta (Molecule)"]
   ItemMeta --> ItemContent
   List["List (Molecule)"]
-  List -->|"direction=row, label=Tags"| ItemContent
-  RelationList["RelationList (Molecule)"]
-  RelationList -->|"label=Active blockers, rowTestId=blocker, rowTestId=child"| ItemContent
+  List --> ItemContent
   Section["Section (Molecule)"]
-  Section -->|"title=State, labelOnly=true, title=Properties"| ItemContent
+  Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel -->|"size=large"| ItemContent
   Text["Text (Atom)"]
-  Text -->|"variant=meta, variant=id, variant=body"| ItemContent
+  Text -->|"variant=id, variant=body, role=status"| ItemContent
   Timestamp["Timestamp (Atom)"]
   Timestamp --> ItemContent
   ItemDetails["ItemDetails (Page)"]
@@ -63,6 +67,7 @@ flowchart LR
 
 ## Decisions & Information
 
+- The drawer pass (beans-d3tb, plan sec. 20.5): Properties lead with the Status (glyph at 20 px, the blocked glyph beside it, an inherited status below), then Parent and the extra keys; tags moved under the title (TagList). Children are an ItemList. One Dependencies section with the groups Blocked by (the links, then blockers inherited from an ancestor, "from a parent") and Blocking is always there; an empty group says so in one muted line. A link the other item lists carries the label "on the other item". The State section and RelationList are gone.
 - Wave 6d: it composes only (DetailGrid, Section, RelationList, DescriptionList, Disclosure, List, Breadcrumb, Timestamp, ItemMeta, Alert, Badge, Text); the inline parts and `description.tsx` are gone.
 - The look stays, with these exceptions: the failure messages are Alerts (icon, danger colour), the tags framed badges, the ancestor steps and the Show more and copy buttons Button atoms.
 

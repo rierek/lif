@@ -29,7 +29,7 @@ function row(f: Fixture): ItemRowFragment {
 /** 16 rows over four levels: milestone, epic, feature, task. Two blocked/blocking pairs, one orphan milestone, long titles. */
 export const items: ItemRowFragment[] = [
   row({ id: 'demo-m001', type: 'milestone', status: 'in-progress', priority: 'high', title: 'Release 0.22: the web interface reaches the terminal interface', tags: ['release'] }),
-  row({ id: 'demo-e002', type: 'epic', status: 'in-progress', priority: 'high', parentId: 'demo-m001', title: 'Items page', tags: ['web'] }),
+  row({ id: 'demo-e002', type: 'epic', status: 'in-progress', priority: 'high', parentId: 'demo-m001', title: 'Items page', tags: ['web'], blockedByIds: ['demo-t010'] }),
   row({ id: 'demo-e003', type: 'epic', parentId: 'demo-m001', title: 'Design foundations: tokens, a component catalogue and page stories with sample data for the web interface', tags: ['web', 'design'] }),
   row({ id: 'demo-f004', type: 'feature', status: 'in-progress', parentId: 'demo-e002', title: 'Item drawer', tags: ['web'] }),
   row({ id: 'demo-f005', type: 'feature', parentId: 'demo-e002', title: 'Search and facets', tags: ['web'] }),
@@ -37,7 +37,7 @@ export const items: ItemRowFragment[] = [
   row({ id: 'demo-t007', status: 'in-progress', priority: 'high', parentId: 'demo-f004', title: 'Expand the drawer to the full width of the page', blockingIds: ['demo-t013'], tags: ['web'] }),
   row({ id: 'demo-b008', type: 'bug', priority: 'critical', parentId: 'demo-f004', title: 'The focus ring of a row has too little contrast on the dark theme', tags: ['web', 'a11y'] }),
   row({ id: 'demo-t009', status: 'draft', priority: 'low', parentId: 'demo-e003', title: 'Write the convention "Open an item from a list"', blockedByIds: ['demo-t010'] }),
-  row({ id: 'demo-t010', parentId: 'demo-e003', title: 'Render the token table from the CSS custom properties', blockingIds: ['demo-t009'], tags: ['design'] }),
+  row({ id: 'demo-t010', parentId: 'demo-e003', title: 'Render the token table from the CSS custom properties', blockingIds: ['demo-t009', 'demo-e002'], tags: ['design'] }),
   row({ id: 'demo-f011', type: 'feature', status: 'draft', priority: 'deferred', parentId: 'demo-e002', title: 'Keyboard shortcuts for the list' }),
   row({ id: 'demo-t012', status: 'scrapped', priority: 'low', parentId: 'demo-f011', title: 'Try a masonry layout for the list' }),
   row({ id: 'demo-t013', parentId: 'demo-f005', title: 'Group the facets by what they narrow', blockedByIds: ['demo-t007'] }),

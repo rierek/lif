@@ -28,6 +28,8 @@ flowchart LR
   BlockedGlyph["BlockedGlyph (Molecule)"]:::self
   Icon["Icon (Atom)"]
   Icon -->|"label=Blocked"| BlockedGlyph
+  ItemContent["ItemContent (Organism)"]
+  BlockedGlyph --> ItemContent
   ItemRow["ItemRow (Organism)"]
   BlockedGlyph --> ItemRow
   ItemTable["ItemTable (Organism)"]

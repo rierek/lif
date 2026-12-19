@@ -1,0 +1,87 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-list.stories';
+
+<Meta of={Stories} />
+
+# ItemList
+
+## Purpose
+
+Items as a stacked list of ItemRows: the children of an item and its dependencies in the item drawer. Use ItemRoadmap or ItemTable for a whole view of items.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemList["ItemList (Organism)"]:::self
+  ItemRow["ItemRow (Organism)"]
+  ItemRow --> ItemList
+  TreeGrid["TreeGrid (Molecule)"]
+  TreeGrid --> ItemList
+  ItemContent["ItemContent (Organism)"]
+  ItemList -->|"label=Children, label=Blocked by, label=Blocking"| ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Brought forward for the item drawer (beans-d3tb, plan sec. 20.5): the children and the groups Blocked by and Blocking show the same cells as the tables (type, title, ID, status, blocked). It replaces RelationList (retired).
+- A flat TreeGrid (`role="grid"`, no header row) of ItemRows in list mode: no level, no toggle, no progress cells.
+- The ID cell yields below 24rem of the list (container query), the status name below 48rem; in the docked drawer the ID shows.
+- Every row is a tab stop and opens its item; a row is not a link, so a modifier click opens no new tab (the parent link still does).
+
+## Variants
+
+### Chips
+
+#### Purpose
+
+A label after a title: a blocker that comes from an ancestor, a link the other item lists.
+
+#### Preview
+
+<Canvas of={Stories.varChips} />
+
+#### Decisions & Information
+
+None.
+
+### Narrow
+
+#### Purpose
+
+Narrower than 24rem (a phone): the ID gives way to the title.
+
+#### Preview
+
+<Canvas of={Stories.varNarrow} />
+
+#### Decisions & Information
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A `grid` named by `label`; each row a `row` with its cells, focusable, Enter or Space opens the item. The type and status glyphs are named images.
+
+<Canvas of={Stories.interactionOpen} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

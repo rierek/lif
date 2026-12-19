@@ -35,7 +35,9 @@ flowchart LR
   HelpDialog["HelpDialog (Organism)"]
   Text -->|"variant=body"| HelpDialog
   ItemContent["ItemContent (Organism)"]
-  Text -->|"variant=meta, variant=id, variant=body"| ItemContent
+  Text -->|"variant=id, variant=body, role=status"| ItemContent
+  ItemMeta["ItemMeta (Molecule)"]
+  Text -->|"variant=meta, aria-hidden=true, variant=heading"| ItemMeta
   ItemRoadmap["ItemRoadmap (Organism)"]
   Text -->|"variant=description, variant=code"| ItemRoadmap
   ItemRow["ItemRow (Organism)"]
@@ -45,13 +47,13 @@ flowchart LR
   ItemTable["ItemTable (Organism)"]
   Text -->|"variant=id, tone=dim, variant=body"| ItemTable
   PriorityLabel["PriorityLabel (Molecule)"]
-  Text -->|"variant=meta"| PriorityLabel
+  Text -->|"variant=label, variant=meta"| PriorityLabel
   Roadmap["Roadmap (Page)"]
   Text -->|"variant=description, variant=code, variant=meta"| Roadmap
   Sidebar["Sidebar (Organism)"]
   Text -->|"variant=heading, tone=brand"| Sidebar
   StatusLabel["StatusLabel (Molecule)"]
-  Text -->|"variant=meta"| StatusLabel
+  Text --> StatusLabel
   TopNavigation["TopNavigation (Organism)"]
   Text -->|"variant=heading, tone=brand"| TopNavigation
   classDef self stroke-width:3px

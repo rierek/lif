@@ -18,7 +18,9 @@ export interface SideSheetProps {
   onClosed: () => void;
   /** The heading; it takes the focus when the sheet opens. */
   title: ReactNode;
-  /** One quiet line under the heading (an ID, a status). */
+  /** One line above the heading, beside the Expand and Close buttons (the type, priority and ID of an item). */
+  lead?: ReactNode;
+  /** What stays under the heading (an ID, the tags of an item). */
   meta?: ReactNode;
   /** The content under the heading; it scrolls while the heading stays. */
   children: ReactNode;
@@ -30,9 +32,12 @@ const DOCKED = 'h-(--dock-h) max-h-(--dock-h) data-expanded:[--drawer-px:max(1re
 // The heading takes the focus by script; it shows the ring only for keyboard focus.
 const HEADING = 'not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse' };
+// With a lead line the FEK header (one wrapping flex row: title, buttons, then a full-width meta box) is reordered without a fork: the meta
+// box dissolves (`contents`), the lead takes the first line before the buttons, the title and the meta wrap below them.
+const WITH_LEAD = 'order-1 basis-full [&~div]:contents';
 
 /** A panel of details at the side of the page: docked in a column beside the list (desk) or modal at the edge (phone). It can expand to the whole width. */
-export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onClose, onClosed, title, meta, children }: SideSheetProps) {
+export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onClose, onClosed, title, lead, meta, children }: SideSheetProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   return (
     <Drawer
@@ -45,7 +50,22 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
       <DrawerContent container={dock ?? undefined} className={dock ? DOCKED : undefined} initialFocus={heading} finalFocus={false}>
-        <DrawerHeader ref={heading} tabIndex={-1} labels={LABELS} meta={meta} className={HEADING}>
+        <DrawerHeader
+          ref={heading}
+          tabIndex={-1}
+          labels={LABELS}
+          meta={
+            lead ? (
+              <>
+                <div className="-order-1 min-w-0 flex-1">{lead}</div>
+                {meta && <div className="order-2 basis-full">{meta}</div>}
+              </>
+            ) : (
+              meta
+            )
+          }
+          className={lead ? `${HEADING} ${WITH_LEAD}` : HEADING}
+        >
           {title}
         </DrawerHeader>
         {children}

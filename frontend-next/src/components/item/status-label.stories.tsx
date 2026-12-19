@@ -11,7 +11,7 @@ const meta = {
   title: 'Molecules/StatusLabel',
   component: StatusLabel,
   parameters: { layout: 'padded' },
-  argTypes: { status: { control: 'radio', options: names } },
+  argTypes: { status: { control: 'radio', options: names }, size: { control: 'radio', options: ['default', 'large'] } },
   args: { status: first, dim: false }
 } satisfies Meta<typeof StatusLabel>;
 export default meta;

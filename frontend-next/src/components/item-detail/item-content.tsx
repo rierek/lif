@@ -5,7 +5,6 @@ import { useBlocked, useBlockedSettled } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
 import { useItem, useSnapshot } from '@/lib/use-items';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DescriptionItem, DescriptionList } from '@/components/ui/description-list';
 import { DetailGrid } from '@/components/ui/detail-grid';
@@ -16,20 +15,19 @@ import { Text } from '@/components/ui/text';
 import { Timestamp } from '@/components/ui/timestamp';
 import { useWorkflow } from '@/lib/workflow';
 import type { OrderConfig } from '@/lib/order';
+import { BlockedGlyph } from '@/components/item/blocked-glyph';
+import { ItemList } from '@/components/item/item-list';
+import { StatusLabel } from '@/components/item/status-label';
 import { ancestors, blockers, children as childRows, extraEntries, linkedTo, relations } from './item-detail-model';
 import { GatedMarkdown } from './gated-markdown';
-import type { ItemNav } from './item-link';
+import { ItemLink, type ItemNav } from './item-link';
 import { ItemMeta } from './item-meta';
-import { RelationList } from './relation-list';
 
 // The whole description opens in a dialog that stays out of the first load.
 const DescriptionModal = lazy(() => import('./description-modal').then((m) => ({ default: m.DescriptionModal })));
 
-/** The empty relation groups as one muted line: "Not blocking, not blocked." */
-const sentence = (parts: string[]) => {
-  const text = parts.join(', ');
-  return `${text[0].toUpperCase()}${text.slice(1)}.`;
-};
+/** The label of a link the other item lists, so a person knows where to change it. */
+const OTHER_SIDE = 'on the other item';
 
 type ItemContentProps = {
   /** The open item. The host mounts the content anew for another item (`key={id}`), so no state of one item leaks into the next. */
@@ -40,8 +38,8 @@ type ItemContentProps = {
 
 /**
  * The whole item, read only; the host gives the navigation and shows the title in its own header. One column in reading order (also the
- * DOM and Tab order): state, properties, relations, description, attachments, file. From a wide container the properties and the file
- * move to the side column (DetailGrid).
+ * DOM and Tab order): properties, children, dependencies, description, attachments, file. From a wide container the properties and the
+ * file move to the side column (DetailGrid).
  */
 export function ItemContent({ id, nav }: ItemContentProps) {
   const stored = useItem(id);
@@ -98,18 +96,20 @@ export function ItemContent({ id, nav }: ItemContentProps) {
     [workflow]
   );
   const kids = useMemo(() => childRows(rows, id, config), [rows, id, config]);
-  const isArchive = (status: string) => workflow.status(status).archive;
   const extra = useMemo(() => (item ? extraEntries(item.extra) : []), [item]);
   const parent = chain.at(-1);
   const implicit = item?.implicitStatus ? rows.get(item.implicitStatusFrom ?? '') : undefined;
 
-  const blockers_ = item ? blockers(item.activeBlockers, item.blockedBy, rows) : [];
-  const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows, isArchive) : [];
-  const blockedBy = item ? relations(item.blockedBy, row?.blockedByIds ?? [], rows, isArchive) : [];
-  const hasProps = (row?.parentId && parent) || (row && row.tags.length > 0) || extra.length > 0;
-  const emptyGroups = [kids.length === 0 && 'no children', blocking.length === 0 && 'not blocking', blockedBy.length === 0 && 'not blocked'].filter(
-    (text): text is string => !!text
-  );
+  // Blocked by: the links of the item, then the active blockers it inherits from an ancestor.
+  const blockedBy = item
+    ? [
+        ...relations(item.blockedBy, row?.blockedByIds ?? [], rows).map((r) => ({ row: r, chips: r.here ? undefined : [OTHER_SIDE] })),
+        ...blockers(item.activeBlockers, item.blockedBy, rows)
+          .filter((b) => b.fromParent)
+          .map((b) => ({ row: b, chips: ['from a parent'] }))
+      ]
+    : [];
+  const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows).map((r) => ({ row: r, chips: r.here ? undefined : [OTHER_SIDE] })) : [];
   // The embeds a person loaded, shared by the preview and the dialog; the dialog returns the focus to its button.
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
   const load = useCallback((key: string) => setLoaded((prev) => new Set(prev).add(key)), []);
@@ -119,35 +119,21 @@ export function ItemContent({ id, nav }: ItemContentProps) {
   return (
     <DetailGrid
       data-testid="details"
-      lead={[
-        !stored && item && <ItemMeta key="header" id={id} row={row} title={item.title} />,
-        (blocked || item?.implicitStatus) && (
-          <Section key="state" title="State" labelOnly>
-            {item?.implicitStatus && (
-              <Text variant="meta" data-testid="implicit-status">
-                {item.implicitStatus} from {implicit?.title ?? item.implicitStatusFrom}
-              </Text>
-            )}
-            {blocked && (
-              <Badge appearance="outline" data-testid="blocked">
-                Blocked
-              </Badge>
-            )}
-            {blockers_.length > 0 && (
-              <RelationList
-                nav={nav}
-                label="Active blockers"
-                rowTestId="blocker"
-                entries={blockers_.map((b) => ({ id: b.id, title: b.title, status: b.status, note: b.fromParent ? 'from a parent' : undefined }))}
-              />
-            )}
-          </Section>
-        )
-      ]}
+      lead={!stored && item && <ItemMeta key="header" id={id} row={row} title={item.title} />}
       side={
-        hasProps && (
+        (row || extra.length > 0) && (
           <Section title="Properties">
             <DescriptionList>
+              {row && (
+                <DescriptionItem label="Status">
+                  <StatusLabel status={row.status} size="large" /> <BlockedGlyph id={id} />
+                </DescriptionItem>
+              )}
+              {item?.implicitStatus && (
+                <DescriptionItem label="Inherited" testId="implicit-status">
+                  {item.implicitStatus} from {implicit?.title ?? item.implicitStatusFrom}
+                </DescriptionItem>
+              )}
               {row?.parentId && parent && (
                 <DescriptionItem label="Parent" testId="parent">
                   {chain.length > 1 && (
@@ -157,21 +143,12 @@ export function ItemContent({ id, nav }: ItemContentProps) {
                     />
                   )}
                   {parent.row ? (
-                    <RelationList nav={nav} entries={[{ id: parent.id, title: parent.row.title, status: parent.row.status }]} />
+                    <ItemLink nav={nav} id={parent.id} title={parent.row.title}>
+                      {parent.row.title}
+                    </ItemLink>
                   ) : (
                     <Text variant="id">{parent.id}</Text>
                   )}
-                </DescriptionItem>
-              )}
-              {row && row.tags.length > 0 && (
-                <DescriptionItem label="Tags">
-                  <List direction="row" label="Tags">
-                    {row.tags.map((tag) => (
-                      <Badge key={tag} appearance="outline">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </List>
                 </DescriptionItem>
               )}
               {extra.map(({ key, value }) => (
@@ -193,23 +170,31 @@ export function ItemContent({ id, nav }: ItemContentProps) {
         ),
         kids.length > 0 && (
           <Section key="children" title="Children" count={kids.length}>
-            <RelationList nav={nav} rowTestId="child" entries={kids} />
+            <ItemList label="Children" entries={kids.map((kid) => ({ row: kid }))} onOpen={nav.open} />
           </Section>
         ),
-        blocking.length > 0 && (
-          <Section key="blocking" title="Blocking">
-            <RelationList nav={nav} rowTestId="relation" entries={blocking.map((r) => ({ ...r, otherSide: !r.here }))} />
+        // Always there, so its place never moves; an empty group says so in one muted line.
+        item && (
+          <Section key="dependencies" title="Dependencies">
+            <Section title="Blocked by" level="group">
+              {blockedBy.length > 0 ? (
+                <ItemList label="Blocked by" entries={blockedBy} onOpen={nav.open} />
+              ) : (
+                <Text variant="description" data-testid="no-relations">
+                  Not blocked by anything
+                </Text>
+              )}
+            </Section>
+            <Section title="Blocking" level="group">
+              {blocking.length > 0 ? (
+                <ItemList label="Blocking" entries={blocking} onOpen={nav.open} />
+              ) : (
+                <Text variant="description" data-testid="no-relations">
+                  Not blocking anything
+                </Text>
+              )}
+            </Section>
           </Section>
-        ),
-        blockedBy.length > 0 && (
-          <Section key="blocked-by" title="Blocked by">
-            <RelationList nav={nav} rowTestId="relation" entries={blockedBy.map((r) => ({ ...r, otherSide: !r.here }))} />
-          </Section>
-        ),
-        item !== undefined && emptyGroups.length > 0 && (
-          <Text key="no-relations" variant="description" data-testid="no-relations">
-            {emptyGroups.length === 3 ? 'No children, not blocking, not blocked.' : sentence(emptyGroups)}
-          </Text>
         ),
         item && item.body.trim() !== '' && (
           <Section key="description" title="Description">

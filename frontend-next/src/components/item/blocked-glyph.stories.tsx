@@ -32,7 +32,7 @@ export const Default: Story = {
 
 /** A free item: the cell stays empty. */
 export const stateItemFree: Story = {
-  args: { id: 'demo-f004' },
+  args: { id: 'demo-m016' },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('blocked')).toBeNull();
   }

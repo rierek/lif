@@ -27,7 +27,9 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   PriorityLabel["PriorityLabel (Molecule)"]:::self
   Text["Text (Atom)"]
-  Text -->|"variant=meta"| PriorityLabel
+  Text -->|"variant=label, variant=meta"| PriorityLabel
+  ItemMeta["ItemMeta (Molecule)"]
+  PriorityLabel -->|"salient=true"| ItemMeta
   ItemTable["ItemTable (Organism)"]
   PriorityLabel --> ItemTable
   classDef self stroke-width:3px

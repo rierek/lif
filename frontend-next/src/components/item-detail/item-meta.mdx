@@ -26,10 +26,16 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemMeta["ItemMeta (Molecule)"]:::self
-  Badge["Badge (Molecule)"]
-  Badge --> ItemMeta
   CopyButton["CopyButton (Molecule)"]
   CopyButton -->|"what=the id"| ItemMeta
+  PriorityLabel["PriorityLabel (Molecule)"]
+  PriorityLabel -->|"salient=true"| ItemMeta
+  TagList["TagList (Molecule)"]
+  TagList --> ItemMeta
+  Text["Text (Atom)"]
+  Text -->|"variant=meta, aria-hidden=true, variant=heading"| ItemMeta
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> ItemMeta
   ItemContent["ItemContent (Organism)"]
   ItemMeta --> ItemContent
   ItemSideSheet["ItemSideSheet (Organism)"]

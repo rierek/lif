@@ -1,9 +1,10 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { SideSheet, type SideSheetProps } from '@/components/ui/side-sheet';
 import { useItem, useStoreLoaded } from '@/lib/use-items';
-import { ItemHeaderMeta } from './item-meta';
+import { TagList } from '@/components/item/tag-list';
+import { ItemMeta } from './item-meta';
 
-export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'meta' | 'children'> & {
+export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'lead' | 'meta' | 'children'> & {
   /** The item the sheet shows; it stays while the sheet leaves. */
   id: string;
   /** The content of the item (`ItemContent` with the navigation of the host). */
@@ -11,8 +12,9 @@ export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'meta' | 'childr
 };
 
 /**
- * The side sheet of one item: its title and meta line above the content the host passes. It holds no routing: the host sets `open`
- * and answers `onClose`, so nothing here moves history.
+ * The side sheet of one item: above its title the type, the priority and the ID (ItemMeta), under it the tags, then the content the host
+ * passes. It holds no routing: the host sets `open` and answers `onClose`, so nothing here moves history. An archived item is not in the
+ * store: the sheet shows its ID, and the content shows the head itself.
  */
 export function ItemSideSheet({ id, children, ...sheet }: ItemSideSheetProps) {
   const item = useItem(id);
@@ -23,7 +25,12 @@ export function ItemSideSheet({ id, children, ...sheet }: ItemSideSheetProps) {
   if (item && seen !== id) setSeen(id);
   const gone = seen === id && !item;
   return (
-    <SideSheet {...sheet} title={item?.title ?? (loaded ? id : 'Loading')} meta={<ItemHeaderMeta id={id} />}>
+    <SideSheet
+      {...sheet}
+      title={item?.title ?? (loaded ? id : 'Loading')}
+      lead={item && <ItemMeta id={id} row={item} />}
+      meta={item && item.tags.length > 0 && <TagList tags={item.tags} />}
+    >
       <Fragment key={gone ? 'gone' : 'here'}>{children}</Fragment>
     </SideSheet>
   );

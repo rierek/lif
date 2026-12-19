@@ -10,7 +10,7 @@ const meta = {
   component: Icon,
   parameters: { layout: 'padded' },
   args: { glyph: Settings, label: 'Settings', size: 'default', dim: false },
-  argTypes: { glyph: { control: false }, size: { control: 'radio', options: ['default', 'small'] } }
+  argTypes: { glyph: { control: false }, size: { control: 'radio', options: ['default', 'small', 'large'] } }
 } satisfies Meta<typeof Icon>;
 export default meta;
 
@@ -97,18 +97,20 @@ export const Appearance: Story = {
   }
 };
 
-/** `default` is 1 rem, `small` 0.875 rem. */
+/** `default` is 1 rem, `small` 0.875 rem, `large` 1.25 rem. */
 export const Sizes: Story = {
   render: () => (
     <div className="flex items-center gap-2 text-text">
       <Icon glyph={Settings} label="Default" />
       <Icon glyph={Settings} label="Small" size="small" />
+      <Icon glyph={Settings} label="Large" size="large" />
     </div>
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('img', { name: 'Default' }).getBoundingClientRect().width).toBe(16);
     await expect(canvas.getByRole('img', { name: 'Small' }).getBoundingClientRect().width).toBe(14);
+    await expect(canvas.getByRole('img', { name: 'Large' }).getBoundingClientRect().width).toBe(20);
   }
 };
 

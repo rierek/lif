@@ -5,28 +5,22 @@ type SectionProps = {
   title: string;
   /** A count after the title, in brackets. */
   count?: number;
-  /** The title names the section for assistive technology only; no heading shows. */
-  labelOnly?: boolean;
+  /** `group`: a group inside a section (Blocked by in Dependencies), headed by an `h4` in the meta role, not uppercase. */
+  level?: 'section' | 'group';
   /** The content. */
   children: ReactNode;
 };
 
 /** A titled section of a detail view, its content one below the other. */
-export function Section({ title, count, labelOnly = false, children }: SectionProps) {
+export function Section({ title, count, level = 'section', children }: SectionProps) {
   const id = useId();
-  if (labelOnly) {
-    return (
-      <section aria-label={title} className="grid grid-cols-1 gap-1">
-        {children}
-      </section>
-    );
-  }
+  const Heading = level === 'group' ? 'h4' : 'h3';
   return (
     <section aria-labelledby={id} className="grid grid-cols-1 gap-1">
-      <h3 id={id} className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+      <Heading id={id} className={level === 'group' ? 'text-meta font-medium text-text-muted' : 'text-xs font-semibold tracking-wide text-text-muted uppercase'}>
         {title}
         {count !== undefined && <span className="ml-1 font-normal">({count})</span>}
-      </h3>
+      </Heading>
       {children}
     </section>
   );

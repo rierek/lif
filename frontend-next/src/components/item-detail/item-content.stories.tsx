@@ -31,7 +31,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** In the side sheet: one column, properties first, then the children, the empty relations and the description. */
+/** In the side sheet: one column, properties first, then the children, the dependencies (empty groups say so) and the description. */
 export const Default: Story = {
   decorators: [
     (Story) => (
@@ -42,9 +42,11 @@ export const Default: Story = {
   ],
   play: async ({ canvasElement }) => {
     const details = within(await within(canvasElement).findByTestId('details'));
-    await expect(await details.findAllByTestId('child')).toHaveLength(3);
-    await expect(details.getByTestId('no-relations')).toHaveTextContent('Not blocking, not blocked.');
-    await expect(details.getByRole('list', { name: 'Tags' })).toHaveTextContent('web');
+    const children = await details.findByRole('grid', { name: 'Children' });
+    await expect(within(children).getAllByRole('row')).toHaveLength(3);
+    const empty = await details.findAllByTestId('no-relations');
+    await expect(empty.map((line) => line.textContent)).toContain('Not blocking anything');
+    await expect(details.getByRole('heading', { name: 'Dependencies' })).toBeVisible();
   }
 };
 

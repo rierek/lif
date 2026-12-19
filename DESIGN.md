@@ -52,6 +52,8 @@ Flat ground: the page surface draws no shadow, decided by owner pick on 2026-12-
 
 Angular, with hard edges.
 
+Exception: the tags of an item are round pills (Badge `appearance="pill"`, TagList under the title in the item drawer). A tag is a free word a person gave the item, not a state or a control, so it may look softer (owner decision 2026-12-19, draft D1, plan sec. 20.5.1, beans-d3tb).
+
 ## Do's and Don'ts
 
 ### Do:

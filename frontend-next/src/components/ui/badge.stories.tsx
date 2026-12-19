@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { entryBadge, useWorkflow } from '@/lib/workflow';
+import { useWorkflow } from '@/lib/workflow';
 import { Badge } from './badge';
 
 const meta = {
@@ -8,7 +8,7 @@ const meta = {
   component: Badge,
   parameters: { layout: 'padded' },
   args: { children: 'peach', color: 'peach', appearance: 'plain' },
-  argTypes: { appearance: { control: 'radio', options: ['plain', 'outline'] } },
+  argTypes: { appearance: { control: 'radio', options: ['plain', 'outline', 'pill'] } },
   render: (args) => (
     <p className="text-sm text-text">
       <Badge {...args} />
@@ -31,13 +31,15 @@ function Names() {
   return (
     <p className="flex flex-wrap gap-3 text-sm text-text">
       {[...workflow.statuses, ...workflow.types, ...workflow.priorities].map((entry, index) => (
-        <Badge key={index} {...entryBadge(entry)} data-entry />
+        <Badge key={index} color={entry.color} data-entry>
+          {entry.name}
+        </Badge>
       ))}
     </p>
   );
 }
 
-/** Every configured status, type and priority by name, as the table and the item meta show them. */
+/** Every configured status, type and priority by name, each led by its colour dot. */
 export const varAllWorkflowNames: Story = {
   render: () => <Names />,
   play: async ({ canvasElement }) => {
@@ -47,3 +49,6 @@ export const varAllWorkflowNames: Story = {
 
 /** The outline look: a small framed label without a dot, such as Blocked. */
 export const varOutline: Story = { args: { children: 'blocked', color: undefined, appearance: 'outline' } };
+
+/** The pill look: a round framed tag, the one round shape of lif (DESIGN.md Shapes). */
+export const varPill: Story = { args: { children: 'web', color: undefined, appearance: 'pill' } };

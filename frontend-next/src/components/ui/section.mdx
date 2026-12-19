@@ -29,7 +29,7 @@ flowchart LR
   HelpDialog["HelpDialog (Organism)"]
   Section -->|"title=Type, the icon before a title, title=Status, the glyph in its column, title=Keys"| HelpDialog
   ItemContent["ItemContent (Organism)"]
-  Section -->|"title=State, labelOnly=true, title=Properties"| ItemContent
+  Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
   classDef self stroke-width:3px
 ```
 
@@ -38,11 +38,11 @@ flowchart LR
 ## Decisions & Information
 
 - Was the inline `Group` and `Heading` of ItemContent (wave 6d), catalogue 29.
-- `labelOnly` keeps a named region without a visible heading (the State of an item).
+- `level="group"` heads a group inside a section with an `h4` (Blocked by and Blocking in the Dependencies of an item, beans-d3tb). `labelOnly` went with the State section of the item drawer.
 
 ### Information
 
-Titled, with a count, or named for assistive technology only.
+Titled, with a count, or as a group inside a section.
 
 ## Variants
 
@@ -60,15 +60,15 @@ A count after the title (the children of an item).
 
 None recorded.
 
-### Label only
+### Group
 
 #### Purpose
 
-Named for assistive technology only (the state of an item): no heading shows.
+A group inside a section (Blocked by in Dependencies): an `h4` in the meta role.
 
 #### Preview
 
-<Canvas of={Stories.varLabelOnly} />
+<Canvas of={Stories.varGroup} />
 
 #### Decisions & Information
 
@@ -80,7 +80,7 @@ None.
 
 ## Accessibility
 
-A `region` named by its `h3` (or by `aria-label` with `labelOnly`).
+A `region` named by its heading: an `h3`, or an `h4` for a group.
 
 ## Properties
 

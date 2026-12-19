@@ -4,7 +4,9 @@ import { StatusIndicator } from './status-indicator';
 
 const APPEARANCE = {
   plain: 'gap-1',
-  outline: 'w-fit shrink-0 gap-1 rounded-sm border border-border-strong px-1 text-xs text-text-muted'
+  outline: 'w-fit shrink-0 gap-1 rounded-sm border border-border-strong px-1 text-xs text-text-muted',
+  // The one round shape (DESIGN.md Shapes, exception): a tag, a free word a person gave the item.
+  pill: 'w-fit shrink-0 gap-1 rounded-full border border-border-strong px-2 text-xs text-text-muted'
 } as const;
 
 type BadgeProps = {
@@ -12,7 +14,7 @@ type BadgeProps = {
   children: ReactNode;
   /** A workflow colour name: a StatusIndicator dot leads the text. */
   color?: string;
-  /** `plain` takes the text around it; `outline` is a small framed label (Blocked). */
+  /** `plain` takes the text around it; `outline` is a small framed label ("all done"); `pill` a round framed tag. */
   appearance?: keyof typeof APPEARANCE;
 } & { [data: `data-${string}`]: string | number | boolean | undefined };
 

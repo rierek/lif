@@ -11,16 +11,18 @@ type IconProps = {
   tone?: string;
   /** Recede by colour (`text-text-dim`), for done or context rows. Wins over `tone`. */
   dim?: boolean;
-  /** `default` is 1 rem, `small` 0.875 rem. */
-  size?: 'default' | 'small';
+  /** `default` is 1 rem, `small` 0.875 rem, `large` 1.25 rem (a glyph that leads a property, the status in the item drawer). */
+  size?: 'default' | 'small' | 'large';
 } & { [data: `data-${string}`]: string | number | boolean | undefined };
+
+const SIZE = { default: 'size-4', small: 'size-3.5', large: 'size-5' } as const;
 
 /** One glyph. A tone is darkened on a light surface to keep 3:1 (`src/lib/tone.ts`); a grey or empty tone reads as neutral text. */
 export function Icon({ glyph: Glyph, label, tone, dim = false, size = 'default', ...data }: IconProps) {
   const colour = tone === undefined ? { className: dim ? 'text-text-dim' : '' } : toneProps(tone, dim);
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };
   return (
-    <Glyph {...data} {...a11y} data-glyph={Glyph.displayName} style={colour.style} className={cn(size === 'small' ? 'size-3.5' : 'size-4', 'shrink-0', colour.className)}>
+    <Glyph {...data} {...a11y} data-glyph={Glyph.displayName} style={colour.style} className={cn(SIZE[size], 'shrink-0', colour.className)}>
       {label && <title>{label}</title>}
     </Glyph>
   );

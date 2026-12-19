@@ -42,6 +42,8 @@ flowchart LR
   Text -->|"variant=id"| ItemRow
   TypeGlyph["TypeGlyph (Molecule)"]
   TypeGlyph --> ItemRow
+  ItemList["ItemList (Organism)"]
+  ItemRow --> ItemList
   ItemRoadmap["ItemRoadmap (Organism)"]
   ItemRow --> ItemRoadmap
   classDef self stroke-width:3px

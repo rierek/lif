@@ -28,6 +28,8 @@ flowchart LR
   TreeGrid["TreeGrid (Molecule)"]:::self
   GridRow["GridRow (Molecule)"]
   GridRow -->|"width=toggle, header=true, width=glyph"| TreeGrid
+  ItemList["ItemList (Organism)"]
+  TreeGrid --> ItemList
   ItemRoadmap["ItemRoadmap (Organism)"]
   TreeGrid -->|"label=Roadmap"| ItemRoadmap
   classDef self stroke-width:3px

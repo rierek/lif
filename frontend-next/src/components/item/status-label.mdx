@@ -29,7 +29,9 @@ flowchart LR
   Icon["Icon (Atom)"]
   Icon --> StatusLabel
   Text["Text (Atom)"]
-  Text -->|"variant=meta"| StatusLabel
+  Text --> StatusLabel
+  ItemContent["ItemContent (Organism)"]
+  StatusLabel -->|"size=large"| ItemContent
   ItemRow["ItemRow (Organism)"]
   StatusLabel --> ItemRow
   ItemTable["ItemTable (Organism)"]

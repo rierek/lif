@@ -9,7 +9,7 @@ import * as Stories from './list.stories';
 
 Plain items as a list, one below the other or side by side; a long item breaks anywhere rather than widen its column.
 
-Use it for names and short parts (attachments, tags). Related items with a status are RelationList.
+Use it for names and short parts (attachments, tags). Related items with a status are an ItemList.
 
 ## Preview
 
@@ -27,7 +27,9 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   List["List (Molecule)"]:::self
   ItemContent["ItemContent (Organism)"]
-  List -->|"direction=row, label=Tags"| ItemContent
+  List --> ItemContent
+  TagList["TagList (Molecule)"]
+  List -->|"direction=row, label=Tags"| TagList
   classDef self stroke-width:3px
 ```
 

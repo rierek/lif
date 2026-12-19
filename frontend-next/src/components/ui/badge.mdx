@@ -28,12 +28,10 @@ flowchart LR
   Badge["Badge (Molecule)"]:::self
   StatusIndicator["StatusIndicator (Atom)"]
   StatusIndicator --> Badge
-  ItemContent["ItemContent (Organism)"]
-  Badge -->|"appearance=outline"| ItemContent
-  ItemMeta["ItemMeta (Molecule)"]
-  Badge --> ItemMeta
   ItemRow["ItemRow (Organism)"]
   Badge -->|"appearance=outline"| ItemRow
+  TagList["TagList (Molecule)"]
+  Badge -->|"appearance=pill"| TagList
   classDef self stroke-width:3px
 ```
 
@@ -76,6 +74,20 @@ The outline look: a small framed label without a dot, such as Blocked.
 #### Decisions & Information
 
 None recorded.
+
+### Pill
+
+#### Purpose
+
+The pill look: a round framed tag. The tags of an item under its title in the item drawer (TagList).
+
+#### Preview
+
+<Canvas of={Stories.varPill} />
+
+#### Decisions & Information
+
+- The one round shape of lif: a tag is a free word a person gave the item, not a state or a control, so it may look softer than the angular parts (owner decision 2026-12-19, draft D1, beans-d3tb; DESIGN.md Shapes).
 
 ## States
 

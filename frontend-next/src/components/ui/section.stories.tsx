@@ -7,6 +7,7 @@ const meta = {
   title: 'Molecules/Section',
   component: Section,
   parameters: { layout: 'padded' },
+  argTypes: { level: { control: 'radio', options: ['section', 'group'] } },
   args: { title: 'Attachments', children: <Text variant="body">Story-only sample content.</Text> }
 } satisfies Meta<typeof Section>;
 export default meta;
@@ -29,12 +30,10 @@ export const varCount: Story = {
   }
 };
 
-/** Named for assistive technology only (the state of an item): no heading shows. */
-export const varLabelOnly: Story = {
-  args: { title: 'State', labelOnly: true },
+/** A group inside a section (Blocked by in Dependencies): an `h4` in the meta role. */
+export const varGroup: Story = {
+  args: { title: 'Blocked by', level: 'group' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('region', { name: 'State' })).toBeVisible();
-    await expect(canvas.queryByRole('heading')).toBeNull();
+    await expect(within(canvasElement).getByRole('heading', { level: 4, name: 'Blocked by' })).toBeVisible();
   }
 };

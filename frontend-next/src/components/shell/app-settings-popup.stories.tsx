@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { Button } from '@/components/ui/button';
 import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
+import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
 import { AppSettingsPopup } from './app-settings-popup';
 
 /** The popup open at a cog, as AppSettingsMenu shows it once its code has loaded. */
@@ -43,10 +44,7 @@ export const Default: Story = {
 
 /** "Coloured type icons" turned off: the item is unchecked. */
 export const stateTypeIconsNeutral: Story = {
-  beforeEach: () => {
-    setColouredTypeIcons(false);
-    return () => setColouredTypeIcons(true);
-  },
+  beforeEach: () => storeColouredTypeIcons(false),
   play: async () => {
     // The choice sits in the storage all stories of a run share: set it again right before the check.
     setColouredTypeIcons(false);

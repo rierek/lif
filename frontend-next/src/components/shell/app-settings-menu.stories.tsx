@@ -3,6 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { TypeGlyph } from '@/components/item/type-glyph';
 import { readThemeChoice } from '@/components/theme-control/theme-store';
 import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
+import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
 import { workflow } from '@/testing/items';
 import { AppSettingsMenu } from './app-settings-menu';
 import { THEME } from './theme';
@@ -63,10 +64,7 @@ export const interactionTheme: Story = {
 
 /** The switch "Coloured type icons" recolours every type icon at once, and the choice is stored. */
 export const interactionTypeIcons: Story = {
-  beforeEach: () => {
-    setColouredTypeIcons(true);
-    return () => setColouredTypeIcons(true);
-  },
+  beforeEach: () => storeColouredTypeIcons(true),
   render: (args) => (
     <div className="text-text">
       <AppSettingsMenu {...args} />

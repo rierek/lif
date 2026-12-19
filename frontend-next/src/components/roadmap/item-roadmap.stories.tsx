@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { Row } from '@/lib/live-store';
 import { buildModel, flatten } from '@/lib/roadmap';
+import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { useFold } from '@/lib/use-fold';
 import { buildWorkflow } from '@/lib/workflow';
+import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
 import { items, workflow as sampleWorkflow } from '@/testing/items';
 import { ItemRoadmap } from './item-roadmap';
 
@@ -125,5 +127,23 @@ export const interactionOpen: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(group).not.toHaveAttribute('aria-expanded', open!);
     await expect(args.onOpenItem).toHaveBeenCalledTimes(2);
+  }
+};
+
+/** "Coloured type icons" off in the app settings: the glyph of a leaf set header and the type glyphs of the rows take the text colour. */
+export const interactionTypeIcons: Story = {
+  parameters: { source: manyOdd },
+  beforeEach: () => storeColouredTypeIcons(true),
+  play: async ({ canvasElement }) => {
+    const grid = within(canvasElement).getByRole('treegrid', { name: 'Roadmap' });
+    const header = within(grid).getAllByTestId('roadmap-group').find((r) => / · 5 \(5 open\)/.test(r.textContent ?? ''))!;
+    // The type glyph of the header: the one svg that is not in the fold button.
+    const headerGlyph = [...header.querySelectorAll('svg')].find((g) => !g.closest('button'))!;
+    const glyphs = () => [headerGlyph, ...grid.querySelectorAll('[data-testid=type]')];
+    // Neutral: the colour of the cell the glyph sits in.
+    const neutral = () => glyphs().every((g) => getComputedStyle(g).color === getComputedStyle(g.parentElement!).color);
+    await waitFor(() => expect(neutral()).toBe(false));
+    setColouredTypeIcons(false);
+    await waitFor(() => expect(neutral()).toBe(true));
   }
 };

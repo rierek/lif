@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
+import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
 import { workflow } from '@/testing/items';
 import { TypeGlyph } from './type-glyph';
 
@@ -54,11 +55,8 @@ export const stateDim: Story = {
 
 /** "Coloured type icons" off in the app settings: every glyph takes the text colour. */
 export const stateNeutral: Story = {
-  // The choice is stored per browser: put it back after the story.
-  beforeEach: () => {
-    setColouredTypeIcons(false);
-    return () => setColouredTypeIcons(true);
-  },
+  // The choice is stored per browser: the story puts the stored value back.
+  beforeEach: () => storeColouredTypeIcons(false),
   render: (args) => (
     <ul className="flex flex-col gap-2 text-text">
       {names.map((name) => (

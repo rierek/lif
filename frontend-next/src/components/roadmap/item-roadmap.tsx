@@ -8,6 +8,7 @@ import { ProgressBar } from '@/components/ui/progress-bar';
 import { Text } from '@/components/ui/text';
 import { TreeGrid, type TreeGridColumn } from '@/components/ui/tree-grid';
 import { isDone, type RoadmapRow } from '@/lib/roadmap';
+import { useColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { useTreeKeys } from '@/lib/use-tree-keys';
 import { useWorkflow } from '@/lib/workflow';
 
@@ -45,6 +46,7 @@ type ItemRoadmapProps = {
  */
 export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEscape, onHelp }: ItemRoadmapProps) {
   const workflow = useWorkflow();
+  const colouredTypeIcons = useColouredTypeIcons();
   const [cursor, setCursor] = useState<string | null>(null);
   const current = cursor !== null && rows.some((r) => r.key === cursor) ? cursor : (rows[0]?.key ?? null);
   const elements = useRef(new Map<string, HTMLDivElement>());
@@ -162,7 +164,7 @@ export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEs
             data-testid="roadmap-group"
           >
             <GridCell width="glyph">
-              <Icon glyph={glyph} dim={done} tone={n.kind === 'leaves' ? workflow.type(n.type ?? '').color : undefined} />
+              <Icon glyph={glyph} dim={done} tone={n.kind === 'leaves' && colouredTypeIcons ? workflow.type(n.type ?? '').color : undefined} />
             </GridCell>
             <GridCell width="fill" title={n.title}>
               {n.kind === 'group' ? <GroupLabel count={n.kids.length}>{n.title}</GroupLabel> : n.title}

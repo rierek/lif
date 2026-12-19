@@ -7,7 +7,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { buildWorkflow } from '@/lib/workflow';
 import { items, workflow } from '@/testing/items';
 import { findColumns } from './find-columns';
-import { FindBar, type FindBarProps } from './find-bar';
+import { ItemToolbar, type ItemToolbarProps } from './item-toolbar';
 
 const wf = buildWorkflow(workflow);
 const columns = findColumns(wf, ['web', 'design']);
@@ -36,13 +36,13 @@ function Tools() {
 }
 
 /** The page keeps the state; the story keeps it here. */
-function Stateful({ start, ...props }: Omit<FindBarProps, 'state' | 'onChange'> & { start: DataViewState }) {
+function Stateful({ start, ...props }: Omit<ItemToolbarProps, 'state' | 'onChange'> & { start: DataViewState }) {
   const [state, setState] = useState(start);
-  return <FindBar {...props} state={state} onChange={setState} />;
+  return <ItemToolbar {...props} state={state} onChange={setState} />;
 }
 
 const meta = {
-  title: 'Molecules/FindBar',
+  title: 'Molecules/ItemToolbar',
   component: Stateful,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

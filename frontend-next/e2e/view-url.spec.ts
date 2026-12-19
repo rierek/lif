@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { FindBarPage } from './pages';
+import { ItemToolbarPage } from './pages';
 
 const titles = (page: Page) => page.locator('tbody [data-testid="title"]').allTextContents();
 const count = (page: Page) => find(page).count();
@@ -11,7 +11,7 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; pri
   await lif.create('Charlie', { status: 'draft', priority: 'high' });
 }
 
-const find = (page: Page) => new FindBarPage(page);
+const find = (page: Page) => new ItemToolbarPage(page);
 
 test.describe('sort and the URL', () => {
   test('a sort key and direction order the rows and go into the URL', async ({ page, lif }) => {

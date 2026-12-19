@@ -100,7 +100,7 @@ export class App {
 }
 
 /** The search, filter and sort bar of the items page (the FEK data-view toolbar and the lif switches next to it). */
-export class FindBarPage {
+export class ItemToolbarPage {
   constructor(private page: Page) {}
 
   search = () => this.page.getByRole('searchbox', { name: 'Search items' });

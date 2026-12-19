@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { FindBarPage } from './pages';
+import { ItemToolbarPage } from './pages';
 import { instrument } from './perf';
 
 const row = (page: Page, title: string | RegExp) => page.getByRole('row', { name: title });
 const shown = (page: Page) => find(page).count();
 
-const find = (page: Page) => new FindBarPage(page);
+const find = (page: Page) => new ItemToolbarPage(page);
 
 test.describe('search', () => {
   test('narrows to the server result, follows live changes and shows all again when cleared', async ({ page, lif }) => {

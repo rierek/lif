@@ -2,7 +2,7 @@ import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { isFiltered, tagOptions } from '@/components/find/facet-state';
 import { toItemFilter } from '@/components/find/item-filter';
-import { FindBar } from '@/components/find/find-bar';
+import { ItemToolbar } from '@/components/find/item-toolbar';
 import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';
 import { DataTableColumnsMenu } from '@/components/data-table/data-table';
@@ -134,7 +134,7 @@ export function ItemsPage() {
     <div className={docked ? cn('grid items-start', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_28rem] gap-4') : undefined}>
       {/* Expanded, the list gives up its room but keeps its width and scroll; hidden, it leaves the tab order and the accessibility tree. */}
       <div ref={setArea} className={cn('min-w-0', docked && expanded && 'invisible h-0 overflow-hidden')}>
-        <FindBar
+        <ItemToolbar
           state={state}
           onChange={change}
           columns={columns}

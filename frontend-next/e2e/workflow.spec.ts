@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from './fixtures';
-import { FindBarPage } from './pages';
+import { ItemToolbarPage } from './pages';
 
 // Status names here exist only in the fixture's .lif.yml: the app must learn them from the config API.
 
@@ -24,7 +24,7 @@ const badge = (page: Page) => page.getByTestId('item-meta').getByTestId('status'
 /** Before this marker every status reads as unknown, so an "unknown" assertion proves nothing. */
 const workflowLoaded = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-workflow', 'ready');
 
-const find = (page: Page) => new FindBarPage(page);
+const find = (page: Page) => new ItemToolbarPage(page);
 
 test.describe('a custom workflow in .lif.yml', () => {
   test.use({ lifConfigExtra: workflow('review') });

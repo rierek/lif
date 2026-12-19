@@ -7,7 +7,7 @@ import type { Row } from '@/lib/live-store';
 import { cn } from '@/lib/utils';
 import { BUTTON, FOCUS } from './styles';
 
-export interface FindBarProps {
+export interface ItemToolbarProps {
   state: DataViewState;
   /** `replace`: the change takes the place of the history entry (the rest of the typing of a search). */
   onChange: (state: DataViewState, replace: boolean) => void;
@@ -46,7 +46,7 @@ function Toggle({ pressed, onClick, children, testId }: { pressed: boolean; onCl
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function FindBar({ state, onChange, columns, rows, total, scopeLabel, error, after, compact }: FindBarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, error, after, compact }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {

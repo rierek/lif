@@ -17,18 +17,18 @@ The register is the naming plan. The plan is committed before the code. It cover
 
 The ID follows ADR-0009: `lif.<level>.<kebab-name>`. The ID stays on a rename and on a level change. Status is draft, active, deprecated or retired; the rules for changing it are in `frontend-next/AGENTS.md`.
 
-| ID                      | Name        | Level    | Status  |
-| ----------------------- | ----------- | -------- | ------- |
-| `lif.atom.type-icon`    | TypeIcon    | Atom     | active  |
-| `lif.atom.status-glyph` | StatusGlyph | Atom     | active  |
-| `lif.atom.progress-bar` | ProgressBar | Atom     | active  |
-| `lif.atom.id-text`      | IdText      | Atom     | active  |
-| `lif.atom.icon-button`  | IconButton  | Atom     | active  |
-| `lif.molecule.find-bar` | FindBar     | Molecule | active  |
-| `lif.molecule.tree-row` | TreeRow     | Molecule | active  |
-| `lif.lab.nucleus`       | Nucleus     | Lab      | retired |
+| ID                          | Name        | Level    | Status  |
+| --------------------------- | ----------- | -------- | ------- |
+| `lif.atom.type-icon`        | TypeIcon    | Atom     | active  |
+| `lif.atom.status-glyph`     | StatusGlyph | Atom     | active  |
+| `lif.atom.progress-bar`     | ProgressBar | Atom     | active  |
+| `lif.atom.id-text`          | IdText      | Atom     | active  |
+| `lif.atom.icon-button`      | IconButton  | Atom     | active  |
+| `lif.molecule.item-toolbar` | ItemToolbar | Molecule | active  |
+| `lif.molecule.tree-row`     | TreeRow     | Molecule | active  |
+| `lif.lab.nucleus`           | Nucleus     | Lab      | retired |
 
-`FindBar` exists in `src/components/find/`; its row plans the `compact` prop and its story.
+`ItemToolbar` lives in `src/components/find/` with the filter logic; it composes the FEK `DataViewToolbar`, and its `compact` prop turns on the icon bar.
 
 ## Location: Atoms
 
@@ -42,10 +42,10 @@ The ID follows ADR-0009: `lif.<level>.<kebab-name>`. The ID stays on a rename an
 
 ## Location: Molecules
 
-| Name    | File                               | Story title         | Story exports       |
-| ------- | ---------------------------------- | ------------------- | ------------------- |
-| FindBar | `src/components/find/find-bar.tsx` | `Molecules/FindBar` | `Ready`, `Filtered` |
-| TreeRow | `src/components/tree/tree-row.tsx` | `Molecules/TreeRow` | `Ready`, `Tree`     |
+| Name        | File                                   | Story title             | Story exports       |
+| ----------- | -------------------------------------- | ----------------------- | ------------------- |
+| ItemToolbar | `src/components/find/item-toolbar.tsx` | `Molecules/ItemToolbar` | `Ready`, `Filtered` |
+| TreeRow     | `src/components/tree/tree-row.tsx`     | `Molecules/TreeRow`     | `Ready`, `Tree`     |
 
 ## Location: Lab
 

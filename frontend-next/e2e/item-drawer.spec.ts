@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
-import { FindBarPage } from './pages';
+import { ItemToolbarPage } from './pages';
 
 // The item drawer and its URL (`/items?item=<id>`): open, switch, close, history, focus, not-found.
 // The docked column (a list that stays usable beside the drawer) exists from md up: those tests skip on the phone project.
@@ -84,7 +84,7 @@ test.describe('item drawer', () => {
     expect(page.url()).toBe(list);
     expect(sort()).toEqual(['-title']);
     await expect(app.items.domRow('Drawer Alpha')).toBeFocused();
-    await expect(new FindBarPage(page).search()).toHaveValue('Drawer');
+    await expect(new ItemToolbarPage(page).search()).toHaveValue('Drawer');
   });
 
   test('on the phone the drawer is a modal overlay: it covers the list and takes it from the accessibility tree', async ({ page, lif, app }, testInfo) => {
@@ -148,7 +148,7 @@ test.describe('item drawer', () => {
     await app.items.closeButton().click({ clickCount: 2 });
     await expect(app.items.drawer()).toBeHidden();
     expect(page.url()).toBe(list);
-    await expect(new FindBarPage(page).search()).toHaveValue('Drawer');
+    await expect(new ItemToolbarPage(page).search()).toHaveValue('Drawer');
   });
 
   test('after a load with item focus returns to that row at close', async ({ page, lif, app }) => {
@@ -180,7 +180,7 @@ test.describe('item drawer', () => {
     await expect(app.items.drawer()).toBeVisible();
     await app.items.closeButton().click();
     await expect(app.items.drawer()).toBeHidden();
-    await expect(new FindBarPage(page).search()).toBeFocused();
+    await expect(new ItemToolbarPage(page).search()).toBeFocused();
   });
 
   test('item=<id> of no item shows that it does not exist, with the id and a working close button', async ({ page, lif, app }) => {
@@ -303,7 +303,7 @@ test.describe('item drawer', () => {
       const { a } = await seed(lif);
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
-      await new FindBarPage(page).search().focus();
+      await new ItemToolbarPage(page).search().focus();
       await page.keyboard.press('Escape');
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       expect(itemParam(page)).toBe(a);
@@ -314,14 +314,14 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
 
-      await new FindBarPage(page).search().fill('Bravo');
+      await new ItemToolbarPage(page).search().fill('Bravo');
       await expect(app.items.row(/Drawer Alpha/)).toHaveCount(0);
       await expect(app.items.row(/Drawer Bravo/)).toBeVisible();
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       expect(itemParam(page)).toBe(a);
       expect(new URL(page.url()).searchParams.get('q')).toBe('Bravo');
 
-      await new FindBarPage(page).sortBy('Title');
+      await new ItemToolbarPage(page).sortBy('Title');
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       const sort = () => new URL(page.url()).searchParams.getAll('sort');
       expect(itemParam(page)).toBe(a);
@@ -345,7 +345,7 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
 
-      const find = new FindBarPage(page);
+      const find = new ItemToolbarPage(page);
       await find.openField('Status');
       await find.valueButton('Not', 'draft').click();
       await find.close();

@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { FindBarPage } from './pages';
+import { ItemToolbarPage } from './pages';
 
 const row = (page: Page, title: string | RegExp) => page.getByRole('row', { name: title });
 const count = (page: Page) => find(page).count();
 
-const find = (page: Page) => new FindBarPage(page);
+const find = (page: Page) => new ItemToolbarPage(page);
 
 test.describe('facets and filters', () => {
   test('a status value is kept (Only) or hidden (Not), and the choice shows and goes into the URL', async ({ page, lif }) => {

@@ -24,7 +24,7 @@ export const BASE_LINE = 'release/web-ui';
 /** The rank of each story area; Lab and Conventions have none. */
 export const RANKS = { Foundations: 0, Layouts: 0, Atoms: 1, Molecules: 2, Organisms: 3, Pages: 4 };
 const RAW = new Set(['button', 'input', 'select', 'textarea']);
-const storyTitle = /(?:\bmeta\b[^=\n]*=|export default)\s*\{\s*title:\s*(['"`])([^'"`]+)\1/;
+export const storyTitle = /(?:\bmeta\b[^=\n]*=|export default)\s*\{\s*title:\s*(['"`])([^'"`]+)\1/;
 const read = (path) => readFileSync(path, 'utf8');
 const posix = (path) => path.split(sep).join('/');
 
@@ -209,8 +209,12 @@ function* sources(dir) {
   }
 }
 
-/** Every tier violation of the app in `app`: `{ file, line, rule, message }`, `file` relative to the app. */
-export function scan(app) {
+/**
+ * The component files of the app in `app` and how to read them: each file's level and rank (from its story title, or
+ * Pages by path), the resolution of a local import specifier, the FEK copies and the retired register paths. Shared by
+ * `scan` and `scripts/gen-composition.mjs`.
+ */
+export function model(app) {
   const src = join(app, 'src');
   const readme = join(app, 'README.md');
   const register = join(src, 'design', 'register.mdx');
@@ -248,7 +252,12 @@ export function scan(app) {
     const base = pathOf(from, spec)?.replace(EXTENSION, '');
     return base !== undefined && [...retired].some((r) => (r.endsWith('/') ? `${base}/`.startsWith(r) : base === r || join(base, 'index') === r));
   };
+  return { src, files, rel, isFek, levelOf, rankOf, resolveSpec, isRetired };
+}
 
+/** Every tier violation of the app in `app`: `{ file, line, rule, message }`, `file` relative to the app. */
+export function scan(app) {
+  const { files, rel, isFek, levelOf, rankOf, resolveSpec, isRetired } = model(app);
   const out = [];
   for (const file of files) {
     if (isFek(file)) continue;

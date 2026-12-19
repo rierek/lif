@@ -17,6 +17,26 @@ Use it for the actions of one thing that do not fit beside it. A right-click men
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DropdownMenu["DropdownMenu (Molecule)"]:::self
+  Icon["Icon (Atom)"]
+  Icon --> DropdownMenu
+  Text["Text (Atom)"]
+  Text -->|"variant=label"| DropdownMenu
+  ItemMenu["ItemMenu (Molecule)"]
+  DropdownMenu --> ItemMenu
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 None recorded.

@@ -17,6 +17,22 @@ Use it once per shell area: in the sidebar, and in the top bar on a phone.
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ThemeSwitcher["ThemeSwitcher (Molecule)"]:::self
+  ToggleGroup["ToggleGroup (Molecule)"]
+  ToggleGroup -->|"label=Theme"| ThemeSwitcher
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - Replaces the FEK `ThemeControl` copy; the FEK `theme-store.ts` stays (register).

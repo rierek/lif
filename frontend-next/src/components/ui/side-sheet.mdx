@@ -17,6 +17,22 @@ Use it for the details of one thing picked from a list beside it. `ItemSideSheet
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SideSheet["SideSheet (Molecule)"]:::self
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  SideSheet --> ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title (register).

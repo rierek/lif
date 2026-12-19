@@ -17,6 +17,28 @@ Use it when options stay pressed: the theme, the view, filter switches. Independ
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ToggleGroup["ToggleGroup (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button --> ToggleGroup
+  ItemToolbar["ItemToolbar (Organism)"]
+  ToggleGroup -->|"label=Blocked or blocking, multiple=true"| ItemToolbar
+  ThemeSwitcher["ThemeSwitcher (Molecule)"]
+  ToggleGroup -->|"label=Theme"| ThemeSwitcher
+  ViewSwitcher["ViewSwitcher (Molecule)"]
+  ToggleGroup -->|"label=View"| ViewSwitcher
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - Named ToggleGroup after the catalogue (#97); ButtonGroup stays the owner's alias (owner, 2026-12-19).

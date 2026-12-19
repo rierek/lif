@@ -198,7 +198,7 @@ const split = (text: string, level: number): { title: string; body: string }[] =
 const canvases = (text: string) => [...text.matchAll(/<Canvas\s+of=\{Stories\.(\w+)\}/g)].map((m) => m[1]);
 
 /** The H2 sections of a part Docs page, in order. */
-export const PART_SECTIONS = ['Purpose', 'Preview', 'Decisions & Information', 'Variants', 'States', 'Accessibility', 'Properties'];
+export const PART_SECTIONS = ['Purpose', 'Preview', 'Composition', 'Decisions & Information', 'Variants', 'States', 'Accessibility', 'Properties'];
 const STORY_HEADINGS = ['Purpose', 'Preview', 'Decisions & Information'];
 
 /** Where each story of a part goes on its Docs page: var (Atoms: the axis stories) under Variants, state under States, interaction under Accessibility. */
@@ -215,6 +215,7 @@ export function placeOf(level: string, story: string): 'Preview' | 'Variants' | 
  * R12. Every MDX: a story import has no file extension, and every `of={S.X}` names an export of the imported story file.
  * A part Docs page (`part`: the level and the story exports of the story beside it) imports `./<name>.stories` and binds
  * `<Meta of>`. Its H2 sections are PART_SECTIONS in order. Preview holds `<Canvas of>` and `<Controls of>` of Default;
+ * Composition holds the generated diagram between the AUTOGEN markers (scripts/gen-composition.mjs keeps it current);
  * each var and state story (Atoms: the axis stories) shows once, in its section, in a `### <Name>` block with the
  * headings `#### Purpose`, `#### Preview` (holding the Canvas), `#### Decisions & Information`; a section without such
  * stories says "None."; each interaction story shows once under Accessibility; Properties holds `<ArgTypes of>` of
@@ -248,6 +249,9 @@ export function mdxProblems(file: string, mdx: string, part: { level: string; ex
   const body = (title: string) => sections.find((s) => s.title === title)!.body;
   if (!body('Preview').includes('<Canvas of={Stories.Default} />') || !body('Preview').includes('<Controls of={Stories.Default} />')) {
     problems.push(`${file}: Preview needs \`<Canvas of={Stories.Default} />\` and \`<Controls of={Stories.Default} />\`.`);
+  }
+  if (!body('Composition').includes('{/* AUTOGEN:composition START */}') || !body('Composition').includes('{/* AUTOGEN:composition END */}')) {
+    problems.push(`${file}: Composition holds no generated diagram. Run node scripts/gen-composition.mjs.`);
   }
   if (!body('Properties').includes('<ArgTypes of={Stories.Default} />')) problems.push(`${file}: Properties needs \`<ArgTypes of={Stories.Default} />\`; the props are documented by JSDoc in the part's file.`);
   const all = canvases(text);

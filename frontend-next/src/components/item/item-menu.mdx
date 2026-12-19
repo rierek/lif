@@ -17,6 +17,26 @@ Use it on an item row and in the side sheet header. It offers only the actions t
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemMenu["ItemMenu (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| ItemMenu
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> ItemMenu
+  ItemRow["ItemRow (Molecule)"]
+  ItemMenu -->|"size=small"| ItemRow
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - The kebab menu of an item offers only "Scope to this item" for now (owner, 2026-12-19).

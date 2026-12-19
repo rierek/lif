@@ -17,6 +17,24 @@ Use it for a status, type or priority written next to an item, and for small sta
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Badge["Badge (Molecule)"]:::self
+  StatusIndicator["StatusIndicator (Atom)"]
+  StatusIndicator --> Badge
+  ItemTable["ItemTable (Organism)"]
+  Badge --> ItemTable
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - Replaces `src/lib/workflow-badge.tsx` (register).

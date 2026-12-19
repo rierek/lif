@@ -222,6 +222,7 @@ describe('planted violations', () => {
     const parts: Record<string, string> = {
       Purpose: 'Text.',
       Preview: '<Canvas of={Stories.Default} />\n\n<Controls of={Stories.Default} />',
+      Composition: '{/* AUTOGEN:composition START */}\n\n```mermaid\nflowchart LR\n```\n\n{/* AUTOGEN:composition END */}',
       'Decisions & Information': 'None recorded.',
       Variants: block('Outline', 'varOutline'),
       States: block('Empty', 'stateEmpty'),
@@ -235,6 +236,7 @@ describe('planted violations', () => {
     expect(check(page({}, [...PART_SECTIONS].reverse()))).toMatch(/H2 sections/);
     expect(check(page({ Preview: '<Canvas of={Stories.Default} />' }))).toMatch(/Preview needs/);
     expect(check(page({ Properties: 'Props: see the code.' }))).toMatch(/Properties needs/);
+    expect(check(page({ Composition: 'Button uses Icon.' }))).toMatch(/Composition holds no generated diagram/);
     expect(check(page({ Variants: 'None.' }))).toMatch(/varOutline is not shown under Variants/);
     expect(check(page({ Variants: `${block('Outline', 'varOutline')}\n\n${block('Again', 'varOutline')}` }))).toMatch(/appears 2 times/);
     expect(check(page({ Variants: '### Outline\n\n<Canvas of={Stories.varOutline} />' }))).toMatch(/needs its own `### <Name>` block/);

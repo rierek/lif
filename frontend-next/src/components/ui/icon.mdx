@@ -17,6 +17,28 @@ Use it for every icon. Take type and status glyphs from the workflow (`workflow.
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Icon["Icon (Atom)"]:::self
+  Alert["Alert (Molecule)"]
+  Icon --> Alert
+  Button["Button (Atom)"]
+  Icon --> Button
+  DropdownMenu["DropdownMenu (Molecule)"]
+  Icon --> DropdownMenu
+  ItemRow["ItemRow (Molecule)"]
+  Icon --> ItemRow
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - One atom for type icons, status glyphs and the icon of a Button; it replaces TypeIcon and StatusGlyph (owner, 2026-12-19).

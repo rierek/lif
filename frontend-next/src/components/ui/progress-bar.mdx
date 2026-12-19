@@ -17,6 +17,22 @@ Use it for the children done of a container row. A leaf shows no bar.
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ProgressBar["ProgressBar (Atom)"]:::self
+  ItemRow["ItemRow (Molecule)"]
+  ProgressBar -->|"label=Children done"| ItemRow
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 None recorded.

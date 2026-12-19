@@ -17,6 +17,32 @@ Use it for any action in the UI. A choice among options that stay pressed is a T
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Button["Button (Atom)"]:::self
+  Icon["Icon (Atom)"]
+  Icon --> Button
+  Chip["Chip (Molecule)"]
+  Button --> Chip
+  FoundNothing["FoundNothing (Molecule)"]
+  Button -->|"appearance=outline"| FoundNothing
+  ItemMenu["ItemMenu (Molecule)"]
+  Button -->|"appearance=outline"| ItemMenu
+  ItemRow["ItemRow (Molecule)"]
+  Button -->|"size=small"| ItemRow
+  ToggleGroup["ToggleGroup (Molecule)"]
+  Button --> ToggleGroup
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - One atom with the variants text, icon and text, and icon; it replaces IconButton (owner, 2026-12-19).

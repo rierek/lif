@@ -17,6 +17,30 @@ Use it for the rows of an item list (no `level`) and of an item tree (`level` se
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemRow["ItemRow (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"size=small"| ItemRow
+  Icon["Icon (Atom)"]
+  Icon --> ItemRow
+  ItemMenu["ItemMenu (Molecule)"]
+  ItemMenu -->|"size=small"| ItemRow
+  ProgressBar["ProgressBar (Atom)"]
+  ProgressBar -->|"label=Children done"| ItemRow
+  Text["Text (Atom)"]
+  Text -->|"variant=id"| ItemRow
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - Renamed from TreeRow; the register ID `lif.molecule.tree-row` stays.

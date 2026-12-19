@@ -17,6 +17,24 @@ Use it for an empty list or a search that found nothing.
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  EmptyState["EmptyState (Molecule)"]:::self
+  FoundNothing["FoundNothing (Molecule)"]
+  EmptyState --> FoundNothing
+  Items["Items (Page)"]
+  EmptyState --> Items
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - FoundNothing composes it (register).

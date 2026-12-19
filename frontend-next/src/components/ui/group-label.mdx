@@ -17,6 +17,24 @@ Use it in the section row of a table or list that groups its rows.
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  GroupLabel["GroupLabel (Molecule)"]:::self
+  Text["Text (Atom)"]
+  Text -->|"variant=label, variant=description"| GroupLabel
+  ItemTable["ItemTable (Organism)"]
+  GroupLabel --> ItemTable
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - Heads a group of rows: its name (a Badge) and its count, as in the status sections of ItemTable (register).

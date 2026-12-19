@@ -17,6 +17,28 @@ The items page shows it below its toolbar. The page has searched and filtered th
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemTable["ItemTable (Organism)"]:::self
+  Badge["Badge (Molecule)"]
+  Badge --> ItemTable
+  GroupLabel["GroupLabel (Molecule)"]
+  GroupLabel --> ItemTable
+  Stack["Stack (Layout)"]
+  Stack --> ItemTable
+  Items["Items (Page)"]
+  ItemTable --> Items
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - Replaces ItemsTable; the register ID `lif.organism.item-table` is kept (register).

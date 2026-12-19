@@ -17,6 +17,24 @@ Use it for a narrowing that is not a filter chip of the FEK toolbar.
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Chip["Chip (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button --> Chip
+  ItemToolbar["ItemToolbar (Organism)"]
+  Chip -->|"label=In, removeLabel=Clear scope"| ItemToolbar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 None recorded.

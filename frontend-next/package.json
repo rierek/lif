@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "lint": "node scripts/lint-paths.mjs && node scripts/lint-tiers.mjs",
+    "lint": "node scripts/lint-paths.mjs && node scripts/lint-tiers.mjs && node scripts/gen-composition.mjs --check",
     "test": "vitest run --project unit",
     "test:stories": "vitest run --project stories-light --project stories-dark",
     "storybook": "storybook dev -p 6106 --no-open",

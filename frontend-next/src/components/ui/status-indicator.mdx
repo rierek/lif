@@ -17,6 +17,22 @@ Use it for live state and as the marker of a badge next to a written name. For a
 
 <Controls of={Stories.Default} />
 
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  StatusIndicator["StatusIndicator (Atom)"]:::self
+  Badge["Badge (Molecule)"]
+  StatusIndicator --> Badge
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
 ## Decisions & Information
 
 - A dot only for a live state and next to a written name; an item status uses the Icon glyph (owner, 2026-12-19).

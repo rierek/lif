@@ -16,6 +16,7 @@ import { startWorkflowStore } from '@/lib/workflow';
 import { routeTree } from '@/router';
 import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
+import { MdxCode } from './mermaid-docs';
 import './storybook.css';
 
 const root = document.documentElement;
@@ -103,7 +104,8 @@ const preview: Preview = {
   },
   parameters: {
     layout: 'fullscreen',
-    docs: { container: ThemedDocsContainer },
+    // A ```mermaid fence in an MDX page draws as a diagram (the generated Composition sections).
+    docs: { container: ThemedDocsContainer, components: { code: MdxCode } },
     // Storybook reads storySort statically, so the order is a literal. The conformance gate reads this list: the
     // Register first, then the areas; in each level area its Overview comes first.
     options: {

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
+import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { workflow } from '@/testing/items';
 import { TypeGlyph } from './type-glyph';
 
@@ -48,5 +49,31 @@ export const stateDim: Story = {
   args: { dim: true },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('.text-text-dim')).not.toBeNull();
+  }
+};
+
+/** "Coloured type icons" off in the app settings: every glyph takes the text colour. */
+export const stateNeutral: Story = {
+  // The choice is stored per browser: put it back after the story.
+  beforeEach: () => {
+    setColouredTypeIcons(false);
+    return () => setColouredTypeIcons(true);
+  },
+  render: (args) => (
+    <ul className="flex flex-col gap-2 text-text">
+      {names.map((name) => (
+        <li key={name} className="flex items-center gap-2 text-sm">
+          <TypeGlyph {...args} type={name} />
+        </li>
+      ))}
+    </ul>
+  ),
+  play: async ({ canvasElement }) => {
+    // The choice sits in the storage all stories of a run share: set it again right before the check.
+    setColouredTypeIcons(false);
+    const text = getComputedStyle(canvasElement.querySelector('li')!).color;
+    await waitFor(() => {
+      for (const glyph of canvasElement.querySelectorAll('[data-testid=type]')) expect(getComputedStyle(glyph).color).toBe(text);
+    });
   }
 };

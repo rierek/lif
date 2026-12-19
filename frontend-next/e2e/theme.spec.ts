@@ -64,3 +64,29 @@ test.describe('theme control', () => {
     expect(await app.theme.isDark()).toBe(false);
   });
 });
+
+test.describe('coloured type icons', () => {
+  test('off draws every type icon in the text colour, and a reload keeps the choice', async ({ page, lif, app }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'the phone table has no type column');
+    await lif.create('Coloured type', { status: 'todo', type: 'task' });
+    await app.goto('/items');
+    const glyph = page.getByTestId('type').first();
+    const differsFromText = () => glyph.evaluate((g) => getComputedStyle(g).color !== getComputedStyle(g.parentElement!).color);
+    await expect(glyph).toBeVisible();
+    expect(await differsFromText()).toBe(true);
+
+    await app.theme.settings().click();
+    await page.getByRole('menuitemcheckbox', { name: 'Coloured type icons' }).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(differsFromText).toBe(false);
+
+    await page.reload();
+    await expect(page.getByTestId('type').first()).toBeVisible();
+    expect(await differsFromText()).toBe(false);
+
+    await app.theme.settings().click();
+    await page.getByRole('menuitemcheckbox', { name: 'Coloured type icons' }).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(differsFromText).toBe(true);
+  });
+});

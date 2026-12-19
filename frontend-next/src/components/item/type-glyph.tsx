@@ -1,4 +1,5 @@
 import { Icon } from '@/components/ui/icon';
+import { useColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { useWorkflow } from '@/lib/workflow';
 
 type TypeGlyphProps = {
@@ -8,8 +9,9 @@ type TypeGlyphProps = {
   dim?: boolean;
 };
 
-/** The type of an item as its coloured glyph, named by the type (tooltip and accessible name). */
+/** The type of an item as its glyph, named by the type (tooltip and accessible name). The colour of the type shows unless the person turned "Coloured type icons" off in the app settings; then the glyph takes the text colour. */
 export function TypeGlyph({ type, dim = false }: TypeGlyphProps) {
   const entry = useWorkflow().type(type);
-  return <Icon glyph={entry.glyph} tone={entry.color} dim={dim} label={entry.name} data-testid="type" data-known={entry.known} />;
+  const coloured = useColouredTypeIcons();
+  return <Icon glyph={entry.glyph} tone={coloured ? entry.color : undefined} dim={dim} label={entry.name} data-testid="type" data-known={entry.known} />;
 }

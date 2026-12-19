@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { TypeGlyph } from '@/components/item/type-glyph';
 import { readThemeChoice } from '@/components/theme-control/theme-store';
+import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
+import { workflow } from '@/testing/items';
 import { AppSettingsMenu } from './app-settings-menu';
 import { THEME } from './theme';
 
@@ -54,6 +57,43 @@ export const interactionTheme: Story = {
     await userEvent.click(within(group).getByRole('menuitemradio', { name: next }));
     await waitFor(() => expect(readThemeChoice(THEME.storageKey)).toBe(next.toLowerCase()));
     await expect(within(group).getByRole('menuitemradio', { name: next })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.keyboard('{Escape}');
+  }
+};
+
+/** The switch "Coloured type icons" recolours every type icon at once, and the choice is stored. */
+export const interactionTypeIcons: Story = {
+  beforeEach: () => {
+    setColouredTypeIcons(true);
+    return () => setColouredTypeIcons(true);
+  },
+  render: (args) => (
+    <div className="text-text">
+      <AppSettingsMenu {...args} />
+      <ul className="mt-2 flex gap-2" data-testid="glyphs">
+        {workflow.types.map((e) => (
+          <li key={e.name}>
+            <TypeGlyph type={e.name} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    setColouredTypeIcons(true);
+    const text = getComputedStyle(within(canvasElement).getByTestId('glyphs')).color;
+    const glyphs = () => [...canvasElement.querySelectorAll('[data-testid=type]')].map((g) => getComputedStyle(g).color);
+    // Coloured: at least one type has a colour of its own.
+    await waitFor(() => expect(glyphs().some((c) => c !== text)).toBe(true));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'App settings' }));
+    const item = await screen.findByRole('menuitemcheckbox', { name: 'Coloured type icons' }, LAZY);
+    await waitFor(() => expect(item).toHaveAttribute('aria-checked', 'true'));
+    await userEvent.click(item);
+    await waitFor(() => expect(glyphs().every((c) => c === text)).toBe(true));
+    await expect(item).toHaveAttribute('aria-checked', 'false');
+    await expect(window.localStorage.getItem('lif.coloured-type-icons')).toBe('off');
+    await userEvent.click(item);
+    await waitFor(() => expect(glyphs().some((c) => c !== text)).toBe(true));
     await userEvent.keyboard('{Escape}');
   }
 };

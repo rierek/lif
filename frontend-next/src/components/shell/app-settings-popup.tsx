@@ -1,6 +1,7 @@
 import { THEME_CHOICES, useThemeChoice, writeThemeChoice, type ThemeChoice } from '@/components/theme-control/theme-store';
 import { MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
-import { DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu';
+import { DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { setColouredTypeIcons, useColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { THEME } from './theme';
 
 const LABELS: Record<ThemeChoice, string> = { light: 'Light', dark: 'Dark', system: 'System' };
@@ -14,10 +15,11 @@ type AppSettingsPopupProps = {
 
 /**
  * The menu of AppSettingsMenu, loaded on the first focus, hover or press of its cog (`useMenuTrigger`), so the Base UI menu
- * code stays out of the first load. The theme is the first entry; it only stores the choice (FEK `theme-store.ts`).
+ * code stays out of the first load. The theme is the first entry (FEK `theme-store.ts`), the switch for coloured type icons the second; both only store the choice.
  */
 export function AppSettingsPopup({ popup, align }: AppSettingsPopupProps) {
   const theme = useThemeChoice(THEME.storageKey);
+  const coloured = useColouredTypeIcons();
   return (
     <MenuPopup {...popup} align={align}>
       <DropdownMenuRadioGroup label="Theme" value={theme} onValueChange={(next) => writeThemeChoice(next as ThemeChoice, THEME.storageKey)}>
@@ -27,6 +29,10 @@ export function AppSettingsPopup({ popup, align }: AppSettingsPopupProps) {
           </DropdownMenuRadioItem>
         ))}
       </DropdownMenuRadioGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuCheckboxItem checked={coloured} onCheckedChange={setColouredTypeIcons}>
+        Coloured type icons
+      </DropdownMenuCheckboxItem>
     </MenuPopup>
   );
 }

@@ -7,7 +7,7 @@ import * as Stories from './app-settings-popup.stories';
 
 ## Purpose
 
-The menu of AppSettingsMenu: the settings of the app, the theme (Light, Dark, System) first.
+The menu of AppSettingsMenu: the settings of the app, the theme (Light, Dark, System) first, then the switch "Coloured type icons".
 
 Do not use it alone: AppSettingsMenu loads it on the first focus, hover or press of its cog and opens it there.
 
@@ -41,7 +41,7 @@ flowchart LR
 
 ### Information
 
-The FEK menu popup on the popover surface; the items are the radio parts of DropdownMenu.
+The FEK menu popup on the popover surface; the items are the radio and checkbox parts of DropdownMenu.
 
 ## Variants
 
@@ -49,11 +49,24 @@ None.
 
 ## States
 
-None.
+### TypeIconsNeutral
+
+#### Purpose
+
+"Coloured type icons" turned off (beans-o65s): the item is unchecked and every TypeGlyph takes the text colour.
+
+#### Preview
+
+<Canvas of={Stories.stateTypeIconsNeutral} />
+
+#### Decisions & Information
+
+- The choice is stored per browser under `lif.coloured-type-icons`, read through `src/lib/use-coloured-type-icons.ts`; default on. A DropdownMenu checkbox item keeps the menu open, as the theme pick does.
+
 
 ## Accessibility
 
-A `menu` named by its cog; the theme is a `group` named Theme with `menuitemradio` items and `aria-checked`. The arrow keys move, Enter or Space picks and the menu stays open, Escape closes it and returns the focus to the cog.
+A `menu` named by its cog; the theme is a `group` named Theme with `menuitemradio` items and `aria-checked`; "Coloured type icons" is a `menuitemcheckbox` with `aria-checked`. The arrow keys move, Enter or Space picks and the menu stays open, Escape closes it and returns the focus to the cog.
 
 ## Properties
 

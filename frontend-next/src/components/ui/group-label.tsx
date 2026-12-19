@@ -15,7 +15,7 @@ export function GroupLabel({ children, count, ...data }: GroupLabelProps) {
       {/* The name is a flex box too: a glyph in it (StatusLabel) then sits on the centre line, not on the text baseline. */}
       <Text variant="label" render={<span className="inline-flex items-center" />}>
         {children}
-      </Text>{' '}
+      </Text>
       <Text variant="description">{count}</Text>
     </span>
   );

@@ -1,4 +1,3 @@
-import { Button as BaseButton } from '@base-ui/react/button';
 import { cva } from 'class-variance-authority';
 import { Children, type ComponentProps, type ReactNode } from 'react';
 import type { Glyph } from '@/lib/glyphs';
@@ -41,19 +40,20 @@ export type ButtonProps = Content & {
   /** `default` is `--control-height`; `small` is a 24 px box for rows, with the hit area of the row. */
   size?: 'default' | 'small';
   className?: string;
-} & Omit<ComponentProps<typeof BaseButton>, 'children' | 'className'>;
+} & Omit<ComponentProps<'button'>, 'children' | 'className'>;
 
 /**
- * A button on Base UI. The variant follows from the content, never set: `icon` without text is the icon variant
+ * A native `<button type="button">`. The variant follows from the content, never set: `icon` without text is the icon variant
  * (square, `--control-height`), `icon` with text is icon-text, text alone is text; `data-variant` names it.
- * Selection belongs to ToggleGroup, so there is no pressed state.
+ * Selection belongs to ToggleGroup, so there is no pressed state. No Base UI Button: it adds about 2 KB gzip to the first load
+ * and nothing a native button lacks here.
  */
 export function Button({ icon, label, children, appearance = 'ghost', size = 'default', className, ...props }: ButtonProps) {
   const variant = icon ? (Children.toArray(children).length > 0 ? 'icon-text' : 'icon') : 'text';
   return (
-    <BaseButton aria-label={label} title={label} data-variant={variant} className={cn(buttonVariants({ variant, appearance, size }), className)} {...props}>
+    <button type="button" aria-label={label} title={label} data-variant={variant} className={cn(buttonVariants({ variant, appearance, size }), className)} {...props}>
       {icon && <Icon glyph={icon} />}
       {children}
-    </BaseButton>
+    </button>
   );
 }

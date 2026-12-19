@@ -129,7 +129,6 @@ views:
 func TestMalformedFileIsAnErrorAndNeverOverwritten(t *testing.T) {
 	for name, content := range map[string]string{
 		"not yaml":       "views: [\n",
-		"unknown key":    "views: []\nfilters: []\n",
 		"duplicate ID":   "views:\n  - {id: a, name: A, query: ''}\n  - {id: a, name: B, query: ''}\n",
 		"home not found": "home: x\nviews: []\n",
 		"two documents":  "views: []\n---\nviews:\n  - {id: a, name: A, query: ''}\n",
@@ -223,6 +222,54 @@ func TestWriteRefusesInvalidInput(t *testing.T) {
 				t.Error("a refused write created the file")
 			}
 		})
+	}
+}
+
+func TestReadHandWrittenEmptyFileAnswersNoViews(t *testing.T) {
+	for name, content := range map[string]string{"empty file": "", "empty list": "views: []\n"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, views.FileName), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			set, err := views.Read(dir, config.Default())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if set.Views == nil || len(set.Views) != 0 {
+				t.Errorf("views = %#v, want an empty list, not the starter set", set.Views)
+			}
+		})
+	}
+}
+
+// An older lif reads a newer file and ignores its new keys, but refuses to
+// write over it: the write would drop them.
+func TestUnknownKeysAreReadButNeverDropped(t *testing.T) {
+	dir := t.TempDir()
+	content := "views:\n  - {id: a, name: A, query: q=x, color: red}\nfolders: []\n"
+	if err := os.WriteFile(filepath.Join(dir, views.FileName), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	set, err := views.Read(dir, config.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []views.View{{ID: "a", Name: "A", Query: "q=x"}}; !reflect.DeepEqual(set.Views, want) {
+		t.Errorf("views = %v, want %v", set.Views, want)
+	}
+	if _, err := views.Write(dir, nil, "", set.Version); err == nil || !strings.Contains(err.Error(), "does not know") {
+		t.Errorf("Write() over unknown keys error = %v, want a refusal that names them", err)
+	}
+	if got := readFile(t, dir); got != content {
+		t.Errorf("file changed to %q", got)
+	}
+}
+
+func TestDuplicateNameErrorNamesTheOtherView(t *testing.T) {
+	_, err := views.Write(t.TempDir(), []views.View{{ID: "a1", Name: "Bugs"}, {ID: "b2", Name: "bugs"}}, "", item.ETagOf(nil))
+	if err == nil || !strings.Contains(err.Error(), `"Bugs"`) || strings.Contains(err.Error(), "a1") {
+		t.Errorf("error = %v, want it to name the view \"Bugs\", not its ID", err)
 	}
 }
 

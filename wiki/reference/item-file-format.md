@@ -76,7 +76,12 @@ An extra key must not hold `.nan`, `.inf` or `-.inf`, alone or inside a list or 
 - The store directory is `.lif/` next to `.lif.yml`. A legacy `.beans/` is used if it exists. `lif.path` overrides both.
 - New items go flat into the store root.
 - On load Lif reads all `*.md` files recursively. It skips directories with a leading dot and `attachments/`. `archive/` is loaded: archived items stay addressable.
-- `views.yml` holds the saved views of the web UI. Lif-serve writes it as a whole; the item loader skips it. `query` is the view part of the items URL, stored as the web UI writes it. `home` is optional. An unknown key or a broken file is an error, and Lif then never overwrites the file. Without the file the web UI shows starter views; after the first write an empty list stays empty.
+- `views.yml` holds the saved views of the web UI. Lif-serve writes it as a whole; the item loader skips it. `query` is the view part of the items URL, stored as the web UI writes it. `home` is optional. Without the file the web UI shows starter views; after the first write an empty list stays empty.
+  - `id`: letters, digits, `-` and `_`, at most 64 characters, unique.
+  - `name`: not empty, at most 100 characters, unique without regard to case.
+  - `query`: at most 4096 bytes. The file holds at most 200 views.
+  - A broken file, a second YAML document or a file over 1 MiB is an error, and Lif never overwrites it. A key Lif does not know is ignored when read, but Lif refuses to write over the file, so the key is not lost.
+  - A write replaces the whole file: comments you add by hand are lost.
 
   ```yaml
   home: wip

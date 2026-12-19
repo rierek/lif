@@ -101,7 +101,7 @@ func Read(dir string, cfg *config.Config) (Set, error) {
 	if content == nil {
 		return Set{Views: Starter(cfg), Version: item.ETagOf(nil)}, nil
 	}
-	f, err := parse(content)
+	f, err := parse(content, false)
 	if err != nil {
 		return Set{}, err
 	}
@@ -127,7 +127,7 @@ func Write(dir string, list []View, home, ifMatch string) (Set, error) {
 	}
 	var current file
 	if content != nil {
-		if current, err = parse(content); err != nil {
+		if current, err = parse(content, true); err != nil {
 			return Set{}, err
 		}
 	}
@@ -188,22 +188,19 @@ func readFile(dir string) ([]byte, error) {
 	if len(content) > maxFileBytes {
 		return nil, fmt.Errorf("%s is malformed: larger than %d bytes", FileName, maxFileBytes)
 	}
-	if content == nil {
-		content = []byte{} // an empty file exists: no views, not the starter set
-	}
-	return content, nil
+	return content, nil // ReadAll gives an empty file as []byte{}: no views, not the starter set
 }
 
 // isControl matches control (Cc) and format (Cf) characters: a format
 // character such as a right-to-left override makes a name read as another.
 func isControl(r rune) bool { return unicode.In(r, unicode.Cc, unicode.Cf) }
 
-// parse decodes and checks file content. An unknown key is an error, so a
-// file of a newer format is refused instead of losing the key on the next write.
-func parse(content []byte) (file, error) {
+// parse decodes and checks file content. A read ignores keys it does not know,
+// so an older lif keeps showing a newer file; a write (strict) refuses them
+// instead of dropping them.
+func parse(content []byte, strict bool) (file, error) {
 	var f file
 	dec := yaml.NewDecoder(bytes.NewReader(content))
-	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {
 		return file{}, fmt.Errorf("%s is malformed: %w", FileName, err)
 	}
@@ -217,6 +214,14 @@ func parse(content []byte) (file, error) {
 	if err := f.validate(); err != nil {
 		// %v: a broken file is no ValidationError of the caller's request.
 		return file{}, fmt.Errorf("%s is malformed: %v", FileName, err)
+	}
+	if strict {
+		// The file decoded above, so a failure here is a key it does not know.
+		known := yaml.NewDecoder(bytes.NewReader(content))
+		known.KnownFields(true)
+		if err := known.Decode(new(file)); err != nil && !errors.Is(err, io.EOF) {
+			return file{}, fmt.Errorf("%s holds keys this lif does not know, and a write would drop them; update lif: %w", FileName, err)
+		}
 	}
 	return f, nil
 }
@@ -249,9 +254,9 @@ func (f file) validate() error {
 		}
 		key := strings.ToLower(strings.TrimSpace(v.Name))
 		if other, dup := names[key]; dup {
-			return itemcore.Invalid("invalid view name %q: view %q already has this name", v.Name, other)
+			return itemcore.Invalid("invalid view name %q: the view %q has this name", v.Name, other)
 		}
-		names[key] = v.ID
+		names[key] = v.Name
 		if len(v.Query) > MaxQueryBytes {
 			return itemcore.Invalid("invalid view query: %d bytes exceed the limit of %d", len(v.Query), MaxQueryBytes)
 		}

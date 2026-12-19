@@ -128,17 +128,6 @@ func TestSetViewsDeletingHomeClearsIt(t *testing.T) {
 	}
 }
 
-func TestSetViewsRefusesDuplicateNames(t *testing.T) {
-	resolver, _ := setupTestResolver(t)
-	ctx := context.Background()
-	start, _ := resolver.Query().Views(ctx)
-	_, err := resolver.Mutation().SetViews(ctx, []*views.View{{ID: "a", Name: "Bugs"}, {ID: "b", Name: "bugs"}}, nil, start.Version)
-	var invalid *itemcore.ValidationError
-	if !errors.As(err, &invalid) {
-		t.Errorf("error = %v, want a ValidationError (VALIDATION_ERROR)", err)
-	}
-}
-
 func TestQueryViewsMalformedFileIsAnError(t *testing.T) {
 	resolver, core := setupTestResolver(t)
 	if err := os.WriteFile(filepath.Join(core.Root(), views.FileName), []byte("views: [\n"), 0o644); err != nil {

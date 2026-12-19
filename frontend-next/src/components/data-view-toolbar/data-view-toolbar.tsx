@@ -236,7 +236,7 @@ export function DataViewToolbar<T>({
 
   return (
     <div ref={root} className={cn("@container flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
-      <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5", compact && "justify-end")}>
+      <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5 max-[28rem]:gap-x-1", compact && "justify-end")}>
         {before}
         {compact && <div className="text-sm">{result}</div>}
         <div
@@ -304,7 +304,7 @@ export function DataViewToolbar<T>({
         {compact ? (
           after
         ) : (
-          <div className="ml-auto flex items-center gap-2 text-sm">
+          <div className="ml-auto flex items-center gap-2 text-sm max-[28rem]:gap-1">
             {/* Always laid out: when nothing is set it is only hidden (not tabbable, not announced), so the bar does not change height on the first keystroke. */}
             {clearButton}
             {result}

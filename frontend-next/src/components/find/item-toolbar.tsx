@@ -31,10 +31,10 @@ const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
 
-// Under 28rem the toggles give up some padding so they and the count share the second row of the bar.
+// Under 28rem the toggles and gaps give up some room so they and the count share the second row of the bar.
 function Toggle({ pressed, onClick, children, testId }: { pressed: boolean; onClick: () => void; children: ReactNode; testId: string }) {
   return (
-    <button type="button" aria-pressed={pressed} onClick={onClick} data-testid={testId} className={cn(BUTTON, 'max-[28rem]:px-2', pressed && 'bg-inset font-semibold')}>
+    <button type="button" aria-pressed={pressed} onClick={onClick} data-testid={testId} className={cn(BUTTON, 'max-[28rem]:px-1.5', pressed && 'bg-inset font-semibold')}>
       {children}
     </button>
   );

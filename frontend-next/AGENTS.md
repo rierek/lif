@@ -42,7 +42,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 
 ## Tokens
 
-- Values only in `src/styles/`: `fek-theme.css` (FEK names, palette values), `ctp-tones.css` (workflow tones), `lif-theme.css` (lif roles, fonts, sizes, motion). A Lab page may add a Storybook-only `lab.css` while the owner chooses. Colour and token rules: `../DESIGN.md` Do's and Don'ts.
+- Values only in `src/styles/`: `fek-theme.css` (FEK names, palette values), `ctp-tones.css` (workflow tones), `lif-theme.css` (lif roles, fonts, sizes, motion). Colour and token rules: `../DESIGN.md` Do's and Don'ts.
 - Use semantic names (`bg-canvas`, `text-text-faint`, `h-(--control-height)`); `--ctp-*` only through `colorValue()`. No fixed control heights (`h-7`, `min-h-9`): `--control-height` gives 44 px under a coarse pointer.
 
 ## Checks

@@ -3,7 +3,6 @@ name: lif web UI
 description: Design of the lif web UI in frontend-next. It holds the design idea, the guiding rules, the decided palette, type, density and motion, and the way to the tokens, conventions and examples.
 ---
 
-<!-- SEED: established with the user before implementation; re-run $impeccable document once there's code to capture the actual tokens and components. -->
 <!-- Token values of this repository live only in frontend-next/src/styles/. A later `document` run must not add token keys to this frontmatter while the conformance test (frontend-next/src/design/design.test.ts) guards it. Change the test and this note together. -->
 
 # Design System: lif web UI

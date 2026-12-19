@@ -1,7 +1,7 @@
 /*
  * lif theme: the roles, fonts, sizes, motion and shape lif adds to the FEK theme (fek-theme.css).
- * Components use these names; the values below are the defaults. Storybook alone may override them
- * through the option blocks of lab.css.
+ * Components use these names; the values below are the defaults. A Lab page may override them from a
+ * Storybook-only `lab.css`.
  *
  * Text roles (`--text-dim`, `--text-faint`) pass AA contrast only on canvas, shell and group; never on tile or inset.
  * Rows recede by colour, never by opacity.

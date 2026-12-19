@@ -1,0 +1,35 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './status-indicator.stories';
+
+<Meta of={Stories} />
+
+# StatusIndicator
+
+## Purpose
+
+A colour dot beside a written state or name, such as Live, Stale or Read-only.
+
+## When
+
+Use it for live state and as the marker of a badge next to a written name. For an item status use the Icon status glyph: shape and colour, not colour alone.
+
+## Props
+
+- `tone`: an app state colour (`success`, `warning`, `info`, `danger`), or
+- `color`: a workflow colour name.
+
+## States
+
+The dot has no states of its own; the text beside it changes.
+
+## Accessibility
+
+The dot is hidden from assistive technology; the text beside it carries the meaning.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Appearance} />

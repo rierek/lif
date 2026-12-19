@@ -1,0 +1,39 @@
+import { mergeProps } from '@base-ui/react/merge-props';
+import { useRender } from '@base-ui/react/use-render';
+
+// Each role is a font size with its line height and weight (the `--text-<role>` tokens of lif-theme.css), a family
+// and a colour. The classes are joined, not merged: tailwind-merge does not know the role sizes and would drop them.
+const ROLE = {
+  heading: 'text-heading',
+  title: 'text-title',
+  body: 'text-body',
+  description: 'text-description',
+  label: 'text-label',
+  meta: 'text-meta',
+  id: 'text-id font-mono whitespace-nowrap',
+  code: 'text-code font-mono'
+} as const;
+const COLOUR: Record<keyof typeof ROLE, string> = {
+  heading: 'text-text',
+  title: 'text-text',
+  body: 'text-text',
+  description: 'text-text-muted',
+  label: 'text-text',
+  meta: 'text-text-muted',
+  id: 'text-text-faint',
+  code: 'text-text'
+};
+const TONE = { dim: 'text-text-dim', danger: 'text-status-danger' } as const;
+
+type TextProps = Omit<useRender.ComponentProps<'span'>, 'className'> & {
+  /** The text role: size, weight, family and colour. */
+  variant: keyof typeof ROLE;
+  /** Overrides the colour of the role: `dim` for done or context rows, `danger` for an error. */
+  tone?: keyof typeof TONE;
+};
+
+/** Text in one role (`<Text variant="id">beans-1</Text>`); `render` sets the element (`render={<h2 />}`), a span by default. */
+export function Text({ variant, tone, render, ...props }: TextProps) {
+  const className = `${ROLE[variant]} ${tone ? TONE[tone] : COLOUR[variant]}`;
+  return useRender({ defaultTagName: 'span', render, props: mergeProps<'span'>({ className }, props) });
+}

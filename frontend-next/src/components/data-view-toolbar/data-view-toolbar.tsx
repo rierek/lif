@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import type { Column } from "@/components/data-table/data-table"
 import type { DataViewState } from "@/components/data-view/data-view"
-import { IconButton } from "@/components/ui/icon-button"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { chipsOf, clearAll, hasFilter, removeValue, shownCount, stateKey } from "./data-view-toolbar-model"
 import { usePopupTrigger } from "./lazy-popup"
@@ -117,7 +117,7 @@ export interface DataViewToolbarProps<T> {
   /**
    * An icon bar for the top of a page: no border round the group; Search, Filter and Sort are icon buttons (the names stay for screen readers,
    * a count shows next to the icon). Search is an icon that opens into a field. The chips go below the bar and Clear all stands next to them,
-   * with its name, so the bar holds one reset. Pass `after` as `IconButton`s.
+   * with its name, so the bar holds one reset. Pass `after` as icon `Button`s.
    */
   compact?: boolean
   /** Compact only: chips of the host (a scope, say), shown with the filter chips. */
@@ -132,7 +132,7 @@ export interface DataViewToolbarProps<T> {
 }
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-/** The icon bar's Filter and Sort triggers: an `IconButton` that grows to make room for its count. */
+/** The icon bar's Filter and Sort triggers: an icon `Button` that grows to make room for its count. */
 const ICON_CELL = "w-auto min-w-(--control-height) gap-1 px-1.5 data-popup-open:bg-inset data-popup-open:text-text"
 const ICON_COUNT = "text-xs font-semibold text-brand"
 /** A cell of the button group. */
@@ -154,6 +154,12 @@ const FilterIcon = () => (
 const SortIcon = () => (
   <Icon>
     <path d="M5 13V3M2.5 5.5 5 3l2.5 2.5M11 3v10M8.5 10.5 11 13l2.5-2.5" />
+  </Icon>
+)
+const SearchIcon = () => (
+  <Icon>
+    <circle cx="7" cy="7" r="4.25" />
+    <path d="m10.2 10.2 3.3 3.3" />
   </Icon>
 )
 
@@ -257,14 +263,13 @@ export function DataViewToolbar<T>({
             />
           )}
           {compact ? (
-            <IconButton {...filterPopup.props} label={chips.length > 0 ? labels.filterSet(chips.length) : labels.filter} className={ICON_CELL}>
-              <FilterIcon />
+            <Button {...filterPopup.props} label={chips.length > 0 ? labels.filterSet(chips.length) : labels.filter} icon={FilterIcon} className={ICON_CELL}>
               {chips.length > 0 && (
                 <span aria-hidden className={ICON_COUNT} data-slot="filter-count">
                   {chips.length}
                 </span>
               )}
-            </IconButton>
+            </Button>
           ) : (
             <button {...filterPopup.props} aria-label={chips.length > 0 ? labels.filterSet(chips.length) : undefined} className={CELL}>
               <FilterIcon />
@@ -278,14 +283,13 @@ export function DataViewToolbar<T>({
             </button>
           )}
           {compact ? (
-            <IconButton {...sortPopup.props} label={state.sort.length > 0 ? labels.sortSet(state.sort.length) : labels.sort} className={ICON_CELL}>
-              <SortIcon />
+            <Button {...sortPopup.props} label={state.sort.length > 0 ? labels.sortSet(state.sort.length) : labels.sort} icon={SortIcon} className={ICON_CELL}>
               {state.sort.length > 0 && (
                 <span aria-hidden className={ICON_COUNT} data-slot="sort-count">
                   {state.sort.length}
                 </span>
               )}
-            </IconButton>
+            </Button>
           ) : (
             <button {...sortPopup.props} aria-label={state.sort.length > 0 ? labels.sortSet(state.sort.length) : undefined} className={CELL}>
               <SortIcon />
@@ -364,8 +368,9 @@ function CompactSearch({ value, onChange, labels }: { value: string; onChange: (
   }
   return (
     <div data-slot="search" className={cn("flex items-center rounded-md border", open ? "border-border-strong bg-canvas focus-within:border-focus-ring" : "border-transparent")}>
-      <IconButton
+      <Button
         ref={button}
+        icon={SearchIcon}
         label={open ? labels.closeSearch : labels.search}
         onClick={() => {
           if (open) {
@@ -376,12 +381,7 @@ function CompactSearch({ value, onChange, labels }: { value: string; onChange: (
             setAsked(true)
           }
         }}
-      >
-        <Icon>
-          <circle cx="7" cy="7" r="4.25" />
-          <path d="m10.2 10.2 3.3 3.3" />
-        </Icon>
-      </IconButton>
+      />
       {open && (
         <input
           ref={field}

@@ -4,7 +4,7 @@ import { ItemBodyDocument } from '@/graphql/generated';
 import { useBlocked, useBlockedSettled } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
 import { useItem, useSnapshot } from '@/lib/use-items';
-import { StatusDot } from '@/lib/workflow-badge';
+import { Icon } from '@/components/ui/icon';
 import { useWorkflow } from '@/lib/workflow';
 import type { OrderConfig } from '@/lib/order';
 import {
@@ -44,7 +44,17 @@ function ItemLink({ nav, id, title, children }: { nav: ItemNav; id: string; titl
   );
 }
 
-// A related item is a status dot and its title; the title gets the room (two lines at most, the full title in the tooltip).
+/** The status of a related item as its glyph, centred on the first line of the title beside it. */
+function StatusIcon({ status }: { status: string }) {
+  const entry = useWorkflow().status(status);
+  return (
+    <span className="flex h-5 shrink-0 items-center">
+      <Icon glyph={entry.glyph!} tone={entry.color} label={entry.name} data-testid="status" data-known={entry.known} data-color={entry.color} />
+    </span>
+  );
+}
+
+// A related item is a status glyph and its title; the title gets the room (two lines at most, the full title in the tooltip).
 const rowClass = 'flex items-start gap-2 py-1';
 // Every main-column item: pinned to column 1, so the main items stack there whatever the side column holds (properties or none).
 const mainCol = '@3xl:col-start-1';
@@ -75,7 +85,7 @@ function RelationList({ nav, entries }: { nav: ItemNav; entries: Relation[] }) {
     <ul>
       {entries.map((entry) => (
         <li key={entry.id} data-testid="relation" data-done={entry.done} className={rowClass}>
-          <StatusDot status={entry.status} />
+          <StatusIcon status={entry.status} />
           <ItemLink nav={nav} id={entry.id} title={entry.title}>
             <span className={entry.done ? 'text-text-muted line-through' : undefined}>{entry.title}</span>
           </ItemLink>
@@ -270,7 +280,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
               <ul aria-label="Active blockers">
                 {blockers_.map((blocker) => (
                   <li key={blocker.id} data-testid="blocker" className={rowClass}>
-                    <StatusDot status={blocker.status} />
+                    <StatusIcon status={blocker.status} />
                     <ItemLink nav={nav} id={blocker.id} title={blocker.title}>
                       {blocker.title}
                     </ItemLink>
@@ -307,7 +317,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
                   )}
                   {parent.row ? (
                     <p className={rowClass}>
-                      <StatusDot status={parent.row.status} />
+                      <StatusIcon status={parent.row.status} />
                       <ItemLink nav={nav} id={parent.id} title={parent.row.title}>
                         {parent.row.title}
                       </ItemLink>
@@ -345,7 +355,7 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
             <ul>
               {kids.map((child) => (
                 <li key={child.id} data-testid="child" className={rowClass}>
-                  <StatusDot status={child.status} />
+                  <StatusIcon status={child.status} />
                   <ItemLink nav={nav} id={child.id} title={child.title}>
                     {child.title}
                   </ItemLink>

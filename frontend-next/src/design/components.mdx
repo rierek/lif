@@ -38,19 +38,19 @@ AppShell slots: sidebar, appBar, main, bottomNavigation. SplitView: main, side; 
 
 ## Atoms
 
-| ID                          | File                      | Story title             | Status     |
-| --------------------------- | ------------------------- | ----------------------- | ---------- |
-| `lif.atom.button`           | `ui/button.tsx`           | `Atoms/Button`          | draft      |
-| `lif.atom.icon`             | `ui/icon.tsx`             | `Atoms/Icon`            | draft      |
-| `lif.atom.text`             | `ui/text.tsx`             | `Atoms/Text`            | draft      |
-| `lif.atom.status-indicator` | `ui/status-indicator.tsx` | `Atoms/StatusIndicator` | draft      |
-| `lif.atom.progress-bar`     | `ui/progress-bar.tsx`     | `Atoms/ProgressBar`     | active     |
-| `lif.atom.type-icon`        | `item/type-icon.tsx`      | `Atoms/TypeIcon`        | deprecated |
-| `lif.atom.status-glyph`     | `item/status-glyph.tsx`   | `Atoms/StatusGlyph`     | deprecated |
-| `lif.atom.id-text`          | `ui/id-text.tsx`          | `Atoms/IdText`          | deprecated |
-| `lif.atom.icon-button`      | `ui/icon-button.tsx`      | `Atoms/IconButton`      | deprecated |
+| ID                          | File                      | Story title             | Status  |
+| --------------------------- | ------------------------- | ----------------------- | ------- |
+| `lif.atom.button`           | `ui/button.tsx`           | `Atoms/Button`          | active  |
+| `lif.atom.icon`             | `ui/icon.tsx`             | `Atoms/Icon`            | active  |
+| `lif.atom.text`             | `ui/text.tsx`             | `Atoms/Text`            | active  |
+| `lif.atom.status-indicator` | `ui/status-indicator.tsx` | `Atoms/StatusIndicator` | active  |
+| `lif.atom.progress-bar`     | `ui/progress-bar.tsx`     | `Atoms/ProgressBar`     | active  |
+| `lif.atom.type-icon`        | `item/type-icon.tsx`      | `Atoms/TypeIcon`        | retired |
+| `lif.atom.status-glyph`     | `item/status-glyph.tsx`   | `Atoms/StatusGlyph`     | retired |
+| `lif.atom.id-text`          | `ui/id-text.tsx`          | `Atoms/IdText`          | retired |
+| `lif.atom.icon-button`      | `ui/icon-button.tsx`      | `Atoms/IconButton`      | retired |
 
-Merges: IconButton goes into `lif.atom.button` (icon variant); TypeIcon and StatusGlyph go into `lif.atom.icon` (glyph data in `src/lib/glyphs.ts`); IdText goes into `lif.atom.text` (`variant="id"`). Each deprecated row becomes retired when its file is deleted.
+Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon and StatusGlyph into `lif.atom.icon` (glyph data in `src/lib/glyphs.ts`); IdText into `lif.atom.text` (`variant="id"`). The deprecated StatusDot of `src/lib/workflow-badge.tsx` (never registered) became the Icon status glyph.
 
 ## Molecules
 
@@ -117,7 +117,7 @@ A rename keeps the ID. The row above changes in the commit that renames the code
 | ----------------------------- | ------------------------------------------------------------- | ---------- |
 | `src/styles/lif-theme.css`    | token file: lif roles, fonts, sizes, motion                   | active     |
 | `src/design/foundations/`     | Foundations pages: one MDX and one story file per scale       | active     |
-| `src/lib/glyphs.ts`           | data: status shapes and default type glyphs for `Icon`        | draft      |
+| `src/lib/glyphs.ts`           | data: status shapes and default type glyphs for `Icon`        | active     |
 | `src/lib/item-actions.ts`     | data: the actions of one item for `ItemMenu` and table rows   | draft      |
 | `src/lib/use-return-focus.ts` | hook: focus return after the side sheet closes                | draft      |
 | `src/lib/workflow-badge.tsx`  | replaced by `Badge`                                           | deprecated |

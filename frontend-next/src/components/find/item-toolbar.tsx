@@ -22,7 +22,7 @@ export interface ItemToolbarProps {
   error: string | undefined;
   /** The end of the bar: the Columns menu of the table. */
   after: ReactNode;
-  /** An icon bar for the top of a page: search opens into a field, the filter chips and one Clear all go below it. Pass `after` as `IconButton`s. */
+  /** An icon bar for the top of a page: search opens into a field, the filter chips and one Clear all go below it. Pass `after` as icon `Button`s. */
   compact?: boolean;
 }
 

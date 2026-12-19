@@ -1,0 +1,44 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './icon.stories';
+
+<Meta of={Stories} />
+
+# Icon
+
+## Purpose
+
+One glyph: a lucide icon or a lif glyph. Type icons, status shapes and the icons in buttons all draw through it. It replaces TypeIcon and StatusGlyph.
+
+## When
+
+Use it for every icon. Take type and status glyphs from the workflow (`workflow.type(name).glyph`, `workflow.status(name).glyph`), never pick them by name.
+
+## Props
+
+- `glyph`: the glyph to draw.
+- `label`: the accessible name and tooltip; leave it out when text beside the icon says the same.
+- `tone`: a workflow colour name; unset, the icon takes the colour around it.
+- `dim`: the dim text colour, for done or context rows; wins over `tone`.
+- `size`: `default` (1 rem) or `small` (0.875 rem).
+
+## States
+
+A tone is darkened on a light surface to keep 3:1; a grey or empty tone reads as neutral text; `dim` recedes by colour, never by opacity.
+
+## Accessibility
+
+With a label the icon is an image with that name and a tooltip; without, it is hidden from assistive technology. A status never hangs on colour alone: each status has its own shape.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Variants} />
+
+<Canvas of={Stories.Appearance} />
+
+<Canvas of={Stories.Sizes} />
+
+<Canvas of={Stories.States} />

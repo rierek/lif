@@ -3,7 +3,7 @@ import { CircleHelp, List, ListTree, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { EMPTY_STATE, type DataViewState } from '@/components/data-view/data-view';
-import { IconButton } from '@/components/ui/icon-button';
+import { Button } from '@/components/ui/button';
 import { buildWorkflow } from '@/lib/workflow';
 import { items, workflow } from '@/testing/items';
 import { findColumns } from './find-columns';
@@ -12,25 +12,18 @@ import { ItemToolbar, type ItemToolbarProps } from './item-toolbar';
 const wf = buildWorkflow(workflow);
 const columns = findColumns(wf, ['web', 'design']);
 
-/** The end of the bar: a view switch, then settings and help, as `IconButton`s. */
+/** The end of the bar: a view switch, then settings and help, as icon `Button`s. The view switch becomes ViewSwitcher on ToggleGroup. */
 function Tools() {
   const [view, setView] = useState<'list' | 'tree'>('list');
+  const pressed = (on: boolean) => ({ 'aria-pressed': on, className: on ? 'bg-inset text-text' : undefined });
   return (
     <>
       <div role="group" aria-label="View" className="inline-flex">
-        <IconButton label="List" pressed={view === 'list'} onClick={() => setView('list')}>
-          <List aria-hidden className="size-4" />
-        </IconButton>
-        <IconButton label="Tree" pressed={view === 'tree'} onClick={() => setView('tree')}>
-          <ListTree aria-hidden className="size-4" />
-        </IconButton>
+        <Button icon={List} label="List" {...pressed(view === 'list')} onClick={() => setView('list')} />
+        <Button icon={ListTree} label="Tree" {...pressed(view === 'tree')} onClick={() => setView('tree')} />
       </div>
-      <IconButton label="Settings">
-        <Settings aria-hidden className="size-4" />
-      </IconButton>
-      <IconButton label="Help">
-        <CircleHelp aria-hidden className="size-4" />
-      </IconButton>
+      <Button icon={Settings} label="Settings" />
+      <Button icon={CircleHelp} label="Help" />
     </>
   );
 }

@@ -1,0 +1,40 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './text.stories';
+
+<Meta of={Stories} />
+
+# Text
+
+## Purpose
+
+Text in one role: heading, title, body, description, label, meta, id or code. Size, line height and weight come from the `--text-<role>` tokens. It replaces IdText.
+
+## When
+
+Use it for every piece of text a composer sets, so an organism or page needs no type classes. Markdown prose keeps its own styles.
+
+## Props
+
+- `variant`: the role.
+- `tone`: `dim` or `danger`, overrides the colour of the role.
+- `render`: the element (`render={<h2 />}`); a span by default.
+
+## States
+
+The roles have no interactive states. `dim` recedes a done row by colour.
+
+## Accessibility
+
+Pick the element by meaning with `render` (a heading role on an `<h2>`); the role only sets the look. The colours of the roles meet AA on canvas, shell and group.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Variants} />
+
+<Canvas of={Stories.Appearance} />
+
+<Canvas of={Stories.Composition} />

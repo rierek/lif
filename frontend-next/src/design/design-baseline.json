@@ -1,19 +1,8 @@
 [
   "exports:src/components/find/item-toolbar.stories.tsx",
-  "exports:src/components/item/status-glyph.stories.tsx",
-  "exports:src/components/item/type-icon.stories.tsx",
   "exports:src/components/tree/tree-row.stories.tsx",
-  "exports:src/components/ui/icon-button.stories.tsx",
-  "exports:src/components/ui/id-text.stories.tsx",
-  "exports:src/components/ui/progress-bar.stories.tsx",
   "mdx:src/components/find/item-toolbar.stories.tsx",
-  "mdx:src/components/item/status-glyph.stories.tsx",
-  "mdx:src/components/item/type-icon.stories.tsx",
   "mdx:src/components/tree/tree-row.stories.tsx",
-  "mdx:src/components/ui/icon-button.stories.tsx",
-  "mdx:src/components/ui/id-text.stories.tsx",
-  "mdx:src/components/ui/progress-bar.stories.tsx",
-  "overview:Atoms",
   "overview:Molecules",
   "overview:Organisms"
 ]

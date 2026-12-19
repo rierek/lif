@@ -1,0 +1,46 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './button.stories';
+
+<Meta of={Stories} />
+
+# Button
+
+## Purpose
+
+One button for every action: text, icon and text, or an icon alone. It replaces IconButton.
+
+## When
+
+Use it for any action in the UI. A choice among options that stay pressed is a ToggleGroup, not a row of buttons. A link to another page is a link.
+
+## Props
+
+- `icon`: a glyph (`ChevronRight`, a lif glyph). With `label` and no text it is the icon variant.
+- `label`: the accessible name and tooltip; required for an icon alone, it overrides the name of a button with text.
+- `appearance`: `ghost` (default), `outline`, `link`, `danger`.
+- `size`: `default` (`--control-height`) or `small` (a 24 px box whose hit area grows to the row height).
+- The variant is never set: `data-variant` shows `text`, `icon-text` or `icon`. There is no pressed state; selection belongs to ToggleGroup.
+
+## States
+
+Hover washes the button (`ghost`, `outline`), underlines a `link`; focus shows the focus ring; `disabled` takes no click and recedes.
+
+## Accessibility
+
+Built on Base UI `Button`, a native `<button type="button">`. An icon alone always has a name (the type does not compile without `label`). Under a coarse pointer the default size is 44 px; the small size keeps its 24 px box but takes the row height as hit area.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Variants} />
+
+<Canvas of={Stories.Appearance} />
+
+<Canvas of={Stories.Sizes} />
+
+<Canvas of={Stories.States} />
+
+<Canvas of={Stories.Composition} />

@@ -72,7 +72,7 @@ test.describe('item content', () => {
     await expect(app.items.drawerTitle('Mid')).toBeVisible();
   });
 
-  test('a long child title takes two lines at most; status is the dot, no chips take the row', async ({ app, lif }) => {
+  test('a long child title takes two lines at most; status is the glyph, no chips take the row', async ({ app, lif }) => {
     const parent = await lif.create('Holder', { type: 'epic' });
     const long = `A child title that is far too long for one line of the drawer ${'and goes on '.repeat(12)}to the end`;
     await lif.create(long, { parent, priority: 'high', status: 'in-progress' });
@@ -83,7 +83,8 @@ test.describe('item content', () => {
     await expect(link).toHaveAttribute('title', long);
     const dot = row.getByTestId('status');
     await expect(dot).toHaveAccessibleName('in-progress');
-    await expect(row).not.toContainText('in-progress'); // the status word is the dot's name and tooltip only
+    // The status word is the glyph's name and tooltip (its SVG <title>) only, never visible text.
+    expect(await row.innerText()).not.toContain('in-progress');
     const [rowBox, linkBox, dotBox] = await Promise.all([row.boundingBox(), link.boundingBox(), dot.boundingBox()]);
     const line = await link.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
     expect(linkBox!.height).toBeLessThanOrEqual(line * 2 + 1); // two lines at most
@@ -261,15 +262,15 @@ test.describe('item content', () => {
     }
   });
 
-  test('only the empty relation groups are named; the status glyph stands beside the dot', async ({ app, lif }) => {
+  test('only the empty relation groups are named; a related status shows as a shape', async ({ app, lif }) => {
     const holder = await lif.create('Holder', { type: 'milestone' });
     const id = await lif.create('Some', { type: 'epic', parent: holder });
     await lif.create('Kid', { parent: id });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByTestId('no-relations')).toHaveText('Not blocking, not blocked.');
-    const glyph = details.getByTestId('child').getByTestId('status-glyph');
-    await expect(glyph).toHaveText(/\S/); // a shape of the status, not colour alone
+    const glyph = details.getByTestId('child').getByTestId('status');
+    await expect(glyph).toHaveAttribute('data-glyph', /^Status/); // a shape of the status, not colour alone
   });
 
   test('children follow the store while the drawer is open', async ({ app, lif }) => {

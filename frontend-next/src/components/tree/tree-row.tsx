@@ -3,11 +3,10 @@ import { ChevronRight } from 'lucide-react';
 import type { ItemRowFragment } from '@/graphql/generated';
 import { cn } from '@/lib/utils';
 import { useWorkflow } from '@/lib/workflow';
-import { StatusGlyph } from '@/components/item/status-glyph';
-import { TypeIcon } from '@/components/item/type-icon';
-import { IconButton } from '@/components/ui/icon-button';
-import { IdText } from '@/components/ui/id-text';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { ProgressBar } from '@/components/ui/progress-bar';
+import { Text } from '@/components/ui/text';
 
 interface TreeRowProps {
   /** The item to show. */
@@ -31,7 +30,9 @@ const CELL = 'flex shrink-0 items-center';
 /** One item as a row of a tree grid: toggle, type, title, ID, status and, for a container, progress. Render it inside `role="treegrid"`. The whole row opens the preview. */
 export function TreeRow({ row, depth, progress, expanded, onToggle, current, onOpen }: TreeRowProps) {
   const workflow = useWorkflow();
-  const dim = workflow.status(row.status).archive;
+  const status = workflow.status(row.status);
+  const type = workflow.type(row.type);
+  const dim = status.archive;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Keys on the toggle belong to the toggle.
     if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
@@ -66,31 +67,32 @@ export function TreeRow({ row, depth, progress, expanded, onToggle, current, onO
       ))}
       <span role="gridcell" className={cn(CELL, 'size-6 justify-center')}>
         {onToggle && (
-          <IconButton
+          <Button
+            icon={ChevronRight}
             label={`${expanded ? 'Collapse' : 'Expand'} ${row.title}`}
+            size="small"
             aria-expanded={Boolean(expanded)}
-            // A 24 px button whose hit area grows to the row height (44 px under a coarse pointer), never past the row.
-            className="relative size-6 after:absolute after:-inset-x-2.5 after:-inset-y-[calc((var(--row-height)-1.5rem)/2)]"
+            className="[&_svg]:transition-transform aria-expanded:[&_svg]:rotate-90"
             onClick={(event) => {
               event.stopPropagation();
               onToggle();
             }}
-          >
-            <ChevronRight aria-hidden className={cn('size-4 transition-transform', expanded && 'rotate-90')} />
-          </IconButton>
+          />
         )}
       </span>
       <span role="gridcell" className={CELL}>
-        <TypeIcon type={row.type} dim={dim} />
+        <Icon glyph={type.glyph!} tone={type.color} dim={dim} label={type.name} data-testid="type-icon" data-known={type.known} />
       </span>
       <span role="gridcell" title={row.title} className={cn('min-w-0 flex-1 truncate', depth === 0 && 'font-semibold', depth === 1 && 'font-medium')}>
         {row.title}
       </span>
       <span role="gridcell" className={cn(CELL, 'w-24')}>
-        <IdText id={row.id} dim={dim} />
+        <Text variant="id" tone={dim ? 'dim' : undefined}>
+          {row.id}
+        </Text>
       </span>
       <span role="gridcell" className={CELL}>
-        <StatusGlyph status={row.status} dim={dim} />
+        <Icon glyph={status.glyph!} tone={status.color} dim={dim} label={status.name} data-testid="status" data-known={status.known} data-color={status.color} />
       </span>
       <span role="gridcell" className={cn(CELL, 'w-16')}>
         {progress && <ProgressBar done={progress.done} total={progress.total} label="Children done" dim={dim} />}

@@ -1,0 +1,36 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './progress-bar.stories';
+
+<Meta of={Stories} />
+
+# ProgressBar
+
+## Purpose
+
+A thin bar of done over total on the native `<progress>`.
+
+## When
+
+Use it for the children done of a container row. A leaf shows no bar.
+
+## Props
+
+- `done`, `total`: the counts; `done` is clamped to `total`.
+- `label`: the accessible name, what the bar measures.
+- `dim`: recedes with a done row.
+
+## States
+
+None done, all done, no children (an empty bar) and dim.
+
+## Accessibility
+
+The native `<progress>` is a progressbar with its label as name; the title shows done over total.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.States} />

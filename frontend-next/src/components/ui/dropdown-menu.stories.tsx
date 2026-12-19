@@ -55,7 +55,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Actions' }));
-    await expect(await screen.findByRole('menuitem', { name: 'Delete' })).toHaveAttribute('data-appearance', 'danger');
+    await expect(await screen.findByRole('menuitem', { name: 'Delete' }, LAZY)).toHaveAttribute('data-appearance', 'danger');
   }
 };
 
@@ -86,7 +86,7 @@ export const varGroups: Story = {
   ),
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'View settings' }));
-    const columns = within(await screen.findByRole('group', { name: 'Columns' }));
+    const columns = within(await screen.findByRole('group', { name: 'Columns' }, LAZY));
     await expect(columns.getByRole('menuitemcheckbox', { name: 'Title' })).toHaveAttribute('aria-disabled', 'true');
     await expect(columns.getByRole('menuitemcheckbox', { name: 'Tags' })).toHaveAttribute('aria-checked', 'false');
     await expect(within(screen.getByRole('group', { name: 'Options' })).getByRole('menuitemcheckbox', { name: 'Fold completed runs' })).toBeInTheDocument();
@@ -119,7 +119,7 @@ export const varSettings: Story = {
   },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Settings' }));
-    const hide = await screen.findByRole('menuitemcheckbox', { name: 'Hide done' });
+    const hide = await screen.findByRole('menuitemcheckbox', { name: 'Hide done' }, LAZY);
     await expect(hide).toHaveAttribute('aria-checked', 'false');
     await userEvent.click(hide);
     await expect(hide).toHaveAttribute('aria-checked', 'true');
@@ -162,7 +162,7 @@ export const interactionKeyboard: Story = {
   play: async ({ canvasElement }) => {
     within(canvasElement).getByRole('button', { name: 'Actions' }).focus();
     await userEvent.keyboard('{ArrowDown}');
-    await screen.findByRole('menu');
+    await screen.findByRole('menu', {}, LAZY);
     await userEvent.keyboard('{ArrowDown}{Enter}');
     await expect(run).toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());

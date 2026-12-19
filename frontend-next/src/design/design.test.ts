@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { expect, it } from 'vitest';
+// @ts-expect-error plain .mjs without types
+import { BASE_LINE, baselineAtBase } from '../../scripts/lint-tiers.mjs';
 
 // The conformance gate of the design docs: DESIGN.md, the conventions and the Storybook areas stay in the form the docs promise.
 // Every rule names the file and the fix.
@@ -60,17 +62,28 @@ it('has a register row for every Layouts, Atoms, Molecules and Organisms story',
     .filter((line) => line.startsWith('|'));
   const problems: string[] = [];
   for (const { file, title } of components) {
-    const planned = relative(app, file).replace('.stories.tsx', '.tsx');
+    // The File column is relative to src/components/.
+    const planned = relative(join(src, 'components'), file).replace('.stories.tsx', '.tsx');
     if (!rows.some((row) => row.includes(`\`${title}\``) && row.includes(`\`${planned}\``))) {
-      problems.push(`${rel(file)}: no row in frontend-next/src/design/components.mdx holds both the story title "${title}" and the file \`${planned}\`. Add the row (ID, name, level, file, story title, story exports, status \`draft\`) and commit it before the code.`);
+      problems.push(`${rel(file)}: no row in frontend-next/src/design/components.mdx holds both the story title "${title}" and the file \`${planned}\`. Add the row (ID, name, file, story title, status \`draft\`) and commit it before the code.`);
     }
   }
   fail(problems);
 });
 
-// Today's misses of the component docs rules, frozen; the list only shrinks.
+// Today's misses of the component docs rules, frozen; the list only shrinks, also against its state at the merge base.
 const baselinePath = join(src, 'design', 'design-baseline.json');
 const baseline: string[] = JSON.parse(read(baselinePath));
+const baseBaseline: string[] | null = baselineAtBase('frontend-next/src/design/design-baseline.json', app);
+
+it('keeps the docs baseline within its state at the merge base with the integration line', (context) => {
+  if (!baseBaseline) {
+    console.warn(`design-baseline: note: no baseline at the merge base with ${BASE_LINE}; the hand-raise check is skipped.`);
+    context.skip();
+  }
+  const added = baseline.filter((key) => !baseBaseline!.includes(key));
+  expect(added, `${rel(baselinePath)}: entries added over the merge base with ${BASE_LINE}. The baseline only shrinks; fix the miss instead.`).toEqual([]);
+});
 
 /** Fails on a miss not in the baseline and on a baseline entry of this kind that is fixed. */
 const ratchet = (kind: string, misses: Map<string, string[]>) => {
@@ -111,11 +124,12 @@ it('gives every component an MDX page with six sections, and every component are
   ratchet('overview', new Map([...misses].filter(([k]) => k.startsWith('overview:'))));
 });
 
-// Story exports, after Sproutling: an Atom shows its axes; a Molecule, Organism or Layout shows Default, Main, variants, states, interactions.
+// Story exports by axis: an Atom shows Default, Variants, Appearance, Sizes, States, Composition; a Molecule,
+// Organism or Layout shows Default, Main, variants, states, interactions.
 const ATOM_EXPORTS = ['Default', 'Variants', 'Appearance', 'Sizes', 'States', 'Composition'];
 const PART_EXPORTS = [/^Default$/, /^Main$/, /^Variant_\w+$/, /^State_(?:Empty|Loading|Error|ReadOnly|Editing|Saving|Disabled|Selected)$/, /^Interaction_\w+$/];
 
-it('names the story exports of every component after the Sproutling axes, Default first', () => {
+it('names the story exports of every component after the axes of its level, Default first', () => {
   const misses = new Map<string, string[]>();
   for (const { file, text, title } of components) {
     const names = [...text.matchAll(/^export const (\w+)/gm)].map((m) => m[1]);

@@ -70,7 +70,7 @@ Angular, with hard edges.
 - Conventions: [`frontend-next/src/design/conventions/`](frontend-next/src/design/conventions/), Storybook area `Conventions`.
 - Component register: [`frontend-next/src/design/components.mdx`](frontend-next/src/design/components.mdx), Storybook `Foundations/Components`. It holds the planned names, the levels and their ranks; the agent rules are in [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md).
 - Component examples: Storybook areas `Layouts`, `Atoms`, `Molecules` and `Organisms`, one story file per component beside its source. The first part of the story title is the level.
-- Component names: the UI catalogue names of the project glossary (`okf glossary show <word>`); the owner's words are aliases there.
+- Component names: the names of the UI catalogue linked in [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md), as the register lists them. Maintainers find the owner's words as aliases in the project glossary of the workspace `okf/` folder.
 - Owner choices: Storybook area `Lab`.
 - Page examples: Storybook area `Pages`, on sample data.
 - Component sources: the FEK copies in [`frontend-next/README.md`](frontend-next/README.md), with the drift check.

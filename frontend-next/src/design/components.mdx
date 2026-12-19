@@ -72,13 +72,14 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.theme-switcher`       | `shell/theme-switcher.tsx`       | `Molecules/ThemeSwitcher`       | active |
 | `lif.molecule.connection-indicator` | `connection-indicator.tsx`       | `Molecules/ConnectionIndicator` | draft  |
 | `lif.molecule.item-menu`            | `item/item-menu.tsx`             | `Molecules/ItemMenu`            | active |
+| `lif.molecule.side-sheet`           | `ui/side-sheet.tsx`              | `Molecules/SideSheet`           | draft  |
 | `lif.molecule.item-title`           | `item/item-title.tsx`            | `Molecules/ItemTitle`           | draft  |
 | `lif.molecule.item-link`            | `item-detail/item-link.tsx`      | `Molecules/ItemLink`            | draft  |
 | `lif.molecule.relation-list`        | `item-detail/relation-list.tsx`  | `Molecules/RelationList`        | draft  |
 | `lif.molecule.item-meta`            | `item-detail/item-meta.tsx`      | `Molecules/ItemMeta`            | draft  |
 | `lif.molecule.gated-markdown`       | `item-detail/gated-markdown.tsx` | `Molecules/GatedMarkdown`       | draft  |
 
-FoundNothing composes EmptyState. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item".
+FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item".
 
 ## Organisms
 

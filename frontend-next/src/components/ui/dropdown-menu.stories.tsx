@@ -151,9 +151,12 @@ export const varChoice: Story = {
     const group = await screen.findByRole('group', { name: 'Theme' }, LAZY);
     await expect(within(group).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(within(group).getByRole('menuitemradio', { name: 'Dark' }));
-    await expect(within(group).getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+    // The pick sets state: the checks follow with the next render.
+    await waitFor(() => expect(within(group).getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true'));
     await expect(within(group).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'false');
     await userEvent.keyboard('{Escape}');
+    // The axe check runs after the play: the menu is closed by then, with its focus guards gone.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }
 };
 

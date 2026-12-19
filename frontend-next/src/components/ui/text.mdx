@@ -45,7 +45,7 @@ flowchart LR
   Items["Items (Page)"]
   Text -->|"variant=code"| Items
   ItemTable["ItemTable (Organism)"]
-  Text -->|"variant=id, tone=dim, variant=body"| ItemTable
+  Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
   PriorityLabel["PriorityLabel (Molecule)"]
   Text -->|"variant=label, variant=meta"| PriorityLabel
   Roadmap["Roadmap (Page)"]
@@ -64,6 +64,7 @@ flowchart LR
 ## Decisions & Information
 
 - Text roles come from type tokens (heading, description, id, ...); no role-specific atoms such as IdText (owner, 2026-12-19). IdText merged into `variant="id"`.
+- `truncate` makes the text fill its cell on one line and end in an ellipsis (a long ID in the Items table); it comes with a `title` that holds the whole text (beans-rc65).
 
 ### Information
 

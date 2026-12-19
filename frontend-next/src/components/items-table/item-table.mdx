@@ -37,7 +37,7 @@ flowchart LR
   StatusLabel["StatusLabel (Molecule)"]
   StatusLabel --> ItemTable
   Text["Text (Atom)"]
-  Text -->|"variant=id, tone=dim, variant=body"| ItemTable
+  Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
   TypeGlyph["TypeGlyph (Molecule)"]
   TypeGlyph --> ItemTable
   Items["Items (Page)"]
@@ -89,6 +89,20 @@ A narrow list hides the Blocked column: the status cell carries the glyph, so a 
 #### Decisions & Information
 
 - Review of beans-hzp3: the phone keeps the blocked mark, as the roadmap does narrow.
+
+### LongId
+
+#### Purpose
+
+An ID longer than its 130 px column truncates with an ellipsis; the full ID is the tooltip and the next cell keeps its place (beans-rc65).
+
+#### Preview
+
+<Canvas of={Stories.varLongId} />
+
+#### Decisions & Information
+
+- The ID is `Text` with `truncate` (the roadmap row does the same in its GridCell `id`).
 
 ## States
 

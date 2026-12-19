@@ -30,10 +30,12 @@ type TextProps = Omit<useRender.ComponentProps<'span'>, 'className'> & {
   variant: keyof typeof ROLE;
   /** Overrides the colour of the role: `dim` for done or context rows, `danger` for an error, `brand` for the word mark (`--brand-mark`). */
   tone?: keyof typeof TONE;
+  /** The text fills the width of its cell on one line and ends in an ellipsis when it is longer; give it a `title` for the whole text. */
+  truncate?: boolean;
 };
 
 /** Text in one role (`<Text variant="id">beans-1</Text>`); `render` sets the element (`render={<h2 />}`), a span by default. */
-export function Text({ variant, tone, render, ...props }: TextProps) {
-  const className = `${ROLE[variant]} ${tone ? TONE[tone] : COLOUR[variant]}`;
+export function Text({ variant, tone, truncate = false, render, ...props }: TextProps) {
+  const className = `${ROLE[variant]} ${tone ? TONE[tone] : COLOUR[variant]}${truncate ? ' block truncate' : ''}`;
   return useRender({ defaultTagName: 'span', render, props: mergeProps<'span'>({ className }, props) });
 }

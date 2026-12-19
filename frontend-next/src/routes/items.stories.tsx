@@ -36,8 +36,8 @@ const meta = {
   component: ItemsRoute,
   args: { url: '/items', rows: items },
   beforeEach: async ({ args, globals }) => {
-    // The route loads the drawer lazily; fetching it here keeps the first cold transform of the dev server out of the play functions.
-    await import('@/routes/item-drawer');
+    // The route loads the side sheet lazily; fetching it here keeps the first cold transform of the dev server out of the play functions.
+    await import('@/routes/item-details');
     // The shell applies the stored theme choice to <html> and would undo the theme global of Storybook.
     localStorage.setItem(THEME.storageKey, globals.theme);
     reset(args.rows);

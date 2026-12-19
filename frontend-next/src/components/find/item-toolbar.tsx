@@ -5,6 +5,7 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels } from '@/components/data-view-toolbar/data-view-toolbar';
 import { Alert } from '@/components/ui/alert';
 import { Chip } from '@/components/ui/chip';
+import { Stack } from '@/components/ui/stack';
 import { ToggleGroup } from '@/components/ui/toggle-group';
 import type { Row } from '@/lib/live-store';
 
@@ -74,7 +75,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
     ) : null;
 
   return (
-    <div className="mb-3 grid gap-1">
+    <Stack gap={1}>
       <DataViewToolbar
         state={shown}
         onChange={change}
@@ -103,6 +104,6 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         }
       />
       {error !== undefined && <Alert data-testid="search-error">{error}</Alert>}
-    </div>
+    </Stack>
   );
 }

@@ -1,13 +1,15 @@
 import { useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
-import type { Column } from '@/components/data-table/data-table';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import type { Row } from '@/lib/live-store';
 import { itemActions } from '@/lib/item-actions';
 import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
 import { Badge } from '@/components/ui/badge';
-import { entryBadge, useWorkflow, type Entry, type Workflow } from '@/lib/workflow';
+import { GroupLabel } from '@/components/ui/group-label';
+import { Stack } from '@/components/ui/stack';
+import { entryBadge, useWorkflow } from '@/lib/workflow';
+import { itemTableColumns, ofItem } from './columns';
 import { TitleCell } from './title-cell';
 import { buildLines, lineKey, type Line } from './model';
 import { useFillHeight } from './use-fill-height';
@@ -15,67 +17,10 @@ import { useFillHeight } from './use-fill-height';
 const ROW_HEIGHT = 37;
 /** The scroll box height until the page has measured the room below it. */
 const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
-const names = (entries: readonly Entry[]) => entries.map((entry) => entry.name);
-const ofItem = <V,>(get: (line: Line & { kind: 'item' }) => V, other: V) => (line: Line) => (line.kind === 'item' ? get(line) : other);
 
-/** The table's columns. The page also hands them to the Columns menu in its bar. */
-export function itemsColumns(workflow: Workflow): Column<Line>[] {
-  return [
-      {
-        id: 'status',
-        title: 'Status',
-        width: 140,
-        order: names(workflow.statuses),
-        value: ofItem((l) => l.row.status, null),
-        cell: (line) =>
-          line.kind === 'section' ? (
-            <span data-testid="section" data-status={line.status.name} data-count={line.count} className="font-semibold">
-              <Badge {...entryBadge(line.status)} data-testid="status" /> <span className="text-text-muted">{line.count}</span>
-            </span>
-          ) : (
-            <Badge {...entryBadge(workflow.status(line.row.status))} data-testid="status" />
-          )
-      },
-      {
-        id: 'type',
-        title: 'Type',
-        width: 110,
-        order: names(workflow.types),
-        value: ofItem((l) => l.row.type, null),
-        cell: ofItem((l) => <Badge {...entryBadge(workflow.type(l.row.type))} data-testid="type" />, null)
-      },
-      {
-        id: 'priority',
-        title: 'Priority',
-        width: 120,
-        order: names(workflow.priorities),
-        value: ofItem((l) => l.row.priority, null),
-        cell: ofItem((l) => <Badge {...entryBadge(workflow.priority(l.row.priority))} data-testid="priority" />, null)
-      },
-      { id: 'id', title: 'ID', width: 130, scale: 'nominal', value: ofItem((l) => l.row.id, null) },
-      {
-        id: 'title',
-        title: 'Title',
-        value: ofItem((l) => l.row.title, null),
-        cell: ofItem((l) => <TitleCell id={l.row.id} title={l.row.title} />, null)
-      },
-      // The tag facet of the page needs a column; it is hidden until a person shows it.
-      {
-        id: 'tags',
-        title: 'Tags',
-        width: 200,
-        hidden: true,
-        value: ofItem((l) => l.row.tags.join(', '), null),
-        facet: (line) => (line.kind === 'item' ? line.row.tags : [])
-      }
-  ];
-}
-
-export interface ItemsTableProps {
+export interface ItemTableProps {
   /** The rows to show, in the order of the view (`orderRows`). */
   rows: readonly Row[];
-  /** `itemsColumns`; the page keeps them to build the Columns menu of its bar. */
-  columns: readonly Column<Line>[];
   /** The store holds no row yet. */
   loading: boolean;
   /** A search, facet, flag or scope narrows `rows`; the table then draws no sections. */
@@ -97,11 +42,27 @@ export interface ItemsTableProps {
  * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemsTable({ rows, columns, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemsTableProps) {
+export function ItemTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemTableProps) {
   const workflow = useWorkflow();
   const stale = useConnectionState() === 'stale';
   const root = useRef<HTMLDivElement>(null);
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
+  const columns = useMemo(() => {
+    const cells: Partial<Record<string, (line: Line) => ReactNode>> = {
+      status: (line) =>
+        line.kind === 'section' ? (
+          <GroupLabel count={line.count} data-testid="section" data-status={line.status.name} data-count={line.count}>
+            <Badge {...entryBadge(line.status)} data-testid="status" />
+          </GroupLabel>
+        ) : (
+          <Badge {...entryBadge(workflow.status(line.row.status))} data-testid="status" />
+        ),
+      type: ofItem((l) => <Badge {...entryBadge(workflow.type(l.row.type))} data-testid="type" />, null),
+      priority: ofItem((l) => <Badge {...entryBadge(workflow.priority(l.row.priority))} data-testid="priority" />, null),
+      title: ofItem((l) => <TitleCell id={l.row.id} title={l.row.title} />, null)
+    };
+    return itemTableColumns(workflow).map((column) => ({ ...column, cell: cells[column.id] }));
+  }, [workflow]);
 
   const sections = state.sort.length === 0 && !filtered;
   // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.
@@ -114,7 +75,7 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
   );
 
   return (
-    <div ref={root} data-stale={stale || undefined} className={stale ? 'opacity-60' : undefined}>
+    <Stack ref={root} dimmed={stale} data-stale={stale || undefined}>
       <DataView
         label="Items"
         rows={lines}
@@ -131,6 +92,6 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
         onSelect={(line) => line.kind === 'item' && onOpen(line.row.id)}
         empty={empty}
       />
-    </div>
+    </Stack>
   );
 }

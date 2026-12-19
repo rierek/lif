@@ -1,0 +1,42 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './split-view.stories';
+
+<Meta of={Stories} />
+
+# SplitView
+
+## Purpose
+
+The main content and a docked side panel in two columns: the list of the items page and the side sheet of the open item.
+
+## When
+
+Use it for a page whose details open beside the list on a wide screen. On a phone the panel is modal and there is no column.
+
+## Props
+
+- `main`: the main content.
+- `side`: the panel. It portals itself into the side column (`sideRef`) while `docked`, so it may be a modal when not.
+- `docked`: the side column (28rem) is there.
+- `expanded`: the side column takes the whole width; `main` keeps its width and scroll.
+- `sideLabel`: the name of the side column landmark.
+- `sideHeight`: the height a panel in the column may take; it reads it as `--dock-h`.
+- `mainRef`: the frame of `main`, for a measure of its room.
+
+## States
+
+Undocked, docked and expanded.
+
+## Accessibility
+
+The side column is a `complementary` landmark named by `sideLabel`. Expanded, the main content is invisible: it leaves the tab order and the accessibility tree.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Variant_Expanded} />
+
+<Canvas of={Stories.Variant_Undocked} />

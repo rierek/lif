@@ -31,8 +31,8 @@ A file is relative to `src/components/` unless it starts with `src/`.
 | ID                      | File                  | Story title         | Status |
 | ----------------------- | --------------------- | ------------------- | ------ |
 | `lif.layout.app-shell`  | `shell/app-shell.tsx` | `Layouts/AppShell`  | draft  |
-| `lif.layout.split-view` | `ui/split-view.tsx`   | `Layouts/SplitView` | draft  |
-| `lif.layout.stack`      | `ui/stack.tsx`        | `Layouts/Stack`     | draft  |
+| `lif.layout.split-view` | `ui/split-view.tsx`   | `Layouts/SplitView` | active |
+| `lif.layout.stack`      | `ui/stack.tsx`        | `Layouts/Stack`     | active |
 
 AppShell slots: sidebar, appBar, main, bottomNavigation. SplitView: main, side; docked, expanded, side height. Stack: gap (a spacing token step), direction.
 
@@ -72,8 +72,8 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.theme-switcher`       | `shell/theme-switcher.tsx`       | `Molecules/ThemeSwitcher`       | active |
 | `lif.molecule.connection-indicator` | `connection-indicator.tsx`       | `Molecules/ConnectionIndicator` | draft  |
 | `lif.molecule.item-menu`            | `item/item-menu.tsx`             | `Molecules/ItemMenu`            | active |
-| `lif.molecule.side-sheet`           | `ui/side-sheet.tsx`              | `Molecules/SideSheet`           | draft  |
-| `lif.molecule.group-label`          | `ui/group-label.tsx`             | `Molecules/GroupLabel`          | draft  |
+| `lif.molecule.side-sheet`           | `ui/side-sheet.tsx`              | `Molecules/SideSheet`           | active |
+| `lif.molecule.group-label`          | `ui/group-label.tsx`             | `Molecules/GroupLabel`          | active |
 | `lif.molecule.item-title`           | `item/item-title.tsx`            | `Molecules/ItemTitle`           | draft  |
 | `lif.molecule.item-link`            | `item-detail/item-link.tsx`      | `Molecules/ItemLink`            | draft  |
 | `lif.molecule.relation-list`        | `item-detail/relation-list.tsx`  | `Molecules/RelationList`        | draft  |
@@ -87,8 +87,8 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | ID                               | File                                | Story title                  | Status |
 | -------------------------------- | ----------------------------------- | ---------------------------- | ------ |
 | `lif.molecule.find-bar`          | `find/item-toolbar.tsx`             | `Organisms/ItemToolbar`      | active |
-| `lif.organism.item-table`        | `items-table/item-table.tsx`        | `Organisms/ItemTable`        | draft  |
-| `lif.organism.item-side-sheet`   | `item-detail/item-side-sheet.tsx`   | `Organisms/ItemSideSheet`    | draft  |
+| `lif.organism.item-table`        | `items-table/item-table.tsx`        | `Organisms/ItemTable`        | active |
+| `lif.organism.item-side-sheet`   | `item-detail/item-side-sheet.tsx`   | `Organisms/ItemSideSheet`    | active |
 | `lif.organism.item-content`      | `item-detail/item-content.tsx`      | `Organisms/ItemContent`      | draft  |
 | `lif.organism.description-modal` | `item-detail/description-modal.tsx` | `Organisms/DescriptionModal` | draft  |
 | `lif.organism.app-bar`           | `shell/app-bar.tsx`                 | `Organisms/AppBar`           | draft  |
@@ -113,7 +113,7 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `src/design/foundations/`         | Foundations pages: one MDX and one story file per scale       | active  |
 | `src/lib/glyphs.ts`               | data: status shapes and default type glyphs for `Icon`        | active  |
 | `src/lib/item-actions.ts`         | data: the actions of one item for `ItemMenu` and table rows   | active  |
-| `src/lib/use-return-focus.ts`     | hook: focus return after the side sheet closes                | draft   |
+| `src/lib/use-return-focus.ts`     | hook: focus return after the side sheet closes                | active  |
 | `src/lib/workflow-badge.tsx`      | replaced by `Badge`                                           | retired |
 | `theme-control/theme-control.tsx` | FEK copy, replaced by `ThemeSwitcher`; `theme-store.ts` stays | retired |
 | `src/styles/lab.css`              | token file: values for the Lab choices, Storybook only        | retired |

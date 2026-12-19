@@ -1,0 +1,39 @@
+import { useEffect, useRef } from 'react';
+
+const TABLE = '[role="grid"][aria-label="Items"]';
+const SEARCH = 'input[aria-label="Search items"]';
+
+/**
+ * At the close of the side sheet the focus returns to the row of the item that was open (`openId` turns null), looked up by the ID
+ * in its title cell: the row is no longer selected, and a virtual list may have dropped the node. A row that is not rendered
+ * (scrolled away, filtered out, no such item) gives the focus to the grid's tab stop, else to the table, else (no grid: the search
+ * or a filter leaves no row) to the search box. A list hidden by the expanded sheet takes no focus: it waits until `held` ends,
+ * after the exit of the sheet.
+ */
+export function useReturnFocus(openId: string | null, held: boolean): void {
+  const open = useRef<string | null>(null);
+  const left = useRef<string | null>(null);
+  const later = useRef(false);
+  const returnFocus = () => {
+    const table = document.querySelector<HTMLElement>(TABLE);
+    const mark = left.current ? table?.querySelector(`[data-id="${CSS.escape(left.current)}"]`) : null;
+    let target = mark?.closest<HTMLElement>('tr') ?? table?.querySelector<HTMLElement>('tr[tabindex="0"]');
+    if (!target && table) {
+      table.tabIndex = -1; // a table takes the focus only by script
+      target = table;
+    }
+    target ??= document.querySelector<HTMLElement>(SEARCH);
+    target?.focus();
+    later.current = !!target && document.activeElement !== target;
+  };
+  useEffect(() => {
+    if (!openId && open.current) {
+      left.current = open.current;
+      returnFocus();
+    }
+    open.current = openId;
+  }, [openId]);
+  useEffect(() => {
+    if (!held && later.current) returnFocus();
+  }, [held]);
+}

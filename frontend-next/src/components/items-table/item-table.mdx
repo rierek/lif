@@ -1,0 +1,41 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-table.stories';
+
+<Meta of={Stories} />
+
+# ItemTable
+
+## Purpose
+
+The items of the items page in the FEK data view: virtual rows, sections by configured status until a person sorts or narrows, the kebab menu of a row with children.
+
+## When
+
+The items page shows it below its toolbar. The page has searched and filtered the rows already; the table only draws and sorts by its own columns.
+
+## Props
+
+- `rows`: the rows in the order of the view. The columns come from `itemTableColumns` (`columns.ts`), which the page also hands to the Columns menu; the table adds their cells.
+- `state`, `onStateChange`: the data view state.
+- `filtered`: a search, filter or scope narrows the rows; no sections then.
+- `loading`, `empty`: the store holds no row yet; what the table shows for no row.
+- `selected`, `onOpen`: the open item, and a click or Enter on a row.
+- `scopable`, `onScope`: the items with children, and their "Scope to this item" action.
+
+## States
+
+Loading, sections, narrowed, empty, a selected row. A stale connection fades the table (`data-stale`).
+
+## Accessibility
+
+A grid named Items. A row opens with a click or Enter; the selected row has `aria-selected`. The row actions are a named menu button.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Variant_Narrowed} />
+
+<Canvas of={Stories.State_Empty} />

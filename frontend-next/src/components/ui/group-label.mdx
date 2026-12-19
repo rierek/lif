@@ -1,0 +1,33 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './group-label.stories';
+
+<Meta of={Stories} />
+
+# GroupLabel
+
+## Purpose
+
+The head of a group of rows: its name and how many rows it holds. The status sections of the ItemTable start with it.
+
+## When
+
+Use it in the section row of a table or list that groups its rows.
+
+## Props
+
+- `children`: the name of the group, a Badge.
+- `count`: how many rows the group holds.
+
+## States
+
+Any count, also 0.
+
+## Accessibility
+
+Plain text in the order name, count; the Badge text names the group.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />

@@ -1,17 +1,23 @@
 // `pnpm lint`, the tier rules of the atomic model (frontend-next/AGENTS.md, "Levels and placement"),
-// a port of Sproutling's tier-path, tier-boundary and no-raw-primitive rules plus lif's stricter ones.
+// a port of the tier-path, tier-boundary and no-raw-primitive rules of the atomic model plus lif's stricter ones.
 // The level of a component file is the first part of the title of its colocated story; a route in
 // src/routes/ is a Page by its path. FEK copies (README.md table) take no part.
 // - story-coverage:   a lif component file has a story with a ranked title.
 // - tier-boundary:    no import, re-export or import() of a part of a higher rank; type-only imports are free.
 // - no-raw-primitive: <button input select textarea> only in Foundations, Layouts and Atoms.
-// - compose-only:     an Organism or a Page has no lowercase element, no className, no style and one JSX part.
+// - compose-only:     an Organism or a Page has no lowercase element (also not through createElement or jsx),
+//                     no className, no style (also not in a spread object literal) and one JSX part.
 // - retired-name:     no import of a file that the register marks retired.
 // Today's violations are frozen in lint-tiers-baseline.json: a new one fails, and a count below the baseline
-// fails until the baseline is lowered (`node scripts/lint-tiers.mjs --write-baseline`).
+// fails until the baseline is lowered (`node scripts/lint-tiers.mjs --write-baseline`). The baseline may not
+// grow over its state at the merge base with the integration line (BASE_LINE).
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { parseAst } from 'vite';
+
+/** The integration line whose merge base holds the baseline a branch may only shrink. */
+export const BASE_LINE = 'release/web-ui';
 
 /** The rank of each story area; Lab and Conventions have none. */
 export const RANKS = { Foundations: 0, Layouts: 0, Atoms: 1, Molecules: 2, Organisms: 3, Pages: 4 };
@@ -25,18 +31,46 @@ export function fekCopies(readme) {
   return [...readme.matchAll(/^\|\s*`[\w-]+`\s*\|\s*`(src\/[^`]+)`/gm)].map((m) => m[1]);
 }
 
-/** The base names (no extension) of the files the register marks retired. */
-export function retiredNames(register) {
-  const names = new Set();
+const EXTENSION = /\.(tsx?|css|mdx|m?js)$/;
+
+/**
+ * The absolute paths (no extension) of the files the register marks retired; a folder keeps its `/`.
+ * A register path starting with `src/` is relative to the app, any other to `src/components/`.
+ */
+export function retiredPaths(register, app) {
+  const paths = new Set();
   for (const line of register.split('\n')) {
     const cells = line.split('|').map((c) => c.trim());
     if (cells.at(-2) !== 'retired') continue;
-    for (const m of line.matchAll(/`(src\/[^`]+)`/g)) names.add(stem(m[1]));
+    for (const [, path] of line.matchAll(/`([\w./-]+(?:\.(?:tsx?|css|mdx)|\/))`/g)) {
+      const full = path.startsWith('src/') ? join(app, path) : join(app, 'src', 'components', path);
+      paths.add(path.endsWith('/') ? `${full}/` : full.replace(EXTENSION, ''));
+    }
   }
-  return names;
+  return paths;
 }
 
-const stem = (path) => basename(path.replace(/\/$/, '')).replace(/\.(tsx?|css|mdx|m?js)$/, '');
+/** The baseline file `path` (relative to the repository root) at the merge base of HEAD and BASE_LINE; null when git, the line or the file is missing. */
+export function baselineAtBase(path, cwd) {
+  try {
+    const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return JSON.parse(git('show', `${git('merge-base', 'HEAD', BASE_LINE).trim()}:${path}`));
+  } catch {
+    return null;
+  }
+}
+
+/** The entries of `baseline` (counts per file and rule) above `base`: a hand raise. */
+export function raisedOver(baseline, base) {
+  const problems = [];
+  for (const [file, rules] of Object.entries(baseline)) {
+    for (const [rule, n] of Object.entries(rules)) {
+      const allowed = base[file]?.[rule] ?? 0;
+      if (n > allowed) problems.push(`${file}: ${rule}: the baseline says ${n}, ${allowed} at the merge base with ${BASE_LINE}. The baseline only shrinks; fix the violation instead.`);
+    }
+  }
+  return problems;
+}
 
 function* nodes(node) {
   const stack = [node];
@@ -110,11 +144,25 @@ export function partsOf(ast) {
 export function markupOf(ast) {
   const elements = [];
   const attributes = [];
+  const look = (name) => name === 'className' || name === 'style';
   for (const n of nodes(ast)) {
+    if (n.type === 'CallExpression') {
+      // createElement('div'), React.createElement('div'), jsx('div', ...): an element by another name.
+      const callee = n.callee.type === 'MemberExpression' ? n.callee.property.name : n.callee.name;
+      const tag = n.arguments[0];
+      if (/^(?:createElement|jsxs?|jsxDEV)$/.test(callee ?? '') && typeof tag?.value === 'string' && /^[a-z]/.test(tag.value)) elements.push({ name: tag.value, start: n.start });
+    }
     if (n.type !== 'JSXOpeningElement') continue;
     if (n.name.type === 'JSXIdentifier' && /^[a-z]/.test(n.name.name)) elements.push({ name: n.name.name, start: n.start });
     for (const a of n.attributes) {
-      if (a.type === 'JSXAttribute' && (a.name.name === 'className' || a.name.name === 'style')) attributes.push({ name: a.name.name, start: a.start });
+      if (a.type === 'JSXAttribute' && look(a.name.name)) attributes.push({ name: a.name.name, start: a.start });
+      // {...{ className }}: the same attribute through a spread object literal.
+      if (a.type === 'JSXSpreadAttribute' && a.argument.type === 'ObjectExpression') {
+        for (const p of a.argument.properties) {
+          const key = p.key?.name ?? p.key?.value;
+          if (p.type === 'Property' && look(key)) attributes.push({ name: key, start: p.start });
+        }
+      }
     }
   }
   return { elements, attributes };
@@ -134,7 +182,7 @@ export function scan(app) {
   const readme = join(app, 'README.md');
   const register = join(src, 'design', 'components.mdx');
   const fek = existsSync(readme) ? fekCopies(read(readme)) : [];
-  const retired = existsSync(register) ? retiredNames(read(register)) : new Set();
+  const retired = existsSync(register) ? retiredPaths(read(register), app) : new Set();
   const rel = (path) => posix(relative(app, path));
   const isFek = (path) => fek.some((p) => (p.endsWith('/') ? rel(path).startsWith(p) : rel(path) === p));
   const files = new Set(sources(src));
@@ -156,10 +204,16 @@ export function scan(app) {
     return levels.get(path);
   };
   const rankOf = (path) => (levelOf(path) === null ? null : RANKS[levelOf(path)]);
+  const pathOf = (from, spec) => (spec.startsWith('@/') ? join(src, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null);
   const resolveSpec = (from, spec) => {
-    const base = spec.startsWith('@/') ? join(src, spec.slice(2)) : spec.startsWith('.') ? resolve(dirname(from), spec) : null;
+    const base = pathOf(from, spec);
     if (!base) return null;
     return [base, `${base}.tsx`, `${base}.ts`, join(base, 'index.tsx'), join(base, 'index.ts')].find((c) => files.has(c)) ?? null;
+  };
+  // A retired file is gone, so its import resolves to no file: compare the path the specifier names.
+  const isRetired = (from, spec) => {
+    const base = pathOf(from, spec)?.replace(EXTENSION, '');
+    return base !== undefined && [...retired].some((r) => (r.endsWith('/') ? `${base}/`.startsWith(r) : base === r || join(base, 'index') === r));
   };
 
   const out = [];
@@ -181,7 +235,7 @@ export function scan(app) {
     const imports = importsOf(ast);
 
     for (const { spec, start } of imports) {
-      if (retired.has(stem(spec))) add(start, 'retired-name', `imports "${spec}", a file the register marks retired. Use the part that replaced it (src/design/components.mdx).`);
+      if (isRetired(file, spec)) add(start, 'retired-name', `imports "${spec}", a file the register marks retired. Use the part that replaced it (src/design/components.mdx).`);
     }
     if (story || !file.endsWith('.tsx')) continue;
 
@@ -251,6 +305,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const baseline = existsSync(baselinePath) ? JSON.parse(read(baselinePath)) : {};
   const violations = scan(app);
   const problems = compare(violations, baseline);
+  const base = baselineAtBase('frontend-next/scripts/lint-tiers-baseline.json', app);
+  if (base) problems.push(...raisedOver(baseline, base));
+  else console.error(`lint-tiers: note: no baseline at the merge base with ${BASE_LINE}; the hand-raise check is skipped.`);
   if (process.argv.includes('--write-baseline')) {
     const counts = countOf(violations);
     const raised = existsSync(baselinePath) && Object.entries(counts).some(([f, r]) => Object.entries(r).some(([k, n]) => n > (baseline[f]?.[k] ?? 0)));

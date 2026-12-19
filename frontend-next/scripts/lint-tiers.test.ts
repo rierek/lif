@@ -1,9 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { beforeAll, expect, test } from 'vitest';
 // @ts-expect-error plain .mjs without types
-import { compare, scan } from './lint-tiers.mjs';
+import { baselineAtBase, compare, raisedOver, scan } from './lint-tiers.mjs';
 
 type Violation = { file: string; line: number; rule: string; message: string };
 
@@ -12,7 +13,7 @@ const story = (title: string) => `const meta = { title: '${title}' };\nexport de
 // A small app: each file breaks one rule on a known line, or is clean on purpose.
 const fixture: Record<string, string> = {
   'README.md': '| FEK item | Path here | FEK commit |\n| --- | --- | --- |\n| `surface` | `src/components/ui/surface.tsx` | `abc` |\n',
-  'src/design/components.mdx': '| ID | Name | File | Story title | Story exports | Status |\n| `lif.atom.old-thing` | OldThing | `src/components/ui/old-thing.tsx` | `Atoms/OldThing` | `Default` | retired |\n',
+  'src/design/components.mdx': '| ID | Name | File | Story title | Status |\n| `lif.atom.old-thing` | OldThing | `ui/old-thing.tsx` | `Atoms/OldThing` | retired |\n',
   // FEK copy: raw primitive, no story, still no finding.
   'src/components/ui/surface.tsx': 'export function Surface() {\n  return <button className="x" />;\n}\n',
   // Atom and Layout: raw markup is theirs.
@@ -51,8 +52,30 @@ const fixture: Record<string, string> = {
     ''
   ].join('\n'),
   'src/components/find/clean.stories.tsx': story('Organisms/Clean'),
-  // No ranked story (a Lab title does not rank) and an import of a retired file (line 1).
-  'src/components/find/orphan.tsx': "import { OldThing } from '@/components/ui/old-thing';\nexport const Orphan = () => <OldThing />;\n",
+  // Organism that hides markup: spread object literals (line 6), createElement (line 7), jsx (line 8).
+  'src/components/find/sneaky.tsx': [
+    "import { createElement } from 'react';",
+    "import { jsx } from 'react/jsx-runtime';",
+    "import { Button } from '@/components/ui/button';",
+    'export function Sneaky() {',
+    '  return (',
+    "    <Button {...{ className: 'x' }} {...{ style: {} }}>",
+    "      {createElement('div')}",
+    "      {jsx('span', {})}",
+    '    </Button>',
+    '  );',
+    '}',
+    ''
+  ].join('\n'),
+  'src/components/find/sneaky.stories.tsx': story('Organisms/Sneaky'),
+  // No ranked story (a Lab title does not rank) and an import of a retired file (line 1); a file of the same name
+  // elsewhere (line 2) is not retired.
+  'src/components/find/orphan.tsx': [
+    "import { OldThing } from '@/components/ui/old-thing';",
+    "import { OldThing as Other } from './old-thing';",
+    'export const Orphan = () => <OldThing><Other /></OldThing>;',
+    ''
+  ].join('\n'),
   'src/components/find/orphan.stories.tsx': story('Lab/Orphan'),
   // Page: a <p> on line 3, and a style on line 4.
   'src/routes/items.tsx': [
@@ -96,13 +119,17 @@ test('compose-only: an Organism or Page with an element, className, style or inl
     'src/components/find/item-toolbar.tsx:3',
     'src/components/find/item-toolbar.tsx:4',
     'src/components/find/item-toolbar.tsx:4',
+    'src/components/find/sneaky.tsx:6',
+    'src/components/find/sneaky.tsx:6',
+    'src/components/find/sneaky.tsx:7',
+    'src/components/find/sneaky.tsx:8',
     'src/routes/items.tsx:3',
     'src/routes/items.tsx:4'
   ]);
   expect(found.find((v) => v.message.startsWith('inline part'))?.message).toContain('Local');
 });
 
-test('retired-name: an import of a file the register marks retired fails', () => {
+test('retired-name: an import of the path the register marks retired fails, a same-named file elsewhere passes', () => {
   expect(hits('retired-name')).toEqual(['src/components/find/orphan.tsx:1']);
 });
 
@@ -111,6 +138,34 @@ test('the baseline lets frozen violations pass and fails on a new one', () => {
   expect(compare([v('compose-only')], { 'a.tsx': { 'compose-only': 1 } })).toEqual([]);
   expect(compare([v('compose-only'), v('compose-only')], { 'a.tsx': { 'compose-only': 1 } }).join('\n')).toContain('the baseline allows 1');
   expect(compare([v('tier-boundary')], {})).toEqual(['a.tsx:1: tier-boundary: x.']);
+});
+
+test('a baseline raised by hand over its state at the merge base fails', () => {
+  const base = { 'a.tsx': { 'compose-only': 2 } };
+  expect(raisedOver({ 'a.tsx': { 'compose-only': 2 } }, base)).toEqual([]);
+  expect(raisedOver({ 'a.tsx': { 'compose-only': 1 } }, base)).toEqual([]);
+  expect(raisedOver({ 'a.tsx': { 'compose-only': 3 } }, base)).toHaveLength(1);
+  expect(raisedOver({ 'b.tsx': { 'tier-boundary': 1 } }, base)).toHaveLength(1);
+});
+
+test('a hand raise on a branch is caught against the baseline committed on the integration line', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'lint-tiers-git-'));
+  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, stdio: 'ignore' });
+  const path = 'frontend-next/scripts/lint-tiers-baseline.json';
+  expect(baselineAtBase(path, repo)).toBeNull(); // no git repository: skipped
+  git('init', '-q', '-b', 'release/web-ui');
+  mkdirSync(join(repo, 'frontend-next', 'scripts'), { recursive: true });
+  writeFileSync(join(repo, path), JSON.stringify({ 'a.tsx': { 'compose-only': 2 } }));
+  git('add', '.');
+  git('commit', '-q', '-m', 'base');
+  git('switch', '-q', '-c', 'feat/x');
+  const raised = { 'a.tsx': { 'compose-only': 5 } };
+  writeFileSync(join(repo, path), JSON.stringify(raised));
+  git('commit', '-q', '-am', 'raise');
+  const base = baselineAtBase(path, repo);
+  expect(base).toEqual({ 'a.tsx': { 'compose-only': 2 } });
+  expect(raisedOver(raised, base)).toHaveLength(1);
+  expect(baselineAtBase('frontend-next/missing.json', repo)).toBeNull(); // absent at the merge base: skipped
 });
 
 test('the baseline only shrinks: a count below it fails until it is lowered', () => {

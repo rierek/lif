@@ -129,6 +129,9 @@ export const workflow: WorkflowQuery = {
   createDefaults: { status: 'todo', type: 'task', priority: 'normal' }
 };
 
+/** A type a project adds itself: lif has no glyph for its name, so it shows the neutral fallback in its colour. */
+export const customType = value('research', 'teal', { rank: 4, allowedParents: ['milestone', 'epic', 'feature'] });
+
 const archive = new Set(workflow.statuses.filter((status) => status.archive).map((status) => status.name));
 
 export interface TreeEntry {

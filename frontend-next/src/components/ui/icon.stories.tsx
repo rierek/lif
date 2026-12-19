@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Settings } from 'lucide-react';
 import { expect, waitFor, within } from 'storybook/test';
-import { useWorkflow } from '@/lib/workflow';
+import { buildWorkflow, useWorkflow } from '@/lib/workflow';
+import { customType, workflow as sampleWorkflow } from '@/testing/items';
 import { Icon } from './icon';
 
 const meta = {
@@ -22,10 +23,13 @@ export const Default: Story = {
   }
 };
 
-/** The workflow glyphs: every configured type, then every configured status, then a status the configuration lacks. */
+// A project that adds its own type: lif knows no glyph for its name.
+const custom = buildWorkflow({ ...sampleWorkflow, types: [...sampleWorkflow.types, customType] }).type(customType.name);
+
+/** The workflow glyphs: every configured type, a custom type, then every configured status, then a status the configuration lacks. */
 function Glyphs() {
   const workflow = useWorkflow();
-  const entries = [...workflow.types.map((e) => ['type', e] as const), ...[...workflow.statuses, workflow.status('unconfigured')].map((e) => ['status', e] as const)];
+  const entries = [...[...workflow.types, custom].map((e) => ['type', e] as const), ...[...workflow.statuses, workflow.status('unconfigured')].map((e) => ['status', e] as const)];
   return (
     <ul className="flex flex-col gap-2">
       {entries.map(([kind, entry]) => (
@@ -38,11 +42,14 @@ function Glyphs() {
   );
 }
 
-/** Type glyphs come from the defaults per built-in type, status shapes from traits and config order (src/lib/glyphs.ts). */
+/** Type glyphs come from the defaults per built-in type, a custom type shows the neutral `Shapes` in its colour, status shapes come from traits and config order (src/lib/glyphs.ts). */
 export const Variants: Story = {
   render: () => <Glyphs />,
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelectorAll('svg[data-glyph^="Status"]').length).toBeGreaterThan(1));
+    const own = within(canvasElement).getByRole('img', { name: customType.name });
+    await expect(own).toHaveAttribute('data-glyph', 'Shapes');
+    await expect(own.style.color).not.toBe('');
     const unknown = within(canvasElement).getByRole('img', { name: 'unconfigured' });
     await expect(unknown).toHaveAttribute('data-glyph', 'StatusEmpty');
   }

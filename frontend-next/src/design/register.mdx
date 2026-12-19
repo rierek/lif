@@ -94,6 +94,8 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.type-glyph`           | `item/type-glyph.tsx`            | `Molecules/TypeGlyph`           | none | draft   |
 | `lif.molecule.status-label`         | `item/status-label.tsx`          | `Molecules/StatusLabel`         | none | draft   |
 | `lif.molecule.priority-label`       | `item/priority-label.tsx`        | `Molecules/PriorityLabel`       | none | draft   |
+| `lif.molecule.view-settings-menu`   | `find/view-settings-menu.tsx`    | `Molecules/ViewSettingsMenu`    | 19   | draft   |
+| `lif.molecule.view-settings-popup`  | `find/view-settings-popup.tsx`   | `Molecules/ViewSettingsPopup`   | 19   | draft   |
 
 Wave 8 (plan sec. 20): AppSettingsMenu is the one settings entry of the app, a Button with the `Settings` glyph named "App settings" that opens a DropdownMenu; its first entry is the radio group Theme (Light, Dark, System), later settings join it. Its menu, AppSettingsPopup, loads on the first focus, hover or press of the cog (FEK `useMenuTrigger` and `MenuPopup`), so the Base UI menu code stays out of the first load. It replaces ThemeSwitcher (retired) at the foot of Sidebar and NavigationRail and in TopNavigation on a phone. NavigationToggle collapses the Sidebar to the NavigationRail and expands it back (`PanelLeftClose`, `PanelLeftOpen`, "Collapse navigation" / "Expand navigation", `aria-expanded`, `aria-controls` on the aside). DropdownMenu gains `DropdownMenuRadioGroup` and `DropdownMenuRadioItem`.
 
@@ -122,7 +124,7 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 
 ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed lines, as a TreeGrid of ItemRow and group rows (GroupLabel); the grouping comes from `src/lib/roadmap.ts`. HelpDialog shows the legend of statuses and types and the keys of the tree from `src/lib/use-tree-keys.ts`. Sidebar and NavigationRail compose NavigationToggle at the top and AppSettingsMenu at the foot (wave 8).
 
-`ItemToolbar` lives in `find/` with the filter logic; it composes the FEK `DataViewToolbar`, and its `compact` prop turns on the icon bar, where the Blocked and Blocking switches are icons (`Ban`, `Construction`). Its ID keeps the old level (`lif.molecule.find-bar`); the level changed to Organism.
+`ItemToolbar` lives in `find/` with the filter logic; it composes the FEK `DataViewToolbar` in its compact icon-bar mode (the FEK flag stays; lif has no prop of its own), where the Blocked and Blocking switches are icons (`Ban`, `Construction`). It sets the order of the controls in named slots (view switch, view settings, help; convention `Conventions/Toolbar`, plan sec. 20.3). ViewSettingsMenu is its "View settings" cog (`Settings` glyph): a menu with a "Columns" group (table views) and the options of the view, loaded on the first focus, hover or press by ViewSettingsPopup like AppSettingsPopup. It replaces the separate Columns button. Its ID keeps the old level (`lif.molecule.find-bar`); the level changed to Organism.
 
 `ItemTable` replaces `ItemsTable`, `ItemSideSheet` replaces the route `src/routes/item-drawer.tsx`, and `AppShell` with `TopNavigation`, `NavigationRail`, `Sidebar` and `BottomNavigation` on `NavigationList` replaces `shell/shell.tsx` (wave 6c). `ItemRow` becomes an Organism on the `GridRow` molecule (wave 6b); its ID stays. `TopNavigation` was `AppBar`; its ID stays.
 

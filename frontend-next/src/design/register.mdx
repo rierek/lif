@@ -49,7 +49,7 @@ AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; varia
 | `lif.atom.text`             | `ui/text.tsx`             | `Atoms/Text`            | none | active  |
 | `lif.atom.status-indicator` | `ui/status-indicator.tsx` | `Atoms/StatusIndicator` | 74   | active  |
 | `lif.atom.progress-bar`     | `ui/progress-bar.tsx`     | `Atoms/ProgressBar`     | 75   | active  |
-| `lif.atom.select`           | `ui/select.tsx`           | `Atoms/Select`          | 88   | active  |
+| `lif.atom.select`           | `ui/select.tsx`           | `Atoms/Select`          | 88   | retired |
 | `lif.atom.timestamp`        | `ui/timestamp.tsx`        | `Atoms/Timestamp`       | none | active  |
 | `lif.atom.checkbox`         | `ui/checkbox.tsx`         | `Atoms/Checkbox`        | 92   | active  |
 | `lif.atom.type-icon`        | `item/type-icon.tsx`      | `Atoms/TypeIcon`        | none | retired |
@@ -57,7 +57,7 @@ AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; varia
 | `lif.atom.id-text`          | `ui/id-text.tsx`          | `Atoms/IdText`          | none | retired |
 | `lif.atom.icon-button`      | `ui/icon-button.tsx`      | `Atoms/IconButton`      | 62   | retired |
 
-Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon and StatusGlyph into `lif.atom.icon` (glyph data in `src/lib/glyphs.ts`); IdText into `lif.atom.text` (`variant="id"`). The deprecated StatusDot of `src/lib/workflow-badge.tsx` (never registered) became the Icon status glyph.
+Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon and StatusGlyph into `lif.atom.icon` (glyph data in `src/lib/glyphs.ts`); IdText into `lif.atom.text` (`variant="id"`). The deprecated StatusDot of `src/lib/workflow-badge.tsx` (never registered) became the Icon status glyph. Select (the native `<select>`, wave 7) had one caller, the line picker of the roadmap, which is gone (beans-l6ye); no part draws a select field now.
 
 ## Molecules
 

@@ -23,9 +23,14 @@ interface ToggleGroupProps {
   multiple?: boolean;
 }
 
-// The selected look (owner pick, 2026-12-19): a grey wash, the brand colour stays for primary actions. In a narrow
-// container (the toolbar row on a phone) a text option gives up some padding.
-const OPTION = 'rounded-none data-pressed:bg-inset data-pressed:text-text @max-md:data-[variant=text]:px-1.5';
+// The selected look (owner pick, 2026-12-19): a grey wash, the brand colour stays for primary actions. The wash alone
+// is too faint (WCAG 1.4.11), so a pressed text option turns bold and a pressed icon option takes an inset ring. In a
+// narrow container (the toolbar row on a phone) a text option gives up some padding.
+const OPTION = 'rounded-none data-pressed:bg-inset data-pressed:text-text';
+const TEXT_OPTION = `${OPTION} data-pressed:font-semibold @max-md:px-1.5`;
+const ICON_OPTION = `${OPTION} data-pressed:ring-1 data-pressed:ring-border-strong data-pressed:ring-inset`;
+// The label also renders bold, invisible and flat, so a pressed (bold) option keeps its width and the row does not jump.
+const LABEL = 'inline-flex flex-col after:invisible after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]';
 
 /**
  * Pressable options in one frame (a single choice like a segmented control, or several switches). The group owns the
@@ -48,9 +53,13 @@ export function ToggleGroup({ label, options, value, onValueChange, multiple = f
           data-testid={option['data-testid']}
           render={
             option.icon ? (
-              <Button icon={option.icon} label={option.label} className={OPTION} />
+              <Button icon={option.icon} label={option.label} className={ICON_OPTION} />
             ) : (
-              <Button className={OPTION}>{option.label}</Button>
+              <Button className={TEXT_OPTION}>
+                <span data-label={option.label} className={LABEL}>
+                  {option.label}
+                </span>
+              </Button>
             )
           }
         />

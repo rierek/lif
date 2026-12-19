@@ -49,7 +49,7 @@ export const Default: Story = {
   }
 };
 
-/** Icon options: the label is the name and the tooltip of each. */
+/** Icon options: the label is the name and the tooltip of each; the pressed one has a wash and an inset ring. */
 export const Variant_Icons: Story = {
   args: {
     label: 'View',
@@ -58,6 +58,11 @@ export const Variant_Icons: Story = {
       { value: 'tree', label: 'Tree', icon: ListTree }
     ],
     value: ['list']
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(getComputedStyle(canvas.getByRole('button', { name: 'List' })).boxShadow).not.toBe('none');
+    await expect(getComputedStyle(canvas.getByRole('button', { name: 'Tree' })).boxShadow).toBe('none');
   }
 };
 
@@ -74,9 +79,14 @@ export const Variant_Multiple: Story = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Blocked' }));
+    const blocked = canvas.getByRole('button', { name: 'Blocked' });
+    const width = blocked.getBoundingClientRect().width;
+    await userEvent.click(blocked);
     await userEvent.click(canvas.getByRole('button', { name: 'Blocking' }));
     await expect(args.onValueChange).toHaveBeenLastCalledWith(['blocked', 'blocking']);
+    // A pressed text option turns bold and keeps its width.
+    await expect(getComputedStyle(blocked).fontWeight).toBe('600');
+    await expect(blocked.getBoundingClientRect().width).toBe(width);
   }
 };
 

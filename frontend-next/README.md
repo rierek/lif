@@ -31,7 +31,7 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | `data-view-toolbar` | `src/components/data-view-toolbar/`           | `67f6bee`  |
 | `theme-control`     | `src/components/theme-control/theme-store.ts` | `67f6bee`  |
 
-`src/lib/utils.ts` is the kit's `lib/utils.ts`. The other entries in `src/components/` (the file `connection-indicator.tsx` and the folders `find`, `item-detail`, `item`, `items-table`, `shell`) are lif code. `src/components/ui/` holds the FEK `surface` and `drawer` beside the lif atoms (`Button`, `Icon`, `Text`, `StatusIndicator`, `ProgressBar`).
+`src/lib/utils.ts` is the kit's `lib/utils.ts`. The other entries in `src/components/` (the file `connection-indicator.tsx` and the folders `find`, `item-detail`, `item`, `items-table`, `shell`) are lif code. `src/components/ui/` holds the FEK `surface` and `drawer` beside the lif atoms (`Button`, `Icon`, `Text`, `StatusIndicator`, `ProgressBar`) and molecules (`ToggleGroup`, `DropdownMenu`, `Badge`, `Chip`, `Alert`, `EmptyState`).
 
 Check drift, from this folder. `FEK` is the kit checkout. A line of output is a file that differs; the kit's stories, tests and docs are not copied, so skip `Only in` lines of the kit.
 

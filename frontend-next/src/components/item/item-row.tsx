@@ -112,12 +112,10 @@ export function ItemRow({ row, level, progress, expanded, onToggle, current, act
       <span role="gridcell" className={cn(CELL, 'w-16')}>
         {progress && <ProgressBar done={progress.done} total={progress.total} label="Children done" dim={dim} />}
       </span>
-      {actions.length > 0 && (
-        // The menu and its items (in a portal, but inside this row for React) do not open the row.
-        <span role="gridcell" className={CELL} onClick={(event) => event.stopPropagation()}>
-          <ItemMenu title={row.title} actions={actions} size="small" />
-        </span>
-      )}
+      {/* Every row has the menu cell, empty without actions. The menu and its items (in a portal, but inside this row for React) do not open the row. */}
+      <span role="gridcell" className={cn(CELL, 'size-6 justify-center')} onClick={actions.length > 0 ? (event) => event.stopPropagation() : undefined}>
+        {actions.length > 0 && <ItemMenu title={row.title} actions={actions} size="small" />}
+      </span>
     </div>
   );
 }

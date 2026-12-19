@@ -52,7 +52,7 @@ test.describe('sort and the URL', () => {
   test('a search sets no sort key: relevance is the order until a key is set', async ({ page, lif }) => {
     await seed(lif);
     await page.goto(`${lif.baseURL}/items`);
-    await find(page).search().fill('alpha');
+    await (await find(page).openSearch()).fill('alpha');
     await expect(find(page).count()).toHaveText('1 of 3');
     await expect(find(page).sortButton()).toHaveAccessibleName('Sort');
     expect(new URL(page.url()).searchParams.getAll('sort')).toEqual([]);

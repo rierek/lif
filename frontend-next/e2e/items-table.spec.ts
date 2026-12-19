@@ -118,7 +118,7 @@ test.describe('items table', () => {
     const title = (await page.getByRole('row', { name: /Phone item/ }).getByText('Phone item').boundingBox())!;
     expect(title.x + title.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 
-    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('button', { name: 'View settings' }).click();
     for (const column of ['Type', 'Priority', 'ID']) await page.getByRole('menuitemcheckbox', { name: column }).click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();

@@ -1,0 +1,83 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './view-settings-menu.stories';
+
+<Meta of={Stories} />
+
+# ViewSettingsMenu
+
+## Purpose
+
+The one settings entry of a view: a cog named "View settings" that opens a menu with everything that tunes the current view. A "Columns" group holds the column choices of a table view; an "Options" group holds the options of the view (Roadmap: Hide done, Fold completed runs). A separator splits the groups.
+
+Use it once per list page, in the `settings` slot of the ItemToolbar. The app's own settings stay in AppSettingsMenu ("App settings").
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ViewSettingsMenu["ViewSettingsMenu (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"label=View settings"| ViewSettingsMenu
+  ViewSettingsPopup["ViewSettingsPopup (Molecule)"]
+  ViewSettingsPopup --> ViewSettingsMenu
+  Items["Items (Page)"]
+  ViewSettingsMenu --> Items
+  Roadmap["Roadmap (Page)"]
+  ViewSettingsMenu --> Roadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Replaces the separate Columns button and the roadmap's "Settings" menu: one cog per page, always at the same place (owner, 2026-12-19; plan sec. 20.3).
+- A group appears only when the view has it: a tree has no columns, so its menu holds the options only.
+- The label "View settings" differs from the app cog ("App settings"), so the two never read alike.
+- The cog is a plain Button with the FEK `useMenuTrigger`; its menu (ViewSettingsPopup) loads on the first focus, hover or press, so the Base UI menu code stays out of the first load, as AppSettingsMenu does (size budget 200000 B).
+
+### Information
+
+A ghost icon button with the `Settings` glyph; the menu marks a shown column or an option that is on with a check and stays open on a pick.
+
+## Variants
+
+### OptionsOnly
+
+#### Purpose
+
+A page without a table view: no "Columns" group.
+
+#### Preview
+
+<Canvas of={Stories.varOptionsOnly} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+A button with `aria-haspopup="menu"`, named "View settings". The groups are named Columns and Options (`group`, `menuitemcheckbox`, `aria-checked`); the arrow keys move, Enter or Space picks, Escape closes and returns the focus to the cog.
+
+A column is hidden and shown again, an option is switched; the menu stays open.
+
+<Canvas of={Stories.interactionSettings} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

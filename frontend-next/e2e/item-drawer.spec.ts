@@ -273,7 +273,7 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       await expect(page.getByRole('columnheader', { name: 'Type' })).toBeHidden();
-      await page.getByRole('button', { name: 'Columns' }).click();
+      await page.getByRole('button', { name: 'View settings' }).click();
       await page.getByRole('menuitemcheckbox', { name: 'ID' }).click();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('columnheader', { name: 'ID' })).toBeVisible();
@@ -303,7 +303,7 @@ test.describe('item drawer', () => {
       const { a } = await seed(lif);
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
-      await new ItemToolbarPage(page).search().focus();
+      await (await new ItemToolbarPage(page).openSearch()).focus();
       await page.keyboard.press('Escape');
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       expect(itemParam(page)).toBe(a);
@@ -314,7 +314,7 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
 
-      await new ItemToolbarPage(page).search().fill('Bravo');
+      await (await new ItemToolbarPage(page).openSearch()).fill('Bravo');
       await expect(app.items.row(/Drawer Alpha/)).toHaveCount(0);
       await expect(app.items.row(/Drawer Bravo/)).toBeVisible();
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();

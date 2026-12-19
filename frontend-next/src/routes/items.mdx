@@ -24,10 +24,14 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Items["Items (Page)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"label=Help"| Items
   EmptyState["EmptyState (Molecule)"]
   EmptyState --> Items
   FoundNothing["FoundNothing (Molecule)"]
   FoundNothing --> Items
+  HelpDialog["HelpDialog (Organism)"]
+  HelpDialog --> Items
   ItemDetails["ItemDetails (Page)"]
   ItemDetails --> Items
   ItemTable["ItemTable (Organism)"]
@@ -42,6 +46,8 @@ flowchart LR
   Stack --> Items
   Text["Text (Atom)"]
   Text -->|"variant=code"| Items
+  ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
+  ViewSettingsMenu --> Items
   classDef self stroke-width:3px
 ```
 

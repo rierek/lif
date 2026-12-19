@@ -7,9 +7,9 @@ import * as Stories from './item-toolbar.stories';
 
 ## Purpose
 
-The search, filters and sort of the items page: the FEK data-view toolbar, plus the switches only lif has (Blocked, Blocking) and the scope chip.
+The one toolbar of every list page: the FEK data-view toolbar as an icon bar, plus the switches only lif has (Blocked, Blocking) and the scope chip. Search opens into a field; the chips and one Clear all go below the bar.
 
-The items page shows it above its ItemTable. With `compact` it is an icon bar for the top of a page: search opens into a field, the chips and one Clear all go below it.
+It always draws the compact form. The controls stand in the fixed order of the convention `Conventions/Toolbar`; a page fills the slots it needs (`views`, `settings`, `help`) and leaves the others out.
 
 ## Preview
 
@@ -37,7 +37,7 @@ flowchart LR
   Items["Items (Page)"]
   ItemToolbar --> Items
   Roadmap["Roadmap (Page)"]
-  ItemToolbar -->|"compact=true"| Roadmap
+  ItemToolbar --> Roadmap
   classDef self stroke-width:3px
 ```
 
@@ -46,8 +46,10 @@ flowchart LR
 ## Decisions & Information
 
 - The level changed from Molecule to Organism; the ID `lif.molecule.find-bar` stays (register).
-- It composes the FEK `DataViewToolbar`; `compact` turns on the icon bar (register).
-- In the icon bar the Blocked and Blocking switches are icons as well; text buttons would defeat the bar (owner, 2026-12-19). `Ban`, a no-entry sign, marks an item that cannot go on; `Construction`, a roadblock, marks one that holds others up. The names Blocked and Blocking stay as accessible names and tooltips; the pressed one shows the wash and the inset ring. Without `compact` the switches keep their text.
+- It composes the FEK `DataViewToolbar` in its compact mode. The FEK flag stays in the vendor copy (beans-9q37 proposes it upstream); lif has no `compact` prop of its own (beans-6sbr).
+- The order Search, Filter, Sort, Blocked and Blocking, `views`, `settings`, `help` is set here, in the slots, not by each page. The Columns menu is gone: the table's columns are a group in the "View settings" cog (`ViewSettingsMenu`).
+- One reset: Clear all clears the search, filters, switches and the scope, and its name says so ("Clear all, scope included"); FoundNothing offers the same reset under the same name (beans-apgc). The filter chips and the scope chip share one style (`Chip`); the Blocked and Blocking switches stay switches in the bar.
+- In the icon bar the Blocked and Blocking switches are icons as well; text buttons would defeat the bar (owner, 2026-12-19). `Ban`, a no-entry sign, marks an item that cannot go on; `Construction`, a roadblock, marks one that holds others up. The names Blocked and Blocking stay as accessible names and tooltips; the pressed one shows the wash and the inset ring. 
 
 ### Information
 
@@ -55,15 +57,15 @@ Plain, filtered (chips below the bar, a pressed switch), searching, a search err
 
 ## Variants
 
-### Compact
+### Roadmap
 
 #### Purpose
 
-The icon bar at the top right: search opens into a field, then filter, sort, the Blocked and Blocking switches as icons, view switch, settings and help.
+`varRoadmap`: the Roadmap bar, the view switch between the Blocked and Blocking pair and the cog.
 
 #### Preview
 
-<Canvas of={Stories.varCompact} />
+<Canvas of={Stories.varRoadmap} />
 
 #### Decisions & Information
 
@@ -87,9 +89,9 @@ None recorded.
 
 ## Accessibility
 
-The search box is named Search items; Blocked and Blocking are pressed buttons in a named group; the scope chip's remove button is named Clear scope.
+The search button and box are named Search items; Blocked and Blocking are pressed buttons in a named group; the scope chip's remove button is named Clear scope.
 
-In the icon bar one Clear all resets the filter, the scope and the switch.
+One Clear all ("Clear all, scope included") resets the search, the filters, the switches and the scope.
 
 <Canvas of={Stories.interactionClearAll} />
 

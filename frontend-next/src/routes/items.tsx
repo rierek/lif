@@ -1,16 +1,18 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { CircleQuestionMark } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { isFiltered, tagOptions } from '@/components/find/facet-state';
 import { toItemFilter } from '@/components/find/item-filter';
 import { ItemToolbar } from '@/components/find/item-toolbar';
 import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';
-import { DataTableColumnsMenu } from '@/components/data-table/data-table';
+import { ViewSettingsMenu } from '@/components/find/view-settings-menu';
 import { toTableView } from '@/components/data-view/data-view';
 import { itemTableColumns } from '@/components/items-table/columns';
 import { ItemTable } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { PageHeader } from '@/components/shell/page-header';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
@@ -24,7 +26,9 @@ import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { searchToView, viewToSearch } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
-// The side sheet and its content stay out of the first load.
+// The side sheet and its content and the help dialog stay out of the first load.
+const loadHelp = () => import('@/components/shell/help-dialog');
+const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })));
 const ItemDetails = lazy(() => import('@/routes/item-details'));
 
 export function ItemsPage() {
@@ -76,6 +80,9 @@ export function ItemsPage() {
   }, [all]);
 
   const filtered = isFiltered(state);
+  // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button.
+  const [help, setHelp] = useState(false);
+  const [helpAsked, setHelpAsked] = useState(false);
   return (
     <SplitView
       docked={sheet.docked}
@@ -95,7 +102,26 @@ export function ItemsPage() {
             total={all.size}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             error={found.error}
-            after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} onView={(view) => change({ ...state, hidden: view.hidden })} />}
+            settings={<ViewSettingsMenu columns={{ columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }} />}
+            help={
+              <>
+                <Button
+                  icon={CircleQuestionMark}
+                  label="Help"
+                  onFocus={loadHelp}
+                  onPointerEnter={loadHelp}
+                  onClick={() => {
+                    setHelpAsked(true);
+                    setHelp(true);
+                  }}
+                />
+                {helpAsked && (
+                  <Suspense fallback={null}>
+                    <HelpDialog open={help} onOpenChange={setHelp} trigger={false} />
+                  </Suspense>
+                )}
+              </>
+            }
           />
           <ItemTable
             rows={rows}

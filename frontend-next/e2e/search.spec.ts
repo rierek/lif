@@ -15,7 +15,7 @@ test.describe('search', () => {
     await page.goto(`${lif.baseURL}/items`);
     await expect(row(page, /Hay/)).toBeVisible();
 
-    await find(page).search().fill('needle');
+    await (await find(page).openSearch()).fill('needle');
     await expect(row(page, /Needle one/)).toBeVisible();
     await expect(row(page, /Hay/)).toHaveCount(0);
     await expect(shown(page)).toHaveText('1 of 2');
@@ -28,7 +28,7 @@ test.describe('search', () => {
     await expect(row(page, /Hay needle/)).toBeVisible({ timeout: 15_000 });
     await expect(shown(page)).toHaveText('3 of 3');
 
-    await find(page).search().fill('');
+    await (await find(page).openSearch()).fill('');
     await expect(shown(page)).toHaveText('3 items');
     await expect(find(page).search()).toHaveValue('');
   });
@@ -36,7 +36,7 @@ test.describe('search', () => {
   test('shows an empty state with the text and a button that clears it', async ({ page, lif }) => {
     await lif.create('Something');
     await page.goto(`${lif.baseURL}/items`);
-    await find(page).search().fill('zzzqqq');
+    await (await find(page).openSearch()).fill('zzzqqq');
     await expect(page.getByTestId('found-nothing')).toContainText('zzzqqq');
     await page.getByTestId('clear-search').click();
     await expect(row(page, /Something/)).toBeVisible();
@@ -50,7 +50,7 @@ test.describe('search', () => {
     await find(page).openField('Status');
     await find(page).valueButton('Only', 'todo').click();
     await find(page).close();
-    await find(page).search().fill('zzzqqq');
+    await (await find(page).openSearch()).fill('zzzqqq');
     await expect(page.getByTestId('found-nothing')).toBeVisible();
 
     await page.getByTestId('clear-search').click();
@@ -59,7 +59,7 @@ test.describe('search', () => {
     await expect(row(page, /Else/)).toHaveCount(0);
     await expect(shown(page)).toHaveText('1 of 2');
 
-    await find(page).search().fill('zzzqqq');
+    await (await find(page).openSearch()).fill('zzzqqq');
     await page.getByTestId('found-nothing-clear-filters').click();
     await expect(shown(page)).toHaveText('2 items');
     await expect(find(page).search()).toHaveValue('');
@@ -69,15 +69,15 @@ test.describe('search', () => {
     await lif.create('Needle one');
     await lif.create('Hay');
     await page.goto(`${lif.baseURL}/items`);
-    await find(page).search().fill('needle');
+    await (await find(page).openSearch()).fill('needle');
     await expect(row(page, /Hay/)).toHaveCount(0);
 
-    await find(page).search().fill('"unclosed');
+    await (await find(page).openSearch()).fill('"unclosed');
     await expect(page.getByTestId('search-error')).toContainText('invalid search query');
     await expect(row(page, /Needle one/)).toBeVisible();
     await expect(row(page, /Hay/)).toHaveCount(0);
 
-    await find(page).search().fill('hay');
+    await (await find(page).openSearch()).fill('hay');
     await expect(page.getByTestId('search-error')).toHaveCount(0);
     await expect(row(page, /Hay/)).toBeVisible();
   });
@@ -87,7 +87,7 @@ test.describe('search', () => {
     await lif.create('alpha');
     await page.goto(`${lif.baseURL}/items`);
     await find(page).sortBy('Title');
-    await find(page).search().pressSequentially('alph');
+    await (await find(page).openSearch()).pressSequentially('alph');
     await expect(find(page).count()).toHaveText('1 of 2');
     await page.goBack();
     await expect(find(page).search()).toHaveValue('');
@@ -102,7 +102,7 @@ test.describe('search', () => {
   test('editing in the middle of the text keeps the cursor where it is', async ({ page, lif }) => {
     await lif.create('Bravo');
     await page.goto(`${lif.baseURL}/items`);
-    const box = find(page).search();
+    const box = await find(page).openSearch();
     await box.fill('abcd');
     await box.press('ArrowLeft');
     await box.press('ArrowLeft');

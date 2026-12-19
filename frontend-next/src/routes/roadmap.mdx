@@ -25,15 +25,13 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   Roadmap["Roadmap (Page)"]:::self
   Button["Button (Atom)"]
-  Button -->|"label=Settings, appearance=outline"| Roadmap
-  DropdownMenu["DropdownMenu (Molecule)"]
-  DropdownMenu --> Roadmap
+  Button -->|"appearance=outline"| Roadmap
   EmptyState["EmptyState (Molecule)"]
   EmptyState -->|"message=No items yet., message=Nothing left to do: all work is done, and done items are hidden."| Roadmap
   FoundNothing["FoundNothing (Molecule)"]
   FoundNothing --> Roadmap
   HelpDialog["HelpDialog (Organism)"]
-  HelpDialog --> Roadmap
+  HelpDialog -->|"tree=true"| Roadmap
   Icon["Icon (Atom)"]
   Icon --> Roadmap
   ItemDetails["ItemDetails (Page)"]
@@ -43,7 +41,7 @@ flowchart LR
   ItemTable["ItemTable (Organism)"]
   ItemTable --> Roadmap
   ItemToolbar["ItemToolbar (Organism)"]
-  ItemToolbar -->|"compact=true"| Roadmap
+  ItemToolbar --> Roadmap
   PageHeader["PageHeader (Layout)"]
   PageHeader -->|"title=Roadmap"| Roadmap
   Select["Select (Atom)"]
@@ -54,6 +52,8 @@ flowchart LR
   Stack -->|"direction=row, align=center"| Roadmap
   Text["Text (Atom)"]
   Text -->|"variant=description, variant=code, variant=meta"| Roadmap
+  ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
+  ViewSettingsMenu --> Roadmap
   ViewSwitcher["ViewSwitcher (Molecule)"]
   ViewSwitcher --> Roadmap
   classDef self stroke-width:3px

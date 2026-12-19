@@ -1,0 +1,71 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './view-settings-popup.stories';
+
+<Meta of={Stories} />
+
+# ViewSettingsPopup
+
+## Purpose
+
+The menu of ViewSettingsMenu: a "Columns" group of checkbox items, a separator, an "Options" group of checkbox items, in the FEK menu popup. It is loaded on the first focus, hover or press of the cog; use ViewSettingsMenu, not this part.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ViewSettingsPopup["ViewSettingsPopup (Molecule)"]:::self
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> ViewSettingsPopup
+  ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
+  ViewSettingsPopup --> ViewSettingsMenu
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Its own file so the Base UI menu code (about 45 kB gzip) stays out of the first load, as AppSettingsPopup does.
+- The column items follow the Columns popup of the FEK table: the last shown column stays (its item is disabled).
+
+### Information
+
+The FEK menu popup on the popover surface; the items are Base UI checkbox items with the table menus' look.
+
+## Variants
+
+None.
+
+## States
+
+### LastColumn
+
+#### Purpose
+
+One column shows: it stays, its item is disabled.
+
+#### Preview
+
+<Canvas of={Stories.stateLastColumn} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `menu` named by its cog; each group is a `group` named by its label, its items `menuitemcheckbox` with `aria-checked`.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

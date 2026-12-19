@@ -1,7 +1,7 @@
 import { Ban, Construction } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
-import { clearFilters, isFiltered } from '@/components/find/facet-state';
+import { CLEAR_ALL, clearFilters, isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels } from '@/components/data-view-toolbar/data-view-toolbar';
 import { Alert } from '@/components/ui/alert';
@@ -25,35 +25,36 @@ export interface ItemToolbarProps {
   scopeLabel: string | undefined;
   /** The server's message for the search text (a query it cannot parse); the last result stays on screen. */
   error: string | undefined;
-  /** The end of the bar: the Columns menu of the table. */
-  after: ReactNode;
-  /** An icon bar for the top of a page: search opens into a field, the filter chips and one Clear all go below it. Pass `after` as icon `Button`s. */
-  compact?: boolean;
+  /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after the Blocked and Blocking pair. */
+  views?: ReactNode;
+  /** The "View settings" cog (`ViewSettingsMenu`); it comes after the view switch. */
+  settings?: ReactNode;
+  /** The Help button; it ends the bar. */
+  help?: ReactNode;
 }
 
 const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
   search: 'Search items',
+  clearAll: CLEAR_ALL,
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
 
-// The switches only lif has; the group frames them. In the icon bar they are icons too, named and titled by their label:
-// Ban (a no-entry sign) for an item that cannot go on, Construction (a roadblock) for one that holds others up.
+// The switches only lif has, as icons named and titled by their label: Ban (a no-entry sign) for an item that cannot go on,
+// Construction (a roadblock) for one that holds others up.
 const SWITCHES = [
-  { value: 'blocked', label: 'Blocked', 'data-testid': 'filter-blocked' },
-  { value: 'blocking', label: 'Blocking', 'data-testid': 'filter-blocking' }
+  { value: 'blocked', label: 'Blocked', 'data-testid': 'filter-blocked', icon: Ban },
+  { value: 'blocking', label: 'Blocking', 'data-testid': 'filter-blocking', icon: Construction }
 ] as const;
-const ICON_SWITCHES = [
-  { ...SWITCHES[0], icon: Ban },
-  { ...SWITCHES[1], icon: Construction }
-];
 
 /**
- * The search, filters and sort of the items page: the FEK data-view toolbar, plus the switches only lif has (Blocked, Blocking) and the
- * scope chip. It edits the data-view state; the server filter follows from it (`toItemFilter`).
+ * The one toolbar of every list page: the FEK data-view toolbar as an icon bar, plus the switches only lif has (Blocked, Blocking) and the
+ * scope chip. The controls come in a fixed order, Search, Filter, Sort, the Blocked and Blocking pair, `views`, `settings`, `help`; a page
+ * leaves out a slot it does not need. Below the bar the filter chips and the scope chip share one style, and one Clear all resets all of
+ * them, the scope included. It edits the data-view state; the server filter follows from it (`toItemFilter`).
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, error, after, compact }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, error, views, settings, help }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -93,21 +94,24 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         searched
         total={total}
         labels={labels}
-        after={after}
-        compact={compact}
+        compact
         extraChips={scopeChip}
-        clear={compact ? clearFilters : undefined}
-        active={compact ? filtered : undefined}
+        clear={clearFilters}
+        active={filtered}
         extra={
+          <ToggleGroup
+            label="Blocked or blocking"
+            multiple
+            options={SWITCHES}
+            value={SWITCHES.filter((s) => state[s.value]).map((s) => s.value)}
+            onValueChange={(on) => change({ ...shown, blocked: on.includes('blocked'), blocking: on.includes('blocking') })}
+          />
+        }
+        after={
           <>
-            <ToggleGroup
-              label="Blocked or blocking"
-              multiple
-              options={compact ? ICON_SWITCHES : SWITCHES}
-              value={SWITCHES.filter((s) => state[s.value]).map((s) => s.value)}
-              onValueChange={(on) => change({ ...shown, blocked: on.includes('blocked'), blocking: on.includes('blocking') })}
-            />
-            {!compact && scopeChip}
+            {views}
+            {settings}
+            {help}
           </>
         }
       />

@@ -14,23 +14,27 @@ type HelpDialogProps = {
   open: boolean;
   /** Called when the dialog opens (the Help button) or closes. */
   onOpenChange: (open: boolean) => void;
+  /** The page is a tree with keys (the roadmap): the dialog is the "Roadmap key", lists the keys of the tree and the button names `?`. Without it: "Key", types and statuses only. */
+  tree?: boolean;
+  /** Draw the Help button as the dialog's trigger (default). A page that loads the dialog on demand draws the button itself and passes `false`. */
+  trigger?: boolean;
 };
 
 /**
- * The key of the roadmap: what the type icons and the status glyphs mean (from the workflow) and the keys of the tree (from
- * `use-tree-keys.ts`, the table the handler uses). The trigger is the Help button.
+ * The key of a list page: what the type icons and the status glyphs mean (from the workflow) and, for a tree page, the keys of the
+ * tree (from `use-tree-keys.ts`, the table the handler uses). The trigger is the Help button.
  */
-export function HelpDialog({ open, onOpenChange }: HelpDialogProps) {
+export function HelpDialog({ open, onOpenChange, tree = false, trigger = true }: HelpDialogProps) {
   const workflow = useWorkflow();
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
       size="lg"
-      title="Roadmap key"
-      description="What the icons mean, and the keys of the tree."
+      title={tree ? 'Roadmap key' : 'Key'}
+      description={tree ? 'What the icons mean, and the keys of the tree.' : 'What the icons mean.'}
       labels={{ close: 'Close help' }}
-      trigger={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" />}
+      trigger={trigger ? <Button icon={CircleQuestionMark} label={tree ? 'Help (?)' : 'Help'} aria-keyshortcuts={tree ? '?' : undefined} /> : undefined}
     >
       <Stack gap={4}>
         <Section title="Type, the icon before a title">
@@ -59,15 +63,17 @@ export function HelpDialog({ open, onOpenChange }: HelpDialogProps) {
             ))}
           </DescriptionList>
         </Section>
-        <Section title="Keys">
-          <DescriptionList>
-            {TREE_KEYS.map(({ keys, action }) => (
-              <DescriptionItem key={action} label={keys.join(' / ')}>
-                {action}
-              </DescriptionItem>
-            ))}
-          </DescriptionList>
-        </Section>
+        {tree && (
+          <Section title="Keys">
+            <DescriptionList>
+              {TREE_KEYS.map(({ keys, action }) => (
+                <DescriptionItem key={action} label={keys.join(' / ')}>
+                  {action}
+                </DescriptionItem>
+              ))}
+            </DescriptionList>
+          </Section>
+        )}
       </Stack>
     </Dialog>
   );

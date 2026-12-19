@@ -7,9 +7,9 @@ import * as Stories from './help-dialog.stories';
 
 ## Purpose
 
-The key of the roadmap: what the type icons and the status glyphs mean, and the keys of the tree.
+The key of a list page: what the type icons and the status glyphs mean and, on a tree page, the keys of the tree.
 
-The roadmap toolbar shows its Help button; `?` opens it from anywhere on the page.
+Every list toolbar ends with its Help button. On the roadmap (`tree`) `?` opens it from anywhere on the page; Items shows the plain key.
 
 ## Preview
 
@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   HelpDialog["HelpDialog (Organism)"]:::self
   Button["Button (Atom)"]
-  Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
+  Button --> HelpDialog
   DescriptionList["DescriptionList (Molecule)"]
   DescriptionList --> HelpDialog
   Icon["Icon (Atom)"]
@@ -38,8 +38,10 @@ flowchart LR
   Stack -->|"direction=row, align=center"| HelpDialog
   Text["Text (Atom)"]
   Text -->|"variant=body"| HelpDialog
+  Items["Items (Page)"]
+  HelpDialog --> Items
   Roadmap["Roadmap (Page)"]
-  HelpDialog --> Roadmap
+  HelpDialog -->|"tree=true"| Roadmap
   classDef self stroke-width:3px
 ```
 
@@ -56,7 +58,19 @@ One look.
 
 ## Variants
 
-None.
+### Plain
+
+#### Purpose
+
+Without `tree`: title "Key", types and statuses only (Items).
+
+#### Preview
+
+<Canvas of={Stories.varPlain} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## States
 
@@ -64,7 +78,7 @@ None.
 
 ## Accessibility
 
-A modal dialog named "Roadmap key" with a close button named "Close help"; the trigger is the icon Button "Help (?)" with `aria-keyshortcuts="?"`.
+A modal dialog named "Roadmap key" ("Key" without `tree`) with a close button named "Close help"; the trigger is the icon Button "Help (?)" with `aria-keyshortcuts="?"` ("Help" without `tree`).
 
 ## Properties
 

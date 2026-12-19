@@ -1,13 +1,13 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { Check, Settings } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
-import { DataTableColumnsMenu } from '@/components/data-table/data-table';
 import { toTableView, type DataViewState } from '@/components/data-view/data-view';
 import { isFiltered, tagOptions } from '@/components/find/facet-state';
 import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';
 import { toItemFilter } from '@/components/find/item-filter';
 import { ItemToolbar } from '@/components/find/item-toolbar';
+import { ViewSettingsMenu } from '@/components/find/view-settings-menu';
 import { ViewSwitcher } from '@/components/find/view-switcher';
 import { itemTableColumns } from '@/components/items-table/columns';
 import { ItemTable } from '@/components/items-table/item-table';
@@ -15,7 +15,6 @@ import { ItemRoadmap } from '@/components/roadmap/item-roadmap';
 import { HelpDialog } from '@/components/shell/help-dialog';
 import { PageHeader } from '@/components/shell/page-header';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
 import { Select } from '@/components/ui/select';
@@ -145,7 +144,6 @@ export function RoadmapPage() {
             }
           />
           <ItemToolbar
-            compact
             state={state}
             onChange={change}
             columns={columns}
@@ -153,24 +151,17 @@ export function RoadmapPage() {
             total={model.rows.length}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             error={found.error}
-            after={
-              <>
-                <ViewSwitcher value={list ? 'list' : 'tree'} onValueChange={(view) => setSettings({ list: view === 'list' })} />
-                {list && <DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} onView={(view) => change({ ...state, hidden: view.hidden })} />}
-                <DropdownMenu>
-                  <DropdownMenuTrigger render={<Button icon={Settings} label="Settings" />} />
-                  <DropdownMenuContent>
-                    <DropdownMenuCheckboxItem checked={hideDone} onCheckedChange={(on) => setSettings({ hideDone: on })}>
-                      Hide done
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem checked={fold} onCheckedChange={(on) => setSettings({ fold: on })}>
-                      Fold completed runs
-                    </DropdownMenuCheckboxItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <HelpDialog open={help} onOpenChange={setHelp} />
-              </>
+            views={<ViewSwitcher value={list ? 'list' : 'tree'} onValueChange={(view) => setSettings({ list: view === 'list' })} />}
+            settings={
+              <ViewSettingsMenu
+                columns={list ? { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) } : undefined}
+                options={[
+                  { label: 'Hide done', checked: hideDone, onChange: (on) => setSettings({ hideDone: on }) },
+                  { label: 'Fold completed runs', checked: fold, onChange: (on) => setSettings({ fold: on }) }
+                ]}
+              />
             }
+            help={<HelpDialog open={help} onOpenChange={setHelp} tree />}
           />
           {allDone && (
             <Stack direction="row" gap={2} align="center" data-testid="all-done">

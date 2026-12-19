@@ -99,7 +99,7 @@ export class RoadmapPage {
   /** The tree row whose title is `title` (an item, a group or a run). */
   row = (title: string) => this.grid().getByRole('row').filter({ has: this.page.getByTitle(title, { exact: true }) });
   picker = () => this.page.getByRole('combobox', { name: 'Milestone' });
-  settings = () => this.page.getByRole('button', { name: 'Settings', exact: true });
+  settings = () => this.page.getByRole('button', { name: 'View settings', exact: true });
   setting = (name: string) => this.page.getByRole('menuitemcheckbox', { name });
   helpButton = () => this.page.getByRole('button', { name: 'Help (?)' });
   help = () => this.page.getByRole('dialog', { name: 'Roadmap key' });
@@ -134,6 +134,12 @@ export class ItemToolbarPage {
   constructor(private page: Page) {}
 
   search = () => this.page.getByRole('searchbox', { name: 'Search items' });
+  /** The search field of the compact bar is closed behind the magnifier until it is pressed (or a text is set): opens it and returns it. */
+  async openSearch() {
+    const box = this.search();
+    if (!(await box.isVisible())) await this.page.getByRole('button', { name: 'Search items' }).click();
+    return box;
+  }
   /** "N items", or "N of M" while something narrows the view. */
   count = () => this.page.locator('[data-slot="result"]');
   private group = () => this.page.getByRole('group', { name: 'Filter and sort' });
@@ -143,7 +149,7 @@ export class ItemToolbarPage {
   blocked = () => this.page.getByTestId('filter-blocked');
   blocking = () => this.page.getByTestId('filter-blocking');
   scope = () => this.page.getByTestId('scope');
-  clearAll = () => this.page.getByRole('button', { name: 'Clear all' });
+  clearAll = () => this.page.getByRole('button', { name: 'Clear all, scope included' });
   chips = () => this.page.locator('[data-slot="chip"]');
 
   /** Opens the Filter popover on the values of `field` (`Status`, `Type`, `Priority`, `Tags`). */

@@ -96,7 +96,7 @@ test.describe('facets and filters', () => {
     await find(page).close();
 
     // The counts follow the rows in view, whatever filter put them there.
-    await find(page).search().fill('three');
+    await (await find(page).openSearch()).fill('three');
     await expect(count(page)).toHaveText('1 of 3');
     await find(page).openField('Status');
     await expect(find(page).valueCount('Status', 'todo')).toHaveText('0');
@@ -109,7 +109,7 @@ test.describe('facets and filters', () => {
     lif.run(['update', id, '--body-append', 'zebrafish']);
     await page.goto(`${lif.baseURL}/items`);
 
-    await find(page).search().fill('zebrafish');
+    await (await find(page).openSearch()).fill('zebrafish');
     await expect(row(page, /Plain title/)).toBeVisible({ timeout: 15_000 });
     await expect(count(page)).toHaveText('1 of 2');
     await find(page).openField('Status');

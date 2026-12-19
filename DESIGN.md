@@ -46,7 +46,7 @@ Standard Tailwind transitions, decided by owner pick on 2026-12-19, with the exp
 
 ## Elevation & Depth
 
-Flat ground: the page surface draws no shadow. Depth comes from the surface ladder of `fek-theme.css` (canvas, shell, group, tile, inset), each step a tone that nests in the one before, and from hairline borders. Only the overlays float above the ladder: a popover or menu on `popover` with a border and a small shadow, the side sheet on `drawer`, a dialog on `modal` over the `scrim` that dims the page behind it. No shadow token of its own; the z-index steps come from the Tailwind scale. Storybook `Foundations/Elevation & Z-Index` shows the ladder, the overlays and the steps.
+Flat ground: the page surface draws no shadow, decided by owner pick on 2026-12-19. Depth comes from the surface ladder of `fek-theme.css` (canvas, shell, group, tile, inset), each step a tone that nests in the one before, and from hairline borders. Only the overlays float above the ladder: a popover or menu on `popover` with a border and a small shadow, the side sheet on `drawer`, a dialog on `modal` over the `scrim` that dims the page behind it. No shadow token of its own; the z-index steps come from the Tailwind scale. Storybook `Foundations/Elevation & Z-Index` shows the ladder, the overlays and the steps.
 
 ## Shapes
 

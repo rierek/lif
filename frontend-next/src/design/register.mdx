@@ -37,7 +37,7 @@ A file is relative to `src/components/` unless it starts with `src/`.
 | `lif.layout.page-footer` | `shell/page-footer.tsx` | `Layouts/PageFooter` | none | active |
 | `lif.layout.detail-grid` | `ui/detail-grid.tsx`    | `Layouts/DetailGrid` | none | active |
 
-AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; variants desktop, tablet, phone (a prop from the breakpoint). PageHeader: the title of a page and its actions. PageFooter: a frame with one slot; it renders nothing without content. DetailGrid: sections in reading order in one column; from a wide container the side sections move beside them (the item detail). SplitView: main, side; docked, expanded, side height. Stack: gap (a spacing token step), direction, justify, align.
+AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; variants desktop, tablet, phone (a prop from the breakpoint). PageHeader: the title of a page and its actions. PageFooter: a frame with one slot; it renders nothing without content. DetailGrid: sections in reading order in one column; from a wide container the side sections move beside them (the item detail). SplitView: main, side; docked, expanded, side height. Stack: gap (a spacing token step), direction, justify, align. AppShell takes the width of the navigation column from `navigationWidth` (`wide` the Sidebar, `narrow` the NavigationRail), not from `variant` (wave 8).
 
 ## Atoms
 
@@ -88,6 +88,10 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.grid-row`             | `ui/grid-row.tsx`                | `Molecules/GridRow`             | none | active |
 | `lif.molecule.navigation-list`      | `shell/navigation-list.tsx`      | `Molecules/NavigationList`      | 111  | active |
 | `lif.molecule.tree-grid`            | `ui/tree-grid.tsx`               | `Molecules/TreeGrid`            | 115  | active |
+| `lif.molecule.app-settings-menu`    | `shell/app-settings-menu.tsx`    | `Molecules/AppSettingsMenu`     | 19   | draft  |
+| `lif.molecule.navigation-toggle`    | `shell/navigation-toggle.tsx`    | `Molecules/NavigationToggle`    | none | draft  |
+
+Wave 8 (plan sec. 20): AppSettingsMenu is the one settings entry of the app, a Button with the `Settings` glyph named "App settings" that opens a DropdownMenu; its first entry is the radio group Theme (Light, Dark, System), later settings join it. It replaces ThemeSwitcher (retired) at the foot of Sidebar and NavigationRail and in TopNavigation on a phone. NavigationToggle collapses the Sidebar to the NavigationRail and expands it back (`PanelLeftClose`, `PanelLeftOpen`, "Collapse navigation" / "Expand navigation", `aria-expanded`, `aria-controls` on the aside). DropdownMenu gains `DropdownMenuRadioGroup` and `DropdownMenuRadioItem`.
 
 FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title. GroupLabel heads a group of rows: its name (a Badge) and its count, as in the status sections of ItemTable. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. It became an Organism on GridRow (wave 6b); the ID `lif.molecule.tree-row` stays. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item". List: plain items as a list, in a column or wrapping in a row (attachments, tags). Breadcrumb: the trail of ancestors, each a button. Wave 6d moved the inline parts of ItemContent into these Molecules; the description preview folded into ItemContent and Disclosure, the title cell of ItemTable became ItemTitle. Wave 7: DropdownMenu gains DropdownMenuCheckboxItem (a setting that is on or off, the roadmap settings); GridRow gains a header cell, the set position, a roving tab stop, section guides, a top-section look and a tone in place of `dim`; TreeGrid is the `treegrid` frame with a header row and the keys of `src/lib/use-tree-keys.ts`.
 
@@ -110,7 +114,7 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.organism.item-list`         | `item/item-list.tsx`                | `Organisms/ItemList`         | 111  | draft  |
 | `lif.organism.item-tree`         | `item/item-tree.tsx`                | `Organisms/ItemTree`         | 114  | draft  |
 
-ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed lines, as a TreeGrid of ItemRow and group rows (GroupLabel); the grouping comes from `src/lib/roadmap.ts`. HelpDialog shows the legend of statuses and types and the keys of the tree from `src/lib/use-tree-keys.ts`.
+ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed lines, as a TreeGrid of ItemRow and group rows (GroupLabel); the grouping comes from `src/lib/roadmap.ts`. HelpDialog shows the legend of statuses and types and the keys of the tree from `src/lib/use-tree-keys.ts`. Sidebar and NavigationRail compose NavigationToggle at the top and AppSettingsMenu at the foot (wave 8).
 
 `ItemToolbar` lives in `find/` with the filter logic; it composes the FEK `DataViewToolbar`, and its `compact` prop turns on the icon bar, where the Blocked and Blocking switches are icons (`Ban`, `Construction`). Its ID keeps the old level (`lif.molecule.find-bar`); the level changed to Organism.
 
@@ -124,27 +128,28 @@ ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed 
 
 ## Other planned files
 
-| File                                       | Content                                                                  | Status  |
-| ------------------------------------------ | ------------------------------------------------------------------------ | ------- |
-| `src/styles/lif-theme.css`                 | token file: lif roles, fonts, sizes, motion                              | active  |
-| `src/design/foundations/`                  | Foundations pages: one MDX and one story file per scale                  | active  |
-| `src/lib/glyphs.ts`                        | data: status shapes and default type glyphs for `Icon`                   | active  |
-| `src/lib/item-actions.ts`                  | data: the actions of one item for `ItemMenu` and table rows              | active  |
-| `src/lib/use-return-focus.ts`              | hook: focus return after the side sheet closes                           | active  |
-| `src/lib/breakpoints.ts`                   | data: the breakpoints, `useBreakpoint()`, the Storybook viewport presets | active  |
-| `src/design/foundations/accessibility.mdx` | Foundations page: the accessibility rules and their proofs               | active  |
-| `src/routes/root.tsx`                      | Page: the root route, AppShell with the navigation                       | active  |
-| `src/lib/use-tree-keys.ts`                 | hook: the keys of a tree grid                                            | active  |
-| `src/lib/use-fold.ts`                      | hook: the folded rows of a tree                                          | active  |
-| `src/lib/roadmap.ts`                       | data: the roadmap groups and order from the live store                   | active  |
-| `src/lib/use-item-sheet.ts`                | hook: the item side sheet of a page (open, switch, close, Back)          | active  |
-| `src/routes/roadmap.tsx`                   | Page: the roadmap route                                                  | active  |
-| `src/lib/workflow-badge.tsx`               | replaced by `Badge`                                                      | retired |
-| `shell/shell.tsx`                          | replaced by `AppShell` and the root route                                | retired |
-| `item-detail/description.tsx`              | folded into `ItemContent` and `Disclosure`                               | retired |
-| `item-detail/header-meta.tsx`              | renamed to the ItemMeta file                                             | retired |
-| `items-table/title-cell.tsx`               | replaced by `ItemTitle`                                                  | retired |
-| `src/lib/use-desk.ts`                      | replaced by `useBreakpoint()`                                            | retired |
-| `theme-control/theme-control.tsx`          | FEK copy, replaced by `ThemeSwitcher`; `theme-store.ts` stays            | retired |
-| `src/styles/lab.css`                       | token file: values for the Lab choices, Storybook only                   | retired |
-| `src/design/lab/nucleus.mdx`               | Lab guide: how the owner picks and sends the URL                         | retired |
+| File                                       | Content                                                                              | Status  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------ | ------- |
+| `src/styles/lif-theme.css`                 | token file: lif roles, fonts, sizes, motion                                          | active  |
+| `src/design/foundations/`                  | Foundations pages: one MDX and one story file per scale                              | active  |
+| `src/lib/glyphs.ts`                        | data: status shapes and default type glyphs for `Icon`                               | active  |
+| `src/lib/item-actions.ts`                  | data: the actions of one item for `ItemMenu` and table rows                          | active  |
+| `src/lib/use-return-focus.ts`              | hook: focus return after the side sheet closes                                       | active  |
+| `src/lib/breakpoints.ts`                   | data: the breakpoints, `useBreakpoint()`, the Storybook viewport presets             | active  |
+| `src/design/foundations/accessibility.mdx` | Foundations page: the accessibility rules and their proofs                           | active  |
+| `src/routes/root.tsx`                      | Page: the root route, AppShell with the navigation                                   | active  |
+| `src/lib/use-tree-keys.ts`                 | hook: the keys of a tree grid                                                        | active  |
+| `src/lib/use-fold.ts`                      | hook: the folded rows of a tree                                                      | active  |
+| `src/lib/roadmap.ts`                       | data: the roadmap groups and order from the live store                               | active  |
+| `src/lib/use-item-sheet.ts`                | hook: the item side sheet of a page (open, switch, close, Back)                      | active  |
+| `src/lib/use-navigation-collapsed.ts`      | hook: the collapsed navigation, by width until the person chooses (`lif.navigation`) | draft   |
+| `src/routes/roadmap.tsx`                   | Page: the roadmap route                                                              | active  |
+| `src/lib/workflow-badge.tsx`               | replaced by `Badge`                                                                  | retired |
+| `shell/shell.tsx`                          | replaced by `AppShell` and the root route                                            | retired |
+| `item-detail/description.tsx`              | folded into `ItemContent` and `Disclosure`                                           | retired |
+| `item-detail/header-meta.tsx`              | renamed to the ItemMeta file                                                         | retired |
+| `items-table/title-cell.tsx`               | replaced by `ItemTitle`                                                              | retired |
+| `src/lib/use-desk.ts`                      | replaced by `useBreakpoint()`                                                        | retired |
+| `theme-control/theme-control.tsx`          | FEK copy, replaced by `ThemeSwitcher`; `theme-store.ts` stays                        | retired |
+| `src/styles/lab.css`                       | token file: values for the Lab choices, Storybook only                               | retired |
+| `src/design/lab/nucleus.mdx`               | Lab guide: how the owner picks and sends the URL                                     | retired |

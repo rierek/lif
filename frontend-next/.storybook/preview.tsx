@@ -1,5 +1,6 @@
 import { DocsContainer } from '@storybook/addon-docs/blocks';
 import type { Decorator, Preview } from '@storybook/react-vite';
+import type { AnyRoute } from '@tanstack/react-router';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { GLOBALS_UPDATED } from 'storybook/internal/core-events';
@@ -13,7 +14,6 @@ import { client } from '@/lib/client';
 import { startLiveStore } from '@/lib/live';
 import { parseSearch, stringifySearch } from '@/lib/view-url';
 import { startWorkflowStore } from '@/lib/workflow';
-import { routeTree } from '@/router';
 import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
 import { MdxCode } from './mermaid-docs';
@@ -52,7 +52,7 @@ interface AppParameters {
 }
 
 /** The real router on the route tree, with the client; only `@/lib/client` is the fake (main.ts). */
-function App({ url }: { url: string }) {
+function App({ url, routeTree }: { url: string; routeTree: AnyRoute }) {
   const [router] = useState(() => createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [url] }), parseSearch, stringifySearch }));
   return (
     <Provider value={client}>
@@ -62,9 +62,9 @@ function App({ url }: { url: string }) {
 }
 
 // A Pages story is the app at a URL: `parameters.app` instead of story-local routers, providers or decorators.
-const withApp: Decorator = (Story, { parameters }) => {
+const withApp: Decorator = (Story, { parameters, loaded }) => {
   const app = parameters.app as AppParameters | undefined;
-  return app ? <App key={app.url} url={app.url} /> : <Story />;
+  return app ? <App key={app.url} url={app.url} routeTree={loaded.routeTree as AnyRoute} /> : <Story />;
 };
 
 const preview: Preview = {
@@ -85,7 +85,13 @@ const preview: Preview = {
     };
   },
   // The atoms read status and type colours from the workflow store; `client` is the fake (main.ts).
-  loaders: [() => startWorkflowStore(client)],
+  // A Pages story also loads the route tree; the other stories never load the app's routes.
+  loaders: [
+    async ({ parameters }) => {
+      await startWorkflowStore(client);
+      return parameters.app ? { routeTree: (await import('@/router')).routeTree } : {};
+    }
+  ],
   // The story tests run once per theme: vitest.config.ts sets STORYBOOK_THEME for each project.
   initialGlobals: { theme: import.meta.env.STORYBOOK_THEME === 'dark' ? 'dark' : 'light' },
   globalTypes: {

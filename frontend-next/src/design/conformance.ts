@@ -180,7 +180,7 @@ export function registerProblems(register: string, stories: { file: string; titl
       else if (!files.exists(part.replace(/\.tsx$/, '.mdx'))) problems.push(`${at}: ${row.id} is active, but ${part.replace(/\.tsx$/, '.mdx')} is missing. Add the docs page.`);
     }
     if (row.status === 'retired' && files.exists(part)) problems.push(`${at}: ${row.id} is retired, but ${part} still exists. Delete it or set the status.`);
-    if (!/^(\d+|none)$/.test(row.catalogue)) problems.push(`${at}: ${row.id} has no Catalogue entry. Write the catalogue number (\`61\`) or \`none\`.`);
+    if (!/^(\d+|none)$/.test(row.catalogue)) problems.push(`${at}: ${row.id} has no catalogue entry in the \`#\` column. Write the catalogue number (\`61\`) or \`none\`.`);
     const words = (row.title.split('/')[1] ?? '').match(/[A-Z][a-z0-9]*|V2/g) ?? [];
     const banned = words.find((w) => BANNED.includes(w));
     if (banned) problems.push(`${at}: the name ${row.title} holds "${banned}". Use the catalogue name, without ${BANNED.join(', ')}.`);
@@ -371,11 +371,18 @@ export function pageStoryProblems(story: StoryFile): string[] {
   return problems;
 }
 
+/** Imported types that are never a literal union; their props need no note. */
+const NOT_UNIONS = new Set(['ReactNode', 'ReactElement', 'Glyph', 'Row', 'Column', 'DataViewState', 'ItemRowFragment', 'ReadonlySet', 'Set', 'Array', 'ReadonlyArray', 'Record', 'HTMLElement', 'Ref', 'RefObject']);
+
 /** The literal options of a prop type (inline string or number unions, `keyof typeof LOCAL`), or null when it is none. */
 function optionsOf(type: Node, ast: Node): number | null {
   if (type?.type === 'TSUnionType') {
     const literals = type.types.filter((t: Node) => t.type === 'TSLiteralType' && ['string', 'number'].includes(typeof t.literal?.value));
     return literals.length >= 2 ? literals.length : null;
+  }
+  if (type?.type === 'TSTypeReference' && type.typeName?.type === 'Identifier') {
+    const alias = [...walk(ast)].find((n) => n.type === 'TSTypeAliasDeclaration' && n.id.name === type.typeName.name);
+    return alias ? optionsOf(alias.typeAnnotation, ast) : null;
   }
   if (type?.type === 'TSTypeOperator' && type.operator === 'keyof' && type.typeAnnotation?.type === 'TSTypeQuery') {
     const name = type.typeAnnotation.exprName?.name;
@@ -426,14 +433,18 @@ export function propDocProblems(file: string, partCode: string, part: string): s
 
 /**
  * R14: a prop of the part typed as a literal union (inline, or `keyof typeof` a local object) has `argTypes.<prop>.options`
- * in the story meta, with `control: 'radio'` up to five options and `'select'` from six. Imported types are not resolved.
+ * in the story meta, with `control: 'radio'` up to five options and `'select'` from six. A local alias is followed; an
+ * imported type is not resolved: its prop goes to `unchecked` (`Part.prop (Type)`), a note, no failure.
  */
-export function argTypeProblems(story: StoryFile, partCode: string, part: string): string[] {
+export function argTypeProblems(story: StoryFile, partCode: string, part: string, unchecked: string[] = []): string[] {
   const { ast, props } = partProps(partCode, part);
   const argTypes = propOf(story.meta, 'argTypes');
   const problems: string[] = [];
+  const local = new Set([...walk(ast)].flatMap((n) => (n.type === 'TSTypeAliasDeclaration' || n.type === 'TSInterfaceDeclaration' ? [n.id.name] : [])));
   for (const { name, type } of props) {
     const count = optionsOf(type, ast);
+    const ref = type?.type === 'TSTypeReference' && type.typeName?.type === 'Identifier' ? type.typeName.name : null;
+    if (count === null && ref && !local.has(ref) && !NOT_UNIONS.has(ref)) unchecked.push(`${part}.${name} (${ref})`);
     if (count === null) continue;
     const entry = propOf(argTypes, name);
     const control = propOf(entry, 'control')?.value;

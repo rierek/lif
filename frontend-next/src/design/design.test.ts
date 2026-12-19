@@ -173,7 +173,10 @@ it('compiles MDX with remark-gfm, so tables render as tables', () => {
 it('R14: gives every literal-union prop of a part its argTypes options and control', () => {
   const swept = parsed.filter((s) => isComponent(s) && existsSync(join(app, s.file.replace('.stories.tsx', '.tsx'))));
   expect(swept.length).toBeGreaterThan(0);
-  fail(swept.flatMap((s) => argTypeProblems(s, read(join(app, s.file.replace('.stories.tsx', '.tsx'))), s.title!.split('/')[1])));
+  const unchecked: string[] = [];
+  const problems = swept.flatMap((s) => argTypeProblems(s, read(join(app, s.file.replace('.stories.tsx', '.tsx'))), s.title!.split('/')[1], unchecked));
+  if (unchecked.length) console.info(`R14 note: props typed by an imported type, not checked for literal options: ${unchecked.join(', ')}`);
+  fail(problems);
 });
 
 // R22: every rule above fails on a planted violation and passes on its fixed form.
@@ -199,7 +202,7 @@ describe('planted violations', () => {
 
   it('R4-R6', () => {
     const row = (file: string, title: string, catalogue: string, status: string) => `| \`lif.molecule.x\` | \`${file}\` | \`${title}\` | ${catalogue} | ${status} |`;
-    const reg = (...rows: string[]) => `## Molecules\n\n| ID | File | Story title | Catalogue | Status |\n| - | - | - | - | - |\n${rows.join('\n')}\n`;
+    const reg = (...rows: string[]) => `## Molecules\n\n| ID | File | Story title | # | Status |\n| - | - | - | - | - |\n${rows.join('\n')}\n`;
     const fs = (map: Record<string, string>): Files => ({ exists: (p) => p in map, read: (p) => map[p] });
     const ok = fs({ 'src/components/ui/chip.tsx': 'export function Chip() {}', 'src/components/ui/chip.stories.tsx': "title: 'Molecules/Chip'", 'src/components/ui/chip.mdx': '' });
     const chip = [{ file: 'src/components/ui/chip.stories.tsx', title: 'Molecules/Chip' }];
@@ -211,7 +214,7 @@ describe('planted violations', () => {
     expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Chip', '71', 'draft')), chip, noExport).join()).toMatch(/does not export Chip/);
     expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Chip', '71', 'active')), [], fs({ 'src/components/ui/chip.tsx': '' })).join()).toMatch(/with the title "Molecules\/Chip" is missing/);
     expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Chip', '71', 'retired')), [], ok).join()).toMatch(/is retired, but/);
-    expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Chip', '', 'draft')), [], ok).join()).toMatch(/no Catalogue entry/);
+    expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Chip', '', 'draft')), [], ok).join()).toMatch(/no catalogue entry/);
     expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/CustomChip', 'none', 'draft')), [], ok).join()).toMatch(/holds "Custom"/);
   });
 
@@ -296,6 +299,10 @@ describe('planted violations', () => {
     expect(types("gap: { control: 'radio', options: [1, 2] }, size: { control: 'select', options: [] }")).toEqual([]);
     expect(types("size: { control: 'select', options: [] }").join()).toMatch(/prop gap of Stack takes 2 values/);
     expect(types("gap: { control: 'radio', options: [1, 2] }, size: { control: 'radio', options: [] }").join()).toMatch(/prop size of Stack takes 6 values.*'select'/);
+    const aliased = "export type View = 'list' | 'tree';\nimport type { Mode } from './mode';\ntype P = { view: View; mode: Mode };\nexport function Stack(p: P) {}";
+    const unchecked: string[] = [];
+    expect(argTypeProblems(story('Layouts/Stack', ''), aliased, 'Stack', unchecked).join()).toMatch(/prop view of Stack takes 2 values/);
+    expect(unchecked).toEqual(['Stack.mode (Mode)']);
   });
 });
 

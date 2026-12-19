@@ -54,15 +54,21 @@ export function retiredPaths(register, app) {
 
 /**
  * The reference of the baseline file `path` (relative to the repository root): the file at the merge base of HEAD
- * and BASE_LINE, else the file as the first commit that added it wrote it (a delete and re-add does not reset it).
+ * and BASE_LINE (local, else `origin/`), else the file as the first commit that added it wrote it (a delete and re-add does not reset it).
  * Null when git or both refs are unavailable (a shallow clone).
  */
 export function baselineReference(path, cwd) {
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   const at = (rev) => JSON.parse(git('show', `${rev}:${path}`));
-  try {
-    return at(git('merge-base', 'HEAD', BASE_LINE).trim());
-  } catch {
+  // The integration line as a local branch, else as the remote branch of a clone that never checked it out.
+  for (const line of [BASE_LINE, `origin/${BASE_LINE}`]) {
+    try {
+      return at(git('merge-base', 'HEAD', line).trim());
+    } catch {
+      // try the next ref
+    }
+  }
+  {
     try {
       // `--reverse` runs after any `-n` limit, so take the first line of the full list.
       const added = git('log', '--diff-filter=A', '--reverse', '--format=%H', '--', `:(top)${path}`).split('\n')[0];

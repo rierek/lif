@@ -7,6 +7,7 @@ const meta = {
   title: 'Molecules/ViewSwitcher',
   component: ViewSwitcher,
   parameters: { layout: 'padded' },
+  argTypes: { value: { control: 'radio', options: ['list', 'tree'] } },
   args: { value: 'list', onValueChange: fn() },
   render: function Stateful(args) {
     const [value, setValue] = useState(args.value);

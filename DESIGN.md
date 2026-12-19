@@ -30,7 +30,7 @@ Two pillars carry the design:
 
 ## Colors
 
-The FEK blue palette (`fek-theme.css`) in a light and a dark theme, decided by owner pick on 2026-12-19. Workflow tones are Catppuccin (`ctp-tones.css`); drawn as glyphs or icons on a light surface they are darkened to keep 3:1. Text that recedes uses `text-dim` and `text-faint`, never opacity. Red marks errors.
+The FEK blue palette (`fek-theme.css`) in a light and a dark theme, decided by owner pick on 2026-12-19. Workflow tones are Catppuccin (`ctp-tones.css`); drawn as glyphs or icons on a light surface they are darkened to keep 3:1. Text that recedes uses `text-dim` and `text-faint`, never opacity. Red marks errors. The word mark `lif` is Catppuccin Mauve (`--brand-mark`, as in the README banner), the one place the brand colour is not blue.
 
 ## Typography
 

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { EMPTY_STATE, toTableView } from '@/components/data-view/data-view';
-import { itemTableColumns } from '@/components/items-table/columns';
+import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import { buildWorkflow } from '@/lib/workflow';
 import { workflow } from '@/testing/items';
 import { ViewSettingsMenu } from './view-settings-menu';
@@ -9,7 +9,7 @@ import { ViewSettingsMenu } from './view-settings-menu';
 // The menu loads on the first press of the cog (useMenuTrigger): the first story to open it waits for its chunk.
 const LAZY = { timeout: 10000 };
 
-const columns = { columns: itemTableColumns(buildWorkflow(workflow)), view: toTableView(EMPTY_STATE), onView: fn() };
+const columns = { columns: itemTableColumns(buildWorkflow(workflow), NO_BLOCKED), view: toTableView(EMPTY_STATE), onView: fn() };
 const options = [
   { label: 'Hide done', checked: false, onChange: fn() },
   { label: 'Fold completed runs', checked: true, onChange: fn() }

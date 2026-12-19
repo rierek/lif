@@ -3,7 +3,7 @@ import { Settings } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { expect, fn, screen, within } from 'storybook/test';
 import { EMPTY_STATE, toTableView } from '@/components/data-view/data-view';
-import { itemTableColumns } from '@/components/items-table/columns';
+import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import { Button } from '@/components/ui/button';
 import { buildWorkflow } from '@/lib/workflow';
 import { workflow } from '@/testing/items';
@@ -30,7 +30,7 @@ const meta = {
   argTypes: { popup: { control: false } },
   args: {
     popup: { open: true, onOpenChange: fn(), trigger: { current: null }, highlight: null },
-    columns: { columns: itemTableColumns(wf), view: { ...toTableView(EMPTY_STATE), hidden: ['priority'] }, onView: fn() },
+    columns: { columns: itemTableColumns(wf, NO_BLOCKED), view: { ...toTableView(EMPTY_STATE), hidden: ['priority'] }, onView: fn() },
     options: [
       { label: 'Hide done', checked: false, onChange: fn() },
       { label: 'Fold completed runs', checked: true, onChange: fn() }
@@ -56,7 +56,7 @@ export const Default: Story = {
 
 /** Only one column shows: it stays, its item is disabled. */
 export const stateLastColumn: Story = {
-  args: { columns: { columns: itemTableColumns(wf).slice(0, 2), view: { ...toTableView(EMPTY_STATE), hidden: [itemTableColumns(wf)[1]!.id] }, onView: fn() }, options: undefined },
+  args: { columns: { columns: itemTableColumns(wf, NO_BLOCKED).slice(0, 2), view: { ...toTableView(EMPTY_STATE), hidden: [itemTableColumns(wf, NO_BLOCKED)[1]!.id] }, onView: fn() }, options: undefined },
   play: async () => {
     const columns = within(await screen.findByRole('group', { name: 'Columns' }));
     const [first] = columns.getAllByRole('menuitemcheckbox');

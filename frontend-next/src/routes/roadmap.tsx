@@ -9,7 +9,7 @@ import { toItemFilter } from '@/components/find/item-filter';
 import { ItemToolbar } from '@/components/find/item-toolbar';
 import { ViewSettingsMenu } from '@/components/find/view-settings-menu';
 import { ViewSwitcher } from '@/components/find/view-switcher';
-import { itemTableColumns } from '@/components/items-table/columns';
+import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import { ItemTable } from '@/components/items-table/item-table';
 import { ItemRoadmap } from '@/components/roadmap/item-roadmap';
 import { HelpDialog } from '@/components/shell/help-dialog';
@@ -81,7 +81,7 @@ export function RoadmapPage() {
   };
 
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
-  const tableColumns = useMemo(() => itemTableColumns(workflow), [workflow]);
+  const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
   const shownRows = useMemo(() => {
     const kept = new Set(model.rows.map((row) => row.id));
     return found.rows.filter((row) => kept.has(row.id) && !(hideDone && workflow.status(row.status).archive));

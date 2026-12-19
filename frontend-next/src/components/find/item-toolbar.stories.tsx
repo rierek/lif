@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { EMPTY_STATE, toTableView, type DataViewState } from '@/components/data-view/data-view';
-import { itemTableColumns } from '@/components/items-table/columns';
+import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import { HelpDialog } from '@/components/shell/help-dialog';
 import { buildWorkflow } from '@/lib/workflow';
 import { items, workflow } from '@/testing/items';
@@ -15,7 +15,7 @@ const wf = buildWorkflow(workflow);
 const columns = findColumns(wf, ['web', 'design']);
 
 /** The cog of a table page: the columns of the table (Items). */
-const TableSettings = <ViewSettingsMenu columns={{ columns: itemTableColumns(wf), view: toTableView(EMPTY_STATE), onView: () => {} }} />;
+const TableSettings = <ViewSettingsMenu columns={{ columns: itemTableColumns(wf, NO_BLOCKED), view: toTableView(EMPTY_STATE), onView: () => {} }} />;
 
 /** The page owns the open state of the help, as the pages do. */
 function Help() {

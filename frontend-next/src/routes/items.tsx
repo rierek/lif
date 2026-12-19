@@ -8,7 +8,7 @@ import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';
 import { ViewSettingsMenu } from '@/components/find/view-settings-menu';
 import { toTableView } from '@/components/data-view/data-view';
-import { itemTableColumns } from '@/components/items-table/columns';
+import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import { ItemTable } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { PageHeader } from '@/components/shell/page-header';
@@ -72,7 +72,7 @@ export function ItemsPage() {
   useReturnFocus(itemId, sheet.held);
 
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
-  const tableColumns = useMemo(() => itemTableColumns(workflow), [workflow]);
+  const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
   const scopable = useMemo(() => {
     const parents = new Set<string>();
     for (const row of all.values()) if (row.parentId) parents.add(row.parentId);

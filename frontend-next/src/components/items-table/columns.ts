@@ -3,7 +3,8 @@ import type { Entry, Workflow } from '@/lib/workflow';
 import type { Line } from './model';
 
 const names = (entries: readonly Entry[]) => entries.map((entry) => entry.name);
-const NONE: ReadonlySet<string> = new Set();
+/** No item is blocked: for a caller that only needs the columns' names (the view settings menu), not their sort values. */
+export const NO_BLOCKED: ReadonlySet<string> = new Set();
 
 /** A cell function for item lines; a section line gets `other`. */
 export const ofItem =
@@ -12,10 +13,10 @@ export const ofItem =
     line.kind === 'item' ? get(line) : other;
 
 /**
- * The columns of the ItemTable without their cells (the table draws those). The page also hands them to the Columns menu in its bar,
- * which needs no `blocked`: the IDs the server judges blocked, the sort values of the Blocked column.
+ * The columns of the ItemTable without their cells (the table draws those). `blocked` holds the IDs the server judges blocked, the
+ * sort values of the Blocked column; the page also hands the columns to the view settings menu, which passes `NO_BLOCKED`.
  */
-export function itemTableColumns(workflow: Workflow, blocked = NONE): Column<Line>[] {
+export function itemTableColumns(workflow: Workflow, blocked: ReadonlySet<string>): Column<Line>[] {
   return [
     // The order of the roadmap (plan sec. 20.2, 20.4): Type as a glyph, Title, ID, Status, Blocked, Priority.
     { id: 'type', title: 'Type', width: 72, order: names(workflow.types), value: ofItem((l) => l.row.type, null) },

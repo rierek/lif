@@ -44,18 +44,16 @@ flowchart LR
   Text -->|"variant=code"| Items
   ItemTable["ItemTable (Organism)"]
   Text -->|"variant=id, tone=dim"| ItemTable
-  NavigationRail["NavigationRail (Organism)"]
-  Text -->|"variant=heading"| NavigationRail
   PriorityLabel["PriorityLabel (Molecule)"]
   Text -->|"variant=meta"| PriorityLabel
   Roadmap["Roadmap (Page)"]
   Text -->|"variant=description, variant=code, variant=meta"| Roadmap
   Sidebar["Sidebar (Organism)"]
-  Text -->|"variant=heading"| Sidebar
+  Text -->|"variant=heading, tone=brand"| Sidebar
   StatusLabel["StatusLabel (Molecule)"]
   Text -->|"variant=meta"| StatusLabel
   TopNavigation["TopNavigation (Organism)"]
-  Text -->|"variant=heading"| TopNavigation
+  Text -->|"variant=heading, tone=brand"| TopNavigation
   classDef self stroke-width:3px
 ```
 

@@ -32,6 +32,16 @@ export const Default: Story = {
   }
 };
 
+/** In the Sidebar: a row of the icon column with the name beside the cog; it fades when `collapsed`, the accessible name stays. */
+export const varSidebarRow: Story = {
+  args: { collapsed: false },
+  play: async ({ canvasElement }) => {
+    const cog = within(canvasElement).getByRole('button', { name: 'App settings' });
+    await expect(cog).toHaveTextContent('App settings');
+    await expect(cog.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
+};
+
 /** Light, Dark or System: the chosen one carries the check; a pick stores the choice and the menu stays open. */
 export const interactionTheme: Story = {
   play: async ({ canvasElement }) => {

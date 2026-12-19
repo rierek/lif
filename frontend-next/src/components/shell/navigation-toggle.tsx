@@ -1,26 +1,28 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { NAVIGATION_ID } from '@/lib/use-navigation-collapsed';
+import { NAVIGATION_ROW, navigationName } from './navigation-row';
 
 type NavigationToggleProps = {
-  /** The sidebar shows (`true`, the button collapses it to the rail) or the rail (`false`, the button expands it). */
+  /** The Sidebar is expanded (`true`, the button collapses it) or collapsed (`false`, the button expands it). */
   expanded: boolean;
-  /** A click: the shell switches between Sidebar and NavigationRail. */
+  /** A click: the shell collapses or expands the Sidebar. */
   onToggle: () => void;
-  /** Take the focus when it mounts: after a toggle the other navigation mounts, and its toggle keeps the person's place. */
-  autoFocus?: boolean;
 };
 
-/** Collapses the sidebar to the narrow rail and expands it back. It names the navigation column it controls. */
-export function NavigationToggle({ expanded, onToggle, autoFocus }: NavigationToggleProps) {
+/** Collapses the Sidebar to its glyph column and expands it back. It is a row of the icon column: the glyph, and the name beside it that fades when collapsed. It names the navigation column it controls. */
+export function NavigationToggle({ expanded, onToggle }: NavigationToggleProps) {
+  const label = expanded ? 'Collapse navigation' : 'Expand navigation';
   return (
     <Button
       icon={expanded ? PanelLeftClose : PanelLeftOpen}
-      label={expanded ? 'Collapse navigation' : 'Expand navigation'}
+      label={label}
       aria-expanded={expanded}
       aria-controls={NAVIGATION_ID}
-      autoFocus={autoFocus}
+      className={NAVIGATION_ROW}
       onClick={onToggle}
-    />
+    >
+      <span className={navigationName(!expanded)}>{label}</span>
+    </Button>
   );
 }

@@ -55,6 +55,9 @@
   --hairline: color-mix(in srgb, var(--border) 60%, transparent);
   --wash: color-mix(in srgb, var(--text) 3%, transparent);
   --wash-current: color-mix(in srgb, var(--text) 5.5%, transparent);
+
+  /* the brand word mark: Catppuccin Mauve, as the README banner shows it */
+  --brand-mark: var(--ctp-mauve);
 }
 
 /* Compact on a fine pointer (above); 44 px touch targets under a coarse pointer (DESIGN.md). */
@@ -111,6 +114,7 @@
   --color-hairline: var(--hairline);
   --color-wash: var(--wash);
   --color-wash-current: var(--wash-current);
+  --color-brand-mark: var(--brand-mark);
 
   --font-sans: var(--font-ui);
   --font-heading: var(--font-ui);

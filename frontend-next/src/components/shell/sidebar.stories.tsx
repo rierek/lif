@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { NAVIGATION_ID } from '@/lib/use-navigation-collapsed';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Sidebar } from './sidebar';
@@ -11,10 +12,10 @@ const meta = {
   component: Sidebar,
   // The links need a router; the frame stands for the navigation column the toggle controls (its id). The AppShell gives the sidebar the window height, the frame here a fixed one.
   parameters: { layout: 'padded', router: { url: '/items' } },
-  args: { onToggle: fn() },
+  args: { collapsed: false, onToggle: fn() },
   decorators: [
     (Story) => (
-      <div id={NAVIGATION_ID} className="grid h-96 w-56 border border-border bg-shell p-3">
+      <div id={NAVIGATION_ID} className="grid h-96 w-fit border border-border bg-shell">
         <Story />
       </div>
     )
@@ -24,19 +25,99 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The brand and the toggle at the top, the places below, the app settings at the foot. */
+/** At desktop width, expanded: the brand mark and the toggle at the top, the places below, the app settings at the foot. */
 export const Default: Story = {
+  globals: { viewport: { value: 'desktop' } },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: 'Items' })).toHaveAttribute('aria-current', 'page');
     const sidebar = canvas.getByTestId('sidebar').getBoundingClientRect();
+    await expect(Math.round(sidebar.width)).toBe(224);
     const settings = canvas.getByRole('button', { name: 'App settings' }).getBoundingClientRect();
-    await expect(Math.round(sidebar.bottom - settings.bottom)).toBe(0);
+    await expect(Math.round(sidebar.bottom - settings.bottom)).toBe(12);
     const toggle = canvas.getByRole('button', { name: 'Collapse navigation' });
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(Math.round(toggle.getBoundingClientRect().top - sidebar.top)).toBeLessThan(8);
     await userEvent.click(toggle);
     await expect(args.onToggle).toHaveBeenCalledOnce();
+  }
+};
+
+/** At tablet width, expanded (after the person expanded it). */
+export const varTabletExpanded: Story = {
+  globals: { viewport: { value: 'tablet' } },
+  play: async ({ canvasElement }) => {
+    await expect(Math.round(within(canvasElement).getByTestId('sidebar').getBoundingClientRect().width)).toBe(224);
+  }
+};
+
+const collapsedPlay: Story['play'] = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  await expect(Math.round(canvas.getByTestId('sidebar').getBoundingClientRect().width)).toBe(56);
+  // The names stay the accessible names and the tooltips; only the glyphs are visible.
+  await expect(canvas.getByRole('link', { name: 'Items' })).toHaveAttribute('title', 'Items');
+  await expect(canvas.getByRole('button', { name: 'Expand navigation' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(canvas.getByRole('button', { name: 'App settings' })).toHaveAttribute('title', 'App settings');
+};
+
+/** At desktop width, collapsed: glyphs only in 56 px, each named by its tooltip. */
+export const stateCollapsed: Story = {
+  globals: { viewport: { value: 'desktop' } },
+  args: { collapsed: true },
+  play: collapsedPlay
+};
+
+/** At tablet width, collapsed (its default). */
+export const stateCollapsedTablet: Story = {
+  globals: { viewport: { value: 'tablet' } },
+  args: { collapsed: true },
+  play: collapsedPlay
+};
+
+/** The toggle collapses and expands the Sidebar: the brand mark, the toggle, every glyph and the cog keep their x and y (within 1 px). */
+export const interactionGlyphsStay: Story = {
+  render: function Toggling(args) {
+    const [collapsed, setCollapsed] = useState(false);
+    return (
+      <Sidebar
+        collapsed={collapsed}
+        onToggle={() => {
+          setCollapsed(!collapsed);
+          args.onToggle();
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const sidebar = canvas.getByTestId('sidebar');
+    // The brand mark, the toggle, the links and the cog, each with its glyph.
+    const anchors = () => [canvas.getByText('lif'), ...sidebar.querySelectorAll('button, a, svg')].map((el) => {
+      const { x, y } = el.getBoundingClientRect();
+      return { x, y };
+    });
+    await expect(Math.round(sidebar.getBoundingClientRect().width)).toBe(224);
+    const expanded = anchors();
+    // The brand mark, two buttons, two links, four glyphs.
+    await expect(expanded).toHaveLength(9);
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Collapse navigation' }));
+    // The width change is a transition: wait for its end.
+    await waitFor(() => expect(Math.round(sidebar.getBoundingClientRect().width)).toBe(56));
+    const collapsed = anchors();
+    for (const [i, a] of expanded.entries()) {
+      await expect(Math.abs(collapsed[i].x - a.x)).toBeLessThanOrEqual(1);
+      await expect(Math.abs(collapsed[i].y - a.y)).toBeLessThanOrEqual(1);
+    }
+    // The toggle is the same button: the keyboard keeps its place.
+    await expect(canvas.getByRole('button', { name: 'Expand navigation' })).toHaveFocus();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Expand navigation' }));
+    await waitFor(() => expect(Math.round(sidebar.getBoundingClientRect().width)).toBe(224));
+    const again = anchors();
+    for (const [i, a] of expanded.entries()) {
+      await expect(Math.abs(again[i].x - a.x)).toBeLessThanOrEqual(1);
+      await expect(Math.abs(again[i].y - a.y)).toBeLessThanOrEqual(1);
+    }
   }
 };
 

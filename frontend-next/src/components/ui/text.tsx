@@ -23,12 +23,12 @@ const COLOUR: Record<keyof typeof ROLE, string> = {
   id: 'text-text-faint',
   code: 'text-text'
 };
-const TONE = { dim: 'text-text-dim', danger: 'text-status-danger' } as const;
+const TONE = { dim: 'text-text-dim', danger: 'text-status-danger', brand: 'text-brand-mark' } as const;
 
 type TextProps = Omit<useRender.ComponentProps<'span'>, 'className'> & {
   /** The text role: size, weight, family and colour. */
   variant: keyof typeof ROLE;
-  /** Overrides the colour of the role: `dim` for done or context rows, `danger` for an error. */
+  /** Overrides the colour of the role: `dim` for done or context rows, `danger` for an error, `brand` for the word mark (`--brand-mark`). */
   tone?: keyof typeof TONE;
 };
 

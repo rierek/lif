@@ -11,13 +11,14 @@ export class ShellPage {
   /** Every href on the page. */
   hrefs = () => this.page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
 
-  /** The navigation of the window's width: the sidebar on a desktop, the rail on a tablet, the bottom bar on a phone. */
+  /** The navigation of the window's width: the sidebar on a desktop (expanded) and a tablet (collapsed), the bottom bar on a phone. */
   navigation = () => this.page.getByRole('navigation', { name: 'Main' });
-  sidebar = () => this.page.getByTestId('sidebar');
-  rail = () => this.page.getByTestId('navigation-rail');
+  /** The expanded sidebar (glyphs with names) and the collapsed one (glyphs only): the same part, told apart by `data-collapsed`. */
+  sidebar = () => this.page.locator('[data-testid=sidebar][data-collapsed=false]');
+  collapsedSidebar = () => this.page.locator('[data-testid=sidebar][data-collapsed=true]');
   bottomBar = () => this.page.getByTestId('bottom-navigation');
   navLinkNames = () => this.navigation().getByRole('link').allTextContents();
-  /** The toggle at the top of the navigation column: "Collapse navigation" beside the sidebar, "Expand navigation" in the rail. */
+  /** The toggle at the top of the navigation column: "Collapse navigation" in the expanded sidebar, "Expand navigation" in the collapsed one. */
   collapse = () => this.page.getByRole('button', { name: 'Collapse navigation' });
   expand = () => this.page.getByRole('button', { name: 'Expand navigation' });
 }

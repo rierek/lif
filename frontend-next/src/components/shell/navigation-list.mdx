@@ -7,7 +7,7 @@ import * as Stories from './navigation-list.stories';
 
 ## Purpose
 
-The links to the places of the app as one navigation landmark, the link of the current place marked. Sidebar, NavigationRail and BottomNavigation compose it, each in its own density.
+The links to the places of the app as one navigation landmark, the link of the current place marked. Sidebar and BottomNavigation compose it, each in its own density.
 
 Use it for the main navigation between places. Links inside a page, or a list of items, are no NavigationList.
 
@@ -30,8 +30,6 @@ flowchart LR
   Icon --> NavigationList
   BottomNavigation["BottomNavigation (Organism)"]
   NavigationList -->|"density=tab"| BottomNavigation
-  NavigationRail["NavigationRail (Organism)"]
-  NavigationList -->|"density=rail"| NavigationRail
   Sidebar["Sidebar (Organism)"]
   NavigationList -->|"density=row"| Sidebar
   classDef self stroke-width:3px
@@ -41,28 +39,14 @@ flowchart LR
 
 ## Decisions & Information
 
-- One Molecule for the markup of the three navigations (`<nav>`, links, `aria-current`): it has three callers, so the seam is real (plan, sec. 14).
-- The current place keeps the brand wash it had in the shell; glyphs show in the rail and the tabs only, where the name is small.
+- One Molecule for the markup of the navigations (`<nav>`, links, `aria-current`): two callers, so the seam is real (plan, sec. 14 and 20.6).
+- The current place keeps the brand wash it had in the shell. Every link shows its glyph; in the `row` density the glyph sits in the icon column of the Sidebar (14 px inside the link), so it does not move when the names fade.
 
 ### Information
 
 Each link is plain or current (`aria-current="page"`, set by the router).
 
 ## Variants
-
-### Rail
-
-#### Purpose
-
-Glyph above a small name in a narrow column (the rail of a tablet).
-
-#### Preview
-
-<Canvas of={Stories.varRail} />
-
-#### Decisions & Information
-
-None recorded.
 
 ### Tab
 
@@ -80,7 +64,19 @@ None recorded.
 
 ## States
 
-None.
+### Collapsed
+
+#### Purpose
+
+The names fade out (`collapsed`); each link keeps its name as accessible name and as the native tooltip (`title`), and the glyph stays where it was.
+
+#### Preview
+
+<Canvas of={Stories.stateCollapsed} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## Accessibility
 

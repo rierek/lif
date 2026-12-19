@@ -12,7 +12,11 @@ type TopNavigationProps = {
 export function TopNavigation({ standalone = false }: TopNavigationProps) {
   return (
     <Stack direction="row" align="center" gap={2}>
-      {standalone && <Text variant="heading">lif</Text>}
+      {standalone && (
+        <Text variant="heading" tone="brand">
+          lif
+        </Text>
+      )}
       <ConnectionIndicator />
       {standalone && <AppSettingsMenu />}
     </Stack>

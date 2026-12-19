@@ -33,7 +33,7 @@ flowchart LR
   Stack["Stack (Layout)"]
   Stack -->|"direction=row, align=center"| TopNavigation
   Text["Text (Atom)"]
-  Text -->|"variant=heading"| TopNavigation
+  Text -->|"variant=heading, tone=brand"| TopNavigation
   Root["Root (Page)"]
   TopNavigation --> Root
   classDef self stroke-width:3px
@@ -44,7 +44,7 @@ flowchart LR
 ## Decisions & Information
 
 - Was AppBar in the register; its ID `lif.organism.app-bar` stays (owner names, catalogue 3).
-- One prop for the brand and the app settings: they always come and go together. Since wave 8 only a phone is standalone; the NavigationRail of a tablet carries both.
+- One prop for the brand and the app settings: they always come and go together. Since wave 8 only a phone is standalone; the Sidebar of a tablet carries both.
 
 ### Information
 

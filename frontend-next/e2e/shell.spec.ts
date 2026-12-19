@@ -7,19 +7,19 @@ const TABLET = TABLET_REM * 16;
 const DESKTOP = DESKTOP_REM * 16;
 
 test.describe('shell layout', () => {
-  test('sidebar from 1024 px, rail from 768 px, bottom navigation below it, one at a time', async ({ page, app }) => {
+  test('expanded sidebar from 1024 px, collapsed sidebar from 768 px, bottom navigation below it, one at a time', async ({ page, app }) => {
     await app.goto('/items');
     for (const [width, shown] of [
       [DESKTOP, 'sidebar'],
-      [DESKTOP - 1, 'rail'],
-      [TABLET, 'rail'],
+      [DESKTOP - 1, 'collapsedSidebar'],
+      [TABLET, 'collapsedSidebar'],
       [TABLET - 1, 'bottomBar'],
       [1280, 'sidebar'],
       [390, 'bottomBar']
     ] as const) {
       await page.setViewportSize({ width, height: 800 });
       await expect(app.shell[shown]()).toBeVisible();
-      for (const other of (['sidebar', 'rail', 'bottomBar'] as const).filter((n) => n !== shown)) await expect(app.shell[other]()).toHaveCount(0);
+      for (const other of (['sidebar', 'collapsedSidebar', 'bottomBar'] as const).filter((n) => n !== shown)) await expect(app.shell[other]()).toHaveCount(0);
       await expect(app.shell.navigation()).toHaveCount(1);
     }
   });
@@ -73,18 +73,19 @@ test.describe('shell layout', () => {
 });
 
 test.describe('collapsible navigation', () => {
-  test('a desktop starts expanded; collapsed it shows the rail, gives the page the width and keeps the choice over a reload', async ({ page, app }) => {
+  test('a desktop starts expanded; collapsed it shows glyphs only, gives the page the width and keeps the choice over a reload', async ({ page, app }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await app.goto('/items');
     await expect(app.shell.sidebar()).toBeVisible();
     const wide = (await page.locator('main').boundingBox())!.width;
     await app.shell.collapse().click();
-    await expect(app.shell.rail()).toBeVisible();
+    await expect(app.shell.collapsedSidebar()).toBeVisible();
     await expect(app.shell.sidebar()).toHaveCount(0);
     await expect(app.shell.expand()).toBeFocused();
-    expect((await page.locator('main').boundingBox())!.width).toBeGreaterThan(wide + 100);
+    // The width change is a short transition: the page takes the freed width when it ends.
+    await expect.poll(async () => (await page.locator('main').boundingBox())!.width).toBeGreaterThan(wide + 100);
     await page.reload();
-    await expect(app.shell.rail()).toBeVisible();
+    await expect(app.shell.collapsedSidebar()).toBeVisible();
     await app.shell.expand().click();
     await expect(app.shell.sidebar()).toBeVisible();
     await page.reload();
@@ -94,17 +95,17 @@ test.describe('collapsible navigation', () => {
   test('a tablet starts collapsed; the choice then holds at every width but a phone', async ({ page, app }) => {
     await page.setViewportSize({ width: 900, height: 1000 });
     await app.goto('/items');
-    await expect(app.shell.rail()).toBeVisible();
+    await expect(app.shell.collapsedSidebar()).toBeVisible();
     await app.shell.expand().click();
     await expect(app.shell.sidebar()).toBeVisible();
     await page.reload();
     await expect(app.shell.sidebar()).toBeVisible();
     await app.shell.collapse().click();
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(app.shell.rail()).toBeVisible();
+    await expect(app.shell.collapsedSidebar()).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(app.shell.bottomBar()).toBeVisible();
-    await expect(app.shell.rail()).toHaveCount(0);
+    await expect(app.shell.collapsedSidebar()).toHaveCount(0);
   });
 });
 
@@ -133,9 +134,9 @@ test.describe('touch desktop', () => {
 test.describe('touch tablet', () => {
   test.use({ viewport: SIZES.tablet, hasTouch: true });
 
-  test('the rail, its toggle and the app settings are touch targets of at least 44 px', async ({ page, app }) => {
+  test('the collapsed sidebar, its toggle and the app settings are touch targets of at least 44 px', async ({ page, app }) => {
     await app.goto('/items');
-    await expect(app.shell.rail()).toBeVisible();
+    await expect(app.shell.collapsedSidebar()).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const targets = [
       ...(await app.shell.navigation().getByRole('link').all()),

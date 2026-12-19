@@ -4,7 +4,6 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { NAVIGATION_KEY, useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 import { AppShell } from './app-shell';
 import { BottomNavigation } from './bottom-navigation';
-import { NavigationRail } from './navigation-rail';
 import { PageFooter } from './page-footer';
 import { PageHeader } from './page-header';
 import { Sidebar } from './sidebar';
@@ -18,17 +17,17 @@ const page = (
   </>
 );
 const toggle = fn();
+const sidebarWidth = (canvasElement: HTMLElement) => Math.round(within(canvasElement).getByTestId('sidebar').getBoundingClientRect().width);
 
 const meta = {
   title: 'Layouts/AppShell',
   component: AppShell,
   // The navigation links need a router; the story is on the items page.
   parameters: { layout: 'fullscreen', router: { url: '/items' } },
-  argTypes: { variant: { control: 'radio', options: ['desktop', 'tablet', 'phone'] }, navigationWidth: { control: 'radio', options: ['wide', 'narrow'] } },
+  argTypes: { variant: { control: 'radio', options: ['desktop', 'tablet', 'phone'] } },
   args: {
     variant: 'desktop',
     navigation: <Sidebar onToggle={toggle} />,
-    navigationWidth: 'wide',
     topNavigation: <TopNavigation />,
     main: page,
     footer: <PageFooter />,
@@ -44,7 +43,7 @@ export const Default: Story = {
   globals: { viewport: { value: 'desktop' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('sidebar')).toBeVisible();
+    await expect(sidebarWidth(canvasElement)).toBe(224);
     await expect(canvas.getByRole('complementary')).toHaveAttribute('id', 'app-navigation');
     await expect(canvas.queryByTestId('bottom-navigation')).toBeNull();
     await expect(canvas.getByRole('main')).toHaveTextContent('Story-only page content.');
@@ -52,37 +51,33 @@ export const Default: Story = {
   }
 };
 
-/** A desktop with the navigation collapsed: the rail in the narrow column, the page takes the freed width. */
+/** A desktop with the navigation collapsed: the Sidebar shows glyphs only in 56 px, the page takes the freed width. */
 export const varDesktopCollapsed: Story = {
   globals: { viewport: { value: 'desktop' } },
-  args: { navigation: <NavigationRail onToggle={toggle} />, navigationWidth: 'narrow' },
+  args: { navigation: <Sidebar collapsed onToggle={toggle} /> },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('navigation-rail')).toBeVisible();
-    await expect(canvas.getByRole('complementary').getBoundingClientRect().width).toBe(80);
+    await expect(sidebarWidth(canvasElement)).toBe(56);
   }
 };
 
-/** A tablet: the rail beside the page (its default); the rail carries the brand and the app settings. */
+/** A tablet: the collapsed Sidebar beside the page (its default); it carries the brand mark and the app settings. */
 export const varTablet: Story = {
   globals: { viewport: { value: 'tablet' } },
-  args: { variant: 'tablet', navigation: <NavigationRail onToggle={toggle} />, navigationWidth: 'narrow' },
+  args: { variant: 'tablet', navigation: <Sidebar collapsed onToggle={toggle} /> },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('navigation-rail')).toBeVisible();
-    await expect(canvas.queryByTestId('sidebar')).toBeNull();
+    await expect(sidebarWidth(canvasElement)).toBe(56);
     await expect(canvas.getByRole('complementary')).toContainElement(canvas.getByRole('button', { name: 'App settings' }));
   }
 };
 
-/** A tablet with the navigation expanded: the sidebar in the wide column. */
+/** A tablet with the navigation expanded: the Sidebar with names in 224 px. */
 export const varTabletExpanded: Story = {
   globals: { viewport: { value: 'tablet' } },
   args: { variant: 'tablet' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('sidebar')).toBeVisible();
-    await expect(canvas.getByRole('complementary').getBoundingClientRect().width).toBe(224);
+    await expect(sidebarWidth(canvasElement)).toBe(224);
   }
 };
 
@@ -104,14 +99,7 @@ function Wired() {
   return (
     <AppShell
       variant="desktop"
-      navigation={
-        navigation.collapsed ? (
-          <NavigationRail onToggle={navigation.toggle} focusToggle={navigation.toggled} />
-        ) : (
-          <Sidebar onToggle={navigation.toggle} focusToggle={navigation.toggled} />
-        )
-      }
-      navigationWidth={navigation.collapsed ? 'narrow' : 'wide'}
+      navigation={<Sidebar collapsed={navigation.collapsed} onToggle={navigation.toggle} />}
       topNavigation={<TopNavigation />}
       main={page}
     />
@@ -127,19 +115,19 @@ function Remountable() {
   return <Wired key={mount} />;
 }
 
-/** The toggle collapses the sidebar to the rail, the focus moves to the new toggle, and the choice survives a remount (which takes no focus). */
+/** The toggle collapses the Sidebar and keeps the focus (the same button), and the stored choice survives a remount of the shell. */
 export const interactionCollapse: Story = {
   globals: { viewport: { value: 'desktop' } },
   render: () => <Remountable />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Collapse navigation' }));
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Expand navigation' })).toHaveFocus());
+    await waitFor(() => expect(sidebarWidth(canvasElement)).toBe(56));
+    await expect(canvas.getByRole('button', { name: 'Expand navigation' })).toHaveFocus();
     await expect(localStorage.getItem(NAVIGATION_KEY)).toBe('collapsed');
+    // A remount starts the hook afresh: it reads the choice from the storage.
     window.dispatchEvent(new Event('remount'));
-    await waitFor(() => expect(canvas.getByTestId('navigation-rail')).toBeVisible());
-    await expect(canvas.queryByTestId('sidebar')).toBeNull();
-    // Only the toggle takes the focus: a later remount leaves it where it is.
-    await expect(canvas.getByRole('button', { name: 'Expand navigation' })).not.toHaveFocus();
+    await waitFor(() => expect(canvas.getByTestId('sidebar')).toHaveAttribute('data-collapsed', 'true'));
+    await expect(canvas.getByRole('button', { name: 'Expand navigation' })).toHaveAttribute('aria-expanded', 'false');
   }
 };

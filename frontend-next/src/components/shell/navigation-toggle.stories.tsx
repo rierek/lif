@@ -22,7 +22,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Beside the sidebar: it collapses the navigation to the rail. */
+/** In the expanded Sidebar: it collapses the navigation to its glyphs. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const toggle = within(canvasElement).getByRole('button', { name: 'Collapse navigation' });
@@ -31,7 +31,7 @@ export const Default: Story = {
   }
 };
 
-/** In the rail: it expands the navigation to the sidebar. */
+/** In the collapsed Sidebar: it expands the navigation. */
 export const stateCollapsed: Story = {
   args: { expanded: false },
   play: async ({ canvasElement }) => {

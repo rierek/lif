@@ -7,9 +7,9 @@ import * as Stories from './sidebar.stories';
 
 ## Purpose
 
-The wide navigation: the brand and the toggle at the top, the places below, the app settings at the foot.
+The navigation beside the page: the brand mark and the toggle at the top, the places below, the app settings at the foot.
 
-The AppShell shows it beside the page when the navigation is expanded: on a desktop by default, on a tablet when the person expands it. Its toggle collapses it to the NavigationRail; a phone shows BottomNavigation.
+Expanded it is 224 px wide and shows glyphs with names; collapsed it is 56 px and shows glyphs only. The AppShell shows it on a desktop (expanded by default) and on a tablet (collapsed by default); its toggle switches the state. A phone shows BottomNavigation instead.
 
 ## Preview
 
@@ -28,14 +28,14 @@ flowchart LR
   Sidebar["Sidebar (Organism)"]:::self
   AppSettingsMenu["AppSettingsMenu (Molecule)"]
   AppSettingsMenu -->|"align=start"| Sidebar
+  NavigationColumn["NavigationColumn (Layout)"]
+  NavigationColumn --> Sidebar
   NavigationList["NavigationList (Molecule)"]
   NavigationList -->|"density=row"| Sidebar
   NavigationToggle["NavigationToggle (Molecule)"]
-  NavigationToggle -->|"expanded=true"| Sidebar
-  Stack["Stack (Layout)"]
-  Stack -->|"justify=between, direction=row, align=center"| Sidebar
+  NavigationToggle --> Sidebar
   Text["Text (Atom)"]
-  Text -->|"variant=heading"| Sidebar
+  Text -->|"variant=heading, tone=brand"| Sidebar
   Root["Root (Page)"]
   Sidebar --> Root
   classDef self stroke-width:3px
@@ -45,24 +45,69 @@ flowchart LR
 
 ## Decisions & Information
 
-- An Organism: it composes the Molecules NavigationList, NavigationToggle and AppSettingsMenu with the destination data (plan, sec. 14 and 20).
-- The brand is flush with the column padding, the edge of the link washes; the shell had it inset by the link padding. An Organism sets no padding.
+- An Organism: it composes the Layout NavigationColumn and the Molecules NavigationList, NavigationToggle and AppSettingsMenu with the destination data (plan, sec. 14 and 20.6). It replaces the NavigationRail (retired): one part with a `collapsed` prop, so no part is swapped at a toggle.
+- One icon column in both states (NavigationColumn and the rows of the Molecules): the same 6 px padding, 44 px rows and 14 px inside each row put the centre of every glyph 28 px from the edge. The brand mark, the toggle (first row under the brand), the places and the cog keep their x and y; only the names fade in to the right of the glyphs.
+- Collapsed, a name stays the accessible name and the tooltip is the native `title` of the link or button (no Base UI Tooltip: it would move floating-ui into the first load, and nothing else in the app uses one). A native title shows on hover only, not on keyboard focus; the accessible name is there either way.
+- The width change is a short transition (`--motion-open`, `--ease-out-expo` of `lif-theme.css`); the names fade with it, the glyphs do not move. The global reduced-motion rule of `lif-theme.css` switches it off.
+- The brand mark `lif` takes `--brand-mark` (Catppuccin Mauve) through the `brand` tone of Text.
 
 ### Information
 
-One look.
+Expanded or collapsed.
 
 ## Variants
 
-None.
+### TabletExpanded
+
+#### Purpose
+
+At tablet width, expanded (after the person expanded it).
+
+#### Preview
+
+<Canvas of={Stories.varTabletExpanded} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## States
 
-None.
+### Collapsed
+
+#### Purpose
+
+At desktop width, collapsed: glyphs only in 56 px, each named by its tooltip.
+
+#### Preview
+
+<Canvas of={Stories.stateCollapsed} />
+
+#### Decisions & Information
+
+None recorded.
+
+### CollapsedTablet
+
+#### Purpose
+
+At tablet width, collapsed (its default).
+
+#### Preview
+
+<Canvas of={Stories.stateCollapsedTablet} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## Accessibility
 
-The NavigationList inside is the `navigation` landmark; the AppShell wraps the column in an `aside`. Tab order: the toggle, the links, then the app settings.
+The NavigationList inside is the `navigation` landmark; the AppShell wraps the column in an `aside`. Tab order: the toggle, the links, then the app settings. The toggle is the same button in both states, so it keeps the focus.
+
+The toggle keeps every glyph where it is (within 1 px).
+
+<Canvas of={Stories.interactionGlyphsStay} />
 
 The cog at the foot opens the app settings; the theme is their first entry.
 

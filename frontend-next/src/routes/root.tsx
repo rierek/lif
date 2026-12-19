@@ -1,7 +1,6 @@
 import { Outlet } from '@tanstack/react-router';
 import { AppShell } from '@/components/shell/app-shell';
 import { BottomNavigation } from '@/components/shell/bottom-navigation';
-import { NavigationRail } from '@/components/shell/navigation-rail';
 import { PageFooter } from '@/components/shell/page-footer';
 import { Sidebar } from '@/components/shell/sidebar';
 import { THEME } from '@/components/shell/theme';
@@ -12,7 +11,7 @@ import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 
 /**
  * The root route: the app shell for the width of the window, the current page in its main area. On a desktop and a tablet the
- * navigation is the Sidebar or, collapsed, the NavigationRail (by width until the person chooses); a phone has the bottom bar.
+ * navigation is the Sidebar, expanded or collapsed (by width until the person chooses); a phone has the bottom bar.
  */
 export function Root() {
   useApplyTheme(THEME);
@@ -21,14 +20,7 @@ export function Root() {
   return (
     <AppShell
       variant={variant}
-      navigation={
-        navigation.collapsed ? (
-          <NavigationRail onToggle={navigation.toggle} focusToggle={navigation.toggled} />
-        ) : (
-          <Sidebar onToggle={navigation.toggle} focusToggle={navigation.toggled} />
-        )
-      }
-      navigationWidth={navigation.collapsed ? 'narrow' : 'wide'}
+      navigation={<Sidebar collapsed={navigation.collapsed} onToggle={navigation.toggle} />}
       topNavigation={<TopNavigation standalone={variant === 'phone'} />}
       main={<Outlet />}
       footer={<PageFooter />}

@@ -7,9 +7,9 @@ import * as Stories from './navigation-toggle.stories';
 
 ## Purpose
 
-Collapses the Sidebar to the narrow NavigationRail and expands it back, so a narrow desktop or a tablet keeps room for the views.
+Collapses the Sidebar to its glyph column and expands it back, so a narrow desktop or a tablet keeps room for the views.
 
-Use it once, at the top of the Sidebar and of the NavigationRail. A phone has no navigation beside the page and no toggle.
+Use it once, in the first row under the brand mark of the Sidebar. A phone has no navigation beside the page and no toggle.
 
 ## Preview
 
@@ -28,10 +28,8 @@ flowchart LR
   NavigationToggle["NavigationToggle (Molecule)"]:::self
   Button["Button (Atom)"]
   Button --> NavigationToggle
-  NavigationRail["NavigationRail (Organism)"]
-  NavigationToggle -->|"expanded=false"| NavigationRail
   Sidebar["Sidebar (Organism)"]
-  NavigationToggle -->|"expanded=true"| Sidebar
+  NavigationToggle --> Sidebar
   classDef self stroke-width:3px
 ```
 
@@ -39,13 +37,13 @@ flowchart LR
 
 ## Decisions & Information
 
-- Collapsed is the existing NavigationRail (glyph and small name, 80 px), expanded the Sidebar (224 px), on desktop and tablet alike: no new part, the names stay visible (owner request, 2026-12-19; plan sec. 20).
+- Collapsed is the same Sidebar with glyphs only (56 px), expanded the Sidebar with names (224 px), on desktop and tablet alike. The toggle is one fixed place, the first row of the icon column, in both states (owner feedback, 2026-12-19; plan sec. 20.6).
 - Until the person chooses, the width decides: a desktop expanded, a tablet collapsed. The choice persists per browser (`src/lib/use-navigation-collapsed.ts`, key `lif.navigation`) and then holds at every width except a phone.
-- No keyboard shortcut and no width animation.
+- No keyboard shortcut. The width animation belongs to the Sidebar.
 
 ### Information
 
-A ghost icon button: `PanelLeftClose` beside the sidebar, `PanelLeftOpen` in the rail.
+A ghost button: `PanelLeftClose` when expanded, `PanelLeftOpen` when collapsed. The text beside the glyph (`children`) is the Sidebar's; the accessible name stays "Collapse navigation" or "Expand navigation".
 
 ## Variants
 
@@ -57,7 +55,7 @@ None.
 
 #### Purpose
 
-In the rail: it expands the navigation to the sidebar.
+In the collapsed Sidebar: it expands the navigation.
 
 #### Preview
 
@@ -69,7 +67,7 @@ None recorded.
 
 ## Accessibility
 
-A button named "Collapse navigation" or "Expand navigation", with `aria-expanded` and `aria-controls` on the navigation column (the aside of AppShell). After a toggle the other navigation mounts and its toggle takes the focus, so the keyboard keeps its place. Under a coarse pointer it is a 44 px target.
+A button named "Collapse navigation" or "Expand navigation", with `aria-expanded` and `aria-controls` on the navigation column (the aside of AppShell). The Sidebar stays mounted across a toggle, so the focus stays on the toggle. Under a coarse pointer it is a 44 px target.
 
 A click flips `aria-expanded`, the glyph and the name.
 

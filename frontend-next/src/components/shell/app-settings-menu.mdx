@@ -9,7 +9,7 @@ import * as Stories from './app-settings-menu.stories';
 
 The one settings entry of the app: a cog named "App settings" that opens a menu. The theme (Light, Dark, System) is its first entry; later settings of the app join the same menu.
 
-Use it once per shell: at the foot of the Sidebar or the NavigationRail, in the top bar on a phone. A view's own settings (the roadmap's "Settings") stay with the view.
+Use it once per shell: at the foot of the Sidebar, in the top bar on a phone. A view's own settings ("View settings", the cog of its toolbar) stay with the view.
 
 ## Preview
 
@@ -30,8 +30,6 @@ flowchart LR
   AppSettingsPopup --> AppSettingsMenu
   Button["Button (Atom)"]
   Button -->|"label=App settings"| AppSettingsMenu
-  NavigationRail["NavigationRail (Organism)"]
-  AppSettingsMenu -->|"align=start"| NavigationRail
   Sidebar["Sidebar (Organism)"]
   AppSettingsMenu -->|"align=start"| Sidebar
   TopNavigation["TopNavigation (Organism)"]
@@ -44,7 +42,7 @@ flowchart LR
 ## Decisions & Information
 
 - Replaces ThemeSwitcher (retired): the theme moved behind a cog because more settings will follow (owner, 2026-12-19; plan sec. 20).
-- The label "App settings" differs from the roadmap toolbar cog ("Settings" of the view), so the two never read alike.
+- The label "App settings" differs from the toolbar cog of a list page ("View settings"), so the two never read alike.
 - It only stores the choice (FEK `theme-store.ts`, key `lif.theme`); the root route applies it.
 - The cog is a plain Button with the FEK `useMenuTrigger`; its menu (AppSettingsPopup) loads on the first focus, hover or press, so the Base UI menu code (about 45 kB gzip) stays out of the first load, as the table menus do. A DropdownMenu with its trigger would put the shell over the size budget.
 
@@ -54,7 +52,19 @@ A ghost icon button with the `Settings` glyph; the menu marks the chosen theme w
 
 ## Variants
 
-None.
+### SidebarRow
+
+#### Purpose
+
+In the Sidebar (`collapsed` set): a row of the icon column, 44 px high, with the name "App settings" beside the cog. The name fades when the Sidebar is collapsed and stays the accessible name; the title is the tooltip.
+
+#### Preview
+
+<Canvas of={Stories.varSidebarRow} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## States
 

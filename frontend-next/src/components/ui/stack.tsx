@@ -18,7 +18,7 @@ export type StackProps = Omit<ComponentProps<'div'>, 'className' | 'style'> & {
   justify?: keyof typeof JUSTIFY;
   /** Across the line: `stretch` (default) makes each child as wide (column) or tall (row) as the stack; `start` and `center` keep their own size. */
   align?: keyof typeof ALIGN;
-  /** `dim`: the content may be out of date (a stale connection) and recedes by colour. `text-dim` passes AA on canvas, shell, group and the selected wash; the parts inside must not sit on tile or inset. */
+  /** `dim`: the content may be out of date (a stale connection) and recedes by colour. `text-dim` passes AA on every surface of the ladder and on the selected wash. */
   tone?: keyof typeof TONE;
 };
 

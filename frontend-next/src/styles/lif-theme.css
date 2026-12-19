@@ -3,13 +3,14 @@
  * Components use these names; the values below are the defaults. A Lab page may override them from a
  * Storybook-only `lab.css`.
  *
- * Text colours (`--text-dim`, `--text-faint`) pass AA contrast only on canvas, shell and group; never on tile or inset.
+ * Text colours pass AA contrast: `--text-dim` on every surface of the ladder (inset, the hover surface, included);
+ * `--text-faint` only on canvas, shell and group, never on tile or inset.
  * Rows recede by colour, never by opacity.
  */
 
 :root {
   /* text colours */
-  --text-dim: #54627a;
+  --text-dim: #526077;
   --text-faint: #5f6d82;
 
   /* fonts */

@@ -81,6 +81,22 @@ export const stateRowSelected: Story = {
   }
 };
 
+// The relative luminance of a CSS colour as the browser paints it (WCAG 2): a canvas turns any colour into pixels.
+function luminance(colour: string): number {
+  const ctx = document.createElement('canvas').getContext('2d')!;
+  ctx.fillStyle = colour;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+};
+
 /** No live connection: the list may be out of date and recedes by colour, not by opacity, and keeps AA (the axe check runs). */
 export const stateStale: Story = {
   parameters: { stale: true },
@@ -88,6 +104,11 @@ export const stateStale: Story = {
     const frame = canvasElement.querySelector<HTMLElement>('[data-stale]')!;
     await expect(getComputedStyle(frame).opacity).toBe('1');
     const title = within(canvasElement).getAllByTestId('title')[0]!;
-    await expect(getComputedStyle(title).color).toBe(getComputedStyle(frame).color);
+    const text = getComputedStyle(title).color;
+    await expect(text).toBe(getComputedStyle(frame).color);
+    // Axe does not see hover: the row text keeps AA on the hover surface (`inset`) too.
+    const inset = getComputedStyle(document.documentElement).getPropertyValue('--inset').trim();
+    await expect(inset).toMatch(/^#/);
+    await expect(contrast(text, inset)).toBeGreaterThanOrEqual(4.5);
   }
 };

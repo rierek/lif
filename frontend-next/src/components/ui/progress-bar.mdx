@@ -26,8 +26,10 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ProgressBar["ProgressBar (Atom)"]:::self
+  ItemRoadmap["ItemRoadmap (Organism)"]
+  ProgressBar -->|"label=Work done"| ItemRoadmap
   ItemRow["ItemRow (Organism)"]
-  ProgressBar -->|"label=Children done"| ItemRow
+  ProgressBar -->|"label=Work done"| ItemRow
   classDef self stroke-width:3px
 ```
 
@@ -35,7 +37,7 @@ flowchart LR
 
 ## Decisions & Information
 
-None recorded.
+- The bar fills its cell (wave 7): a GridRow cell sets the width, 4rem (`meter`) or 8.75rem (`bar`, the roadmap).
 
 ### Information
 

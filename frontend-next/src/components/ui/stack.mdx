@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Stack["Stack (Layout)"]:::self
+  HelpDialog["HelpDialog (Organism)"]
+  Stack -->|"direction=row, align=center"| HelpDialog
   Items["Items (Page)"]
   Stack --> Items
   ItemTable["ItemTable (Organism)"]
@@ -34,6 +36,8 @@ flowchart LR
   Stack --> ItemToolbar
   NavigationRail["NavigationRail (Organism)"]
   Stack --> NavigationRail
+  Roadmap["Roadmap (Page)"]
+  Stack -->|"direction=row, align=center"| Roadmap
   Sidebar["Sidebar (Organism)"]
   Stack -->|"justify=between, align=start"| Sidebar
   TopNavigation["TopNavigation (Organism)"]

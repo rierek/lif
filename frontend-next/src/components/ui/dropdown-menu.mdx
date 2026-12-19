@@ -32,6 +32,8 @@ flowchart LR
   Text -->|"variant=label"| DropdownMenu
   ItemMenu["ItemMenu (Molecule)"]
   DropdownMenu --> ItemMenu
+  Roadmap["Roadmap (Page)"]
+  DropdownMenu --> Roadmap
   classDef self stroke-width:3px
 ```
 
@@ -47,7 +49,19 @@ A highlighted item takes the inset wash; a danger item is red; the popup sits on
 
 ## Variants
 
-None.
+### Settings
+
+#### Purpose
+
+Settings that are on or off (the roadmap's gear): a click flips one and the menu stays open.
+
+#### Preview
+
+<Canvas of={Stories.varSettings} />
+
+#### Decisions & Information
+
+- `DropdownMenuCheckboxItem` came with wave 7 for the roadmap settings: a `menuitemcheckbox` with a check at the end; the menu stays open, so several settings change in one go.
 
 ## States
 

@@ -1,5 +1,5 @@
-import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { isFiltered, tagOptions } from '@/components/find/facet-state';
 import { toItemFilter } from '@/components/find/item-filter';
 import { ItemToolbar } from '@/components/find/item-toolbar';
@@ -9,17 +9,15 @@ import { DataTableColumnsMenu } from '@/components/data-table/data-table';
 import { toTableView } from '@/components/data-view/data-view';
 import { itemTableColumns } from '@/components/items-table/columns';
 import { ItemTable } from '@/components/items-table/item-table';
-import { useRoomBelow } from '@/components/items-table/use-fill-height';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { PageHeader } from '@/components/shell/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
-import { useBreakpoint } from '@/lib/breakpoints';
-import { closeStep, OPENED_HERE } from '@/lib/history';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import { useFound } from '@/lib/use-find';
+import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea } from '@/lib/use-narrow';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
@@ -31,21 +29,9 @@ const ItemDetails = lazy(() => import('@/routes/item-details'));
 
 export function ItemsPage() {
   const navigate = useNavigate();
-  const { history } = useRouter();
   const search = useSearch({ from: '/items' });
-  const itemId = search.item ?? null;
-  // From a tablet up the side sheet docks beside the list; on a phone it is modal.
-  const desk = useBreakpoint() !== 'phone';
-  const [dock, setDock] = useState<HTMLElement | null>(null);
-  // The docked panel fills the column down to the end of the main area, so its bottom edge is on screen.
-  const room = useRoomBelow(dock);
-  const [expanded, setExpanded] = useState(false);
-  // The drawer loads on the first open and stays mounted after it; its content keeps the last item while the panel leaves.
-  const [shown, setShown] = useState(itemId);
-  if (itemId !== null && itemId !== shown) setShown(itemId);
-  // The column stays until the panel has left, so the drawer is not moved out of it (and re-mounted as a modal) while it exits.
-  const [held, setHeld] = useState(itemId !== null);
-  if (itemId !== null && !held) setHeld(true);
+  const sheet = useItemSheet();
+  const itemId = sheet.itemId;
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
   const [area, setArea] = useState<HTMLElement | null>(null);
   const narrow = useNarrowArea(area);
@@ -79,24 +65,7 @@ export function ItemsPage() {
   );
   const scopeTo = useCallback((scope: string) => change({ ...state, scope }, true), [change, state]);
 
-  // Opening from the closed state pushes an entry (marked); switching replaces it, so one Back closes however many items were read.
-  const openItem = (id: string) =>
-    navigate({ to: '.', search: (prev) => ({ ...prev, item: id }), ...(itemId ? { replace: true, state: true as const } : { state: OPENED_HERE }) });
-  // Close undoes the open: back one step when the open added the entry, else a replace. `back()` is asynchronous and `item`
-  // stays until it lands, so a second close before that must not go back again.
-  const closing = useRef(false);
-  const closeItem = () => {
-    if (!itemId || closing.current) return;
-    if (closeStep(history) === 'back') {
-      closing.current = true;
-      history.back();
-    } else navigate({ to: '.', search: (prev) => ({ ...prev, item: undefined }), replace: true, state: true });
-  };
-
-  useEffect(() => {
-    closing.current = false;
-  }, [itemId]);
-  useReturnFocus(itemId, held);
+  useReturnFocus(itemId, sheet.held);
 
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
   const tableColumns = useMemo(() => itemTableColumns(workflow), [workflow]);
@@ -107,15 +76,14 @@ export function ItemsPage() {
   }, [all]);
 
   const filtered = isFiltered(state);
-  const docked = desk && held;
   return (
     <SplitView
-      docked={docked}
-      expanded={expanded}
+      docked={sheet.docked}
+      expanded={sheet.expanded}
       sideLabel="Item"
-      sideHeight={room}
+      sideHeight={sheet.room}
       mainRef={setArea}
-      sideRef={setDock}
+      sideRef={sheet.setDock}
       main={
         <Stack gap={3}>
           <PageHeader title="Items" />
@@ -151,23 +119,23 @@ export function ItemsPage() {
               )
             }
             selected={itemId}
-            onOpen={openItem}
+            onOpen={sheet.open}
           />
         </Stack>
       }
       side={
-        shown !== null && (
+        sheet.shown !== null && (
           <Suspense fallback={null}>
             <ItemDetails
-              id={shown}
-              open={itemId !== null && (!desk || dock !== null)}
-              docked={desk}
-              dock={dock}
-              expanded={expanded}
-              onExpandedChange={setExpanded}
+              id={sheet.shown}
+              open={itemId !== null && (!sheet.desk || sheet.dock !== null)}
+              docked={sheet.desk}
+              dock={sheet.dock}
+              expanded={sheet.expanded}
+              onExpandedChange={sheet.setExpanded}
               onScope={scopeTo}
-              onClose={closeItem}
-              onClosed={() => setHeld(false)}
+              onClose={sheet.close}
+              onClosed={sheet.onClosed}
             />
           </Suspense>
         )

@@ -1,0 +1,78 @@
+import { test, expect } from './app';
+
+// The roadmap (`/roadmap`): lines and their work as a tree, the keys, the side sheet, the settings in the URL, the line picker.
+
+async function seed(lif: { create: (title: string, opts?: { status?: string; type?: string; parent?: string }) => Promise<string> }) {
+  const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+  const epic = await lif.create('Epic Now', { type: 'epic', status: 'in-progress', parent: line });
+  await lif.create('Task Open', { type: 'task', status: 'todo', parent: epic });
+  await lif.create('Task Done', { type: 'task', status: 'completed', parent: epic });
+  const old = await lif.create('Line Old', { type: 'milestone', status: 'completed' });
+  await lif.create('Old Work', { type: 'task', status: 'completed', parent: old });
+  return { line, epic };
+}
+
+test.describe('roadmap', () => {
+  test('the active line opens with its active epic; the closed line waits in its group; the summary counts done work', async ({ lif, app }) => {
+    await seed(lif);
+    await app.goto('/roadmap');
+    await expect(app.roadmap.row('Line Now')).toHaveAttribute('aria-expanded', 'true');
+    await expect(app.roadmap.row('Epic Now')).toHaveAttribute('aria-expanded', 'true');
+    await expect(app.roadmap.row('Task Open')).toBeVisible();
+    await expect(app.roadmap.row('Line Old')).toHaveCount(0);
+    await expect(app.roadmap.row('Completed')).toBeVisible();
+    await expect(app.roadmap.summary()).toHaveText('2 of 3 items done');
+  });
+
+  test('the keys move and fold; ? opens the help with the keys', async ({ lif, app, page }) => {
+    await seed(lif);
+    await app.goto('/roadmap');
+    const line = app.roadmap.row('Line Now');
+    await line.focus();
+    await page.keyboard.press('j');
+    await expect(app.roadmap.row('Epic Now')).toBeFocused();
+    await page.keyboard.press('h');
+    await expect(app.roadmap.row('Epic Now')).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('l');
+    await expect(app.roadmap.row('Epic Now')).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('?');
+    await expect(app.roadmap.help()).toBeVisible();
+    await expect(app.roadmap.help()).toContainText('Move ten rows');
+    await page.keyboard.press('Escape');
+    await expect(app.roadmap.help()).toBeHidden();
+  });
+
+  test('a leaf opens in the side sheet; Back closes it and the focus returns to its row', async ({ lif, app, page }) => {
+    await seed(lif);
+    await app.goto('/roadmap');
+    await app.roadmap.row('Task Open').click();
+    await expect(page.getByRole('dialog', { name: 'Task Open' })).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('item')).not.toBeNull();
+    await page.goBack();
+    await expect(page.getByRole('dialog', { name: 'Task Open' })).toBeHidden();
+    await expect(app.roadmap.row('Task Open')).toBeFocused();
+  });
+
+  test('hide done is a setting in the URL: it hides the done task and the closed group, and survives a reload', async ({ lif, app, page }) => {
+    await seed(lif);
+    await app.goto('/roadmap');
+    await app.roadmap.settings().click();
+    await app.roadmap.setting('Hide done').click();
+    await expect(page).toHaveURL(/hidedone=1/);
+    await page.keyboard.press('Escape');
+    await expect(app.roadmap.row('Task Done')).toHaveCount(0);
+    await page.reload();
+    await expect(app.roadmap.row('Task Open')).toBeVisible();
+    await expect(app.roadmap.row('Completed')).toHaveCount(0);
+  });
+
+  test('the line picker reveals a closed line: its group opens and the cursor moves there', async ({ lif, app }) => {
+    const { line } = await seed(lif);
+    await app.goto('/roadmap');
+    await expect(app.roadmap.picker()).toHaveValue(line);
+    await app.roadmap.picker().selectOption({ label: 'Line Old' });
+    await expect(app.roadmap.row('Line Old')).toBeFocused();
+    await expect(app.roadmap.row('Line Old')).toHaveAttribute('aria-expanded', 'true');
+    await expect(app.roadmap.row('Old Work')).toBeVisible();
+  });
+});

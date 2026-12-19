@@ -13,6 +13,34 @@ export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narro
  */
 export type ViewSearch = { view?: string; item?: string };
 
+/** The settings of the roadmap. */
+export interface RoadmapSettings {
+  /** Done work is hidden. */
+  hideDone: boolean;
+  /** Runs of done siblings fold into one row. */
+  fold: boolean;
+  /** The items show as the table instead of the tree. */
+  list: boolean;
+}
+
+const ROADMAP_KEYS = ['hidedone', 'fold', 'layout'];
+
+/** The roadmap settings ride in the view string beside the data-view parameters: `hidedone=1`, `fold=0`, `layout=list`. */
+export const readRoadmap = (search: ViewSearch): RoadmapSettings => {
+  const params = new URLSearchParams(search.view ?? '');
+  return { hideDone: params.get('hidedone') === '1', fold: params.get('fold') !== '0', list: params.get('layout') === 'list' };
+};
+
+/** `search` with the roadmap settings written into its view string; a default leaves no parameter. */
+export const withRoadmap = (search: ViewSearch, settings: RoadmapSettings): ViewSearch => {
+  const params = new URLSearchParams(search.view ?? '');
+  for (const key of ROADMAP_KEYS) params.delete(key);
+  if (settings.hideDone) params.set('hidedone', '1');
+  if (!settings.fold) params.set('fold', '0');
+  if (settings.list) params.set('layout', 'list');
+  return { ...search, view: params.toString() || undefined };
+};
+
 /** A malformed escape (`%E0%A4%A`) is no item: the page opens without a drawer instead of failing. */
 const decodeItem = (value: string): string | undefined => {
   try {

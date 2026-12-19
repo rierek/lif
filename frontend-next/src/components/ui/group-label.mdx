@@ -28,6 +28,8 @@ flowchart LR
   GroupLabel["GroupLabel (Molecule)"]:::self
   Text["Text (Atom)"]
   Text -->|"variant=label, variant=description"| GroupLabel
+  ItemRoadmap["ItemRoadmap (Organism)"]
+  GroupLabel --> ItemRoadmap
   ItemTable["ItemTable (Organism)"]
   GroupLabel --> ItemTable
   classDef self stroke-width:3px

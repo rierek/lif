@@ -41,7 +41,7 @@ export const varTab: Story = {
   args: { density: 'tab' },
   play: async ({ canvasElement }) => {
     const nav = within(canvasElement).getByRole('navigation', { name: 'Main' });
-    const link = within(nav).getByRole('link', { name: 'Items' });
-    await expect(link.getBoundingClientRect().width).toBe(nav.getBoundingClientRect().width);
+    const links = within(nav).getAllByRole('link');
+    for (const link of links) await expect(Math.round(link.getBoundingClientRect().width)).toBe(Math.round(nav.getBoundingClientRect().width / DESTINATIONS.length));
   }
 };

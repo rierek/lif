@@ -1,4 +1,5 @@
 import { Menu } from '@base-ui/react/menu';
+import { Check } from 'lucide-react';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import type { Glyph } from '@/lib/glyphs';
 import { cn } from '@/lib/utils';
@@ -69,9 +70,30 @@ function DropdownMenuItem({
   );
 }
 
+/**
+ * A setting that is on or off: the label and a check at the end. A click flips it and the menu stays open, so several settings
+ * can be set in one go.
+ */
+function DropdownMenuCheckboxItem({ children, checked, onCheckedChange }: { children: string; checked: boolean; onCheckedChange: (checked: boolean) => void }) {
+  return (
+    <Menu.CheckboxItem
+      data-slot="dropdown-menu-checkbox-item"
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      closeOnClick={false}
+      className="flex min-h-(--control-height) cursor-default items-center justify-between gap-6 rounded-sm px-2 outline-none select-none data-highlighted:bg-inset"
+    >
+      <Text variant="label">{children}</Text>
+      <Menu.CheckboxItemIndicator className="flex data-unchecked:invisible" keepMounted>
+        <Icon glyph={Check} />
+      </Menu.CheckboxItemIndicator>
+    </Menu.CheckboxItem>
+  );
+}
+
 /** A line between groups of items (catalogue: divider). */
 function DropdownMenuSeparator() {
   return <Menu.Separator data-slot="dropdown-menu-separator" className="-mx-1 my-1 h-px bg-border" />;
 }
 
-export { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger };
+export { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger };

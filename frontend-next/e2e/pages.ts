@@ -78,11 +78,27 @@ export class ItemsPage {
   details = (): Locator => this.page.getByTestId('details');
 }
 
+/** The roadmap page: the tree of lines, the line picker, the settings and the help. */
+export class RoadmapPage {
+  constructor(private page: Page) {}
+
+  grid = () => this.page.getByRole('treegrid', { name: 'Roadmap' });
+  /** The tree row whose title is `title` (an item, a group or a run). */
+  row = (title: string) => this.grid().getByRole('row').filter({ has: this.page.getByTitle(title, { exact: true }) });
+  picker = () => this.page.getByRole('combobox', { name: 'Milestone' });
+  settings = () => this.page.getByRole('button', { name: 'Settings' });
+  setting = (name: string) => this.page.getByRole('menuitemcheckbox', { name });
+  helpButton = () => this.page.getByRole('button', { name: 'Help (?)' });
+  help = () => this.page.getByRole('dialog', { name: 'Roadmap key' });
+  summary = () => this.page.getByTestId('roadmap-summary');
+}
+
 /** The app at `base`, with its page objects. */
 export class App {
   readonly shell: ShellPage;
   readonly connection: ConnectionIndicator;
   readonly items: ItemsPage;
+  readonly roadmap: RoadmapPage;
   readonly theme: ThemeControlPage;
 
   constructor(
@@ -92,6 +108,7 @@ export class App {
     this.shell = new ShellPage(page);
     this.connection = new ConnectionIndicator(page);
     this.items = new ItemsPage(page);
+    this.roadmap = new RoadmapPage(page);
     this.theme = new ThemeControlPage(page);
   }
 

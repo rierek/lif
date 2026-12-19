@@ -20,7 +20,7 @@ export function ProgressBar({ done, total, label, dim }: ProgressBarProps) {
       value={Math.min(done, total)}
       max={Math.max(total, 1)}
       className={cn(
-        'h-1 w-16 shrink-0 appearance-none overflow-hidden rounded-xs bg-inset align-middle',
+        'h-1 w-full shrink-0 appearance-none overflow-hidden rounded-xs bg-inset align-middle',
         '[&::-webkit-progress-bar]:bg-inset [&::-moz-progress-bar]:bg-current [&::-webkit-progress-value]:bg-current',
         dim ? 'text-text-dim' : 'text-brand'
       )}

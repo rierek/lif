@@ -40,8 +40,12 @@ flowchart LR
   Button -->|"appearance=outline"| FoundNothing
   GridRow["GridRow (Molecule)"]
   Button -->|"size=small"| GridRow
+  HelpDialog["HelpDialog (Organism)"]
+  Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
+  Roadmap["Roadmap (Page)"]
+  Button -->|"label=Settings, appearance=outline"| Roadmap
   ToggleGroup["ToggleGroup (Molecule)"]
   Button --> ToggleGroup
   classDef self stroke-width:3px

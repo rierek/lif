@@ -6,7 +6,15 @@ const meta = {
   title: 'Atoms/ProgressBar',
   component: ProgressBar,
   parameters: { layout: 'padded' },
-  args: { done: 3, total: 8, label: 'Children done' }
+  args: { done: 3, total: 8, label: 'Children done' },
+  // The bar fills its cell; the cell of a row is 4rem (`meter`) or 8.75rem (`bar`) wide.
+  decorators: [
+    (Story) => (
+      <div className="w-16">
+        <Story />
+      </div>
+    )
+  ]
 } satisfies Meta<typeof ProgressBar>;
 export default meta;
 

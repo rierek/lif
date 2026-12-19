@@ -30,6 +30,8 @@ flowchart LR
   EmptyState --> FoundNothing
   Items["Items (Page)"]
   EmptyState --> Items
+  Roadmap["Roadmap (Page)"]
+  EmptyState -->|"message=No items yet., message=Nothing left to do: all work is done, and done items are hidden."| Roadmap
   classDef self stroke-width:3px
 ```
 

@@ -1,0 +1,85 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './select.stories';
+
+<Meta of={Stories} />
+
+# Select
+
+## Purpose
+
+One choice from a list: the native `<select>` with its option groups and a chevron.
+
+Use it for one value out of a known set (the line picker of the roadmap). Several values, or actions, are a DropdownMenu.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Select["Select (Atom)"]:::self
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| Select
+  Roadmap["Roadmap (Page)"]
+  Select --> Roadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Wave 7, catalogue 88: native, so the platform list (and on a phone its wheel) does the choosing; the only raw `<select>`.
+- An empty group is left out; with no choice at all the placeholder shows and the field is disabled.
+
+### Information
+
+Default, disabled or empty.
+
+## Variants
+
+### Composition
+
+#### Purpose
+
+In a page: the field keeps the picked value and calls back with it.
+
+#### Preview
+
+<Canvas of={Stories.Composition} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### States
+
+#### Purpose
+
+Disabled, and empty: the placeholder shows and the field cannot be used.
+
+#### Preview
+
+<Canvas of={Stories.States} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `combobox` named by `label`; arrow keys and type-ahead are the browser's. `--control-height` high: 44 px under a coarse pointer.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

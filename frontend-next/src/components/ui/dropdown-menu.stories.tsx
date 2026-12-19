@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Copy, EllipsisVertical, Pencil, Settings, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from './button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './dropdown-menu';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './dropdown-menu';
 
 const run = fn();
 
@@ -42,6 +43,37 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Actions' }));
     await expect(await screen.findByRole('menuitem', { name: 'Delete' })).toHaveAttribute('data-appearance', 'danger');
+  }
+};
+
+/** Settings that are on or off (the roadmap's gear): a click flips one and the menu stays open. */
+export const varSettings: Story = {
+  render: function Settings_() {
+    const [hide, setHide] = useState(false);
+    const [fold, setFold] = useState(true);
+    return (
+      <div className="flex justify-end">
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button icon={Settings} label="Settings" />} />
+          <DropdownMenuContent>
+            <DropdownMenuCheckboxItem checked={hide} onCheckedChange={setHide}>
+              Hide done
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={fold} onCheckedChange={setFold}>
+              Fold completed runs
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Settings' }));
+    const hide = await screen.findByRole('menuitemcheckbox', { name: 'Hide done' });
+    await expect(hide).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(hide);
+    await expect(hide).toHaveAttribute('aria-checked', 'true');
+    await expect(screen.getByRole('menuitemcheckbox', { name: 'Fold completed runs' })).toHaveAttribute('aria-checked', 'true');
   }
 };
 

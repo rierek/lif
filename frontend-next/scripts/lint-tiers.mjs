@@ -245,8 +245,15 @@ export function model(app) {
   return { src, files, rel, isFek, levelOf, rankOf, resolveSpec, isRetired };
 }
 
+/** The module of `lazyRouteComponent(() => import('<spec>'), ...)`: a route component that loads on the first visit. */
+function lazySpec(value) {
+  if (value?.type !== 'CallExpression' || value.callee?.name !== 'lazyRouteComponent') return null;
+  const load = unparen(value.arguments[0]?.body);
+  return load?.type === 'ImportExpression' && typeof load.source?.value === 'string' ? load.source.value : null;
+}
+
 /**
- * The views: the files that `src/router.tsx` mounts as a route `component`, and `unknown`, each `component` the check cannot
+ * The views: the files that `src/router.tsx` mounts as a route `component` (by name or through `lazyRouteComponent`), and `unknown`, each `component` the check cannot
  * follow to a file (an inline or lazy component, a local one): `{ line, message }`.
  */
 function viewsOf(src, resolveSpec) {
@@ -258,13 +265,13 @@ function viewsOf(src, resolveSpec) {
   const ast = parseAst(code, { lang: 'tsx' });
   for (const n of nodes(ast)) {
     if (n.type !== 'Property' || (n.key?.name ?? n.key?.value) !== 'component') continue;
-    const spec = n.value?.type === 'Identifier' ? importOf(ast, n.value.name) : null;
+    const spec = n.value?.type === 'Identifier' ? importOf(ast, n.value.name) : lazySpec(n.value);
     const target = spec && resolveSpec(router, spec);
     if (target) views.add(target);
     else {
       unknown.push({
         line: code.slice(0, n.start).split('\n').length,
-        message: 'a route component the view check cannot follow. Import the view from its file and pass its name (`component: ItemsPage`).'
+        message: 'a route component the view check cannot follow. Import the view and pass its name (`component: ItemsPage`), or load it with `lazyRouteComponent(() => import(...))`.'
       });
     }
   }

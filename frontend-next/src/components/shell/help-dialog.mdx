@@ -1,0 +1,71 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './help-dialog.stories';
+
+<Meta of={Stories} />
+
+# HelpDialog
+
+## Purpose
+
+The key of the roadmap: what the type icons and the status glyphs mean, and the keys of the tree.
+
+The roadmap toolbar shows its Help button; `?` opens it from anywhere on the page.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  HelpDialog["HelpDialog (Organism)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
+  DescriptionList["DescriptionList (Molecule)"]
+  DescriptionList --> HelpDialog
+  Icon["Icon (Atom)"]
+  Icon --> HelpDialog
+  Section["Section (Molecule)"]
+  Section -->|"title=Type, the icon before a title, title=Status, the glyph in its column, title=Keys"| HelpDialog
+  Stack["Stack (Layout)"]
+  Stack -->|"direction=row, align=center"| HelpDialog
+  Text["Text (Atom)"]
+  Text -->|"variant=body"| HelpDialog
+  Roadmap["Roadmap (Page)"]
+  HelpDialog --> Roadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Wave 7, an Organism on the FEK Dialog (catalogue 46). Types and statuses come from the workflow with their descriptions, the keys from `TREE_KEYS` in `src/lib/use-tree-keys.ts`, so handler and help cannot differ.
+- The lab's `/` (search) is left out: the FEK toolbar does not let a page open its search; an open point.
+
+### Information
+
+One look.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A modal dialog named "Roadmap key" with a close button named "Close help"; the trigger is the icon Button "Help (?)" with `aria-keyshortcuts="?"`.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

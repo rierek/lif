@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   DescriptionList["DescriptionList (Molecule)"]:::self
+  HelpDialog["HelpDialog (Organism)"]
+  DescriptionList --> HelpDialog
   ItemContent["ItemContent (Organism)"]
   DescriptionList -->|"size=small"| ItemContent
   classDef self stroke-width:3px

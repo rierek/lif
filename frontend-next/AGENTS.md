@@ -35,7 +35,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Imports go down only: a part imports parts of its own rank or below; type-only imports are free.
 - Raw primitives (`<button>`, `<input>`, `<select>`, `<textarea>`) only in Layouts and Atoms.
 - Compose only: an Organism or a Page defines nothing inline. It renders registered parts only: no lowercase element (`<div>`, `<p>`), no `className`, no `style`, and one function that returns JSX per file. Markup it needs becomes a Layout, Atom or Molecule first.
-- A view (a route `component` in `src/router.tsx`) returns a Layout at its root (`SplitView`, `AppShell`) (`pnpm lint`, page-root).
+- A view (a route `component` in `src/router.tsx`, by name or through `lazyRouteComponent`) returns a Layout at its root (`SplitView`, `AppShell`) (`pnpm lint`, page-root).
 - `pnpm lint` checks these tier rules (`scripts/lint-tiers.mjs`); every violation fails, there is no baseline.
 - Status, type and priority names come from `useWorkflow()`, never as literals (`pnpm lint`).
 - An item status shows as an `Icon` glyph (shape and colour). A `StatusIndicator` dot shows only a live state, and only next to a written name.
@@ -70,7 +70,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 
 - Values only in `src/styles/`: `fek-theme.css` (FEK names, palette values), `ctp-tones.css` (workflow tones), `lif-theme.css` (lif roles, fonts, sizes, motion). Colour and token rules: `../DESIGN.md` Do's and Don'ts.
 - Use semantic names (`bg-canvas`, `text-text-faint`, `h-(--control-height)`); `--ctp-*` only through `colorValue()`. No fixed control heights (`h-7`, `min-h-9`): `--control-height` gives 44 px under a coarse pointer.
-- Every target is at least 44 px under a coarse pointer (`--control-height`, `--row-height`, or the hit area of a small `Button`).
+- Every target is at least 44 px under a coarse pointer (`--control-height`, `--row-height`, or the hit area of a small `Button`). A `link` button inside a line of text is exempt (WCAG 2.5.8 inline).
 
 ## Checks
 

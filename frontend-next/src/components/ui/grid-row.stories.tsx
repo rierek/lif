@@ -34,6 +34,7 @@ const meta = {
       </div>
     )
   ],
+  argTypes: { tone: { control: 'radio', options: ['default', 'muted', 'dim', 'faint'] } },
   args: { onOpen: fn(), children: <Cells title="Item drawer" id="demo-f004" /> }
 } satisfies Meta<typeof GridRow>;
 export default meta;
@@ -75,11 +76,35 @@ export const varTree: Story = {
   }
 };
 
+/** A roadmap section: the top row heads it (taller, on the shell surface), section lines run from its toggle to the last row, and each row knows its place among its siblings. */
+export const varSection: Story = {
+  parameters: { grid: 'treegrid' },
+  render: ({ onOpen }) => (
+    <>
+      <GridRow level={0} expanded onToggle={fn()} toggleLabel="Collapse Release" section position={{ inset: 1, size: 2 }} guides={{ start: true, through: [], ends: [] }} onOpen={onOpen}>
+        <Cells title="Story-only release" id="story-1" />
+      </GridRow>
+      <GridRow level={1} position={{ inset: 1, size: 2 }} guides={{ start: false, through: [0], ends: [] }} onOpen={onOpen}>
+        <Cells title="Story-only task" id="story-2" />
+      </GridRow>
+      <GridRow level={1} position={{ inset: 2, size: 2 }} tone="muted" guides={{ start: false, through: [0], ends: [0] }} onOpen={onOpen}>
+        <Cells title="Story-only group" id="story-3" />
+      </GridRow>
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const [head, , last] = within(canvasElement).getAllByRole('row');
+    await expect(head).toHaveAttribute('aria-setsize', '2');
+    await expect(head.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
+    await expect(last).toHaveAttribute('aria-posinset', '2');
+  }
+};
+
 /** The row open beside the list: the current wash. */
 export const stateCurrent: Story = { args: { current: true } };
 
-/** A done or context row recedes by colour. */
-export const stateDim: Story = { args: { dim: true } };
+/** A done row recedes by colour (`tone`: `dim`; `muted` for a group, `faint` for the way to a match or a note). */
+export const stateDim: Story = { args: { tone: 'dim' } };
 
 /** The toggle expands and collapses; it does not open the row. */
 export const interactionToggle: Story = {

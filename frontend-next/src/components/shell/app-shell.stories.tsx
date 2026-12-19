@@ -127,7 +127,7 @@ function Remountable() {
   return <Wired key={mount} />;
 }
 
-/** The toggle collapses the sidebar to the rail, the focus moves to the new toggle, and the choice survives a remount. */
+/** The toggle collapses the sidebar to the rail, the focus moves to the new toggle, and the choice survives a remount (which takes no focus). */
 export const interactionCollapse: Story = {
   globals: { viewport: { value: 'desktop' } },
   render: () => <Remountable />,
@@ -139,5 +139,7 @@ export const interactionCollapse: Story = {
     window.dispatchEvent(new Event('remount'));
     await waitFor(() => expect(canvas.getByTestId('navigation-rail')).toBeVisible());
     await expect(canvas.queryByTestId('sidebar')).toBeNull();
+    // Only the toggle takes the focus: a later remount leaves it where it is.
+    await expect(canvas.getByRole('button', { name: 'Expand navigation' })).not.toHaveFocus();
   }
 };

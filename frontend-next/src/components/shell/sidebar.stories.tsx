@@ -3,6 +3,9 @@ import { NAVIGATION_ID } from '@/lib/use-navigation-collapsed';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Sidebar } from './sidebar';
 
+// The menu loads on the first press of the cog (useMenuTrigger): the first story to open it waits for its chunk.
+const LAZY = { timeout: 10000 };
+
 const meta = {
   title: 'Organisms/Sidebar',
   component: Sidebar,
@@ -41,7 +44,7 @@ export const Default: Story = {
 export const interactionSettings: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'App settings' }));
-    await expect(await screen.findByRole('group', { name: 'Theme' })).toBeVisible();
+    await expect(await screen.findByRole('group', { name: 'Theme' }, LAZY)).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Theme' })).toBeNull());
     await expect(within(canvasElement).getByRole('button', { name: 'App settings' })).toHaveFocus();

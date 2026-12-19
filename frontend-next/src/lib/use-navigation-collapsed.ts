@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { Breakpoint } from './breakpoints';
 
 /** The key of the stored choice in the browser's local storage. */
@@ -47,8 +47,8 @@ function subscribe(onChange: () => void): () => void {
 /**
  * Whether the navigation beside the page is the narrow rail (collapsed) or the sidebar. Until the person chooses, the width
  * decides: a desktop expanded, a tablet collapsed. The choice persists per browser and then holds at every width except a
- * phone, which has no navigation beside the page. `toggled` is true once the person toggled in this page, so the new toggle
- * can take the focus.
+ * phone, which has no navigation beside the page. `toggled` is true for the one render right after a toggle, so the toggle of
+ * the navigation that mounts then takes the focus; a later remount (a phone width and back) leaves the focus alone.
  */
 export function useNavigationCollapsed(variant: Breakpoint): { collapsed: boolean; toggle: () => void; toggled: boolean } {
   const stored = useSyncExternalStore(subscribe, read, () => null);
@@ -58,5 +58,9 @@ export function useNavigationCollapsed(variant: Breakpoint): { collapsed: boolea
     write(collapsed ? 'expanded' : 'collapsed');
     setToggled(true);
   }, [collapsed]);
+  // The new toggle has taken the focus on mount (autoFocus runs in the commit, before this effect): reset.
+  useEffect(() => {
+    if (toggled) setToggled(false);
+  }, [toggled]);
   return { collapsed, toggle, toggled };
 }

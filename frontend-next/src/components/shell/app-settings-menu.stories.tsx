@@ -4,6 +4,9 @@ import { readThemeChoice } from '@/components/theme-control/theme-store';
 import { AppSettingsMenu } from './app-settings-menu';
 import { THEME } from './theme';
 
+// The menu loads on the first press of the cog (useMenuTrigger): the first story to open it waits for its chunk.
+const LAZY = { timeout: 10000 };
+
 const meta = {
   title: 'Molecules/AppSettingsMenu',
   component: AppSettingsMenu,
@@ -33,7 +36,7 @@ export const Default: Story = {
 export const interactionTheme: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'App settings' }));
-    const group = await screen.findByRole('group', { name: 'Theme' });
+    const group = await screen.findByRole('group', { name: 'Theme' }, LAZY);
     const options = within(group).getAllByRole('menuitemradio');
     await expect(options.map((o) => o.textContent)).toEqual(['Light', 'Dark', 'System']);
     await expect(options.filter((o) => o.getAttribute('aria-checked') === 'true')).toHaveLength(1);

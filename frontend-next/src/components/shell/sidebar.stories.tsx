@@ -37,6 +37,9 @@ export const Default: Story = {
     await expect(Math.round(sidebar.bottom - settings.bottom)).toBe(12);
     const toggle = canvas.getByRole('button', { name: 'Collapse navigation' });
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // The names are visible: no tooltip repeats them.
+    await expect(toggle).not.toHaveAttribute('title');
+    await expect(canvas.getByRole('button', { name: 'App settings' })).not.toHaveAttribute('title');
     await userEvent.click(toggle);
     await expect(args.onToggle).toHaveBeenCalledOnce();
   }

@@ -21,7 +21,7 @@ export function AppSettingsMenu({ align = 'end', collapsed }: AppSettingsMenuPro
   const { mod, props, popup } = useMenuTrigger(loadPopup);
   return (
     <>
-      <Button icon={Settings} label="App settings" className={collapsed === undefined ? undefined : NAVIGATION_ROW} {...props}>
+      <Button icon={Settings} label="App settings" title={collapsed === false ? undefined : 'App settings'} className={collapsed === undefined ? undefined : NAVIGATION_ROW} {...props}>
         {collapsed !== undefined && <span className={navigationName(collapsed)}>App settings</span>}
       </Button>
       {mod && <mod.AppSettingsPopup popup={popup} align={align} />}

@@ -17,6 +17,8 @@ export function NavigationToggle({ expanded, onToggle }: NavigationToggleProps) 
     <Button
       icon={expanded ? PanelLeftClose : PanelLeftOpen}
       label={label}
+      // Expanded, the name is visible beside the glyph: no tooltip that repeats it.
+      title={expanded ? undefined : label}
       aria-expanded={expanded}
       aria-controls={NAVIGATION_ID}
       className={NAVIGATION_ROW}

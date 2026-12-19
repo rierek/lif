@@ -78,8 +78,8 @@ test.describe('the toolbar convention', () => {
     await expect(app.items.row(/Child task/)).toBeHidden();
     await expect(page.getByTestId('scope')).toContainText('The epic');
 
-    // The toolbar: the name says the scope goes too.
-    await page.locator('[data-slot="data-view-toolbar"]').getByRole('button', { name: 'Clear all, scope included' }).click();
+    // The toolbar: the reset takes the scope too.
+    await page.locator('[data-slot="data-view-toolbar"]').getByRole('button', { name: 'Clear all' }).click();
     await expect(page.getByTestId('scope')).toHaveCount(0);
     await expect(app.items.row(/Stray task/)).toBeVisible();
     expect(new URL(page.url()).search).toBe('');
@@ -87,7 +87,7 @@ test.describe('the toolbar convention', () => {
     // FoundNothing: same reset, same name.
     await app.goto(`/items?scope=${epic}&blocked=1`);
     await expect(page.getByTestId('found-nothing')).toBeVisible();
-    await expect(page.getByTestId('found-nothing-clear-filters')).toHaveText('Clear all, scope included');
+    await expect(page.getByTestId('found-nothing-clear-filters')).toHaveText('Clear all');
     await page.getByTestId('found-nothing-clear-filters').click();
     await expect(page.getByTestId('scope')).toHaveCount(0);
     expect(new URL(page.url()).search).toBe('');

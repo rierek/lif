@@ -1,5 +1,5 @@
 import type { DataViewState } from '@/components/data-view/data-view';
-import { CLEAR_ALL, clearFilters, isFiltered } from '@/components/find/facet-state';
+import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 
@@ -31,7 +31,7 @@ export function FoundNothing({ state, onChange }: FoundNothingProps) {
             )}
             {rest && (
               <Button appearance="outline" data-testid="found-nothing-clear-filters" onClick={() => onChange(clearFilters(state))}>
-                {CLEAR_ALL}
+                Clear all
               </Button>
             )}
           </>

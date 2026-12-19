@@ -149,7 +149,8 @@ export class ItemToolbarPage {
   blocked = () => this.page.getByTestId('filter-blocked');
   blocking = () => this.page.getByTestId('filter-blocking');
   scope = () => this.page.getByTestId('scope');
-  clearAll = () => this.page.getByRole('button', { name: 'Clear all, scope included' });
+  /** The reset of the toolbar (FoundNothing has one of the same name). */
+  clearAll = () => this.page.locator('[data-slot="data-view-toolbar"]').getByRole('button', { name: 'Clear all' });
   chips = () => this.page.locator('[data-slot="chip"]');
 
   /** Opens the Filter popover on the values of `field` (`Status`, `Type`, `Priority`, `Tags`). */

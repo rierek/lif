@@ -1,7 +1,7 @@
 import { Ban, Construction } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
-import { CLEAR_ALL, clearFilters, isFiltered } from '@/components/find/facet-state';
+import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels } from '@/components/data-view-toolbar/data-view-toolbar';
 import { Alert } from '@/components/ui/alert';
@@ -35,7 +35,6 @@ export interface ItemToolbarProps {
 
 const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
   search: 'Search items',
-  clearAll: CLEAR_ALL,
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
 

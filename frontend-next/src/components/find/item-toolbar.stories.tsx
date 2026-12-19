@@ -6,7 +6,6 @@ import { itemTableColumns } from '@/components/items-table/columns';
 import { HelpDialog } from '@/components/shell/help-dialog';
 import { buildWorkflow } from '@/lib/workflow';
 import { items, workflow } from '@/testing/items';
-import { CLEAR_ALL } from './facet-state';
 import { findColumns } from './find-columns';
 import { ItemToolbar, type ItemToolbarProps } from './item-toolbar';
 import { ViewSettingsMenu } from './view-settings-menu';
@@ -32,7 +31,7 @@ function Views() {
 
 /** The names of the controls of the bar, in the order they stand. */
 const controls = (bar: HTMLElement) =>
-  [...bar.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? button.textContent ?? '').filter((name) => name !== CLEAR_ALL);
+  [...bar.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? button.textContent ?? '').filter((name) => name !== 'Clear all');
 
 /** The page keeps the state; the story keeps it here. */
 function Stateful({ start, ...props }: Omit<ItemToolbarProps, 'state' | 'onChange'> & { start: DataViewState }) {
@@ -107,11 +106,11 @@ export const interactionClearAll: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(getComputedStyle(canvas.getByTestId('filter-blocked')).boxShadow).not.toBe('none');
-    await userEvent.click(canvas.getByRole('button', { name: CLEAR_ALL }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear all' }));
     await expect(canvasElement.querySelector('[data-slot="chip"]')).toBeNull();
     await expect(canvas.queryByTestId('scope')).toBeNull();
     await expect(canvas.getByTestId('filter-blocked')).toHaveAttribute('aria-pressed', 'false');
-    await expect(canvas.queryByRole('button', { name: CLEAR_ALL })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Clear all' })).toBeNull();
   }
 };
 

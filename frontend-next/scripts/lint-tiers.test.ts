@@ -1,0 +1,120 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { beforeAll, expect, test } from 'vitest';
+// @ts-expect-error plain .mjs without types
+import { compare, scan } from './lint-tiers.mjs';
+
+type Violation = { file: string; line: number; rule: string; message: string };
+
+const story = (title: string) => `const meta = { title: '${title}' };\nexport default meta;\nexport const Default = {};\n`;
+
+// A small app: each file breaks one rule on a known line, or is clean on purpose.
+const fixture: Record<string, string> = {
+  'README.md': '| FEK item | Path here | FEK commit |\n| --- | --- | --- |\n| `surface` | `src/components/ui/surface.tsx` | `abc` |\n',
+  'src/design/components.mdx': '| ID | Name | File | Story title | Story exports | Status |\n| `lif.atom.old-thing` | OldThing | `src/components/ui/old-thing.tsx` | `Atoms/OldThing` | `Default` | retired |\n',
+  // FEK copy: raw primitive, no story, still no finding.
+  'src/components/ui/surface.tsx': 'export function Surface() {\n  return <button className="x" />;\n}\n',
+  // Atom and Layout: raw markup is theirs.
+  'src/components/ui/button.tsx': 'export function Button() {\n  return <button className="x" />;\n}\n',
+  'src/components/ui/button.stories.tsx': story('Atoms/Button'),
+  'src/components/ui/stack.tsx': 'export function Stack({ children }: { children?: unknown }) {\n  return <div className="grid">{children as never}</div>;\n}\n',
+  'src/components/ui/stack.stories.tsx': story('Layouts/Stack'),
+  // Molecule: a raw <button> (line 6), an import (line 3) and a lazy import (line 4) of an Organism; the type-only import passes.
+  'src/components/item/item-row.tsx': [
+    "import type { Props } from '../find/item-toolbar';",
+    "import { Button } from '@/components/ui/button';",
+    "import { ItemToolbar } from '../find/item-toolbar';",
+    "const Lazy = lazy(() => import('@/components/find/item-toolbar'));",
+    'export function ItemRow(_: Props) {',
+    '  return <div><Button /><button /><ItemToolbar /><Lazy /></div>;',
+    '}',
+    ''
+  ].join('\n'),
+  'src/components/item/item-row.stories.tsx': story('Molecules/ItemRow'),
+  // Organism: an inline part (line 3), a <div> with className (line 4).
+  'src/components/find/item-toolbar.tsx': [
+    "import { Button } from '@/components/ui/button';",
+    'export type Props = { n: number };',
+    'function Local() { return <Button />; }',
+    'export function ItemToolbar() { return <div className="x"><Local /></div>; }',
+    ''
+  ].join('\n'),
+  'src/components/find/item-toolbar.stories.tsx': story('Organisms/ItemToolbar'),
+  // Organism that only composes: a map callback is no inline part.
+  'src/components/find/clean.tsx': [
+    "import { Button } from '@/components/ui/button';",
+    "import { Stack } from '@/components/ui/stack';",
+    'export function Clean({ ids }: { ids: string[] }) {',
+    '  return <Stack>{ids.map((id) => <Button key={id} />)}</Stack>;',
+    '}',
+    ''
+  ].join('\n'),
+  'src/components/find/clean.stories.tsx': story('Organisms/Clean'),
+  // No ranked story (a Lab title does not rank) and an import of a retired file (line 1).
+  'src/components/find/orphan.tsx': "import { OldThing } from '@/components/ui/old-thing';\nexport const Orphan = () => <OldThing />;\n",
+  'src/components/find/orphan.stories.tsx': story('Lab/Orphan'),
+  // Page: a <p> on line 3, and a style on line 4.
+  'src/routes/items.tsx': [
+    "import { Stack } from '@/components/ui/stack';",
+    'export function Items() {',
+    '  return <Stack><p>none</p>',
+    '    <Stack style={{}} /></Stack>;',
+    '}',
+    ''
+  ].join('\n'),
+  // A plain module without JSX needs no story.
+  'src/lib/order.ts': 'export const order = 1;\n'
+};
+
+let found: Violation[];
+const hits = (rule: string) => found.filter((v) => v.rule === rule).map((v) => `${v.file}:${v.line}`);
+
+beforeAll(() => {
+  const app = mkdtempSync(join(tmpdir(), 'lint-tiers-'));
+  for (const [path, text] of Object.entries(fixture)) {
+    mkdirSync(dirname(join(app, path)), { recursive: true });
+    writeFileSync(join(app, path), text);
+  }
+  found = scan(app);
+});
+
+test('story-coverage: a component file without a ranked story fails', () => {
+  expect(hits('story-coverage')).toEqual(['src/components/find/orphan.tsx:1']);
+});
+
+test('tier-boundary: a Molecule importing an Organism fails, also through import(); type-only passes', () => {
+  expect(hits('tier-boundary')).toEqual(['src/components/item/item-row.tsx:3', 'src/components/item/item-row.tsx:4']);
+});
+
+test('no-raw-primitive: a <button> outside Atoms and Layouts fails; FEK copies take no part', () => {
+  expect(hits('no-raw-primitive')).toEqual(['src/components/item/item-row.tsx:6']);
+});
+
+test('compose-only: an Organism or Page with an element, className, style or inline part fails', () => {
+  expect(hits('compose-only')).toEqual([
+    'src/components/find/item-toolbar.tsx:3',
+    'src/components/find/item-toolbar.tsx:4',
+    'src/components/find/item-toolbar.tsx:4',
+    'src/routes/items.tsx:3',
+    'src/routes/items.tsx:4'
+  ]);
+  expect(found.find((v) => v.message.startsWith('inline part'))?.message).toContain('Local');
+});
+
+test('retired-name: an import of a file the register marks retired fails', () => {
+  expect(hits('retired-name')).toEqual(['src/components/find/orphan.tsx:1']);
+});
+
+test('the baseline lets frozen violations pass and fails on a new one', () => {
+  const v = (rule: string) => ({ file: 'a.tsx', line: 1, rule, message: 'x.' });
+  expect(compare([v('compose-only')], { 'a.tsx': { 'compose-only': 1 } })).toEqual([]);
+  expect(compare([v('compose-only'), v('compose-only')], { 'a.tsx': { 'compose-only': 1 } }).join('\n')).toContain('the baseline allows 1');
+  expect(compare([v('tier-boundary')], {})).toEqual(['a.tsx:1: tier-boundary: x.']);
+});
+
+test('the baseline only shrinks: a count below it fails until it is lowered', () => {
+  expect(compare([], { 'a.tsx': { 'compose-only': 2 } })).toEqual([
+    'a.tsx: compose-only: 0 left, the baseline says 2. Lower it: node scripts/lint-tiers.mjs --write-baseline'
+  ]);
+});

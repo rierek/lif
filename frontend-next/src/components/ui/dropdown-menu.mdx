@@ -51,6 +51,20 @@ A highlighted item takes the inset wash; a danger item is red; the popup sits on
 
 ## Variants
 
+### Groups
+
+#### Purpose
+
+Named groups of settings split by a separator (the view settings cog): a `DropdownMenuGroup` with a `label`; a checkbox item can be `disabled`.
+
+#### Preview
+
+<Canvas of={Stories.varGroups} />
+
+#### Decisions & Information
+
+- `DropdownMenuGroup` is the group label of `DropdownMenuRadioGroup` made general (beans-6sbr review): both draw the name the same way. A `disabled` checkbox item recedes by colour, never by opacity.
+
 ### Settings
 
 #### Purpose

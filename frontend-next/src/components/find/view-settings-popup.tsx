@@ -1,7 +1,6 @@
-import { Menu } from '@base-ui/react/menu';
-import { Check, GROUP_LABEL, ITEM, MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
+import { MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
 import { withHidden, type Column, type TableView } from '@/components/data-table/data-table-model';
-import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { DropdownMenuCheckboxItem, DropdownMenuGroup, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 
 /** The columns of a table view and which of them show. */
 export type ViewColumns = {
@@ -30,19 +29,6 @@ type ViewSettingsPopupProps = {
   options?: readonly ViewOption[];
 };
 
-function Item({ checked, disabled, onChange, children }: { checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; children: string }) {
-  return (
-    <Menu.CheckboxItem checked={checked} disabled={disabled} onCheckedChange={(on) => onChange(on)} className={ITEM}>
-      <span className="grid size-4 place-items-center">
-        <Menu.CheckboxItemIndicator>
-          <Check />
-        </Menu.CheckboxItemIndicator>
-      </span>
-      {children}
-    </Menu.CheckboxItem>
-  );
-}
-
 /**
  * The menu of ViewSettingsMenu, loaded on the first focus, hover or press of its cog (`useMenuTrigger`), so the Base UI menu
  * code stays out of the first load. A group "Columns" (the last visible column stays), a separator, a group "Options".
@@ -53,28 +39,26 @@ export function ViewSettingsPopup({ popup, columns, options }: ViewSettingsPopup
   return (
     <MenuPopup {...popup} align="end">
       {columns && (
-        <Menu.Group>
-          <Menu.GroupLabel className={GROUP_LABEL}>Columns</Menu.GroupLabel>
+        <DropdownMenuGroup label="Columns">
           {columns.columns.map((c) => {
             const shown = !columns.view.hidden.includes(c.id);
             return (
-              <Item key={c.id} checked={shown} disabled={shown && visible < 2} onChange={(on) => columns.onView(withHidden(columns.view, c.id, !on))}>
+              <DropdownMenuCheckboxItem key={c.id} checked={shown} disabled={shown && visible < 2} onCheckedChange={(on) => columns.onView(withHidden(columns.view, c.id, !on))}>
                 {c.title}
-              </Item>
+              </DropdownMenuCheckboxItem>
             );
           })}
-        </Menu.Group>
+        </DropdownMenuGroup>
       )}
       {columns && hasOptions && <DropdownMenuSeparator />}
       {hasOptions && (
-        <Menu.Group>
-          <Menu.GroupLabel className={GROUP_LABEL}>Options</Menu.GroupLabel>
+        <DropdownMenuGroup label="Options">
           {options.map((o) => (
-            <Item key={o.label} checked={o.checked} onChange={o.onChange}>
+            <DropdownMenuCheckboxItem key={o.label} checked={o.checked} onCheckedChange={o.onChange}>
               {o.label}
-            </Item>
+            </DropdownMenuCheckboxItem>
           ))}
-        </Menu.Group>
+        </DropdownMenuGroup>
       )}
     </MenuPopup>
   );

@@ -74,16 +74,30 @@ function DropdownMenuItem({
  * A setting that is on or off: the label and a check at the end. A click flips it and the menu stays open, so several settings
  * can be set in one go.
  */
-function DropdownMenuCheckboxItem({ children, checked, onCheckedChange }: { children: string; checked: boolean; onCheckedChange: (checked: boolean) => void }) {
+function DropdownMenuCheckboxItem({
+  children,
+  checked,
+  onCheckedChange,
+  disabled
+}: {
+  children: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  /** The setting cannot change now (the last shown column stays); the label recedes by colour. */
+  disabled?: boolean;
+}) {
   return (
     <Menu.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       checked={checked}
-      onCheckedChange={onCheckedChange}
+      onCheckedChange={(next) => onCheckedChange(next)}
+      disabled={disabled}
       closeOnClick={false}
       className="flex min-h-(--control-height) cursor-default items-center justify-between gap-6 rounded-sm px-2 outline-none select-none data-highlighted:bg-inset"
     >
-      <Text variant="label">{children}</Text>
+      <Text variant="label" tone={disabled ? 'dim' : undefined}>
+        {children}
+      </Text>
       <Menu.CheckboxItemIndicator className="flex data-unchecked:invisible" keepMounted>
         <Icon glyph={Check} />
       </Menu.CheckboxItemIndicator>
@@ -91,13 +105,30 @@ function DropdownMenuCheckboxItem({ children, checked, onCheckedChange }: { chil
   );
 }
 
+/** The name of a group in the menu: a small muted line above its items. */
+function GroupName({ children }: { children: string }) {
+  return (
+    <Menu.GroupLabel className="px-2 pt-1 pb-0.5">
+      <Text variant="meta">{children}</Text>
+    </Menu.GroupLabel>
+  );
+}
+
+/** A named group of items (checkbox items, say): a `group` named by `label`. Split groups with a `DropdownMenuSeparator`. */
+function DropdownMenuGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Menu.Group data-slot="dropdown-menu-group">
+      <GroupName>{label}</GroupName>
+      {children}
+    </Menu.Group>
+  );
+}
+
 /** One choice of several (a setting with named values): a group named by `label`, its items `DropdownMenuRadioItem`. */
 function DropdownMenuRadioGroup({ label, value, onValueChange, children }: { label: string; value: string; onValueChange: (value: string) => void; children: ReactNode }) {
   return (
     <Menu.RadioGroup data-slot="dropdown-menu-radio-group" value={value} onValueChange={(next) => onValueChange(next as string)}>
-      <Menu.GroupLabel className="px-2 pt-1 pb-0.5">
-        <Text variant="meta">{label}</Text>
-      </Menu.GroupLabel>
+      <GroupName>{label}</GroupName>
       {children}
     </Menu.RadioGroup>
   );
@@ -129,6 +160,7 @@ export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,

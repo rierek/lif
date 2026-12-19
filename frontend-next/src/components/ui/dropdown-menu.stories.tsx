@@ -7,6 +7,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -52,6 +53,43 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Actions' }));
     await expect(await screen.findByRole('menuitem', { name: 'Delete' })).toHaveAttribute('data-appearance', 'danger');
+  }
+};
+
+/** Named groups of settings split by a line, as the view settings cog shows them; a setting that cannot change recedes by colour. */
+export const varGroups: Story = {
+  render: () => (
+    <div className="flex justify-end">
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button icon={Settings} label="View settings" />} />
+        <DropdownMenuContent>
+          <DropdownMenuGroup label="Columns">
+            <DropdownMenuCheckboxItem checked onCheckedChange={run} disabled>
+              Title
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={false} onCheckedChange={run}>
+              Tags
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup label="Options">
+            <DropdownMenuCheckboxItem checked onCheckedChange={run}>
+              Fold completed runs
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'View settings' }));
+    const columns = within(await screen.findByRole('group', { name: 'Columns' }));
+    await expect(columns.getByRole('menuitemcheckbox', { name: 'Title' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(columns.getByRole('menuitemcheckbox', { name: 'Tags' })).toHaveAttribute('aria-checked', 'false');
+    await expect(within(screen.getByRole('group', { name: 'Options' })).getByRole('menuitemcheckbox', { name: 'Fold completed runs' })).toBeInTheDocument();
+    await expect(screen.getByRole('separator')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }
 };
 

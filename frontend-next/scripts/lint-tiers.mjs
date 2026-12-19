@@ -68,14 +68,12 @@ export function baselineReference(path, cwd) {
       // try the next ref
     }
   }
-  {
-    try {
-      // `--reverse` runs after any `-n` limit, so take the first line of the full list.
-      const added = git('log', '--diff-filter=A', '--reverse', '--format=%H', '--', `:(top)${path}`).split('\n')[0];
-      return added ? at(added) : null;
-    } catch {
-      return null;
-    }
+  try {
+    // `--reverse` runs after any `-n` limit, so take the first line of the full list.
+    const added = git('log', '--diff-filter=A', '--reverse', '--format=%H', '--', `:(top)${path}`).split('\n')[0];
+    return added ? at(added) : null;
+  } catch {
+    return null;
   }
 }
 

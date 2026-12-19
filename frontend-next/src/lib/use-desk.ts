@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
+import { TABLET_UP } from './breakpoints';
 
-/** The shell breakpoint `md`: from here on the item drawer docks beside the list, under it the drawer is modal. */
-const DESK = '(min-width: 768px)';
+/** The breakpoint `md`: from here on the item side sheet docks beside the list, under it the sheet is modal. */
+const DESK = TABLET_UP;
 
 const subscribe = (notify: () => void) => {
   const query = window.matchMedia(DESK);

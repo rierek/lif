@@ -149,12 +149,12 @@ it('gives every component area an Overview', () => {
   ratchet('overview', misses);
 });
 
-it('R9, R13, R15-R17: keeps the CSF form, fn() callbacks, named hook renders and axe on every story', () => {
+it('R7, R9, R13, R15-R17: keeps the CSF form, fn() callbacks, named hook renders and axe on every story', () => {
   expect(parsed.length).toBeGreaterThan(0);
   fail(parsed.flatMap(storyFormProblems));
 });
 
-it('R8, R9: preview runs axe as an error and gives the Pages stories the app; a Pages story builds no app itself', () => {
+it('R7, R8, R9: preview offers the viewport presets, runs axe as an error and gives the Pages stories the app; a Pages story builds no app itself', () => {
   const pages = parsed.filter((s) => areaOf(s) === 'Pages');
   expect(pages.length).toBeGreaterThan(0);
   fail([...previewProblems(read(join(app, '.storybook', 'preview.tsx'))), ...pages.flatMap(pageStoryProblems)]);
@@ -266,7 +266,7 @@ describe('planted violations', () => {
     expect(propDocProblems('theme.tsx', 'export function ThemeSwitcher() {}', 'ThemeSwitcher')).toEqual([]);
   });
 
-  it('R9, R13, R15-R17', () => {
+  it('R7, R9, R13, R15-R17', () => {
     const form = (body: string, meta?: string) => storyFormProblems(story('Molecules/Chip', body, meta));
     expect(form("export const Default: Story = { args: { onRemove: fn() } };")).toEqual([]);
     expect(storyFormProblems(readStory('f.stories.tsx', "export default { title: 'Molecules/Chip' };")).join()).toMatch(/no `component:`.*satisfies Meta/s);
@@ -280,12 +280,18 @@ describe('planted violations', () => {
     expect(form('export const Default: Story = {};', `component: X, ${off}`).join()).toMatch(/the meta turns an axe rule off/);
     expect(form(`export const Default: Story = {\n  ${off}\n};`).join()).toMatch(/without a comment line/);
     expect(form(`export const Default: Story = {\n  // Faded on purpose until beans-30vq.\n  ${off}\n};`)).toEqual([]);
+    expect(form("export const Default: Story = { globals: { viewport: { value: 'phone', isRotated: false } } };")).toEqual([]);
+    expect(form("export const Default: Story = { globals: { viewport: { value: 'iphone14' } } };").join()).toMatch(/globals.viewport to something else than a preset/);
+    expect(form("export const Default: Story = { parameters: { viewport: { defaultViewport: 'mobile1' } } };").join()).toMatch(/sets parameters.viewport/);
   });
 
-  it('R8, R9', () => {
-    const preview = (decorators: string, test: string) => `const preview = { decorators: [${decorators}], parameters: { a11y: { test: '${test}' } } };`;
+  it('R7, R8, R9', () => {
+    const preview = (decorators: string, test: string, viewport = 'VIEWPORTS', globalTypes = '') =>
+      `const preview = { decorators: [${decorators}], globalTypes: { ${globalTypes} }, parameters: { viewport: { options: ${viewport} }, a11y: { test: '${test}' } } };`;
     expect(previewProblems(preview('withTheme, withApp', 'error'))).toEqual([]);
     expect(previewProblems(preview('withTheme', 'todo')).join()).toMatch(/test: 'error'.*withApp/s);
+    expect(previewProblems(preview('withApp', 'error', '{ phone: {} }')).join()).toMatch(/viewport.options: VIEWPORTS/);
+    expect(previewProblems(preview('withApp', 'error', 'VIEWPORTS', 'viewport: {}')).join()).toMatch(/no `viewport` global type/);
     const page = (body: string, meta = "parameters: { app: { url: '/items' } }") => pageStoryProblems(story('Pages/Items', body, meta));
     expect(page('export const Default: Story = {};')).toEqual([]);
     expect(page('export const Default: Story = {};', '').join()).toMatch(/no `parameters.app`/);

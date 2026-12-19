@@ -13,6 +13,7 @@ import { startBlockedStore } from '@/lib/blocked';
 import { client } from '@/lib/client';
 import { startLiveStore } from '@/lib/live';
 import { parseSearch, stringifySearch } from '@/lib/view-url';
+import { VIEWPORTS } from '@/lib/breakpoints';
 import { startWorkflowStore } from '@/lib/workflow';
 import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
@@ -110,6 +111,8 @@ const preview: Preview = {
   },
   parameters: {
     layout: 'fullscreen',
+    // The viewport tool offers Phone, Tablet and Desktop (the app's breakpoints); no default, so story tests keep their width.
+    viewport: { options: VIEWPORTS },
     // A ```mermaid fence in an MDX page draws as a diagram (the generated Composition sections).
     docs: { container: ThemedDocsContainer, components: { code: MdxCode } },
     // Storybook reads storySort statically, so the order is a literal. The conformance gate reads this list: the

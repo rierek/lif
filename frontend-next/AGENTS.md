@@ -58,6 +58,8 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - `pnpm test` checks exports and MDX pages; today's misses are frozen in `src/design/design-baseline.json`, which only shrinks, also against its reference (as for the tier baseline): remove an entry when you fix it.
 - Conventions are MDX pages in `src/design/conventions/` (area `Conventions`). Each has the sections Purpose, Scope, Behaviour, Exceptions, Proof, Components; the proof is an e2e spec and an embedded story. Link a new page from `DESIGN.md`.
 - Component stories: `const meta = { ..., component: Part } satisfies Meta<typeof Part>`; callback args are `fn()`, never `action`; a `render` that calls a hook is a named function; a prop typed as a literal union gets `argTypes.<prop>` with `options` and `control: 'radio'` up to 5 values, `'select'` from 6.
+- Viewports: the presets Phone, Tablet and Desktop come from `src/lib/breakpoints.ts` (Tailwind `md` 48rem, `lg` 64rem), also for Playwright. A story picks one only with `globals: { viewport: { value: 'phone' } }`; no `parameters.viewport`, no sizes (`pnpm test`, R7).
+- Breakpoints in code read `src/lib/breakpoints.ts`, never a literal width.
 - A Pages story sets `parameters.app` (`url`, `rows`); the global `withApp` decorator renders the router, client and stores. No story-local router, provider or decorators.
 - Sample data only from `src/testing/`. Every story passes axe (addon-a11y, `test: 'error'`) in light and dark.
 - A story switches an axe rule off only with a comment that names the lif item fixing the cause.

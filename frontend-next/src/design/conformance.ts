@@ -2,6 +2,7 @@
 // Each takes source text and returns the problems, every one naming the file and the fix. Rule numbers: the atomic model
 // plan, sec. 18 (R1-R6, R8, R9, R12-R17; R11 is `page-root` in scripts/lint-tiers.mjs).
 import { parseAst } from 'vite';
+import { VIEWPORTS } from '../lib/breakpoints';
 
 // The parser's ESTree nodes (with TS nodes), read field by field.
 type Node = any;
@@ -287,7 +288,8 @@ const storyObjects = (story: StoryFile): { where: string; value: Node }[] => [
 const lineOf = (code: string, start: number) => code.slice(0, start).split('\n').length;
 
 /**
- * R9, R13, R15-R17 on one story file. R13: a component story has `component:` and `satisfies Meta`, and no `autodocs` tag. R15: an `on<Name>`
+ * R7, R9, R13, R15-R17 on one story file. R7: a story sets no `parameters.viewport`; it picks a preset only through
+ * `globals.viewport.value` (a key of VIEWPORTS). R13: a component story has `component:` and `satisfies Meta`, and no `autodocs` tag. R15: an `on<Name>`
  * arg is a `fn()` call; no `action` in `argTypes`. R16: an anonymous `render` calls no hook. R9/R17: no story sets
  * `a11y.test` or `a11y.disable`; an axe rule turns off only in a story (not in the meta), with a comment line right above
  * its `parameters` naming the lif item that fixes the cause.
@@ -314,6 +316,13 @@ export function storyFormProblems(story: StoryFile): string[] {
     if ((render?.type === 'ArrowFunctionExpression' || (render?.type === 'FunctionExpression' && !render.id)) && [...walk(render.body)].some((n) => n.type === 'CallExpression' && /^use[A-Z]/.test(n.callee?.name ?? ''))) {
       problems.push(`${file}:${lineOf(code, render.start)}: the anonymous render of ${where} calls a hook. Give it a name (\`render: function Stateful(args) {...}\`) or move it into a component.`);
     }
+    if (propOf(propOf(value, 'parameters'), 'viewport')) problems.push(`${file}: ${where} sets parameters.viewport. The presets live in preview.tsx; a story picks one with \`globals: { viewport: { value: 'phone' } }\`.`);
+    const viewport = propOf(propOf(value, 'globals'), 'viewport');
+    if (viewport) {
+      const name = propOf(viewport, 'value')?.value;
+      const extra = viewport.properties.map(keyOf).filter((k: string) => k !== 'value' && k !== 'isRotated');
+      if (!(name in VIEWPORTS) || extra.length) problems.push(`${file}: ${where} sets globals.viewport to something else than a preset. Use value ${Object.keys(VIEWPORTS).join(', ')} (src/lib/breakpoints.ts), no sizes.`);
+    }
     const parameters = value?.properties?.find((p: Node) => keyOf(p) === 'parameters');
     const a11y = propOf(parameters?.value, 'a11y');
     if (!a11y) continue;
@@ -327,7 +336,10 @@ export function storyFormProblems(story: StoryFile): string[] {
   return problems;
 }
 
-/** R9 and R8 on `.storybook/preview.tsx`: axe fails a story (`a11y: { test: 'error' }`), and the decorators hold `withApp`. */
+/**
+ * R7, R8 and R9 on `.storybook/preview.tsx`: the viewport tool offers VIEWPORTS (`parameters.viewport.options`) and no
+ * `viewport` global type; axe fails a story (`a11y: { test: 'error' }`); the decorators hold `withApp`.
+ */
 export function previewProblems(code: string): string[] {
   const problems: string[] = [];
   const where = '.storybook/preview.tsx';
@@ -335,6 +347,8 @@ export function previewProblems(code: string): string[] {
   const preview = [...walk(ast)].find((n) => n.type === 'VariableDeclarator' && n.id?.name === 'preview');
   const object = unwrap(preview?.init);
   if (propOf(propOf(propOf(object, 'parameters'), 'a11y'), 'test')?.value !== 'error') problems.push(`${where}: keep \`parameters.a11y.test: 'error'\`; an axe violation fails the story.`);
+  if (propOf(propOf(propOf(object, 'parameters'), 'viewport'), 'options')?.name !== 'VIEWPORTS') problems.push(`${where}: set \`parameters.viewport.options: VIEWPORTS\` (src/lib/breakpoints.ts), so every story offers Phone, Tablet and Desktop.`);
+  if (propOf(propOf(object, 'globalTypes'), 'viewport')) problems.push(`${where}: no \`viewport\` global type; Storybook's viewport tool owns that global.`);
   if (!propOf(object, 'decorators')?.elements?.some((e: Node) => e.name === 'withApp')) problems.push(`${where}: the decorators lack \`withApp\`, which gives a Pages story the router, the client and the stores.`);
   return problems;
 }

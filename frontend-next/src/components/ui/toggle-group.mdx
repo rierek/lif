@@ -1,0 +1,41 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './toggle-group.stories';
+
+<Meta of={Stories} />
+
+# ToggleGroup
+
+## Purpose
+
+Pressable options in one frame: a single choice like a segmented control, or several switches at once. Catalogue: toggle group; the owner calls it ButtonGroup.
+
+## When
+
+Use it when options stay pressed: the theme, the view, filter switches. Independent actions are Buttons side by side, not a group.
+
+## Props
+
+- `label`: the accessible name of the group.
+- `options`: `{ value, label, icon? }`; with `icon` the option is an icon button named by `label`.
+- `value`, `onValueChange`: the pressed values.
+- `multiple`: several options may be pressed; a single choice never lets go of its last value.
+
+## States
+
+A pressed option takes a grey wash (owner pick); hover washes the same; focus shows the focus ring. In a narrow container text options give up some padding.
+
+## Accessibility
+
+Base UI ToggleGroup: a `group` with buttons that carry `aria-pressed`; arrow keys move, Tab enters and leaves. Under a coarse pointer each option is 44 px high.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Variant_Icons} />
+
+<Canvas of={Stories.Variant_Multiple} />
+
+<Canvas of={Stories.Interaction_Keyboard} />

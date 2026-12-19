@@ -4,6 +4,7 @@ import { ItemBodyDocument } from '@/graphql/generated';
 import { useBlocked, useBlockedSettled } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
 import { useItem, useSnapshot } from '@/lib/use-items';
+import { Badge } from '@/components/ui/badge';
 import { Icon } from '@/components/ui/icon';
 import { useWorkflow } from '@/lib/workflow';
 import type { OrderConfig } from '@/lib/order';
@@ -272,9 +273,9 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
               </p>
             )}
             {blocked && (
-              <span data-testid="blocked" className="w-fit rounded-sm border border-border-strong px-1 text-xs text-text-muted">
+              <Badge appearance="outline" data-testid="blocked">
                 Blocked
-              </span>
+              </Badge>
             )}
             {blockers_.length > 0 && (
               <ul aria-label="Active blockers">

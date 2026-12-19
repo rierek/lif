@@ -1,0 +1,33 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './view-switcher.stories';
+
+<Meta of={Stories} />
+
+# ViewSwitcher
+
+## Purpose
+
+The choice between the list and the tree of items, at the end of the toolbar.
+
+## When
+
+Use it where items show as a list or a tree. The tree view itself comes with its own item.
+
+## Props
+
+- `value`: `list` or `tree`.
+- `onValueChange`: the new view.
+
+## States
+
+One option is pressed (grey wash).
+
+## Accessibility
+
+An icon ToggleGroup named View; each option is named List or Tree.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />

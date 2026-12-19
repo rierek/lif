@@ -1,0 +1,45 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-row.stories';
+
+<Meta of={Stories} />
+
+# ItemRow
+
+## Purpose
+
+One item as a row: type, title, ID, status glyph, progress and the item menu; in a tree also the toggle and the guide lines. It was TreeRow.
+
+## When
+
+Use it for the rows of an item list (no `level`) and of an item tree (`level` set).
+
+## Props
+
+- `row`: the item.
+- `level`: tree depth; unset for a list row.
+- `progress`, `expanded`, `onToggle`: container rows.
+- `current`: the row open in the preview.
+- `actions`: the item menu.
+- `onOpen`: click, Enter or Space on the row.
+
+## States
+
+Hover wash, current wash, focus ring; a done row recedes by colour.
+
+## Accessibility
+
+A `row` with gridcells inside a grid or treegrid; in a tree it carries `aria-level` and `aria-expanded`. The toggle and the menu keep their keys to themselves.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Variant_Tree} />
+
+<Canvas of={Stories.State_Selected} />
+
+<Canvas of={Stories.Interaction_Toggle} />
+
+<Canvas of={Stories.Interaction_Menu} />

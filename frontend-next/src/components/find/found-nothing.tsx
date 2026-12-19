@@ -1,6 +1,7 @@
 import type { DataViewState } from '@/components/data-view/data-view';
 import { clearFilters, isFiltered } from '@/components/find/facet-state';
-import { BUTTON } from './styles';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 
 /**
  * What the table shows when a search or filter finds no item: what was asked, a button to drop the search, and, when
@@ -10,20 +11,25 @@ export function FoundNothing({ state, onChange }: { state: DataViewState; onChan
   const text = state.search.trim();
   const rest = isFiltered({ ...state, search: '' });
   return (
-    <div data-testid="found-nothing" className="flex flex-col items-start gap-3 p-6 text-sm text-text">
-      <p>{text === '' ? 'No item matches the filters.' : <>No item matches <q className="font-semibold">{text}</q>.</>}</p>
-      <div className="flex flex-wrap gap-2">
-        {text !== '' && (
-          <button type="button" data-testid="clear-search" onClick={() => onChange({ ...state, search: '' })} className={BUTTON}>
-            Clear search
-          </button>
-        )}
-        {rest && (
-          <button type="button" data-testid="found-nothing-clear-filters" onClick={() => onChange(clearFilters(state))} className={BUTTON}>
-            Clear filters
-          </button>
-        )}
-      </div>
-    </div>
+    <EmptyState
+      data-testid="found-nothing"
+      message={text === '' ? 'No item matches the filters.' : <>No item matches <q className="font-semibold">{text}</q>.</>}
+      actions={
+        (text !== '' || rest) && (
+          <>
+            {text !== '' && (
+              <Button appearance="outline" data-testid="clear-search" onClick={() => onChange({ ...state, search: '' })}>
+                Clear search
+              </Button>
+            )}
+            {rest && (
+              <Button appearance="outline" data-testid="found-nothing-clear-filters" onClick={() => onChange(clearFilters(state))}>
+                Clear filters
+              </Button>
+            )}
+          </>
+        )
+      }
+    />
   );
 }

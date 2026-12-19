@@ -56,29 +56,29 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 
 | ID                                  | File                             | Story title                     | Status |
 | ----------------------------------- | -------------------------------- | ------------------------------- | ------ |
-| `lif.molecule.tree-row`             | `tree/tree-row.tsx`              | `Molecules/TreeRow`             | active |
-| `lif.molecule.toggle-group`         | `ui/toggle-group.tsx`            | `Molecules/ToggleGroup`         | draft  |
-| `lif.molecule.dropdown-menu`        | `ui/dropdown-menu.tsx`           | `Molecules/DropdownMenu`        | draft  |
-| `lif.molecule.badge`                | `ui/badge.tsx`                   | `Molecules/Badge`               | draft  |
-| `lif.molecule.chip`                 | `ui/chip.tsx`                    | `Molecules/Chip`                | draft  |
-| `lif.molecule.empty-state`          | `ui/empty-state.tsx`             | `Molecules/EmptyState`          | draft  |
-| `lif.molecule.alert`                | `ui/alert.tsx`                   | `Molecules/Alert`               | draft  |
+| `lif.molecule.tree-row`             | `item/item-row.tsx`              | `Molecules/ItemRow`             | active |
+| `lif.molecule.toggle-group`         | `ui/toggle-group.tsx`            | `Molecules/ToggleGroup`         | active |
+| `lif.molecule.dropdown-menu`        | `ui/dropdown-menu.tsx`           | `Molecules/DropdownMenu`        | active |
+| `lif.molecule.badge`                | `ui/badge.tsx`                   | `Molecules/Badge`               | active |
+| `lif.molecule.chip`                 | `ui/chip.tsx`                    | `Molecules/Chip`                | active |
+| `lif.molecule.empty-state`          | `ui/empty-state.tsx`             | `Molecules/EmptyState`          | active |
+| `lif.molecule.alert`                | `ui/alert.tsx`                   | `Molecules/Alert`               | active |
 | `lif.molecule.copy-button`          | `ui/copy-button.tsx`             | `Molecules/CopyButton`          | draft  |
 | `lif.molecule.section`              | `ui/section.tsx`                 | `Molecules/Section`             | draft  |
 | `lif.molecule.disclosure`           | `ui/disclosure.tsx`              | `Molecules/Disclosure`          | draft  |
 | `lif.molecule.description-list`     | `ui/description-list.tsx`        | `Molecules/DescriptionList`     | draft  |
-| `lif.molecule.view-switcher`        | `find/view-switcher.tsx`         | `Molecules/ViewSwitcher`        | draft  |
-| `lif.molecule.found-nothing`        | `find/found-nothing.tsx`         | `Molecules/FoundNothing`        | draft  |
-| `lif.molecule.theme-switcher`       | `shell/theme-switcher.tsx`       | `Molecules/ThemeSwitcher`       | draft  |
+| `lif.molecule.view-switcher`        | `find/view-switcher.tsx`         | `Molecules/ViewSwitcher`        | active |
+| `lif.molecule.found-nothing`        | `find/found-nothing.tsx`         | `Molecules/FoundNothing`        | active |
+| `lif.molecule.theme-switcher`       | `shell/theme-switcher.tsx`       | `Molecules/ThemeSwitcher`       | active |
 | `lif.molecule.connection-indicator` | `connection-indicator.tsx`       | `Molecules/ConnectionIndicator` | draft  |
-| `lif.molecule.item-menu`            | `item/item-menu.tsx`             | `Molecules/ItemMenu`            | draft  |
+| `lif.molecule.item-menu`            | `item/item-menu.tsx`             | `Molecules/ItemMenu`            | active |
 | `lif.molecule.item-title`           | `item/item-title.tsx`            | `Molecules/ItemTitle`           | draft  |
 | `lif.molecule.item-link`            | `item-detail/item-link.tsx`      | `Molecules/ItemLink`            | draft  |
 | `lif.molecule.relation-list`        | `item-detail/relation-list.tsx`  | `Molecules/RelationList`        | draft  |
 | `lif.molecule.item-meta`            | `item-detail/item-meta.tsx`      | `Molecules/ItemMeta`            | draft  |
 | `lif.molecule.gated-markdown`       | `item-detail/gated-markdown.tsx` | `Molecules/GatedMarkdown`       | draft  |
 
-FoundNothing composes EmptyState.
+FoundNothing composes EmptyState. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item".
 
 ## Organisms
 
@@ -97,14 +97,6 @@ FoundNothing composes EmptyState.
 
 `ItemTable` replaces `ItemsTable`, `ItemSideSheet` replaces the route `src/routes/item-drawer.tsx`, and `AppShell` with `AppBar`, `Sidebar` and `BottomNavigation` replaces `shell/shell.tsx`.
 
-## Planned renames
-
-A rename keeps the ID. The row above changes in the commit that renames the code; then this row goes.
-
-| ID                      | Today     | Planned file        | Planned story title |
-| ----------------------- | --------- | ------------------- | ------------------- |
-| `lif.molecule.tree-row` | `TreeRow` | `item/item-row.tsx` | `Molecules/ItemRow` |
-
 ## Lab
 
 | ID                | File                                 | Story title   | Status  |
@@ -113,14 +105,14 @@ A rename keeps the ID. The row above changes in the commit that renames the code
 
 ## Other planned files
 
-| File                          | Content                                                       | Status     |
-| ----------------------------- | ------------------------------------------------------------- | ---------- |
-| `src/styles/lif-theme.css`    | token file: lif roles, fonts, sizes, motion                   | active     |
-| `src/design/foundations/`     | Foundations pages: one MDX and one story file per scale       | active     |
-| `src/lib/glyphs.ts`           | data: status shapes and default type glyphs for `Icon`        | active     |
-| `src/lib/item-actions.ts`     | data: the actions of one item for `ItemMenu` and table rows   | draft      |
-| `src/lib/use-return-focus.ts` | hook: focus return after the side sheet closes                | draft      |
-| `src/lib/workflow-badge.tsx`  | replaced by `Badge`                                           | deprecated |
-| `theme-control/`              | FEK copy, replaced by `ThemeSwitcher`; `theme-store.ts` stays | deprecated |
-| `src/styles/lab.css`          | token file: values for the Lab choices, Storybook only        | retired    |
-| `src/design/lab/nucleus.mdx`  | Lab guide: how the owner picks and sends the URL              | retired    |
+| File                              | Content                                                       | Status  |
+| --------------------------------- | ------------------------------------------------------------- | ------- |
+| `src/styles/lif-theme.css`        | token file: lif roles, fonts, sizes, motion                   | active  |
+| `src/design/foundations/`         | Foundations pages: one MDX and one story file per scale       | active  |
+| `src/lib/glyphs.ts`               | data: status shapes and default type glyphs for `Icon`        | active  |
+| `src/lib/item-actions.ts`         | data: the actions of one item for `ItemMenu` and table rows   | active  |
+| `src/lib/use-return-focus.ts`     | hook: focus return after the side sheet closes                | draft   |
+| `src/lib/workflow-badge.tsx`      | replaced by `Badge`                                           | retired |
+| `theme-control/theme-control.tsx` | FEK copy, replaced by `ThemeSwitcher`; `theme-store.ts` stays | retired |
+| `src/styles/lab.css`              | token file: values for the Lab choices, Storybook only        | retired |
+| `src/design/lab/nucleus.mdx`      | Lab guide: how the owner picks and sends the URL              | retired |

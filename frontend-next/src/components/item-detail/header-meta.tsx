@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Row } from '@/lib/live-store';
 import { useItem } from '@/lib/use-items';
-import { PriorityBadge, StatusBadge, TypeBadge } from '@/lib/workflow-badge';
+import { Badge } from '@/components/ui/badge';
+import { entryBadge, useWorkflow } from '@/lib/workflow';
 
 function CopyId({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
@@ -29,12 +30,13 @@ function CopyId({ id }: { id: string }) {
 
 /** The quiet line under an item's title: the id (a button that copies it), then status, type and priority. */
 export function ItemMeta({ id, row }: { id: string; row: Pick<Row, 'status' | 'type' | 'priority'> | undefined }) {
+  const workflow = useWorkflow();
   return (
     <p data-testid="item-meta" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
       <CopyId id={id} />
-      {row && <StatusBadge status={row.status} />}
-      {row && <TypeBadge type={row.type} />}
-      {row?.priority && <PriorityBadge priority={row.priority} />}
+      {row && <Badge {...entryBadge(workflow.status(row.status))} data-testid="status" />}
+      {row && <Badge {...entryBadge(workflow.type(row.type))} data-testid="type" />}
+      {row?.priority && <Badge {...entryBadge(workflow.priority(row.priority))} data-testid="priority" />}
     </p>
   );
 }

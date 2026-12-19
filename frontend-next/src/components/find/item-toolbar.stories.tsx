@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { CircleHelp, List, ListTree, Settings } from 'lucide-react';
+import { CircleHelp, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { EMPTY_STATE, type DataViewState } from '@/components/data-view/data-view';
@@ -8,20 +8,17 @@ import { buildWorkflow } from '@/lib/workflow';
 import { items, workflow } from '@/testing/items';
 import { findColumns } from './find-columns';
 import { ItemToolbar, type ItemToolbarProps } from './item-toolbar';
+import { ViewSwitcher, type ItemView } from './view-switcher';
 
 const wf = buildWorkflow(workflow);
 const columns = findColumns(wf, ['web', 'design']);
 
-/** The end of the bar: a view switch, then settings and help, as icon `Button`s. The view switch becomes ViewSwitcher on ToggleGroup. */
+/** The end of the bar: the view switch, then settings and help, as icon `Button`s. */
 function Tools() {
-  const [view, setView] = useState<'list' | 'tree'>('list');
-  const pressed = (on: boolean) => ({ 'aria-pressed': on, className: on ? 'bg-inset text-text' : undefined });
+  const [view, setView] = useState<ItemView>('list');
   return (
     <>
-      <div role="group" aria-label="View" className="inline-flex">
-        <Button icon={List} label="List" {...pressed(view === 'list')} onClick={() => setView('list')} />
-        <Button icon={ListTree} label="Tree" {...pressed(view === 'tree')} onClick={() => setView('tree')} />
-      </div>
+      <ViewSwitcher value={view} onValueChange={setView} />
       <Button icon={Settings} label="Settings" />
       <Button icon={CircleHelp} label="Help" />
     </>

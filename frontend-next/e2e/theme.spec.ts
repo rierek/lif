@@ -36,14 +36,14 @@ test.describe('theme control', () => {
     await page.reload();
     await expect(app.theme.group()).toBeVisible();
     expect(await app.theme.isDark()).toBe(true);
-    await expect(app.theme.group().getByRole('radio', { name: 'Dark' })).toBeChecked();
+    await expect(app.theme.group().getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('follows the emulated colour scheme while the choice is system', async ({ page, app }) => {
     for (const scheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await app.goto('/items');
-      await expect(app.theme.group().getByRole('radio', { name: 'System' })).toBeChecked();
+      await expect(app.theme.group().getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
       expect(await app.theme.isDark()).toBe(scheme === 'dark');
     }
 

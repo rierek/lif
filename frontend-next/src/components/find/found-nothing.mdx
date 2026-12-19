@@ -1,0 +1,35 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './found-nothing.stories';
+
+<Meta of={Stories} />
+
+# FoundNothing
+
+## Purpose
+
+What the item table shows when a search or filter finds nothing; it composes EmptyState.
+
+## When
+
+Use it in the empty slot of the item table while something narrows the view.
+
+## Props
+
+- `state`: the data-view state.
+- `onChange`: the new state when a way out is chosen.
+
+## States
+
+Clear search shows while there is search text; Clear filters while anything else narrows the view.
+
+## Accessibility
+
+Outline Buttons with their own names.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Variant_FiltersOnly} />

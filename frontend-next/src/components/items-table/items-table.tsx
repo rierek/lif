@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import type { Row } from '@/lib/live-store';
+import { itemActions } from '@/lib/item-actions';
 import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
-import { StatusBadge, TypeBadge, PriorityBadge } from '@/lib/workflow-badge';
-import { useWorkflow, type Entry, type Workflow } from '@/lib/workflow';
+import { Badge } from '@/components/ui/badge';
+import { entryBadge, useWorkflow, type Entry, type Workflow } from '@/lib/workflow';
 import { TitleCell } from './title-cell';
 import { buildLines, lineKey, type Line } from './model';
 import { useFillHeight } from './use-fill-height';
@@ -29,10 +30,10 @@ export function itemsColumns(workflow: Workflow): Column<Line>[] {
         cell: (line) =>
           line.kind === 'section' ? (
             <span data-testid="section" data-status={line.status.name} data-count={line.count} className="font-semibold">
-              <StatusBadge status={line.status.name} /> <span className="text-text-muted">{line.count}</span>
+              <Badge {...entryBadge(line.status)} data-testid="status" /> <span className="text-text-muted">{line.count}</span>
             </span>
           ) : (
-            <StatusBadge status={line.row.status} />
+            <Badge {...entryBadge(workflow.status(line.row.status))} data-testid="status" />
           )
       },
       {
@@ -41,7 +42,7 @@ export function itemsColumns(workflow: Workflow): Column<Line>[] {
         width: 110,
         order: names(workflow.types),
         value: ofItem((l) => l.row.type, null),
-        cell: ofItem((l) => <TypeBadge type={l.row.type} />, null)
+        cell: ofItem((l) => <Badge {...entryBadge(workflow.type(l.row.type))} data-testid="type" />, null)
       },
       {
         id: 'priority',
@@ -49,7 +50,7 @@ export function itemsColumns(workflow: Workflow): Column<Line>[] {
         width: 120,
         order: names(workflow.priorities),
         value: ofItem((l) => l.row.priority, null),
-        cell: ofItem((l) => <PriorityBadge priority={l.row.priority} />, null)
+        cell: ofItem((l) => <Badge {...entryBadge(workflow.priority(l.row.priority))} data-testid="priority" />, null)
       },
       { id: 'id', title: 'ID', width: 130, scale: 'nominal', value: ofItem((l) => l.row.id, null) },
       {
@@ -125,11 +126,7 @@ export function ItemsTable({ rows, columns, loading, filtered, state, onStateCha
         toolbarRow={false}
         virtual={{ rowHeight: ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
-        rowActions={(line) =>
-          line.kind === 'item' && scopable.has(line.row.id)
-            ? [{ id: 'scope', label: 'Scope to this item', run: () => onScope(line.row.id) }]
-            : []
-        }
+        rowActions={(line) => (line.kind === 'item' && scopable.has(line.row.id) ? itemActions(line.row.id, { scope: onScope }) : [])}
         selected={selected}
         onSelect={(line) => line.kind === 'item' && onOpen(line.row.id)}
         empty={empty}

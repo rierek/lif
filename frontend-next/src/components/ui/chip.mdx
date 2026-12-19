@@ -1,0 +1,33 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './chip.stories';
+
+<Meta of={Stories} />
+
+# Chip
+
+## Purpose
+
+One active narrowing of a view, with a button that removes it: the scope chip of the toolbar.
+
+## When
+
+Use it for a narrowing that is not a filter chip of the FEK toolbar.
+
+## Props
+
+- `label`, `value`: the lead word and what it narrows to (in bold).
+- `onRemove`, `removeLabel`: the remove button and its name.
+
+## States
+
+The remove button washes on hover and shows the focus ring.
+
+## Accessibility
+
+The remove button is an icon Button named by `removeLabel` (Clear scope).
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />

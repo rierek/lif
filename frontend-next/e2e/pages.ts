@@ -23,7 +23,7 @@ export class ShellPage {
 export class ThemeControlPage {
   constructor(private page: Page) {}
 
-  group = () => this.page.getByRole('radiogroup', { name: 'Theme' });
+  group = () => this.page.getByRole('group', { name: 'Theme' });
   choose = (name: 'Light' | 'Dark' | 'System') => this.group().getByText(name, { exact: true }).click();
   /** The class `dark` on the root element, which the stylesheet reads. */
   isDark = () => this.page.locator('html').evaluate((el) => el.classList.contains('dark'));

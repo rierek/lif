@@ -107,6 +107,9 @@ export function buildWorkflow(data: WorkflowQuery | null): Workflow {
   };
 }
 
+/** The props of a Badge that names a workflow entry: its colour dot, its name, and the hooks of the tests. */
+export const entryBadge = (entry: Entry) => ({ color: entry.color, 'data-known': entry.known, 'data-color': entry.color, children: entry.name });
+
 /** One section of a grouped item list: a status and its rows. */
 export interface Section<T> {
   status: GlyphEntry;

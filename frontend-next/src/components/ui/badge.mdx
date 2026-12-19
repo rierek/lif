@@ -1,0 +1,39 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './badge.stories';
+
+<Meta of={Stories} />
+
+# Badge
+
+## Purpose
+
+A short name or state: a workflow name led by its colour dot, or a small framed label such as Blocked. It replaces StatusBadge, TypeBadge and PriorityBadge.
+
+## When
+
+Use it for a status, type or priority written next to an item, and for small state labels. An item status in a row shows as the Icon glyph instead.
+
+## Props
+
+- `children`: the text; it carries the meaning.
+- `color`: a workflow colour name; a StatusIndicator dot leads the text.
+- `appearance`: `plain` (the text around it) or `outline` (framed, small).
+- `entryBadge(entry)` of `src/lib/workflow.ts` gives the props for a workflow entry.
+
+## States
+
+No interactive states.
+
+## Accessibility
+
+The dot is hidden from assistive technology; the text names the thing.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Main} />
+
+<Canvas of={Stories.Variant_Outline} />

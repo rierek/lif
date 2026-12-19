@@ -29,9 +29,9 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | `data-table`        | `src/components/data-table/`                  | `67f6bee`  |
 | `data-view`         | `src/components/data-view/`                   | `67f6bee`  |
 | `data-view-toolbar` | `src/components/data-view-toolbar/`           | `67f6bee`  |
-| `theme-control`     | `src/components/theme-control/`               | `67f6bee`  |
+| `theme-control`     | `src/components/theme-control/theme-store.ts` | `67f6bee`  |
 
-`src/lib/utils.ts` is the kit's `lib/utils.ts`. The other entries in `src/components/` (the file `connection-indicator.tsx` and the folders `find`, `item-detail`, `items-table`, `shell`, `tree`) are lif code. `src/components/ui/` holds the FEK `surface` and `drawer` beside the lif atoms (`Button`, `Icon`, `Text`, `StatusIndicator`, `ProgressBar`).
+`src/lib/utils.ts` is the kit's `lib/utils.ts`. The other entries in `src/components/` (the file `connection-indicator.tsx` and the folders `find`, `item-detail`, `item`, `items-table`, `shell`) are lif code. `src/components/ui/` holds the FEK `surface` and `drawer` beside the lif atoms (`Button`, `Icon`, `Text`, `StatusIndicator`, `ProgressBar`).
 
 Check drift, from this folder. `FEK` is the kit checkout. A line of output is a file that differs; the kit's stories, tests and docs are not copied, so skip `Only in` lines of the kit.
 
@@ -45,6 +45,8 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 ```
 
 `data-view-toolbar` differs by design: compact mode, `--control-height`, and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37.
+
+`theme-control`: lif keeps only `theme-store.ts`; the lif `ThemeSwitcher` (on the `ToggleGroup` molecule) replaces the kit's `ThemeControl`, so the drift loop reports nothing for the missing `theme-control.tsx` (an `Only in` line of the kit). Upstream proposal: ThemeControl on a ToggleGroup.
 
 `theme` is the FEK file unchanged: `diff -B "$FEK/theme/theme.css" src/styles/fek-theme.css` shows nothing. The lif additions (roles, fonts, sizes, motion, radius) live in `src/styles/lif-theme.css`.
 

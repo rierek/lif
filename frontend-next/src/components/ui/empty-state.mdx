@@ -1,0 +1,35 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './empty-state.stories';
+
+<Meta of={Stories} />
+
+# EmptyState
+
+## Purpose
+
+What a view shows when it has nothing to show: a message and the ways out.
+
+## When
+
+Use it for an empty list or a search that found nothing.
+
+## Props
+
+- `message`: what is missing and why.
+- `actions`: Buttons that change that.
+
+## States
+
+With or without actions.
+
+## Accessibility
+
+The message is plain text; the actions are Buttons with their own names.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+<Canvas of={Stories.Variant_Actions} />

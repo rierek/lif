@@ -62,7 +62,7 @@ test.describe('shell layout', () => {
     await app.goto('/items');
     const targets = [
       ...(await app.shell.navigation().getByRole('link').all()),
-      ...(await app.theme.group().locator('label').all())
+      ...(await app.theme.group().getByRole('button').all())
     ];
     expect(targets.length).toBeGreaterThanOrEqual(4);
     for (const target of targets) {
@@ -83,7 +83,7 @@ test.describe('touch tablet', () => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const targets = [
       ...(await app.shell.navigation().getByRole('link').all()),
-      ...(await app.theme.group().locator('label').all())
+      ...(await app.theme.group().getByRole('button').all())
     ];
     expect(targets.length).toBeGreaterThanOrEqual(4);
     for (const target of targets) {

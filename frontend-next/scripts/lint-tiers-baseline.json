@@ -2,13 +2,8 @@
   "src/components/connection-indicator.tsx": {
     "story-coverage": 1
   },
-  "src/components/find/found-nothing.tsx": {
-    "no-raw-primitive": 2,
-    "story-coverage": 1
-  },
   "src/components/find/item-toolbar.tsx": {
-    "compose-only": 14,
-    "no-raw-primitive": 2
+    "compose-only": 2
   },
   "src/components/item-detail/description-modal.tsx": {
     "story-coverage": 1
@@ -35,9 +30,6 @@
     "story-coverage": 1
   },
   "src/components/shell/shell.tsx": {
-    "story-coverage": 1
-  },
-  "src/lib/workflow-badge.tsx": {
     "story-coverage": 1
   },
   "src/routes/item-drawer.tsx": {

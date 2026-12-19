@@ -1,8 +1,5 @@
 [
   "exports:src/components/find/item-toolbar.stories.tsx",
-  "exports:src/components/tree/tree-row.stories.tsx",
   "mdx:src/components/find/item-toolbar.stories.tsx",
-  "mdx:src/components/tree/tree-row.stories.tsx",
-  "overview:Molecules",
   "overview:Organisms"
 ]

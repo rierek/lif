@@ -1,0 +1,32 @@
+import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './theme-switcher.stories';
+
+<Meta of={Stories} />
+
+# ThemeSwitcher
+
+## Purpose
+
+The theme choice: light, dark or system. It replaces the FEK ThemeControl copy.
+
+## When
+
+Use it once per shell area: in the sidebar, and in the top bar on a phone.
+
+## Props
+
+No props. It reads and writes the stored choice (`lif.theme`) through the FEK `theme-store.ts`; the shell applies it.
+
+## States
+
+One choice is pressed (grey wash). Several switchers stay in step.
+
+## Accessibility
+
+A ToggleGroup named Theme. In the phone top bar the shell makes each choice a 44 px target.
+
+## Examples
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />

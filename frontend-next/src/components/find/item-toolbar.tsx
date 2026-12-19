@@ -3,9 +3,10 @@ import type { Column } from '@/components/data-table/data-table';
 import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels } from '@/components/data-view-toolbar/data-view-toolbar';
+import { Alert } from '@/components/ui/alert';
+import { Chip } from '@/components/ui/chip';
+import { ToggleGroup } from '@/components/ui/toggle-group';
 import type { Row } from '@/lib/live-store';
-import { cn } from '@/lib/utils';
-import { BUTTON, FOCUS } from './styles';
 
 export interface ItemToolbarProps {
   state: DataViewState;
@@ -31,14 +32,11 @@ const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
 
-// Under 28rem the toggles and gaps give up some room so they and the count share the second row of the bar.
-function Toggle({ pressed, onClick, children, testId }: { pressed: boolean; onClick: () => void; children: ReactNode; testId: string }) {
-  return (
-    <button type="button" aria-pressed={pressed} onClick={onClick} data-testid={testId} className={cn(BUTTON, 'max-[28rem]:px-1.5', pressed && 'bg-inset font-semibold')}>
-      {children}
-    </button>
-  );
-}
+// The switches only lif has; the group frames them, and in a narrow toolbar row they give up some padding.
+const SWITCHES = [
+  { value: 'blocked', label: 'Blocked', 'data-testid': 'filter-blocked' },
+  { value: 'blocking', label: 'Blocking', 'data-testid': 'filter-blocking' }
+] as const;
 
 /**
  * The search, filters and sort of the items page: the FEK data-view toolbar, plus the switches only lif has (Blocked, Blocking) and the
@@ -72,19 +70,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
 
   const scopeChip =
     state.scope !== null ? (
-      <span data-testid="scope" className="inline-flex min-h-(--control-height) items-center gap-1 rounded-md border border-border-strong bg-inset pl-3 text-sm">
-        <span>
-          In <span className="font-semibold">{scopeLabel ?? state.scope}</span>
-        </span>
-        <button
-          type="button"
-          aria-label="Clear scope"
-          onClick={() => change({ ...shown, scope: null })}
-          className={cn('grid size-(--control-height) place-items-center rounded-md hover:bg-canvas', FOCUS)}
-        >
-          ×
-        </button>
-      </span>
+      <Chip data-testid="scope" label="In" value={scopeLabel ?? state.scope} removeLabel="Clear scope" onRemove={() => change({ ...shown, scope: null })} />
     ) : null;
 
   return (
@@ -105,21 +91,18 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         active={compact ? filtered : undefined}
         extra={
           <>
-            <Toggle pressed={state.blocked} onClick={() => change({ ...shown, blocked: !state.blocked })} testId="filter-blocked">
-              Blocked
-            </Toggle>
-            <Toggle pressed={state.blocking} onClick={() => change({ ...shown, blocking: !state.blocking })} testId="filter-blocking">
-              Blocking
-            </Toggle>
+            <ToggleGroup
+              label="Blocked or blocking"
+              multiple
+              options={SWITCHES}
+              value={SWITCHES.filter((s) => state[s.value]).map((s) => s.value)}
+              onValueChange={(on) => change({ ...shown, blocked: on.includes('blocked'), blocking: on.includes('blocking') })}
+            />
             {!compact && scopeChip}
           </>
         }
       />
-      {error !== undefined && (
-        <p role="alert" data-testid="search-error" className="text-sm text-status-danger">
-          {error}
-        </p>
-      )}
+      {error !== undefined && <Alert data-testid="search-error">{error}</Alert>}
     </div>
   );
 }

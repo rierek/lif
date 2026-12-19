@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react';
 import { Surface } from '@/components/ui/surface';
+import { NAVIGATION_ID } from '@/lib/use-navigation-collapsed';
 import { cn } from '@/lib/utils';
 
 type AppShellProps = {
-  /** The width class of the window (`useBreakpoint()`): `desktop` a sidebar, `tablet` a rail, `phone` a bottom bar and touch targets in the top bar. */
+  /** The width class of the window (`useBreakpoint()`): `desktop` and `tablet` a navigation column, `phone` a bottom bar and touch targets in the top bar. */
   variant: 'desktop' | 'tablet' | 'phone';
-  /** The navigation beside the page on a desktop (Sidebar) or a tablet (NavigationRail); a phone leaves it out. */
+  /** The navigation beside the page on a desktop or a tablet (Sidebar or NavigationRail); a phone leaves it out. */
   navigation?: ReactNode;
+  /** The width of the navigation column: `wide` (default) for the Sidebar, `narrow` for the NavigationRail. */
+  navigationWidth?: 'wide' | 'narrow';
   /** The bar above the page (TopNavigation). */
   topNavigation: ReactNode;
   /** The page. */
@@ -18,7 +21,7 @@ type AppShellProps = {
 };
 
 /** The frame of every page: navigation, top bar, main area and footer, arranged for a desktop, a tablet or a phone. */
-export function AppShell({ variant, navigation, topNavigation, main, footer, bottomNavigation }: AppShellProps) {
+export function AppShell({ variant, navigation, navigationWidth = 'wide', topNavigation, main, footer, bottomNavigation }: AppShellProps) {
   const phone = variant === 'phone';
   return (
     <Surface className="flex min-h-dvh" data-variant={variant}>
@@ -27,7 +30,8 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
           level="shell"
           render={
             <aside
-              className={cn('sticky top-0 grid h-dvh shrink-0 border-r border-border', variant === 'desktop' ? 'w-56 p-3' : 'w-20 px-2 py-3 text-center')}
+              id={NAVIGATION_ID}
+              className={cn('sticky top-0 grid h-dvh shrink-0 border-r border-border', navigationWidth === 'wide' ? 'w-56 p-3' : 'w-20 px-2 py-3 text-center')}
             />
           }
         >

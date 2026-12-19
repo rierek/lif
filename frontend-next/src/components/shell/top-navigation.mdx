@@ -7,9 +7,9 @@ import * as Stories from './top-navigation.stories';
 
 ## Purpose
 
-The bar above the page: the state of the live connection, and without a sidebar also the brand and the theme choice.
+The bar above the page: the state of the live connection, and without a navigation column also the brand and the app settings.
 
-The AppShell puts it in its top bar. Pass `standalone` on a tablet and a phone, where no sidebar carries the brand and the theme choice.
+The AppShell puts it in its top bar. Pass `standalone` on a phone, where no navigation column carries the brand and the app settings.
 
 ## Preview
 
@@ -26,14 +26,14 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   TopNavigation["TopNavigation (Organism)"]:::self
+  AppSettingsMenu["AppSettingsMenu (Molecule)"]
+  AppSettingsMenu --> TopNavigation
   ConnectionIndicator["ConnectionIndicator (Molecule)"]
   ConnectionIndicator --> TopNavigation
   Stack["Stack (Layout)"]
   Stack -->|"direction=row, align=center"| TopNavigation
   Text["Text (Atom)"]
   Text -->|"variant=heading"| TopNavigation
-  ThemeSwitcher["ThemeSwitcher (Molecule)"]
-  ThemeSwitcher --> TopNavigation
   Root["Root (Page)"]
   TopNavigation --> Root
   classDef self stroke-width:3px
@@ -44,7 +44,7 @@ flowchart LR
 ## Decisions & Information
 
 - Was AppBar in the register; its ID `lif.organism.app-bar` stays (owner names, catalogue 3).
-- One prop for the brand and the theme choice: they always come and go together.
+- One prop for the brand and the app settings: they always come and go together. Since wave 8 only a phone is standalone; the NavigationRail of a tablet carries both.
 
 ### Information
 
@@ -56,7 +56,7 @@ Plain (desktop) or standalone.
 
 #### Purpose
 
-Without a sidebar (tablet, phone): the brand, the connection and the theme choice.
+Without a navigation column (a phone): the brand, the connection and the app settings.
 
 #### Preview
 
@@ -72,7 +72,7 @@ None.
 
 ## Accessibility
 
-The AppShell wraps it in the `banner` landmark. The connection indicator is a `status`; the theme choice a group named Theme. On a phone the AppShell makes every control here a 44 px target.
+The AppShell wraps it in the `banner` landmark. The connection indicator is a `status`; the app settings a menu button named "App settings". On a phone the AppShell makes every control here a 44 px target.
 
 ## Properties
 

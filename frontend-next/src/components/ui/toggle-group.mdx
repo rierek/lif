@@ -9,7 +9,7 @@ import * as Stories from './toggle-group.stories';
 
 Pressable options in one frame: a single choice like a segmented control, or several switches at once. Catalogue: toggle group; the owner calls it ButtonGroup.
 
-Use it when options stay pressed: the theme, the view, filter switches. Independent actions are Buttons side by side, not a group.
+Use it when options stay pressed: the view, filter switches. Independent actions are Buttons side by side, not a group.
 
 ## Preview
 
@@ -30,8 +30,6 @@ flowchart LR
   Button --> ToggleGroup
   ItemToolbar["ItemToolbar (Organism)"]
   ToggleGroup -->|"label=Blocked or blocking, multiple=true"| ItemToolbar
-  ThemeSwitcher["ThemeSwitcher (Molecule)"]
-  ToggleGroup -->|"label=Theme"| ThemeSwitcher
   ViewSwitcher["ViewSwitcher (Molecule)"]
   ToggleGroup -->|"label=View"| ViewSwitcher
   classDef self stroke-width:3px

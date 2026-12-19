@@ -44,7 +44,7 @@ export const varRow: Story = {
   args: { direction: 'row', gap: 2 }
 };
 
-/** A row spread to both ends, the children centred across it. The sidebar spreads its column the same way: navigation at the top, theme choice at the foot. */
+/** A row spread to both ends, the children centred across it. The sidebar spreads its column the same way: navigation at the top, app settings at the foot. */
 export const varSpread: Story = {
   args: { direction: 'row', justify: 'between', align: 'center' },
   play: async ({ canvasElement }) => {

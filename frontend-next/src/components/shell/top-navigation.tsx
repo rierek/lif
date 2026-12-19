@@ -1,20 +1,20 @@
 import { ConnectionIndicator } from '@/components/connection-indicator';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
-import { ThemeSwitcher } from './theme-switcher';
+import { AppSettingsMenu } from './app-settings-menu';
 
 type TopNavigationProps = {
-  /** No sidebar beside it (tablet, phone): the bar carries the brand and the theme choice itself. */
+  /** No navigation beside it (a phone): the bar carries the brand and the app settings itself. */
   standalone?: boolean;
 };
 
-/** The bar above the page: the state of the live connection, and without a sidebar also the brand and the theme choice. */
+/** The bar above the page: the state of the live connection, and without a navigation column also the brand and the app settings. */
 export function TopNavigation({ standalone = false }: TopNavigationProps) {
   return (
     <Stack direction="row" align="center" gap={2}>
       {standalone && <Text variant="heading">lif</Text>}
       <ConnectionIndicator />
-      {standalone && <ThemeSwitcher />}
+      {standalone && <AppSettingsMenu />}
     </Stack>
   );
 }

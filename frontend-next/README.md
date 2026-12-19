@@ -46,7 +46,7 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 
 `data-view-toolbar` differs by design: compact mode, `--control-height`, and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37.
 
-`theme-control`: lif keeps only `theme-store.ts`; the lif `ThemeSwitcher` (on the `ToggleGroup` molecule) replaces the kit's `ThemeControl`, so the drift loop reports nothing for the missing `theme-control.tsx` (an `Only in` line of the kit). Upstream proposal: ThemeControl on a ToggleGroup.
+`theme-control`: lif keeps only `theme-store.ts`; the lif `AppSettingsMenu` (a theme radio group in a DropdownMenu) replaces the kit's `ThemeControl`, so the drift loop reports nothing for the missing `theme-control.tsx` (an `Only in` line of the kit). Upstream proposal: ThemeControl as a menu radio group.
 
 `theme` is the FEK file unchanged: `diff -B "$FEK/theme/theme.css" src/styles/fek-theme.css` shows nothing. The lif additions (roles, fonts, sizes, motion, radius) live in `src/styles/lif-theme.css`.
 

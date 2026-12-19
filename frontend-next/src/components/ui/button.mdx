@@ -28,6 +28,8 @@ flowchart LR
   Button["Button (Atom)"]:::self
   Icon["Icon (Atom)"]
   Icon --> Button
+  AppSettingsMenu["AppSettingsMenu (Molecule)"]
+  Button -->|"label=App settings"| AppSettingsMenu
   Breadcrumb["Breadcrumb (Molecule)"]
   Button -->|"appearance=link, size=small"| Breadcrumb
   Chip["Chip (Molecule)"]
@@ -44,6 +46,8 @@ flowchart LR
   Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
+  NavigationToggle["NavigationToggle (Molecule)"]
+  Button --> NavigationToggle
   Roadmap["Roadmap (Page)"]
   Button -->|"label=Settings, appearance=outline"| Roadmap
   ToggleGroup["ToggleGroup (Molecule)"]

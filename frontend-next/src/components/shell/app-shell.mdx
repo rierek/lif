@@ -38,22 +38,51 @@ flowchart LR
 - `variant` is a prop from `useBreakpoint()`, not CSS alone: three regions move between variants, each variant is one story and one test, and no hidden copy of the navigation stays in the DOM (plan, sec. 14). The navigation remounts at a breakpoint; it holds no state.
 - On a phone the top bar carries `data-pointer="coarse"`, the 44 px scope of `lif-theme.css`, instead of classes that reach into the theme choice.
 - The slots take the parts the root route passes; the AppShell knows no navigation data.
+- The width of the navigation column comes from `navigationWidth` (`wide` 224 px for the Sidebar, `narrow` 80 px for the NavigationRail), not from `variant`: the person collapses or expands the navigation on a desktop and a tablet alike (wave 8, plan sec. 20). The aside carries the id `app-navigation` for the toggle's `aria-controls`.
 
 ### Information
 
-Desktop, tablet or phone.
+Desktop, tablet or phone; on a desktop and a tablet a wide or a narrow navigation column.
 
 ## Variants
+
+### DesktopCollapsed
+
+#### Purpose
+
+A desktop with the navigation collapsed: the rail in the narrow column, the page takes the freed width.
+
+#### Preview
+
+<Canvas of={Stories.varDesktopCollapsed} />
+
+#### Decisions & Information
+
+None recorded.
 
 ### Tablet
 
 #### Purpose
 
-A tablet: the rail beside the page; the top bar carries the brand and the theme choice.
+A tablet: the rail beside the page (its default); the rail carries the brand and the app settings.
 
 #### Preview
 
 <Canvas of={Stories.varTablet} />
+
+#### Decisions & Information
+
+None recorded.
+
+### TabletExpanded
+
+#### Purpose
+
+A tablet with the navigation expanded: the sidebar in the wide column.
+
+#### Preview
+
+<Canvas of={Stories.varTabletExpanded} />
 
 #### Decisions & Information
 
@@ -80,6 +109,10 @@ None.
 ## Accessibility
 
 Landmarks: `aside` around the side navigation (desktop, tablet), `banner` (the top bar), `main`, and the `contentinfo` PageFooter brings when it has content. The bottom bar is fixed; the column keeps its room free, so the end of the page stays above it.
+
+The toggle collapses the sidebar to the rail, the focus moves to the new toggle, and the choice survives a remount.
+
+<Canvas of={Stories.interactionCollapse} />
 
 ## Properties
 

@@ -60,9 +60,9 @@ test.describe('shell layout', () => {
     await app.goto('/items');
     const targets = [
       ...(await app.shell.navigation().getByRole('link').all()),
-      ...(await app.theme.group().getByRole('button').all())
+      app.theme.settings()
     ];
-    expect(targets.length).toBeGreaterThanOrEqual(4);
+    expect(targets.length).toBeGreaterThanOrEqual(3);
     for (const target of targets) {
       const box = (await target.boundingBox())!;
       const name = (await target.textContent()) ?? '';
@@ -72,18 +72,55 @@ test.describe('shell layout', () => {
   });
 });
 
+test.describe('collapsible navigation', () => {
+  test('a desktop starts expanded; collapsed it shows the rail, gives the page the width and keeps the choice over a reload', async ({ page, app }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await app.goto('/items');
+    await expect(app.shell.sidebar()).toBeVisible();
+    const wide = (await page.locator('main').boundingBox())!.width;
+    await app.shell.collapse().click();
+    await expect(app.shell.rail()).toBeVisible();
+    await expect(app.shell.sidebar()).toHaveCount(0);
+    await expect(app.shell.expand()).toBeFocused();
+    expect((await page.locator('main').boundingBox())!.width).toBeGreaterThan(wide + 100);
+    await page.reload();
+    await expect(app.shell.rail()).toBeVisible();
+    await app.shell.expand().click();
+    await expect(app.shell.sidebar()).toBeVisible();
+    await page.reload();
+    await expect(app.shell.sidebar()).toBeVisible();
+  });
+
+  test('a tablet starts collapsed; the choice then holds at every width but a phone', async ({ page, app }) => {
+    await page.setViewportSize({ width: 900, height: 1000 });
+    await app.goto('/items');
+    await expect(app.shell.rail()).toBeVisible();
+    await app.shell.expand().click();
+    await expect(app.shell.sidebar()).toBeVisible();
+    await page.reload();
+    await expect(app.shell.sidebar()).toBeVisible();
+    await app.shell.collapse().click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(app.shell.rail()).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(app.shell.bottomBar()).toBeVisible();
+    await expect(app.shell.rail()).toHaveCount(0);
+  });
+});
+
 test.describe('touch desktop', () => {
   test.use({ viewport: { width: DESKTOP, height: 768 }, hasTouch: true });
 
-  test('the sidebar and its theme control are touch targets of at least 44 px', async ({ page, app }) => {
+  test('the sidebar, its toggle and the app settings are touch targets of at least 44 px', async ({ page, app }) => {
     await app.goto('/items');
     await expect(app.shell.sidebar()).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const targets = [
       ...(await app.shell.navigation().getByRole('link').all()),
-      ...(await app.theme.group().getByRole('button').all())
+      app.shell.collapse(),
+      app.theme.settings()
     ];
-    expect(targets.length).toBeGreaterThanOrEqual(4);
+    expect(targets.length).toBeGreaterThanOrEqual(3);
     for (const target of targets) {
       const box = (await target.boundingBox())!;
       const name = (await target.textContent()) ?? '';
@@ -96,15 +133,16 @@ test.describe('touch desktop', () => {
 test.describe('touch tablet', () => {
   test.use({ viewport: SIZES.tablet, hasTouch: true });
 
-  test('the rail and the theme control of the top bar are touch targets of at least 44 px', async ({ page, app }) => {
+  test('the rail, its toggle and the app settings are touch targets of at least 44 px', async ({ page, app }) => {
     await app.goto('/items');
     await expect(app.shell.rail()).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const targets = [
       ...(await app.shell.navigation().getByRole('link').all()),
-      ...(await app.theme.group().getByRole('button').all())
+      app.shell.expand(),
+      app.theme.settings()
     ];
-    expect(targets.length).toBeGreaterThanOrEqual(4);
+    expect(targets.length).toBeGreaterThanOrEqual(3);
     for (const target of targets) {
       const box = (await target.boundingBox())!;
       const name = (await target.textContent()) ?? '';

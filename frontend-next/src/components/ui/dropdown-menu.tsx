@@ -91,9 +91,47 @@ function DropdownMenuCheckboxItem({ children, checked, onCheckedChange }: { chil
   );
 }
 
+/** One choice of several (a setting with named values): a group named by `label`, its items `DropdownMenuRadioItem`. */
+function DropdownMenuRadioGroup({ label, value, onValueChange, children }: { label: string; value: string; onValueChange: (value: string) => void; children: ReactNode }) {
+  return (
+    <Menu.RadioGroup data-slot="dropdown-menu-radio-group" value={value} onValueChange={(next) => onValueChange(next as string)}>
+      <Menu.GroupLabel className="px-2 pt-1 pb-0.5">
+        <Text variant="meta">{label}</Text>
+      </Menu.GroupLabel>
+      {children}
+    </Menu.RadioGroup>
+  );
+}
+
+/** One value of a `DropdownMenuRadioGroup`: the label and a check at the end on the chosen one. The menu stays open on a pick, like a checkbox item. */
+function DropdownMenuRadioItem({ value, children }: { value: string; children: string }) {
+  return (
+    <Menu.RadioItem
+      data-slot="dropdown-menu-radio-item"
+      value={value}
+      closeOnClick={false}
+      className="flex min-h-(--control-height) cursor-default items-center justify-between gap-6 rounded-sm px-2 outline-none select-none data-highlighted:bg-inset"
+    >
+      <Text variant="label">{children}</Text>
+      <Menu.RadioItemIndicator className="flex data-unchecked:invisible" keepMounted>
+        <Icon glyph={Check} />
+      </Menu.RadioItemIndicator>
+    </Menu.RadioItem>
+  );
+}
+
 /** A line between groups of items (catalogue: divider). */
 function DropdownMenuSeparator() {
   return <Menu.Separator data-slot="dropdown-menu-separator" className="-mx-1 my-1 h-px bg-border" />;
 }
 
-export { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger };
+export {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+};

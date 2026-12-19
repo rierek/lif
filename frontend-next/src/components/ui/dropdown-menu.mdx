@@ -29,7 +29,9 @@ flowchart LR
   Icon["Icon (Atom)"]
   Icon --> DropdownMenu
   Text["Text (Atom)"]
-  Text -->|"variant=label"| DropdownMenu
+  Text -->|"variant=label, variant=meta"| DropdownMenu
+  AppSettingsPopup["AppSettingsPopup (Molecule)"]
+  DropdownMenu --> AppSettingsPopup
   ItemMenu["ItemMenu (Molecule)"]
   DropdownMenu --> ItemMenu
   Roadmap["Roadmap (Page)"]
@@ -62,6 +64,20 @@ Settings that are on or off (the roadmap's gear): a click flips one and the menu
 #### Decisions & Information
 
 - `DropdownMenuCheckboxItem` came with wave 7 for the roadmap settings: a `menuitemcheckbox` with a check at the end; the menu stays open, so several settings change in one go.
+
+### Choice
+
+#### Purpose
+
+One choice of several (the theme in the app settings): a named group, the chosen value carries the check, the menu stays open on a pick.
+
+#### Preview
+
+<Canvas of={Stories.varChoice} />
+
+#### Decisions & Information
+
+- `DropdownMenuRadioGroup` and `DropdownMenuRadioItem` came with wave 8 for AppSettingsMenu: a `group` named by its label with `menuitemradio` items; like the checkbox item the menu stays open on a pick.
 
 ## States
 

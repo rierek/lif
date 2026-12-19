@@ -263,7 +263,7 @@ describe('planted violations', () => {
     expect(propDocProblems('chip.tsx', 'type P = {\n  /** The text. */\n  label: string;\n};\nexport function Chip({ label }: P) {}', 'Chip')).toEqual([]);
     expect(propDocProblems('chip.tsx', 'type P = {\n  /** The text. */\n  label: string;\n  value: string;\n};\nexport function Chip(p: P) {}', 'Chip').join()).toMatch(/chip.tsx:4: the prop value of Chip has no JSDoc/);
     expect(propDocProblems('chip.tsx', "import type { P } from './p';\nexport function Chip(p: P) {}", 'Chip').join()).toMatch(/not visible to the check/);
-    expect(propDocProblems('theme.tsx', 'export function ThemeSwitcher() {}', 'ThemeSwitcher')).toEqual([]);
+    expect(propDocProblems('app-settings-menu.tsx', 'export function AppSettingsMenu() {}', 'AppSettingsMenu')).toEqual([]);
   });
 
   it('R7, R9, R13, R15-R17', () => {

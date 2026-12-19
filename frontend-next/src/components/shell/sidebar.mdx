@@ -7,9 +7,9 @@ import * as Stories from './sidebar.stories';
 
 ## Purpose
 
-The navigation of a desktop: the brand and the places at the top, the theme choice at the foot.
+The wide navigation: the brand and the toggle at the top, the places below, the app settings at the foot.
 
-The AppShell shows it beside the page from 64rem (`desktop`). A tablet shows NavigationRail, a phone BottomNavigation.
+The AppShell shows it beside the page when the navigation is expanded: on a desktop by default, on a tablet when the person expands it. Its toggle collapses it to the NavigationRail; a phone shows BottomNavigation.
 
 ## Preview
 
@@ -26,14 +26,16 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Sidebar["Sidebar (Organism)"]:::self
+  AppSettingsMenu["AppSettingsMenu (Molecule)"]
+  AppSettingsMenu -->|"align=start"| Sidebar
   NavigationList["NavigationList (Molecule)"]
   NavigationList -->|"density=row"| Sidebar
+  NavigationToggle["NavigationToggle (Molecule)"]
+  NavigationToggle -->|"expanded=true"| Sidebar
   Stack["Stack (Layout)"]
-  Stack -->|"justify=between, align=start"| Sidebar
+  Stack -->|"justify=between, direction=row, align=center"| Sidebar
   Text["Text (Atom)"]
   Text -->|"variant=heading"| Sidebar
-  ThemeSwitcher["ThemeSwitcher (Molecule)"]
-  ThemeSwitcher --> Sidebar
   Root["Root (Page)"]
   Sidebar --> Root
   classDef self stroke-width:3px
@@ -43,7 +45,7 @@ flowchart LR
 
 ## Decisions & Information
 
-- An Organism: it composes the Molecules NavigationList and ThemeSwitcher with the destination data (plan, sec. 14).
+- An Organism: it composes the Molecules NavigationList, NavigationToggle and AppSettingsMenu with the destination data (plan, sec. 14 and 20).
 - The brand is flush with the column padding, the edge of the link washes; the shell had it inset by the link padding. An Organism sets no padding.
 
 ### Information
@@ -60,7 +62,11 @@ None.
 
 ## Accessibility
 
-The NavigationList inside is the `navigation` landmark; the AppShell wraps the column in an `aside`. Tab order: links, then the theme choice.
+The NavigationList inside is the `navigation` landmark; the AppShell wraps the column in an `aside`. Tab order: the toggle, the links, then the app settings.
+
+The cog at the foot opens the app settings; the theme is their first entry.
+
+<Canvas of={Stories.interactionSettings} />
 
 ## Properties
 

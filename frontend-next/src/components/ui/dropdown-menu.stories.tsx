@@ -3,7 +3,16 @@ import { Copy, EllipsisVertical, Pencil, Settings, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from './button';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from './dropdown-menu';
 
 const run = fn();
 
@@ -74,6 +83,36 @@ export const varSettings: Story = {
     await userEvent.click(hide);
     await expect(hide).toHaveAttribute('aria-checked', 'true');
     await expect(screen.getByRole('menuitemcheckbox', { name: 'Fold completed runs' })).toHaveAttribute('aria-checked', 'true');
+  }
+};
+
+/** One choice of several (the theme of the app settings): the chosen value carries the check, the menu stays open on a pick. */
+export const varChoice: Story = {
+  render: function Choice() {
+    const [value, setValue] = useState('system');
+    return (
+      <div className="flex justify-end">
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button icon={Settings} label="App settings" />} />
+          <DropdownMenuContent>
+            <DropdownMenuRadioGroup label="Theme" value={value} onValueChange={setValue}>
+              <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'App settings' }));
+    const group = await screen.findByRole('group', { name: 'Theme' });
+    await expect(within(group).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(within(group).getByRole('menuitemradio', { name: 'Dark' }));
+    await expect(within(group).getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+    await expect(within(group).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'false');
+    await userEvent.keyboard('{Escape}');
   }
 };
 

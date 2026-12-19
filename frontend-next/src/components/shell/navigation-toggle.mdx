@@ -1,0 +1,80 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './navigation-toggle.stories';
+
+<Meta of={Stories} />
+
+# NavigationToggle
+
+## Purpose
+
+Collapses the Sidebar to the narrow NavigationRail and expands it back, so a narrow desktop or a tablet keeps room for the views.
+
+Use it once, at the top of the Sidebar and of the NavigationRail. A phone has no navigation beside the page and no toggle.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  NavigationToggle["NavigationToggle (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button --> NavigationToggle
+  NavigationRail["NavigationRail (Organism)"]
+  NavigationToggle -->|"expanded=false"| NavigationRail
+  Sidebar["Sidebar (Organism)"]
+  NavigationToggle -->|"expanded=true"| Sidebar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Collapsed is the existing NavigationRail (glyph and small name, 80 px), expanded the Sidebar (224 px), on desktop and tablet alike: no new part, the names stay visible (owner request, 2026-12-19; plan sec. 20).
+- Until the person chooses, the width decides: a desktop expanded, a tablet collapsed. The choice persists per browser (`src/lib/use-navigation-collapsed.ts`, key `lif.navigation`) and then holds at every width except a phone.
+- No keyboard shortcut and no width animation.
+
+### Information
+
+A ghost icon button: `PanelLeftClose` beside the sidebar, `PanelLeftOpen` in the rail.
+
+## Variants
+
+None.
+
+## States
+
+### Collapsed
+
+#### Purpose
+
+In the rail: it expands the navigation to the sidebar.
+
+#### Preview
+
+<Canvas of={Stories.stateCollapsed} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A button named "Collapse navigation" or "Expand navigation", with `aria-expanded` and `aria-controls` on the navigation column (the aside of AppShell). After a toggle the other navigation mounts and its toggle takes the focus, so the keyboard keeps its place. Under a coarse pointer it is a 44 px target.
+
+A click flips `aria-expanded`, the glyph and the name.
+
+<Canvas of={Stories.interactionToggle} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

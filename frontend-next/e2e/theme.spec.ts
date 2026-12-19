@@ -3,7 +3,7 @@ import { test, expect } from './app';
 test.describe('theme control', () => {
   test('is reachable and switches the theme without a reload', async ({ page, app }) => {
     await app.goto('/items');
-    await expect(app.theme.group()).toBeVisible();
+    await expect(app.theme.settings()).toBeVisible();
     await page.evaluate(() => ((window as unknown as { kept: number }).kept = 1));
 
     await app.theme.choose('Dark');
@@ -34,16 +34,18 @@ test.describe('theme control', () => {
     await app.goto('/items');
     await app.theme.choose('Dark');
     await page.reload();
-    await expect(app.theme.group()).toBeVisible();
     expect(await app.theme.isDark()).toBe(true);
-    await expect(app.theme.group().getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+    await app.theme.settings().click();
+    await expect(app.theme.option('Dark')).toHaveAttribute('aria-checked', 'true');
   });
 
   test('follows the emulated colour scheme while the choice is system', async ({ page, app }) => {
     for (const scheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await app.goto('/items');
-      await expect(app.theme.group().getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true');
+      await app.theme.settings().click();
+      await expect(app.theme.option('System')).toHaveAttribute('aria-checked', 'true');
+      await page.keyboard.press('Escape');
       expect(await app.theme.isDark()).toBe(scheme === 'dark');
     }
 

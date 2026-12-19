@@ -35,11 +35,11 @@ flowchart LR
   ItemToolbar["ItemToolbar (Organism)"]
   Stack --> ItemToolbar
   NavigationRail["NavigationRail (Organism)"]
-  Stack --> NavigationRail
+  Stack -->|"justify=between, align=center"| NavigationRail
   Roadmap["Roadmap (Page)"]
   Stack -->|"direction=row, align=center"| Roadmap
   Sidebar["Sidebar (Organism)"]
-  Stack -->|"justify=between, align=start"| Sidebar
+  Stack -->|"justify=between, direction=row, align=center"| Sidebar
   TopNavigation["TopNavigation (Organism)"]
   Stack -->|"direction=row, align=center"| TopNavigation
   classDef self stroke-width:3px
@@ -76,7 +76,7 @@ None recorded.
 
 #### Purpose
 
-A row spread to both ends, the children centred across it. The sidebar spreads its column the same way: navigation at the top, theme choice at the foot.
+A row spread to both ends, the children centred across it. The sidebar spreads its column the same way: navigation at the top, app settings at the foot.
 
 #### Preview
 

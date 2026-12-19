@@ -15,6 +15,7 @@ import { client } from '@/lib/client';
 import { startLiveStore } from '@/lib/live';
 import { parseSearch, stringifySearch } from '@/lib/view-url';
 import { VIEWPORTS } from '@/lib/breakpoints';
+import { NAVIGATION_KEY } from '@/lib/use-navigation-collapsed';
 import { startWorkflowStore } from '@/lib/workflow';
 import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
@@ -100,6 +101,8 @@ const preview: Preview = {
   decorators: [withTheme, withApp],
   // The stores are module-level singletons: a Pages story resets the rows and starts them again, as main.tsx does.
   beforeEach: async ({ parameters, globals }) => {
+    // Every story starts without a stored navigation choice, so the width decides (src/lib/use-navigation-collapsed.ts).
+    localStorage.removeItem(NAVIGATION_KEY);
     const app = parameters.app as AppParameters | undefined;
     if (!app) return;
     // The route loads the side sheet lazily; fetching it here keeps the first cold transform of the dev server out of the play functions.

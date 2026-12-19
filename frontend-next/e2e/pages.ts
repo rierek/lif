@@ -17,14 +17,27 @@ export class ShellPage {
   rail = () => this.page.getByTestId('navigation-rail');
   bottomBar = () => this.page.getByTestId('bottom-navigation');
   navLinkNames = () => this.navigation().getByRole('link').allTextContents();
+  /** The toggle at the top of the navigation column: "Collapse navigation" beside the sidebar, "Expand navigation" in the rail. */
+  collapse = () => this.page.getByRole('button', { name: 'Collapse navigation' });
+  expand = () => this.page.getByRole('button', { name: 'Expand navigation' });
 }
 
-/** The light, dark and system choice of the shell. */
+/** The light, dark and system choice of the shell, the first entry of the app settings menu. */
 export class ThemeControlPage {
   constructor(private page: Page) {}
 
+  /** The cog that opens the app settings. */
+  settings = () => this.page.getByRole('button', { name: 'App settings' });
   group = () => this.page.getByRole('group', { name: 'Theme' });
-  choose = (name: 'Light' | 'Dark' | 'System') => this.group().getByText(name, { exact: true }).click();
+  /** One choice of the open menu: Light, Dark or System; `aria-checked` marks the active one. */
+  option = (name: 'Light' | 'Dark' | 'System') => this.group().getByRole('menuitemradio', { name });
+  /** Opens the app settings, picks the theme and closes the menu again. */
+  choose = async (name: 'Light' | 'Dark' | 'System') => {
+    await this.settings().click();
+    await this.option(name).click();
+    await this.page.keyboard.press('Escape');
+    await this.group().waitFor({ state: 'hidden' });
+  };
   /** The class `dark` on the root element, which the stylesheet reads. */
   isDark = () => this.page.locator('html').evaluate((el) => el.classList.contains('dark'));
   /** The page background as painted: 0 is black, 1 is white. A canvas turns any CSS colour (oklch included) into pixels. */
@@ -86,7 +99,7 @@ export class RoadmapPage {
   /** The tree row whose title is `title` (an item, a group or a run). */
   row = (title: string) => this.grid().getByRole('row').filter({ has: this.page.getByTitle(title, { exact: true }) });
   picker = () => this.page.getByRole('combobox', { name: 'Milestone' });
-  settings = () => this.page.getByRole('button', { name: 'Settings' });
+  settings = () => this.page.getByRole('button', { name: 'Settings', exact: true });
   setting = (name: string) => this.page.getByRole('menuitemcheckbox', { name });
   helpButton = () => this.page.getByRole('button', { name: 'Help (?)' });
   help = () => this.page.getByRole('dialog', { name: 'Roadmap key' });

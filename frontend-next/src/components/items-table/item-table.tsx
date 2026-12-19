@@ -5,10 +5,9 @@ import type { Row } from '@/lib/live-store';
 import { itemActions } from '@/lib/item-actions';
 import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
-import { Badge } from '@/components/ui/badge';
 import { GroupLabel } from '@/components/ui/group-label';
 import { Stack } from '@/components/ui/stack';
-import { entryBadge, useWorkflow } from '@/lib/workflow';
+import { useWorkflow } from '@/lib/workflow';
 import { itemTableColumns, ofItem } from './columns';
 import { ItemTitle } from '@/components/item/item-title';
 import { PriorityLabel } from '@/components/item/priority-label';
@@ -70,7 +69,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
       title: (line) =>
         line.kind === 'section' ? (
           <GroupLabel count={line.count} data-testid="section" data-status={line.status.name} data-count={line.count}>
-            <Badge {...entryBadge(line.status)} data-testid="status" />
+            <StatusLabel status={line.status.name} />
           </GroupLabel>
         ) : (
           <ItemTitle id={line.row.id} title={line.row.title} />

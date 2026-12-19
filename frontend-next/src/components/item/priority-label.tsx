@@ -17,7 +17,7 @@ export function PriorityLabel({ priority, dim = false }: PriorityLabelProps) {
   const entry = useWorkflow().priority(priority);
   const colour = toneProps(entry.color, dim);
   return (
-    <span className="inline-flex items-center gap-1" data-known={entry.known} data-color={entry.color}>
+    <span className="inline-flex items-center gap-1.5" data-known={entry.known} data-color={entry.color}>
       {/* The symbol column keeps its width without a symbol, so the names line up. */}
       <span aria-hidden className={`w-3 text-center font-semibold ${colour.className}`} style={colour.style}>
         {entry.symbol || '\u00a0'}

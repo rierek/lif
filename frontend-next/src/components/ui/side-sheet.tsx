@@ -1,5 +1,7 @@
 import { useRef, type ReactNode } from 'react';
-import { Drawer, DrawerContent, DrawerHeader } from '@/components/ui/drawer';
+import { Maximize2, Minimize2, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 
 export interface SideSheetProps {
   /** The sheet is shown; the host owns it and answers `onClose`. */
@@ -31,10 +33,6 @@ export interface SideSheetProps {
 const DOCKED = 'h-(--dock-h) max-h-(--dock-h) data-expanded:[--drawer-px:max(1rem,calc((100cqw-76rem)/2))]';
 // The heading takes the focus by script; it shows the ring only for keyboard focus.
 const HEADING = 'not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
-const LABELS = { close: 'Close', fullscreen: 'Expand', exitFullscreen: 'Collapse' };
-// With a lead line the FEK header (one wrapping flex row: title, buttons, then a full-width meta box) is reordered without a fork: the meta
-// box dissolves (`contents`), the lead takes the first line before the buttons, the title and the meta wrap below them.
-const WITH_LEAD = 'order-1 basis-full [&~div]:contents';
 
 /** A panel of details at the side of the page: docked in a column beside the list (desk) or modal at the edge (phone). It can expand to the whole width. */
 export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onClose, onClosed, title, lead, meta, children }: SideSheetProps) {
@@ -50,24 +48,23 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
       <DrawerContent container={dock ?? undefined} className={dock ? DOCKED : undefined} initialFocus={heading} finalFocus={false}>
-        <DrawerHeader
-          ref={heading}
-          tabIndex={-1}
-          labels={LABELS}
-          meta={
-            lead ? (
-              <>
-                <div className="-order-1 min-w-0 flex-1">{lead}</div>
-                {meta && <div className="order-2 basis-full">{meta}</div>}
-              </>
-            ) : (
-              meta
-            )
-          }
-          className={lead ? `${HEADING} ${WITH_LEAD}` : HEADING}
+        {/* The head is this sheet's own markup, not the FEK DrawerHeader: the DOM order is the visual order (the lead with its copy button, Expand,
+            Close, the heading, the meta), so Tab goes the way the eye does. It stays at the top while the content scrolls. */}
+        <div
+          className={`sticky z-10 mb-4 border-b border-border bg-drawer py-3 ${
+            dock ? '-top-4 -mx-(--drawer-px,1rem) -mt-4 px-(--drawer-px,1rem)' : '-top-6 -mx-(--drawer-px,1.5rem) -mt-6 px-(--drawer-px,1.5rem)'
+          }`}
         >
-          {title}
-        </DrawerHeader>
+          <div className="flex items-start gap-x-2">
+            <div className="min-w-0 flex-1">{lead}</div>
+            <Button appearance="ghost" size="small" icon={expanded ? Minimize2 : Maximize2} label={expanded ? 'Collapse' : 'Expand'} onClick={() => onExpandedChange(!expanded)} />
+            <DrawerClose render={<Button appearance="ghost" size="small" icon={X} label="Close" />} />
+          </div>
+          <DrawerTitle ref={heading} tabIndex={-1} className={`mt-1 wrap-break-word ${HEADING}`}>
+            {title}
+          </DrawerTitle>
+          {meta && <div className="mt-1">{meta}</div>}
+        </div>
         {children}
       </DrawerContent>
     </Drawer>

@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   SideSheet["SideSheet (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
   ItemSideSheet["ItemSideSheet (Organism)"]
   SideSheet --> ItemSideSheet
   classDef self stroke-width:3px
@@ -63,7 +65,7 @@ None.
 
 ## Accessibility
 
-The sheet is a dialog named by its heading. The heading takes the focus on open and shows the focus ring only for keyboard focus. Close, Expand and Collapse are named buttons; Escape closes, except in a text field of a docked sheet.
+The sheet is a dialog named by its heading. The heading takes the focus on open and shows the focus ring only for keyboard focus. Close, Expand and Collapse are named buttons; the head is the sheet's own markup, so the DOM and Tab order is the visual order (the lead with its copy button, Expand, Close, the heading); Escape closes, except in a text field of a docked sheet.
 
 ## Properties
 

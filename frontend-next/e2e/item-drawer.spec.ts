@@ -240,7 +240,22 @@ test.describe('item drawer', () => {
     await drawer.evaluate((el) => (el.scrollTop = el.scrollHeight));
     const head = (await app.items.drawerTitle('Drawer Long').boundingBox())!;
     const top = (await drawer.boundingBox())!.y;
-    expect(head.y - top).toBeLessThan(40);
+    // The line with type, priority and ID sits above the title.
+    expect(head.y - top).toBeLessThan(80);
+  });
+
+  test('Tab walks the header as the eye reads it: Copy ID, Expand, Close', async ({ page, lif, app }) => {
+    const id = await lif.create('Drawer Order');
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Drawer Order')).toBeVisible();
+    const copy = app.items.drawer().getByRole('button', { name: /copy/i }).first();
+    await copy.focus();
+    for (const name of ['Expand', 'Close']) {
+      await page.keyboard.press('Tab');
+      await expect(app.items.drawer().getByRole('button', { name })).toBeFocused();
+    }
+    const xs = await app.items.drawer().locator('[data-testid=item-meta] button, button[aria-label=Expand], button[aria-label=Close]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+    expect(xs).toEqual([...xs].sort((x, y) => x - y)); // the DOM order is left to right
   });
 
   test.describe('docked column', () => {

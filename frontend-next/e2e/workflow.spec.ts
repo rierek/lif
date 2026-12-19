@@ -20,7 +20,8 @@ async function writeItem(lif: { lifPath: string; waitServed(id: string, title: s
 }
 
 type Page = import('@playwright/test').Page;
-const badge = (page: Page) => page.getByTestId('item-meta').getByTestId('status');
+// The status leads the properties of the open item (beans-d3tb): its glyph, named and titled by the status.
+const badge = (page: Page) => page.getByTestId('details').getByTestId('status').first();
 /** Before this marker every status reads as unknown, so an "unknown" assertion proves nothing. */
 const workflowLoaded = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-workflow', 'ready');
 
@@ -35,7 +36,7 @@ test.describe('a custom workflow in .lif.yml', () => {
     await workflowLoaded(page);
     await expect(badge(page)).toHaveText('review');
     await expect(badge(page)).toHaveAttribute('data-known', 'true');
-    await expect(badge(page).locator('span')).toHaveCSS('background-color', 'rgb(255, 136, 0)');
+    await expect(badge(page)).toHaveCSS('color', 'rgb(255, 136, 0)');
   });
 
   test('a status the configuration lacks keeps its name and the neutral colour', async ({ page, lif }) => {

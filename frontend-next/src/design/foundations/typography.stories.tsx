@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import type { ComponentProps } from 'react';
+import { Text } from '@/components/ui/text';
 import { computed, declarations, everyTableHasRows, PANGRAM, Row, Section, sheets, Specimen, used } from './specimen';
 
 const meta = { title: 'Foundations/Typography', parameters: { layout: 'padded' }, play: everyTableHasRows } satisfies Meta;
@@ -49,6 +51,25 @@ export const Weights: Story = {
         {used(/\bfont-(normal|medium|semibold|bold)\b/g).map((weight) => (
           <Row key={weight} label={`font-${weight}`} read={computed('font-weight')} className={`font-${weight}`}>
             {PANGRAM}
+          </Row>
+        ))}
+      </Section>
+    </Specimen>
+  )
+};
+
+// The roles are the `--text-<role>` keys of the `@theme` block of lif-theme.css (their `--line-height` and `--font-weight` keys aside).
+const theme = /^@theme\s*\{([^}]*)\}/m.exec(sheets.lif)?.[1] ?? '';
+const roles = [...declarations(theme).keys()].flatMap((name) => /^--text-(\w+)$/.exec(name)?.[1] ?? []);
+
+/** The text roles of the Text atom: one size, line height and weight per role, from the `--text-<role>` tokens. */
+export const Roles: Story = {
+  render: () => (
+    <Specimen>
+      <Section title="text roles">
+        {roles.map((role) => (
+          <Row key={role} label={`--text-${role}`} read={(el) => computed('font-size', 'line-height', 'font-weight')(el.firstElementChild as HTMLElement)}>
+            <Text variant={role as ComponentProps<typeof Text>['variant']}>{PANGRAM}</Text>
           </Row>
         ))}
       </Section>

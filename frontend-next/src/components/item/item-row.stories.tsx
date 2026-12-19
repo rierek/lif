@@ -57,6 +57,18 @@ export const varTree: Story = {
   }
 };
 
+/** An ID longer than its cell truncates with an ellipsis; the full ID is the tooltip and the status cell keeps its place. */
+export const varLongId: Story = {
+  args: { row: { ...items[1], id: 'sproutling-feature-0042-a-very-long-identifier' } },
+  play: async ({ canvasElement, args }) => {
+    const cell = within(canvasElement).getByTitle(args.row.id);
+    await expect(cell).toHaveClass('truncate');
+    await expect(cell.scrollWidth).toBeGreaterThan(cell.clientWidth);
+    const status = within(canvasElement).getByRole('row').querySelector<HTMLElement>('[data-slot="status-name"]');
+    await expect(cell.getBoundingClientRect().right).toBeLessThanOrEqual(status!.getBoundingClientRect().left);
+  }
+};
+
 /** The row open in the preview: the current wash. */
 export const stateCurrent: Story = { args: { current: true } };
 

@@ -4,7 +4,7 @@ import ctpTones from '@/styles/ctp-tones.css?raw';
 import lifTheme from '@/styles/lif-theme.css?raw';
 import './token-table.css';
 
-// Token names and the formulas of radius and font come from the stylesheets as text (the option blocks of lab.css are not listed).
+// Token names and the formulas of radius and font come from the stylesheets as text.
 // Every value shown is read from the browser: the page cannot drift from the tokens.
 const sources = import.meta.glob(['/src/**/*.tsx', '!/src/design/**', '!/src/testing/**', '!/src/**/*.stories.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const usedClasses = Object.values(sources).join('\n');

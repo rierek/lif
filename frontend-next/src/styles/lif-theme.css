@@ -17,10 +17,10 @@
   --font-code: ui-monospace, 'SF Mono', Menlo, monospace;
 
   /* control and row sizes */
-  --control-height: 2.25rem;
+  --control-height: 1.75rem;
   --control-height-coarse: 2.75rem;
-  --row-height: 2.3125rem;
-  --row-height-group: 2.5rem;
+  --row-height: 2rem;
+  --row-height-group: 2.25rem;
 
   /* motion */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -56,7 +56,7 @@
   --wash-current: color-mix(in srgb, var(--text) 5.5%, transparent);
 }
 
-/* 44 px touch targets under a coarse pointer (DESIGN.md). */
+/* Compact on a fine pointer (above); 44 px touch targets under a coarse pointer (DESIGN.md). */
 @media (pointer: coarse) {
   :root {
     --control-height: var(--control-height-coarse);

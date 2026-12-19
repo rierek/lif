@@ -1,6 +1,6 @@
 ---
 name: lif web UI
-description: Design seed of the lif web UI in frontend-next. It holds the design idea, the guiding rules and the way to the tokens, conventions and examples. Palette, type, density and motion values are not decided yet.
+description: Design of the lif web UI in frontend-next. It holds the design idea, the guiding rules, the decided palette, type, density and motion, and the way to the tokens, conventions and examples.
 ---
 
 <!-- SEED: established with the user before implementation; re-run $impeccable document once there's code to capture the actual tokens and components. -->
@@ -31,15 +31,19 @@ Two pillars carry the design:
 
 ## Colors
 
-[to be resolved during implementation]
+The FEK blue palette (`fek-theme.css`) in a light and a dark theme, decided by owner pick on 2026-12-19. Workflow tones are Catppuccin (`ctp-tones.css`); drawn as glyphs or icons on a light surface they are darkened to keep 3:1. Text that recedes uses `text-dim` and `text-faint`, never opacity. Red marks errors.
 
 ## Typography
 
-[to be resolved during implementation]
+Geist Variable for text, the system monospace for code, decided by owner pick on 2026-12-19. Sizes come from the Tailwind text scale.
 
 ## Layout
 
-Details open beside the list, as an overlay at phone width. Density and control sizes are not decided.
+Details open beside the list, as an overlay at phone width. Density is compact on a fine pointer, decided by owner pick on 2026-12-19: controls and rows take the compact sizes of `--control-height` and `--row-height`. Under a coarse pointer they are 44 px.
+
+## Motion
+
+Standard Tailwind transitions, decided by owner pick on 2026-12-19, with the exponential ease-out curve and the hover and open durations as tokens (`lif-theme.css`). Reduced motion turns animation and transition off.
 
 ## Elevation & Depth
 
@@ -60,14 +64,10 @@ Angular, with hard edges.
 
 - **Don't** state a design value in a document that a token already holds. Link the token instead.
 
-## Not decided yet
-
-Palette, type, density, control sizes and motion values. The tokens in `frontend-next/src/styles/` are the incumbent values, not the decided ones. The owner decides on variants of the reference view, the item list, and then this file captures the result.
-
 ## Where things live
 
 - [`PRODUCT.md`](PRODUCT.md): users, purpose, constraints, brand commitments and tone, confirmed by the owner.
-- Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered at Storybook `Foundations/Tokens`. `lif-theme.css` holds the lif roles, fonts, sizes and motion; `lab.css` holds the Lab values and loads in Storybook only.
+- Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered at Storybook `Foundations/Tokens`. `lif-theme.css` holds the lif roles, fonts, sizes and motion.
 - Conventions: [`frontend-next/src/design/conventions/`](frontend-next/src/design/conventions/), Storybook area `Conventions`.
 - Component register: [`frontend-next/src/design/components.mdx`](frontend-next/src/design/components.mdx), Storybook `Foundations/Components`. It holds the planned names; the agent rules are in [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md).
 - Component examples: Storybook areas `Atoms` and `Molecules`, one story file per component.

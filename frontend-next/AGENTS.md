@@ -38,11 +38,11 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Component docs: `tags: ['autodocs']` and the JSDoc of the props. MDX only for conventions, the register and Lab guides.
 - Conventions are MDX pages in `src/design/conventions/` (area `Conventions`). Each has the sections Purpose, Scope, Behaviour, Exceptions, Proof, Components; the proof is an e2e spec and an embedded story. Link a new page from `DESIGN.md`.
 - Sample data only from `src/testing/`. Every story passes axe (error level) in light and dark.
-- A Lab page holds no value: it sets `data-*` attributes whose values live in `src/styles/lab.css`. When the owner picks, the winner moves to the defaults in `src/styles/` and the option is deleted.
+- A Lab page holds no value: it sets `data-*` attributes whose values live in a Storybook-only token file (`src/styles/lab.css`, imported from `.storybook/storybook.css`). When the owner picks, the winner moves to the defaults in `src/styles/`, and the option, the Lab page and the file are deleted.
 
 ## Tokens
 
-- Values only in `src/styles/`: `fek-theme.css` (FEK names, palette values), `ctp-tones.css` (workflow tones), `lif-theme.css` (lif roles, fonts, sizes, motion), `lab.css` (Storybook only). Colour and token rules: `../DESIGN.md` Do's and Don'ts.
+- Values only in `src/styles/`: `fek-theme.css` (FEK names, palette values), `ctp-tones.css` (workflow tones), `lif-theme.css` (lif roles, fonts, sizes, motion). A Lab page may add a Storybook-only `lab.css` while the owner chooses. Colour and token rules: `../DESIGN.md` Do's and Don'ts.
 - Use semantic names (`bg-canvas`, `text-text-faint`, `h-(--control-height)`); `--ctp-*` only through `colorValue()`. No fixed control heights (`h-7`, `min-h-9`): `--control-height` gives 44 px under a coarse pointer.
 
 ## Checks

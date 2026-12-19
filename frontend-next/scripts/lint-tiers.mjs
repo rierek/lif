@@ -245,26 +245,37 @@ export function model(app) {
   return { src, files, rel, isFek, levelOf, rankOf, resolveSpec, isRetired };
 }
 
-/** The views: the files that `src/router.tsx` mounts as a route `component`. */
+/**
+ * The views: the files that `src/router.tsx` mounts as a route `component`, and `unknown`, each `component` the check cannot
+ * follow to a file (an inline or lazy component, a local one): `{ line, message }`.
+ */
 function viewsOf(src, resolveSpec) {
   const router = join(src, 'router.tsx');
-  if (!existsSync(router)) return new Set();
-  const ast = parseAst(read(router), { lang: 'tsx' });
   const views = new Set();
+  const unknown = [];
+  if (!existsSync(router)) return { views, unknown };
+  const code = read(router);
+  const ast = parseAst(code, { lang: 'tsx' });
   for (const n of nodes(ast)) {
-    if (n.type !== 'Property' || (n.key?.name ?? n.key?.value) !== 'component' || n.value?.type !== 'Identifier') continue;
-    const spec = importOf(ast, n.value.name);
+    if (n.type !== 'Property' || (n.key?.name ?? n.key?.value) !== 'component') continue;
+    const spec = n.value?.type === 'Identifier' ? importOf(ast, n.value.name) : null;
     const target = spec && resolveSpec(router, spec);
     if (target) views.add(target);
+    else {
+      unknown.push({
+        line: code.slice(0, n.start).split('\n').length,
+        message: 'a route component the view check cannot follow. Import the view from its file and pass its name (`component: ItemsPage`).'
+      });
+    }
   }
-  return views;
+  return { views, unknown };
 }
 
 /** Every tier violation of the app in `app`: `{ file, line, rule, message }`, `file` relative to the app. */
 export function scan(app) {
   const { src, files, rel, isFek, levelOf, rankOf, resolveSpec, isRetired } = model(app);
-  const views = viewsOf(src, resolveSpec);
-  const out = [];
+  const { views, unknown } = viewsOf(src, resolveSpec);
+  const out = unknown.map(({ line, message }) => ({ file: 'src/router.tsx', line, rule: 'page-root', message }));
   for (const file of files) {
     if (isFek(file)) continue;
     const code = read(file);

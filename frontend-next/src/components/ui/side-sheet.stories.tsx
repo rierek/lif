@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
-import { expect, fn, screen, userEvent, waitFor } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from './button';
 import { SideSheet } from './side-sheet';
 import { SplitView } from './split-view';
@@ -61,10 +61,14 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ args }) => {
     await userEvent.click(screen.getByRole('button', { name: 'Open details' }));
-    const heading = await screen.findByRole('heading', { name: 'Item drawer' });
-    await waitFor(() => expect(heading).toHaveFocus());
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await expect(args.onClose).toHaveBeenCalled();
+    // Each step waits for its own condition, so a slow frame under a loaded test run cannot overtake it: the popup ends its entry
+    // transition, the heading takes the focus, then Close is pressed and its callback awaited.
+    const dialog = await screen.findByRole('dialog', { name: 'Item drawer' });
+    await waitFor(() => expect(dialog).not.toHaveAttribute('data-starting-style'), { timeout: 3000 });
+    const heading = within(dialog).getByRole('heading', { name: 'Item drawer' });
+    await waitFor(() => expect(heading).toHaveFocus(), { timeout: 3000 });
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(args.onClose).toHaveBeenCalledOnce());
   }
 };
 

@@ -23,8 +23,10 @@ const buttonVariants = cva(
       { variant: 'icon', size: 'small', class: 'size-6 after:-inset-x-2.5' },
       { variant: ['text', 'icon-text'], size: 'default', class: 'min-h-(--control-height)' },
       { variant: ['text', 'icon-text'], size: 'small', class: 'h-6 px-2 text-xs after:inset-x-0' },
-      // A link is text: no box of its own, the height of its line.
-      { appearance: 'link', class: 'h-auto min-h-0 px-0' }
+      // A link is text: no box of its own, the height of its line, wrapped lines flush left.
+      { appearance: 'link', class: 'h-auto min-h-0 justify-start px-0 text-left' },
+      // A small link sits between lines of text: a hit area beyond its line would cover the neighbouring rows.
+      { appearance: 'link', size: 'small', class: 'after:hidden' }
     ]
   }
 );

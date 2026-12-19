@@ -29,6 +29,29 @@ export const Default: Story = {
   }
 };
 
+/** A long step wraps flush left within its line; its hit area stays on its own lines, clear of the rows above and below. */
+export const varLongStep: Story = {
+  args: { items: [{ id: 'story-1', label: 'A story-only milestone whose long title wraps onto a second line', onSelect: fn() }] },
+  decorators: [
+    (Story) => (
+      <div className="w-48">
+        <Story />
+      </div>
+    )
+  ],
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button');
+    const box = button.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    const lines = [...range.getClientRects()];
+    await expect(new Set(lines.map((line) => Math.round(line.top))).size).toBeGreaterThan(1);
+    for (const line of lines) await expect(Math.abs(line.left - box.left)).toBeLessThanOrEqual(0.5);
+    await expect(document.elementFromPoint(box.left + 4, box.bottom + 2)).not.toBe(button);
+    await expect(document.elementFromPoint(box.left + 4, box.top - 2)).not.toBe(button);
+  }
+};
+
 /** Choosing a step runs its action. */
 export const interactionSelect: Story = {
   play: async ({ canvasElement }) => {

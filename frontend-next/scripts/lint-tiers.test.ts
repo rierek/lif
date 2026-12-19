@@ -87,13 +87,14 @@ const fixture: Record<string, string> = {
     ''
   ].join('\n'),
   'src/routes/items.stories.tsx': story('Pages/Items'),
-  // The router mounts Items and Board as views; Helper is no route component, so no view.
+  // The router mounts Items and Board as views; Helper is no route component, so no view. A lazy component (line 6) fails: the check cannot follow it.
   'src/router.tsx': [
-    "import { createRootRoute } from '@tanstack/react-router';",
+    "import { createRootRoute, lazyRouteComponent } from '@tanstack/react-router';",
     "import { Items } from '@/routes/items';",
     "import { Board } from './routes/board';",
     'export const items = createRootRoute({ component: Items });',
     'export const board = createRootRoute({ component: Board });',
+    "export const lazy = createRootRoute({ component: lazyRouteComponent(() => import('./routes/board')) });",
     ''
   ].join('\n'),
   // A view whose root is an Atom (line 3); a route helper the router does not mount is no view.
@@ -144,8 +145,8 @@ test('compose-only: an Organism or Page with an element, className, style or inl
   expect(found.find((v) => v.message.startsWith('inline part'))?.message).toContain('Local');
 });
 
-test('page-root: a view returns a Layout at its root; a route file the router does not mount is no view', () => {
-  expect(hits('page-root')).toEqual(['src/routes/board.tsx:3']);
+test('page-root: a view returns a Layout at its root; a route file the router does not mount is no view; an unfollowable route component fails', () => {
+  expect(hits('page-root')).toEqual(['src/router.tsx:6', 'src/routes/board.tsx:3']);
 });
 
 test('retired-name: an import of the path the register marks retired fails, a same-named file elsewhere passes', () => {

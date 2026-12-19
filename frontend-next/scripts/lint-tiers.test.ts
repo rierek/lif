@@ -13,7 +13,7 @@ const story = (title: string) => `const meta = { title: '${title}' };\nexport de
 // A small app: each file breaks one rule on a known line, or is clean on purpose.
 const fixture: Record<string, string> = {
   'README.md': '| FEK item | Path here | FEK commit |\n| --- | --- | --- |\n| `surface` | `src/components/ui/surface.tsx` | `abc` |\n',
-  'src/design/components.mdx': '| ID | Name | File | Story title | Status |\n| `lif.atom.old-thing` | OldThing | `ui/old-thing.tsx` | `Atoms/OldThing` | retired |\n',
+  'src/design/register.mdx': '| ID | Name | File | Story title | Status |\n| `lif.atom.old-thing` | OldThing | `ui/old-thing.tsx` | `Atoms/OldThing` | retired |\n',
   // FEK copy: raw primitive, no story, still no finding.
   'src/components/ui/surface.tsx': 'export function Surface() {\n  return <button className="x" />;\n}\n',
   // Atom and Layout: raw markup is theirs.

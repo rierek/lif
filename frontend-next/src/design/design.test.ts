@@ -18,6 +18,8 @@ import {
   registerProblems,
   registerRows,
   storyFormProblems,
+  storySortOrder,
+  overviewFirstProblems,
   type StoryFile
 } from './conformance';
 
@@ -45,10 +47,8 @@ const stories = files(src, '.stories.tsx').map((file) => {
   return { file, text, title: /(?:\bmeta\b[^=\n]*=|export default)\s*\{\s*title:\s*(['"`])([^'"`]+)\1/.exec(text)?.[2] };
 });
 
-const areas = (() => {
-  const list = /storySort:\s*\{\s*order:\s*\[([^\]]*)\]/.exec(read(join(app, '.storybook', 'preview.tsx')));
-  return list ? [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
-})();
+const sortOrder = storySortOrder(read(join(app, '.storybook', 'preview.tsx')));
+const areas = sortOrder.map((o) => o.area);
 
 it('reads the story areas from .storybook/preview.tsx', () => {
   expect(areas, 'frontend-next/.storybook/preview.tsx: keep `storySort: { order: [...] }` a literal list of quoted areas').not.toEqual([]);
@@ -102,7 +102,7 @@ const appFiles: Files = { exists: (path) => existsSync(join(app, path)), read: (
 const parsed = stories.filter((s) => s.title).map((s) => readStory(relative(app, s.file), s.text));
 const areaOf = (story: StoryFile) => story.title!.split('/')[0];
 const isComponent = (story: StoryFile) => (COMPONENT_AREAS as readonly string[]).includes(areaOf(story));
-const register = read(join(src, 'design', 'components.mdx'));
+const register = read(join(src, 'design', 'register.mdx'));
 
 it('R1-R3: names the story exports after the axes of the level, Default first', () => {
   const swept = parsed.filter((s) => EXPORT_AREAS.includes(areaOf(s)));
@@ -132,6 +132,12 @@ it('R12: binds every MDX page to existing story exports; a part Docs page follow
     if (!existsSync(join(app, story.file.replace('.stories.tsx', '.mdx')))) problems.push(`${story.file}: no MDX page beside it. Add ${story.file.replace('.stories.tsx', '.mdx')}.`);
   }
   fail(problems);
+});
+
+it('puts the Overview first in every area that has one', () => {
+  const overviewAreas = files(src, '.mdx').flatMap((file) => [...read(file).matchAll(/<Meta\s+title="([^"]+)\/Overview"\s*\/>/g)].map((m) => m[1]));
+  expect(overviewAreas.length).toBeGreaterThan(0);
+  fail(overviewFirstProblems(sortOrder, overviewAreas));
 });
 
 it('gives every component area an Overview', () => {
@@ -239,6 +245,13 @@ describe('planted violations', () => {
     const atom = { level: 'Atoms', exports: ['Default', 'Variants', 'States'] };
     const atomPage = page({ Variants: block('Variants', 'Variants'), States: block('States', 'States'), Accessibility: 'Text.' });
     expect(mdxProblems('ui/chip.mdx', atomPage, atom, () => atom.exports)).toEqual([]);
+  });
+
+  it('Overview first', () => {
+    const order = storySortOrder("const preview = { parameters: { options: { storySort: { order: ['Register', 'Atoms', ['Overview', '*'], 'Molecules'] } } } };");
+    expect(order).toEqual([{ area: 'Register', children: [] }, { area: 'Atoms', children: ['Overview', '*'] }, { area: 'Molecules', children: [] }]);
+    expect(overviewFirstProblems(order, ['Atoms'])).toEqual([]);
+    expect(overviewFirstProblems(order, ['Molecules']).join()).toMatch(/no \['Overview', '\*'\] right after 'Molecules'/);
   });
 
   it('JSDoc on every prop', () => {

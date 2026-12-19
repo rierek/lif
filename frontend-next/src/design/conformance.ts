@@ -153,7 +153,7 @@ const appPath = (path: string) => (path.startsWith('src/') ? path : `src/compone
  * banned word. `stories` are app-relative story files with their titles.
  */
 export function registerProblems(register: string, stories: { file: string; title: string }[], files: Files): string[] {
-  const where = 'src/design/components.mdx';
+  const where = 'src/design/register.mdx';
   const rows = registerRows(register);
   const problems: string[] = [];
   for (const { file, title } of stories) {
@@ -333,6 +333,26 @@ export function previewProblems(code: string): string[] {
   if (propOf(propOf(propOf(object, 'parameters'), 'a11y'), 'test')?.value !== 'error') problems.push(`${where}: keep \`parameters.a11y.test: 'error'\`; an axe violation fails the story.`);
   if (!propOf(object, 'decorators')?.elements?.some((e: Node) => e.name === 'withApp')) problems.push(`${where}: the decorators lack \`withApp\`, which gives a Pages story the router, the client and the stores.`);
   return problems;
+}
+
+/** The storySort order of `.storybook/preview.tsx`: each area with the order of its children (empty when none is given). */
+export function storySortOrder(previewCode: string): { area: string; children: string[] }[] {
+  const ast = parseAst(previewCode, { lang: 'tsx' }) as Node;
+  const sort = [...walk(ast)].find((n) => n.type === 'Property' && keyOf(n) === 'storySort');
+  const order = propOf(unwrap(sort?.value), 'order');
+  const out: { area: string; children: string[] }[] = [];
+  for (const e of order?.elements ?? []) {
+    if (typeof e.value === 'string') out.push({ area: e.value, children: [] });
+    else if (e.type === 'ArrayExpression' && out.length) out.at(-1)!.children = e.elements.map((c: Node) => c.value);
+  }
+  return out;
+}
+
+/** In every area that has an Overview page, the Overview is the first sidebar entry: `['Overview', '*']` follows the area in storySort. */
+export function overviewFirstProblems(order: { area: string; children: string[] }[], overviewAreas: string[]): string[] {
+  return overviewAreas
+    .filter((area) => order.find((o) => o.area === area)?.children.join('|') !== 'Overview|*')
+    .map((area) => `.storybook/preview.tsx: storySort lists no ['Overview', '*'] right after '${area}'. Its Overview page comes first in the sidebar.`);
 }
 
 /** R8: a Pages story gets the app from the `withApp` decorator (`parameters.app`); it builds no router, client or decorator itself. */

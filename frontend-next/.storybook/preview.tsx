@@ -104,8 +104,30 @@ const preview: Preview = {
   parameters: {
     layout: 'fullscreen',
     docs: { container: ThemedDocsContainer },
-    // Storybook reads storySort statically, so the order is a literal. The conformance gate reads this list.
-    options: { storySort: { order: ['Foundations', 'Layouts', 'Atoms', 'Molecules', 'Organisms', 'Pages', 'Conventions', 'Lab'] } },
+    // Storybook reads storySort statically, so the order is a literal. The conformance gate reads this list: the
+    // Register first, then the areas; in each level area its Overview comes first.
+    options: {
+      storySort: {
+        order: [
+          'Register',
+          'Foundations',
+          ['Overview', '*'],
+          'Layouts',
+          ['Overview', '*'],
+          'Atoms',
+          ['Overview', '*'],
+          'Molecules',
+          ['Overview', '*'],
+          'Organisms',
+          ['Overview', '*'],
+          'Pages',
+          ['Overview', '*'],
+          'Conventions',
+          ['Overview', '*'],
+          'Lab'
+        ]
+      }
+    },
     // An axe violation fails the story in the test run.
     a11y: { test: 'error' }
   }

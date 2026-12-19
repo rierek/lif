@@ -1,6 +1,6 @@
 # frontend-next — agent rules
 
-Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK copies), the register `src/design/components.mdx` (Storybook `Foundations/Components`).
+Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK copies), the register `src/design/register.mdx` (Storybook `Register`).
 
 ## Plan before code
 
@@ -27,7 +27,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 
 ## Levels and placement
 
-- Tiers, from the bottom: Foundations (rank 0, token pages), Layouts (rank 0, frames with named slots, no domain), Atoms (1), Molecules (2), Organisms (3), Pages (4, the routes in `src/routes/`). The definitions are in the register `src/design/components.mdx`.
+- Tiers, from the bottom: Foundations (rank 0, token pages), Layouts (rank 0, frames with named slots, no domain), Atoms (1), Molecules (2), Organisms (3), Pages (4, the routes in `src/routes/`). The definitions are in the register `src/design/register.mdx`.
 - The level is the first part of the story title (`Organisms/ItemToolbar`), not the folder. A route is a Page by its path. A component file without a ranked story has no level; only the FEK copies (`README.md`) may stay so.
 - A level change needs a register commit and a reviewer's OK; never lower the level to clear a baseline.
 - Item result views are Organisms: `ItemRow`, `ItemList`, `ItemTable`, `ItemTree`, `ItemRoadmap`. `ItemRow` moves there by the level change rule.
@@ -51,6 +51,8 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - The name after the prefix says what is in that state or variant: `stateItemExpanded`, `stateRowSelected`, not `stateExpanded`, `stateSelected`.
 - Part Docs page: one MDX beside the story (`button.mdx` next to `button.stories.tsx`), `<Meta of={Stories} />`, no `autodocs` tag. Sections in this order: `## Purpose` (what it is for and what not), `## Preview` (`<Canvas of>` and `<Controls of>` of Default), `## Decisions & Information` (the single home of part decisions and facts), `## Variants` and `## States` (one `### <Name>` per var or state story, Atoms per axis story, each with `#### Purpose`, `#### Preview`, `#### Decisions & Information`; the line "None." when there is none), `## Accessibility` (keyboard, screen reader, touch target; every interaction story as `<Canvas of>`), `## Properties` (`<ArgTypes of={Stories.Default} />`) (`pnpm test`, R12).
 - Every prop of a part has a JSDoc comment on its props type; the Properties table shows it, the MDX holds no prop prose (`pnpm test`).
+- The register is the Storybook area `Register`, first in the sidebar (`src/design/register.mdx`).
+- In every level area the Overview page is the first sidebar entry: storySort lists `['Overview', '*']` after the area (`pnpm test`).
 - Each level area has an Overview page (`<Meta title="Atoms/Overview" />`). In the sidebar a part's page shows as `Docs` (Storybook's name) and a level's page as `Overview`.
 - `pnpm test` checks exports and MDX pages; today's misses are frozen in `src/design/design-baseline.json`, which only shrinks, also against its reference (as for the tier baseline): remove an entry when you fix it.
 - Conventions are MDX pages in `src/design/conventions/` (area `Conventions`). Each has the sections Purpose, Scope, Behaviour, Exceptions, Proof, Components; the proof is an e2e spec and an embedded story. Link a new page from `DESIGN.md`.

@@ -213,7 +213,7 @@ function* sources(dir) {
 export function scan(app) {
   const src = join(app, 'src');
   const readme = join(app, 'README.md');
-  const register = join(src, 'design', 'components.mdx');
+  const register = join(src, 'design', 'register.mdx');
   const fek = existsSync(readme) ? fekCopies(read(readme)) : [];
   const retired = existsSync(register) ? retiredPaths(read(register), app) : new Set();
   const rel = (path) => posix(relative(app, path));
@@ -268,7 +268,7 @@ export function scan(app) {
     const imports = importsOf(ast);
 
     for (const { spec, start } of imports) {
-      if (isRetired(file, spec)) add(start, 'retired-name', `imports "${spec}", a file the register marks retired. Use the part that replaced it (src/design/components.mdx).`);
+      if (isRetired(file, spec)) add(start, 'retired-name', `imports "${spec}", a file the register marks retired. Use the part that replaced it (src/design/register.mdx).`);
     }
     if (story || !file.endsWith('.tsx')) continue;
 

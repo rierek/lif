@@ -32,8 +32,16 @@ flowchart LR
   GroupLabel --> ItemTable
   ItemTitle["ItemTitle (Molecule)"]
   ItemTitle --> ItemTable
+  PriorityLabel["PriorityLabel (Molecule)"]
+  PriorityLabel --> ItemTable
   Stack["Stack (Layout)"]
   Stack --> ItemTable
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel --> ItemTable
+  Text["Text (Atom)"]
+  Text -->|"variant=id, tone=dim"| ItemTable
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> ItemTable
   Items["Items (Page)"]
   ItemTable --> Items
   Roadmap["Roadmap (Page)"]
@@ -46,6 +54,8 @@ flowchart LR
 ## Decisions & Information
 
 - Replaces ItemsTable; the register ID `lif.organism.item-table` is kept (register).
+- The cells speak the roadmap's language (beans-7icb, owner 2026-12-19): the columns in the order of the roadmap (Type, Title, ID, Status, Priority), the type as TypeGlyph, the ID in mono, the status as StatusLabel, the priority as PriorityLabel; no filled badge. Sort and facets by type and status work as before. The ID takes `text-dim` instead of the faint colour of its role, so a selected row (brand wash) keeps AA.
+- The section lines keep their GroupLabel with the status badge.
 
 ### Information
 

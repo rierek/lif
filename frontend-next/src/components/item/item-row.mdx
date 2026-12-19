@@ -30,14 +30,16 @@ flowchart LR
   Badge -->|"appearance=outline"| ItemRow
   GridRow["GridRow (Molecule)"]
   GridRow --> ItemRow
-  Icon["Icon (Atom)"]
-  Icon --> ItemRow
   ItemMenu["ItemMenu (Molecule)"]
   ItemMenu -->|"size=small"| ItemRow
   ProgressBar["ProgressBar (Atom)"]
   ProgressBar -->|"label=Work done"| ItemRow
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel --> ItemRow
   Text["Text (Atom)"]
-  Text -->|"variant=id, variant=meta"| ItemRow
+  Text -->|"variant=id"| ItemRow
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> ItemRow
   ItemRoadmap["ItemRoadmap (Organism)"]
   ItemRow --> ItemRoadmap
   classDef self stroke-width:3px
@@ -48,6 +50,7 @@ flowchart LR
 ## Decisions & Information
 
 - Renamed from TreeRow; the register ID `lif.molecule.tree-row` stays.
+- Type and status come from TypeGlyph and StatusLabel, the cells the Items table shares (beans-7icb).
 - One naming scheme for list and tree rows: without `level` it is a list row (owner, 2026-12-19).
 - ItemRow is an Organism (owner, 2026-12-19); it changed level in wave 6b and composes GridRow, which holds the row frame and cells.
 - Wave 7 (the roadmap, its first page): the lab columns, status with its name, progress as bar, percentage and done of all (`empty` shows a dash), chips after the title, and the tree props of GridRow (`section`, `guides`, `position`, `tabbable`, `rowRef`, `context`).

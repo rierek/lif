@@ -11,6 +11,10 @@ import { Stack } from '@/components/ui/stack';
 import { entryBadge, useWorkflow } from '@/lib/workflow';
 import { itemTableColumns, ofItem } from './columns';
 import { ItemTitle } from '@/components/item/item-title';
+import { PriorityLabel } from '@/components/item/priority-label';
+import { StatusLabel } from '@/components/item/status-label';
+import { TypeGlyph } from '@/components/item/type-glyph';
+import { Text } from '@/components/ui/text';
 import { buildLines, lineKey, type Line } from './model';
 import { useFillHeight } from './use-fill-height';
 
@@ -58,10 +62,17 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
             <Badge {...entryBadge(line.status)} data-testid="status" />
           </GroupLabel>
         ) : (
-          <Badge {...entryBadge(workflow.status(line.row.status))} data-testid="status" />
+          <StatusLabel status={line.row.status} />
         ),
-      type: ofItem((l) => <Badge {...entryBadge(workflow.type(l.row.type))} data-testid="type" />, null),
-      priority: ofItem((l) => <Badge {...entryBadge(workflow.priority(l.row.priority))} data-testid="priority" />, null),
+      // The roadmap's cells (ItemRow): the type as its glyph, the ID in mono, the status as glyph and name. The ID takes
+      // `text-dim`, not the faint colour of its role: a selected row lies on the brand wash, where faint text misses AA.
+      type: ofItem((l) => <TypeGlyph type={l.row.type} />, null),
+      id: ofItem((l) => (
+        <Text variant="id" tone="dim">
+          {l.row.id}
+        </Text>
+      ), null),
+      priority: ofItem((l) => <PriorityLabel priority={l.row.priority} />, null),
       title: ofItem((l) => <ItemTitle id={l.row.id} title={l.row.title} />, null)
     };
     return itemTableColumns(workflow).map((column) => ({ ...column, cell: cells[column.id] }));

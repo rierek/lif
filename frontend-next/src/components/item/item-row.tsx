@@ -4,10 +4,11 @@ import type { ItemAction } from '@/lib/item-actions';
 import { useWorkflow } from '@/lib/workflow';
 import { Badge } from '@/components/ui/badge';
 import { GridCell, GridRow, type RowGuides } from '@/components/ui/grid-row';
-import { Icon } from '@/components/ui/icon';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Text } from '@/components/ui/text';
 import { ItemMenu } from './item-menu';
+import { StatusLabel } from './status-label';
+import { TypeGlyph } from './type-glyph';
 
 interface ItemRowProps {
   /** The item to show. */
@@ -55,7 +56,6 @@ interface ItemRowProps {
 export function ItemRow({ row, level, progress, empty, chips = [], expanded, onToggle, current, context, section, position, tabbable, guides, rowRef, actions = [], onOpen }: ItemRowProps) {
   const workflow = useWorkflow();
   const status = workflow.status(row.status);
-  const type = workflow.type(row.type);
   const dim = status.archive || context === true;
   const bar = progress && progress.total > 0 && !empty ? progress : undefined;
   const percent = bar ? Math.round((bar.done / bar.total) * 100) : 0;
@@ -77,7 +77,7 @@ export function ItemRow({ row, level, progress, empty, chips = [], expanded, onT
       data-key={row.id}
     >
       <GridCell width="glyph">
-        <Icon glyph={type.glyph} tone={type.color} dim={dim} label={type.name} data-testid="type-icon" data-known={type.known} />
+        <TypeGlyph type={row.type} dim={dim} />
       </GridCell>
       <GridCell width="fill" title={row.title}>
         {row.title}
@@ -97,10 +97,7 @@ export function ItemRow({ row, level, progress, empty, chips = [], expanded, onT
         </Text>
       </GridCell>
       <GridCell width="status">
-        <Icon glyph={status.glyph} tone={status.color} dim={dim} label={status.name} data-testid="status" data-known={status.known} data-color={status.color} />
-        <Text variant="meta" tone={dim ? 'dim' : undefined}>
-          {status.name}
-        </Text>
+        <StatusLabel status={row.status} dim={dim} />
       </GridCell>
       <GridCell width="bar">{bar && <ProgressBar done={bar.done} total={bar.total} label="Work done" dim={dim} />}</GridCell>
       <GridCell width="percent">{bar && `${percent}%`}</GridCell>

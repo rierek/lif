@@ -1,0 +1,31 @@
+import { Text } from '@/components/ui/text';
+import { toneProps } from '@/lib/tone';
+import { useWorkflow } from '@/lib/workflow';
+
+type PriorityLabelProps = {
+  /** The priority name of the item; the workflow gives its symbol and colour. */
+  priority: string;
+  /** Recede by colour, for done or context rows. */
+  dim?: boolean;
+};
+
+/**
+ * The priority of an item as its configured symbol (‼, !, ↓) in the priority's colour and its name, no fill. The name keeps
+ * the text colour, so it passes AA on any surface; the symbol only supports it. A priority without a symbol shows its name.
+ */
+export function PriorityLabel({ priority, dim = false }: PriorityLabelProps) {
+  const entry = useWorkflow().priority(priority);
+  const colour = toneProps(entry.color, dim);
+  return (
+    <span className="inline-flex items-center gap-1" data-known={entry.known} data-color={entry.color}>
+      {entry.symbol && (
+        <span aria-hidden className={`w-3 text-center font-semibold ${colour.className}`} style={colour.style}>
+          {entry.symbol}
+        </span>
+      )}
+      <Text variant="meta" tone={dim ? 'dim' : undefined} data-testid="priority">
+        {entry.name}
+      </Text>
+    </span>
+  );
+}

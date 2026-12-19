@@ -87,9 +87,17 @@ const fixture: Record<string, string> = {
     ''
   ].join('\n'),
   'src/routes/items.stories.tsx': story('Pages/Items'),
-  // A view (a Pages story) whose root is an Atom (line 3); a route helper without a story is no view.
+  // The router mounts Items and Board as views; Helper is no route component, so no view.
+  'src/router.tsx': [
+    "import { createRootRoute } from '@tanstack/react-router';",
+    "import { Items } from '@/routes/items';",
+    "import { Board } from './routes/board';",
+    'export const items = createRootRoute({ component: Items });',
+    'export const board = createRootRoute({ component: Board });',
+    ''
+  ].join('\n'),
+  // A view whose root is an Atom (line 3); a route helper the router does not mount is no view.
   'src/routes/board.tsx': "import { Button } from '@/components/ui/button';\nexport function Board() {\n  return <Button />;\n}\n",
-  'src/routes/board.stories.tsx': story('Pages/Board'),
   'src/routes/helper.tsx': "import { Button } from '@/components/ui/button';\nexport function Helper() {\n  return <Button />;\n}\n",
   // A helper of the design docs needs no story.
   'src/design/foundations/specimen.tsx': 'export const Specimen = () => <div />;\n',
@@ -136,7 +144,7 @@ test('compose-only: an Organism or Page with an element, className, style or inl
   expect(found.find((v) => v.message.startsWith('inline part'))?.message).toContain('Local');
 });
 
-test('page-root: a view returns a Layout at its root; a route without a Pages story is no view', () => {
+test('page-root: a view returns a Layout at its root; a route file the router does not mount is no view', () => {
   expect(hits('page-root')).toEqual(['src/routes/board.tsx:3']);
 });
 

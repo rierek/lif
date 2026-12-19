@@ -30,13 +30,13 @@ A file is relative to `src/components/` unless it starts with `src/`.
 
 | ID                       | File                    | Story title          | #    | Status |
 | ------------------------ | ----------------------- | -------------------- | ---- | ------ |
-| `lif.layout.app-shell`   | `shell/app-shell.tsx`   | `Layouts/AppShell`   | 1    | draft  |
+| `lif.layout.app-shell`   | `shell/app-shell.tsx`   | `Layouts/AppShell`   | 1    | active |
 | `lif.layout.split-view`  | `ui/split-view.tsx`     | `Layouts/SplitView`  | 32   | active |
 | `lif.layout.stack`       | `ui/stack.tsx`          | `Layouts/Stack`      | 31   | active |
-| `lif.layout.page-header` | `shell/page-header.tsx` | `Layouts/PageHeader` | 2    | draft  |
-| `lif.layout.page-footer` | `shell/page-footer.tsx` | `Layouts/PageFooter` | none | draft  |
+| `lif.layout.page-header` | `shell/page-header.tsx` | `Layouts/PageHeader` | 2    | active |
+| `lif.layout.page-footer` | `shell/page-footer.tsx` | `Layouts/PageFooter` | none | active |
 
-AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; variants desktop, tablet, phone (a prop from the breakpoint). PageHeader: the title of a page and its actions. PageFooter: a frame with one slot; it renders nothing without content. SplitView: main, side; docked, expanded, side height. Stack: gap (a spacing token step), direction.
+AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; variants desktop, tablet, phone (a prop from the breakpoint). PageHeader: the title of a page and its actions. PageFooter: a frame with one slot; it renders nothing without content. SplitView: main, side; docked, expanded, side height. Stack: gap (a spacing token step), direction, justify, align.
 
 ## Atoms
 
@@ -82,7 +82,7 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.item-meta`            | `item-detail/item-meta.tsx`      | `Molecules/ItemMeta`            | none | draft  |
 | `lif.molecule.gated-markdown`       | `item-detail/gated-markdown.tsx` | `Molecules/GatedMarkdown`       | none | draft  |
 | `lif.molecule.grid-row`             | `ui/grid-row.tsx`                | `Molecules/GridRow`             | none | active |
-| `lif.molecule.navigation-list`      | `shell/navigation-list.tsx`      | `Molecules/NavigationList`      | 111  | draft  |
+| `lif.molecule.navigation-list`      | `shell/navigation-list.tsx`      | `Molecules/NavigationList`      | 111  | active |
 | `lif.molecule.tree-grid`            | `ui/tree-grid.tsx`               | `Molecules/TreeGrid`            | 115  | draft  |
 
 FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title. GroupLabel heads a group of rows: its name (a Badge) and its count, as in the status sections of ItemTable. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. It became an Organism on GridRow (wave 6b); the ID `lif.molecule.tree-row` stays. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item".
@@ -97,10 +97,10 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.molecule.tree-row`          | `item/item-row.tsx`                 | `Organisms/ItemRow`          | none | active |
 | `lif.organism.item-content`      | `item-detail/item-content.tsx`      | `Organisms/ItemContent`      | none | draft  |
 | `lif.organism.description-modal` | `item-detail/description-modal.tsx` | `Organisms/DescriptionModal` | 46   | draft  |
-| `lif.organism.app-bar`           | `shell/top-navigation.tsx`          | `Organisms/TopNavigation`    | 3    | draft  |
-| `lif.organism.sidebar`           | `shell/sidebar.tsx`                 | `Organisms/Sidebar`          | 6    | draft  |
-| `lif.organism.bottom-navigation` | `shell/bottom-navigation.tsx`       | `Organisms/BottomNavigation` | 10   | draft  |
-| `lif.organism.navigation-rail`   | `shell/navigation-rail.tsx`         | `Organisms/NavigationRail`   | 7    | draft  |
+| `lif.organism.app-bar`           | `shell/top-navigation.tsx`          | `Organisms/TopNavigation`    | 3    | active |
+| `lif.organism.sidebar`           | `shell/sidebar.tsx`                 | `Organisms/Sidebar`          | 6    | active |
+| `lif.organism.bottom-navigation` | `shell/bottom-navigation.tsx`       | `Organisms/BottomNavigation` | 10   | active |
+| `lif.organism.navigation-rail`   | `shell/navigation-rail.tsx`         | `Organisms/NavigationRail`   | 7    | active |
 | `lif.organism.item-roadmap`      | `roadmap/item-roadmap.tsx`          | `Organisms/ItemRoadmap`      | 115  | draft  |
 | `lif.organism.help-dialog`       | `shell/help-dialog.tsx`             | `Organisms/HelpDialog`       | 46   | draft  |
 | `lif.organism.item-list`         | `item/item-list.tsx`                | `Organisms/ItemList`         | 111  | draft  |
@@ -118,20 +118,22 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 
 ## Other planned files
 
-| File                                       | Content                                                             | Status  |
-| ------------------------------------------ | ------------------------------------------------------------------- | ------- |
-| `src/styles/lif-theme.css`                 | token file: lif roles, fonts, sizes, motion                         | active  |
-| `src/design/foundations/`                  | Foundations pages: one MDX and one story file per scale             | active  |
-| `src/lib/glyphs.ts`                        | data: status shapes and default type glyphs for `Icon`              | active  |
-| `src/lib/item-actions.ts`                  | data: the actions of one item for `ItemMenu` and table rows         | active  |
-| `src/lib/use-return-focus.ts`              | hook: focus return after the side sheet closes                      | active  |
-| `src/lib/breakpoints.ts`                   | data: the breakpoints of the app and the Storybook viewport presets | active  |
-| `src/design/foundations/accessibility.mdx` | Foundations page: the accessibility rules and their proofs          | active  |
-| `src/routes/root.tsx`                      | Page: the root route, AppShell with the navigation                  | draft   |
-| `src/lib/use-tree-keys.ts`                 | hook: the keys of a tree grid                                       | draft   |
-| `src/lib/use-fold.ts`                      | hook: the folded rows of a tree                                     | draft   |
-| `src/lib/roadmap.ts`                       | data: the roadmap groups and order from the live store              | draft   |
-| `src/lib/workflow-badge.tsx`               | replaced by `Badge`                                                 | retired |
-| `theme-control/theme-control.tsx`          | FEK copy, replaced by `ThemeSwitcher`; `theme-store.ts` stays       | retired |
-| `src/styles/lab.css`                       | token file: values for the Lab choices, Storybook only              | retired |
-| `src/design/lab/nucleus.mdx`               | Lab guide: how the owner picks and sends the URL                    | retired |
+| File                                       | Content                                                                  | Status  |
+| ------------------------------------------ | ------------------------------------------------------------------------ | ------- |
+| `src/styles/lif-theme.css`                 | token file: lif roles, fonts, sizes, motion                              | active  |
+| `src/design/foundations/`                  | Foundations pages: one MDX and one story file per scale                  | active  |
+| `src/lib/glyphs.ts`                        | data: status shapes and default type glyphs for `Icon`                   | active  |
+| `src/lib/item-actions.ts`                  | data: the actions of one item for `ItemMenu` and table rows              | active  |
+| `src/lib/use-return-focus.ts`              | hook: focus return after the side sheet closes                           | active  |
+| `src/lib/breakpoints.ts`                   | data: the breakpoints, `useBreakpoint()`, the Storybook viewport presets | active  |
+| `src/design/foundations/accessibility.mdx` | Foundations page: the accessibility rules and their proofs               | active  |
+| `src/routes/root.tsx`                      | Page: the root route, AppShell with the navigation                       | active  |
+| `src/lib/use-tree-keys.ts`                 | hook: the keys of a tree grid                                            | draft   |
+| `src/lib/use-fold.ts`                      | hook: the folded rows of a tree                                          | draft   |
+| `src/lib/roadmap.ts`                       | data: the roadmap groups and order from the live store                   | draft   |
+| `src/lib/workflow-badge.tsx`               | replaced by `Badge`                                                      | retired |
+| `shell/shell.tsx`                          | replaced by `AppShell` and the root route                                | retired |
+| `src/lib/use-desk.ts`                      | replaced by `useBreakpoint()`                                            | retired |
+| `theme-control/theme-control.tsx`          | FEK copy, replaced by `ThemeSwitcher`; `theme-store.ts` stays            | retired |
+| `src/styles/lab.css`                       | token file: values for the Lab choices, Storybook only                   | retired |
+| `src/design/lab/nucleus.mdx`               | Lab guide: how the owner picks and sends the URL                         | retired |

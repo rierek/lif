@@ -9,7 +9,7 @@ import * as Stories from './theme-switcher.stories';
 
 The theme choice: light, dark or system. It replaces the FEK ThemeControl copy.
 
-Use it once per shell area: in the sidebar, and in the top bar on a phone.
+Use it once per shell area: in the sidebar on a desktop, in the top bar on a tablet and a phone.
 
 ## Preview
 
@@ -28,6 +28,10 @@ flowchart LR
   ThemeSwitcher["ThemeSwitcher (Molecule)"]:::self
   ToggleGroup["ToggleGroup (Molecule)"]
   ToggleGroup -->|"label=Theme"| ThemeSwitcher
+  Sidebar["Sidebar (Organism)"]
+  ThemeSwitcher --> Sidebar
+  TopNavigation["TopNavigation (Organism)"]
+  ThemeSwitcher --> TopNavigation
   classDef self stroke-width:3px
 ```
 

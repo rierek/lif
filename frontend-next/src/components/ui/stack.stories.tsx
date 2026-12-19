@@ -11,7 +11,9 @@ const meta = {
   parameters: { layout: 'padded' },
   argTypes: {
     gap: { control: 'radio', options: [undefined, 1, 2, 3, 4] },
-    direction: { control: 'radio', options: ['column', 'row'] }
+    direction: { control: 'radio', options: ['column', 'row'] },
+    justify: { control: 'radio', options: ['start', 'between'] },
+    align: { control: 'radio', options: ['stretch', 'start', 'center'] }
   },
   args: {
     gap: 3,
@@ -39,6 +41,25 @@ export const Default: Story = {
 /** A row: the children side by side. */
 export const varRow: Story = {
   args: { direction: 'row', gap: 2 }
+};
+
+/** A row spread to both ends, the children centred across it. The sidebar spreads its column the same way: navigation at the top, theme choice at the foot. */
+export const varSpread: Story = {
+  args: { direction: 'row', justify: 'between', align: 'center' },
+  play: async ({ canvasElement }) => {
+    const stack = canvasElement.querySelector<HTMLElement>(':scope > div')!;
+    const last = stack.lastElementChild!.getBoundingClientRect();
+    await expect(Math.round(stack.getBoundingClientRect().right - last.right)).toBe(0);
+  }
+};
+
+/** A column whose children keep their own width (a control at the foot of the sidebar). */
+export const varStart: Story = {
+  args: { align: 'start' },
+  play: async ({ canvasElement }) => {
+    const stack = canvasElement.querySelector<HTMLElement>(':scope > div')!;
+    await expect(stack.firstElementChild!.getBoundingClientRect().width).toBeLessThan(stack.getBoundingClientRect().width);
+  }
 };
 
 /** The content may be out of date (a stale connection): faded. */

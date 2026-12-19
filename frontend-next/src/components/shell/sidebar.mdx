@@ -1,0 +1,67 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './sidebar.stories';
+
+<Meta of={Stories} />
+
+# Sidebar
+
+## Purpose
+
+The navigation of a desktop: the brand and the places at the top, the theme choice at the foot.
+
+The AppShell shows it beside the page from 64rem (`desktop`). A tablet shows NavigationRail, a phone BottomNavigation.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Sidebar["Sidebar (Organism)"]:::self
+  NavigationList["NavigationList (Molecule)"]
+  NavigationList -->|"density=row"| Sidebar
+  Stack["Stack (Layout)"]
+  Stack -->|"justify=between, align=start"| Sidebar
+  Text["Text (Atom)"]
+  Text -->|"variant=heading"| Sidebar
+  ThemeSwitcher["ThemeSwitcher (Molecule)"]
+  ThemeSwitcher --> Sidebar
+  Root["Root (Page)"]
+  Sidebar --> Root
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- An Organism: it composes the Molecules NavigationList and ThemeSwitcher with the destination data (plan, sec. 14).
+- The brand is flush with the column padding, the edge of the link washes; the shell had it inset by the link padding. An Organism sets no padding.
+
+### Information
+
+One look.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+The NavigationList inside is the `navigation` landmark; the AppShell wraps the column in an `aside`. Tab order: links, then the theme choice.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

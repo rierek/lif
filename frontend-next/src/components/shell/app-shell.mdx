@@ -1,0 +1,86 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './app-shell.stories';
+
+<Meta of={Stories} />
+
+# AppShell
+
+## Purpose
+
+The frame of every page: navigation, top bar, main area and footer, arranged for a desktop, a tablet or a phone.
+
+The root route renders it once, the current page in `main`. A page does not render it.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  AppShell["AppShell (Layout)"]:::self
+  Root["Root (Page)"]
+  AppShell --> Root
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- `variant` is a prop from `useBreakpoint()`, not CSS alone: three regions move between variants, each variant is one story and one test, and no hidden copy of the navigation stays in the DOM (plan, sec. 14). The navigation remounts at a breakpoint; it holds no state.
+- On a phone the top bar carries `data-pointer="coarse"`, the 44 px scope of `lif-theme.css`, instead of classes that reach into the theme choice.
+- The slots take the parts the root route passes; the AppShell knows no navigation data.
+
+### Information
+
+Desktop, tablet or phone.
+
+## Variants
+
+### Tablet
+
+#### Purpose
+
+A tablet: the rail beside the page; the top bar carries the brand and the theme choice.
+
+#### Preview
+
+<Canvas of={Stories.varTablet} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Phone
+
+#### Purpose
+
+A phone: no navigation beside the page, the bottom bar instead; every control of the top bar is a 44 px target.
+
+#### Preview
+
+<Canvas of={Stories.varPhone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+Landmarks: `aside` around the side navigation (desktop, tablet), `banner` (the top bar), `main`, and the `contentinfo` PageFooter brings when it has content. The bottom bar is fixed; the column keeps its room free, so the end of the page stays above it.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -8,7 +8,7 @@
 // - compose-only:     an Organism or a Page has no lowercase element (also not through createElement or jsx),
 //                     no className, no style (also not in a spread object literal) and one JSX part.
 // - retired-name:     no import of a file that the register marks retired.
-// - page-root:        a Page with a `Pages/` story (a view) returns a Layout at its root (SplitView, AppShell).
+// - page-root:        a view (a route `component` in src/router.tsx) returns a Layout at its root (SplitView, AppShell).
 // Today's violations are frozen in lint-tiers-baseline.json: a new one fails, and a count below the baseline
 // fails until the baseline is lowered (`node scripts/lint-tiers.mjs --write-baseline`). The baseline may not
 // grow over its reference: its state at the merge base with the integration line (BASE_LINE), else the first
@@ -259,9 +259,25 @@ export function model(app) {
   return { src, files, rel, isFek, levelOf, rankOf, resolveSpec, isRetired };
 }
 
+/** The views: the files that `src/router.tsx` mounts as a route `component`. */
+function viewsOf(src, resolveSpec) {
+  const router = join(src, 'router.tsx');
+  if (!existsSync(router)) return new Set();
+  const ast = parseAst(read(router), { lang: 'tsx' });
+  const views = new Set();
+  for (const n of nodes(ast)) {
+    if (n.type !== 'Property' || (n.key?.name ?? n.key?.value) !== 'component' || n.value?.type !== 'Identifier') continue;
+    const spec = importOf(ast, n.value.name);
+    const target = spec && resolveSpec(router, spec);
+    if (target) views.add(target);
+  }
+  return views;
+}
+
 /** Every tier violation of the app in `app`: `{ file, line, rule, message }`, `file` relative to the app. */
 export function scan(app) {
-  const { files, rel, isFek, levelOf, rankOf, resolveSpec, isRetired } = model(app);
+  const { src, files, rel, isFek, levelOf, rankOf, resolveSpec, isRetired } = model(app);
+  const views = viewsOf(src, resolveSpec);
   const out = [];
   for (const file of files) {
     if (isFek(file)) continue;
@@ -311,8 +327,7 @@ export function scan(app) {
       const main = parts.find((p) => p.exported) ?? parts[0];
       for (const p of parts.filter((p) => p !== main)) add(p.start, 'compose-only', `inline part ${p.name} in ${level}: one JSX part per file; move it into its own registered file.`);
     }
-    const view = file.replace(/\.tsx$/, '.stories.tsx');
-    if (level === 'Pages' && files.has(view) && storyTitle.exec(read(view))?.[2].startsWith('Pages/')) {
+    if (level === 'Pages' && views.has(file)) {
       const main = parts.find((p) => p.exported) ?? parts[0];
       const root = main && rootOf(ast, main.start);
       const name = root?.type === 'JSXElement' && root.openingElement.name.type === 'JSXIdentifier' ? root.openingElement.name.name : null;

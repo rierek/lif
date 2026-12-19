@@ -1,0 +1,65 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './navigation-rail.stories';
+
+<Meta of={Stories} />
+
+# NavigationRail
+
+## Purpose
+
+The navigation of a tablet: the brand and the places as glyphs with small names in a narrow column.
+
+The AppShell shows it beside the page from 48rem to 64rem (`tablet`). The theme choice moves to the top bar there.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  NavigationRail["NavigationRail (Organism)"]:::self
+  NavigationList["NavigationList (Molecule)"]
+  NavigationList -->|"density=rail"| NavigationRail
+  Stack["Stack (Layout)"]
+  Stack --> NavigationRail
+  Text["Text (Atom)"]
+  Text -->|"variant=heading"| NavigationRail
+  Root["Root (Page)"]
+  NavigationRail --> Root
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- New with wave 6c: the tablet range had the full sidebar before; the rail leaves the list more room.
+- The AppShell centres the column text, so the brand sits above the centred glyphs.
+
+### Information
+
+One look.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+The NavigationList inside is the `navigation` landmark. Each link is named by its text; the glyph is hidden from assistive technology. Each link is at least 56 px high.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

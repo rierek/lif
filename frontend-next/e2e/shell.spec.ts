@@ -1,27 +1,25 @@
+import { DESKTOP_REM, SIZES, TABLET_REM } from '../src/lib/breakpoints';
 import { test, expect } from './app';
 
 const MIN_TOUCH = 44;
-/** The desk layout starts at this width. */
-const BREAKPOINT = 768;
+/** The first px width of a tablet and of a desktop. */
+const TABLET = TABLET_REM * 16;
+const DESKTOP = DESKTOP_REM * 16;
 
 test.describe('shell layout', () => {
-  test('sidebar from 768 px, bottom navigation below it, never both', async ({ page, app }) => {
+  test('sidebar from 1024 px, rail from 768 px, bottom navigation below it, one at a time', async ({ page, app }) => {
     await app.goto('/items');
-    for (const [width, desk] of [
-      [BREAKPOINT, true],
-      [BREAKPOINT - 1, false],
-      [1280, true],
-      [390, false]
+    for (const [width, shown] of [
+      [DESKTOP, 'sidebar'],
+      [DESKTOP - 1, 'rail'],
+      [TABLET, 'rail'],
+      [TABLET - 1, 'bottomBar'],
+      [1280, 'sidebar'],
+      [390, 'bottomBar']
     ] as const) {
       await page.setViewportSize({ width, height: 800 });
-      if (desk) {
-        await expect(app.shell.sidebar()).toBeVisible();
-        await expect(app.shell.bottomBar()).toBeHidden();
-      } else {
-        await expect(app.shell.bottomBar()).toBeVisible();
-        await expect(app.shell.sidebar()).toBeHidden();
-      }
-      // Exactly one navigation is on screen at any width.
+      await expect(app.shell[shown]()).toBeVisible();
+      for (const other of (['sidebar', 'rail', 'bottomBar'] as const).filter((n) => n !== shown)) await expect(app.shell[other]()).toHaveCount(0);
       await expect(app.shell.navigation()).toHaveCount(1);
     }
   });
@@ -74,12 +72,33 @@ test.describe('shell layout', () => {
   });
 });
 
-test.describe('touch tablet', () => {
-  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+test.describe('touch desktop', () => {
+  test.use({ viewport: { width: DESKTOP, height: 768 }, hasTouch: true });
 
   test('the sidebar and its theme control are touch targets of at least 44 px', async ({ page, app }) => {
     await app.goto('/items');
     await expect(app.shell.sidebar()).toBeVisible();
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    const targets = [
+      ...(await app.shell.navigation().getByRole('link').all()),
+      ...(await app.theme.group().getByRole('button').all())
+    ];
+    expect(targets.length).toBeGreaterThanOrEqual(4);
+    for (const target of targets) {
+      const box = (await target.boundingBox())!;
+      const name = (await target.textContent()) ?? '';
+      expect(box.width, name).toBeGreaterThanOrEqual(MIN_TOUCH);
+      expect(box.height, name).toBeGreaterThanOrEqual(MIN_TOUCH);
+    }
+  });
+});
+
+test.describe('touch tablet', () => {
+  test.use({ viewport: SIZES.tablet, hasTouch: true });
+
+  test('the rail and the theme control of the top bar are touch targets of at least 44 px', async ({ page, app }) => {
+    await app.goto('/items');
+    await expect(app.shell.rail()).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const targets = [
       ...(await app.shell.navigation().getByRole('link').all()),

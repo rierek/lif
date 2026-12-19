@@ -1,10 +1,10 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { basepath } from '@/lib/paths';
-import { Shell } from '@/components/shell/shell';
+import { Root } from '@/routes/root';
 import { ItemsPage } from '@/routes/items';
 import { parseSearch, stringifySearch, type ViewSearch } from '@/lib/view-url';
 
-const rootRoute = createRootRoute({ component: Shell });
+const rootRoute = createRootRoute({ component: Root });
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,

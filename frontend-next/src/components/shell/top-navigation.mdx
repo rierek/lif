@@ -1,0 +1,77 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './top-navigation.stories';
+
+<Meta of={Stories} />
+
+# TopNavigation
+
+## Purpose
+
+The bar above the page: the state of the live connection, and without a sidebar also the brand and the theme choice.
+
+The AppShell puts it in its top bar. Pass `standalone` on a tablet and a phone, where no sidebar carries the brand and the theme choice.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  TopNavigation["TopNavigation (Organism)"]:::self
+  Stack["Stack (Layout)"]
+  Stack -->|"direction=row, align=center"| TopNavigation
+  Text["Text (Atom)"]
+  Text -->|"variant=heading"| TopNavigation
+  ThemeSwitcher["ThemeSwitcher (Molecule)"]
+  ThemeSwitcher --> TopNavigation
+  Root["Root (Page)"]
+  TopNavigation --> Root
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Was AppBar in the register; its ID `lif.organism.app-bar` stays (owner names, catalogue 3).
+- One prop for the brand and the theme choice: they always come and go together.
+
+### Information
+
+Plain (desktop) or standalone.
+
+## Variants
+
+### Standalone
+
+#### Purpose
+
+Without a sidebar (tablet, phone): the brand, the connection and the theme choice.
+
+#### Preview
+
+<Canvas of={Stories.varStandalone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+The AppShell wraps it in the `banner` landmark. The connection indicator is a `status`; the theme choice a group named Theme. On a phone the AppShell makes every control here a 44 px target.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -35,7 +35,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Imports go down only: a part imports parts of its own rank or below; type-only imports are free.
 - Raw primitives (`<button>`, `<input>`, `<select>`, `<textarea>`) only in Layouts and Atoms.
 - Compose only: an Organism or a Page defines nothing inline. It renders registered parts only: no lowercase element (`<div>`, `<p>`), no `className`, no `style`, and one function that returns JSX per file. Markup it needs becomes a Layout, Atom or Molecule first.
-- A Page with a `Pages/` story returns a Layout at its root (`SplitView`, `AppShell`) (`pnpm lint`, page-root).
+- A view (a route `component` in `src/router.tsx`) returns a Layout at its root (`SplitView`, `AppShell`) (`pnpm lint`, page-root).
 - `pnpm lint` checks these tier rules (`scripts/lint-tiers.mjs`). Today's violations are frozen in `scripts/lint-tiers-baseline.json`; the file only shrinks, also against its reference (the file at the merge base with `release/web-ui`, else as the first commit that added it wrote it). After a fix, lower it with `node scripts/lint-tiers.mjs --write-baseline`; never add an entry.
 - Status, type and priority names come from `useWorkflow()`, never as literals (`pnpm lint`).
 - An item status shows as an `Icon` glyph (shape and colour). A `StatusIndicator` dot shows only a live state, and only next to a written name.
@@ -61,6 +61,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Viewports: the presets Phone, Tablet and Desktop come from `src/lib/breakpoints.ts` (Tailwind `md` 48rem, `lg` 64rem), also for Playwright. A story picks one only with `globals: { viewport: { value: 'phone' } }`; no `parameters.viewport`, no sizes (`pnpm test`, R7).
 - Breakpoints in code read `src/lib/breakpoints.ts`, never a literal width.
 - A Pages story sets `parameters.app` (`url`, `rows`); the global `withApp` decorator renders the router, client and stores. No story-local router, provider or decorators.
+- A part with links (the navigation) sets `parameters.router` (`{ url }`) in its story; `withApp` renders it as the root route of a router at that URL. No story-local router (`pnpm test:stories` fails without it: a Link needs a router).
 - Sample data only from `src/testing/`. Every story passes axe (addon-a11y, `test: 'error'`) in light and dark.
 - A story switches an axe rule off only with a comment that names the lif item fixing the cause.
 - A Lab page holds no value: it sets `data-*` attributes whose values live in a Storybook-only token file (`src/styles/lab.css`, imported from `.storybook/storybook.css`). When the owner picks, the winner moves to the defaults in `src/styles/`, and the option, the Lab page and the file are deleted.

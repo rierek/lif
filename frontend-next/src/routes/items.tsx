@@ -11,14 +11,15 @@ import { itemTableColumns } from '@/components/items-table/columns';
 import { ItemTable } from '@/components/items-table/item-table';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
 import type { DataViewState } from '@/components/data-view/data-view';
+import { PageHeader } from '@/components/shell/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { useBreakpoint } from '@/lib/breakpoints';
 import { closeStep, OPENED_HERE } from '@/lib/history';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import { useFound } from '@/lib/use-find';
-import { useDesk } from '@/lib/use-desk';
 import { useNarrowArea } from '@/lib/use-narrow';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
@@ -33,7 +34,8 @@ export function ItemsPage() {
   const { history } = useRouter();
   const search = useSearch({ from: '/items' });
   const itemId = search.item ?? null;
-  const desk = useDesk();
+  // From a tablet up the side sheet docks beside the list; on a phone it is modal.
+  const desk = useBreakpoint() !== 'phone';
   const [dock, setDock] = useState<HTMLElement | null>(null);
   // The docked panel fills the column down to the end of the main area, so its bottom edge is on screen.
   const room = useRoomBelow(dock);
@@ -116,6 +118,7 @@ export function ItemsPage() {
       sideRef={setDock}
       main={
         <Stack gap={3}>
+          <PageHeader title="Items" />
           <ItemToolbar
             state={state}
             onChange={change}

@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 // The breakpoints of the app, in one place: Tailwind's `md` and `lg` (`--breakpoint-md`, `--breakpoint-lg`), so a `md:`
 // class, a media query in code and a Storybook viewport agree. The presets size the Storybook viewport tool and the
 // Playwright projects.
@@ -9,6 +11,8 @@ export const DESKTOP_REM = 64;
 
 /** The media query of the tablet breakpoint and up. */
 export const TABLET_UP = `(min-width: ${TABLET_REM}rem)`;
+/** The media query of the desktop breakpoint and up. */
+export const DESKTOP_UP = `(min-width: ${DESKTOP_REM}rem)`;
 /** The media query under the tablet breakpoint: a phone. */
 export const PHONE_ONLY = `(max-width: ${TABLET_REM - 0.001}rem)`;
 
@@ -25,3 +29,18 @@ export const VIEWPORTS = {
   tablet: { name: 'Tablet', type: 'tablet', styles: { width: `${SIZES.tablet.width}px`, height: `${SIZES.tablet.height}px` } },
   desktop: { name: 'Desktop', type: 'desktop', styles: { width: `${SIZES.desktop.width}px`, height: `${SIZES.desktop.height}px` } }
 } as const;
+
+/** The width class of the window: under 48rem a phone, 48-64rem a tablet, from 64rem a desktop. */
+export type Breakpoint = 'phone' | 'tablet' | 'desktop';
+
+const subscribe = (notify: () => void) => {
+  const queries = [window.matchMedia(TABLET_UP), window.matchMedia(DESKTOP_UP)];
+  for (const query of queries) query.addEventListener('change', notify);
+  return () => {
+    for (const query of queries) query.removeEventListener('change', notify);
+  };
+};
+const current = (): Breakpoint => (window.matchMedia(DESKTOP_UP).matches ? 'desktop' : window.matchMedia(TABLET_UP).matches ? 'tablet' : 'phone');
+
+/** The breakpoint of the window, following a resize. The AppShell variant; from `tablet` up the item side sheet docks. */
+export const useBreakpoint = (): Breakpoint => useSyncExternalStore(subscribe, current);

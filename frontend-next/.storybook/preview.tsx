@@ -1,12 +1,13 @@
 import { DocsContainer } from '@storybook/addon-docs/blocks';
 import type { Decorator, Preview } from '@storybook/react-vite';
 import type { AnyRoute } from '@tanstack/react-router';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { GLOBALS_UPDATED } from 'storybook/internal/core-events';
 import { addons } from 'storybook/preview-api';
 import { themes } from 'storybook/theming';
 import { Provider } from 'urql';
+import { DESTINATIONS } from '@/components/shell/destinations';
 import { THEME } from '@/components/shell/theme';
 import type { ItemRowFragment } from '@/graphql/generated';
 import { startBlockedStore } from '@/lib/blocked';
@@ -62,10 +63,37 @@ function App({ url, routeTree }: { url: string; routeTree: AnyRoute }) {
   );
 }
 
+// The story reaches the route through a context, so a change of its args re-renders it inside the router.
+const StoryContext = createContext<ReactNode>(null);
+const StoryRoute = () => use(StoryContext);
+
+/** A part with links (the navigation) as the root route of a router at `url`, with a route per destination, so the current link is marked. */
+function InRouter({ url, children }: { url: string; children: ReactNode }) {
+  const [router] = useState(() => {
+    const top = createRootRoute({ component: StoryRoute });
+    const routeTree = top.addChildren(DESTINATIONS.map((d) => createRoute({ getParentRoute: () => top, path: d.to })));
+    return createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [url] }) });
+  });
+  return (
+    <StoryContext value={children}>
+      <RouterProvider router={router} />
+    </StoryContext>
+  );
+}
+
 // A Pages story is the app at a URL: `parameters.app` instead of story-local routers, providers or decorators.
+// A part with links sets `parameters.router` (`{ url }`) and runs inside a router of its own.
 const withApp: Decorator = (Story, { parameters, loaded }) => {
   const app = parameters.app as AppParameters | undefined;
-  return app ? <App key={app.url} url={app.url} routeTree={loaded.routeTree as AnyRoute} /> : <Story />;
+  const router = parameters.router as { url: string } | undefined;
+  if (app) return <App key={app.url} url={app.url} routeTree={loaded.routeTree as AnyRoute} />;
+  return router ? (
+    <InRouter key={router.url} url={router.url}>
+      <Story />
+    </InRouter>
+  ) : (
+    <Story />
+  );
 };
 
 const preview: Preview = {

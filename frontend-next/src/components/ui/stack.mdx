@@ -32,6 +32,12 @@ flowchart LR
   Stack --> ItemTable
   ItemToolbar["ItemToolbar (Organism)"]
   Stack --> ItemToolbar
+  NavigationRail["NavigationRail (Organism)"]
+  Stack --> NavigationRail
+  Sidebar["Sidebar (Organism)"]
+  Stack -->|"justify=between, align=start"| Sidebar
+  TopNavigation["TopNavigation (Organism)"]
+  Stack -->|"direction=row, align=center"| TopNavigation
   classDef self stroke-width:3px
 ```
 
@@ -39,11 +45,12 @@ flowchart LR
 
 ## Decisions & Information
 
+- `justify` and `align` came with the shell family (wave 6c): the sidebar spreads its content to the top and the foot, the top navigation centres its parts across the bar.
 - `dimmed` fades the stale items table below the contrast minimum; beans-30vq replaces it by a colour that passes AA.
 
 ### Information
 
-Plain or dimmed.
+Plain or dimmed; packed or spread along the line, stretched, packed or centred across it.
 
 ## Variants
 
@@ -56,6 +63,34 @@ A row: the children side by side.
 #### Preview
 
 <Canvas of={Stories.varRow} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Spread
+
+#### Purpose
+
+A row spread to both ends, the children centred across it. The sidebar spreads its column the same way: navigation at the top, theme choice at the foot.
+
+#### Preview
+
+<Canvas of={Stories.varSpread} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Start
+
+#### Purpose
+
+A column whose children keep their own width (a control at the foot of the sidebar).
+
+#### Preview
+
+<Canvas of={Stories.varStart} />
 
 #### Decisions & Information
 

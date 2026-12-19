@@ -46,6 +46,8 @@ const (
 	MaxNameLength = 100
 	// MaxQueryBytes is the longest query.
 	MaxQueryBytes = 4096
+	// maxFileBytes is the largest views file read; MaxViews full views fit.
+	maxFileBytes = 1 << 20
 )
 
 // header opens every written file, so a reader of the repository knows what
@@ -155,19 +157,46 @@ func Write(dir string, list []View, home, ifMatch string) (Set, error) {
 }
 
 // readFile returns the bytes of the views file, nil when there is none.
+// Anything but a regular file (a directory, a FIFO, a link to a device) and a
+// file over maxFileBytes is malformed: reading it could block or never end.
 func readFile(dir string) ([]byte, error) {
-	content, err := os.ReadFile(filepath.Join(dir, FileName))
+	path := filepath.Join(dir, FileName)
+	// Stat before Open: opening a FIFO blocks until a writer comes.
+	info, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", FileName, err)
 	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is malformed: not a regular file", FileName)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", FileName, err)
+	}
+	defer f.Close()
+	// Check the opened file again: the path may have been replaced meanwhile.
+	if info, err = f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is malformed: not a regular file", FileName)
+	}
+	content, err := io.ReadAll(io.LimitReader(f, maxFileBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", FileName, err)
+	}
+	if len(content) > maxFileBytes {
+		return nil, fmt.Errorf("%s is malformed: larger than %d bytes", FileName, maxFileBytes)
+	}
 	if content == nil {
 		content = []byte{} // an empty file exists: no views, not the starter set
 	}
 	return content, nil
 }
+
+// isControl matches control (Cc) and format (Cf) characters: a format
+// character such as a right-to-left override makes a name read as another.
+func isControl(r rune) bool { return unicode.In(r, unicode.Cc, unicode.Cf) }
 
 // parse decodes and checks file content. An unknown key is an error, so a
 // file of a newer format is refused instead of losing the key on the next write.
@@ -177,6 +206,10 @@ func parse(content []byte) (file, error) {
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && !errors.Is(err, io.EOF) {
 		return file{}, fmt.Errorf("%s is malformed: %w", FileName, err)
+	}
+	// A second document would be dropped by the next write.
+	if err := dec.Decode(new(yaml.Node)); !errors.Is(err, io.EOF) {
+		return file{}, fmt.Errorf("%s is malformed: more than one YAML document", FileName)
 	}
 	if f.Views == nil {
 		f.Views = []View{}
@@ -211,8 +244,8 @@ func (f file) validate() error {
 		if n := utf8.RuneCountInString(v.Name); n > MaxNameLength {
 			return itemcore.Invalid("invalid view name: %d characters exceed the limit of %d", n, MaxNameLength)
 		}
-		if strings.ContainsFunc(v.Name, unicode.IsControl) {
-			return itemcore.Invalid("invalid view name: must not contain control characters")
+		if strings.ContainsFunc(v.Name, isControl) {
+			return itemcore.Invalid("invalid view name: must not contain control or format characters")
 		}
 		key := strings.ToLower(strings.TrimSpace(v.Name))
 		if other, dup := names[key]; dup {
@@ -222,8 +255,8 @@ func (f file) validate() error {
 		if len(v.Query) > MaxQueryBytes {
 			return itemcore.Invalid("invalid view query: %d bytes exceed the limit of %d", len(v.Query), MaxQueryBytes)
 		}
-		if strings.ContainsFunc(v.Query, unicode.IsControl) {
-			return itemcore.Invalid("invalid view query: must not contain control characters")
+		if strings.ContainsFunc(v.Query, isControl) {
+			return itemcore.Invalid("invalid view query: must not contain control or format characters")
 		}
 	}
 	if f.Home != "" && !ids[f.Home] {
@@ -244,6 +277,10 @@ func hasID(list []View, id string) bool {
 // writeAtomic replaces path with content through a synced temp file in the
 // same directory and a rename, so a reader sees the old file or the new one.
 func writeAtomic(path string, content []byte) error {
+	mode := fs.FileMode(0o644) // a new file; an existing one keeps its mode
+	if info, err := os.Stat(path); err == nil {
+		mode = info.Mode().Perm()
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp.*")
 	if err != nil {
 		return fmt.Errorf("writing %s: %w", FileName, err)
@@ -260,7 +297,7 @@ func writeAtomic(path string, content []byte) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("writing %s: %w", FileName, err)
 	}
-	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+	if err := os.Chmod(tmp.Name(), mode); err != nil {
 		return fmt.Errorf("writing %s: %w", FileName, err)
 	}
 	if err := os.Rename(tmp.Name(), path); err != nil {

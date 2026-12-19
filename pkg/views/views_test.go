@@ -132,6 +132,8 @@ func TestMalformedFileIsAnErrorAndNeverOverwritten(t *testing.T) {
 		"unknown key":    "views: []\nfilters: []\n",
 		"duplicate ID":   "views:\n  - {id: a, name: A, query: ''}\n  - {id: a, name: B, query: ''}\n",
 		"home not found": "home: x\nviews: []\n",
+		"two documents":  "views: []\n---\nviews:\n  - {id: a, name: A, query: ''}\n",
+		"too large":      "views: []\n#" + strings.Repeat("x", 1<<20) + "\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -221,6 +223,72 @@ func TestWriteRefusesInvalidInput(t *testing.T) {
 				t.Error("a refused write created the file")
 			}
 		})
+	}
+}
+
+// Reading anything but a regular file could block (a FIFO) or never end (a
+// link to /dev/zero); it is malformed and never replaced.
+func TestNonRegularFileIsAnErrorAndNeverReplaced(t *testing.T) {
+	cases := map[string]func(t *testing.T, path string){
+		"directory": func(t *testing.T, path string) {
+			if err := os.Mkdir(path, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	if _, err := os.Stat("/dev/zero"); err == nil {
+		cases["link to /dev/zero"] = func(t *testing.T, path string) {
+			if err := os.Symlink("/dev/zero", path); err != nil {
+				t.Skip("no symlinks:", err)
+			}
+		}
+	}
+	for name, setup := range cases {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, views.FileName)
+			setup(t, path)
+			before, _ := os.Lstat(path)
+			if _, err := views.Read(dir, config.Default()); err == nil {
+				t.Error("Read() succeeded")
+			}
+			if _, err := views.Write(dir, nil, "", item.ETagOf(nil)); err == nil {
+				t.Error("Write() succeeded")
+			}
+			if after, err := os.Lstat(path); err != nil || after.Mode() != before.Mode() {
+				t.Errorf("%s was replaced", views.FileName)
+			}
+		})
+	}
+}
+
+func TestNamesRefuseFormatCharacters(t *testing.T) {
+	// U+202E RIGHT-TO-LEFT OVERRIDE (Cf) makes "Bugs" render as another name.
+	_, err := views.Write(t.TempDir(), []views.View{{ID: "a", Name: "\u202eBugs"}}, "", item.ETagOf(nil))
+	var invalid *itemcore.ValidationError
+	if !errors.As(err, &invalid) {
+		t.Errorf("Write() error = %v, want a ValidationError", err)
+	}
+}
+
+func TestWriteKeepsTheFileMode(t *testing.T) {
+	dir := t.TempDir()
+	set, err := views.Write(dir, nil, "", item.ETagOf(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, views.FileName)
+	if info, _ := os.Stat(path); info.Mode().Perm() != 0o644 {
+		t.Errorf("new file mode = %v, want 0644", info.Mode().Perm())
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := views.Write(dir, []views.View{{ID: "a", Name: "A"}}, "", set.Version); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+		t.Errorf("mode after rewrite = %v, want 0600", info.Mode().Perm())
 	}
 }
 

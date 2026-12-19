@@ -1,11 +1,21 @@
 import { DocsContainer } from '@storybook/addon-docs/blocks';
 import type { Decorator, Preview } from '@storybook/react-vite';
+import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { GLOBALS_UPDATED } from 'storybook/internal/core-events';
 import { addons } from 'storybook/preview-api';
 import { themes } from 'storybook/theming';
+import { Provider } from 'urql';
+import { THEME } from '@/components/shell/theme';
+import type { ItemRowFragment } from '@/graphql/generated';
+import { startBlockedStore } from '@/lib/blocked';
 import { client } from '@/lib/client';
+import { startLiveStore } from '@/lib/live';
+import { parseSearch, stringifySearch } from '@/lib/view-url';
 import { startWorkflowStore } from '@/lib/workflow';
+import { routeTree } from '@/router';
+import { reset } from '@/testing/fake-client';
+import { items } from '@/testing/items';
 import './storybook.css';
 
 const root = document.documentElement;
@@ -34,8 +44,45 @@ const withTheme: Decorator = (Story, context) => {
   return <Story />;
 };
 
+/** What a Pages story sets in `parameters.app`: the URL the router starts on and the rows the fake server holds. */
+interface AppParameters {
+  url: string;
+  rows?: readonly ItemRowFragment[];
+}
+
+/** The real router on the route tree, with the client; only `@/lib/client` is the fake (main.ts). */
+function App({ url }: { url: string }) {
+  const [router] = useState(() => createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [url] }), parseSearch, stringifySearch }));
+  return (
+    <Provider value={client}>
+      <RouterProvider router={router} />
+    </Provider>
+  );
+}
+
+// A Pages story is the app at a URL: `parameters.app` instead of story-local routers, providers or decorators.
+const withApp: Decorator = (Story, { parameters }) => {
+  const app = parameters.app as AppParameters | undefined;
+  return app ? <App key={app.url} url={app.url} /> : <Story />;
+};
+
 const preview: Preview = {
-  decorators: [withTheme],
+  decorators: [withTheme, withApp],
+  // The stores are module-level singletons: a Pages story resets the rows and starts them again, as main.tsx does.
+  beforeEach: async ({ parameters, globals }) => {
+    const app = parameters.app as AppParameters | undefined;
+    if (!app) return;
+    // The route loads the side sheet lazily; fetching it here keeps the first cold transform of the dev server out of the play functions.
+    await import('@/routes/item-details');
+    // The shell applies the stored theme choice to <html> and would undo the theme global of Storybook.
+    localStorage.setItem(THEME.storageKey, globals.theme);
+    reset(app.rows ?? items);
+    const stops = [startLiveStore(), startBlockedStore(client)];
+    return () => {
+      stops.forEach((stop) => stop());
+      localStorage.removeItem(THEME.storageKey);
+    };
+  },
   // The atoms read status and type colours from the workflow store; `client` is the fake (main.ts).
   loaders: [() => startWorkflowStore(client)],
   // The story tests run once per theme: vitest.config.ts sets STORYBOOK_THEME for each project.

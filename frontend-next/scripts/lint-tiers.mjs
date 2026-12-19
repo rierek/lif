@@ -8,6 +8,7 @@
 // - compose-only:     an Organism or a Page has no lowercase element (also not through createElement or jsx),
 //                     no className, no style (also not in a spread object literal) and one JSX part.
 // - retired-name:     no import of a file that the register marks retired.
+// - page-root:        a Page with a `Pages/` story (a view) returns a Layout at its root (SplitView, AppShell).
 // Today's violations are frozen in lint-tiers-baseline.json: a new one fails, and a count below the baseline
 // fails until the baseline is lowered (`node scripts/lint-tiers.mjs --write-baseline`). The baseline may not
 // grow over its reference: its state at the merge base with the integration line (BASE_LINE), else the first
@@ -180,6 +181,26 @@ export function markupOf(ast) {
   return { elements, attributes };
 }
 
+const unparen = (n) => (n?.type === 'ParenthesizedExpression' ? unparen(n.expression) : n);
+
+/** The JSX a top-level part returns: the last `return` of its own body, or the body of an arrow function. */
+export function rootOf(ast, start) {
+  for (const s of ast.body) {
+    const decl = s.type === 'ExportNamedDeclaration' || s.type === 'ExportDefaultDeclaration' ? s.declaration : s;
+    const defs = decl?.type === 'VariableDeclaration' ? decl.declarations : [decl];
+    const def = defs.find((d) => d?.start === start);
+    if (!def) continue;
+    const fn = def.type === 'VariableDeclarator' ? def.init : def;
+    if (fn?.body?.type !== 'BlockStatement') return unparen(fn?.body);
+    return unparen(fn.body.body.filter((st) => st.type === 'ReturnStatement').at(-1)?.argument);
+  }
+  return null;
+}
+
+/** The module specifier a local name is imported from. */
+const importOf = (ast, name) =>
+  ast.body.find((s) => s.type === 'ImportDeclaration' && s.specifiers.some((sp) => sp.local.name === name))?.source.value ?? null;
+
 function* sources(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
@@ -276,6 +297,17 @@ export function scan(app) {
       for (const a of attributes) add(a.start, 'compose-only', `${a.name} in ${level}: compose registered parts; the look belongs to a Layout, Atom or Molecule.`);
       const main = parts.find((p) => p.exported) ?? parts[0];
       for (const p of parts.filter((p) => p !== main)) add(p.start, 'compose-only', `inline part ${p.name} in ${level}: one JSX part per file; move it into its own registered file.`);
+    }
+    const view = file.replace(/\.tsx$/, '.stories.tsx');
+    if (level === 'Pages' && files.has(view) && storyTitle.exec(read(view))?.[2].startsWith('Pages/')) {
+      const main = parts.find((p) => p.exported) ?? parts[0];
+      const root = main && rootOf(ast, main.start);
+      const name = root?.type === 'JSXElement' && root.openingElement.name.type === 'JSXIdentifier' ? root.openingElement.name.name : null;
+      const spec = name && importOf(ast, name);
+      const target = spec ? resolveSpec(file, spec) : null;
+      if (!target || levelOf(target) !== 'Layouts') {
+        add(root?.start ?? main?.start ?? 0, 'page-root', `the view returns ${name ? `<${name}>` : 'no element'} at its root; a Page returns a Layout (SplitView, AppShell) and fills its slots.`);
+      }
     }
   }
   return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);

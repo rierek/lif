@@ -1,53 +1,12 @@
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import { Provider } from 'urql';
-import type { ItemRowFragment } from '@/graphql/generated';
-import { THEME } from '@/components/shell/theme';
-import { client } from '@/lib/client';
-import { startBlockedStore } from '@/lib/blocked';
-import { startLiveStore } from '@/lib/live';
-import { parseSearch, stringifySearch } from '@/lib/view-url';
-import { routeTree } from '@/router';
-import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
 
-interface ItemsRouteProps {
-  /** The URL the router starts on. The open drawer is the `item` parameter. */
-  url: string;
-  /** The rows the fake server holds. */
-  rows: readonly ItemRowFragment[];
-}
-
-/** The real route, router and stores; only `@/lib/client` is the fake (.storybook/main.ts). */
-function ItemsRoute({ url }: ItemsRouteProps) {
-  const [router] = useState(() => createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [url] }), parseSearch, stringifySearch }));
-  return (
-    <Provider value={client}>
-      <RouterProvider router={router} />
-    </Provider>
-  );
-}
-
-// The stores are module-level singletons: each story resets the rows and starts them again, as main.tsx does.
+// The withApp decorator (.storybook/preview.tsx) renders the real route, router and stores from `parameters.app`.
 const meta = {
   title: 'Pages/Items',
-  component: ItemsRoute,
-  args: { url: '/items', rows: items },
-  beforeEach: async ({ args, globals }) => {
-    // The route loads the side sheet lazily; fetching it here keeps the first cold transform of the dev server out of the play functions.
-    await import('@/routes/item-details');
-    // The shell applies the stored theme choice to <html> and would undo the theme global of Storybook.
-    localStorage.setItem(THEME.storageKey, globals.theme);
-    reset(args.rows);
-    const stops = [startLiveStore(), startBlockedStore(client)];
-    return () => {
-      stops.forEach((stop) => stop());
-      localStorage.removeItem(THEME.storageKey);
-    };
-  }
-} satisfies Meta<typeof ItemsRoute>;
+  parameters: { app: { url: '/items', rows: items } }
+} satisfies Meta;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
@@ -65,7 +24,7 @@ export const Default: Story = {
 
 /** The drawer is open: the URL parameter `item` names the row. */
 export const stateItemPreview: Story = {
-  args: { url: '/items?item=demo-f004' },
+  parameters: { app: { url: '/items?item=demo-f004' } },
   // The body comes from the fake's `ItemBody` answer; the check also holds the axe run back until the lazy drawer has drawn.
   play: async ({ canvas }) => {
     await canvas.findByText('one item');
@@ -74,7 +33,7 @@ export const stateItemPreview: Story = {
 
 /** The drawer at full width. */
 export const stateItemExpanded: Story = {
-  args: { url: '/items?item=demo-t007' },
+  parameters: { app: { url: '/items?item=demo-t007' } },
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Expand' }));
     await canvas.findByRole('button', { name: 'Collapse' });
@@ -84,5 +43,5 @@ export const stateItemExpanded: Story = {
 
 /** A project without items. */
 export const stateEmpty: Story = {
-  args: { rows: [] }
+  parameters: { app: { rows: [] } }
 };

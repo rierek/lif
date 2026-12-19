@@ -86,6 +86,11 @@ const fixture: Record<string, string> = {
     '}',
     ''
   ].join('\n'),
+  'src/routes/items.stories.tsx': story('Pages/Items'),
+  // A view (a Pages story) whose root is an Atom (line 3); a route helper without a story is no view.
+  'src/routes/board.tsx': "import { Button } from '@/components/ui/button';\nexport function Board() {\n  return <Button />;\n}\n",
+  'src/routes/board.stories.tsx': story('Pages/Board'),
+  'src/routes/helper.tsx': "import { Button } from '@/components/ui/button';\nexport function Helper() {\n  return <Button />;\n}\n",
   // A helper of the design docs needs no story.
   'src/design/foundations/specimen.tsx': 'export const Specimen = () => <div />;\n',
   // A plain module without JSX needs no story.
@@ -129,6 +134,10 @@ test('compose-only: an Organism or Page with an element, className, style or inl
     'src/routes/items.tsx:4'
   ]);
   expect(found.find((v) => v.message.startsWith('inline part'))?.message).toContain('Local');
+});
+
+test('page-root: a view returns a Layout at its root; a route without a Pages story is no view', () => {
+  expect(hits('page-root')).toEqual(['src/routes/board.tsx:3']);
 });
 
 test('retired-name: an import of the path the register marks retired fails, a same-named file elsewhere passes', () => {

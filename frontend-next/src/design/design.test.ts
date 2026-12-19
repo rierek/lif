@@ -1,8 +1,24 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
-import { expect, it } from 'vitest';
+import { dirname, join, relative, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs without types
 import { baselineReference } from '../../scripts/lint-tiers.mjs';
+import {
+  argTypeProblems,
+  COMPONENT_AREAS,
+  EXPORT_AREAS,
+  exportProblems,
+  type Files,
+  MDX_SECTIONS,
+  mdxProblems,
+  pageStoryProblems,
+  previewProblems,
+  readStory,
+  registerProblems,
+  registerRows,
+  storyFormProblems,
+  type StoryFile
+} from './conformance';
 
 // The conformance gate of the design docs: DESIGN.md, the conventions and the Storybook areas stay in the form the docs promise.
 // Every rule names the file and the fix.
@@ -27,8 +43,6 @@ const stories = files(src, '.stories.tsx').map((file) => {
   const text = read(file);
   return { file, text, title: /(?:\bmeta\b[^=\n]*=|export default)\s*\{\s*title:\s*(['"`])([^'"`]+)\1/.exec(text)?.[2] };
 });
-const COMPONENT_AREA = /^(Layouts|Atoms|Molecules|Organisms)\//;
-const components = stories.filter((s) => s.title && COMPONENT_AREA.test(s.title));
 
 const areas = (() => {
   const list = /storySort:\s*\{\s*order:\s*\[([^\]]*)\]/.exec(read(join(app, '.storybook', 'preview.tsx')));
@@ -52,21 +66,6 @@ it('starts every story title and every MDX title with a story area', () => {
   }
   for (const file of files(src, '.mdx')) {
     for (const m of read(file).matchAll(/<Meta\b[^>]*\btitle="([^"]+)"/g)) check(file, m[1]);
-  }
-  fail(problems);
-});
-
-it('has a register row for every Layouts, Atoms, Molecules and Organisms story', () => {
-  const rows = read(join(src, 'design', 'components.mdx'))
-    .split('\n')
-    .filter((line) => line.startsWith('|'));
-  const problems: string[] = [];
-  for (const { file, title } of components) {
-    // The File column is relative to src/components/.
-    const planned = relative(join(src, 'components'), file).replace('.stories.tsx', '.tsx');
-    if (!rows.some((row) => row.includes(`\`${title}\``) && row.includes(`\`${planned}\``))) {
-      problems.push(`${rel(file)}: no row in frontend-next/src/design/components.mdx holds both the story title "${title}" and the file \`${planned}\`. Add the row (ID, name, file, story title, status \`draft\`) and commit it before the code.`);
-    }
   }
   fail(problems);
 });
@@ -97,53 +96,151 @@ const ratchet = (kind: string, misses: Map<string, string[]>) => {
 };
 const h2 = (text: string) => [...text.replace(/```[\s\S]*?```/g, '').matchAll(/^## (.+?)\s*$/gm)].map((m) => m[1]);
 
-const MDX_SECTIONS = ['Purpose', 'When', 'Props', 'States', 'Accessibility', 'Examples'];
+// The conformance rules (src/design/conformance.ts) on the repository: each sweep must find something to check.
+const appFiles: Files = { exists: (path) => existsSync(join(app, path)), read: (path) => read(join(app, path)) };
+const parsed = stories.filter((s) => s.title).map((s) => readStory(relative(app, s.file), s.text));
+const areaOf = (story: StoryFile) => story.title!.split('/')[0];
+const isComponent = (story: StoryFile) => (COMPONENT_AREAS as readonly string[]).includes(areaOf(story));
+const register = read(join(src, 'design', 'components.mdx'));
 
-it('gives every component an MDX page with six sections, and every component area an Overview', () => {
-  const misses = new Map<string, string[]>();
-  const miss = (key: string, text: string) => misses.set(key, [...(misses.get(key) ?? []), text]);
-  for (const { file, text, title } of components) {
-    const key = `mdx:${relative(app, file)}`;
-    const mdx = file.replace('.stories.tsx', '.mdx');
-    const name = rel(mdx);
-    if (/\btags:\s*\[[^\]]*['"]autodocs['"]/.test(text)) miss(key, `${rel(file)}: drop the \`autodocs\` tag; the docs page is ${name}.`);
-    if (!existsSync(mdx)) {
-      miss(key, `${name}: missing. Add it for "${title}" with \`<Meta of={Stories} />\` and the sections [${MDX_SECTIONS.join(', ')}].`);
-      continue;
-    }
-    const doc = read(mdx);
-    if (!/<Meta\s+of=\{/.test(doc)) miss(key, `${name}: no \`<Meta of={...} />\`. Bind the page to its stories.`);
-    if (h2(doc).join('|') !== MDX_SECTIONS.join('|')) miss(key, `${name}: the H2 sections are [${h2(doc).join(', ')}]. Use exactly [${MDX_SECTIONS.join(', ')}], in this order.`);
-    const examples = /^## Examples\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(doc)?.[1] ?? '';
-    if (!examples.includes('<Canvas of=') || !examples.includes('<Controls of=')) miss(key, `${name}: the Examples section needs \`<Canvas of={...} />\` and \`<Controls of={...} />\`.`);
-  }
-  const overviews = files(src, '.mdx').flatMap((file) => [...read(file).matchAll(/<Meta\s+title="([^"]+)\/Overview"\s*\/>/g)].map((m) => m[1]));
-  for (const area of new Set(components.map((s) => s.title!.split('/')[0]))) {
-    if (!overviews.includes(area)) miss(`overview:${area}`, `${area}: no Overview page. Add an MDX with \`<Meta title="${area}/Overview" />\` (no \`of=\`) that introduces the level.`);
-  }
-  ratchet('mdx', new Map([...misses].filter(([k]) => k.startsWith('mdx:'))));
-  ratchet('overview', new Map([...misses].filter(([k]) => k.startsWith('overview:'))));
+it('R1-R3: names the story exports after the axes of the level, Default first', () => {
+  const swept = parsed.filter((s) => EXPORT_AREAS.includes(areaOf(s)));
+  expect(swept.length).toBeGreaterThan(0);
+  fail(swept.flatMap(exportProblems));
 });
 
-// Story exports by axis: an Atom shows Default, Variants, Appearance, Sizes, States, Composition; a Layout, Molecule,
-// Organism or Page shows Default (what its parent composes; for a Page the normal view), then var<Name>, state<Name>,
-// interaction<Name>. The name after the prefix says its subject (stateItemExpanded, not stateExpanded).
-const ATOM_EXPORTS = ['Default', 'Variants', 'Appearance', 'Sizes', 'States', 'Composition'];
-const PART_EXPORTS = [/^Default$/, /^var[A-Z]\w*$/, /^state[A-Z]\w*$/, /^interaction[A-Z]\w*$/];
-const EXPORTS_AREA = /^(Layouts|Atoms|Molecules|Organisms|Pages)\//;
+it('R4-R6: keeps the register and the component files in step, with a catalogue entry per row', () => {
+  expect(registerRows(register).length).toBeGreaterThan(0);
+  fail(registerProblems(register, parsed.filter(isComponent).map((s) => ({ file: s.file, title: s.title! })), appFiles));
+});
 
-it('names the story exports of every component and page after the axes of its level, Default first', () => {
-  const misses = new Map<string, string[]>();
-  for (const { file, text, title } of stories.filter((s) => s.title && EXPORTS_AREA.test(s.title))) {
-    const names = [...text.matchAll(/^export const (\w+)/gm)].map((m) => m[1]);
-    const atom = title!.startsWith('Atoms/');
-    const order = names.map((n) => (atom ? ATOM_EXPORTS.indexOf(n) : PART_EXPORTS.findIndex((p) => p.test(n))));
-    const allowed = atom ? ATOM_EXPORTS.join(', ') : 'Default, var<Name>, state<Name>, interaction<Name>';
-    if (names[0] !== 'Default' || order.includes(-1) || order.some((o, i) => i > 0 && o < order[i - 1])) {
-      misses.set(`exports:${relative(app, file)}`, [`${rel(file)}: the exports are [${names.join(', ')}]. Use ${allowed}, in this order, Default first.`]);
-    }
+it('R12: binds every MDX page to existing story exports; a component page has its six sections', () => {
+  const mdx = files(src, '.mdx');
+  expect(mdx.length).toBeGreaterThan(0);
+  const problems: string[] = [];
+  for (const file of mdx) {
+    const story = parsed.find((s) => join(app, s.file) === file.replace(/\.mdx$/, '.stories.tsx'));
+    const exportsOf = (spec: string) => {
+      const target = `${resolve(dirname(file), spec)}.tsx`;
+      return existsSync(target) ? readStory(relative(app, target), read(target)).exports.map((e) => e.name) : null;
+    };
+    problems.push(...mdxProblems(relative(app, file), read(file), story !== undefined && isComponent(story), exportsOf));
   }
-  ratchet('exports', misses);
+  for (const story of parsed.filter(isComponent)) {
+    if (!existsSync(join(app, story.file.replace('.stories.tsx', '.mdx')))) problems.push(`${story.file}: no MDX page beside it. Add ${story.file.replace('.stories.tsx', '.mdx')}.`);
+  }
+  fail(problems);
+});
+
+it('gives every component area an Overview', () => {
+  const misses = new Map<string, string[]>();
+  const overviews = files(src, '.mdx').flatMap((file) => [...read(file).matchAll(/<Meta\s+title="([^"]+)\/Overview"\s*\/>/g)].map((m) => m[1]));
+  for (const area of new Set(parsed.filter(isComponent).map(areaOf))) {
+    if (!overviews.includes(area)) misses.set(`overview:${area}`, [`${area}: no Overview page. Add an MDX with \`<Meta title="${area}/Overview" />\` (no \`of=\`) that introduces the level.`]);
+  }
+  ratchet('overview', misses);
+});
+
+it('R9, R13, R15-R17: keeps the CSF form, fn() callbacks, named hook renders and axe on every story', () => {
+  expect(parsed.length).toBeGreaterThan(0);
+  fail(parsed.flatMap(storyFormProblems));
+});
+
+it('R8, R9: preview runs axe as an error and gives the Pages stories the app; a Pages story builds no app itself', () => {
+  const pages = parsed.filter((s) => areaOf(s) === 'Pages');
+  expect(pages.length).toBeGreaterThan(0);
+  fail([...previewProblems(read(join(app, '.storybook', 'preview.tsx'))), ...pages.flatMap(pageStoryProblems)]);
+});
+
+it('R14: gives every literal-union prop of a part its argTypes options and control', () => {
+  const swept = parsed.filter((s) => isComponent(s) && existsSync(join(app, s.file.replace('.stories.tsx', '.tsx'))));
+  expect(swept.length).toBeGreaterThan(0);
+  fail(swept.flatMap((s) => argTypeProblems(s, read(join(app, s.file.replace('.stories.tsx', '.tsx'))), s.title!.split('/')[1])));
+});
+
+// R22: every rule above fails on a planted violation and passes on its fixed form.
+describe('planted violations', () => {
+  const story = (title: string, body: string, meta = "component: X") =>
+    readStory('fixture.stories.tsx', `const meta = { title: '${title}', ${meta} } satisfies Meta<typeof X>;\nexport default meta;\n${body}`);
+  const exports = (title: string, names: string[], play = true) =>
+    exportProblems(story(title, names.map((n) => `export const ${n}: Story = { ${play ? 'play: async () => {}' : 'args: {}'} };`).join('\n')));
+
+  it('R1-R3', () => {
+    expect(exports('Organisms/ItemRow', ['Default', 'varList', 'stateCurrent', 'interactionMenu'])).toEqual([]);
+    expect(exports('Pages/Items', ['Default', 'stateItemPreview', 'stateItemExpanded'])).toEqual([]);
+    expect(exports('Atoms/Button', ['Default', 'Variants', 'Sizes'])).toEqual([]);
+    expect(exports('Molecules/Badge', ['varOutline', 'Default']).join()).toMatch(/first story export is varOutline/);
+    expect(exports('Molecules/Badge', ['varOutline']).join()).toMatch(/Export `Default` first/);
+    for (const dropped of ['Main', 'Variant_Outline', 'State_Empty']) expect(exports('Molecules/Chip', ['Default', dropped]).join()).toMatch(/no var<Name>/);
+    for (const bad of ['state', 'varoutline', 'varSize2']) expect(exports('Molecules/Chip', ['Default', bad]).join()).toMatch(/no var<Name>/);
+    for (const bad of ['varItemRow', 'stateDefault']) expect(exports('Organisms/ItemRow', ['Default', bad]).join()).toMatch(/does not name a subject/);
+    expect(exports('Molecules/Chip', ['Default', 'stateEmpty', 'varOutline']).join()).toMatch(/out of order/);
+    expect(exports('Molecules/Chip', ['Default', 'interactionRemove'], false).join()).toMatch(/has no `play`/);
+    expect(exports('Atoms/Button', ['Default', 'varIcon']).join()).toMatch(/An Atom uses/);
+  });
+
+  it('R4-R6', () => {
+    const row = (file: string, title: string, catalogue: string, status: string) => `| \`lif.molecule.x\` | \`${file}\` | \`${title}\` | ${catalogue} | ${status} |`;
+    const reg = (...rows: string[]) => `## Molecules\n\n| ID | File | Story title | Catalogue | Status |\n| - | - | - | - | - |\n${rows.join('\n')}\n`;
+    const fs = (map: Record<string, string>): Files => ({ exists: (p) => p in map, read: (p) => map[p] });
+    const ok = fs({ 'src/components/ui/chip.tsx': 'export function Chip() {}', 'src/components/ui/chip.stories.tsx': "title: 'Molecules/Chip'", 'src/components/ui/chip.mdx': '' });
+    const chip = [{ file: 'src/components/ui/chip.stories.tsx', title: 'Molecules/Chip' }];
+    expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Chip', '71', 'active')), chip, ok)).toEqual([]);
+    expect(registerProblems(reg(), chip, ok).join()).toMatch(/no row under "## Molecules"/);
+    expect(registerProblems(`## Atoms\n\n${row('ui/chip.tsx', 'Molecules/Chip', '71', 'active').replace('molecule', 'atom')}`, chip, ok).join()).toMatch(/no row under "## Molecules"/);
+    expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Tag', '71', 'draft')), [{ ...chip[0], title: 'Molecules/Tag' }], ok).join()).toMatch(/the file names Chip/);
+    const noExport = fs({ 'src/components/ui/chip.tsx': 'export function Tag() {}' });
+    expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Chip', '71', 'draft')), chip, noExport).join()).toMatch(/does not export Chip/);
+    expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Chip', '71', 'active')), [], fs({ 'src/components/ui/chip.tsx': '' })).join()).toMatch(/with the title "Molecules\/Chip" is missing/);
+    expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Chip', '71', 'retired')), [], ok).join()).toMatch(/is retired, but/);
+    expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/Chip', '', 'draft')), [], ok).join()).toMatch(/no Catalogue entry/);
+    expect(registerProblems(reg(row('ui/chip.tsx', 'Molecules/CustomChip', 'none', 'draft')), [], ok).join()).toMatch(/holds "Custom"/);
+  });
+
+  it('R12', () => {
+    const exportsOf = (spec: string) => (spec === './chip.stories' ? ['Default', 'varOutline'] : null);
+    const page = (body: string) =>
+      `import * as Stories from './chip.stories';\n\n<Meta of={Stories} />\n\n${MDX_SECTIONS.map((s) => `## ${s}\n\n${s === 'Examples' ? body : 'Text.'}`).join('\n\n')}\n`;
+    expect(mdxProblems('ui/chip.mdx', page('<Canvas of={Stories.Default} />\n<Controls of={Stories.Default} />'), true, exportsOf)).toEqual([]);
+    expect(mdxProblems('ui/chip.mdx', page('<Canvas of={Stories.Ready} />\n<Controls of={Stories.Default} />'), true, exportsOf).join()).toMatch(/names no export/);
+    expect(mdxProblems('ui/chip.mdx', page('<Canvas of={Stories.Default} />'), true, exportsOf).join()).toMatch(/needs `<Canvas of/);
+    expect(mdxProblems('ui/chip.mdx', page('<Canvas of={Stories.Default} />\n<Controls of={Stories.Default} />').replace("'./chip.stories'", "'./chip.stories.tsx'"), true, () => ['Default']).join()).toMatch(/without the file extension/);
+    expect(mdxProblems('ui/chip.mdx', page('<Canvas of={Stories.Default} />\n<Controls of={Stories.Default} />').replace('## When', '## Usage'), true, exportsOf).join()).toMatch(/H2 sections/);
+  });
+
+  it('R9, R13, R15-R17', () => {
+    const form = (body: string, meta?: string) => storyFormProblems(story('Molecules/Chip', body, meta));
+    expect(form("export const Default: Story = { args: { onRemove: fn() } };")).toEqual([]);
+    expect(storyFormProblems(readStory('f.stories.tsx', "export default { title: 'Molecules/Chip' };")).join()).toMatch(/no `component:`.*satisfies Meta/s);
+    expect(form("export const Default: Story = { args: { onRemove: () => {} } };").join()).toMatch(/is no `fn\(\)`/);
+    expect(form('export const Default: Story = {};', "component: X, argTypes: { onRemove: { action: 'removed' } }").join()).toMatch(/`action` in argTypes/);
+    expect(form('export const Default: Story = { render: () => { const [v] = useState(0); return v; } };').join()).toMatch(/calls a hook/);
+    expect(form('export const Default: Story = { render: function Stateful() { const [v] = useState(0); return v; } };')).toEqual([]);
+    expect(form("export const Default: Story = { parameters: { a11y: { test: 'todo' } } };").join()).toMatch(/sets a11y.test/);
+    const off = "parameters: { a11y: { config: { rules: [{ id: 'color-contrast', enabled: false }] } } }";
+    expect(form('export const Default: Story = {};', `component: X, ${off}`).join()).toMatch(/the meta turns an axe rule off/);
+    expect(form(`export const Default: Story = {\n  ${off}\n};`).join()).toMatch(/without a comment line/);
+    expect(form(`export const Default: Story = {\n  // Faded on purpose until beans-30vq.\n  ${off}\n};`)).toEqual([]);
+  });
+
+  it('R8, R9', () => {
+    const preview = (decorators: string, test: string) => `const preview = { decorators: [${decorators}], parameters: { a11y: { test: '${test}' } } };`;
+    expect(previewProblems(preview('withTheme, withApp', 'error'))).toEqual([]);
+    expect(previewProblems(preview('withTheme', 'todo')).join()).toMatch(/test: 'error'.*withApp/s);
+    const page = (body: string, meta = "parameters: { app: { url: '/items' } }") => pageStoryProblems(story('Pages/Items', body, meta));
+    expect(page('export const Default: Story = {};')).toEqual([]);
+    expect(page('export const Default: Story = {};', '').join()).toMatch(/no `parameters.app`/);
+    expect(page('export const Default: Story = { decorators: [] };').join()).toMatch(/has decorators/);
+    expect(page('const r = createRouter({}); export const Default: Story = { render: () => <RouterProvider router={r} /> };').join()).toMatch(/uses RouterProvider.*uses createRouter/s);
+  });
+
+  it('R14', () => {
+    const part = "const GAP = { 1: 'gap-1', 2: 'gap-2' } as const;\ntype P = { gap?: keyof typeof GAP } & { size: 'a' | 'b' | 'c' | 'd' | 'e' | 'f'; label: string };\nexport function Stack({ gap }: P) {}";
+    const types = (argTypes: string) => argTypeProblems(story('Layouts/Stack', '', `component: X, argTypes: { ${argTypes} }`), part, 'Stack');
+    expect(types("gap: { control: 'radio', options: [1, 2] }, size: { control: 'select', options: [] }")).toEqual([]);
+    expect(types("size: { control: 'select', options: [] }").join()).toMatch(/prop gap of Stack takes 2 values/);
+    expect(types("gap: { control: 'radio', options: [1, 2] }, size: { control: 'radio', options: [] }").join()).toMatch(/prop size of Stack takes 6 values.*'select'/);
+  });
 });
 
 const SECTIONS = ['Purpose', 'Scope', 'Behaviour', 'Exceptions', 'Proof', 'Components'];

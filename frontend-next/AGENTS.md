@@ -4,7 +4,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 
 ## Plan before code
 
-1. Plan every new component (Layouts, Atoms, Molecules, Organisms), Lab page with its guide, and token file first: add its register row in the table of its level (ID, file relative to `src/components/`, story title, status `draft`) and commit the plan before the code. A Pages story or convention is planned in its lif item, not in the register. Props go in the JSDoc of the component, not in the register. `pnpm test` fails on a `Layouts/`, `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file.
+1. Plan every new component (Layouts, Atoms, Molecules, Organisms), Lab page with its guide, and token file first: add its register row in the table of its level (ID, file relative to `src/components/`, story title, catalogue number such as `61` or `none`, status `draft`) and commit the plan before the code. A Pages story or convention is planned in its lif item, not in the register. Props go in the JSDoc of the component, not in the register. `pnpm test` fails on a `Layouts/`, `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file.
 2. A renamed part changes its register row in the same commit. The ID stays on a rename and on a level change. A part merged into a wider part retires its ID; the wider part gets its own ID.
 3. Status vocabulary: `draft`, `active`, `deprecated`, `retired`. The commit that lands the code with green gates sets the status to `active`. A removed part becomes `retired`; its ID stays.
 4. Build nothing that an existing part plus a prop or a composition already does.
@@ -35,6 +35,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Imports go down only: a part imports parts of its own rank or below; type-only imports are free.
 - Raw primitives (`<button>`, `<input>`, `<select>`, `<textarea>`) only in Layouts and Atoms.
 - Compose only: an Organism or a Page defines nothing inline. It renders registered parts only: no lowercase element (`<div>`, `<p>`), no `className`, no `style`, and one function that returns JSX per file. Markup it needs becomes a Layout, Atom or Molecule first.
+- A Page with a `Pages/` story returns a Layout at its root (`SplitView`, `AppShell`) (`pnpm lint`, page-root).
 - `pnpm lint` checks these tier rules (`scripts/lint-tiers.mjs`). Today's violations are frozen in `scripts/lint-tiers-baseline.json`; the file only shrinks, also against its reference (the file at the merge base with `release/web-ui`, else as the first commit that added it wrote it). After a fix, lower it with `node scripts/lint-tiers.mjs --write-baseline`; never add an entry.
 - Status, type and priority names come from `useWorkflow()`, never as literals (`pnpm lint`).
 - An item status shows as an `Icon` glyph (shape and colour). A `StatusIndicator` dot shows only a live state, and only next to a written name.
@@ -51,6 +52,8 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Component docs: one MDX page beside the story (`button.mdx` next to `button.stories.tsx`) with `<Meta of={...} />` and the sections Purpose, When, Props, States, Accessibility, Examples; Examples embed `<Canvas of>` and `<Controls of>`. The story has no `autodocs` tag. Each level area has an Overview page (`<Meta title="Atoms/Overview" />`). In the sidebar a part's page shows as `Docs` (Storybook's name) and a level's page as `Overview`.
 - `pnpm test` checks exports and MDX pages; today's misses are frozen in `src/design/design-baseline.json`, which only shrinks, also against its reference (as for the tier baseline): remove an entry when you fix it.
 - Conventions are MDX pages in `src/design/conventions/` (area `Conventions`). Each has the sections Purpose, Scope, Behaviour, Exceptions, Proof, Components; the proof is an e2e spec and an embedded story. Link a new page from `DESIGN.md`.
+- Component stories: `const meta = { ..., component: Part } satisfies Meta<typeof Part>`; callback args are `fn()`, never `action`; a `render` that calls a hook is a named function; a prop typed as a literal union gets `argTypes.<prop>` with `options` and `control: 'radio'` up to 5 values, `'select'` from 6.
+- A Pages story sets `parameters.app` (`url`, `rows`); the global `withApp` decorator renders the router, client and stores. No story-local router, provider or decorators.
 - Sample data only from `src/testing/`. Every story passes axe (addon-a11y, `test: 'error'`) in light and dark.
 - A story switches an axe rule off only with a comment that names the lif item fixing the cause.
 - A Lab page holds no value: it sets `data-*` attributes whose values live in a Storybook-only token file (`src/styles/lab.css`, imported from `.storybook/storybook.css`). When the owner picks, the winner moves to the defaults in `src/styles/`, and the option, the Lab page and the file are deleted.

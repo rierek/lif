@@ -9,6 +9,10 @@ const meta = {
   title: 'Layouts/Stack',
   component: Stack,
   parameters: { layout: 'padded' },
+  argTypes: {
+    gap: { control: 'radio', options: [undefined, 1, 2, 3, 4] },
+    direction: { control: 'radio', options: ['column', 'row'] }
+  },
   args: {
     gap: 3,
     children: (

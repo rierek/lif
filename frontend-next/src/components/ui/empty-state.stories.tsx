@@ -21,7 +21,7 @@ export const Default: Story = {
 };
 
 /** The message and the ways out. */
-export const Variant_Actions: Story = {
+export const varActions: Story = {
   args: {
     message: 'No item matches the filters.',
     actions: <Button appearance="outline">Clear filters</Button>

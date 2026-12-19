@@ -40,18 +40,18 @@ export const Default: Story = {
   }
 };
 
-/** The side column takes the whole width; the main content leaves the view and the accessibility tree. */
-export const Variant_Expanded: Story = {
-  args: { expanded: true },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByText('Main content: the list')).not.toBeVisible();
-  }
-};
-
 /** Not docked (phone): no side column, the main content has the whole width. */
-export const Variant_Undocked: Story = {
+export const varWithoutSide: Story = {
   args: { docked: false },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('complementary')).toBeNull();
+  }
+};
+
+/** The side column takes the whole width; the main content leaves the view and the accessibility tree. */
+export const stateSideExpanded: Story = {
+  args: { expanded: true },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByText('Main content: the list')).not.toBeVisible();
   }
 };

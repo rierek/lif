@@ -125,18 +125,20 @@ it('gives every component an MDX page with six sections, and every component are
   ratchet('overview', new Map([...misses].filter(([k]) => k.startsWith('overview:'))));
 });
 
-// Story exports by axis: an Atom shows Default, Variants, Appearance, Sizes, States, Composition; a Molecule,
-// Organism or Layout shows Default, Main, variants, states, interactions.
+// Story exports by axis: an Atom shows Default, Variants, Appearance, Sizes, States, Composition; a Layout, Molecule,
+// Organism or Page shows Default (what its parent composes; for a Page the normal view), then var<Name>, state<Name>,
+// interaction<Name>. The name after the prefix says its subject (stateItemExpanded, not stateExpanded).
 const ATOM_EXPORTS = ['Default', 'Variants', 'Appearance', 'Sizes', 'States', 'Composition'];
-const PART_EXPORTS = [/^Default$/, /^Main$/, /^Variant_\w+$/, /^State_(?:Empty|Loading|Error|ReadOnly|Editing|Saving|Disabled|Selected)$/, /^Interaction_\w+$/];
+const PART_EXPORTS = [/^Default$/, /^var[A-Z]\w*$/, /^state[A-Z]\w*$/, /^interaction[A-Z]\w*$/];
+const EXPORTS_AREA = /^(Layouts|Atoms|Molecules|Organisms|Pages)\//;
 
-it('names the story exports of every component after the axes of its level, Default first', () => {
+it('names the story exports of every component and page after the axes of its level, Default first', () => {
   const misses = new Map<string, string[]>();
-  for (const { file, text, title } of components) {
+  for (const { file, text, title } of stories.filter((s) => s.title && EXPORTS_AREA.test(s.title))) {
     const names = [...text.matchAll(/^export const (\w+)/gm)].map((m) => m[1]);
     const atom = title!.startsWith('Atoms/');
     const order = names.map((n) => (atom ? ATOM_EXPORTS.indexOf(n) : PART_EXPORTS.findIndex((p) => p.test(n))));
-    const allowed = atom ? ATOM_EXPORTS.join(', ') : 'Default, Main, Variant_*, State_<Empty|Loading|Error|ReadOnly|Editing|Saving|Disabled|Selected>, Interaction_*';
+    const allowed = atom ? ATOM_EXPORTS.join(', ') : 'Default, var<Name>, state<Name>, interaction<Name>';
     if (names[0] !== 'Default' || order.includes(-1) || order.some((o, i) => i > 0 && o < order[i - 1])) {
       misses.set(`exports:${relative(app, file)}`, [`${rel(file)}: the exports are [${names.join(', ')}]. Use ${allowed}, in this order, Default first.`]);
     }

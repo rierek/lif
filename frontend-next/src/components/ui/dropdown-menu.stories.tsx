@@ -46,7 +46,7 @@ export const Default: Story = {
 };
 
 /** Arrow keys walk the items, Enter runs one and closes the menu. */
-export const Interaction_Keyboard: Story = {
+export const interactionKeyboard: Story = {
   play: async ({ canvasElement }) => {
     within(canvasElement).getByRole('button', { name: 'Actions' }).focus();
     await userEvent.keyboard('{ArrowDown}');

@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { CircleHelp, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { EMPTY_STATE, type DataViewState } from '@/components/data-view/data-view';
+import { DataTableColumnsMenu } from '@/components/data-table/data-table';
+import { EMPTY_STATE, toTableView, type DataViewState } from '@/components/data-view/data-view';
+import { itemTableColumns } from '@/components/items-table/columns';
 import { Button } from '@/components/ui/button';
 import { buildWorkflow } from '@/lib/workflow';
 import { items, workflow } from '@/testing/items';
@@ -12,6 +14,9 @@ import { ViewSwitcher, type ItemView } from './view-switcher';
 
 const wf = buildWorkflow(workflow);
 const columns = findColumns(wf, ['web', 'design']);
+
+/** The end of the bar on the items page: the Columns menu of the table. */
+const ColumnsMenu = <DataTableColumnsMenu columns={itemTableColumns(wf)} view={toTableView(EMPTY_STATE)} onView={() => {}} />;
 
 /** The end of the bar: the view switch, then settings and help, as icon `Button`s. */
 function Tools() {
@@ -34,7 +39,6 @@ function Stateful({ start, ...props }: Omit<ItemToolbarProps, 'state' | 'onChang
 const meta = {
   title: 'Organisms/ItemToolbar',
   component: Stateful,
-  tags: ['autodocs'],
   parameters: { layout: 'padded' },
   args: {
     start: EMPTY_STATE,
@@ -43,16 +47,26 @@ const meta = {
     total: items.length,
     scopeLabel: undefined,
     error: undefined,
-    after: <Tools />,
-    compact: true
+    after: ColumnsMenu
   }
 } satisfies Meta<typeof Stateful>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** The bar as the items page shows it: the search box, filter and sort, the Blocked and Blocking switches, the count and the Columns menu. */
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('searchbox', { name: 'Search items' })).toBeVisible();
+    for (const name of ['Blocked', 'Blocking', 'Columns']) await expect(canvas.getByRole('button', { name })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`${items.length} items`);
+  }
+};
+
 /** The icon bar at the top right: search opens into a field, then filter, sort, view switch, settings and help. */
-export const Ready: Story = {
+export const varCompact: Story = {
+  args: { after: <Tools />, compact: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     for (const name of ['Search items', 'Filter', 'Sort', 'List', 'Tree', 'Settings', 'Help']) {
@@ -64,17 +78,24 @@ export const Ready: Story = {
   }
 };
 
-/** A filter, a scope and a switch are set: the chips stand below the bar and one Clear all resets them all. */
-export const Filtered: Story = {
-  args: {
-    start: { ...EMPTY_STATE, facets: { status: { include: [wf.statuses[1].name], exclude: [] } }, blocked: true, scope: 'demo-e002' },
-    scopeLabel: 'Items page'
-  },
+const FILTERED = { ...EMPTY_STATE, facets: { status: { include: [wf.statuses[1].name], exclude: [] } }, blocked: true, scope: 'demo-e002' };
+
+/** A filter, a scope and a switch are set: the chips stand below the bar, the Blocked switch is pressed. */
+export const stateFiltered: Story = {
+  args: { start: FILTERED, scopeLabel: 'Items page' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvasElement.querySelector('[data-slot="chip"]')).toHaveTextContent('Status:');
     await expect(canvas.getByTestId('scope')).toHaveTextContent('Items page');
     await expect(canvas.getByTestId('filter-blocked')).toHaveAttribute('aria-pressed', 'true');
+  }
+};
+
+/** In the icon bar one Clear all resets the filter, the scope and the switch. */
+export const interactionClearAll: Story = {
+  args: { start: FILTERED, scopeLabel: 'Items page', after: <Tools />, compact: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Clear all' }));
     await expect(canvasElement.querySelector('[data-slot="chip"]')).toBeNull();
     await expect(canvas.queryByTestId('scope')).toBeNull();

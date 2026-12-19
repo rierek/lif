@@ -25,6 +25,6 @@ export const Default: Story = {
 };
 
 /** A group without rows still names its count. */
-export const State_Empty: Story = {
+export const stateEmptyGroup: Story = {
   args: { count: 0 }
 };

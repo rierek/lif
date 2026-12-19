@@ -50,7 +50,7 @@ export const Default: Story = {
 };
 
 /** Icon options: the label is the name and the tooltip of each; the pressed one has a wash and an inset ring. */
-export const Variant_Icons: Story = {
+export const varIcons: Story = {
   args: {
     label: 'View',
     options: [
@@ -67,7 +67,7 @@ export const Variant_Icons: Story = {
 };
 
 /** Several switches at once (`multiple`): each one toggles on its own. */
-export const Variant_Multiple: Story = {
+export const varMultiple: Story = {
   args: {
     label: 'Blocked or blocking',
     multiple: true,
@@ -91,7 +91,7 @@ export const Variant_Multiple: Story = {
 };
 
 /** A single choice never lets go of its last value; arrow keys move between the options. */
-export const Interaction_Keyboard: Story = {
+export const interactionKeyboard: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const light = canvas.getByRole('button', { name: 'Light' });

@@ -69,7 +69,7 @@ export const Default: Story = {
 };
 
 /** Docked in the side column of a SplitView (desk): not modal, the height of the column; Expand takes the whole width. */
-export const Variant_Docked: Story = {
+export const varDocked: Story = {
   args: { docked: true },
   play: async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Expand' }));

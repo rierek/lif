@@ -36,7 +36,7 @@ export const Default: Story = {
 };
 
 /** The sample items as a tree, depth 0 to 3: guide lines, long titles that truncate (the full title is the tooltip), done rows dimmed, the third row current. */
-export const Variant_Tree: Story = {
+export const varTree: Story = {
   parameters: { grid: 'treegrid' },
   render: ({ onOpen }) => (
     <>
@@ -58,10 +58,10 @@ export const Variant_Tree: Story = {
 };
 
 /** The row open in the preview: the current wash. */
-export const State_Selected: Story = { args: { current: true } };
+export const stateCurrent: Story = { args: { current: true } };
 
 /** In a tree the toggle only expands and collapses; it does not open the item. */
-export const Interaction_Toggle: Story = {
+export const interactionToggleChildren: Story = {
   parameters: { grid: 'treegrid' },
   args: { level: 1, expanded: true, onToggle: fn() },
   play: async ({ canvasElement, args }) => {
@@ -72,7 +72,7 @@ export const Interaction_Toggle: Story = {
 };
 
 /** The kebab menu offers the item's actions; choosing one runs it and does not open the item. */
-export const Interaction_Menu: Story = {
+export const interactionMenu: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: `Actions for ${items[1].title}` }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Scope to this item' }));

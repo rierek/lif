@@ -53,7 +53,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The list with every row of the sample data. */
-export const Ready: Story = {
+export const Default: Story = {
   play: async ({ canvasElement }) => {
     // The table draws only the rows in view, so the count comes from the page's own result line; the drawn titles must be fixture titles.
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`${items.length} items`));
@@ -64,7 +64,7 @@ export const Ready: Story = {
 };
 
 /** The drawer is open: the URL parameter `item` names the row. */
-export const Preview: Story = {
+export const stateItemPreview: Story = {
   args: { url: '/items?item=demo-f004' },
   // The body comes from the fake's `ItemBody` answer; the check also holds the axe run back until the lazy drawer has drawn.
   play: async ({ canvas }) => {
@@ -73,7 +73,7 @@ export const Preview: Story = {
 };
 
 /** The drawer at full width. */
-export const Expanded: Story = {
+export const stateItemExpanded: Story = {
   args: { url: '/items?item=demo-t007' },
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Expand' }));
@@ -83,6 +83,6 @@ export const Expanded: Story = {
 };
 
 /** A project without items. */
-export const Empty: Story = {
+export const stateEmpty: Story = {
   args: { rows: [] }
 };

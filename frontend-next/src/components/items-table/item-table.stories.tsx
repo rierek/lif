@@ -51,7 +51,7 @@ export const Default: Story = {
 };
 
 /** A search, filter or scope narrows the rows: one flat list, no sections. */
-export const Variant_Narrowed: Story = {
+export const varNarrowed: Story = {
   args: { filtered: true, rows: items.slice(0, 5) },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-testid="section"]')).toBeNull();
@@ -59,7 +59,7 @@ export const Variant_Narrowed: Story = {
 };
 
 /** Nothing found: the table shows what the page passes as `empty`. */
-export const State_Empty: Story = {
+export const stateEmpty: Story = {
   args: { filtered: true, rows: [] },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('No item matches the filters.')).toBeVisible();
@@ -67,12 +67,12 @@ export const State_Empty: Story = {
 };
 
 /** The store holds no row yet. */
-export const State_Loading: Story = {
+export const stateLoading: Story = {
   args: { loading: true, rows: [] }
 };
 
 /** The open item: its row is marked selected. */
-export const State_Selected: Story = {
+export const stateRowSelected: Story = {
   args: { selected: items[3].id },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector(`[data-id="${items[3].id}"]`)?.closest('tr')).toHaveAttribute('aria-selected', 'true');

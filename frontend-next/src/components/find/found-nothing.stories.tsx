@@ -24,7 +24,7 @@ export const Default: Story = {
 };
 
 /** Only filters narrow the view: one way out. */
-export const Variant_FiltersOnly: Story = {
+export const varFiltersOnly: Story = {
   args: { state: { ...EMPTY_STATE, blocking: true } },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getAllByRole('button')).toHaveLength(1);

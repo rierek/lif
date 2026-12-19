@@ -38,7 +38,7 @@ function Names() {
 }
 
 /** Every configured status, type and priority by name, as the table and the item meta show them. */
-export const Main: Story = {
+export const varAllWorkflowNames: Story = {
   render: () => <Names />,
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-entry]').length).toBeGreaterThan(3));
@@ -46,4 +46,4 @@ export const Main: Story = {
 };
 
 /** The outline look: a small framed label without a dot, such as Blocked. */
-export const Variant_Outline: Story = { args: { children: 'blocked', color: undefined, appearance: 'outline' } };
+export const varOutline: Story = { args: { children: 'blocked', color: undefined, appearance: 'outline' } };

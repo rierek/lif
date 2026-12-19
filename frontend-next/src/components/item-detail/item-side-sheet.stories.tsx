@@ -79,7 +79,7 @@ export const Default: Story = {
 };
 
 /** An item the store does not hold: the title is its ID, and the content asks the server. */
-export const State_Empty: Story = {
+export const stateItemUnknown: Story = {
   args: { id: 'demo-x999' },
   play: async () => {
     await expect(await screen.findByRole('heading', { name: 'demo-x999' })).toBeVisible();
@@ -87,7 +87,7 @@ export const State_Empty: Story = {
 };
 
 /** Expand takes the whole width; Close asks the host to close. */
-export const Interaction_Expand: Story = {
+export const interactionExpand: Story = {
   play: async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Expand' }));
     await expect(screen.queryByText('The list')).not.toBeVisible();

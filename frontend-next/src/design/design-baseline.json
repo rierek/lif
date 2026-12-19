@@ -1,5 +1,4 @@
 [
-  "exports:src/components/find/item-toolbar.stories.tsx",
   "mdx:src/components/find/item-toolbar.stories.tsx",
   "overview:Organisms"
 ]

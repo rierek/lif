@@ -30,28 +30,36 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Tiers, from the bottom: Foundations (rank 0, token pages), Layouts (rank 0, frames with named slots, no domain), Atoms (1), Molecules (2), Organisms (3), Pages (4, the routes in `src/routes/`). The definitions are in the register `src/design/components.mdx`.
 - The level is the first part of the story title (`Organisms/ItemToolbar`), not the folder. A route is a Page by its path. A component file without a ranked story has no level; only the FEK copies (`README.md`) may stay so.
 - A level change needs a register commit and a reviewer's OK; never lower the level to clear a baseline.
+- Item result views are Organisms: `ItemRow`, `ItemList`, `ItemTable`, `ItemTree`, `ItemRoadmap`. `ItemRow` moves there by the level change rule.
 - Folders follow the domain, not the level. `src/components/ui/` holds parts without lif knowledge (plain-value props: `Button`, `ProgressBar`, `Stack`, FEK `surface`, `drawer`). `src/components/<domain>/` holds parts that know items or the workflow (`item/`, `find/`, `item-detail/`).
 - Imports go down only: a part imports parts of its own rank or below; type-only imports are free.
 - Raw primitives (`<button>`, `<input>`, `<select>`, `<textarea>`) only in Layouts and Atoms.
 - Compose only: an Organism or a Page defines nothing inline. It renders registered parts only: no lowercase element (`<div>`, `<p>`), no `className`, no `style`, and one function that returns JSX per file. Markup it needs becomes a Layout, Atom or Molecule first.
 - `pnpm lint` checks these tier rules (`scripts/lint-tiers.mjs`). Today's violations are frozen in `scripts/lint-tiers-baseline.json`; the file only shrinks, also against its reference (the file at the merge base with `release/web-ui`, else as the first commit that added it wrote it). After a fix, lower it with `node scripts/lint-tiers.mjs --write-baseline`; never add an entry.
 - Status, type and priority names come from `useWorkflow()`, never as literals (`pnpm lint`).
+- An item status shows as an `Icon` glyph (shape and colour). A `StatusIndicator` dot shows only a live state, and only next to a written name.
+- `Button`: `appearance` is the look (`ghost`, `outline`, `link`, `danger`); the variant (text, icon-text, icon) follows from the content and is never set.
+- A selected option shows a grey wash plus a cue that is not colour (bold text, an inset ring); the brand colour stays for primary actions.
 - A new view gets a story in the area `Pages` on sample data (`src/testing/fake-client.ts`). It follows a convention or adds one.
 
 ## Stories and MDX
 
 - Title = level/Name (`Atoms/Button`). Areas are the `storySort` list in `.storybook/preview.tsx`; `pnpm test` rejects any other title start. `Lab/<topic>` holds open owner choices. `DESIGN.md` and `PRODUCT.md` stay in the repository root.
-- Story exports follow the axes of the level, `Default` first. Atoms: `Default`, `Variants`, `Appearance`, `Sizes`, `States`, `Composition`. Layouts, Molecules and Organisms: `Default`, `Main`, `Variant_*`, `State_*` (`Empty`, `Loading`, `Error`, `ReadOnly`, `Editing`, `Saving`, `Disabled`, `Selected`), `Interaction_*`. Variants are args with radio or select controls inside these stories.
+- Atom story exports follow the axes: `Default`, `Variants`, `Appearance`, `Sizes`, `States`, `Composition`.
+- Layout, Molecule, Organism and Page story exports: `Default` first and always, exactly what the parent composes (a Page: its normal view); then `var<Name>` (variants), `state<Name>` (states), `interaction<Name>` (interaction proofs), in this order (`pnpm test`).
+- The name after the prefix says what is in that state or variant: `stateItemExpanded`, `stateRowSelected`, not `stateExpanded`, `stateSelected`.
 - Component docs: one MDX page beside the story (`button.mdx` next to `button.stories.tsx`) with `<Meta of={...} />` and the sections Purpose, When, Props, States, Accessibility, Examples; Examples embed `<Canvas of>` and `<Controls of>`. The story has no `autodocs` tag. Each level area has an Overview page (`<Meta title="Atoms/Overview" />`).
-- `pnpm test` checks exports and MDX pages; today's misses are frozen in `src/design/design-baseline.json`, which only shrinks: remove an entry when you fix it.
+- `pnpm test` checks exports and MDX pages; today's misses are frozen in `src/design/design-baseline.json`, which only shrinks, also against its reference (as for the tier baseline): remove an entry when you fix it.
 - Conventions are MDX pages in `src/design/conventions/` (area `Conventions`). Each has the sections Purpose, Scope, Behaviour, Exceptions, Proof, Components; the proof is an e2e spec and an embedded story. Link a new page from `DESIGN.md`.
-- Sample data only from `src/testing/`. Every story passes axe (error level) in light and dark.
+- Sample data only from `src/testing/`. Every story passes axe (addon-a11y, `test: 'error'`) in light and dark.
+- A story switches an axe rule off only with a comment that names the lif item fixing the cause.
 - A Lab page holds no value: it sets `data-*` attributes whose values live in a Storybook-only token file (`src/styles/lab.css`, imported from `.storybook/storybook.css`). When the owner picks, the winner moves to the defaults in `src/styles/`, and the option, the Lab page and the file are deleted.
 
 ## Tokens
 
 - Values only in `src/styles/`: `fek-theme.css` (FEK names, palette values), `ctp-tones.css` (workflow tones), `lif-theme.css` (lif roles, fonts, sizes, motion). Colour and token rules: `../DESIGN.md` Do's and Don'ts.
 - Use semantic names (`bg-canvas`, `text-text-faint`, `h-(--control-height)`); `--ctp-*` only through `colorValue()`. No fixed control heights (`h-7`, `min-h-9`): `--control-height` gives 44 px under a coarse pointer.
+- Every target is at least 44 px under a coarse pointer (`--control-height`, `--row-height`, or the hit area of a small `Button`).
 
 ## Checks
 

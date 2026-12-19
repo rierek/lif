@@ -1,0 +1,13 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Organisms/Overview" />
+
+# Organisms
+
+An organism is a section of a view: it composes molecules and layouts with lif data and defines nothing inline, no element, no class and no second part in its file (`pnpm lint`, compose-only).
+
+- **ItemToolbar**: the search, filters, sort and switches of the items page.
+- **ItemTable**: the items in the data view, in sections by status until a person sorts or narrows.
+- **ItemSideSheet**: the side sheet of one item, docked beside the list or modal on a phone.
+
+Pages compose organisms inside a layout and hold only state wiring. The register (`Register`) lists every part and its status.

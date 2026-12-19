@@ -1,5 +1,4 @@
-import { Toggle } from '@base-ui/react/toggle';
-import { ToggleGroup as BaseToggleGroup } from '@base-ui/react/toggle-group';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import type { Glyph } from '@/lib/glyphs';
 import { Button } from './button';
 
@@ -32,38 +31,58 @@ const ICON_OPTION = `${OPTION} data-pressed:ring-1 data-pressed:ring-border-stro
 // The label also renders bold, invisible and flat, so a pressed (bold) option keeps its width and the row does not jump.
 const LABEL = 'inline-flex flex-col after:invisible after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]';
 
+// The keys that move the focus within the group, as a step from the focused option; Home and End jump to the ends.
+const STEP: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
+
 /**
  * Pressable options in one frame (a single choice like a segmented control, or several switches). The group owns the
  * frame, the spacing and the selected look, a grey wash; the options are Buttons without a look of their own for it.
- * Arrow keys move between the options, Tab enters and leaves the group.
+ * Arrow keys move between the options (round the ends), Tab enters and leaves the group at one stop: the option last
+ * focused, else the first pressed one, else the first. Built on the Button atom alone: the Base UI toggle group and its
+ * composite focus machinery would put about 10 KB gzip into the first load for these few lines.
  */
 export function ToggleGroup({ label, options, value, onValueChange, multiple = false }: ToggleGroupProps) {
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const [focused, setFocused] = useState<number | null>(null);
+  const stop = focused ?? Math.max(0, options.findIndex((option) => value.includes(option.value)));
+  const press = (option: string) => {
+    const on = value.includes(option);
+    if (multiple) onValueChange(on ? value.filter((v) => v !== option) : [...value, option]);
+    else if (!on) onValueChange([option]);
+  };
+  const move = (event: KeyboardEvent, index: number) => {
+    const last = options.length - 1;
+    const to = event.key === 'Home' ? 0 : event.key === 'End' ? last : event.key in STEP ? (index + STEP[event.key] + options.length) % options.length : null;
+    if (to === null) return;
+    event.preventDefault();
+    buttons.current[to]?.focus();
+  };
   return (
-    <BaseToggleGroup
-      aria-label={label}
-      value={value}
-      multiple={multiple}
-      onValueChange={(next: string[]) => (multiple || next.length > 0) && onValueChange(next)}
-      className="inline-flex overflow-hidden rounded-md border border-border-strong bg-canvas"
-    >
-      {options.map((option) => (
-        <Toggle
-          key={option.value}
-          value={option.value}
-          data-testid={option['data-testid']}
-          render={
-            option.icon ? (
-              <Button icon={option.icon} label={option.label} className={ICON_OPTION} />
-            ) : (
-              <Button className={TEXT_OPTION}>
-                <span data-label={option.label} className={LABEL}>
-                  {option.label}
-                </span>
-              </Button>
-            )
-          }
-        />
-      ))}
-    </BaseToggleGroup>
+    <div role="group" aria-label={label} className="inline-flex overflow-hidden rounded-md border border-border-strong bg-canvas">
+      {options.map((option, index) => {
+        const on = value.includes(option.value);
+        const props = {
+          ref: (el: HTMLButtonElement | null) => {
+            buttons.current[index] = el;
+          },
+          'aria-pressed': on,
+          'data-pressed': on || undefined,
+          'data-testid': option['data-testid'],
+          tabIndex: index === stop ? 0 : -1,
+          onClick: () => press(option.value),
+          onFocus: () => setFocused(index),
+          onKeyDown: (event: KeyboardEvent) => move(event, index)
+        };
+        return option.icon ? (
+          <Button key={option.value} {...props} icon={option.icon} label={option.label} className={ICON_OPTION} />
+        ) : (
+          <Button key={option.value} {...props} className={TEXT_OPTION}>
+            <span data-label={option.label} className={LABEL}>
+              {option.label}
+            </span>
+          </Button>
+        );
+      })}
+    </div>
   );
 }

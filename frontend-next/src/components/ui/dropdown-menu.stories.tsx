@@ -17,6 +17,9 @@ import {
 
 const run = fn();
 
+// The menu code loads cold on the first open of a run: the first find waits longer than the default 1 s.
+const LAZY = { timeout: 10000 };
+
 const meta = {
   title: 'Molecules/DropdownMenu',
   component: DropdownMenu,
@@ -145,7 +148,7 @@ export const varChoice: Story = {
   },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'App settings' }));
-    const group = await screen.findByRole('group', { name: 'Theme' });
+    const group = await screen.findByRole('group', { name: 'Theme' }, LAZY);
     await expect(within(group).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
     await userEvent.click(within(group).getByRole('menuitemradio', { name: 'Dark' }));
     await expect(within(group).getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');

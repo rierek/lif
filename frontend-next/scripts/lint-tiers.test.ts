@@ -86,6 +86,8 @@ const fixture: Record<string, string> = {
     '}',
     ''
   ].join('\n'),
+  // A helper of the design docs needs no story.
+  'src/design/foundations/specimen.tsx': 'export const Specimen = () => <div />;\n',
   // A plain module without JSX needs no story.
   'src/lib/order.ts': 'export const order = 1;\n'
 };
@@ -102,7 +104,7 @@ beforeAll(() => {
   found = scan(app);
 });
 
-test('story-coverage: a component file without a ranked story fails', () => {
+test('story-coverage: a component file without a ranked story fails; the design docs need none', () => {
   expect(hits('story-coverage')).toEqual(['src/components/find/orphan.tsx:1']);
 });
 

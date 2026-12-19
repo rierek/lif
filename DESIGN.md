@@ -66,7 +66,7 @@ Angular, with hard edges.
 ## Where things live
 
 - [`PRODUCT.md`](PRODUCT.md): users, purpose, constraints, brand commitments and tone, confirmed by the owner.
-- Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered at Storybook `Foundations/Tokens`. `lif-theme.css` holds the lif roles, fonts, sizes and motion.
+- Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered on the Storybook Foundations pages (`Foundations/Overview`, Colors, Typography, Spacing & Radius, Elevation & Z-Index, Iconography, Motion). `lif-theme.css` holds the lif roles, fonts, sizes and motion.
 - Conventions: [`frontend-next/src/design/conventions/`](frontend-next/src/design/conventions/), Storybook area `Conventions`.
 - Component register: [`frontend-next/src/design/components.mdx`](frontend-next/src/design/components.mdx), Storybook `Foundations/Components`. It holds the planned names, the levels and their ranks; the agent rules are in [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md).
 - Component examples: Storybook areas `Layouts`, `Atoms`, `Molecules` and `Organisms`, one story file per component beside its source. The first part of the story title is the level.

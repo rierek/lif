@@ -2,7 +2,7 @@
 // a port of the tier-path, tier-boundary and no-raw-primitive rules of the atomic model plus lif's stricter ones.
 // The level of a component file is the first part of the title of its colocated story; a route in
 // src/routes/ is a Page by its path. FEK copies (README.md table) take no part.
-// - story-coverage:   a lif component file has a story with a ranked title.
+// - story-coverage:   a lif component file has a story with a ranked title (the design docs in src/design/ excepted).
 // - tier-boundary:    no import, re-export or import() of a part of a higher rank; type-only imports are free.
 // - no-raw-primitive: <button input select textarea> only in Foundations, Layouts and Atoms.
 // - compose-only:     an Organism or a Page has no lowercase element (also not through createElement or jsx),
@@ -240,7 +240,8 @@ export function scan(app) {
     if (story || !file.endsWith('.tsx')) continue;
 
     const parts = partsOf(ast);
-    if (level === null && parts.some((p) => p.exported)) {
+    // The design docs (src/design/: Foundations specimens, conventions) are no app parts.
+    if (level === null && parts.some((p) => p.exported) && !rel(file).startsWith('src/design/')) {
       add(0, 'story-coverage', `component file without a ranked story. Add ${basename(file, '.tsx')}.stories.tsx with the title '<Layouts|Atoms|Molecules|Organisms>/<Name>' and its register row.`);
     }
     if (rank !== null) {

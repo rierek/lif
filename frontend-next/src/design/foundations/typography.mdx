@@ -1,0 +1,44 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './typography.stories';
+
+<Meta of={Stories} />
+
+# Typography
+
+## Purpose
+
+Show the type of the web UI: families, the steps of the scale and the weights in use, and how they work together.
+
+## Content
+
+### Families
+
+Geist Variable for text, the system monospace for code.
+
+<Canvas of={Stories.Families} />
+
+### Scale
+
+The steps of the Tailwind text scale that the app source uses.
+
+<Canvas of={Stories.Scale} />
+
+### Weights
+
+The font weights that the app source uses.
+
+<Canvas of={Stories.Weights} />
+
+### InContext
+
+A heading, a description, running text with inline code and the quiet facts of an item.
+
+<Canvas of={Stories.InContext} />
+
+## Token source
+
+`src/styles/lif-theme.css` (`--font-ui`, `--font-code`); sizes from the Tailwind text scale. Names come from these files as text; values come from the browser, so this page cannot drift from the tokens.
+
+## Notes
+
+The scale and weight tables list only what the app uses, read from the source; they grow and shrink with it.

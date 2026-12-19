@@ -16,7 +16,7 @@ function Stateful({ source, onOpenItem }: { source: readonly Row[]; onOpenItem: 
   // The feature with tasks under it starts open too, so the stories have leaves to open.
   const folds = useFold(new Set([...model.expanded, 'demo-f004']), false);
   const [selected, setSelected] = useState<string | null>(null);
-  const rows = useMemo(() => flatten(model, workflow, { filtering: false, matched: new Set(), hideDone: false, fold: true, unfold: new Set(), sort: [] }, folds.expanded), [model, folds.expanded]);
+  const rows = useMemo(() => flatten(model, workflow, { filtering: false, matched: new Set(), hideDone: false, fold: true, sort: [] }, folds.expanded), [model, folds.expanded]);
   return (
     <ItemRoadmap
       rows={rows}
@@ -63,7 +63,7 @@ export const Default: Story = {
 const odd = items.find((r) => r.id === 'demo-b008')!;
 const manyOdd = [
   ...items,
-  ...['The toggle of a row has no hover wash', 'A long title of a row truncates before the id and keeps its tooltip with the whole of it', 'The help lists a key twice', 'The picker loses its value on reload'].map((title, i) => ({ ...odd, id: `demo-b10${i}`, title }))
+  ...['The toggle of a row has no hover wash', 'A long title of a row truncates before the id and keeps its tooltip with the whole of it', 'The help lists a key twice', 'A filter chip loses its value on reload'].map((title, i) => ({ ...odd, id: `demo-b10${i}`, title }))
 ];
 
 /** Many childless items of a leaf type other than the default fold into one leaf set per type ("Bugs · 5 (5 open)"); from five on it starts folded. */

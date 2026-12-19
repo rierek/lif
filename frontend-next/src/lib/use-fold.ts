@@ -16,7 +16,5 @@ export function useFold(initial: ReadonlySet<string>, locked: boolean) {
       return next;
     });
   };
-  /** Open these containers at once (the line picker reveals a node). */
-  const openAll = (keys: Iterable<string>) => setTouched((prev) => new Set([...(prev ?? initial), ...keys]));
-  return { expanded, setOpen, openAll };
+  return { expanded, setOpen };
 }

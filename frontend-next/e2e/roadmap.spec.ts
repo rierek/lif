@@ -1,6 +1,6 @@
 import { test, expect } from './app';
 
-// The roadmap (`/roadmap`): lines and their work as a tree, the keys, the side sheet, the settings in the URL, the line picker.
+// The roadmap (`/roadmap`): lines and their work as a tree, the keys, the side sheet, the settings in the URL.
 
 async function seed(lif: { create: (title: string, opts?: { status?: string; type?: string; parent?: string }) => Promise<string> }) {
   const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
@@ -95,15 +95,5 @@ test.describe('roadmap', () => {
     await page.reload();
     await expect(app.roadmap.row('Task Open')).toBeVisible();
     await expect(app.roadmap.row('Completed')).toHaveCount(0);
-  });
-
-  test('the line picker reveals a closed line: its group opens and the cursor moves there', async ({ lif, app }) => {
-    const { line } = await seed(lif);
-    await app.goto('/roadmap');
-    await expect(app.roadmap.picker()).toHaveValue(line);
-    await app.roadmap.picker().selectOption({ label: 'Line Old' });
-    await expect(app.roadmap.row('Line Old')).toBeFocused();
-    await expect(app.roadmap.row('Line Old')).toHaveAttribute('aria-expanded', 'true');
-    await expect(app.roadmap.row('Old Work')).toBeVisible();
   });
 });

@@ -18,7 +18,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The sample lines as a tree: the active line open, the line picker on it, the summary of done work below. */
+/** The sample lines as a tree: the active line open, the summary of done work below. */
 export const Default: Story = {
   play: async ({ canvas }) => {
     const grid = await canvas.findByRole('treegrid', { name: 'Roadmap' }, LAZY);

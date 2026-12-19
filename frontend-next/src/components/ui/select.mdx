@@ -9,7 +9,7 @@ import * as Stories from './select.stories';
 
 One choice from a list: the native `<select>` with its option groups and a chevron.
 
-Use it for one value out of a known set (the line picker of the roadmap). Several values, or actions, are a DropdownMenu.
+Use it for one value out of a known set (a choice from a short fixed list). Several values, or actions, are a DropdownMenu.
 
 ## Preview
 
@@ -28,8 +28,6 @@ flowchart LR
   Select["Select (Atom)"]:::self
   Icon["Icon (Atom)"]
   Icon -->|"size=small"| Select
-  Roadmap["Roadmap (Page)"]
-  Select --> Roadmap
   classDef self stroke-width:3px
 ```
 

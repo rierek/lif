@@ -44,8 +44,6 @@ flowchart LR
   ItemToolbar --> Roadmap
   PageHeader["PageHeader (Layout)"]
   PageHeader -->|"title=Roadmap"| Roadmap
-  Select["Select (Atom)"]
-  Select --> Roadmap
   SplitView["SplitView (Layout)"]
   SplitView -->|"sideLabel=Item"| Roadmap
   Stack["Stack (Layout)"]
@@ -146,7 +144,7 @@ None recorded.
 
 ## Accessibility
 
-Landmarks from the AppShell; one `h1`, "Roadmap", from the PageHeader, with the line picker (a `select` named by the line type) beside it. The tree is a `treegrid` named Roadmap with one tab stop: j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item or folds a group, Escape clears the search or closes the item, `?` opens the help. The side sheet takes the focus at its title and returns it to the row.
+Landmarks from the AppShell; one `h1`, "Roadmap", from the PageHeader. The tree is a `treegrid` named Roadmap with one tab stop: j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item or folds a group, Escape clears the search or closes the item, `?` opens the help. The side sheet takes the focus at its title and returns it to the row.
 
 Every row opens the detail beside the list: a line, then a leaf of a feature unfolded with its toggle.
 
@@ -155,4 +153,4 @@ Every row opens the detail beside the list: a line, then a leaf of a feature unf
 ## URL and data
 
 - `/roadmap?view=<…>&item=<id>`: the same `view` string as the items page (search, facets, switches, sort) plus the roadmap settings `hidedone=1`, `fold=0` and `layout=list`; `item` the open item.
-- Data: the rows of the live store (`useSnapshot`), the workflow traits for lines, containers, done work and order, the blocked marks of the server. The line picker and the summary of done work come from the same model.
+- Data: the rows of the live store (`useSnapshot`), the workflow traits for lines, containers, done work and order, the blocked marks of the server. The summary of done work comes from the same model.

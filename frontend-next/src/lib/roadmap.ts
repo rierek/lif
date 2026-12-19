@@ -248,8 +248,6 @@ export interface RoadmapView {
   hideDone: boolean;
   /** Runs of done siblings fold into one row. */
   fold: boolean;
-  /** Nodes a person asked to see (the line picker): a run that holds one stays unfolded. */
-  unfold: ReadonlySet<string>;
   /** The sort keys of the view; none is the roadmap's own order. */
   sort: readonly SortKey[];
 }
@@ -299,14 +297,14 @@ export function flatten(model: RoadmapModel, workflow: Workflow, view: RoadmapVi
   const arrange = (n: RoadmapNode): RoadmapNode[] => {
     const sorted = order(n.kids);
     const visible = sorted.filter(shown);
-    // The closed groups list their lines one by one: a run there would hide what the picker names.
+    // The closed groups list their lines one by one: a run there would hide them.
     const folding = view.fold && !view.filtering && !view.hideDone && !(n.kind === 'group' && n.status !== null);
     const runs = (kids: RoadmapNode[]) => {
       if (!folding) return kids;
       const result: RoadmapNode[] = [];
       let run: RoadmapNode[] = [];
       const end = () => {
-        if (run.length > 1 && !run.some((k) => view.unfold.has(k.key))) result.push({ ...folded(`run:${run[0]!.key}`, 'run', `${run.length} ${t.done}`, run, t.done), parent: n });
+        if (run.length > 1) result.push({ ...folded(`run:${run[0]!.key}`, 'run', `${run.length} ${t.done}`, run, t.done), parent: n });
         else result.push(...run);
         run = [];
       };

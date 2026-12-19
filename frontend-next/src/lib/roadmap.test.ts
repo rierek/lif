@@ -25,7 +25,7 @@ const row = (id: string, type: string, status: string, parentId: string | null =
   ...extra
 });
 
-const view = (over: Partial<RoadmapView> = {}): RoadmapView => ({ filtering: false, matched: new Set(), hideDone: false, fold: true, unfold: new Set(), sort: [], ...over });
+const view = (over: Partial<RoadmapView> = {}): RoadmapView => ({ filtering: false, matched: new Set(), hideDone: false, fold: true, sort: [], ...over });
 const keys = (rows: { key: string }[]) => rows.map((r) => r.key);
 
 // The built-in workflow: statuses in-progress, todo, draft, completed (archive), scrapped (archive); types milestone 1, epic 2, feature 3, bug and task 4.

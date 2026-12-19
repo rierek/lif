@@ -17,11 +17,10 @@ import { PageHeader } from '@/components/shell/page-header';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
-import { Select } from '@/components/ui/select';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
-import { buildModel, flatten, roadmapNames, type RoadmapNode, type RoadmapRow } from '@/lib/roadmap';
+import { buildModel, flatten, roadmapNames, type RoadmapRow } from '@/lib/roadmap';
 import { useFold } from '@/lib/use-fold';
 import { useFound } from '@/lib/use-find';
 import { useItemSheet } from '@/lib/use-item-sheet';
@@ -33,12 +32,10 @@ import { useWorkflow } from '@/lib/workflow';
 // The side sheet and its content stay out of the first load.
 const ItemDetails = lazy(() => import('@/routes/item-details'));
 
-const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-const options = (nodes: readonly RoadmapNode[]) => nodes.map((n) => ({ value: n.key, label: n.title }));
 
 /**
  * The roadmap page: the release lines and their work as a tree (or the same items as the table), with the search, filters and
- * sort of the items page, a line picker, the settings (hide done, fold done runs) and the help. The settings and the view live in
+ * sort of the items page, the settings (hide done, fold done runs) and the help. The settings and the view live in
  * the URL; an open item shows in the side sheet.
  */
 export function RoadmapPage() {
@@ -60,10 +57,9 @@ export function RoadmapPage() {
   const found = useFound(useMemo(() => toItemFilter(state), [state]));
   const matched = useMemo(() => new Set(found.rows.map((row) => row.id)), [found.rows]);
   const folds = useFold(model.expanded, filtering);
-  const [unfold, setUnfold] = useState<ReadonlySet<string>>(() => new Set());
   const rows = useMemo(
-    () => flatten(model, workflow, { filtering, matched, hideDone, fold, unfold, sort: state.sort }, folds.expanded),
-    [model, workflow, filtering, matched, hideDone, fold, unfold, state.sort, folds.expanded]
+    () => flatten(model, workflow, { filtering, matched, hideDone, fold, sort: state.sort }, folds.expanded),
+    [model, workflow, filtering, matched, hideDone, fold, state.sort, folds.expanded]
   );
 
   // A view change is one Back step; the rest of the typing of a search replaces it. The open item and the settings stay.
@@ -75,31 +71,6 @@ export function RoadmapPage() {
   // A setting replaces the entry: it is no step of the view to go back to.
   const setSettings = (next: Partial<RoadmapSettings>) =>
     navigate({ to: '.', search: (prev: ViewSearch) => withRoadmap(prev, { ...readRoadmap(prev), ...next }), replace: true });
-
-  // The line picker: choosing a line or item opens the way to it and moves the cursor there; a hidden one is shown first.
-  const [pick, setPick] = useState<string | null>(null);
-  const [reveal, setReveal] = useState<{ key: string; seq: number }>();
-  const fallback = (model.open.find((m) => m.status === names.active) ?? model.open[0] ?? model.groups[0])?.key ?? '';
-  const revealLine = (key: string) => {
-    const node = model.byKey.get(key);
-    if (!node) return;
-    setPick(key);
-    const closed = (n: RoadmapNode | null) => n !== null && n.status !== null && workflow.status(n.status).archive;
-    if (filtering || (hideDone && (closed(node) || closed(node.parent)))) {
-      const open = { ...state, search: '', facets: {}, blocked: false, blocking: false, scope: null };
-      navigate({ to: '.', search: (prev: ViewSearch) => ({ ...withRoadmap(viewToSearch(open, narrow, prev), { ...readRoadmap(prev), hideDone: false }), item: prev.item }) });
-    }
-    const path: RoadmapNode[] = [];
-    for (let n: RoadmapNode | null = node; n; n = n.parent) path.push(n);
-    setUnfold((prev) => new Set([...prev, ...path.map((n) => n.key)]));
-    folds.openAll(path.slice(node.container ? 0 : 1).map((n) => n.key));
-    setReveal((prev) => ({ key, seq: (prev?.seq ?? 0) + 1 }));
-  };
-  const unscheduled = model.groups.filter((g) => g.status === null);
-  const lineGroups = [
-    { label: 'Open', options: [...options(model.open), ...options(unscheduled)] },
-    ...model.groups.filter((g) => g.status !== null).map((g) => ({ label: g.title, options: options(g.kids) }))
-  ];
 
   const [help, setHelp] = useState(false);
   const escape = () => {
@@ -130,19 +101,7 @@ export function RoadmapPage() {
       sideRef={sheet.setDock}
       main={
         <Stack gap={3}>
-          <PageHeader
-            title="Roadmap"
-            actions={
-              <Select
-                label={capital(names.line)}
-                groups={lineGroups}
-                value={pick ?? fallback}
-                onValueChange={revealLine}
-                placeholder={`No ${names.line}s`}
-                disabled={list}
-              />
-            }
-          />
+          <PageHeader title="Roadmap" />
           <ItemToolbar
             state={state}
             onChange={change}
@@ -213,7 +172,6 @@ export function RoadmapPage() {
               onOpenItem={sheet.open}
               onEscape={escape}
               onHelp={() => setHelp(true)}
-              reveal={reveal}
             />
           )}
           <Text variant="meta" aria-live="polite" data-testid="roadmap-summary">

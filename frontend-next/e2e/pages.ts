@@ -92,14 +92,13 @@ export class ItemsPage {
   details = (): Locator => this.page.getByTestId('details');
 }
 
-/** The roadmap page: the tree of lines, the line picker, the settings and the help. */
+/** The roadmap page: the tree of lines, the settings and the help. */
 export class RoadmapPage {
   constructor(private page: Page) {}
 
   grid = () => this.page.getByRole('treegrid', { name: 'Roadmap' });
   /** The tree row whose title is `title` (an item, a group or a run). */
   row = (title: string) => this.grid().getByRole('row').filter({ has: this.page.getByTitle(title, { exact: true }) });
-  picker = () => this.page.getByRole('combobox', { name: 'Milestone' });
   settings = () => this.page.getByRole('button', { name: 'View settings', exact: true });
   setting = (name: string) => this.page.getByRole('menuitemcheckbox', { name });
   helpButton = () => this.page.getByRole('button', { name: 'Help (?)' });

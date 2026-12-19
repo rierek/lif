@@ -36,8 +36,6 @@ type ItemRoadmapProps = {
   onEscape: () => boolean;
   /** `?` from anywhere on the page. */
   onHelp: () => void;
-  /** Move the cursor to this row, scroll it to the top and focus it (the line picker); `seq` repeats a request for the same row. */
-  reveal?: { key: string; seq: number };
 };
 
 /**
@@ -45,7 +43,7 @@ type ItemRoadmapProps = {
  * columns (TreeGrid). One row holds the cursor and is the tab stop; the keys of `use-tree-keys.ts` move and fold it, Enter or a
  * click opens a leaf or folds a container.
  */
-export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEscape, onHelp, reveal }: ItemRoadmapProps) {
+export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEscape, onHelp }: ItemRoadmapProps) {
   const workflow = useWorkflow();
   const [cursor, setCursor] = useState<string | null>(null);
   const current = cursor !== null && rows.some((r) => r.key === cursor) ? cursor : (rows[0]?.key ?? null);
@@ -71,12 +69,6 @@ export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEs
     element.focus({ preventScroll: true });
     element.scrollIntoView({ block });
   });
-  const revealed = useRef(0);
-  useLayoutEffect(() => {
-    if (!reveal || reveal.seq === revealed.current) return;
-    revealed.current = reveal.seq;
-    moveTo(reveal.key, 'start');
-  }, [reveal]);
 
   // When the side sheet closes, the focus returns to the row of the item it showed.
   const shown = useRef(selected);

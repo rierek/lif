@@ -40,6 +40,6 @@ export const Variant_Row: Story = {
 /** The content may be out of date (a stale connection): faded. */
 export const Variant_Dimmed: Story = {
   args: { dimmed: true },
-  // Faded text is below the contrast minimum by design: it is the look of the stale items table, kept as it is.
+  // Faded text is below the contrast minimum: the look of the stale items table, kept as it is until beans-30vq ("Stale list recedes by colour and passes AA").
   parameters: { a11y: { config: { rules: [{ id: 'color-contrast', enabled: false }] } } }
 };

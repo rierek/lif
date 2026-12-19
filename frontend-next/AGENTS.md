@@ -55,4 +55,4 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 
 ## Checks
 
-Scoped while working: `pnpm lint`, `pnpm vitest run --project unit <files>`, `pnpm vitest run --project stories-light --project stories-dark <dir>`. Gates: `pnpm lint`, `pnpm test` (it holds the design conformance test), `pnpm test:stories`. Before merge: `pnpm verify` runs all gates.
+Scoped while working: `pnpm lint`, `pnpm vitest run --project unit <files>`, `pnpm vitest run --project stories-light --project stories-dark <dir>`. Gates: `pnpm lint`, `pnpm test` (it holds the design conformance test), `pnpm test:stories`. Before merge: `pnpm verify` runs all gates. `pnpm size` measures the files in `dist/`: run `pnpm build` right before it, else it measures an old build.

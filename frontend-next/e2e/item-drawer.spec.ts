@@ -393,14 +393,14 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
 
-      await page.getByRole('button', { name: 'Expand' }).click();
-      await expect(page.getByRole('button', { name: 'Collapse' })).toBeVisible();
+      await page.getByRole('button', { name: 'Expand', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Collapse', exact: true })).toBeVisible();
       await expect.poll(async () => (await app.items.drawer().boundingBox())?.width).toBeGreaterThan(800);
       await expect(app.items.table()).toBeHidden();
       await expect(page.getByRole('row')).toHaveCount(0);
       expect(await page.evaluate(() => !!document.querySelector('tbody tr[tabindex="0"]:not([hidden])') && getComputedStyle(document.querySelector('tbody tr[tabindex="0"]')!).visibility)).toBe('hidden');
 
-      await page.getByRole('button', { name: 'Collapse' }).click();
+      await page.getByRole('button', { name: 'Collapse', exact: true }).click();
       await expect(app.items.table()).toBeVisible();
       await expect.poll(async () => (await app.items.drawer().boundingBox())?.width).toBe(448);
     });
@@ -408,7 +408,7 @@ test.describe('item drawer', () => {
     test('closing while expanded ends the expanded state for the next open', async ({ page, lif, app }) => {
       const { a, b } = await seed(lif);
       await app.goto(`/items?item=${a}`);
-      await page.getByRole('button', { name: 'Expand' }).click();
+      await page.getByRole('button', { name: 'Expand', exact: true }).click();
       await expect(app.items.table()).toBeHidden();
 
       await app.items.closeButton().click();
@@ -419,7 +419,7 @@ test.describe('item drawer', () => {
       await expect(app.items.drawerTitle('Drawer Bravo')).toBeVisible();
       expect(itemParam(page)).toBe(b);
       await expect(app.items.table()).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Expand' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Expand', exact: true })).toBeVisible();
     });
 
     test('a loaded item is the selected row; Escape from the list closes the drawer', async ({ page, lif, app }) => {

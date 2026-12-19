@@ -1,0 +1,112 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './items.stories';
+
+<Meta of={Stories} />
+
+# Items
+
+## Purpose
+
+The list of every item of the project: search, filter, sort and sections by status, the open item in the side sheet beside the list.
+
+The route `/items`, the first page of the app (`/` leads here). Use it to find an item and read it; the roadmap shows the same items by release line.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Items["Items (Page)"]:::self
+  EmptyState["EmptyState (Molecule)"]
+  EmptyState --> Items
+  FoundNothing["FoundNothing (Molecule)"]
+  FoundNothing --> Items
+  ItemDetails["ItemDetails (Page)"]
+  ItemDetails --> Items
+  ItemTable["ItemTable (Organism)"]
+  ItemTable --> Items
+  ItemToolbar["ItemToolbar (Organism)"]
+  ItemToolbar --> Items
+  PageHeader["PageHeader (Layout)"]
+  PageHeader -->|"title=Items"| Items
+  SplitView["SplitView (Layout)"]
+  SplitView -->|"sideLabel=Item"| Items
+  Stack["Stack (Layout)"]
+  Stack --> Items
+  Text["Text (Atom)"]
+  Text -->|"variant=code"| Items
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A Page only wires state to Organisms: the URL to the view, the live store to the rows, the side sheet to the open item (`src/lib/use-item-sheet.ts`, shared with the roadmap).
+- The side sheet and its content load on the first open, not with the first load of the list.
+- The columns follow the room of the list, not of the window: a docked side sheet takes room from it, and a narrow list hides Type, Priority and ID.
+
+### Information
+
+The list, the list with an item open, the item at full width, a project without items.
+
+## States
+
+### ItemPreview
+
+#### Purpose
+
+An item open beside the list: the URL parameter `item` names it.
+
+#### Preview
+
+<Canvas of={Stories.stateItemPreview} />
+
+#### Decisions & Information
+
+None recorded.
+
+### ItemExpanded
+
+#### Purpose
+
+The open item at the full width of the page.
+
+#### Preview
+
+<Canvas of={Stories.stateItemExpanded} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Empty
+
+#### Purpose
+
+A project without items: how to create the first one.
+
+#### Preview
+
+<Canvas of={Stories.stateEmpty} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+Landmarks from the AppShell (`aside`, `banner`, `main`); one `h1`, "Items", from the PageHeader. The table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. On a phone the side sheet is a modal over the list.
+
+## URL and data
+
+- `/items?view=<…>&item=<id>`: `view` holds the data-view state as one query string, `item` the open item.
+- In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `blocked=1` and `blocking=1` the switches, `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Priority and ID). A state equal to the default leaves the URL clean.
+- Data: the rows of the live store (`useSnapshot`, the `ItemChanged` subscription), the workflow (statuses, types, priorities) for sections and order, the blocked marks of the server. The side sheet loads the item body on open.

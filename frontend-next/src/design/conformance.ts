@@ -200,11 +200,14 @@ const canvases = (text: string) => [...text.matchAll(/<Canvas\s+of=\{Stories\.(\
 
 /** The H2 sections of a part Docs page, in order. */
 export const PART_SECTIONS = ['Purpose', 'Preview', 'Composition', 'Decisions & Information', 'Variants', 'States', 'Accessibility', 'Properties'];
+/** The H2 sections of a page Docs page (plan sec. 20.1): no Variants (every story of a page is a state of it), URL and data for Properties. */
+export const PAGE_SECTIONS = ['Purpose', 'Preview', 'Composition', 'Decisions & Information', 'States', 'Accessibility', 'URL and data'];
 const STORY_HEADINGS = ['Purpose', 'Preview', 'Decisions & Information'];
 
-/** Where each story of a part goes on its Docs page: var (Atoms: the axis stories) under Variants, state under States, interaction under Accessibility. */
+/** Where each story of a part goes on its Docs page: var (Atoms: the axis stories) under Variants, state under States, interaction under Accessibility. A page shows its var and state stories under States. */
 export function placeOf(level: string, story: string): 'Preview' | 'Variants' | 'States' | 'Accessibility' | null {
   if (story === 'Default') return 'Preview';
+  if (level === 'Pages' && (story.startsWith('var') || story.startsWith('state'))) return 'States';
   if (level === 'Atoms') return story === 'States' ? 'States' : ATOM_EXPORTS.includes(story) ? 'Variants' : null;
   if (story.startsWith('var')) return 'Variants';
   if (story.startsWith('state')) return 'States';
@@ -220,7 +223,9 @@ export function placeOf(level: string, story: string): 'Preview' | 'Variants' | 
  * each var and state story (Atoms: the axis stories) shows once, in its section, in a `### <Name>` block with the
  * headings `#### Purpose`, `#### Preview` (holding the Canvas), `#### Decisions & Information`; a section without such
  * stories says "None."; each interaction story shows once under Accessibility; Properties holds `<ArgTypes of>` of
- * Default. `exportsOf` answers with the export names of an imported story file (the specifier as written), or null.
+ * Default. A page Docs page (`part.level` `Pages`) has PAGE_SECTIONS: Preview holds the Canvas of Default only (a page has no
+ * props), its var and state stories go under States, and URL and data take the place of Properties. `exportsOf` answers with
+ * the export names of an imported story file (the specifier as written), or null.
  */
 export function mdxProblems(file: string, mdx: string, part: { level: string; exports: string[] } | null, exportsOf: (spec: string) => string[] | null): string[] {
   const problems: string[] = [];
@@ -243,18 +248,20 @@ export function mdxProblems(file: string, mdx: string, part: { level: string; ex
   const text = noFences(mdx);
   const sections = split(text, 2);
   const titles = sections.map((s) => s.title);
-  if (titles.join('|') !== PART_SECTIONS.join('|')) {
-    problems.push(`${file}: the H2 sections are [${titles.join(', ')}]. Use exactly [${PART_SECTIONS.join(', ')}], in this order.`);
+  const page = part.level === 'Pages';
+  const order = page ? PAGE_SECTIONS : PART_SECTIONS;
+  if (titles.join('|') !== order.join('|')) {
+    problems.push(`${file}: the H2 sections are [${titles.join(', ')}]. Use exactly [${order.join(', ')}], in this order.`);
     return problems;
   }
   const body = (title: string) => sections.find((s) => s.title === title)!.body;
-  if (!body('Preview').includes('<Canvas of={Stories.Default} />') || !body('Preview').includes('<Controls of={Stories.Default} />')) {
-    problems.push(`${file}: Preview needs \`<Canvas of={Stories.Default} />\` and \`<Controls of={Stories.Default} />\`.`);
+  if (page ? !body('Preview').includes('<Canvas of={Stories.Default} />') : !body('Preview').includes('<Canvas of={Stories.Default} />') || !body('Preview').includes('<Controls of={Stories.Default} />')) {
+    problems.push(`${file}: Preview needs \`<Canvas of={Stories.Default} />\`${page ? '' : ' and \`<Controls of={Stories.Default} />\`'}.`);
   }
   if (!body('Composition').includes('{/* AUTOGEN:composition START */}') || !body('Composition').includes('{/* AUTOGEN:composition END */}')) {
     problems.push(`${file}: Composition holds no generated diagram. Run node scripts/gen-composition.mjs.`);
   }
-  if (!body('Properties').includes('<ArgTypes of={Stories.Default} />')) problems.push(`${file}: Properties needs \`<ArgTypes of={Stories.Default} />\`; the props are documented by JSDoc in the part's file.`);
+  if (!page && !body('Properties').includes('<ArgTypes of={Stories.Default} />')) problems.push(`${file}: Properties needs \`<ArgTypes of={Stories.Default} />\`; the props are documented by JSDoc in the part's file.`);
   const all = canvases(text);
   for (const story of part.exports) {
     const place = placeOf(part.level, story);
@@ -272,7 +279,7 @@ export function mdxProblems(file: string, mdx: string, part: { level: string; ex
       problems.push(`${file}: ${story} under ${place} needs its own \`### <Name>\` block with #### ${STORY_HEADINGS.join(', #### ')}, and the Canvas under #### Preview.`);
     }
   }
-  for (const place of ['Variants', 'States'] as const) {
+  for (const place of page ? (['States'] as const) : (['Variants', 'States'] as const)) {
     if (!part.exports.some((s) => placeOf(part.level, s) === place) && !/^None\.$/m.test(body(place))) {
       problems.push(`${file}: ${place} has no story; write the line "None." there.`);
     }

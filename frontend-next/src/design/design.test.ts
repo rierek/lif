@@ -9,6 +9,7 @@ import {
   EXPORT_AREAS,
   exportProblems,
   type Files,
+  PAGE_SECTIONS,
   PART_SECTIONS,
   propDocProblems,
   mdxProblems,
@@ -102,6 +103,8 @@ const appFiles: Files = { exists: (path) => existsSync(join(app, path)), read: (
 const parsed = stories.filter((s) => s.title).map((s) => readStory(relative(app, s.file), s.text));
 const areaOf = (story: StoryFile) => story.title!.split('/')[0];
 const isComponent = (story: StoryFile) => (COMPONENT_AREAS as readonly string[]).includes(areaOf(story));
+/** A part or a page: both have a Docs page beside their story (plan sec. 20.1). */
+const isDocumented = (story: StoryFile) => isComponent(story) || areaOf(story) === 'Pages';
 const register = read(join(src, 'design', 'register.mdx'));
 
 it('R1-R3: names the story exports after the axes of the level, Default first', () => {
@@ -125,10 +128,10 @@ it('R12: binds every MDX page to existing story exports; a part Docs page follow
       const target = `${resolve(dirname(file), spec)}.tsx`;
       return existsSync(target) ? readStory(relative(app, target), read(target)).exports.map((e) => e.name) : null;
     };
-    const part = story && isComponent(story) ? { level: areaOf(story), exports: story.exports.map((e) => e.name) } : null;
+    const part = story && isDocumented(story) ? { level: areaOf(story), exports: story.exports.map((e) => e.name) } : null;
     problems.push(...mdxProblems(relative(app, file), read(file), part, exportsOf));
   }
-  for (const story of parsed.filter(isComponent)) {
+  for (const story of parsed.filter(isDocumented)) {
     if (!existsSync(join(app, story.file.replace('.stories.tsx', '.mdx')))) problems.push(`${story.file}: no MDX page beside it. Add ${story.file.replace('.stories.tsx', '.mdx')}.`);
   }
   fail(problems);
@@ -250,6 +253,19 @@ describe('planted violations', () => {
     const atom = { level: 'Atoms', exports: ['Default', 'Variants', 'States'] };
     const atomPage = page({ Variants: block('Variants', 'Variants'), States: block('States', 'States'), Accessibility: 'Text.' });
     expect(mdxProblems('ui/chip.mdx', atomPage, atom, () => atom.exports)).toEqual([]);
+    // A page: no Variants, its var and state stories under States, URL and data for Properties, no Controls.
+    const pageOf = { level: 'Pages', exports: ['Default', 'varList', 'stateEmpty', 'interactionOpen'] };
+    const pageSections: Record<string, string> = {
+      ...parts,
+      Preview: '<Canvas of={Stories.Default} />',
+      States: `${block('List', 'varList')}\n\n${block('Empty', 'stateEmpty')}`,
+      Accessibility: 'Text.\n\n<Canvas of={Stories.interactionOpen} />',
+      'URL and data': 'Text.'
+    };
+    const pageDoc = (order: string[]) =>
+      `import { Canvas, Meta } from '@storybook/addon-docs/blocks';\nimport * as Stories from './items.stories';\n\n<Meta of={Stories} />\n\n# Items\n\n${order.map((t) => `## ${t}\n\n${pageSections[t]}`).join('\n\n')}\n`;
+    expect(mdxProblems('src/routes/items.mdx', pageDoc(PAGE_SECTIONS), pageOf, () => pageOf.exports)).toEqual([]);
+    expect(mdxProblems('src/routes/items.mdx', pageDoc(PART_SECTIONS.map((t) => (t === 'Properties' ? 'URL and data' : t))), pageOf, () => pageOf.exports).join()).toMatch(/H2 sections/);
   });
 
   it('Overview first', () => {

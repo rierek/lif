@@ -119,7 +119,7 @@ export function withBlock(mdx, chart) {
 export function drift(app) {
   const parts = composition(app);
   const out = [];
-  for (const part of [...parts.values()].filter((p) => COMPONENT_LEVELS.includes(p.level))) {
+  for (const part of [...parts.values()].filter((p) => COMPONENT_LEVELS.includes(p.level) || p.level === 'Pages')) {
     const mdx = part.file.replace(/\.tsx$/, '.mdx');
     if (!existsSync(mdx)) continue;
     const text = read(mdx);

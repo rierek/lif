@@ -36,8 +36,9 @@ A file is relative to `src/components/` unless it starts with `src/`.
 | `lif.layout.page-header` | `shell/page-header.tsx` | `Layouts/PageHeader` | 2    | active |
 | `lif.layout.page-footer` | `shell/page-footer.tsx` | `Layouts/PageFooter` | none | active |
 | `lif.layout.detail-grid` | `ui/detail-grid.tsx`    | `Layouts/DetailGrid` | none | active |
+| `lif.layout.navigation-column` | `shell/navigation-column.tsx` | `Layouts/NavigationColumn` | none | draft |
 
-AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; variants desktop, tablet, phone (a prop from the breakpoint). PageHeader: the title of a page and its actions. PageFooter: a frame with one slot; it renders nothing without content. DetailGrid: sections in reading order in one column; from a wide container the side sections move beside them (the item detail). SplitView: main, side; docked, expanded, side height. Stack: gap (a spacing token step), direction, justify, align. AppShell takes the width of the navigation column from `navigationWidth` (`wide` the Sidebar, `narrow` the NavigationRail), not from `variant` (wave 8).
+AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; variants desktop, tablet, phone (a prop from the breakpoint). PageHeader: the title of a page and its actions. PageFooter: a frame with one slot; it renders nothing without content. DetailGrid: sections in reading order in one column; from a wide container the side sections move beside them (the item detail). SplitView: main, side; docked, expanded, side height. Stack: gap (a spacing token step), direction, justify, align. AppShell has no width prop for the navigation column: the NavigationColumn inside the Sidebar sets it (wave 8). NavigationColumn: the 56 px (collapsed) or 224 px (expanded) column with one icon column, a brand slot, rows and a foot slot; the width change is a short transition (plan sec. 20.6).
 
 ## Atoms
 
@@ -98,7 +99,7 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.view-settings-menu`   | `find/view-settings-menu.tsx`    | `Molecules/ViewSettingsMenu`    | 19   | active  |
 | `lif.molecule.view-settings-popup`  | `find/view-settings-popup.tsx`   | `Molecules/ViewSettingsPopup`   | 19   | active  |
 
-Wave 8 (plan sec. 20): AppSettingsMenu is the one settings entry of the app, a Button with the `Settings` glyph named "App settings" that opens a DropdownMenu; its first entry is the radio group Theme (Light, Dark, System), later settings join it. Its menu, AppSettingsPopup, loads on the first focus, hover or press of the cog (FEK `useMenuTrigger` and `MenuPopup`), so the Base UI menu code stays out of the first load. It replaces ThemeSwitcher (retired) at the foot of Sidebar and NavigationRail and in TopNavigation on a phone. NavigationToggle collapses the Sidebar to the NavigationRail and expands it back (`PanelLeftClose`, `PanelLeftOpen`, "Collapse navigation" / "Expand navigation", `aria-expanded`, `aria-controls` on the aside). DropdownMenu gains `DropdownMenuRadioGroup` and `DropdownMenuRadioItem`.
+Wave 8 (plan sec. 20): AppSettingsMenu is the one settings entry of the app, a Button with the `Settings` glyph named "App settings" that opens a DropdownMenu; its first entry is the radio group Theme (Light, Dark, System), later settings join it. Its menu, AppSettingsPopup, loads on the first focus, hover or press of the cog (FEK `useMenuTrigger` and `MenuPopup`), so the Base UI menu code stays out of the first load. It replaces ThemeSwitcher (retired) at the foot of Sidebar and in TopNavigation on a phone. NavigationToggle collapses the Sidebar to its glyphs and expands it back (`PanelLeftClose`, `PanelLeftOpen`, "Collapse navigation" / "Expand navigation", `aria-expanded`, `aria-controls` on the aside). DropdownMenu gains `DropdownMenuRadioGroup` and `DropdownMenuRadioItem`.
 
 The item cells (beans-7icb, plan sec. 20.2): TypeGlyph is the type of an item as its coloured glyph, named by the type; StatusLabel its status as glyph and name; PriorityLabel its priority as the configured symbol and name. ItemRow (Roadmap) and ItemTable (Items) draw type, status and priority with them, so both tables speak one language.
 
@@ -117,17 +118,17 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.organism.app-bar`           | `shell/top-navigation.tsx`          | `Organisms/TopNavigation`    | 3    | active |
 | `lif.organism.sidebar`           | `shell/sidebar.tsx`                 | `Organisms/Sidebar`          | 6    | active |
 | `lif.organism.bottom-navigation` | `shell/bottom-navigation.tsx`       | `Organisms/BottomNavigation` | 10   | active |
-| `lif.organism.navigation-rail`   | `shell/navigation-rail.tsx`         | `Organisms/NavigationRail`   | 7    | active |
+| `lif.organism.navigation-rail`   | `shell/navigation-rail.tsx`         | `Organisms/NavigationRail`   | 7    | retired |
 | `lif.organism.item-roadmap`      | `roadmap/item-roadmap.tsx`          | `Organisms/ItemRoadmap`      | 115  | active |
 | `lif.organism.help-dialog`       | `shell/help-dialog.tsx`             | `Organisms/HelpDialog`       | 46   | active |
 | `lif.organism.item-list`         | `item/item-list.tsx`                | `Organisms/ItemList`         | 111  | draft  |
 | `lif.organism.item-tree`         | `item/item-tree.tsx`                | `Organisms/ItemTree`         | 114  | draft  |
 
-ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed lines, as a TreeGrid of ItemRow and group rows (GroupLabel); the grouping comes from `src/lib/roadmap.ts`. HelpDialog shows the legend of statuses and types and the keys of the tree from `src/lib/use-tree-keys.ts`. Sidebar and NavigationRail compose NavigationToggle at the top and AppSettingsMenu at the foot (wave 8).
+ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed lines, as a TreeGrid of ItemRow and group rows (GroupLabel); the grouping comes from `src/lib/roadmap.ts`. HelpDialog shows the legend of statuses and types and the keys of the tree from `src/lib/use-tree-keys.ts`. Sidebar is one Organism with `collapsed` (56 px, glyphs only, or 224 px with names); it composes NavigationColumn, NavigationToggle, NavigationList and AppSettingsMenu, and keeps the glyphs of both states in the same place (wave 8, plan sec. 20.6). NavigationRail is retired: the Sidebar replaces it.
 
 `ItemToolbar` lives in `find/` with the filter logic; it composes the FEK `DataViewToolbar` in its compact icon-bar mode (the FEK flag stays; lif has no prop of its own), where the Blocked and Blocking switches are icons (`Ban`, `Construction`). It sets the order of the controls in named slots (view switch, view settings, help; convention `Conventions/Toolbar`, plan sec. 20.3). ViewSettingsMenu is its "View settings" cog (`Settings` glyph): a menu with a "Columns" group (table views) and the options of the view, loaded on the first focus, hover or press by ViewSettingsPopup like AppSettingsPopup. It replaces the separate Columns button. Its ID keeps the old level (`lif.molecule.find-bar`); the level changed to Organism.
 
-`ItemTable` replaces `ItemsTable`, `ItemSideSheet` replaces the route `src/routes/item-drawer.tsx`, and `AppShell` with `TopNavigation`, `NavigationRail`, `Sidebar` and `BottomNavigation` on `NavigationList` replaces `shell/shell.tsx` (wave 6c). `ItemRow` becomes an Organism on the `GridRow` molecule (wave 6b); its ID stays. `TopNavigation` was `AppBar`; its ID stays.
+`ItemTable` replaces `ItemsTable`, `ItemSideSheet` replaces the route `src/routes/item-drawer.tsx`, and `AppShell` with `TopNavigation`, `Sidebar` and `BottomNavigation` on `NavigationList` replaces `shell/shell.tsx` (wave 6c). `ItemRow` becomes an Organism on the `GridRow` molecule (wave 6b); its ID stays. `TopNavigation` was `AppBar`; its ID stays.
 
 ## Lab
 

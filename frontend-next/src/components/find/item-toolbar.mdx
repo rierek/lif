@@ -47,6 +47,7 @@ flowchart LR
 
 - The level changed from Molecule to Organism; the ID `lif.molecule.find-bar` stays (register).
 - It composes the FEK `DataViewToolbar` in its compact mode. The FEK flag stays in the vendor copy (beans-9q37 proposes it upstream); lif has no `compact` prop of its own (beans-6sbr).
+- Filter values are checkboxes (owner, 2026-12-19; plan sec. 20.8): checked shows, unchecked is the field's exclude list, so a value that appears later shows. An old link with include values reads as "only these checked"; the next change writes excludes (the URL codec is unchanged). The popover and the chip are FEK code, forked in `data-view-toolbar`; the fork is recorded in beans-z5ss.
 - The order Search, Filter, Sort, Blocked and Blocking, `views`, `settings`, `help` is set here, in the slots, not by each page. The Columns menu is gone: the table's columns are a group in the "View settings" cog (`ViewSettingsMenu`).
 - One reset: Clear all clears the search, filters, switches and the scope, and its name says so ("Clear all, scope included"); FoundNothing offers the same reset under the same name (beans-apgc). The filter chips and the scope chip share one style (`Chip`); the Blocked and Blocking switches stay switches in the bar.
 - In the icon bar the Blocked and Blocking switches are icons as well; text buttons would defeat the bar (owner, 2026-12-19). `Ban`, a no-entry sign, marks an item that cannot go on; `Construction`, a roadblock, marks one that holds others up. The names Blocked and Blocking stay as accessible names and tooltips; the pressed one shows the wash and the inset ring. 
@@ -92,6 +93,10 @@ None recorded.
 The search button and box are named Search items; Blocked and Blocking are pressed buttons in a named group; the scope chip's remove button is named Clear scope.
 
 One Clear all ("Clear all, scope included") resets the search, the filters, the switches and the scope.
+
+The filter lists a field's values as checkboxes with an All box (indeterminate while some are unchecked); unchecked values are hidden. One chip per filtered field reads "Status: 3 of 5" and its button gives the field all its values back.
+
+<Canvas of={Stories.interactionCheckValues} />
 
 <Canvas of={Stories.interactionClearAll} />
 

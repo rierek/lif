@@ -1,0 +1,82 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './checkbox.stories';
+
+<Meta of={Stories} />
+
+# Checkbox
+
+## Purpose
+
+A control for an independent yes or no choice (catalogue 92). Use it for a value that is shown or hidden, in a list of values. An "All" box above such a list is indeterminate while some values are unchecked.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Checkbox["Checkbox (Atom)"]:::self
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| Checkbox
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- FEK has no checkbox item (checked in the kit, 2026-12-19), so the atom sits on the Base UI Checkbox, which is already in the bundle for the table and toolbar popups.
+- A checked or indeterminate box is a neutral wash with a check or a dash, not the brand colour: the mark is the cue that is not colour; the brand colour stays for primary actions.
+- The name beside the box is part of the label, so the whole row is one target.
+
+### Information
+
+Box 1 rem, row at least `--control-height` high.
+
+## Variants
+
+### Composition
+
+#### Purpose
+
+A box that keeps its own state, as a menu or popover row does.
+
+#### Preview
+
+<Canvas of={Stories.Composition} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### States
+
+#### Purpose
+
+Unchecked, checked, indeterminate and disabled.
+
+#### Preview
+
+<Canvas of={Stories.States} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `checkbox` with `aria-checked` (`true`, `false`, `mixed`); Space toggles it. The name is the text beside it, or `label`.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

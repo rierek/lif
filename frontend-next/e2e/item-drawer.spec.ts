@@ -347,7 +347,7 @@ test.describe('item drawer', () => {
 
       const find = new ItemToolbarPage(page);
       await find.openField('Status');
-      await find.valueButton('Not', 'draft').click();
+      await find.valueBox('draft').click();
       await find.close();
       await expect(app.items.row(/Drawer Draft/)).toHaveCount(0);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();

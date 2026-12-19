@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { EMPTY_STATE, toTableView, type DataViewState } from '@/components/data-view/data-view';
 import { itemTableColumns } from '@/components/items-table/columns';
 import { HelpDialog } from '@/components/shell/help-dialog';
@@ -94,7 +94,8 @@ export const stateFiltered: Story = {
   args: { start: FILTERED, scopeLabel: 'Items page' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvasElement.querySelector('[data-slot="chip"]')).toHaveTextContent('Status:');
+    // One chip per field: how many of its values show (an old include link reads as only those).
+    await expect(canvasElement.querySelector('[data-slot="chip"]')).toHaveTextContent(`Status:1 of ${wf.statuses.length}`);
     await expect(canvas.getByTestId('scope')).toHaveTextContent('Items page');
     await expect(canvas.getByTestId('filter-blocked')).toHaveAttribute('aria-pressed', 'true');
   }
@@ -111,5 +112,32 @@ export const interactionClearAll: Story = {
     await expect(canvas.queryByTestId('scope')).toBeNull();
     await expect(canvas.getByTestId('filter-blocked')).toHaveAttribute('aria-pressed', 'false');
     await expect(canvas.queryByRole('button', { name: CLEAR_ALL })).toBeNull();
+  }
+};
+
+/** The filter lists a field's values as checkboxes: unchecking one hides it, All is indeterminate, None and All check or uncheck every value, and one chip reads "Status: N of M". */
+export const interactionCheckValues: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const count = wf.statuses.length;
+    await userEvent.click(canvas.getByRole('button', { name: 'Filter' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Status/ }, { timeout: 10000 }));
+    const all = await screen.findByRole('checkbox', { name: 'All' });
+    await expect(all).toHaveAttribute('aria-checked', 'true');
+    await expect(screen.getAllByRole('checkbox')).toHaveLength(count + 1);
+    await userEvent.click(screen.getByRole('checkbox', { name: wf.statuses[0].name }));
+    await expect(screen.getByRole('checkbox', { name: wf.statuses[0].name })).toHaveAttribute('aria-checked', 'false');
+    await expect(all).toHaveAttribute('aria-checked', 'mixed');
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="chip"]')).toHaveTextContent(`Status:${count - 1} of ${count}`));
+    await userEvent.click(all);
+    await expect(all).toHaveAttribute('aria-checked', 'true');
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="chip"]')).toBeNull());
+    await userEvent.click(all);
+    await expect(all).toHaveAttribute('aria-checked', 'false');
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="chip"]')).toHaveTextContent(`Status:0 of ${count}`));
+    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-slot="chip"] button')!);
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="chip"]')).toBeNull());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }
 };

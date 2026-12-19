@@ -114,5 +114,5 @@ Landmarks from the AppShell (`aside`, `banner`, `main`); one `h1`, "Items", from
 ## URL and data
 
 - `/items?view=<…>&item=<id>`: `view` holds the data-view state as one query string, `item` the open item.
-- In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `blocked=1` and `blocking=1` the switches, `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Priority and ID). A state equal to the default leaves the URL clean.
+- In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `blocked=1` and `blocking=1` the switches, `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.
 - Data: the rows of the live store (`useSnapshot`, the `ItemChanged` subscription), the workflow (statuses, types, priorities) for sections and order, the blocked marks of the server. The side sheet loads the item body on open.

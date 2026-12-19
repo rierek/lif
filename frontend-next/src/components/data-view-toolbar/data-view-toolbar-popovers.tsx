@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover"
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 
 import type { Column } from "@/components/data-table/data-table"
+import { Checkbox } from "@/components/ui/checkbox"
 import { MAX_SORT, type DataViewState } from "@/components/data-view/data-view"
 import { cn } from "@/lib/utils"
 import type { DataViewToolbarLabels } from "./data-view-toolbar"
@@ -14,8 +15,8 @@ import {
   removeSortKey,
   setSortKey,
   stateKey,
-  toggleNot,
-  toggleOnly,
+  checkedOf,
+  withChecked,
 } from "./data-view-toolbar-model"
 
 // The popups of the toolbar. `data-view-toolbar.tsx` imports this file on the first hover, focus or press of the filter or sort
@@ -110,7 +111,7 @@ const choiceSize = (state: DataViewState, id: string) => {
   return choice ? choice.include.length + choice.exclude.length : 0
 }
 
-/** One popover: a searchable list of fields; a field opens its values with a count each, and Only and Not per value. */
+/** One popover: a searchable list of fields; a field opens its values, each a checkbox with its count, and an All box above them. Checked values show. */
 export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, rows, searched, onChange, labels, counted, total, renderValue }: FilterProps<T>) {
   const [field, setField] = useState<string | null>(null)
   const [term, setTerm] = useState("")
@@ -152,8 +153,13 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
     )
   }
 
-  const values = fieldValues(rows, state, columns, column.id, searched).filter((v) => (v.value === "" ? labels.noValue : v.value).toLowerCase().includes(needle))
+  const all = fieldValues(rows, state, columns, column.id, searched)
+  const domain = all.map((v) => v.value)
+  const values = all.filter((v) => (v.value === "" ? labels.noValue : v.value).toLowerCase().includes(needle))
   const choice = Object.hasOwn(state.facets, column.id) ? state.facets[column.id] : undefined
+  // Checked values show. Every change writes the unchecked values as the field's exclude list.
+  const checked = checkedOf(choice, domain)
+  const set = (next: string[]) => onChange(withChecked(state, column.id, domain, next))
   return (
     <Popup open={open} onOpenChange={onOpenChange} onClosed={back} trigger={trigger} title={column.title} labels={labels} result={labels.result(counted, total)}>
       <div className="flex items-center gap-2">
@@ -165,41 +171,27 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
         <span className="font-semibold">{column.title}</span>
       </div>
       <input autoFocus type="search" aria-label={labels.searchValues} placeholder={labels.searchValues} value={term} onChange={(e) => setTerm(e.target.value)} className={FIELD} />
+      {domain.length > 0 && (
+        <div className={ROW}>
+          <Checkbox checked={checked.length === domain.length} indeterminate={checked.length > 0 && checked.length < domain.length} onCheckedChange={() => set(checked.length === domain.length ? [] : domain)}>
+            <span className="font-semibold">{labels.all}</span>
+          </Checkbox>
+        </div>
+      )}
       <ul aria-label={column.title} className="flex flex-col">
         {values.map(({ value, count }, index) => {
-          const only = choice?.include.includes(value) ?? false
-          const not = choice?.exclude.includes(value) ?? false
-          const name = value === "" ? labels.noValue : value
           const hits = `${uid}-${index}`
           return (
             <li key={value} data-empty={count === 0 || undefined} className={cn(ROW, "justify-between")}>
-              <span className={cn("min-w-0 flex-1 truncate", count === 0 && "text-text-muted")}>{renderValue(column.id, value)}</span>
+              <Checkbox checked={checked.includes(value)} aria-describedby={hits} onCheckedChange={(on) => set(on ? [...checked, value] : checked.filter((v) => v !== value))}>
+                <span className={cn("min-w-0 flex-1 truncate", count === 0 && "text-text-muted")}>{renderValue(column.id, value)}</span>
+              </Checkbox>
               <span aria-hidden className="text-text-muted tabular-nums">
                 {count}
               </span>
               <span id={hits} className="sr-only">
                 {labels.hits(count)}
               </span>
-              <button
-                type="button"
-                aria-pressed={only}
-                aria-label={labels.onlyValue(name)}
-                aria-describedby={hits}
-                onClick={() => onChange(toggleOnly(state, column.id, value))}
-                className={cn("min-h-(--control-height) rounded-md border px-2 text-xs", only ? "border-brand bg-brand text-brand-text" : "border-border-strong hover:bg-inset", FOCUS)}
-              >
-                {labels.only}
-              </button>
-              <button
-                type="button"
-                aria-pressed={not}
-                aria-label={labels.notValue(name)}
-                aria-describedby={hits}
-                onClick={() => onChange(toggleNot(state, column.id, value))}
-                className={cn("min-h-(--control-height) rounded-md border px-2 text-xs", not ? "border-status-danger bg-status-danger-soft text-status-danger" : "border-border-strong hover:bg-inset", FOCUS)}
-              >
-                {labels.not}
-              </button>
             </li>
           )
         })}

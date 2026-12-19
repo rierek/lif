@@ -8,7 +8,7 @@ const count = (page: Page) => find(page).count();
 const find = (page: Page) => new ItemToolbarPage(page);
 
 test.describe('facets and filters', () => {
-  test('a status value is kept (Only) or hidden (Not), and the choice shows and goes into the URL', async ({ page, lif }) => {
+  test('a status value is unchecked to hide it; one chip reads how many values show and goes into the URL as an exclude', async ({ page, lif }) => {
     await lif.create('Todo task', { status: 'todo' });
     await lif.create('Doing task', { status: 'in-progress' });
     await lif.create('Draft task', { status: 'draft' });
@@ -16,29 +16,64 @@ test.describe('facets and filters', () => {
     await expect(count(page)).toHaveText('3 items');
 
     await find(page).openField('Status');
-    await find(page).valueButton('Not', 'draft').click();
-    await expect(find(page).valueButton('Not', 'draft')).toHaveAttribute('aria-pressed', 'true');
+    await expect(find(page).allBox()).toBeChecked();
+    await find(page).valueBox('draft').click();
+    await expect(find(page).valueBox('draft')).not.toBeChecked();
+    await expect(find(page).allBox()).toHaveAttribute('aria-checked', 'mixed');
     // The popover makes the rows behind it inert: look at them once it is closed.
     await find(page).close();
     await expect(row(page, /Draft task/)).toHaveCount(0);
     await expect(row(page, /Todo task/)).toBeVisible();
     await expect(count(page)).toHaveText('2 of 3');
     await expect(find(page).chips()).toHaveCount(1);
-    await expect(find(page).chips()).toContainText('Status:');
-    await expect(find(page).chips()).toContainText('draft');
+    await expect(find(page).chips()).toContainText('Status:4 of 5');
     expect(new URL(page.url()).searchParams.getAll('x.status')).toEqual(['draft']);
 
-    // Only: a value is in one list at a time.
+    // A second value, then All checks every value again (no chip), then All again is None.
     await find(page).openField('Status');
-    await find(page).valueButton('Only', 'draft').click();
-    await expect(find(page).valueButton('Not', 'draft')).toHaveAttribute('aria-pressed', 'false');
-    await find(page).close();
-    await expect(row(page, /Draft task/)).toBeVisible();
-    await expect(row(page, /Todo task/)).toHaveCount(0);
+    await find(page).valueBox('todo').click();
+    await expect(find(page).valueBox('todo')).not.toBeChecked();
+    await expect(find(page).valueBox('draft')).not.toBeChecked();
     await expect(count(page)).toHaveText('1 of 3');
+    await find(page).allBox().click();
+    await expect(find(page).allBox()).toBeChecked();
+    await expect(find(page).chips()).toHaveCount(0);
+    await expect(count(page)).toHaveText('3 items');
+    await find(page).allBox().click();
+    await expect(find(page).allBox()).not.toBeChecked();
+    await find(page).close();
+    await expect(find(page).chips()).toContainText('Status:0 of 5');
+    await expect(page.getByTestId('found-nothing')).toBeVisible();
 
+    // The chip's button gives the field all its values back.
+    await page.getByRole('button', { name: 'Show all Status' }).click();
+    await expect(find(page).chips()).toHaveCount(0);
+    await expect(count(page)).toHaveText('3 items');
+
+    await find(page).openField('Status');
+    await find(page).valueBox('draft').click();
+    await find(page).close();
     await find(page).clearAll().click();
     await expect(count(page)).toHaveText('3 items');
+  });
+
+  test('an old link with include values reads as only these checked; the next change writes excludes', async ({ page, lif }) => {
+    await lif.create('Todo task', { status: 'todo' });
+    await lif.create('Draft task', { status: 'draft' });
+    await page.goto(`${lif.baseURL}/items?f.status=todo`);
+    await expect(count(page)).toHaveText('1 of 2');
+    await expect(find(page).chips()).toContainText('Status:1 of 5');
+
+    await find(page).openField('Status');
+    await expect(find(page).valueBox('todo')).toBeChecked();
+    await expect(find(page).valueBox('draft')).not.toBeChecked();
+    await expect(find(page).allBox()).toHaveAttribute('aria-checked', 'mixed');
+    await find(page).valueBox('draft').click();
+    await expect(find(page).valueBox('draft')).toBeChecked();
+    await expect(count(page)).toHaveText('2 of 2');
+    const params = new URL(page.url()).searchParams;
+    expect(params.getAll('f.status')).toEqual([]);
+    expect(params.getAll('x.status').sort()).toEqual(['completed', 'in-progress', 'scrapped']);
   });
 
   test('tag values come from the store; several filters show the intersection', async ({ page, lif }) => {
@@ -48,13 +83,13 @@ test.describe('facets and filters', () => {
     await page.goto(`${lif.baseURL}/items`);
 
     await find(page).openField('Tags');
-    await expect(find(page).valueButton('Only', 'beta')).toBeVisible();
-    await find(page).valueButton('Only', 'alpha').click();
+    await expect(find(page).valueBox('beta')).toBeVisible();
+    await find(page).valueBox('gamma').click();
     await find(page).close();
     await expect(count(page)).toHaveText('2 of 3');
 
     await find(page).openField('Status');
-    await find(page).valueButton('Only', 'draft').click();
+    await find(page).valueBox('todo').click();
     await find(page).close();
     await expect(count(page)).toHaveText('1 of 3');
     await expect(row(page, /\bB\b/)).toBeVisible();
@@ -91,8 +126,8 @@ test.describe('facets and filters', () => {
     await find(page).openField('Status');
     await expect(find(page).valueCount('Status', 'todo')).toHaveText('2');
     await expect(find(page).valueCount('Status', 'draft')).toHaveText('1');
-    await expect(page.getByRole('button', { name: 'Only todo' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Not todo' })).toBeVisible();
+    await expect(find(page).valueBox('todo')).toBeChecked();
+    await expect(find(page).allBox()).toBeChecked();
     await find(page).close();
 
     // The counts follow the rows in view, whatever filter put them there.

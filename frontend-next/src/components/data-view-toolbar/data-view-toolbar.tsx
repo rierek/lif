@@ -4,7 +4,7 @@ import type { Column } from "@/components/data-table/data-table"
 import type { DataViewState } from "@/components/data-view/data-view"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { chipsOf, clearAll, hasFilter, removeValue, shownCount, stateKey } from "./data-view-toolbar-model"
+import { checkedOf, chipsOf, clearAll, domainOf, hasFilter, resetField, shownCount, stateKey } from "./data-view-toolbar-model"
 import { usePopupTrigger } from "./lazy-popup"
 
 /** Every text the toolbar shows. Pass the ones you change (`labels`). */
@@ -29,15 +29,14 @@ export interface DataViewToolbarLabels {
   noValues: string
   /** The name of the value `""`. */
   noValue: string
-  only: string
-  not: string
-  onlyValue: (value: string) => string
-  notValue: (value: string) => string
+  /** The box above a field's values: it checks or unchecks all of them. */
+  all: string
   /** What a screen reader hears after a value: how many rows carry it. */
   hits: (n: number) => string
-  removeValue: (value: string) => string
-  /** The word before an excluded value in a chip. */
-  excluded: string
+  /** The value of a field's chip: how many of the field's values show. */
+  chipValue: (shown: number, of: number) => string
+  /** The remove button of a field's chip: all values of the field show again. */
+  removeField: (title: string) => string
   back: string
   sortKey: (n: number) => string
   sortField: (n: number) => string
@@ -67,13 +66,10 @@ export const DEFAULT_LABELS: DataViewToolbarLabels = {
   noFields: "No field matches.",
   noValues: "No value matches.",
   noValue: "(no value)",
-  only: "Only",
-  not: "Not",
-  onlyValue: (v) => `Only ${v}`,
-  notValue: (v) => `Not ${v}`,
+  all: "All",
   hits: (n) => `${n} ${n === 1 ? "hit" : "hits"}`,
-  removeValue: (v) => `Remove ${v}`,
-  excluded: "not",
+  chipValue: (shown, of) => `${shown} of ${of}`,
+  removeField: (title) => `Show all ${title}`,
   back: "Back to fields",
   sortKey: (n) => `Sort key ${n}`,
   sortField: (n) => `Field of sort key ${n}`,
@@ -203,9 +199,9 @@ export function DataViewToolbar<T>({
     ;(buttons?.[focusRemove.current] ?? filterPopup.props.ref.current)?.focus()
     focusRemove.current = null
   }, [key, filterPopup.props.ref])
-  const remove = (button: HTMLButtonElement, field: string, value: string) => {
+  const remove = (button: HTMLButtonElement, field: string) => {
     focusRemove.current = [...(root.current?.querySelectorAll("[data-slot=chip] button") ?? [])].indexOf(button)
-    onChange(removeValue(state, field, value))
+    onChange(resetField(state, field))
   }
 
   const active = activeGiven ?? hasFilter(state, columns)
@@ -318,17 +314,19 @@ export function DataViewToolbar<T>({
       </div>
       {(chips.length > 0 || (compact && (active || extraChips))) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          {chips.map((chip) => (
-            <span key={chip.field} data-slot="chip" className="inline-flex flex-wrap items-center gap-1 rounded-md border border-border bg-group px-2 py-1">
-              <span className="font-semibold text-text-muted">{chip.title}:</span>
-              {[...chip.include.map((v) => [v, false] as const), ...chip.exclude.map((v) => [v, true] as const)].map(([value, excluded]) => (
-                <span key={`${excluded ? "x" : "i"}:${value}`} data-excluded={excluded || undefined} className="inline-flex items-center gap-0.5 rounded bg-inset pl-1.5">
-                  {excluded && <span className="text-status-danger">{labels.excluded}</span>}
-                  <span className={excluded ? "text-status-danger" : undefined}>{text(chip.field, value)}</span>
+          {chips.map((chip) => {
+            // One chip per field: how many of its values show. The button gives the field all its values back.
+            const domain = domainOf(rows, columns, state, chip.field)
+            const shown = checkedOf({ include: chip.include, exclude: chip.exclude }, domain).length
+            return (
+              <span key={chip.field} data-slot="chip" className="inline-flex flex-wrap items-center gap-1 rounded-md border border-border bg-group px-2 py-1">
+                <span className="font-semibold text-text-muted">{chip.title}:</span>
+                <span className="inline-flex items-center gap-0.5 rounded bg-inset pl-1.5">
+                  {labels.chipValue(shown, domain.length)}
                   <button
                     type="button"
-                    aria-label={labels.removeValue(value === "" ? labels.noValue : value)}
-                    onClick={(e) => remove(e.currentTarget, chip.field, value)}
+                    aria-label={labels.removeField(chip.title)}
+                    onClick={(e) => remove(e.currentTarget, chip.field)}
                     className={cn("grid size-6 place-items-center rounded text-text-muted hover:text-text", FOCUS)}
                   >
                     <Icon>
@@ -336,9 +334,9 @@ export function DataViewToolbar<T>({
                     </Icon>
                   </button>
                 </span>
-              ))}
-            </span>
-          ))}
+              </span>
+            )
+          })}
           {compact && extraChips}
           {compact && active && clearButton}
         </div>

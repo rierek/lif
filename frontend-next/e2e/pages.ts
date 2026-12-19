@@ -158,14 +158,16 @@ export class ItemToolbarPage {
     await this.filterButton().click();
     await this.popup('Filter').getByRole('list', { name: 'Fields' }).getByRole('button', { name: new RegExp(`^${field}`) }).click();
   }
-  /** The Only or Not button of a value in the open popover. */
-  valueButton = (kind: 'Only' | 'Not', value: string) => this.page.getByRole('button', { name: `${kind} ${value}`, exact: true });
+  /** The checkbox of a value in the open popover: checked means the value shows. */
+  valueBox = (value: string) => this.page.getByRole('checkbox', { name: value, exact: true });
+  /** The All box above the values: it checks or unchecks every value of the field. */
+  allBox = () => this.page.getByRole('checkbox', { name: 'All', exact: true });
   /** The number shown beside a value in the open popover. */
   valueCount = (field: string, value: string) =>
     this.page
       .getByRole('list', { name: field, exact: true })
       .getByRole('listitem')
-      .filter({ has: this.valueButton('Only', value) })
+      .filter({ has: this.valueBox(value) })
       .locator(':scope > span[aria-hidden]');
   /** Closes the open popover and waits for it to go: Base UI gives the focus back to the trigger only after its exit animation. */
   async close() {

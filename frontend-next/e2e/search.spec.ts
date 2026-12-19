@@ -48,7 +48,7 @@ test.describe('search', () => {
     await lif.create('Else', { status: 'draft' });
     await page.goto(`${lif.baseURL}/items`);
     await find(page).openField('Status');
-    await find(page).valueButton('Only', 'todo').click();
+    await find(page).valueBox('draft').click();
     await find(page).close();
     await (await find(page).openSearch()).fill('zzzqqq');
     await expect(page.getByTestId('found-nothing')).toBeVisible();

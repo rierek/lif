@@ -19,7 +19,7 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Clear search' }));
     await expect(args.onChange).toHaveBeenCalledWith({ ...args.state, search: '' });
-    await expect(canvas.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Clear all, scope included' })).toBeInTheDocument();
   }
 };
 

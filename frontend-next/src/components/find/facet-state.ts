@@ -4,7 +4,10 @@ import type { DataViewState } from '@/components/data-view/data-view';
 export const isFiltered = (state: DataViewState): boolean =>
   state.search.trim() !== '' || Object.keys(state.facets).length > 0 || state.blocked || state.blocking || state.scope !== null;
 
-/** The state without any filter; sort, hidden columns and mode stay. */
+/** The name of the one reset, on every surface that offers it (the toolbar, FoundNothing): it says what it clears. */
+export const CLEAR_ALL = 'Clear all, scope included';
+
+/** The state without any filter, scope included (the one reset); sort, hidden columns and mode stay. */
 export const clearFilters = (state: DataViewState): DataViewState => ({
   ...state,
   search: '',

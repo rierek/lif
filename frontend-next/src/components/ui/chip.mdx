@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   Chip["Chip (Molecule)"]:::self
   Button["Button (Atom)"]
-  Button --> Chip
+  Button -->|"size=small"| Chip
   ItemToolbar["ItemToolbar (Organism)"]
   Chip -->|"label=In, removeLabel=Clear scope"| ItemToolbar
   classDef self stroke-width:3px

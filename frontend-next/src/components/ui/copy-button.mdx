@@ -1,0 +1,60 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './copy-button.stories';
+
+<Meta of={Stories} />
+
+# CopyButton
+
+## Purpose
+
+A text that copies itself on a click; for a moment its name says Copied.
+
+Use it for an identifier a person pastes elsewhere (the item id in the meta line).
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  CopyButton["CopyButton (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=link, size=small"| CopyButton
+  ItemMeta["ItemMeta (Molecule)"]
+  CopyButton -->|"what=the id"| ItemMeta
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Was `CopyId` in `header-meta.tsx` (wave 6d), catalogue 69. A Button atom (`link`): it underlines on hover instead of darkening.
+
+### Information
+
+Plain or copied.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A button named `Copy the id <id>`, then `Copied <id>` for 1.5 s; the name is also the tooltip.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

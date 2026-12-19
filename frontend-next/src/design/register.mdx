@@ -35,7 +35,7 @@ A file is relative to `src/components/` unless it starts with `src/`.
 | `lif.layout.stack`       | `ui/stack.tsx`          | `Layouts/Stack`      | 31   | active |
 | `lif.layout.page-header` | `shell/page-header.tsx` | `Layouts/PageHeader` | 2    | active |
 | `lif.layout.page-footer` | `shell/page-footer.tsx` | `Layouts/PageFooter` | none | active |
-| `lif.layout.detail-grid` | `ui/detail-grid.tsx`    | `Layouts/DetailGrid` | none | draft  |
+| `lif.layout.detail-grid` | `ui/detail-grid.tsx`    | `Layouts/DetailGrid` | none | active |
 
 AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; variants desktop, tablet, phone (a prop from the breakpoint). PageHeader: the title of a page and its actions. PageFooter: a frame with one slot; it renders nothing without content. DetailGrid: sections in reading order in one column; from a wide container the side sections move beside them (the item detail). SplitView: main, side; docked, expanded, side height. Stack: gap (a spacing token step), direction, justify, align.
 
@@ -49,7 +49,7 @@ AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; varia
 | `lif.atom.status-indicator` | `ui/status-indicator.tsx` | `Atoms/StatusIndicator` | 74   | active  |
 | `lif.atom.progress-bar`     | `ui/progress-bar.tsx`     | `Atoms/ProgressBar`     | 75   | active  |
 | `lif.atom.select`           | `ui/select.tsx`           | `Atoms/Select`          | 88   | draft   |
-| `lif.atom.timestamp`        | `ui/timestamp.tsx`        | `Atoms/Timestamp`       | none | draft   |
+| `lif.atom.timestamp`        | `ui/timestamp.tsx`        | `Atoms/Timestamp`       | none | active  |
 | `lif.atom.type-icon`        | `item/type-icon.tsx`      | `Atoms/TypeIcon`        | none | retired |
 | `lif.atom.status-glyph`     | `item/status-glyph.tsx`   | `Atoms/StatusGlyph`     | none | retired |
 | `lif.atom.id-text`          | `ui/id-text.tsx`          | `Atoms/IdText`          | none | retired |
@@ -67,29 +67,29 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.chip`                 | `ui/chip.tsx`                    | `Molecules/Chip`                | 71   | active |
 | `lif.molecule.empty-state`          | `ui/empty-state.tsx`             | `Molecules/EmptyState`          | none | active |
 | `lif.molecule.alert`                | `ui/alert.tsx`                   | `Molecules/Alert`               | 80   | active |
-| `lif.molecule.copy-button`          | `ui/copy-button.tsx`             | `Molecules/CopyButton`          | 69   | draft  |
-| `lif.molecule.section`              | `ui/section.tsx`                 | `Molecules/Section`             | 29   | draft  |
-| `lif.molecule.disclosure`           | `ui/disclosure.tsx`              | `Molecules/Disclosure`          | 36   | draft  |
-| `lif.molecule.description-list`     | `ui/description-list.tsx`        | `Molecules/DescriptionList`     | 118  | draft  |
-| `lif.molecule.list`                 | `ui/list.tsx`                    | `Molecules/List`                | 111  | draft  |
-| `lif.molecule.breadcrumb`           | `ui/breadcrumb.tsx`              | `Molecules/Breadcrumb`          | none | draft  |
+| `lif.molecule.copy-button`          | `ui/copy-button.tsx`             | `Molecules/CopyButton`          | 69   | active |
+| `lif.molecule.section`              | `ui/section.tsx`                 | `Molecules/Section`             | 29   | active |
+| `lif.molecule.disclosure`           | `ui/disclosure.tsx`              | `Molecules/Disclosure`          | 36   | active |
+| `lif.molecule.description-list`     | `ui/description-list.tsx`        | `Molecules/DescriptionList`     | 118  | active |
+| `lif.molecule.list`                 | `ui/list.tsx`                    | `Molecules/List`                | 111  | active |
+| `lif.molecule.breadcrumb`           | `ui/breadcrumb.tsx`              | `Molecules/Breadcrumb`          | none | active |
 | `lif.molecule.view-switcher`        | `find/view-switcher.tsx`         | `Molecules/ViewSwitcher`        | 25   | active |
 | `lif.molecule.found-nothing`        | `find/found-nothing.tsx`         | `Molecules/FoundNothing`        | none | active |
 | `lif.molecule.theme-switcher`       | `shell/theme-switcher.tsx`       | `Molecules/ThemeSwitcher`       | 96   | active |
-| `lif.molecule.connection-indicator` | `connection-indicator.tsx`       | `Molecules/ConnectionIndicator` | none | draft  |
+| `lif.molecule.connection-indicator` | `connection-indicator.tsx`       | `Molecules/ConnectionIndicator` | none | active |
 | `lif.molecule.item-menu`            | `item/item-menu.tsx`             | `Molecules/ItemMenu`            | 19   | active |
 | `lif.molecule.side-sheet`           | `ui/side-sheet.tsx`              | `Molecules/SideSheet`           | 50   | active |
 | `lif.molecule.group-label`          | `ui/group-label.tsx`             | `Molecules/GroupLabel`          | none | active |
-| `lif.molecule.item-title`           | `item/item-title.tsx`            | `Molecules/ItemTitle`           | none | draft  |
-| `lif.molecule.item-link`            | `item-detail/item-link.tsx`      | `Molecules/ItemLink`            | 67   | draft  |
-| `lif.molecule.relation-list`        | `item-detail/relation-list.tsx`  | `Molecules/RelationList`        | 111  | draft  |
-| `lif.molecule.item-meta`            | `item-detail/item-meta.tsx`      | `Molecules/ItemMeta`            | none | draft  |
-| `lif.molecule.gated-markdown`       | `item-detail/gated-markdown.tsx` | `Molecules/GatedMarkdown`       | none | draft  |
+| `lif.molecule.item-title`           | `item/item-title.tsx`            | `Molecules/ItemTitle`           | none | active |
+| `lif.molecule.item-link`            | `item-detail/item-link.tsx`      | `Molecules/ItemLink`            | 67   | active |
+| `lif.molecule.relation-list`        | `item-detail/relation-list.tsx`  | `Molecules/RelationList`        | 111  | active |
+| `lif.molecule.item-meta`            | `item-detail/item-meta.tsx`      | `Molecules/ItemMeta`            | none | active |
+| `lif.molecule.gated-markdown`       | `item-detail/gated-markdown.tsx` | `Molecules/GatedMarkdown`       | none | active |
 | `lif.molecule.grid-row`             | `ui/grid-row.tsx`                | `Molecules/GridRow`             | none | active |
 | `lif.molecule.navigation-list`      | `shell/navigation-list.tsx`      | `Molecules/NavigationList`      | 111  | active |
 | `lif.molecule.tree-grid`            | `ui/tree-grid.tsx`               | `Molecules/TreeGrid`            | 115  | draft  |
 
-FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title. GroupLabel heads a group of rows: its name (a Badge) and its count, as in the status sections of ItemTable. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. It became an Organism on GridRow (wave 6b); the ID `lif.molecule.tree-row` stays. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item". List: plain items as a list, in a column or wrapping in a row (attachments, tags). Breadcrumb: the trail of ancestors, each a button. Wave 6d moves the inline parts of ItemContent into these Molecules; `description.tsx` folds into ItemContent and Disclosure.
+FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title. GroupLabel heads a group of rows: its name (a Badge) and its count, as in the status sections of ItemTable. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. It became an Organism on GridRow (wave 6b); the ID `lif.molecule.tree-row` stays. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item". List: plain items as a list, in a column or wrapping in a row (attachments, tags). Breadcrumb: the trail of ancestors, each a button. Wave 6d moved the inline parts of ItemContent into these Molecules; the description preview folded into ItemContent and Disclosure, the title cell of ItemTable became ItemTitle.
 
 ## Organisms
 
@@ -99,8 +99,8 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.organism.item-table`        | `items-table/item-table.tsx`        | `Organisms/ItemTable`        | 112  | active |
 | `lif.organism.item-side-sheet`   | `item-detail/item-side-sheet.tsx`   | `Organisms/ItemSideSheet`    | 50   | active |
 | `lif.molecule.tree-row`          | `item/item-row.tsx`                 | `Organisms/ItemRow`          | none | active |
-| `lif.organism.item-content`      | `item-detail/item-content.tsx`      | `Organisms/ItemContent`      | none | draft  |
-| `lif.organism.description-modal` | `item-detail/description-modal.tsx` | `Organisms/DescriptionModal` | 46   | draft  |
+| `lif.organism.item-content`      | `item-detail/item-content.tsx`      | `Organisms/ItemContent`      | none | active |
+| `lif.organism.description-modal` | `item-detail/description-modal.tsx` | `Organisms/DescriptionModal` | 46   | active |
 | `lif.organism.app-bar`           | `shell/top-navigation.tsx`          | `Organisms/TopNavigation`    | 3    | active |
 | `lif.organism.sidebar`           | `shell/sidebar.tsx`                 | `Organisms/Sidebar`          | 6    | active |
 | `lif.organism.bottom-navigation` | `shell/bottom-navigation.tsx`       | `Organisms/BottomNavigation` | 10   | active |
@@ -137,6 +137,9 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `src/lib/roadmap.ts`                       | data: the roadmap groups and order from the live store                   | draft   |
 | `src/lib/workflow-badge.tsx`               | replaced by `Badge`                                                      | retired |
 | `shell/shell.tsx`                          | replaced by `AppShell` and the root route                                | retired |
+| `item-detail/description.tsx`              | folded into `ItemContent` and `Disclosure`                               | retired |
+| `item-detail/header-meta.tsx`              | renamed to the ItemMeta file                                             | retired |
+| `items-table/title-cell.tsx`               | replaced by `ItemTitle`                                                  | retired |
 | `src/lib/use-desk.ts`                      | replaced by `useBreakpoint()`                                            | retired |
 | `theme-control/theme-control.tsx`          | FEK copy, replaced by `ThemeSwitcher`; `theme-store.ts` stays            | retired |
 | `src/styles/lab.css`                       | token file: values for the Lab choices, Storybook only                   | retired |

@@ -30,7 +30,7 @@ function Host({ id, docked }: { id: string; docked: boolean }) {
       onClose={() => setOpen(false)}
       onClosed={() => {}}
     >
-      <ItemContent id={id} nav={nav} />
+      <ItemContent key={id} id={id} nav={nav} />
     </ItemSideSheet>
   );
   return (

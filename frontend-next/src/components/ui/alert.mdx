@@ -30,6 +30,8 @@ flowchart LR
   Icon --> Alert
   Text["Text (Atom)"]
   Text -->|"variant=body, tone=danger"| Alert
+  ItemContent["ItemContent (Organism)"]
+  Alert --> ItemContent
   ItemToolbar["ItemToolbar (Organism)"]
   Alert --> ItemToolbar
   classDef self stroke-width:3px

@@ -36,7 +36,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Raw primitives (`<button>`, `<input>`, `<select>`, `<textarea>`) only in Layouts and Atoms.
 - Compose only: an Organism or a Page defines nothing inline. It renders registered parts only: no lowercase element (`<div>`, `<p>`), no `className`, no `style`, and one function that returns JSX per file. Markup it needs becomes a Layout, Atom or Molecule first.
 - A view (a route `component` in `src/router.tsx`) returns a Layout at its root (`SplitView`, `AppShell`) (`pnpm lint`, page-root).
-- `pnpm lint` checks these tier rules (`scripts/lint-tiers.mjs`). Today's violations are frozen in `scripts/lint-tiers-baseline.json`; the file only shrinks, also against its reference (the file at the merge base with `release/web-ui`, else as the first commit that added it wrote it). After a fix, lower it with `node scripts/lint-tiers.mjs --write-baseline`; never add an entry.
+- `pnpm lint` checks these tier rules (`scripts/lint-tiers.mjs`); every violation fails, there is no baseline.
 - Status, type and priority names come from `useWorkflow()`, never as literals (`pnpm lint`).
 - An item status shows as an `Icon` glyph (shape and colour). A `StatusIndicator` dot shows only a live state, and only next to a written name.
 - `Button`: `appearance` is the look (`ghost`, `outline`, `link`, `danger`); the variant (text, icon-text, icon) follows from the content and is never set.

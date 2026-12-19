@@ -1,0 +1,77 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-meta.stories';
+
+<Meta of={Stories} />
+
+# ItemMeta
+
+## Purpose
+
+The quiet line under an item's title: the id (a button that copies it), then status, type and priority.
+
+The side sheet header shows it (`ItemHeaderMeta`); ItemContent shows it with the title for an archived item.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemMeta["ItemMeta (Molecule)"]:::self
+  Badge["Badge (Molecule)"]
+  Badge --> ItemMeta
+  CopyButton["CopyButton (Molecule)"]
+  CopyButton -->|"what=the id"| ItemMeta
+  ItemContent["ItemContent (Organism)"]
+  ItemMeta --> ItemContent
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  ItemMeta --> ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Was `header-meta.tsx` (wave 6d); the id button is CopyButton now.
+- `title` adds the `h2` header an archived item needs, where the side sheet header cannot name it.
+
+### Information
+
+With or without the title.
+
+## Variants
+
+### Title
+
+#### Purpose
+
+With the title as an `h2` above the line, where no header names the item (an archived item).
+
+#### Preview
+
+<Canvas of={Stories.varTitle} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+The badges name status, type and priority in text.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

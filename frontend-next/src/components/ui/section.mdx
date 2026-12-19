@@ -1,0 +1,85 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './section.stories';
+
+<Meta of={Stories} />
+
+# Section
+
+## Purpose
+
+A titled section of a detail view: a small uppercase heading, its content one below the other.
+
+Use it for each group of the item detail (Children, Blocking, Description, Properties, File). A section of a page is the page's own layout.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Section["Section (Molecule)"]:::self
+  ItemContent["ItemContent (Organism)"]
+  Section -->|"title=State, labelOnly=true, title=Properties"| ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Was the inline `Group` and `Heading` of ItemContent (wave 6d), catalogue 29.
+- `labelOnly` keeps a named region without a visible heading (the State of an item).
+
+### Information
+
+Titled, with a count, or named for assistive technology only.
+
+## Variants
+
+### Count
+
+#### Purpose
+
+A count after the title (the children of an item).
+
+#### Preview
+
+<Canvas of={Stories.varCount} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Label only
+
+#### Purpose
+
+Named for assistive technology only (the state of an item): no heading shows.
+
+#### Preview
+
+<Canvas of={Stories.varLabelOnly} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+A `region` named by its `h3` (or by `aria-label` with `labelOnly`).
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

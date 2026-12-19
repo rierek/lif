@@ -1,0 +1,72 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-title.stories';
+
+<Meta of={Stories} />
+
+# ItemTitle
+
+## Purpose
+
+The title of an item in one line, led by a framed mark while the server judges the item blocked.
+
+ItemTable shows it in its title column.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemTitle["ItemTitle (Molecule)"]:::self
+  Badge["Badge (Molecule)"]
+  Badge -->|"appearance=outline"| ItemTitle
+  ItemTable["ItemTable (Organism)"]
+  ItemTitle --> ItemTable
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Was `TitleCell` in `items-table/title-cell.tsx` (wave 6d); unchanged.
+
+### Information
+
+Plain or blocked.
+
+## Variants
+
+None.
+
+## States
+
+### Blocked
+
+#### Purpose
+
+An item the server judges blocked: a framed mark leads the title.
+
+#### Preview
+
+<Canvas of={Stories.stateBlocked} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The mark is text ("blocked"), so the state reads without colour.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

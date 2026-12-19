@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   TopNavigation["TopNavigation (Organism)"]:::self
+  ConnectionIndicator["ConnectionIndicator (Molecule)"]
+  ConnectionIndicator --> TopNavigation
   Stack["Stack (Layout)"]
   Stack -->|"direction=row, align=center"| TopNavigation
   Text["Text (Atom)"]

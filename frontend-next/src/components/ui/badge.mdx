@@ -28,8 +28,14 @@ flowchart LR
   Badge["Badge (Molecule)"]:::self
   StatusIndicator["StatusIndicator (Atom)"]
   StatusIndicator --> Badge
+  ItemContent["ItemContent (Organism)"]
+  Badge -->|"appearance=outline"| ItemContent
+  ItemMeta["ItemMeta (Molecule)"]
+  Badge --> ItemMeta
   ItemTable["ItemTable (Organism)"]
   Badge --> ItemTable
+  ItemTitle["ItemTitle (Molecule)"]
+  Badge -->|"appearance=outline"| ItemTitle
   classDef self stroke-width:3px
 ```
 

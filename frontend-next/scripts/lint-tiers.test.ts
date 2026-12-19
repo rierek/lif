@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { beforeAll, expect, test } from 'vitest';
 // @ts-expect-error plain .mjs without types
-import { baselineReference, compare, raisedOver, scan } from './lint-tiers.mjs';
+import { baselineReference, scan } from './lint-tiers.mjs';
 
 type Violation = { file: string; line: number; rule: string; message: string };
 
@@ -152,22 +152,7 @@ test('retired-name: an import of the path the register marks retired fails, a sa
   expect(hits('retired-name')).toEqual(['src/components/find/orphan.tsx:1']);
 });
 
-test('the baseline lets frozen violations pass and fails on a new one', () => {
-  const v = (rule: string) => ({ file: 'a.tsx', line: 1, rule, message: 'x.' });
-  expect(compare([v('compose-only')], { 'a.tsx': { 'compose-only': 1 } })).toEqual([]);
-  expect(compare([v('compose-only'), v('compose-only')], { 'a.tsx': { 'compose-only': 1 } }).join('\n')).toContain('the baseline allows 1');
-  expect(compare([v('tier-boundary')], {})).toEqual(['a.tsx:1: tier-boundary: x.']);
-});
-
-test('a baseline raised by hand over its reference fails', () => {
-  const base = { 'a.tsx': { 'compose-only': 2 } };
-  expect(raisedOver({ 'a.tsx': { 'compose-only': 2 } }, base)).toEqual([]);
-  expect(raisedOver({ 'a.tsx': { 'compose-only': 1 } }, base)).toEqual([]);
-  expect(raisedOver({ 'a.tsx': { 'compose-only': 3 } }, base)).toHaveLength(1);
-  expect(raisedOver({ 'b.tsx': { 'tier-boundary': 1 } }, base)).toHaveLength(1);
-});
-
-test('a hand raise is caught against the baseline at the merge base, else against the first commit that added it', () => {
+test('the reference of a baseline is the file at the merge base, else as the first commit that added it wrote it', () => {
   const repo = mkdtempSync(join(tmpdir(), 'lint-tiers-git-'));
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, stdio: 'ignore' });
   const path = 'frontend-next/scripts/lint-tiers-baseline.json';
@@ -184,25 +169,17 @@ test('a hand raise is caught against the baseline at the merge base, else agains
   // On the merge base: the reference is the line's file.
   commit(path, { 'a.tsx': { 'compose-only': 5 } }, 'raise');
   expect(baselineReference(path, repo)).toEqual({ 'a.tsx': { 'compose-only': 2 } });
-  expect(raisedOver({ 'a.tsx': { 'compose-only': 5 } }, baselineReference(path, repo))).toHaveLength(1);
   // Absent at the merge base: the reference is the file as the first branch commit that added it wrote it.
   const fresh = 'frontend-next/src/design-baseline.json';
   commit(fresh, { 'b.tsx': { mdx: 1 } }, 'add');
   commit(fresh, { 'b.tsx': { mdx: 1 }, 'c.tsx': { mdx: 1 } }, 'raise by a new key');
   const reference = baselineReference(fresh, repo);
   expect(reference).toEqual({ 'b.tsx': { mdx: 1 } });
-  expect(raisedOver({ 'b.tsx': { mdx: 1 }, 'c.tsx': { mdx: 1 } }, reference)).toHaveLength(1);
   // A delete and a re-add with raised counts keeps the first add as the reference.
   git('rm', '-q', fresh);
   git('commit', '-q', '-m', 'delete');
   commit(fresh, { 'b.tsx': { mdx: 3 } }, 're-add raised');
   expect(baselineReference(fresh, repo)).toEqual({ 'b.tsx': { mdx: 1 } });
-  expect(raisedOver({ 'b.tsx': { mdx: 3 } }, baselineReference(fresh, repo))).toHaveLength(1);
   expect(baselineReference('frontend-next/missing.json', repo)).toBeNull(); // never committed: skipped
 });
 
-test('the baseline only shrinks: a count below it fails until it is lowered', () => {
-  expect(compare([], { 'a.tsx': { 'compose-only': 2 } })).toEqual([
-    'a.tsx: compose-only: 0 left, the baseline says 2. Lower it: node scripts/lint-tiers.mjs --write-baseline'
-  ]);
-});

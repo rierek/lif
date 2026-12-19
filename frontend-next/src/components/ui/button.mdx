@@ -28,8 +28,14 @@ flowchart LR
   Button["Button (Atom)"]:::self
   Icon["Icon (Atom)"]
   Icon --> Button
+  Breadcrumb["Breadcrumb (Molecule)"]
+  Button -->|"appearance=link, size=small"| Breadcrumb
   Chip["Chip (Molecule)"]
   Button --> Chip
+  CopyButton["CopyButton (Molecule)"]
+  Button -->|"appearance=link, size=small"| CopyButton
+  Disclosure["Disclosure (Molecule)"]
+  Button -->|"appearance=link, size=small, appearance=outline"| Disclosure
   FoundNothing["FoundNothing (Molecule)"]
   Button -->|"appearance=outline"| FoundNothing
   GridRow["GridRow (Molecule)"]
@@ -50,6 +56,7 @@ flowchart LR
 - No pressed state: selection belongs to ToggleGroup.
 - A native `<button>`, not Base UI Button: Base UI added about 2 KB gzip to the first load (review of wave 5).
 - Compact on a fine pointer, 44 px under a coarse pointer (owner pick 2026-12-19, DESIGN.md Layout).
+- A `link` button is text: no box, the height of its line, also at `size="small"` (wave 6d: Show more, the ancestor steps, the copy id).
 
 ### Information
 

@@ -1,6 +1,7 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useMemo } from 'react';
-import { ItemContent, type ItemNav } from '@/components/item-detail/item-content';
+import { ItemContent } from '@/components/item-detail/item-content';
+import type { ItemNav } from '@/components/item-detail/item-link';
 import { ItemSideSheet, type ItemSideSheetProps } from '@/components/item-detail/item-side-sheet';
 
 export type ItemDetailsProps = Omit<ItemSideSheetProps, 'children'> & {
@@ -26,7 +27,7 @@ export default function ItemDetails({ onScope, ...sheet }: ItemDetailsProps) {
   );
   return (
     <ItemSideSheet {...sheet}>
-      <ItemContent id={sheet.id} nav={nav} />
+      <ItemContent key={sheet.id} id={sheet.id} nav={nav} />
     </ItemSideSheet>
   );
 }

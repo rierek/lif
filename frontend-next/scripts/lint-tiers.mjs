@@ -9,12 +9,10 @@
 //                     no className, no style (also not in a spread object literal) and one JSX part.
 // - retired-name:     no import of a file that the register marks retired.
 // - page-root:        a view (a route `component` in src/router.tsx) returns a Layout at its root (SplitView, AppShell).
-// Today's violations are frozen in lint-tiers-baseline.json: a new one fails, and a count below the baseline
-// fails until the baseline is lowered (`node scripts/lint-tiers.mjs --write-baseline`). The baseline may not
-// grow over its reference: its state at the merge base with the integration line (BASE_LINE), else the first
-// commit that added it.
+// Every violation fails: the frozen baseline reached zero in wave 6d and is gone. `baselineReference`
+// stays for the docs baseline of src/design/design.test.ts.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { parseAst } from 'vite';
 
@@ -75,18 +73,6 @@ export function baselineReference(path, cwd) {
   } catch {
     return null;
   }
-}
-
-/** The entries of `baseline` (counts per file and rule) above its reference `base`: a hand raise. */
-export function raisedOver(baseline, base) {
-  const problems = [];
-  for (const [file, rules] of Object.entries(baseline)) {
-    for (const [rule, n] of Object.entries(rules)) {
-      const allowed = base[file]?.[rule] ?? 0;
-      if (n > allowed) problems.push(`${file}: ${rule}: the baseline says ${n}, its reference ${allowed}. The baseline only shrinks; fix the violation instead.`);
-    }
-  }
-  return problems;
 }
 
 function* nodes(node) {
@@ -341,58 +327,8 @@ export function scan(app) {
   return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 
-/** Violations counted per file and rule. */
-export function countOf(violations) {
-  const counts = {};
-  for (const { file, rule } of violations) {
-    counts[file] ??= {};
-    counts[file][rule] = (counts[file][rule] ?? 0) + 1;
-  }
-  return counts;
-}
-
-/** The problems of `violations` against `baseline` (counts per file and rule): new violations and stale counts. */
-export function compare(violations, baseline) {
-  const counts = countOf(violations);
-  const problems = [];
-  for (const [file, rules] of Object.entries(counts)) {
-    for (const [rule, n] of Object.entries(rules)) {
-      const allowed = baseline[file]?.[rule] ?? 0;
-      if (n <= allowed) continue;
-      for (const v of violations.filter((v) => v.file === file && v.rule === rule)) problems.push(`${v.file}:${v.line}: ${v.rule}: ${v.message}`);
-      if (allowed) problems.push(`${file}: ${rule}: ${n} found, the baseline allows ${allowed}; fix the new one above.`);
-    }
-  }
-  for (const [file, rules] of Object.entries(baseline)) {
-    for (const [rule, allowed] of Object.entries(rules)) {
-      const n = counts[file]?.[rule] ?? 0;
-      if (n < allowed) problems.push(`${file}: ${rule}: ${n} left, the baseline says ${allowed}. Lower it: node scripts/lint-tiers.mjs --write-baseline`);
-    }
-  }
-  return problems;
-}
-
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const app = resolve(import.meta.dirname, '..');
-  const baselinePath = join(import.meta.dirname, 'lint-tiers-baseline.json');
-  const baseline = existsSync(baselinePath) ? JSON.parse(read(baselinePath)) : {};
-  const violations = scan(app);
-  const problems = compare(violations, baseline);
-  const base = baselineReference('frontend-next/scripts/lint-tiers-baseline.json', app);
-  if (base) problems.push(...raisedOver(baseline, base));
-  else console.error('lint-tiers: note: git or the reference of the baseline is unavailable; the hand-raise check is skipped.');
-  if (process.argv.includes('--write-baseline')) {
-    const counts = countOf(violations);
-    const raised = existsSync(baselinePath) && Object.entries(counts).some(([f, r]) => Object.entries(r).some(([k, n]) => n > (baseline[f]?.[k] ?? 0)));
-    if (raised) {
-      console.error(problems.join('\n'));
-      console.error('lint-tiers: the baseline only shrinks; fix the new violations above first.');
-      process.exit(1);
-    }
-    const sorted = Object.fromEntries(Object.keys(counts).sort().map((f) => [f, Object.fromEntries(Object.entries(counts[f]).sort())]));
-    writeFileSync(baselinePath, `${JSON.stringify(sorted, null, 2)}\n`);
-    process.exit(0);
-  }
-  for (const p of problems) console.error(p);
-  process.exit(problems.length ? 1 : 0);
+  const violations = scan(resolve(import.meta.dirname, '..'));
+  for (const v of violations) console.error(`${v.file}:${v.line}: ${v.rule}: ${v.message}`);
+  process.exit(violations.length ? 1 : 0);
 }

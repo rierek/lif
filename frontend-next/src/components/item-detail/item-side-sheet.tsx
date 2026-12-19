@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { SideSheet, type SideSheetProps } from '@/components/ui/side-sheet';
 import { useItem, useStoreLoaded } from '@/lib/use-items';
-import { ItemHeaderMeta } from './header-meta';
+import { ItemHeaderMeta } from './item-meta';
 
 export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'meta' | 'children'> & {
   /** The item the sheet shows; it stays while the sheet leaves. */

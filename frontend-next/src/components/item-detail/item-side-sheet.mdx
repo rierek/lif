@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemSideSheet["ItemSideSheet (Organism)"]:::self
+  ItemMeta["ItemMeta (Molecule)"]
+  ItemMeta --> ItemSideSheet
   SideSheet["SideSheet (Molecule)"]
   SideSheet --> ItemSideSheet
   ItemDetails["ItemDetails (Page)"]

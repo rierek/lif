@@ -1,0 +1,64 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './breadcrumb.stories';
+
+<Meta of={Stories} />
+
+# Breadcrumb
+
+## Purpose
+
+A trail of steps in small muted text, each followed by a slash; a step that can be chosen is a link-like button.
+
+Use it for the ancestors of an item above its parent. Navigation between pages is NavigationList.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Breadcrumb["Breadcrumb (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=link, size=small"| Breadcrumb
+  ItemContent["ItemContent (Organism)"]
+  Breadcrumb -->|"label=Ancestors"| ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- New in wave 6d for the ancestors in the item properties; the steps are Button atoms (`link`), so a long name wraps left-aligned instead of centred.
+
+### Information
+
+Steps with or without an action.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A `navigation` landmark named by `label` with an ordered list; the slashes are generated content. A step with an action is a button.
+
+Choosing a step runs its action.
+
+<Canvas of={Stories.interactionSelect} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

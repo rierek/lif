@@ -10,7 +10,7 @@ import { GroupLabel } from '@/components/ui/group-label';
 import { Stack } from '@/components/ui/stack';
 import { entryBadge, useWorkflow } from '@/lib/workflow';
 import { itemTableColumns, ofItem } from './columns';
-import { TitleCell } from './title-cell';
+import { ItemTitle } from '@/components/item/item-title';
 import { buildLines, lineKey, type Line } from './model';
 import { useFillHeight } from './use-fill-height';
 
@@ -62,7 +62,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
         ),
       type: ofItem((l) => <Badge {...entryBadge(workflow.type(l.row.type))} data-testid="type" />, null),
       priority: ofItem((l) => <Badge {...entryBadge(workflow.priority(l.row.priority))} data-testid="priority" />, null),
-      title: ofItem((l) => <TitleCell id={l.row.id} title={l.row.title} />, null)
+      title: ofItem((l) => <ItemTitle id={l.row.id} title={l.row.title} />, null)
     };
     return itemTableColumns(workflow).map((column) => ({ ...column, cell: cells[column.id] }));
   }, [workflow]);

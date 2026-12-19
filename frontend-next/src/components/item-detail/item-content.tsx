@@ -1,77 +1,29 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from 'urql';
 import { ItemBodyDocument } from '@/graphql/generated';
 import { useBlocked, useBlockedSettled } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
 import { useItem, useSnapshot } from '@/lib/use-items';
+import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Icon } from '@/components/ui/icon';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
+import { DescriptionItem, DescriptionList } from '@/components/ui/description-list';
+import { DetailGrid } from '@/components/ui/detail-grid';
+import { Disclosure } from '@/components/ui/disclosure';
+import { List } from '@/components/ui/list';
+import { Section } from '@/components/ui/section';
+import { Text } from '@/components/ui/text';
+import { Timestamp } from '@/components/ui/timestamp';
 import { useWorkflow } from '@/lib/workflow';
 import type { OrderConfig } from '@/lib/order';
-import {
-  ancestors,
-  blockers,
-  children as childRows,
-  extraEntries,
-  formatStamp,
-  linkedTo,
-  relations,
-  relativeStamp,
-  type Relation
-} from './item-detail-model';
-import { Description } from './description';
-import { ItemMeta } from './header-meta';
+import { ancestors, blockers, children as childRows, extraEntries, linkedTo, relations } from './item-detail-model';
+import { GatedMarkdown } from './gated-markdown';
+import type { ItemNav } from './item-link';
+import { ItemMeta } from './item-meta';
+import { RelationList } from './relation-list';
 
-/** What the host of the content decides: where an item opens and what scoping the list means. */
-export interface ItemNav {
-  /** The address of an item, for the link (copy, open in a new tab). */
-  href: (id: string) => string;
-  /** Open an item in the same drawer. */
-  open: (id: string) => void;
-  /** Scope the list to an item; the drawer stays open on the item it shows. */
-  scope: (id: string) => void;
-}
-
-function ItemLink({ nav, id, title, children }: { nav: ItemNav; id: string; title?: string; children: ReactNode }) {
-  const go = (event: MouseEvent) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; // the browser opens it
-    event.preventDefault();
-    nav.open(id);
-  };
-  return (
-    <a href={nav.href(id)} onClick={go} title={title} className="min-w-0 flex-1 line-clamp-2 wrap-anywhere underline-offset-2 hover:underline">
-      {children}
-    </a>
-  );
-}
-
-/** The status of a related item as its glyph, centred on the first line of the title beside it. */
-function StatusIcon({ status }: { status: string }) {
-  const entry = useWorkflow().status(status);
-  return (
-    <span className="flex h-5 shrink-0 items-center">
-      <Icon glyph={entry.glyph} tone={entry.color} label={entry.name} data-testid="status" data-known={entry.known} data-color={entry.color} />
-    </span>
-  );
-}
-
-// A related item is a status glyph and its title; the title gets the room (two lines at most, the full title in the tooltip).
-const rowClass = 'flex items-start gap-2 py-1';
-// Every main-column item: pinned to column 1, so the main items stack there whatever the side column holds (properties or none).
-const mainCol = '@3xl:col-start-1';
-
-function Group({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className={`grid grid-cols-1 gap-1 ${mainCol}`}>
-      <h3 id={id} className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-        {title}
-        {count !== undefined && <span className="ml-1 font-normal">({count})</span>}
-      </h3>
-      {children}
-    </section>
-  );
-}
+// The whole description opens in a dialog that stays out of the first load.
+const DescriptionModal = lazy(() => import('./description-modal').then((m) => ({ default: m.DescriptionModal })));
 
 /** The empty relation groups as one muted line: "Not blocking, not blocked." */
 const sentence = (parts: string[]) => {
@@ -79,81 +31,19 @@ const sentence = (parts: string[]) => {
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
 };
 
-const OTHER_SIDE = 'Listed on the other item';
+type ItemContentProps = {
+  /** The open item. The host mounts the content anew for another item (`key={id}`), so no state of one item leaks into the next. */
+  id: string;
+  /** Where a related item opens and what scoping the list means. */
+  nav: ItemNav;
+};
 
-function RelationList({ nav, entries }: { nav: ItemNav; entries: Relation[] }) {
-  return (
-    <ul>
-      {entries.map((entry) => (
-        <li key={entry.id} data-testid="relation" data-done={entry.done} className={rowClass}>
-          <StatusIcon status={entry.status} />
-          <ItemLink nav={nav} id={entry.id} title={entry.title}>
-            <span className={entry.done ? 'text-text-muted line-through' : undefined}>{entry.title}</span>
-          </ItemLink>
-          {!entry.here && (
-            <svg
-              role="img"
-              aria-label={OTHER_SIDE}
-              data-testid="listed-other"
-              viewBox="0 0 16 16"
-              className="mt-1 size-3.5 shrink-0 text-text-muted"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <title>{OTHER_SIDE}</title>
-              <path d="M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3" />
-            </svg>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** A value of an extra key: long prose shows two lines and opens in place. */
-function Value({ value }: { value: string }) {
-  const long = value.length > 100 || value.includes('\n');
-  const [more, setMore] = useState(false);
-  return (
-    <>
-      <span className={long && !more ? 'line-clamp-2 whitespace-pre-wrap wrap-anywhere' : 'block whitespace-pre-wrap wrap-anywhere'}>{value}</span>
-      {long && (
-        <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="text-xs text-text-muted underline-offset-2 hover:underline">
-          {more ? 'Show less' : 'Show more'}
-        </button>
-      )}
-    </>
-  );
-}
-
-function Prop({ label, testId, children }: { label: string; testId?: string; children: ReactNode }) {
-  return (
-    <div className="contents">
-      <dt data-testid={testId && `${testId}-key`} className="pt-0.5 text-xs text-text-muted wrap-anywhere">
-        {label}
-      </dt>
-      <dd data-testid={testId} className="min-w-0">
-        {children}
-      </dd>
-    </div>
-  );
-}
-
-const Heading = ({ id, children }: { id: string; children: ReactNode }) => (
-  <h3 id={id} className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-    {children}
-  </h3>
-);
-
-/** The whole item, read only. Mount it with the id of the open item; the host gives the navigation and shows the title in its own header. */
-export function ItemContent({ id, nav }: { id: string; nav: ItemNav }) {
-  return <Content key={id} id={id} nav={nav} />;
-}
-
-function Content({ id, nav }: { id: string; nav: ItemNav }) {
+/**
+ * The whole item, read only; the host gives the navigation and shows the title in its own header. One column in reading order (also the
+ * DOM and Tab order): state, properties, relations, description, attachments, file. From a wide container the properties and the file
+ * move to the side column (DetailGrid).
+ */
+export function ItemContent({ id, nav }: ItemContentProps) {
   const stored = useItem(id);
   const { rows } = useSnapshot();
   const workflow = useWorkflow();
@@ -216,61 +106,27 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
   const blockers_ = item ? blockers(item.activeBlockers, item.blockedBy, rows) : [];
   const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows, isArchive) : [];
   const blockedBy = item ? relations(item.blockedBy, row?.blockedByIds ?? [], rows, isArchive) : [];
-  const propsId = `${useId()}-properties`;
-  const fileId = `${useId()}-file`;
   const hasProps = (row?.parentId && parent) || (row && row.tags.length > 0) || extra.length > 0;
-
-  // One column, in reading order (also the DOM and Tab order): state, properties, relations, description, attachments, file. From the `@3xl`
-  // width of the container on, the properties and the file move to the side column by grid placement; the rest stays in the main column.
-  // `main` is the number of main-column items: the properties span those rows plus a flexible last row, the file sits below them.
-  const showHeader = !stored && item !== undefined;
-  const showState = blocked || !!item?.implicitStatus;
-  const showDescription = item !== undefined && item.body.trim() !== '';
-  const showAttachments = item !== undefined && item.attachments.length > 0;
   const emptyGroups = [kids.length === 0 && 'no children', blocking.length === 0 && 'not blocking', blockedBy.length === 0 && 'not blocked'].filter(
     (text): text is string => !!text
   );
-  const main = [
-    showHeader,
-    showState,
-    !!error,
-    missing,
-    !data && !error,
-    kids.length > 0,
-    blocking.length > 0,
-    blockedBy.length > 0,
-    item !== undefined && emptyGroups.length > 0,
-    showDescription,
-    showAttachments
-  ].filter(Boolean).length;
-  const layout = {
-    '--main': main + 1,
-    '--file': hasProps ? main + 2 : 1,
-    '--file-span': hasProps ? 1 : main + 1,
-    '--rows': `${main > 0 ? `repeat(${main}, auto) ` : ''}1fr auto`
-  } as CSSProperties;
+  // The embeds a person loaded, shared by the preview and the dialog; the dialog returns the focus to its button.
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
+  const load = useCallback((key: string) => setLoaded((prev) => new Set(prev).add(key)), []);
+  const [reading, setReading] = useState(false);
+  const readAll = useRef<HTMLButtonElement>(null);
 
   return (
-    <div className="@container">
-      <article
-        data-testid="details"
-        style={layout}
-        className="grid grid-cols-1 gap-5 @3xl:grid-cols-[minmax(0,75ch)_20rem] @3xl:justify-center @3xl:gap-x-8 @3xl:[grid-template-rows:var(--rows)]"
-      >
-        {!stored && item && (
-          <header className={`grid grid-cols-1 gap-1 ${mainCol}`}>
-            <h2 data-testid="title" className="text-base font-semibold">
-              {item.title}
-            </h2>
-            <ItemMeta id={id} row={row} />
-          </header>
-        )}
-        {(blocked || item?.implicitStatus) && (
-          <section aria-label="State" className={`grid grid-cols-1 gap-1 ${mainCol}`}>
+    <DetailGrid
+      data-testid="details"
+      lead={[
+        !stored && item && <ItemMeta key="header" id={id} row={row} title={item.title} />,
+        (blocked || item?.implicitStatus) && (
+          <Section key="state" title="State" labelOnly>
             {item?.implicitStatus && (
-              <p data-testid="implicit-status" className="text-xs text-text-muted">
+              <Text variant="meta" data-testid="implicit-status">
                 {item.implicitStatus} from {implicit?.title ?? item.implicitStatusFrom}
-              </p>
+              </Text>
             )}
             {blocked && (
               <Badge appearance="outline" data-testid="blocked">
@@ -278,150 +134,120 @@ function Content({ id, nav }: { id: string; nav: ItemNav }) {
               </Badge>
             )}
             {blockers_.length > 0 && (
-              <ul aria-label="Active blockers">
-                {blockers_.map((blocker) => (
-                  <li key={blocker.id} data-testid="blocker" className={rowClass}>
-                    <StatusIcon status={blocker.status} />
-                    <ItemLink nav={nav} id={blocker.id} title={blocker.title}>
-                      {blocker.title}
-                    </ItemLink>
-                    {blocker.fromParent && <span className="shrink-0 text-xs text-text-muted">from a parent</span>}
-                  </li>
-                ))}
-              </ul>
+              <RelationList
+                nav={nav}
+                label="Active blockers"
+                rowTestId="blocker"
+                entries={blockers_.map((b) => ({ id: b.id, title: b.title, status: b.status, note: b.fromParent ? 'from a parent' : undefined }))}
+              />
             )}
-          </section>
-        )}
-
-        {hasProps && (
-          <section aria-labelledby={propsId} className="grid grid-cols-1 gap-1 @3xl:col-start-2 @3xl:row-start-1 @3xl:row-span-(--main) @3xl:self-start">
-            <Heading id={propsId}>Properties</Heading>
-            <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+          </Section>
+        )
+      ]}
+      side={
+        hasProps && (
+          <Section title="Properties">
+            <DescriptionList>
               {row?.parentId && parent && (
-                <Prop label="Parent" testId="parent">
+                <DescriptionItem label="Parent" testId="parent">
                   {chain.length > 1 && (
-                    <nav aria-label="Ancestors" className="text-xs text-text-muted">
-                      <ol className="flex flex-wrap gap-x-1">
-                        {chain.slice(0, -1).map((ancestor) => (
-                          <li key={ancestor.id} className="after:ml-1 after:content-['/']">
-                            {ancestor.row ? (
-                              <button type="button" className="underline-offset-2 hover:underline" onClick={() => nav.scope(ancestor.id)}>
-                                {ancestor.row.title}
-                              </button>
-                            ) : (
-                              <span>{ancestor.id}</span>
-                            )}
-                          </li>
-                        ))}
-                      </ol>
-                    </nav>
+                    <Breadcrumb
+                      label="Ancestors"
+                      items={chain.slice(0, -1).map((a) => (a.row ? { id: a.id, label: a.row.title, onSelect: () => nav.scope(a.id) } : { id: a.id, label: a.id }))}
+                    />
                   )}
                   {parent.row ? (
-                    <p className={rowClass}>
-                      <StatusIcon status={parent.row.status} />
-                      <ItemLink nav={nav} id={parent.id} title={parent.row.title}>
-                        {parent.row.title}
-                      </ItemLink>
-                    </p>
+                    <RelationList nav={nav} entries={[{ id: parent.id, title: parent.row.title, status: parent.row.status }]} />
                   ) : (
-                    <p>{parent.id}</p>
+                    <Text variant="id">{parent.id}</Text>
                   )}
-                </Prop>
+                </DescriptionItem>
               )}
               {row && row.tags.length > 0 && (
-                <Prop label="Tags">
-                  <ul aria-label="Tags" className="flex flex-wrap gap-1">
+                <DescriptionItem label="Tags">
+                  <List direction="row" label="Tags">
                     {row.tags.map((tag) => (
-                      <li key={tag} className="rounded-sm border border-border px-1 text-xs">
+                      <Badge key={tag} appearance="outline">
                         {tag}
-                      </li>
+                      </Badge>
                     ))}
-                  </ul>
-                </Prop>
+                  </List>
+                </DescriptionItem>
               )}
               {extra.map(({ key, value }) => (
-                <Prop key={key} label={key} testId="extra">
-                  <Value value={value} />
-                </Prop>
+                <DescriptionItem key={key} label={key} testId="extra">
+                  <Disclosure>{value}</Disclosure>
+                </DescriptionItem>
               ))}
-            </dl>
-          </section>
-        )}
-        {error && <p role="alert" className={mainCol}>The item could not be loaded: {error.message}</p>}
-        {missing && <p role="alert" className={mainCol}>This item does not exist.</p>}
-        {!data && !error && <p role="status" className={mainCol}>Loading</p>}
-
-        {kids.length > 0 && (
-          <Group title="Children" count={kids.length}>
-            <ul>
-              {kids.map((child) => (
-                <li key={child.id} data-testid="child" className={rowClass}>
-                  <StatusIcon status={child.status} />
-                  <ItemLink nav={nav} id={child.id} title={child.title}>
-                    {child.title}
-                  </ItemLink>
-                </li>
-              ))}
-            </ul>
-          </Group>
-        )}
-        {blocking.length > 0 && (
-          <Group title="Blocking">
-            <RelationList nav={nav} entries={blocking} />
-          </Group>
-        )}
-        {blockedBy.length > 0 && (
-          <Group title="Blocked by">
-            <RelationList nav={nav} entries={blockedBy} />
-          </Group>
-        )}
-        {item !== undefined && emptyGroups.length > 0 && (
-          <p data-testid="no-relations" className={`text-sm text-text-muted ${mainCol}`}>
+            </DescriptionList>
+          </Section>
+        )
+      }
+      main={[
+        error && <Alert key="error">The item could not be loaded: {error.message}</Alert>,
+        missing && <Alert key="missing">This item does not exist.</Alert>,
+        !data && !error && (
+          <Text key="loading" variant="body" role="status">
+            Loading
+          </Text>
+        ),
+        kids.length > 0 && (
+          <Section key="children" title="Children" count={kids.length}>
+            <RelationList nav={nav} rowTestId="child" entries={kids} />
+          </Section>
+        ),
+        blocking.length > 0 && (
+          <Section key="blocking" title="Blocking">
+            <RelationList nav={nav} rowTestId="relation" entries={blocking.map((r) => ({ ...r, otherSide: !r.here }))} />
+          </Section>
+        ),
+        blockedBy.length > 0 && (
+          <Section key="blocked-by" title="Blocked by">
+            <RelationList nav={nav} rowTestId="relation" entries={blockedBy.map((r) => ({ ...r, otherSide: !r.here }))} />
+          </Section>
+        ),
+        item !== undefined && emptyGroups.length > 0 && (
+          <Text key="no-relations" variant="description" data-testid="no-relations">
             {emptyGroups.length === 3 ? 'No children, not blocking, not blocked.' : sentence(emptyGroups)}
-          </p>
-        )}
-
-        {item && item.body.trim() !== '' && (
-          <Group title="Description">
-            <Description title={row?.title ?? item.title} source={item.body} />
-          </Group>
-        )}
-        {item && item.attachments.length > 0 && (
-          <Group title="Attachments">
-            <ul className="grid gap-1">
-              {item.attachments.map((name) => (
-                <li key={name} className="wrap-anywhere">
-                  {name}
-                </li>
-              ))}
-            </ul>
-          </Group>
-        )}
-
-        {item && (
-          <section aria-labelledby={fileId} className="grid grid-cols-1 gap-1 @3xl:col-start-2 @3xl:row-start-(--file) @3xl:row-span-(--file-span) @3xl:self-start">
-            <Heading id={fileId}>File</Heading>
-            <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs text-text-muted">
-              <dt>Created</dt>
-              <dd>{row?.createdAt ? <time dateTime={row.createdAt} title={formatStamp(row.createdAt)}>{relativeStamp(row.createdAt)}</time> : null}</dd>
-              <dt>Updated</dt>
-              <dd>{row?.updatedAt ? <time dateTime={row.updatedAt} title={formatStamp(row.updatedAt)}>{relativeStamp(row.updatedAt)}</time> : null}</dd>
-              <dt>Etag</dt>
-              <dd data-testid="etag" className="font-mono break-all">
+          </Text>
+        ),
+        item && item.body.trim() !== '' && (
+          <Section key="description" title="Description">
+            <Disclosure form="preview" openLabel="Read full description" onOpen={() => setReading(true)} openRef={readAll}>
+              <GatedMarkdown source={item.body} loaded={loaded} onLoad={load} />
+            </Disclosure>
+            {reading && (
+              <Suspense fallback={null}>
+                <DescriptionModal title={row?.title ?? item.title} source={item.body} loaded={loaded} onLoad={load} onClose={() => setReading(false)} returnTo={readAll} />
+              </Suspense>
+            )}
+          </Section>
+        ),
+        item && item.attachments.length > 0 && (
+          <Section key="attachments" title="Attachments">
+            <List>{item.attachments}</List>
+          </Section>
+        )
+      ]}
+      foot={
+        item && (
+          <Section title="File">
+            <DescriptionList size="small">
+              <DescriptionItem label="Created">{row?.createdAt ? <Timestamp value={row.createdAt} /> : null}</DescriptionItem>
+              <DescriptionItem label="Updated">{row?.updatedAt ? <Timestamp value={row.updatedAt} /> : null}</DescriptionItem>
+              <DescriptionItem label="Etag" testId="etag" mono>
                 {item.etag}
-              </dd>
-              <dt>Order</dt>
-              <dd data-testid="order" className="font-mono">
+              </DescriptionItem>
+              <DescriptionItem label="Order" testId="order" mono>
                 {row?.order}
-              </dd>
-              <dt>Path</dt>
-              <dd data-testid="path" className="font-mono break-all">
+              </DescriptionItem>
+              <DescriptionItem label="Path" testId="path" mono>
                 {item.path}
-              </dd>
-            </dl>
-          </section>
-        )}
-      </article>
-    </div>
+              </DescriptionItem>
+            </DescriptionList>
+          </Section>
+        )
+      }
+    />
   );
 }

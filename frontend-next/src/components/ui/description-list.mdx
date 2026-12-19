@@ -1,0 +1,71 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './description-list.stories';
+
+<Meta of={Stories} />
+
+# DescriptionList
+
+## Purpose
+
+Terms and their values in two columns: the term in a narrow column, the value beside it.
+
+Use it for properties and facts of a record. A table of many records is the DataTable.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DescriptionList["DescriptionList (Molecule)"]:::self
+  ItemContent["ItemContent (Organism)"]
+  DescriptionList -->|"size=small"| ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Was the inline `Prop` of ItemContent and the File list (wave 6d), catalogue 118.
+- `DescriptionItem` reads the size of its list, so a term needs no props of its own.
+
+### Information
+
+Default or small.
+
+## Variants
+
+### Small
+
+#### Purpose
+
+Facts in small muted text throughout; code values in monospace (the file of an item).
+
+#### Preview
+
+<Canvas of={Stories.varSmall} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+A `dl` with `dt` and `dd` pairs (each pair grouped in a `div`, which the HTML standard allows).
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

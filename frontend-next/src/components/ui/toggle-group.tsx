@@ -14,9 +14,11 @@ export interface ToggleOption {
 interface ToggleGroupProps {
   /** The accessible name of the group. */
   label: string;
+  /** The options in order: a value, the visible label (or with `icon` the name and tooltip), a test ID. */
   options: readonly ToggleOption[];
   /** The pressed values: one for a single choice, any number with `multiple`. */
   value: readonly string[];
+  /** Called with the next pressed values when a person presses an option. */
   onValueChange: (value: string[]) => void;
   /** Several options may be pressed at once. A single choice never lets go of its last value. */
   multiple?: boolean;

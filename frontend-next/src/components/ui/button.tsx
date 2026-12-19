@@ -29,16 +29,31 @@ const buttonVariants = cva(
 );
 
 type Content =
-  /** An icon alone: `label` is required, it is the accessible name and the tooltip. */
-  | { icon: Glyph; label: string; children?: ReactNode }
-  /** Text, with an icon before it or not; `label` then overrides the accessible name. */
-  | { icon?: Glyph; label?: string; children: ReactNode };
+  // An icon alone: `label` is required.
+  | {
+      /** The glyph (`ChevronRight`, a lif glyph); without text the Button is the icon variant. */
+      icon: Glyph;
+      /** The accessible name and the tooltip; required for an icon alone. */
+      label: string;
+      /** The text after the icon; leave it out for the icon variant. */
+      children?: ReactNode;
+    }
+  // Text, with an icon before it or not.
+  | {
+      /** A glyph before the text: the icon-text variant. */
+      icon?: Glyph;
+      /** Overrides the accessible name the text gives; it is also the tooltip. */
+      label?: string;
+      /** The text: the text or icon-text variant. */
+      children: ReactNode;
+    };
 
 export type ButtonProps = Content & {
   /** The look: `ghost` (quiet, the default), `outline` (framed), `link` (text only), `danger` (destructive). */
   appearance?: 'ghost' | 'outline' | 'link' | 'danger';
   /** `default` is `--control-height`; `small` is a 24 px box for rows, with the hit area of the row. */
   size?: 'default' | 'small';
+  /** Classes of a composer that owns the look around it (ToggleGroup options); not for one-off styling. */
   className?: string;
 } & Omit<ComponentProps<'button'>, 'children' | 'className'>;
 

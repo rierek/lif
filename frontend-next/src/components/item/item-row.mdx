@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './item-row.stories';
 
 <Meta of={Stories} />
@@ -9,37 +9,68 @@ import * as Stories from './item-row.stories';
 
 One item as a row: type, title, ID, status glyph, progress and the item menu; in a tree also the toggle and the guide lines. It was TreeRow.
 
-## When
-
 Use it for the rows of an item list (no `level`) and of an item tree (`level` set).
 
-## Props
-
-- `row`: the item.
-- `level`: tree depth; unset for a list row.
-- `progress`, `expanded`, `onToggle`: container rows.
-- `current`: the row open in the preview.
-- `actions`: the item menu.
-- `onOpen`: click, Enter or Space on the row.
-
-## States
-
-Hover wash, current wash, focus ring; a done row recedes by colour.
-
-## Accessibility
-
-A `row` with gridcells inside a grid or treegrid; in a tree it carries `aria-level` and `aria-expanded`. The toggle and the menu keep their keys to themselves.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
+## Decisions & Information
+
+- Renamed from TreeRow; the register ID `lif.molecule.tree-row` stays.
+- One naming scheme for list and tree rows: without `level` it is a list row (owner, 2026-12-19).
+- The owner wants ItemRow as an Organism (2026-12-19); the level changes in a later wave by register commit and review.
+
+### Information
+
+Hover wash, current wash, focus ring; a done row recedes by colour.
+
+## Variants
+
+### Tree
+
+#### Purpose
+
+The sample items as a tree, depth 0 to 3: guide lines, long titles that truncate (the full title is the tooltip), done rows dimmed, the third row current.
+
+#### Preview
+
 <Canvas of={Stories.varTree} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Current
+
+#### Purpose
+
+The row open in the preview: the current wash.
+
+#### Preview
 
 <Canvas of={Stories.stateCurrent} />
 
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `row` with gridcells inside a grid or treegrid; in a tree it carries `aria-level` and `aria-expanded`. The toggle and the menu keep their keys to themselves.
+
+In a tree the toggle only expands and collapses; it does not open the item.
+
 <Canvas of={Stories.interactionToggleChildren} />
 
+The kebab menu offers the item's actions; choosing one runs it and does not open the item.
+
 <Canvas of={Stories.interactionMenu} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

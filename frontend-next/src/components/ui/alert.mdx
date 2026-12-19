@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './alert.stories';
 
 <Meta of={Stories} />
@@ -9,24 +9,34 @@ import * as Stories from './alert.stories';
 
 A message about a failure: an icon and the text in the danger colour.
 
-## When
-
 Use it for an error the user can act on, such as a search the server cannot parse.
 
-## Props
+## Preview
 
-- `children`: the message.
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Decisions & Information
+
+None recorded.
+
+### Information
+
+It appears and disappears with the error.
+
+## Variants
+
+None.
 
 ## States
 
-It appears and disappears with the error.
+None.
 
 ## Accessibility
 
 `role="alert"`: the message is announced as it appears. The icon is decoration; the text carries the meaning.
 
-## Examples
+## Properties
 
-<Canvas of={Stories.Default} />
-
-<Controls of={Stories.Default} />
+<ArgTypes of={Stories.Default} />

@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './empty-state.stories';
 
 <Meta of={Stories} />
@@ -9,27 +9,46 @@ import * as Stories from './empty-state.stories';
 
 What a view shows when it has nothing to show: a message and the ways out.
 
-## When
-
 Use it for an empty list or a search that found nothing.
 
-## Props
-
-- `message`: what is missing and why.
-- `actions`: Buttons that change that.
-
-## States
-
-With or without actions.
-
-## Accessibility
-
-The message is plain text; the actions are Buttons with their own names.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
+## Decisions & Information
+
+- FoundNothing composes it (register).
+
+### Information
+
+With or without actions.
+
+## Variants
+
+### Actions
+
+#### Purpose
+
+The message and the ways out.
+
+#### Preview
+
 <Canvas of={Stories.varActions} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+The message is plain text; the actions are Buttons with their own names.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

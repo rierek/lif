@@ -8,6 +8,7 @@ type ChipProps = {
   value: string;
   /** Takes the chip away; the remove button carries `removeLabel` as its name. */
   onRemove: () => void;
+  /** The accessible name of the remove button (Clear scope). */
   removeLabel: string;
 } & { [data: `data-${string}`]: string | number | boolean | undefined };
 

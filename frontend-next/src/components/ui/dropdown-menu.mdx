@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './dropdown-menu.stories';
 
 <Meta of={Stories} />
@@ -9,28 +9,38 @@ import * as Stories from './dropdown-menu.stories';
 
 A menu of actions behind a trigger (catalogue: dropdown menu; the owner's kebab menu). Parts: DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator.
 
-## When
-
 Use it for the actions of one thing that do not fit beside it. A right-click menu is a context menu, not this.
 
-## Props
-
-- DropdownMenuTrigger `render`: the Button that opens it (icon variant, `EllipsisVertical`, outline).
-- DropdownMenuItem: `glyph`, `children` (the label), `appearance="danger"`, `onClick`.
-- DropdownMenuSeparator: a divider between groups.
-
-## States
-
-A highlighted item takes the inset wash; a danger item is red; the popup sits on the popover surface.
-
-## Accessibility
-
-Base UI Menu: the trigger is a button with `aria-haspopup`; arrow keys walk the items, Enter runs one, Escape closes and returns focus. Items are 44 px under a coarse pointer.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
+## Decisions & Information
+
+None recorded.
+
+### Information
+
+A highlighted item takes the inset wash; a danger item is red; the popup sits on the popover surface.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+Base UI Menu: the trigger is a button with `aria-haspopup`; arrow keys walk the items, Enter runs one, Escape closes and returns focus. Items are 44 px under a coarse pointer.
+
+Arrow keys walk the items, Enter runs one and closes the menu.
+
 <Canvas of={Stories.interactionKeyboard} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

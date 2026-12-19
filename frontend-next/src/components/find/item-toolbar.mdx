@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './item-toolbar.stories';
 
 <Meta of={Stories} />
@@ -9,32 +9,63 @@ import * as Stories from './item-toolbar.stories';
 
 The search, filters and sort of the items page: the FEK data-view toolbar, plus the switches only lif has (Blocked, Blocking) and the scope chip.
 
-## When
-
 The items page shows it above its ItemTable. With `compact` it is an icon bar for the top of a page: search opens into a field, the chips and one Clear all go below it.
 
-## Props
-
-- `state`, `onChange`: the data view state; `replace` marks the rest of the typing of a search.
-- `columns`, `rows`, `total`: the filter columns, the rows the server found, every item of the store.
-- `scopeLabel`, `error`: the title of the scope item; the server's message for a search it cannot parse.
-- `after`: the end of the bar (the Columns menu of the table).
-- `compact`: the icon bar.
-
-## States
-
-Plain, filtered (chips below the bar, a pressed switch), searching, a search error (an Alert under the bar).
-
-## Accessibility
-
-The search box is named Search items; Blocked and Blocking are pressed buttons in a named group; the scope chip's remove button is named Clear scope.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
+## Decisions & Information
+
+- The level changed from Molecule to Organism; the ID `lif.molecule.find-bar` stays (register).
+- It composes the FEK `DataViewToolbar`; `compact` turns on the icon bar (register).
+
+### Information
+
+Plain, filtered (chips below the bar, a pressed switch), searching, a search error (an Alert under the bar).
+
+## Variants
+
+### Compact
+
+#### Purpose
+
+The icon bar at the top right: search opens into a field, then filter, sort, view switch, settings and help.
+
+#### Preview
+
 <Canvas of={Stories.varCompact} />
 
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Filtered
+
+#### Purpose
+
+A filter, a scope and a switch are set: the chips stand below the bar, the Blocked switch is pressed.
+
+#### Preview
+
 <Canvas of={Stories.stateFiltered} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The search box is named Search items; Blocked and Blocking are pressed buttons in a named group; the scope chip's remove button is named Clear scope.
+
+In the icon bar one Clear all resets the filter, the scope and the switch.
+
+<Canvas of={Stories.interactionClearAll} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

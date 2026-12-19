@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './text.stories';
 
 <Meta of={Stories} />
@@ -9,32 +9,74 @@ import * as Stories from './text.stories';
 
 Text in one role: heading, title, body, description, label, meta, id or code. Size, line height and weight come from the `--text-<role>` tokens. It replaces IdText.
 
-## When
-
 Use it for every piece of text a composer sets, so an organism or page needs no type classes. Markdown prose keeps its own styles.
 
-## Props
-
-- `variant`: the role.
-- `tone`: `dim` or `danger`, overrides the colour of the role.
-- `render`: the element (`render={<h2 />}`); a span by default.
-
-## States
-
-The roles have no interactive states. `dim` recedes a done row by colour.
-
-## Accessibility
-
-Pick the element by meaning with `render` (a heading role on an `<h2>`); the role only sets the look. The colours of the roles meet AA on canvas, shell and group.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
+## Decisions & Information
+
+- Text roles come from type tokens (heading, description, id, ...); no role-specific atoms such as IdText (owner, 2026-12-19). IdText merged into `variant="id"`.
+
+### Information
+
+The roles have no interactive states. `dim` recedes a done row by colour.
+
+## Variants
+
+### Variants
+
+#### Purpose
+
+Every role: size, line height and weight come from the `--text-<role>` tokens, the colour from the role.
+
+#### Preview
+
 <Canvas of={Stories.Variants} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Appearance
+
+#### Purpose
+
+A tone overrides the colour of the role: `dim` for done rows, `danger` for an error.
+
+#### Preview
 
 <Canvas of={Stories.Appearance} />
 
+#### Decisions & Information
+
+None recorded.
+
+### Composition
+
+#### Purpose
+
+`render` sets the element: a heading role on an `<h2>`, a description, the quiet facts.
+
+#### Preview
+
 <Canvas of={Stories.Composition} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+Pick the element by meaning with `render` (a heading role on an `<h2>`); the role only sets the look. The colours of the roles meet AA on canvas, shell and group.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

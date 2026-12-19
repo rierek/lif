@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './view-switcher.stories';
 
 <Meta of={Stories} />
@@ -9,25 +9,34 @@ import * as Stories from './view-switcher.stories';
 
 The choice between the list and the tree of items, at the end of the toolbar.
 
-## When
-
 Use it where items show as a list or a tree. The tree view itself comes with its own item.
 
-## Props
+## Preview
 
-- `value`: `list` or `tree`.
-- `onValueChange`: the new view.
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Decisions & Information
+
+None recorded.
+
+### Information
+
+One option is pressed (grey wash).
+
+## Variants
+
+None.
 
 ## States
 
-One option is pressed (grey wash).
+None.
 
 ## Accessibility
 
 An icon ToggleGroup named View; each option is named List or Tree.
 
-## Examples
+## Properties
 
-<Canvas of={Stories.Default} />
-
-<Controls of={Stories.Default} />
+<ArgTypes of={Stories.Default} />

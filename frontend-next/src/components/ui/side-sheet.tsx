@@ -2,12 +2,15 @@ import { useRef, type ReactNode } from 'react';
 import { Drawer, DrawerContent, DrawerHeader } from '@/components/ui/drawer';
 
 export interface SideSheetProps {
+  /** The sheet is shown; the host owns it and answers `onClose`. */
   open: boolean;
   /** Docked beside the page (desk): not modal, and a press outside (a click on a row of the list) does not close it. Else the modal edge sheet. */
   docked: boolean;
   /** The side column of a `SplitView` the docked sheet portals into. `null` while the column is not there. */
   dock: HTMLElement | null;
+  /** The sheet takes the whole width (of the SplitView, or of the screen when modal). */
   expanded: boolean;
+  /** Called by the Expand and Collapse buttons, and with `false` when the sheet closes. */
   onExpandedChange: (expanded: boolean) => void;
   /** Every user close (button, Escape, outside press, swipe) asks through here; the host sets `open`. */
   onClose: () => void;
@@ -17,6 +20,7 @@ export interface SideSheetProps {
   title: ReactNode;
   /** One quiet line under the heading (an ID, a status). */
   meta?: ReactNode;
+  /** The content under the heading; it scrolls while the heading stays. */
   children: ReactNode;
 }
 

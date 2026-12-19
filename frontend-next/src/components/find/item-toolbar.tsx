@@ -10,9 +10,11 @@ import { ToggleGroup } from '@/components/ui/toggle-group';
 import type { Row } from '@/lib/live-store';
 
 export interface ItemToolbarProps {
+  /** The data view state the toolbar edits: search, facets, sort, switches and scope. */
   state: DataViewState;
   /** `replace`: the change takes the place of the history entry (the rest of the typing of a search). */
   onChange: (state: DataViewState, replace: boolean) => void;
+  /** The filter columns (`findColumns`): the facets the toolbar offers. */
   columns: readonly Column<Row>[];
   /** What the server found (search included): the toolbar counts the values of these rows and does not search them again. */
   rows: readonly Row[];

@@ -10,7 +10,6 @@ export const COMPONENT_AREAS = ['Layouts', 'Atoms', 'Molecules', 'Organisms'] as
 /** The areas whose story exports follow the rules R1-R3 (Atoms keep their axes). */
 export const EXPORT_AREAS = [...COMPONENT_AREAS, 'Pages'];
 export const ATOM_EXPORTS = ['Default', 'Variants', 'Appearance', 'Sizes', 'States', 'Composition'];
-export const MDX_SECTIONS = ['Purpose', 'When', 'Props', 'States', 'Accessibility', 'Examples'];
 const PREFIXES = ['var', 'state', 'interaction'];
 const BANNED = ['Base', 'Generic', 'Enhanced', 'Wrapper', 'Custom', 'New', 'V2', 'Container', 'Component'];
 const ITEM_ID = /\bbeans-[a-z0-9]{4}\b/;
@@ -189,15 +188,39 @@ export function registerProblems(register: string, stories: { file: string; titl
   return problems;
 }
 
-const h2 = (text: string) => [...text.replace(/```[\s\S]*?```/g, '').matchAll(/^## (.+?)\s*$/gm)].map((m) => m[1]);
+const noFences = (text: string) => text.replace(/```[\s\S]*?```/g, '');
+/** The parts of `text` under each heading of `level` (2 for `##`), in order; text before the first heading is dropped. */
+const split = (text: string, level: number): { title: string; body: string }[] => {
+  const marker = new RegExp(`^${'#'.repeat(level)} (.+?)\\s*$`, 'gm');
+  const heads = [...text.matchAll(marker)];
+  return heads.map((m, i) => ({ title: m[1], body: text.slice(m.index! + m[0].length, heads[i + 1]?.index ?? text.length) }));
+};
+const canvases = (text: string) => [...text.matchAll(/<Canvas\s+of=\{Stories\.(\w+)\}/g)].map((m) => m[1]);
+
+/** The H2 sections of a part Docs page, in order. */
+export const PART_SECTIONS = ['Purpose', 'Preview', 'Decisions & Information', 'Variants', 'States', 'Accessibility', 'Properties'];
+const STORY_HEADINGS = ['Purpose', 'Preview', 'Decisions & Information'];
+
+/** Where each story of a part goes on its Docs page: var (Atoms: the axis stories) under Variants, state under States, interaction under Accessibility. */
+export function placeOf(level: string, story: string): 'Preview' | 'Variants' | 'States' | 'Accessibility' | null {
+  if (story === 'Default') return 'Preview';
+  if (level === 'Atoms') return story === 'States' ? 'States' : ATOM_EXPORTS.includes(story) ? 'Variants' : null;
+  if (story.startsWith('var')) return 'Variants';
+  if (story.startsWith('state')) return 'States';
+  if (story.startsWith('interaction')) return 'Accessibility';
+  return null;
+}
 
 /**
  * R12. Every MDX: a story import has no file extension, and every `of={S.X}` names an export of the imported story file.
- * A component page (`component: true`, beside its story) imports `./<name>.stories`, binds `<Meta of>`, has the six
- * sections in order, and its Examples hold `<Canvas of>` and `<Controls of>`. `exportsOf` answers with the export names
- * of a story file the MDX imports (the specifier as written), or null for a file that is not there.
+ * A part Docs page (`part`: the level and the story exports of the story beside it) imports `./<name>.stories` and binds
+ * `<Meta of>`. Its H2 sections are PART_SECTIONS in order. Preview holds `<Canvas of>` and `<Controls of>` of Default;
+ * each var and state story (Atoms: the axis stories) shows once, in its section, in a `### <Name>` block with the
+ * headings `#### Purpose`, `#### Preview` (holding the Canvas), `#### Decisions & Information`; a section without such
+ * stories says "None."; each interaction story shows once under Accessibility; Properties holds `<ArgTypes of>` of
+ * Default. `exportsOf` answers with the export names of an imported story file (the specifier as written), or null.
  */
-export function mdxProblems(file: string, mdx: string, component: boolean, exportsOf: (spec: string) => string[] | null): string[] {
+export function mdxProblems(file: string, mdx: string, part: { level: string; exports: string[] } | null, exportsOf: (spec: string) => string[] | null): string[] {
   const problems: string[] = [];
   const imports = new Map<string, string>();
   for (const m of mdx.matchAll(/^import \* as (\w+) from '([^']+\.stories[^']*)';/gm)) {
@@ -211,13 +234,44 @@ export function mdxProblems(file: string, mdx: string, component: boolean, expor
     if (!names) problems.push(`${file}: '${spec}' is not there. Import the story file beside the page.`);
     else if (!names.includes(m[2])) problems.push(`${file}: of={${m[1]}.${m[2]}} names no export of '${spec}' (${names.join(', ')}).`);
   }
-  if (!component) return problems;
+  if (!part) return problems;
   const own = `./${baseName(file)}.stories`;
   if (![...imports.values()].includes(own)) problems.push(`${file}: import * as Stories from '${own}'; the page documents the story beside it.`);
   if (!/<Meta\s+of=\{/.test(mdx)) problems.push(`${file}: no \`<Meta of={...} />\`. Bind the page to its stories.`);
-  if (h2(mdx).join('|') !== MDX_SECTIONS.join('|')) problems.push(`${file}: the H2 sections are [${h2(mdx).join(', ')}]. Use exactly [${MDX_SECTIONS.join(', ')}], in this order.`);
-  const examples = /^## Examples\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(mdx)?.[1] ?? '';
-  if (!examples.includes('<Canvas of=') || !examples.includes('<Controls of=')) problems.push(`${file}: the Examples section needs \`<Canvas of={...} />\` and \`<Controls of={...} />\`.`);
+  const text = noFences(mdx);
+  const sections = split(text, 2);
+  const titles = sections.map((s) => s.title);
+  if (titles.join('|') !== PART_SECTIONS.join('|')) {
+    problems.push(`${file}: the H2 sections are [${titles.join(', ')}]. Use exactly [${PART_SECTIONS.join(', ')}], in this order.`);
+    return problems;
+  }
+  const body = (title: string) => sections.find((s) => s.title === title)!.body;
+  if (!body('Preview').includes('<Canvas of={Stories.Default} />') || !body('Preview').includes('<Controls of={Stories.Default} />')) {
+    problems.push(`${file}: Preview needs \`<Canvas of={Stories.Default} />\` and \`<Controls of={Stories.Default} />\`.`);
+  }
+  if (!body('Properties').includes('<ArgTypes of={Stories.Default} />')) problems.push(`${file}: Properties needs \`<ArgTypes of={Stories.Default} />\`; the props are documented by JSDoc in the part's file.`);
+  const all = canvases(text);
+  for (const story of part.exports) {
+    const place = placeOf(part.level, story);
+    if (!place) continue;
+    const count = all.filter((n) => n === story).length;
+    if (count !== 1) problems.push(`${file}: <Canvas of={Stories.${story}} /> appears ${count} times. Show each story once, under ${place}.`);
+    if (!canvases(body(place)).includes(story)) {
+      problems.push(`${file}: ${story} is not shown under ${place}. Embed it there with <Canvas of={Stories.${story}} />.`);
+      continue;
+    }
+    if (place !== 'Variants' && place !== 'States') continue;
+    const block = split(body(place), 3).find((b) => canvases(b.body).includes(story));
+    const h4 = block ? split(block.body, 4) : [];
+    if (!block || h4.map((h) => h.title).join('|') !== STORY_HEADINGS.join('|') || !canvases(h4[1].body).includes(story)) {
+      problems.push(`${file}: ${story} under ${place} needs its own \`### <Name>\` block with #### ${STORY_HEADINGS.join(', #### ')}, and the Canvas under #### Preview.`);
+    }
+  }
+  for (const place of ['Variants', 'States'] as const) {
+    if (!part.exports.some((s) => placeOf(part.level, s) === place) && !/^None\.$/m.test(body(place))) {
+      problems.push(`${file}: ${place} has no story; write the line "None." there.`);
+    }
+  }
   return problems;
 }
 
@@ -229,7 +283,7 @@ const storyObjects = (story: StoryFile): { where: string; value: Node }[] => [
 const lineOf = (code: string, start: number) => code.slice(0, start).split('\n').length;
 
 /**
- * R9, R13, R15-R17 on one story file. R13: a component story has `component:` and `satisfies Meta`. R15: an `on<Name>`
+ * R9, R13, R15-R17 on one story file. R13: a component story has `component:` and `satisfies Meta`, and no `autodocs` tag. R15: an `on<Name>`
  * arg is a `fn()` call; no `action` in `argTypes`. R16: an anonymous `render` calls no hook. R9/R17: no story sets
  * `a11y.test` or `a11y.disable`; an axe rule turns off only in a story (not in the meta), with a comment line right above
  * its `parameters` naming the lif item that fixes the cause.
@@ -240,6 +294,7 @@ export function storyFormProblems(story: StoryFile): string[] {
   if ((COMPONENT_AREAS as readonly string[]).includes(area(story))) {
     if (!propOf(story.meta, 'component')) problems.push(`${file}: the meta has no \`component:\`. Name the part the stories show.`);
     if (!story.satisfiesMeta) problems.push(`${file}: write \`const meta = { ... } satisfies Meta<typeof Part>\`.`);
+    if (propOf(story.meta, 'tags')?.elements?.some((e: Node) => e.value === 'autodocs')) problems.push(`${file}: drop the \`autodocs\` tag; the Docs page is the MDX beside the story.`);
   }
   const lines = code.split('\n');
   for (const { where, value } of storyObjects(story)) {
@@ -307,10 +362,10 @@ function optionsOf(type: Node, ast: Node): number | null {
   return null;
 }
 
-/** The props (name and type node) of a local props type, through intersections, unions and local aliases. */
-function propsOf(type: Node, ast: Node, seen = new Set<string>()): { name: string; type: Node }[] {
+/** The props (name, type node, member node) of a local props type, through intersections, unions and local aliases. */
+function propsOf(type: Node, ast: Node, seen = new Set<string>()): { name: string; type: Node; node: Node }[] {
   if (!type) return [];
-  if (type.type === 'TSTypeLiteral') return type.members.filter((m: Node) => m.type === 'TSPropertySignature').map((m: Node) => ({ name: keyOf(m)!, type: m.typeAnnotation?.typeAnnotation }));
+  if (type.type === 'TSTypeLiteral') return type.members.filter((m: Node) => m.type === 'TSPropertySignature').map((m: Node) => ({ name: keyOf(m)!, type: m.typeAnnotation?.typeAnnotation, node: m }));
   if (type.type === 'TSIntersectionType' || type.type === 'TSUnionType') return type.types.flatMap((t: Node) => propsOf(t, ast, seen));
   if (type.type === 'TSTypeReference' && type.typeName?.type === 'Identifier' && !seen.has(type.typeName.name)) {
     const name = type.typeName.name;
@@ -323,15 +378,34 @@ function propsOf(type: Node, ast: Node, seen = new Set<string>()): { name: strin
   return [];
 }
 
+/** The parsed part file and the props its function declares in a local type (empty when the type is not visible). */
+function partProps(partCode: string, part: string) {
+  const ast = parseAst(partCode, { lang: 'tsx' }) as Node;
+  const decl = [...walk(ast)].find((n) => (n.type === 'FunctionDeclaration' && n.id?.name === part) || (n.type === 'VariableDeclarator' && n.id?.name === part));
+  const fn = decl?.type === 'VariableDeclarator' ? decl.init : decl;
+  const param = fn?.params?.[0];
+  return { ast, param, props: propsOf(param?.typeAnnotation?.typeAnnotation, ast) };
+}
+
+/**
+ * The prop documentation of a part lives in JSDoc on its props type, not in the MDX: every prop the check can see has a
+ * `/** ... *\/` comment right above it. A part whose parameter type the parser cannot see (imported, generic) fails with that reason.
+ */
+export function propDocProblems(file: string, partCode: string, part: string): string[] {
+  const { param, props } = partProps(partCode, part);
+  if (!param) return [];
+  if (props.length === 0) return [`${file}: the props type of ${part} is not visible to the check (it is imported or built from generics). Declare the props as a local type or interface with a JSDoc comment on each prop.`];
+  return props
+    .filter(({ node }) => !/\/\*\*[^]*?\*\/\s*$/.test(partCode.slice(Math.max(0, partCode.lastIndexOf('/**', node.start)), node.start)) || !partCode.slice(0, node.start).trimEnd().endsWith('*/'))
+    .map(({ name, node }) => `${file}:${lineOf(partCode, node.start)}: the prop ${name} of ${part} has no JSDoc. Document it with /** ... */ right above it; the Properties table shows it.`);
+}
+
 /**
  * R14: a prop of the part typed as a literal union (inline, or `keyof typeof` a local object) has `argTypes.<prop>.options`
  * in the story meta, with `control: 'radio'` up to five options and `'select'` from six. Imported types are not resolved.
  */
 export function argTypeProblems(story: StoryFile, partCode: string, part: string): string[] {
-  const ast = parseAst(partCode, { lang: 'tsx' }) as Node;
-  const fnDecl = [...walk(ast)].find((n) => (n.type === 'FunctionDeclaration' && n.id?.name === part) || (n.type === 'VariableDeclarator' && n.id?.name === part));
-  const fn = fnDecl?.type === 'VariableDeclarator' ? fnDecl.init : fnDecl;
-  const props = propsOf(fn?.params?.[0]?.typeAnnotation?.typeAnnotation, ast);
+  const { ast, props } = partProps(partCode, part);
   const argTypes = propOf(story.meta, 'argTypes');
   const problems: string[] = [];
   for (const { name, type } of props) {

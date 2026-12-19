@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './button.stories';
 
 <Meta of={Stories} />
@@ -9,38 +9,104 @@ import * as Stories from './button.stories';
 
 One button for every action: text, icon and text, or an icon alone. It replaces IconButton.
 
-## When
-
 Use it for any action in the UI. A choice among options that stay pressed is a ToggleGroup, not a row of buttons. A link to another page is a link.
 
-## Props
-
-- `icon`: a glyph (`ChevronRight`, a lif glyph). With `label` and no text it is the icon variant.
-- `label`: the accessible name and tooltip; required for an icon alone, it overrides the name of a button with text.
-- `appearance`: `ghost` (default), `outline`, `link`, `danger`.
-- `size`: `default` (`--control-height`) or `small` (a 24 px box whose hit area grows to the row height).
-- The variant is never set: `data-variant` shows `text`, `icon-text` or `icon`. There is no pressed state; selection belongs to ToggleGroup.
-
-## States
-
-Hover washes the button (`ghost`, `outline`), underlines a `link`; focus shows the focus ring; `disabled` takes no click and recedes.
-
-## Accessibility
-
-A native `<button type="button">`. An icon alone always has a name (the type does not compile without `label`). Under a coarse pointer the default size is 44 px; the small size keeps its 24 px box but takes the row height as hit area.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
+## Decisions & Information
+
+- One atom with the variants text, icon and text, and icon; it replaces IconButton (owner, 2026-12-19).
+- `appearance` is the look; the variant follows from the content and is never set (owner rule).
+- No pressed state: selection belongs to ToggleGroup.
+- A native `<button>`, not Base UI Button: Base UI added about 2 KB gzip to the first load (review of wave 5).
+- Compact on a fine pointer, 44 px under a coarse pointer (owner pick 2026-12-19, DESIGN.md Layout).
+
+### Information
+
+Hover washes the button (`ghost`, `outline`), underlines a `link`; focus shows the focus ring; `disabled` takes no click and recedes.
+
+## Variants
+
+### Variants
+
+#### Purpose
+
+The variant follows from the content: text, icon and text, icon alone.
+
+#### Preview
+
 <Canvas of={Stories.Variants} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Appearance
+
+#### Purpose
+
+The looks: ghost (quiet, the default), outline (framed), link (text only), danger (destructive).
+
+#### Preview
 
 <Canvas of={Stories.Appearance} />
 
+#### Decisions & Information
+
+None recorded.
+
+### Sizes
+
+#### Purpose
+
+Under a coarse pointer the default size is at least 44 px; the small 24 px box grows its hit area to the row.
+
+#### Preview
+
 <Canvas of={Stories.Sizes} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Composition
+
+#### Purpose
+
+An icon with a count: the visible text is the count, `label` names the whole button.
+
+#### Preview
+
+<Canvas of={Stories.Composition} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### States
+
+#### Purpose
+
+A disabled button takes no click and recedes.
+
+#### Preview
 
 <Canvas of={Stories.States} />
 
-<Canvas of={Stories.Composition} />
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A native `<button type="button">`. An icon alone always has a name (the type does not compile without `label`). Under a coarse pointer the default size is 44 px; the small size keeps its 24 px box but takes the row height as hit area.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

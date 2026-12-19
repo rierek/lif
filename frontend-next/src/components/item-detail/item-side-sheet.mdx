@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './item-side-sheet.stories';
 
 <Meta of={Stories} />
@@ -9,28 +9,50 @@ import * as Stories from './item-side-sheet.stories';
 
 The side sheet of one item: its title and its ID and status under it, above the content of the item.
 
-## When
-
 The items page opens it for the item in the URL parameter `item`, docked beside the list on a wide screen and modal on a phone.
 
-## Props
-
-- `id`: the item; it stays while the sheet leaves.
-- `children`: the content (`ItemContent` with the navigation of the host).
-- The rest is the SideSheet: `open`, `docked`, `dock`, `expanded`, `onExpandedChange`, `onClose`, `onClosed`. The sheet holds no routing.
-
-## States
-
-Loading (the store is empty), the item, an item the store does not hold (the title is its ID), an item that left the store (the content asks the server again).
-
-## Accessibility
-
-A dialog named by the item title; the title takes the focus on open. Close, Expand and Collapse are named buttons.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
+## Decisions & Information
+
+- Replaces the route `src/routes/item-drawer.tsx`; it holds no routing, the page passes `open` and the callbacks (register).
+
+### Information
+
+Loading (the store is empty), the item, an item the store does not hold (the title is its ID), an item that left the store (the content asks the server again).
+
+## Variants
+
+None.
+
+## States
+
+### ItemUnknown
+
+#### Purpose
+
+An item the store does not hold: the title is its ID, and the content asks the server.
+
+#### Preview
+
 <Canvas of={Stories.stateItemUnknown} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A dialog named by the item title; the title takes the focus on open. Close, Expand and Collapse are named buttons.
+
+Expand takes the whole width; Close asks the host to close.
+
+<Canvas of={Stories.interactionExpand} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -9,6 +9,13 @@ const OPTIONS = [
 ];
 
 /** The choice between the list and the tree of items, as an icon ToggleGroup at the end of the toolbar. */
-export function ViewSwitcher({ value, onValueChange }: { value: ItemView; onValueChange: (view: ItemView) => void }) {
+interface ViewSwitcherProps {
+  /** The shown view. */
+  value: ItemView;
+  /** Called with the view a person picks. */
+  onValueChange: (view: ItemView) => void;
+}
+
+export function ViewSwitcher({ value, onValueChange }: ViewSwitcherProps) {
   return <ToggleGroup label="View" options={OPTIONS} value={[value]} onValueChange={([next]) => onValueChange(next as ItemView)} />;
 }

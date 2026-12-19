@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './toggle-group.stories';
 
 <Meta of={Stories} />
@@ -9,33 +9,66 @@ import * as Stories from './toggle-group.stories';
 
 Pressable options in one frame: a single choice like a segmented control, or several switches at once. Catalogue: toggle group; the owner calls it ButtonGroup.
 
-## When
-
 Use it when options stay pressed: the theme, the view, filter switches. Independent actions are Buttons side by side, not a group.
 
-## Props
-
-- `label`: the accessible name of the group.
-- `options`: `{ value, label, icon? }`; with `icon` the option is an icon button named by `label`.
-- `value`, `onValueChange`: the pressed values.
-- `multiple`: several options may be pressed; a single choice never lets go of its last value.
-
-## States
-
-A pressed option takes a grey wash (owner pick); hover washes the same; focus shows the focus ring. In a narrow container text options give up some padding.
-
-## Accessibility
-
-A `group` of Buttons that carry `aria-pressed`; the arrow keys move round the options, Home and End jump to the ends, Tab enters and leaves at one stop. Under a coarse pointer each option is 44 px high.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
+## Decisions & Information
+
+- Named ToggleGroup after the catalogue (#97); ButtonGroup stays the owner's alias (owner, 2026-12-19).
+- Selected look: a grey wash; the brand colour stays for primary actions (owner, 2026-12-19). The wash alone is too faint (WCAG 1.4.11), so a pressed option also shows a cue that is not colour (review of wave 4).
+- Built on the Button atom without the Base UI toggle group, which put about 4.6 KB gzip into the first load (review of wave 5).
+
+### Information
+
+A pressed option takes a grey wash (owner pick); hover washes the same; focus shows the focus ring. In a narrow container text options give up some padding.
+
+## Variants
+
+### Icons
+
+#### Purpose
+
+Icon options: the label is the name and the tooltip of each; the pressed one has a wash and an inset ring.
+
+#### Preview
+
 <Canvas of={Stories.varIcons} />
+
+#### Decisions & Information
+
+A pressed icon option takes an inset ring in the strong border colour (review of wave 4).
+
+### Multiple
+
+#### Purpose
+
+Several switches at once (`multiple`): each one toggles on its own.
+
+#### Preview
 
 <Canvas of={Stories.varMultiple} />
 
+#### Decisions & Information
+
+A pressed text option turns bold; its width is reserved, so the row does not jump (review of wave 4).
+
+## States
+
+None.
+
+## Accessibility
+
+A `group` of Buttons that carry `aria-pressed`; the arrow keys move round the options, Home and End jump to the ends, Tab enters and leaves at one stop. Under a coarse pointer each option is 44 px high.
+
+A single choice never lets go of its last value. The group is one tab stop (the pressed option until another one had the focus); arrow keys move round the ends, Home and End jump to them.
+
 <Canvas of={Stories.interactionKeyboard} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

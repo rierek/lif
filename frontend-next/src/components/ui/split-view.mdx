@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './split-view.stories';
 
 <Meta of={Stories} />
@@ -9,34 +9,58 @@ import * as Stories from './split-view.stories';
 
 The main content and a docked side panel in two columns: the list of the items page and the side sheet of the open item.
 
-## When
-
 Use it for a page whose details open beside the list on a wide screen. On a phone the panel is modal and there is no column.
 
-## Props
-
-- `main`: the main content.
-- `side`: the panel. It portals itself into the side column (`sideRef`) while `docked`, so it may be a modal when not.
-- `docked`: the side column (28rem) is there.
-- `expanded`: the side column takes the whole width; `main` keeps its width and scroll.
-- `sideLabel`: the name of the side column landmark.
-- `sideHeight`: the height a panel in the column may take; it reads it as `--dock-h`.
-- `mainRef`: the frame of `main`, for a measure of its room.
-
-## States
-
-Undocked, docked and expanded.
-
-## Accessibility
-
-The side column is a `complementary` landmark named by `sideLabel`. Expanded, the main content is invisible: it leaves the tab order and the accessibility tree.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
-<Canvas of={Stories.stateSideExpanded} />
+## Decisions & Information
+
+- Details open beside the list, as an overlay at phone width (DESIGN.md Layout).
+
+### Information
+
+Undocked, docked and expanded.
+
+## Variants
+
+### WithoutSide
+
+#### Purpose
+
+Not docked (phone): no side column, the main content has the whole width.
+
+#### Preview
 
 <Canvas of={Stories.varWithoutSide} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### SideExpanded
+
+#### Purpose
+
+The side column takes the whole width; the main content leaves the view and the accessibility tree.
+
+#### Preview
+
+<Canvas of={Stories.stateSideExpanded} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The side column is a `complementary` landmark named by `sideLabel`. Expanded, the main content is invisible: it leaves the tab order and the accessibility tree.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

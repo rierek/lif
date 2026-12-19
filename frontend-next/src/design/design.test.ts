@@ -9,7 +9,8 @@ import {
   EXPORT_AREAS,
   exportProblems,
   type Files,
-  MDX_SECTIONS,
+  PART_SECTIONS,
+  propDocProblems,
   mdxProblems,
   pageStoryProblems,
   previewProblems,
@@ -114,7 +115,7 @@ it('R4-R6: keeps the register and the component files in step, with a catalogue 
   fail(registerProblems(register, parsed.filter(isComponent).map((s) => ({ file: s.file, title: s.title! })), appFiles));
 });
 
-it('R12: binds every MDX page to existing story exports; a component page has its six sections', () => {
+it('R12: binds every MDX page to existing story exports; a part Docs page follows the part page structure', () => {
   const mdx = files(src, '.mdx');
   expect(mdx.length).toBeGreaterThan(0);
   const problems: string[] = [];
@@ -124,7 +125,8 @@ it('R12: binds every MDX page to existing story exports; a component page has it
       const target = `${resolve(dirname(file), spec)}.tsx`;
       return existsSync(target) ? readStory(relative(app, target), read(target)).exports.map((e) => e.name) : null;
     };
-    problems.push(...mdxProblems(relative(app, file), read(file), story !== undefined && isComponent(story), exportsOf));
+    const part = story && isComponent(story) ? { level: areaOf(story), exports: story.exports.map((e) => e.name) } : null;
+    problems.push(...mdxProblems(relative(app, file), read(file), part, exportsOf));
   }
   for (const story of parsed.filter(isComponent)) {
     if (!existsSync(join(app, story.file.replace('.stories.tsx', '.mdx')))) problems.push(`${story.file}: no MDX page beside it. Add ${story.file.replace('.stories.tsx', '.mdx')}.`);
@@ -150,6 +152,16 @@ it('R8, R9: preview runs axe as an error and gives the Pages stories the app; a 
   const pages = parsed.filter((s) => areaOf(s) === 'Pages');
   expect(pages.length).toBeGreaterThan(0);
   fail([...previewProblems(read(join(app, '.storybook', 'preview.tsx'))), ...pages.flatMap(pageStoryProblems)]);
+});
+
+it('documents every prop of a part with JSDoc', () => {
+  const swept = parsed.filter((s) => isComponent(s) && existsSync(join(app, s.file.replace('.stories.tsx', '.tsx'))));
+  expect(swept.length).toBeGreaterThan(0);
+  fail(swept.flatMap((s) => propDocProblems(s.file.replace('.stories.tsx', '.tsx'), read(join(app, s.file.replace('.stories.tsx', '.tsx'))), s.title!.split('/')[1])));
+});
+
+it('compiles MDX with remark-gfm, so tables render as tables', () => {
+  expect(read(join(app, '.storybook', 'main.ts')), '.storybook/main.ts: pass remark-gfm to addon-docs (mdxCompileOptions.remarkPlugins); without it an MDX table renders as raw text').toMatch(/remarkPlugins:\s*\[remarkGfm\]/);
 });
 
 it('R14: gives every literal-union prop of a part its argTypes options and control', () => {
@@ -198,14 +210,42 @@ describe('planted violations', () => {
   });
 
   it('R12', () => {
-    const exportsOf = (spec: string) => (spec === './chip.stories' ? ['Default', 'varOutline'] : null);
-    const page = (body: string) =>
-      `import * as Stories from './chip.stories';\n\n<Meta of={Stories} />\n\n${MDX_SECTIONS.map((s) => `## ${s}\n\n${s === 'Examples' ? body : 'Text.'}`).join('\n\n')}\n`;
-    expect(mdxProblems('ui/chip.mdx', page('<Canvas of={Stories.Default} />\n<Controls of={Stories.Default} />'), true, exportsOf)).toEqual([]);
-    expect(mdxProblems('ui/chip.mdx', page('<Canvas of={Stories.Ready} />\n<Controls of={Stories.Default} />'), true, exportsOf).join()).toMatch(/names no export/);
-    expect(mdxProblems('ui/chip.mdx', page('<Canvas of={Stories.Default} />'), true, exportsOf).join()).toMatch(/needs `<Canvas of/);
-    expect(mdxProblems('ui/chip.mdx', page('<Canvas of={Stories.Default} />\n<Controls of={Stories.Default} />').replace("'./chip.stories'", "'./chip.stories.tsx'"), true, () => ['Default']).join()).toMatch(/without the file extension/);
-    expect(mdxProblems('ui/chip.mdx', page('<Canvas of={Stories.Default} />\n<Controls of={Stories.Default} />').replace('## When', '## Usage'), true, exportsOf).join()).toMatch(/H2 sections/);
+    const exportsOf = (spec: string) => (spec === './chip.stories' ? ['Default', 'varOutline', 'stateEmpty', 'interactionRemove'] : null);
+    const part = { level: 'Molecules', exports: ['Default', 'varOutline', 'stateEmpty', 'interactionRemove'] };
+    const block = (name: string, story: string) => `### ${name}\n\n#### Purpose\n\nText.\n\n#### Preview\n\n<Canvas of={Stories.${story}} />\n\n#### Decisions & Information\n\nNone recorded.`;
+    const parts: Record<string, string> = {
+      Purpose: 'Text.',
+      Preview: '<Canvas of={Stories.Default} />\n\n<Controls of={Stories.Default} />',
+      'Decisions & Information': 'None recorded.',
+      Variants: block('Outline', 'varOutline'),
+      States: block('Empty', 'stateEmpty'),
+      Accessibility: 'Text.\n\n<Canvas of={Stories.interactionRemove} />',
+      Properties: '<ArgTypes of={Stories.Default} />'
+    };
+    const page = (change: Record<string, string> = {}, order = PART_SECTIONS) =>
+      `import * as Stories from './chip.stories';\n\n<Meta of={Stories} />\n\n${order.map((s) => `## ${s}\n\n${change[s] ?? parts[s]}`).join('\n\n')}\n`;
+    const check = (mdx: string, p = part) => mdxProblems('ui/chip.mdx', mdx, p, exportsOf).join('\n');
+    expect(check(page())).toBe('');
+    expect(check(page({}, [...PART_SECTIONS].reverse()))).toMatch(/H2 sections/);
+    expect(check(page({ Preview: '<Canvas of={Stories.Default} />' }))).toMatch(/Preview needs/);
+    expect(check(page({ Properties: 'Props: see the code.' }))).toMatch(/Properties needs/);
+    expect(check(page({ Variants: 'None.' }))).toMatch(/varOutline is not shown under Variants/);
+    expect(check(page({ Variants: `${block('Outline', 'varOutline')}\n\n${block('Again', 'varOutline')}` }))).toMatch(/appears 2 times/);
+    expect(check(page({ Variants: '### Outline\n\n<Canvas of={Stories.varOutline} />' }))).toMatch(/needs its own `### <Name>` block/);
+    expect(check(page({ States: 'Text.' }), { ...part, exports: ['Default', 'varOutline', 'interactionRemove'] })).toMatch(/States has no story; write the line "None."/);
+    expect(check(page({ Accessibility: 'Text.', States: `${block('Empty', 'stateEmpty')}\n\n<Canvas of={Stories.interactionRemove} />` }))).toMatch(/interactionRemove is not shown under Accessibility/);
+    expect(check(page({ Purpose: '<Canvas of={Stories.Ready} />' }))).toMatch(/names no export/);
+    expect(check(page().replace("'./chip.stories'", "'./chip.stories.tsx'"))).toMatch(/without the file extension/);
+    const atom = { level: 'Atoms', exports: ['Default', 'Variants', 'States'] };
+    const atomPage = page({ Variants: block('Variants', 'Variants'), States: block('States', 'States'), Accessibility: 'Text.' });
+    expect(mdxProblems('ui/chip.mdx', atomPage, atom, () => atom.exports)).toEqual([]);
+  });
+
+  it('JSDoc on every prop', () => {
+    expect(propDocProblems('chip.tsx', 'type P = {\n  /** The text. */\n  label: string;\n};\nexport function Chip({ label }: P) {}', 'Chip')).toEqual([]);
+    expect(propDocProblems('chip.tsx', 'type P = {\n  /** The text. */\n  label: string;\n  value: string;\n};\nexport function Chip(p: P) {}', 'Chip').join()).toMatch(/chip.tsx:4: the prop value of Chip has no JSDoc/);
+    expect(propDocProblems('chip.tsx', "import type { P } from './p';\nexport function Chip(p: P) {}", 'Chip').join()).toMatch(/not visible to the check/);
+    expect(propDocProblems('theme.tsx', 'export function ThemeSwitcher() {}', 'ThemeSwitcher')).toEqual([]);
   });
 
   it('R9, R13, R15-R17', () => {
@@ -213,6 +253,7 @@ describe('planted violations', () => {
     expect(form("export const Default: Story = { args: { onRemove: fn() } };")).toEqual([]);
     expect(storyFormProblems(readStory('f.stories.tsx', "export default { title: 'Molecules/Chip' };")).join()).toMatch(/no `component:`.*satisfies Meta/s);
     expect(form("export const Default: Story = { args: { onRemove: () => {} } };").join()).toMatch(/is no `fn\(\)`/);
+    expect(form('export const Default: Story = {};', "component: X, tags: ['autodocs']").join()).toMatch(/drop the `autodocs` tag/);
     expect(form('export const Default: Story = {};', "component: X, argTypes: { onRemove: { action: 'removed' } }").join()).toMatch(/`action` in argTypes/);
     expect(form('export const Default: Story = { render: () => { const [v] = useState(0); return v; } };').join()).toMatch(/calls a hook/);
     expect(form('export const Default: Story = { render: function Stateful() { const [v] = useState(0); return v; } };')).toEqual([]);

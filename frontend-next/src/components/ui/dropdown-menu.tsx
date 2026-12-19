@@ -9,7 +9,12 @@ import { Text } from './text';
 // surface, the border, the inset wash of a highlighted item, `--radius` through `rounded-*`.
 
 /** The menu: holds its trigger and content; it opens on click, Enter, Space or the down arrow. */
-function DropdownMenu(props: ComponentProps<typeof Menu.Root>) {
+type DropdownMenuProps = Omit<ComponentProps<typeof Menu.Root>, 'children'> & {
+  /** The trigger (`DropdownMenuTrigger`) and the content (`DropdownMenuContent`) with its items. */
+  children?: ReactNode;
+};
+
+function DropdownMenu(props: DropdownMenuProps) {
   return <Menu.Root {...props} />;
 }
 

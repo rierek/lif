@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './group-label.stories';
 
 <Meta of={Stories} />
@@ -9,25 +9,46 @@ import * as Stories from './group-label.stories';
 
 The head of a group of rows: its name and how many rows it holds. The status sections of the ItemTable start with it.
 
-## When
-
 Use it in the section row of a table or list that groups its rows.
 
-## Props
+## Preview
 
-- `children`: the name of the group, a Badge.
-- `count`: how many rows the group holds.
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Decisions & Information
+
+- Heads a group of rows: its name (a Badge) and its count, as in the status sections of ItemTable (register).
+
+### Information
+
+Any count, also 0.
+
+## Variants
+
+None.
 
 ## States
 
-Any count, also 0.
+### EmptyGroup
+
+#### Purpose
+
+A group without rows still names its count.
+
+#### Preview
+
+<Canvas of={Stories.stateEmptyGroup} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## Accessibility
 
 Plain text in the order name, count; the Badge text names the group.
 
-## Examples
+## Properties
 
-<Canvas of={Stories.Default} />
-
-<Controls of={Stories.Default} />
+<ArgTypes of={Stories.Default} />

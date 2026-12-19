@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './icon.stories';
 
 <Meta of={Stories} />
@@ -9,36 +9,87 @@ import * as Stories from './icon.stories';
 
 One glyph: a lucide icon or a lif glyph. Type icons, status shapes and the icons in buttons all draw through it. It replaces TypeIcon and StatusGlyph.
 
-## When
-
 Use it for every icon. Take type and status glyphs from the workflow (`workflow.type(name).glyph`, `workflow.status(name).glyph`), never pick them by name.
 
-## Props
-
-- `glyph`: the glyph to draw.
-- `label`: the accessible name and tooltip; leave it out when text beside the icon says the same.
-- `tone`: a workflow colour name; unset, the icon takes the colour around it.
-- `dim`: the dim text colour, for done or context rows; wins over `tone`.
-- `size`: `default` (1 rem) or `small` (0.875 rem).
-
-## States
-
-A tone is darkened on a light surface to keep 3:1; a grey or empty tone reads as neutral text; `dim` recedes by colour, never by opacity.
-
-## Accessibility
-
-With a label the icon is an image with that name and a tooltip; without, it is hidden from assistive technology. A status never hangs on colour alone: each status has its own shape.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
+## Decisions & Information
+
+- One atom for type icons, status glyphs and the icon of a Button; it replaces TypeIcon and StatusGlyph (owner, 2026-12-19).
+- An item status shows as an Icon glyph: shape and colour, never colour alone (owner, 2026-12-19).
+
+### Information
+
+A tone is darkened on a light surface to keep 3:1; a grey or empty tone reads as neutral text; `dim` recedes by colour, never by opacity.
+
+## Variants
+
+### Variants
+
+#### Purpose
+
+Type glyphs come from the defaults per built-in type, status shapes from traits and config order (src/lib/glyphs.ts).
+
+#### Preview
+
 <Canvas of={Stories.Variants} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Appearance
+
+#### Purpose
+
+None recorded.
+
+#### Preview
 
 <Canvas of={Stories.Appearance} />
 
+#### Decisions & Information
+
+None recorded.
+
+### Sizes
+
+#### Purpose
+
+`default` is 1 rem, `small` 0.875 rem.
+
+#### Preview
+
 <Canvas of={Stories.Sizes} />
 
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### States
+
+#### Purpose
+
+Without a label the icon is decoration: hidden from assistive technology, the text beside it names the thing.
+
+#### Preview
+
 <Canvas of={Stories.States} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+With a label the icon is an image with that name and a tooltip; without, it is hidden from assistive technology. A status never hangs on colour alone: each status has its own shape.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

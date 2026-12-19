@@ -1,4 +1,4 @@
-import { Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
 import * as Stories from './stack.stories';
 
 <Meta of={Stories} />
@@ -9,31 +9,58 @@ import * as Stories from './stack.stories';
 
 Children in one line, a fixed gap apart: the toolbar above the table, the search bar above its error.
 
-## When
-
 Use it for a column or a row of parts with one gap. A grid of cells or a wrapping cluster is no Stack.
 
-## Props
-
-- `gap`: the space between the children, a step of the spacing scale.
-- `direction`: `column` (default) or `row`.
-- `dimmed`: the content may be out of date; the stack shows it faded.
-- Further props (`ref`, `data-*`, `aria-*`) go to the frame. The stack takes no `className` or `style`.
-
-## States
-
-Plain or dimmed.
-
-## Accessibility
-
-A frame without a role: the children keep their own roles and order. Dimmed content stays readable and usable.
-
-## Examples
+## Preview
 
 <Canvas of={Stories.Default} />
 
 <Controls of={Stories.Default} />
 
+## Decisions & Information
+
+- `dimmed` fades the stale items table below the contrast minimum; beans-30vq replaces it by a colour that passes AA.
+
+### Information
+
+Plain or dimmed.
+
+## Variants
+
+### Row
+
+#### Purpose
+
+A row: the children side by side.
+
+#### Preview
+
 <Canvas of={Stories.varRow} />
 
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Dimmed
+
+#### Purpose
+
+The content may be out of date (a stale connection): faded.
+
+#### Preview
+
 <Canvas of={Stories.stateDimmed} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A frame without a role: the children keep their own roles and order. Dimmed content stays readable and usable.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

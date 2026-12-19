@@ -25,10 +25,13 @@ export interface ItemTableProps {
   loading: boolean;
   /** A search, facet, flag or scope narrows `rows`; the table then draws no sections. */
   filtered: boolean;
+  /** The data view state: sort, hidden columns, scroll position of the view. */
   state: DataViewState;
+  /** A change of the view in the table (a column sort or hide). */
   onStateChange: (state: DataViewState) => void;
   /** The IDs a person can scope the view to (items with children). */
   scopable: ReadonlySet<string>;
+  /** "Scope to this item" in the menu of a row. */
   onScope: (id: string) => void;
   /** What the table shows for no row. */
   empty: ReactNode;

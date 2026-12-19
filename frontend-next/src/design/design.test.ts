@@ -72,7 +72,7 @@ it('has a register row for every Layouts, Atoms, Molecules and Organisms story',
 });
 
 // Today's misses of the component docs rules, frozen; the list only shrinks, also against its reference (the file at
-// the merge base with the integration line, else as the commit that added it wrote it).
+// the merge base with the integration line, else as the first commit that added it wrote it).
 const baselinePath = join(src, 'design', 'design-baseline.json');
 const baseline: string[] = JSON.parse(read(baselinePath));
 const reference: string[] | null = baselineReference('frontend-next/src/design/design-baseline.json', app);

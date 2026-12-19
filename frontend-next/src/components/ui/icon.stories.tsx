@@ -30,7 +30,7 @@ function Glyphs() {
     <ul className="flex flex-col gap-2">
       {entries.map(([kind, entry]) => (
         <li key={`${kind}-${entry.name}`} className="flex items-center gap-2 text-sm text-text">
-          <Icon glyph={entry.glyph!} tone={entry.color} label={entry.name} />
+          <Icon glyph={entry.glyph} tone={entry.color} label={entry.name} />
           {entry.name}
         </li>
       ))}
@@ -55,7 +55,7 @@ function Tones() {
     <ul className="flex flex-col gap-2">
       {workflow.types.map((type) => (
         <li key={type.name} data-tone={type.color} className="flex items-center gap-2 text-sm text-text">
-          <Icon glyph={type.glyph!} tone={type.color} />
+          <Icon glyph={type.glyph} tone={type.color} />
           {type.name}
         </li>
       ))}

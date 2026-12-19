@@ -3,7 +3,7 @@ import { Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { STATUS_GLYPHS } from '@/lib/glyphs';
-import { useWorkflow, type Entry } from '@/lib/workflow';
+import { useWorkflow, type GlyphEntry } from '@/lib/workflow';
 import { everyTableHasRows, Row, Section, Specimen } from './specimen';
 
 const meta = { title: 'Foundations/Iconography', parameters: { layout: 'padded' }, play: everyTableHasRows } satisfies Meta;
@@ -28,12 +28,12 @@ export const Catalog: Story = {
   )
 };
 
-function WorkflowGlyphs({ title, entries }: { title: string; entries: readonly Entry[] }) {
+function WorkflowGlyphs({ title, entries }: { title: string; entries: readonly GlyphEntry[] }) {
   return (
     <Section title={title}>
       {entries.map((entry) => (
         <Row key={entry.name} label={entry.name} read={glyphName}>
-          <Icon glyph={entry.glyph!} tone={entry.color} label={entry.name} />
+          <Icon glyph={entry.glyph} tone={entry.color} label={entry.name} />
         </Row>
       ))}
     </Section>

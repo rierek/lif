@@ -49,7 +49,7 @@ function StatusIcon({ status }: { status: string }) {
   const entry = useWorkflow().status(status);
   return (
     <span className="flex h-5 shrink-0 items-center">
-      <Icon glyph={entry.glyph!} tone={entry.color} label={entry.name} data-testid="status" data-known={entry.known} data-color={entry.color} />
+      <Icon glyph={entry.glyph} tone={entry.color} label={entry.name} data-testid="status" data-known={entry.known} data-color={entry.color} />
     </span>
   );
 }

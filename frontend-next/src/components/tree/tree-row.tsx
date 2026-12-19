@@ -81,7 +81,7 @@ export function TreeRow({ row, depth, progress, expanded, onToggle, current, onO
         )}
       </span>
       <span role="gridcell" className={CELL}>
-        <Icon glyph={type.glyph!} tone={type.color} dim={dim} label={type.name} data-testid="type-icon" data-known={type.known} />
+        <Icon glyph={type.glyph} tone={type.color} dim={dim} label={type.name} data-testid="type-icon" data-known={type.known} />
       </span>
       <span role="gridcell" title={row.title} className={cn('min-w-0 flex-1 truncate', depth === 0 && 'font-semibold', depth === 1 && 'font-medium')}>
         {row.title}
@@ -92,7 +92,7 @@ export function TreeRow({ row, depth, progress, expanded, onToggle, current, onO
         </Text>
       </span>
       <span role="gridcell" className={CELL}>
-        <Icon glyph={status.glyph!} tone={status.color} dim={dim} label={status.name} data-testid="status" data-known={status.known} data-color={status.color} />
+        <Icon glyph={status.glyph} tone={status.color} dim={dim} label={status.name} data-testid="status" data-known={status.known} data-color={status.color} />
       </span>
       <span role="gridcell" className={cn(CELL, 'w-16')}>
         {progress && <ProgressBar done={progress.done} total={progress.total} label="Children done" dim={dim} />}

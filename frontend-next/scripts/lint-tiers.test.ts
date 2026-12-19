@@ -150,32 +150,37 @@ test('a baseline raised by hand over its reference fails', () => {
   expect(raisedOver({ 'b.tsx': { 'tier-boundary': 1 } }, base)).toHaveLength(1);
 });
 
-test('a hand raise is caught against the baseline at the merge base, else against the commit that added it', () => {
+test('a hand raise is caught against the baseline at the merge base, else against the first commit that added it', () => {
   const repo = mkdtempSync(join(tmpdir(), 'lint-tiers-git-'));
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, stdio: 'ignore' });
   const path = 'frontend-next/scripts/lint-tiers-baseline.json';
   const commit = (file: string, counts: object, message: string) => {
+    mkdirSync(dirname(join(repo, file)), { recursive: true });
     writeFileSync(join(repo, file), JSON.stringify(counts));
     git('add', '.');
     git('commit', '-q', '-m', message);
   };
   expect(baselineReference(path, repo)).toBeNull(); // no git repository: skipped
   git('init', '-q', '-b', 'release/web-ui');
-  mkdirSync(join(repo, 'frontend-next', 'scripts'), { recursive: true });
   commit(path, { 'a.tsx': { 'compose-only': 2 } }, 'base');
   git('switch', '-q', '-c', 'feat/x');
   // On the merge base: the reference is the line's file.
   commit(path, { 'a.tsx': { 'compose-only': 5 } }, 'raise');
   expect(baselineReference(path, repo)).toEqual({ 'a.tsx': { 'compose-only': 2 } });
   expect(raisedOver({ 'a.tsx': { 'compose-only': 5 } }, baselineReference(path, repo))).toHaveLength(1);
-  // Absent at the merge base: the reference is the file as the branch commit that added it wrote it.
+  // Absent at the merge base: the reference is the file as the first branch commit that added it wrote it.
   const fresh = 'frontend-next/src/design-baseline.json';
-  mkdirSync(join(repo, 'frontend-next', 'src'), { recursive: true });
   commit(fresh, { 'b.tsx': { mdx: 1 } }, 'add');
   commit(fresh, { 'b.tsx': { mdx: 1 }, 'c.tsx': { mdx: 1 } }, 'raise by a new key');
   const reference = baselineReference(fresh, repo);
   expect(reference).toEqual({ 'b.tsx': { mdx: 1 } });
   expect(raisedOver({ 'b.tsx': { mdx: 1 }, 'c.tsx': { mdx: 1 } }, reference)).toHaveLength(1);
+  // A delete and a re-add with raised counts keeps the first add as the reference.
+  git('rm', '-q', fresh);
+  git('commit', '-q', '-m', 'delete');
+  commit(fresh, { 'b.tsx': { mdx: 3 } }, 're-add raised');
+  expect(baselineReference(fresh, repo)).toEqual({ 'b.tsx': { mdx: 1 } });
+  expect(raisedOver({ 'b.tsx': { mdx: 3 } }, baselineReference(fresh, repo))).toHaveLength(1);
   expect(baselineReference('frontend-next/missing.json', repo)).toBeNull(); // never committed: skipped
 });
 

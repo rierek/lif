@@ -10,8 +10,8 @@
 // - retired-name:     no import of a file that the register marks retired.
 // Today's violations are frozen in lint-tiers-baseline.json: a new one fails, and a count below the baseline
 // fails until the baseline is lowered (`node scripts/lint-tiers.mjs --write-baseline`). The baseline may not
-// grow over its reference: its state at the merge base with the integration line (BASE_LINE), else the commit
-// that added it.
+// grow over its reference: its state at the merge base with the integration line (BASE_LINE), else the first
+// commit that added it.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
@@ -53,8 +53,8 @@ export function retiredPaths(register, app) {
 
 /**
  * The reference of the baseline file `path` (relative to the repository root): the file at the merge base of HEAD
- * and BASE_LINE, else the file as the commit that added it wrote it. Null when git or both refs are unavailable
- * (a shallow clone).
+ * and BASE_LINE, else the file as the first commit that added it wrote it (a delete and re-add does not reset it).
+ * Null when git or both refs are unavailable (a shallow clone).
  */
 export function baselineReference(path, cwd) {
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -63,7 +63,8 @@ export function baselineReference(path, cwd) {
     return at(git('merge-base', 'HEAD', BASE_LINE).trim());
   } catch {
     try {
-      const added = git('log', '--diff-filter=A', '--format=%H', '-1', '--', `:(top)${path}`).trim();
+      // `--reverse` runs after any `-n` limit, so take the first line of the full list.
+      const added = git('log', '--diff-filter=A', '--reverse', '--format=%H', '--', `:(top)${path}`).split('\n')[0];
       return added ? at(added) : null;
     } catch {
       return null;

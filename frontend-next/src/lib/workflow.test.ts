@@ -72,11 +72,10 @@ test('a status takes its shape from traits and config order, never from its name
   expect(wf.status('unconfigured').glyph).toBe(empty);
 });
 
-test('a type the defaults lack gets the neutral shape; a priority has no glyph', () => {
+test('a type the defaults lack gets the neutral shape', () => {
   const wf = buildWorkflow(data);
   expect(wf.type('spike').glyph).toBe(Shapes);
   expect(wf.type('unconfigured').glyph).toBe(Shapes);
-  expect(wf.priority('urgent').glyph).toBeNull();
 });
 
 test('colorValue: hex as it is, a tone as a theme variable, empty as neutral', () => {

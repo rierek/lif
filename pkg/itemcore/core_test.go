@@ -2504,3 +2504,16 @@ func TestCreateAsCompletedWithoutRequiredFieldReturnsPolicyViolation(t *testing.
 		t.Fatalf("Create() error = %v, want *PolicyViolationError", err)
 	}
 }
+
+// beans-yvga: the saved views file of the web UI lives in the store directory
+// beside the items. The loader must not read it as an item, also when it holds
+// something no item parser accepts.
+func TestLoad_ignoresViewsFile(t *testing.T) {
+	c := newTestCore(t, "tp-", map[string]string{
+		"tp-aaaa--host.md": "---\n# tp-aaaa\ntitle: Host Bean\nstatus: todo\ntype: task\n---\nBody.\n",
+		"views.yml":        "views:\n    - id: wip\n      name: WIP\n      query: f.status=in-progress\n---\n[",
+	})
+	if all := c.All(); len(all) != 1 || all[0].ID != "tp-aaaa" {
+		t.Fatalf("store holds %d items, want only tp-aaaa", len(all))
+	}
+}

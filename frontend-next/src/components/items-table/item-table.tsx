@@ -53,12 +53,21 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
   const workflow = useWorkflow();
   // The Blocked column sorts by the server's set: a new set gives new columns, so a sort by it follows.
   const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
+  // A narrow list hides the Blocked column: the status cell then carries the glyph, so a phone keeps the mark.
+  const blockedHidden = state.hidden.includes('blocked');
   const stale = useConnectionState() === 'stale';
   const root = useRef<HTMLDivElement>(null);
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
   const columns = useMemo(() => {
     const cells: Partial<Record<string, (line: Line) => ReactNode>> = {
-      status: ofItem((l) => <StatusLabel status={l.row.status} />, null),
+      status: ofItem(
+        (l) => (
+          <>
+            <StatusLabel status={l.row.status} /> {blockedHidden && <BlockedGlyph id={l.row.id} />}
+          </>
+        ),
+        null
+      ),
       // The roadmap's cells (ItemRow): the type as its glyph, the ID in mono, the status as glyph and name. The ID takes
       // `text-dim`, not the faint colour of its role: a selected row lies on the brand wash, where faint text misses AA.
       type: ofItem((l) => <TypeGlyph type={l.row.type} />, null),
@@ -82,8 +91,8 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
           </Text>
         )
     };
-    return itemTableColumns(workflow).map((column) => ({ ...column, cell: cells[column.id] }));
-  }, [workflow, blocked]); // eslint-disable-line react-hooks/exhaustive-deps -- `blocked` renews the sort values of the Blocked column
+    return itemTableColumns(workflow, blocked).map((column) => ({ ...column, cell: cells[column.id] }));
+  }, [workflow, blocked, blockedHidden]);
 
   const sections = state.sort.length === 0 && !filtered;
   // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.

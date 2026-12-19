@@ -112,3 +112,13 @@ export const stateStale: Story = {
     await expect(contrast(text, inset)).toBeGreaterThanOrEqual(4.5);
   }
 };
+
+/** A narrow list hides the Blocked column: the status cell carries the glyph, so a phone keeps the mark. */
+export const varBlockedColumnHidden: Story = {
+  render: (args) => <ItemTable {...args} state={{ ...EMPTY_STATE, hidden: ['tags', 'blocked'] }} onStateChange={fn()} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('columnheader', { name: /Blocked/ })).toBeNull();
+    await expect((await canvas.findAllByRole('img', { name: 'Blocked' })).length).toBeGreaterThan(0);
+  }
+};

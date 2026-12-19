@@ -74,7 +74,7 @@ A roadmap section: the top row heads it (taller, on the shell surface), section 
 
 - Wave 7 for the roadmap (lab lesson 4, the visual grouping of expanded sections): `section`, `guides`, `position`, a roving tab stop (`tabbable`) and `rowRef`. `tone` replaced the boolean `dim`.
 - `GridCell` got the roadmap widths (`status`, `bar`, `percent`, `count`, `chips`) and `header` for the header row of TreeGrid. Inside a TreeGrid the id, the status name, the percentage and on a phone the bar give way to the title as the grid gets narrower (container queries).
-- The toggle is no tab stop: in a treegrid the arrow keys fold the row, so Tab leaves the grid from the cursor row (review of wave 7).
+- The toggle is no tab stop (`tabIndex={-1}`): the arrow keys fold the row only in a TreeGrid whose owner handles its keys with `useTreeKeys` (as ItemRoadmap does), so Tab leaves the grid from the cursor row (review of wave 7). A tree of GridRows without `useTreeKeys` folds by click only.
 
 ## States
 
@@ -108,7 +108,7 @@ None recorded.
 
 ## Accessibility
 
-A `row` with `aria-level` in a tree, `aria-expanded` when it has a toggle and `aria-current` when open. It is one tab stop; Enter or Space opens it. The toggle is a Button named by `toggleLabel` and no tab stop (the arrow keys fold the row); keys and clicks on it, and clicks in an `ownsClicks` cell, stay theirs. Under a coarse pointer the row is 44 px high and the toggle takes the row height as hit area.
+A `row` with `aria-level` in a tree, `aria-expanded` when it has a toggle and `aria-current` when open. It is one tab stop; Enter or Space opens it. The toggle is a Button named by `toggleLabel` and no tab stop (`tabIndex={-1}`); the arrow keys fold the row only in a TreeGrid with `useTreeKeys`; keys and clicks on it, and clicks in an `ownsClicks` cell, stay theirs. Under a coarse pointer the row is 44 px high and the toggle takes the row height as hit area.
 
 The toggle expands and collapses; it does not open the row.
 

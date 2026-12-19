@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { X } from 'lucide-react';
 import { expect, within } from 'storybook/test';
@@ -9,6 +9,7 @@ import { DescriptionItem, DescriptionList } from '@/components/ui/description-li
 import { Icon } from '@/components/ui/icon';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { toneProps } from '@/lib/tone';
 import { colorValue, useWorkflow, type GlyphEntry } from '@/lib/workflow';
 import { items } from '@/testing/items';
 
@@ -149,18 +150,100 @@ function Header({ look, row }: { look: Look; row: Sample }) {
   );
 }
 
-function Look({ look }: { look: Look }) {
+// Owner direction (plan 20.5.1): type and priority above the title, the ID at the right, the tags as pills under the
+// title, the status the first property row. D1 rounds the pills, D2 keeps the angular shape of the Badge.
+type Pills = 'D1' | 'D2';
+
+/** A priority colour for text: grey and empty stay quiet; any other tone is darkened twice as far as a glyph, to pass AA on a light surface. */
+function priorityTone(color: string): { className: string; style?: CSSProperties } {
+  const base = toneProps(color);
+  if (!base.style || color.startsWith('#')) return base;
+  return { className: '', style: { color: `color-mix(in srgb, ${colorValue(color)} calc(100% - var(--tone-darken) * 2.5), var(--tone-shade))` } };
+}
+
+function Pill({ look, children }: { look: Pills; children: ReactNode }) {
+  if (look === 'D2') return <Badge appearance="outline">{children}</Badge>;
+  return <span className="inline-flex w-fit shrink-0 items-center rounded-full border border-border-strong px-2 text-xs text-text-muted">{children}</span>;
+}
+
+function DirectedHeader({ look, row }: { look: Pills; row: Sample }) {
+  const workflow = useWorkflow();
+  const type = workflow.type(row.type);
+  const priority = workflow.priority(row.priority);
+  const status = workflow.status(row.status);
+  const tone = priorityTone(priority.color);
+  return (
+    <>
+      <div className="flex flex-col gap-2 border-b border-border pt-3 pb-3">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1.5">
+            <Icon glyph={type.glyph} tone={type.color} />
+            <Text variant="meta">{type.name}</Text>
+          </span>
+          <span className={`inline-flex items-center gap-1.5 text-label ${tone.className}`} style={tone.style} data-testid="priority">
+            {priority.symbol && (
+              <span aria-hidden="true" className="font-semibold">
+                {priority.symbol}
+              </span>
+            )}
+            <span>{priority.name}</span>
+          </span>
+          <span className="ml-auto">
+            <CopyButton text={row.id} what="the id" />
+          </span>
+          <Button icon={X} label="Close" />
+        </div>
+        <div className="min-w-0 wrap-break-word">
+          <Text variant="heading" render={<h2 />}>
+            {row.title}
+          </Text>
+        </div>
+        {row.tags.length > 0 && (
+          <ul aria-label="Tags" className="flex flex-wrap gap-1">
+            {row.tags.map((tag) => (
+              <li key={tag} className="contents">
+                <Pill look={look}>{tag}</Pill>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="pt-4">
+        <DescriptionList>
+          <DescriptionItem label="Status" testId="status">
+            <span className="inline-flex items-center gap-2">
+              <StatusGlyph entry={status} large />
+              <Text variant="label">{status.name}</Text>
+            </span>
+          </DescriptionItem>
+          <DescriptionItem label="Parent">
+            <Text variant="body">Items page</Text>
+          </DescriptionItem>
+        </DescriptionList>
+      </div>
+    </>
+  );
+}
+
+type Case = [caption: string, row: Sample];
+const CASES: Case[] = [
+  ['A normal item', normal],
+  ['A long title and an archived status', archived]
+];
+const CASES_D: Case[] = [
+  ['A normal item', items.find((r) => r.id === 'demo-f004')!],
+  ['A long title and an archived status', archived],
+  ['A critical priority and several tags', { ...normal, tags: ['web', 'a11y', 'contrast', 'dark-theme', 'focus-ring'] }]
+];
+
+function Look({ look }: { look: Look | Pills }) {
+  const directed = look === 'D1' || look === 'D2';
   return (
     <Stack gap={4}>
-      {[
-        ['A normal item', normal],
-        ['A long title and an archived status', archived]
-      ].map(([caption, row]) => (
-        <Stack key={caption as string} gap={1}>
-          <Text variant="meta">{caption as string}</Text>
-          <div className={SHEET}>
-            <Header look={look} row={row as Sample} />
-          </div>
+      {(directed ? CASES_D : CASES).map(([caption, row]) => (
+        <Stack key={caption} gap={1}>
+          <Text variant="meta">{caption}</Text>
+          <div className={SHEET}>{directed ? <DirectedHeader look={look} row={row} /> : <Header look={look} row={row} />}</div>
         </Stack>
       ))}
     </Stack>
@@ -175,18 +258,26 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const proof: Story['play'] = async ({ canvasElement }) => {
-  const canvas = within(canvasElement);
-  await expect(canvas.getAllByRole('heading', { level: 2 })).toHaveLength(2);
-  await expect(canvas.getAllByTestId('status')).toHaveLength(2);
-  await expect(canvas.getByRole('button', { name: `Copy the id ${normal.id}` })).toBeVisible();
-};
+const proof =
+  (cases: number): Story['play'] =>
+  async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('heading', { level: 2 })).toHaveLength(cases);
+    await expect(canvas.getAllByTestId('status')).toHaveLength(cases);
+    await expect(canvas.getAllByRole('button', { name: /^Copy the id / })).toHaveLength(cases);
+  };
 
 /** A: status as a tinted chip with glyph and name at the right of the title. */
-export const VariantA: Story = { render: () => <Look look="A" />, play: proof };
+export const VariantA: Story = { render: () => <Look look="A" />, play: proof(2) };
 
 /** B: status on its own line under the title, glyph at 20 px, name in weight 500. */
-export const VariantB: Story = { render: () => <Look look="B" />, play: proof };
+export const VariantB: Story = { render: () => <Look look="B" />, play: proof(2) };
 
 /** C: status as the first property row, with a larger glyph. */
-export const VariantC: Story = { render: () => <Look look="C" />, play: proof };
+export const VariantC: Story = { render: () => <Look look="C" />, play: proof(2) };
+
+/** D1: type and priority above the title, the ID at the right; tags as round pills under the title; the status the first property row. */
+export const VariantD1: Story = { render: () => <Look look="D1" />, play: proof(3) };
+
+/** D2: the layout of D1 with the tags as angular chips (the Badge shape). */
+export const VariantD2: Story = { render: () => <Look look="D2" />, play: proof(3) };

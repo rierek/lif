@@ -42,7 +42,7 @@ function Stateful({ start, ...props }: Omit<ItemToolbarProps, 'state' | 'onChang
 }
 
 const meta = {
-  title: 'Molecules/ItemToolbar',
+  title: 'Organisms/ItemToolbar',
   component: Stateful,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

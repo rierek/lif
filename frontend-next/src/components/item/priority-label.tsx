@@ -11,18 +11,17 @@ type PriorityLabelProps = {
 
 /**
  * The priority of an item as its configured symbol (‼, !, ↓) in the priority's colour and its name, no fill. The name keeps
- * the text colour, so it passes AA on any surface; the symbol only supports it. A priority without a symbol shows its name.
+ * the text colour, so it passes AA on any surface; the symbol only supports it. A priority without a symbol shows its name, aligned with the others.
  */
 export function PriorityLabel({ priority, dim = false }: PriorityLabelProps) {
   const entry = useWorkflow().priority(priority);
   const colour = toneProps(entry.color, dim);
   return (
     <span className="inline-flex items-center gap-1" data-known={entry.known} data-color={entry.color}>
-      {entry.symbol && (
-        <span aria-hidden className={`w-3 text-center font-semibold ${colour.className}`} style={colour.style}>
-          {entry.symbol}
-        </span>
-      )}
+      {/* The symbol column keeps its width without a symbol, so the names line up. */}
+      <span aria-hidden className={`w-3 text-center font-semibold ${colour.className}`} style={colour.style}>
+        {entry.symbol}
+      </span>
       <Text variant="meta" tone={dim ? 'dim' : undefined} data-testid="priority">
         {entry.name}
       </Text>

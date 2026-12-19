@@ -56,14 +56,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
   const columns = useMemo(() => {
     const cells: Partial<Record<string, (line: Line) => ReactNode>> = {
-      status: (line) =>
-        line.kind === 'section' ? (
-          <GroupLabel count={line.count} data-testid="section" data-status={line.status.name} data-count={line.count}>
-            <Badge {...entryBadge(line.status)} data-testid="status" />
-          </GroupLabel>
-        ) : (
-          <StatusLabel status={line.row.status} />
-        ),
+      status: ofItem((l) => <StatusLabel status={l.row.status} />, null),
       // The roadmap's cells (ItemRow): the type as its glyph, the ID in mono, the status as glyph and name. The ID takes
       // `text-dim`, not the faint colour of its role: a selected row lies on the brand wash, where faint text misses AA.
       type: ofItem((l) => <TypeGlyph type={l.row.type} />, null),
@@ -73,7 +66,15 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
         </Text>
       ), null),
       priority: ofItem((l) => <PriorityLabel priority={l.row.priority} />, null),
-      title: ofItem((l) => <ItemTitle id={l.row.id} title={l.row.title} />, null)
+      // A section line heads its status in the wide title column, whatever columns a person hides.
+      title: (line) =>
+        line.kind === 'section' ? (
+          <GroupLabel count={line.count} data-testid="section" data-status={line.status.name} data-count={line.count}>
+            <Badge {...entryBadge(line.status)} data-testid="status" />
+          </GroupLabel>
+        ) : (
+          <ItemTitle id={line.row.id} title={line.row.title} />
+        )
     };
     return itemTableColumns(workflow).map((column) => ({ ...column, cell: cells[column.id] }));
   }, [workflow]);

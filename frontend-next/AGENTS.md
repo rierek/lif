@@ -33,14 +33,16 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Imports go down only: a part imports parts of its own rank or below; type-only imports are free.
 - Raw primitives (`<button>`, `<input>`, `<select>`, `<textarea>`) only in Layouts and Atoms.
 - Compose only: an Organism or a Page defines nothing inline. It renders registered parts only: no lowercase element (`<div>`, `<p>`), no `className`, no `style`, and one function that returns JSX per file. Markup it needs becomes a Layout, Atom or Molecule first.
+- `pnpm lint` checks these tier rules (`scripts/lint-tiers.mjs`). Today's violations are frozen in `scripts/lint-tiers-baseline.json`; the file only shrinks. After a fix, lower it with `node scripts/lint-tiers.mjs --write-baseline`; never add an entry.
 - Status, type and priority names come from `useWorkflow()`, never as literals (`pnpm lint`).
 - A new view gets a story in the area `Pages` on sample data (`src/testing/fake-client.ts`). It follows a convention or adds one.
 
 ## Stories and MDX
 
-- Title = level/Name (`Atoms/TypeIcon`). Areas are the `storySort` list in `.storybook/preview.tsx`; `pnpm test` rejects any other title start. `Lab/<topic>` holds open owner choices. `DESIGN.md` and `PRODUCT.md` stay in the repository root.
-- Variants are args with radio or select controls, not extra stories. A variant gets its own story only when it carries a play test (`Coarse`: height >= 44 px). Exports: `Ready` first, then the states the part can take (`Empty`, `Error`, `Loading`, `Disabled`), plus one full-set story where an item asks for it (`AllTypes`).
-- Component docs: `tags: ['autodocs']` and the JSDoc of the props. MDX only for conventions, the register and Lab guides.
+- Title = level/Name (`Atoms/Button`). Areas are the `storySort` list in `.storybook/preview.tsx`; `pnpm test` rejects any other title start. `Lab/<topic>` holds open owner choices. `DESIGN.md` and `PRODUCT.md` stay in the repository root.
+- Story exports follow the Sproutling axes, `Default` first. Atoms: `Default`, `Variants`, `Appearance`, `Sizes`, `States`, `Composition`. Layouts, Molecules and Organisms: `Default`, `Main`, `Variant_*`, `State_*` (`Empty`, `Loading`, `Error`, `ReadOnly`, `Editing`, `Saving`, `Disabled`, `Selected`), `Interaction_*`. Variants are args with radio or select controls inside these stories.
+- Component docs: one MDX page beside the story (`button.mdx` next to `button.stories.tsx`) with `<Meta of={...} />` and the sections Purpose, When, Props, States, Accessibility, Examples; Examples embed `<Canvas of>` and `<Controls of>`. The story has no `autodocs` tag. Each level area has an Overview page (`<Meta title="Atoms/Overview" />`).
+- `pnpm test` checks exports and MDX pages; today's misses are frozen in `src/design/design-baseline.json`, which only shrinks: remove an entry when you fix it.
 - Conventions are MDX pages in `src/design/conventions/` (area `Conventions`). Each has the sections Purpose, Scope, Behaviour, Exceptions, Proof, Components; the proof is an e2e spec and an embedded story. Link a new page from `DESIGN.md`.
 - Sample data only from `src/testing/`. Every story passes axe (error level) in light and dark.
 - A Lab page holds no value: it sets `data-*` attributes whose values live in a Storybook-only token file (`src/styles/lab.css`, imported from `.storybook/storybook.css`). When the owner picks, the winner moves to the defaults in `src/styles/`, and the option, the Lab page and the file are deleted.

@@ -21,6 +21,13 @@ const fail = (problems: string[]) => {
   if (problems.length) throw new Error(`\n${problems.join('\n')}`);
 };
 
+const stories = files(src, '.stories.tsx').map((file) => {
+  const text = read(file);
+  return { file, text, title: /(?:\bmeta\b[^=\n]*=|export default)\s*\{\s*title:\s*(['"`])([^'"`]+)\1/.exec(text)?.[2] };
+});
+const COMPONENT_AREA = /^(Layouts|Atoms|Molecules|Organisms)\//;
+const components = stories.filter((s) => s.title && COMPONENT_AREA.test(s.title));
+
 const areas = (() => {
   const list = /storySort:\s*\{\s*order:\s*\[([^\]]*)\]/.exec(read(join(app, '.storybook', 'preview.tsx')));
   return list ? [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]) : [];
@@ -37,9 +44,8 @@ it('starts every story title and every MDX title with a story area', () => {
       problems.push(`${rel(file)}: the title "${title}" does not start with an area (${areas.join(', ')}). Rename it to "<area>/<name>".`);
     }
   };
-  for (const file of files(src, '.stories.tsx')) {
-    const meta = /(?:\bmeta\b[^=\n]*=|export default)\s*\{\s*title:\s*(['"`])([^'"`]+)\1/.exec(read(file));
-    if (meta) check(file, meta[2]);
+  for (const { file, title } of stories) {
+    if (title) check(file, title);
     else problems.push(`${rel(file)}: no literal \`title\` found in the story meta. Write \`const meta = { title: '<area>/<name>', ... }\`.`);
   }
   for (const file of files(src, '.mdx')) {
@@ -48,20 +54,79 @@ it('starts every story title and every MDX title with a story area', () => {
   fail(problems);
 });
 
-it('has a register row for every Atoms, Molecules and Organisms story', () => {
+it('has a register row for every Layouts, Atoms, Molecules and Organisms story', () => {
   const rows = read(join(src, 'design', 'components.mdx'))
     .split('\n')
     .filter((line) => line.startsWith('|'));
   const problems: string[] = [];
-  for (const file of files(src, '.stories.tsx')) {
-    const title = /(?:\bmeta\b[^=\n]*=|export default)\s*\{\s*title:\s*(['"`])([^'"`]+)\1/.exec(read(file))?.[2];
-    if (!title || !/^(Atoms|Molecules|Organisms)\//.test(title)) continue;
+  for (const { file, title } of components) {
     const planned = relative(app, file).replace('.stories.tsx', '.tsx');
     if (!rows.some((row) => row.includes(`\`${title}\``) && row.includes(`\`${planned}\``))) {
       problems.push(`${rel(file)}: no row in frontend-next/src/design/components.mdx holds both the story title "${title}" and the file \`${planned}\`. Add the row (ID, name, level, file, story title, story exports, status \`draft\`) and commit it before the code.`);
     }
   }
   fail(problems);
+});
+
+// Today's misses of the component docs rules, frozen; the list only shrinks.
+const baselinePath = join(src, 'design', 'design-baseline.json');
+const baseline: string[] = JSON.parse(read(baselinePath));
+
+/** Fails on a miss not in the baseline and on a baseline entry of this kind that is fixed. */
+const ratchet = (kind: string, misses: Map<string, string[]>) => {
+  const problems: string[] = [];
+  for (const [key, list] of misses) if (!baseline.includes(key)) problems.push(...list);
+  for (const key of baseline.filter((k) => k.startsWith(`${kind}:`))) {
+    if (!misses.has(key)) problems.push(`${rel(baselinePath)}: "${key}" is fixed. Remove it from the baseline.`);
+  }
+  fail(problems);
+};
+const h2 = (text: string) => [...text.replace(/```[\s\S]*?```/g, '').matchAll(/^## (.+?)\s*$/gm)].map((m) => m[1]);
+
+const MDX_SECTIONS = ['Purpose', 'When', 'Props', 'States', 'Accessibility', 'Examples'];
+
+it('gives every component an MDX page with six sections, and every component area an Overview', () => {
+  const misses = new Map<string, string[]>();
+  const miss = (key: string, text: string) => misses.set(key, [...(misses.get(key) ?? []), text]);
+  for (const { file, text, title } of components) {
+    const key = `mdx:${relative(app, file)}`;
+    const mdx = file.replace('.stories.tsx', '.mdx');
+    const name = rel(mdx);
+    if (/\btags:\s*\[[^\]]*['"]autodocs['"]/.test(text)) miss(key, `${rel(file)}: drop the \`autodocs\` tag; the docs page is ${name}.`);
+    if (!existsSync(mdx)) {
+      miss(key, `${name}: missing. Add it for "${title}" with \`<Meta of={Stories} />\` and the sections [${MDX_SECTIONS.join(', ')}].`);
+      continue;
+    }
+    const doc = read(mdx);
+    if (!/<Meta\s+of=\{/.test(doc)) miss(key, `${name}: no \`<Meta of={...} />\`. Bind the page to its stories.`);
+    if (h2(doc).join('|') !== MDX_SECTIONS.join('|')) miss(key, `${name}: the H2 sections are [${h2(doc).join(', ')}]. Use exactly [${MDX_SECTIONS.join(', ')}], in this order.`);
+    const examples = /^## Examples\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(doc)?.[1] ?? '';
+    if (!examples.includes('<Canvas of=') || !examples.includes('<Controls of=')) miss(key, `${name}: the Examples section needs \`<Canvas of={...} />\` and \`<Controls of={...} />\`.`);
+  }
+  const overviews = files(src, '.mdx').flatMap((file) => [...read(file).matchAll(/<Meta\s+title="([^"]+)\/Overview"\s*\/>/g)].map((m) => m[1]));
+  for (const area of new Set(components.map((s) => s.title!.split('/')[0]))) {
+    if (!overviews.includes(area)) miss(`overview:${area}`, `${area}: no Overview page. Add an MDX with \`<Meta title="${area}/Overview" />\` (no \`of=\`) that introduces the level.`);
+  }
+  ratchet('mdx', new Map([...misses].filter(([k]) => k.startsWith('mdx:'))));
+  ratchet('overview', new Map([...misses].filter(([k]) => k.startsWith('overview:'))));
+});
+
+// Story exports, after Sproutling: an Atom shows its axes; a Molecule, Organism or Layout shows Default, Main, variants, states, interactions.
+const ATOM_EXPORTS = ['Default', 'Variants', 'Appearance', 'Sizes', 'States', 'Composition'];
+const PART_EXPORTS = [/^Default$/, /^Main$/, /^Variant_\w+$/, /^State_(?:Empty|Loading|Error|ReadOnly|Editing|Saving|Disabled|Selected)$/, /^Interaction_\w+$/];
+
+it('names the story exports of every component after the Sproutling axes, Default first', () => {
+  const misses = new Map<string, string[]>();
+  for (const { file, text, title } of components) {
+    const names = [...text.matchAll(/^export const (\w+)/gm)].map((m) => m[1]);
+    const atom = title!.startsWith('Atoms/');
+    const order = names.map((n) => (atom ? ATOM_EXPORTS.indexOf(n) : PART_EXPORTS.findIndex((p) => p.test(n))));
+    const allowed = atom ? ATOM_EXPORTS.join(', ') : 'Default, Main, Variant_*, State_<Empty|Loading|Error|ReadOnly|Editing|Saving|Disabled|Selected>, Interaction_*';
+    if (names[0] !== 'Default' || order.includes(-1) || order.some((o, i) => i > 0 && o < order[i - 1])) {
+      misses.set(`exports:${relative(app, file)}`, [`${rel(file)}: the exports are [${names.join(', ')}]. Use ${allowed}, in this order, Default first.`]);
+    }
+  }
+  ratchet('exports', misses);
 });
 
 const SECTIONS = ['Purpose', 'Scope', 'Behaviour', 'Exceptions', 'Proof', 'Components'];
@@ -73,7 +138,7 @@ it('gives every convention its six sections in order, and a proof', () => {
     const text = read(file);
     const name = rel(file);
     // A heading inside a code fence is no section.
-    const headings = [...text.replace(/```[\s\S]*?```/g, '').matchAll(/^## (.+?)\s*$/gm)].map((m) => m[1]);
+    const headings = h2(text);
     if (headings.join('|') !== SECTIONS.join('|')) {
       problems.push(`${name}: the H2 sections are [${headings.join(', ')}]. Use exactly [${SECTIONS.join(', ')}], in this order.`);
       continue;

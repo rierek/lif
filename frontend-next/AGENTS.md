@@ -4,8 +4,8 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 
 ## Plan before code
 
-1. Plan every new component (Atoms, Molecules, Organisms), Lab page with its guide, and token file first: add its register row (ID, name, level, file, story title, story exports, status `draft`) and commit the plan before the code. A Pages story or convention is planned in its lif item, not in the register. Props go in the JSDoc of the component, not in the register. `pnpm test` fails on an `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file.
-2. A renamed part changes its register row in the same commit. The ID stays on a rename and on a level change.
+1. Plan every new component (Layouts, Atoms, Molecules, Organisms), Lab page with its guide, and token file first: add its register row (ID, name, level, file, story title, story exports, status `draft`) and commit the plan before the code. A Pages story or convention is planned in its lif item, not in the register. Props go in the JSDoc of the component, not in the register. `pnpm test` fails on a `Layouts/`, `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file.
+2. A renamed part changes its register row in the same commit. The ID stays on a rename and on a level change. A part merged into a wider part retires its ID; the wider part gets its own ID.
 3. Status vocabulary: `draft`, `active`, `deprecated`, `retired`. The commit that lands the code with green gates sets the status to `active`. A removed part becomes `retired`; its ID stays.
 4. Build nothing that an existing part plus a prop or a composition already does.
 
@@ -19,15 +19,20 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 
 ## Names
 
-- Short plain nouns from the domain or FEK: `TypeIcon`, `TreeRow`, `IconButton`. No `Base`, `Generic`, `Enhanced`, `Wrapper`, `Custom`, `New`, `V2`, `Container`, `Component`; no abbreviations.
-- File in kebab-case equals the component (`tree-row.tsx` exports `TreeRow`); one component per file; its story beside it (`tree-row.stories.tsx`).
+- A name is the PascalCase name of the UI catalogue (Jesús Iniesta, "UI component naming guide: 170 web and mobile patterns", https://jesusiniesta.es/blog/ui-component-naming-guide-170-web-mobile-patterns): `ToggleGroup`, `DropdownMenu`, `StatusIndicator`. A part that binds lif data starts with a domain noun: `ItemTable`, `ItemRow`. A FEK copy keeps its FEK name.
+- Vocabulary: the project glossary of the lif workspace maps each catalogue name to the lif name and the owner's words (aliases: ButtonGroup, kebab menu, dot, ...). Look a word up with `okf glossary show <word>` before you name a part; a discouraged name points to the right term.
+- No `Base`, `Generic`, `Enhanced`, `Wrapper`, `Custom`, `New`, `V2`, `Container`, `Component`; no abbreviations.
+- File in kebab-case equals the component (`item-row.tsx` exports `ItemRow`); one component per file; its story beside it (`item-row.stories.tsx`).
 - Register ID is dotted: `lif.<level>.<kebab-name>` (ADR-0009).
 
 ## Levels and placement
 
-- Level definitions (Atom, Molecule, Organism, Page) are in the register `src/design/components.mdx`.
-- Folders follow the domain, not the level. `src/components/ui/` holds parts without lif knowledge (plain-value props: `IconButton`, `ProgressBar`, `IdText`, FEK `surface`, `drawer`). `src/components/<domain>/` holds parts that know items or the workflow (`item/`, `tree/`, `find/`).
-- Imports go down only: an atom imports no molecule, a molecule no organism (no check yet).
+- Tiers, from the bottom: Foundations (rank 0, token pages), Layouts (rank 0, frames with named slots, no domain), Atoms (1), Molecules (2), Organisms (3), Pages (4, the routes in `src/routes/`). The definitions are in the register `src/design/components.mdx`.
+- The level is the first part of the story title (`Organisms/ItemToolbar`), not the folder. A route is a Page by its path. A component file without a ranked story has no level; only the FEK copies (`README.md`) may stay so.
+- Folders follow the domain, not the level. `src/components/ui/` holds parts without lif knowledge (plain-value props: `Button`, `ProgressBar`, `Stack`, FEK `surface`, `drawer`). `src/components/<domain>/` holds parts that know items or the workflow (`item/`, `find/`, `item-detail/`).
+- Imports go down only: a part imports parts of its own rank or below; type-only imports are free.
+- Raw primitives (`<button>`, `<input>`, `<select>`, `<textarea>`) only in Layouts and Atoms.
+- Compose only: an Organism or a Page defines nothing inline. It renders registered parts only: no lowercase element (`<div>`, `<p>`), no `className`, no `style`, and one function that returns JSX per file. Markup it needs becomes a Layout, Atom or Molecule first.
 - Status, type and priority names come from `useWorkflow()`, never as literals (`pnpm lint`).
 - A new view gets a story in the area `Pages` on sample data (`src/testing/fake-client.ts`). It follows a convention or adds one.
 

@@ -4,59 +4,118 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Components
 
-The register is the naming plan. The plan is committed before the code. It covers components (Atoms, Molecules, Organisms), Lab pages with their guides, and token files. `pnpm test` fails on an `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file. Props live in the JSDoc of the component, not here. The rules are in `frontend-next/AGENTS.md`.
+The register is the naming plan. The plan is committed before the code. It covers components (Layouts, Atoms, Molecules, Organisms), Lab pages with their guides, and token files. `pnpm test` fails on a `Layouts/`, `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file. Props live in the JSDoc of the component, not here. The rules are in `frontend-next/AGENTS.md`.
 
 ## Levels
 
-- Atom: made of no other named lif part. An icon button is an atom.
-- Molecule: atoms composed for one job.
-- Organism: a section of a view, such as the tree table or the detail.
-- Page: a route in `src/routes/`.
+The level of a component is the first part of its story title. A route in `src/routes/` is a Page by its path.
+
+| Rank | Level      | Holds                                                         | Raw markup                                 |
+| ---- | ---------- | ------------------------------------------------------------- | ------------------------------------------ |
+| 0    | Layout     | a frame with named slots; knows no item                       | yes                                        |
+| 1    | Atom       | one wrapped primitive or glyph; made of no other named part   | yes, also `<button>`, `<input>`            |
+| 2    | Molecule   | atoms composed for one job; fills the slots of a layout       | frame elements only, no raw primitive      |
+| 3    | Organism   | a section of a view: molecules, layouts and data              | none: it only composes registered parts    |
+| 4    | Page       | a route in `src/routes/`: wiring of state to organisms        | none: it only composes registered parts    |
+
+A part imports only parts of its own rank or below. Names follow the UI catalogue of the project glossary; a name that binds lif data starts with a domain noun (`ItemTable`).
 
 ## Identity
 
-The ID follows ADR-0009: `lif.<level>.<kebab-name>`. The ID stays on a rename and on a level change. Status is draft, active, deprecated or retired; the rules for changing it are in `frontend-next/AGENTS.md`.
+The ID follows ADR-0009: `lif.<level>.<kebab-name>`. The ID stays on a rename and on a level change. A part merged into a wider part retires its ID; the wider part has its own ID. Status is draft, active, deprecated or retired; the rules for changing it are in `frontend-next/AGENTS.md`.
 
-| ID                          | Name        | Level    | Status  |
-| --------------------------- | ----------- | -------- | ------- |
-| `lif.atom.type-icon`        | TypeIcon    | Atom     | active  |
-| `lif.atom.status-glyph`     | StatusGlyph | Atom     | active  |
-| `lif.atom.progress-bar`     | ProgressBar | Atom     | active  |
-| `lif.atom.id-text`          | IdText      | Atom     | active  |
-| `lif.atom.icon-button`      | IconButton  | Atom     | active  |
-| `lif.molecule.find-bar`     | ItemToolbar | Molecule | active  |
-| `lif.molecule.tree-row`     | TreeRow     | Molecule | active  |
-| `lif.lab.nucleus`           | Nucleus     | Lab      | retired |
+## Layouts
 
-`ItemToolbar` lives in `src/components/find/` with the filter logic; it composes the FEK `DataViewToolbar`, and its `compact` prop turns on the icon bar.
+| ID                       | Name     | File                                | Story title        | Story exports | Status |
+| ------------------------ | -------- | ----------------------------------- | ------------------ | ------------- | ------ |
+| `lif.layout.app-shell`   | AppShell | `src/components/shell/app-shell.tsx` | `Layouts/AppShell` | `Default`     | draft  |
+| `lif.layout.split-view`  | SplitView | `src/components/ui/split-view.tsx`  | `Layouts/SplitView` | `Default`    | draft  |
+| `lif.layout.stack`       | Stack    | `src/components/ui/stack.tsx`       | `Layouts/Stack`    | `Default`     | draft  |
 
-## Location: Atoms
+AppShell slots: sidebar, appBar, main, bottomNavigation. SplitView: main, side; docked, expanded, side height. Stack: gap (a spacing token step), direction.
 
-| Name        | File                                   | Story title         | Story exports          |
-| ----------- | -------------------------------------- | ------------------- | ---------------------- |
-| TypeIcon    | `src/components/item/type-icon.tsx`    | `Atoms/TypeIcon`    | `Ready`, `AllTypes`    |
-| StatusGlyph | `src/components/item/status-glyph.tsx` | `Atoms/StatusGlyph` | `Ready`, `AllStatuses` |
-| ProgressBar | `src/components/ui/progress-bar.tsx`   | `Atoms/ProgressBar` | `Ready`                |
-| IdText      | `src/components/ui/id-text.tsx`        | `Atoms/IdText`      | `Ready`                |
-| IconButton  | `src/components/ui/icon-button.tsx`    | `Atoms/IconButton`  | `Ready`, `Coarse`      |
+## Atoms
 
-## Location: Molecules
+| ID                          | Name            | File                                     | Story title             | Story exports                                                         | Status     |
+| --------------------------- | --------------- | ---------------------------------------- | ----------------------- | --------------------------------------------------------------------- | ---------- |
+| `lif.atom.button`           | Button          | `src/components/ui/button.tsx`           | `Atoms/Button`          | `Default`, `Variants`, `Appearance`, `Sizes`, `States`, `Composition` | draft      |
+| `lif.atom.icon`             | Icon            | `src/components/ui/icon.tsx`             | `Atoms/Icon`            | `Default`, `Variants`, `Appearance`, `Sizes`, `States`                | draft      |
+| `lif.atom.text`             | Text            | `src/components/ui/text.tsx`             | `Atoms/Text`            | `Default`, `Variants`, `Appearance`, `Composition`                    | draft      |
+| `lif.atom.status-indicator` | StatusIndicator | `src/components/ui/status-indicator.tsx` | `Atoms/StatusIndicator` | `Default`, `Appearance`                                               | draft      |
+| `lif.atom.progress-bar`     | ProgressBar     | `src/components/ui/progress-bar.tsx`     | `Atoms/ProgressBar`     | `Ready`                                                               | active     |
+| `lif.atom.type-icon`        | TypeIcon        | `src/components/item/type-icon.tsx`      | `Atoms/TypeIcon`        | `Ready`, `AllTypes`                                                   | deprecated |
+| `lif.atom.status-glyph`     | StatusGlyph     | `src/components/item/status-glyph.tsx`   | `Atoms/StatusGlyph`     | `Ready`, `AllStatuses`                                                | deprecated |
+| `lif.atom.id-text`          | IdText          | `src/components/ui/id-text.tsx`          | `Atoms/IdText`          | `Ready`                                                               | deprecated |
+| `lif.atom.icon-button`      | IconButton      | `src/components/ui/icon-button.tsx`      | `Atoms/IconButton`      | `Ready`, `Coarse`                                                     | deprecated |
 
-| Name        | File                                   | Story title             | Story exports       |
-| ----------- | -------------------------------------- | ----------------------- | ------------------- |
-| ItemToolbar | `src/components/find/item-toolbar.tsx` | `Molecules/ItemToolbar` | `Ready`, `Filtered` |
-| TreeRow     | `src/components/tree/tree-row.tsx`     | `Molecules/TreeRow`     | `Ready`, `Tree`     |
+Merges: IconButton goes into `lif.atom.button` (icon variant); TypeIcon and StatusGlyph go into `lif.atom.icon` (glyph data in `src/lib/glyphs.ts`); IdText goes into `lif.atom.text` (`variant="id"`). Each deprecated row becomes retired when its file is deleted.
 
-## Location: Lab
+## Molecules
 
-| Name    | File                                 | Story title   | Story exports     |
-| ------- | ------------------------------------ | ------------- | ----------------- |
-| Nucleus | `src/design/lab/nucleus.stories.tsx` | `Lab/Nucleus` | `Pick`, `Compare` |
+| ID                                | Name                | File                                          | Story title                     | Story exports    | Status |
+| --------------------------------- | ------------------- | --------------------------------------------- | ------------------------------- | ---------------- | ------ |
+| `lif.molecule.tree-row`           | TreeRow             | `src/components/tree/tree-row.tsx`            | `Molecules/TreeRow`             | `Ready`, `Tree`  | active |
+| `lif.molecule.toggle-group`       | ToggleGroup         | `src/components/ui/toggle-group.tsx`          | `Molecules/ToggleGroup`         | `Default`        | draft  |
+| `lif.molecule.dropdown-menu`      | DropdownMenu        | `src/components/ui/dropdown-menu.tsx`         | `Molecules/DropdownMenu`        | `Default`        | draft  |
+| `lif.molecule.badge`              | Badge               | `src/components/ui/badge.tsx`                 | `Molecules/Badge`               | `Default`        | draft  |
+| `lif.molecule.chip`               | Chip                | `src/components/ui/chip.tsx`                  | `Molecules/Chip`                | `Default`        | draft  |
+| `lif.molecule.empty-state`        | EmptyState          | `src/components/ui/empty-state.tsx`           | `Molecules/EmptyState`          | `Default`        | draft  |
+| `lif.molecule.alert`              | Alert               | `src/components/ui/alert.tsx`                 | `Molecules/Alert`               | `Default`        | draft  |
+| `lif.molecule.copy-button`        | CopyButton          | `src/components/ui/copy-button.tsx`           | `Molecules/CopyButton`          | `Default`        | draft  |
+| `lif.molecule.section`            | Section             | `src/components/ui/section.tsx`               | `Molecules/Section`             | `Default`        | draft  |
+| `lif.molecule.disclosure`         | Disclosure          | `src/components/ui/disclosure.tsx`            | `Molecules/Disclosure`          | `Default`        | draft  |
+| `lif.molecule.description-list`   | DescriptionList     | `src/components/ui/description-list.tsx`      | `Molecules/DescriptionList`     | `Default`        | draft  |
+| `lif.molecule.view-switcher`      | ViewSwitcher        | `src/components/find/view-switcher.tsx`       | `Molecules/ViewSwitcher`        | `Default`        | draft  |
+| `lif.molecule.found-nothing`      | FoundNothing        | `src/components/find/found-nothing.tsx`       | `Molecules/FoundNothing`        | `Default`        | draft  |
+| `lif.molecule.theme-switcher`     | ThemeSwitcher       | `src/components/shell/theme-switcher.tsx`     | `Molecules/ThemeSwitcher`       | `Default`        | draft  |
+| `lif.molecule.connection-indicator` | ConnectionIndicator | `src/components/connection-indicator.tsx`   | `Molecules/ConnectionIndicator` | `Default`        | draft  |
+| `lif.molecule.item-menu`          | ItemMenu            | `src/components/item/item-menu.tsx`           | `Molecules/ItemMenu`            | `Default`        | draft  |
+| `lif.molecule.item-title`         | ItemTitle           | `src/components/item/item-title.tsx`          | `Molecules/ItemTitle`           | `Default`        | draft  |
+| `lif.molecule.item-link`          | ItemLink            | `src/components/item-detail/item-link.tsx`    | `Molecules/ItemLink`            | `Default`        | draft  |
+| `lif.molecule.relation-list`      | RelationList        | `src/components/item-detail/relation-list.tsx` | `Molecules/RelationList`       | `Default`        | draft  |
+| `lif.molecule.item-meta`          | ItemMeta            | `src/components/item-detail/item-meta.tsx`    | `Molecules/ItemMeta`            | `Default`        | draft  |
+| `lif.molecule.gated-markdown`     | GatedMarkdown       | `src/components/item-detail/gated-markdown.tsx` | `Molecules/GatedMarkdown`     | `Default`        | draft  |
+
+## Organisms
+
+| ID                              | Name             | File                                             | Story title                    | Story exports       | Status |
+| ------------------------------- | ---------------- | ------------------------------------------------ | ------------------------------ | ------------------- | ------ |
+| `lif.molecule.find-bar`         | ItemToolbar      | `src/components/find/item-toolbar.tsx`           | `Molecules/ItemToolbar`        | `Ready`, `Filtered` | active |
+| `lif.organism.item-table`       | ItemTable        | `src/components/items-table/item-table.tsx`      | `Organisms/ItemTable`          | `Default`           | draft  |
+| `lif.organism.item-side-sheet`  | ItemSideSheet    | `src/components/item-detail/item-side-sheet.tsx` | `Organisms/ItemSideSheet`      | `Default`           | draft  |
+| `lif.organism.item-content`     | ItemContent      | `src/components/item-detail/item-content.tsx`    | `Organisms/ItemContent`        | `Default`           | draft  |
+| `lif.organism.description-modal` | DescriptionModal | `src/components/item-detail/description-modal.tsx` | `Organisms/DescriptionModal` | `Default`           | draft  |
+| `lif.organism.app-bar`          | AppBar           | `src/components/shell/app-bar.tsx`               | `Organisms/AppBar`             | `Default`           | draft  |
+| `lif.organism.sidebar`          | Sidebar          | `src/components/shell/sidebar.tsx`               | `Organisms/Sidebar`            | `Default`           | draft  |
+| `lif.organism.bottom-navigation` | BottomNavigation | `src/components/shell/bottom-navigation.tsx`   | `Organisms/BottomNavigation`   | `Default`           | draft  |
+
+`ItemToolbar` lives in `src/components/find/` with the filter logic; it composes the FEK `DataViewToolbar`, and its `compact` prop turns on the icon bar. Its ID keeps the old level (`lif.molecule.find-bar`); the level changed to Organism.
+
+`ItemTable` replaces `ItemsTable`, `ItemSideSheet` replaces the route `src/routes/item-drawer.tsx`, and `AppShell` with `AppBar`, `Sidebar` and `BottomNavigation` replaces `src/components/shell/shell.tsx`.
+
+## Planned renames
+
+A rename keeps the ID. The row above changes in the commit that renames the code; then this row goes.
+
+| ID                      | Today   | Planned name | Planned file                       | Planned story title |
+| ----------------------- | ------- | ------------ | ---------------------------------- | ------------------- |
+| `lif.molecule.tree-row` | TreeRow | ItemRow      | `src/components/item/item-row.tsx` | `Molecules/ItemRow` |
+
+## Lab
+
+| ID                | Name    | File                                 | Story title   | Story exports     | Status  |
+| ----------------- | ------- | ------------------------------------ | ------------- | ----------------- | ------- |
+| `lif.lab.nucleus` | Nucleus | `src/design/lab/nucleus.stories.tsx` | `Lab/Nucleus` | `Pick`, `Compare` | retired |
 
 ## Other planned files
 
-| File                         | Content                                                | Status |
-| ---------------------------- | ------------------------------------------------------ | ------ |
-| `src/styles/lif-theme.css`   | token file: lif roles, fonts, sizes, motion            | active |
-| `src/styles/lab.css`         | token file: values for the Lab choices, Storybook only | retired |
-| `src/design/lab/nucleus.mdx` | Lab guide: how the owner picks and sends the URL       | retired |
+| File                                  | Content                                                       | Status  |
+| ------------------------------------- | ------------------------------------------------------------- | ------- |
+| `src/styles/lif-theme.css`            | token file: lif roles, fonts, sizes, motion                   | active  |
+| `src/lib/glyphs.ts`                   | data: status shapes and default type glyphs for `Icon`        | draft   |
+| `src/lib/item-actions.ts`             | data: the actions of one item for `ItemMenu` and table rows   | draft   |
+| `src/lib/use-return-focus.ts`         | hook: focus return after the side sheet closes                | draft   |
+| `src/lib/workflow-badge.tsx`          | replaced by `Badge`                                           | deprecated |
+| `src/components/theme-control/`       | FEK copy, replaced by `ThemeSwitcher`; `theme-store.ts` stays | deprecated |
+| `src/styles/lab.css`                  | token file: values for the Lab choices, Storybook only        | retired |
+| `src/design/lab/nucleus.mdx`          | Lab guide: how the owner picks and sends the URL              | retired |

@@ -1,0 +1,30 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-drawer-header.stories';
+
+<Meta of={Stories} />
+
+# ItemDrawerHeader
+
+## Purpose
+
+Three drafts of the item drawer header for the owner's pick (plan 20.5, point 2). All three show the title, then the meta row Type, Priority and the ID with its copy button at the end. They differ only in how the status stands out. Each Canvas shows a normal item and an item with a long title and an archived status, at the side sheet width of 440 px.
+
+## Variants
+
+### A: status as a tinted chip
+
+A tinted chip with glyph and name at the right of the title.
+
+<Canvas of={Stories.VariantA} />
+
+### B: status on its own line
+
+Its own line under the title, the glyph at 20 px and the name in weight 500.
+
+<Canvas of={Stories.VariantB} />
+
+### C: status as the first property row
+
+The first row of Properties, above Parent and Tags, with a larger glyph.
+
+<Canvas of={Stories.VariantC} />

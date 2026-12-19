@@ -7,7 +7,7 @@ import { ItemRow } from './item-row';
 const scope = fn();
 
 const meta = {
-  title: 'Molecules/ItemRow',
+  title: 'Organisms/ItemRow',
   component: ItemRow,
   parameters: { layout: 'padded' },
   // A list row sits in a grid, a tree row in a treegrid (`parameters.grid`).

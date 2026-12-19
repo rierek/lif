@@ -59,7 +59,6 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 
 | ID                                  | File                             | Story title                     | #    | Status |
 | ----------------------------------- | -------------------------------- | ------------------------------- | ---- | ------ |
-| `lif.molecule.tree-row`             | `item/item-row.tsx`              | `Molecules/ItemRow`             | none | active |
 | `lif.molecule.toggle-group`         | `ui/toggle-group.tsx`            | `Molecules/ToggleGroup`         | 97   | active |
 | `lif.molecule.dropdown-menu`        | `ui/dropdown-menu.tsx`           | `Molecules/DropdownMenu`        | 19   | active |
 | `lif.molecule.badge`                | `ui/badge.tsx`                   | `Molecules/Badge`               | 70   | active |
@@ -82,11 +81,11 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.relation-list`        | `item-detail/relation-list.tsx`  | `Molecules/RelationList`        | 111  | draft  |
 | `lif.molecule.item-meta`            | `item-detail/item-meta.tsx`      | `Molecules/ItemMeta`            | none | draft  |
 | `lif.molecule.gated-markdown`       | `item-detail/gated-markdown.tsx` | `Molecules/GatedMarkdown`       | none | draft  |
-| `lif.molecule.grid-row`             | `ui/grid-row.tsx`                | `Molecules/GridRow`             | none | draft  |
+| `lif.molecule.grid-row`             | `ui/grid-row.tsx`                | `Molecules/GridRow`             | none | active |
 | `lif.molecule.navigation-list`      | `shell/navigation-list.tsx`      | `Molecules/NavigationList`      | 111  | draft  |
 | `lif.molecule.tree-grid`            | `ui/tree-grid.tsx`               | `Molecules/TreeGrid`            | 115  | draft  |
 
-FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title. GroupLabel heads a group of rows: its name (a Badge) and its count, as in the status sections of ItemTable. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item".
+FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title. GroupLabel heads a group of rows: its name (a Badge) and its count, as in the status sections of ItemTable. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. It became an Organism on GridRow (wave 6b); the ID `lif.molecule.tree-row` stays. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item".
 
 ## Organisms
 
@@ -95,6 +94,7 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.molecule.find-bar`          | `find/item-toolbar.tsx`             | `Organisms/ItemToolbar`      | 5    | active |
 | `lif.organism.item-table`        | `items-table/item-table.tsx`        | `Organisms/ItemTable`        | 112  | active |
 | `lif.organism.item-side-sheet`   | `item-detail/item-side-sheet.tsx`   | `Organisms/ItemSideSheet`    | 50   | active |
+| `lif.molecule.tree-row`          | `item/item-row.tsx`                 | `Organisms/ItemRow`          | none | active |
 | `lif.organism.item-content`      | `item-detail/item-content.tsx`      | `Organisms/ItemContent`      | none | draft  |
 | `lif.organism.description-modal` | `item-detail/description-modal.tsx` | `Organisms/DescriptionModal` | 46   | draft  |
 | `lif.organism.app-bar`           | `shell/top-navigation.tsx`          | `Organisms/TopNavigation`    | 3    | draft  |

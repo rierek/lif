@@ -30,7 +30,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Tiers, from the bottom: Foundations (rank 0, token pages), Layouts (rank 0, frames with named slots, no domain), Atoms (1), Molecules (2), Organisms (3), Pages (4, the routes in `src/routes/`). The definitions are in the register `src/design/register.mdx`.
 - The level is the first part of the story title (`Organisms/ItemToolbar`), not the folder. A route is a Page by its path. A component file without a ranked story has no level; only the FEK copies (`README.md`) may stay so.
 - A level change needs a register commit and a reviewer's OK; never lower the level to clear a baseline.
-- Item result views are Organisms: `ItemRow`, `ItemList`, `ItemTable`, `ItemTree`, `ItemRoadmap`. `ItemRow` moves there by the level change rule.
+- Item result views are Organisms: `ItemRow`, `ItemList`, `ItemTable`, `ItemTree`, `ItemRoadmap`. `ItemRow` became one on the `GridRow` molecule by the level change rule.
 - Folders follow the domain, not the level. `src/components/ui/` holds parts without lif knowledge (plain-value props: `Button`, `ProgressBar`, `Stack`, FEK `surface`, `drawer`). `src/components/<domain>/` holds parts that know items or the workflow (`item/`, `find/`, `item-detail/`).
 - Imports go down only: a part imports parts of its own rank or below; type-only imports are free.
 - Raw primitives (`<button>`, `<input>`, `<select>`, `<textarea>`) only in Layouts and Atoms.

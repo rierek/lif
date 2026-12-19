@@ -25,9 +25,9 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 
 ```mermaid
 flowchart LR
-  ItemRow["ItemRow (Molecule)"]:::self
-  Button["Button (Atom)"]
-  Button -->|"size=small"| ItemRow
+  ItemRow["ItemRow (Organism)"]:::self
+  GridRow["GridRow (Molecule)"]
+  GridRow --> ItemRow
   Icon["Icon (Atom)"]
   Icon --> ItemRow
   ItemMenu["ItemMenu (Molecule)"]
@@ -45,7 +45,7 @@ flowchart LR
 
 - Renamed from TreeRow; the register ID `lif.molecule.tree-row` stays.
 - One naming scheme for list and tree rows: without `level` it is a list row (owner, 2026-12-19).
-- The owner wants ItemRow as an Organism (2026-12-19); the level changes in a later wave by register commit and review.
+- ItemRow is an Organism (owner, 2026-12-19); it changed level in wave 6b and composes GridRow, which holds the row frame and cells.
 
 ### Information
 

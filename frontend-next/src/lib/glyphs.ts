@@ -1,4 +1,4 @@
-import { Box, Bug, ClipboardList, createLucideIcon, Flag, Layers, Shapes, type LucideIcon, type LucideProps } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, Box, Bug, ClipboardList, createLucideIcon, Flag, Layers, Shapes, type LucideIcon, type LucideProps } from 'lucide-react';
 import type { ComponentType } from 'react';
 
 /**
@@ -55,3 +55,10 @@ const TYPE_GLYPHS: Record<string, LucideIcon> = { milestone: Flag, epic: Layers,
 
 /** The glyph of a type: the default of a built-in type, else a neutral shape. */
 export const typeGlyph = (name: string): LucideIcon => TYPE_GLYPHS[name] ?? Shapes;
+
+// Priorities show the symbol of the workflow configuration (‼ and !); the two arrows are lucide icons of one weight, so they read as a pair.
+// Deferred is below low: its arrow ends on a line, where the configured → read as a sideways step (beans-5o7n).
+const PRIORITY_GLYPHS: Record<string, LucideIcon> = { low: ArrowDown, deferred: ArrowDownToLine };
+
+/** The icon of a priority that has one, else undefined: the priority then shows its configured symbol. */
+export const priorityGlyph = (name: string): LucideIcon | undefined => PRIORITY_GLYPHS[name];

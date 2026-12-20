@@ -29,13 +29,17 @@ test.describe('the toolbar convention', () => {
     expect(await controls(page)).toEqual([...COMMON, 'List', 'Roadmap', 'View settings', 'Help (?)']);
   });
 
-  test('Help in the List view opens the plain key: types and statuses, no tree keys', async ({ page, lif, app }) => {
+  test('Help in the List view opens the plain legend: types, statuses and priorities, no tree keys', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
     await page.getByRole('button', { name: 'Help', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Key', exact: true });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('region', { name: 'Keys' })).toHaveCount(0);
+    // The priorities are listed; deferred and low are arrow icons, not text symbols.
+    const priorities = dialog.getByRole('region', { name: 'Priority, the symbol before a name' });
+    await expect(priorities.getByText('deferred', { exact: true })).toBeVisible();
+    await expect(priorities.locator('svg[data-glyph]')).toHaveCount(2);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeFocused();

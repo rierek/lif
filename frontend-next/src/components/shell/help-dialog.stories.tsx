@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
+import { priorityGlyph } from '@/lib/glyphs';
 import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { TREE_KEYS } from '@/lib/use-tree-keys';
 import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
+import { workflow } from '@/testing/items';
 import { HelpDialog } from './help-dialog';
 
 /** Holds `open`, as the page does. */
@@ -25,7 +27,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The Help button; it opens the key: types and statuses from the workflow, and every key of the tree. */
+/** The Help button; it opens the legend: types, statuses and priorities from the workflow, and every key of the tree. */
 export const Default: Story = {
   args: { tree: true },
   play: async ({ canvasElement }) => {
@@ -36,7 +38,7 @@ export const Default: Story = {
   }
 };
 
-/** A view without a tree (List): the "Key" holds types and statuses only, and the button does not name `?`. */
+/** A view without a tree (List): the "Key" holds icons and symbols only, and the button does not name `?`. */
 export const varPlain: Story = {
   args: { tree: false },
   play: async ({ canvasElement }) => {
@@ -44,6 +46,14 @@ export const varPlain: Story = {
     const dialog = await screen.findByRole('dialog', { name: 'Key' });
     await expect(within(dialog).queryByRole('region', { name: 'Keys' })).toBeNull();
     await expect(within(dialog).getByRole('region', { name: 'Status, the glyph in its column' })).toBeInTheDocument();
+    // Every priority with its symbol (deferred an icon) and what it means.
+    const priorities = within(within(dialog).getByRole('region', { name: 'Priority, the symbol before a name' }));
+    for (const { name, description } of workflow.priorities) {
+      await expect(priorities.getByText(name)).toBeInTheDocument();
+      await expect(priorities.getByText(description!)).toBeInTheDocument();
+      // The symbol is the configured text, or an icon where the priority has one.
+      await expect(priorities.getByText(name).closest('div')!.querySelector('svg') !== null).toBe(priorityGlyph(name) !== undefined);
+    }
   }
 };
 

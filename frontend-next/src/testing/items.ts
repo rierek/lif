@@ -120,11 +120,11 @@ export const workflow: WorkflowQuery = {
     value('task', '', { rank: 4, allowedParents: ['milestone', 'epic', 'feature'] })
   ],
   priorities: [
-    value('critical', 'red', { symbol: '‼' }),
-    value('high', 'yellow', { symbol: '!' }),
-    value('normal', ''),
-    value('low', 'overlay0', { symbol: '↓' }),
-    value('deferred', 'overlay0', { symbol: '→' })
+    value('critical', 'red', { symbol: '‼', description: 'Urgent, blocking work. When possible, address immediately' }),
+    value('high', 'yellow', { symbol: '!', description: 'Important, should be done before normal work' }),
+    value('normal', '', { description: 'Standard priority' }),
+    value('low', 'overlay0', { symbol: '↓', description: 'Less important, can be delayed' }),
+    value('deferred', 'overlay0', { symbol: '→', description: 'Explicitly pushed back, avoid doing unless necessary' })
   ],
   createDefaults: { status: 'todo', type: 'task', priority: 'normal' }
 };

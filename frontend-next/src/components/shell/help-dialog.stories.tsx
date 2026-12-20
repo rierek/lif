@@ -48,11 +48,11 @@ export const varPlain: Story = {
     await expect(within(dialog).getByRole('region', { name: 'Status, the glyph in its column' })).toBeInTheDocument();
     // Every priority with its symbol (deferred an icon) and what it means.
     const priorities = within(within(dialog).getByRole('region', { name: 'Priority, the symbol before a name' }));
-    for (const { name, description } of workflow.priorities) {
+    for (const { name, description, symbol } of workflow.priorities) {
       await expect(priorities.getByText(name)).toBeInTheDocument();
       await expect(priorities.getByText(description!)).toBeInTheDocument();
       // The symbol is the configured text, or an icon where the priority has one.
-      await expect(priorities.getByText(name).closest('div')!.querySelector('svg') !== null).toBe(priorityGlyph(name) !== undefined);
+      await expect(priorities.getByText(name).closest('div')!.querySelector('svg') !== null).toBe(priorityGlyph(symbol ?? '') !== undefined);
     }
   }
 };

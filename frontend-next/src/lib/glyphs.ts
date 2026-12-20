@@ -56,9 +56,9 @@ const TYPE_GLYPHS: Record<string, LucideIcon> = { milestone: Flag, epic: Layers,
 /** The glyph of a type: the default of a built-in type, else a neutral shape. */
 export const typeGlyph = (name: string): LucideIcon => TYPE_GLYPHS[name] ?? Shapes;
 
-// Priorities show the symbol of the workflow configuration (‼ and !); the two arrows are lucide icons of one weight, so they read as a pair.
-// Deferred is below low: its arrow ends on a line, where the configured → read as a sideways step (beans-5o7n).
-const PRIORITY_GLYPHS: Record<string, LucideIcon> = { low: ArrowDown, deferred: ArrowDownToLine };
+// Priorities show the symbol of the workflow configuration. The built-in arrows ↓ (low) and → (deferred) are drawn as lucide icons of one
+// weight, so they read as a pair; deferred ends its arrow on a line, where → read as a sideways step (beans-5o7n). A custom symbol stays as written.
+const PRIORITY_GLYPHS: Record<string, LucideIcon> = { '↓': ArrowDown, '→': ArrowDownToLine };
 
-/** The icon of a priority that has one, else undefined: the priority then shows its configured symbol. */
-export const priorityGlyph = (name: string): LucideIcon | undefined => PRIORITY_GLYPHS[name];
+/** The icon for a configured priority symbol that has one, else undefined: the priority then shows the symbol as text. */
+export const priorityGlyph = (symbol: string): LucideIcon | undefined => PRIORITY_GLYPHS[symbol];

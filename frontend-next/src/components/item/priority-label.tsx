@@ -16,14 +16,14 @@ type PriorityLabelProps = {
 };
 
 /**
- * The priority of an item as its symbol (‼ and ! from the configuration; an arrow icon for low, an arrow to a line for deferred) in the priority's colour and its name,
+ * The priority of an item as its symbol (‼ and ! from the configuration; the arrows ↓ and → as arrow icons) in the priority's colour and its name,
  * no fill. The name keeps the text colour, so it passes AA on any surface; the symbol only supports it. A priority without a symbol
  * shows its name, aligned with the others.
  */
 export function PriorityLabel({ priority, dim = false, salient = false, symbolOnly = false }: PriorityLabelProps) {
   const entry = useWorkflow().priority(priority);
   const colour = toneProps(entry.color, dim);
-  const glyph = priorityGlyph(entry.name);
+  const glyph = priorityGlyph(entry.symbol);
   return (
     <span className="inline-flex items-center gap-1.5" data-known={entry.known} data-color={entry.color}>
       {/* The symbol column keeps its width without a symbol, so the names line up. */}

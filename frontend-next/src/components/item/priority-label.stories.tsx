@@ -42,9 +42,9 @@ export const varAll: Story = {
     await expect(shown).toHaveLength(names.length + 1);
     await expect(shown[shown.length - 1]).toHaveAttribute('data-known', 'false');
     // A priority with an icon draws it, the others show the configured text.
-    for (const name of names) {
+    for (const { name, symbol } of workflow.priorities) {
       const label = [...shown].find((el) => el.textContent?.includes(name))!;
-      await expect(label.querySelector('svg') !== null).toBe(priorityGlyph(name) !== undefined);
+      await expect(label.querySelector('svg') !== null).toBe(priorityGlyph(symbol ?? '') !== undefined);
     }
   }
 };

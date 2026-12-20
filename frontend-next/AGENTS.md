@@ -40,7 +40,7 @@ Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK c
 - Status, type and priority names come from `useWorkflow()`, never as literals (`pnpm lint`).
 - An item status shows as an `Icon` glyph (shape and colour). A `StatusIndicator` dot shows only a live state, and only next to a written name.
 - `Button`: `appearance` is the look (`ghost`, `outline`, `link`, `danger`); the variant (text, icon-text, icon) follows from the content and is never set.
-- A selected option shows a grey wash plus a cue that is not colour (bold text, an inset ring); the brand colour stays for primary actions.
+- A selected option shows a grey wash plus a cue that is not colour (bold text, an inset ring); the brand colour stays for primary actions. Exception: a quick-filter toggle (ReadyToggle) takes the accent tint plus a ring (owner pick, toolbar look A, 2026-12-20).
 - A new view gets a story in the area `Pages` on sample data (`src/testing/fake-client.ts`). It follows a convention or adds one.
 
 ## Stories and MDX

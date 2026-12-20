@@ -196,15 +196,24 @@ export function ItemContent({ id, nav }: ItemContentProps) {
             </Section>
           </Section>
         ),
-        item && item.body.trim() !== '' && (
+        // Always there, like Dependencies: an empty description says so, it does not hide.
+        item && (
           <Section key="description" title="Description">
-            <Disclosure form="preview" openLabel="Read full description" onOpen={() => setReading(true)} openRef={readAll}>
-              <GatedMarkdown source={item.body} loaded={loaded} onLoad={load} />
-            </Disclosure>
-            {reading && (
-              <Suspense fallback={null}>
-                <DescriptionModal title={row?.title ?? item.title} source={item.body} loaded={loaded} onLoad={load} onClose={() => setReading(false)} returnTo={readAll} />
-              </Suspense>
+            {item.body.trim() === '' ? (
+              <Text variant="description" data-testid="no-description">
+                None
+              </Text>
+            ) : (
+              <>
+                <Disclosure form="preview" openLabel="Read full description" onOpen={() => setReading(true)} openRef={readAll}>
+                  <GatedMarkdown source={item.body} loaded={loaded} onLoad={load} />
+                </Disclosure>
+                {reading && (
+                  <Suspense fallback={null}>
+                    <DescriptionModal title={row?.title ?? item.title} source={item.body} loaded={loaded} onLoad={load} onClose={() => setReading(false)} returnTo={readAll} />
+                  </Suspense>
+                )}
+              </>
             )}
           </Section>
         ),

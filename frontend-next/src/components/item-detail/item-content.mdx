@@ -68,6 +68,7 @@ flowchart LR
 ## Decisions & Information
 
 - The drawer pass (beans-d3tb, plan sec. 20.5): Properties lead with the Status (glyph at 20 px, the blocked glyph beside it, an inherited status below), then Parent and the extra keys; tags moved under the title (TagList). Children are an ItemList. One Dependencies section with the groups Blocked by (the links, then blockers inherited from an ancestor, "from a parent") and Blocking is always there; an empty group says so in one muted line. A link the other item lists carries the label "on the other item". The State section and RelationList are gone.
+- The Description section is always there (beans-qy70): an empty description reads None in one muted line instead of hiding the section.
 - Wave 6d: it composes only (DetailGrid, Section, RelationList, DescriptionList, Disclosure, List, Breadcrumb, Timestamp, ItemMeta, Alert, Badge, Text); the inline parts and `description.tsx` are gone.
 - The look stays, with these exceptions: the failure messages are Alerts (icon, danger colour), the tags framed badges, the ancestor steps and the Show more and copy buttons Button atoms.
 
@@ -93,7 +94,19 @@ None recorded.
 
 ## States
 
-None.
+### DescriptionNone
+
+#### Purpose
+
+An item without a description: the Description section stays and reads None, like the empty Blocked by and Blocking.
+
+#### Preview
+
+<Canvas of={Stories.stateDescriptionNone} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## Accessibility
 

@@ -3,15 +3,17 @@ import { test, expect } from './app';
 // The drawer content: every field of an item with its relations and children, read only.
 
 test.describe('item content', () => {
-  test('a bare item shows one quiet line for no relations and nothing else empty', async ({ app, lif }) => {
+  test('a bare item says None for the description and shows one quiet line for no relations', async ({ app, lif }) => {
     const id = await lif.create('Bare');
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('Not blocking anything');
-    for (const name of ['Parent', 'Children', 'Description', 'Attachments']) {
+    for (const name of ['Parent', 'Children', 'Attachments']) {
       await expect(details.getByRole('heading', { name: new RegExp(`^${name}`) }), name).toHaveCount(0);
     }
-    await expect(details.getByText('None', { exact: true })).toHaveCount(0);
+    // An empty description does not hide: it reads None, like the empty Blocked by and Blocking.
+    const description = details.locator('section', { has: app.page.getByRole('heading', { name: 'Description' }) });
+    await expect(description.getByTestId('no-description')).toHaveText('None');
     await expect(details.getByRole('heading', { name: 'File' })).toBeVisible();
     await expect(details.getByTestId('etag')).not.toBeEmpty();
     await expect(details.getByTestId('path')).toContainText(id);

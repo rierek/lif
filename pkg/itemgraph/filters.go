@@ -1,6 +1,8 @@
 package itemgraph
 
 import (
+	"slices"
+
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
@@ -12,6 +14,13 @@ import (
 func ApplyFilter(items []*item.Item, filter *model.ItemFilter, core *itemcore.Core) []*item.Item {
 	if filter == nil {
 		return items
+	}
+	if filter.Ready != nil && *filter.Ready {
+		// Ready means not blocked, so it cannot hold with isBlocked: true.
+		if filter.IsBlocked != nil && *filter.IsBlocked {
+			return nil
+		}
+		filter = withReady(filter, core.Config())
 	}
 
 	result := items
@@ -107,6 +116,16 @@ func ApplyFilter(items []*item.Item, filter *model.ItemFilter, core *itemcore.Co
 	}
 
 	return result
+}
+
+// withReady returns a copy of filter that also expresses "ready" (ApplyReadyFilter). The copy keeps the caller's filter, and the
+// slices ApplyReadyFilter appends to, as they were.
+func withReady(filter *model.ItemFilter, cfg *config.Config) *model.ItemFilter {
+	f := *filter
+	f.ExcludeStatus = slices.Clone(f.ExcludeStatus)
+	f.ExcludeType = slices.Clone(f.ExcludeType)
+	ApplyReadyFilter(&f, cfg)
+	return &f
 }
 
 // ApplyReadyFilter mutates filter in place to express "--ready": not

@@ -62,7 +62,7 @@ export function ItemsPage() {
   const switchView = (view: ItemsView) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
   const setSettings = (next: Partial<PageSettings>) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace: true });
 
-  const found = useFound(useMemo(() => toItemFilter(state, workflow), [state, workflow]));
+  const found = useFound(useMemo(() => toItemFilter(state), [state]));
   const roadmap = page.view === 'roadmap';
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.

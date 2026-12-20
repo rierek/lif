@@ -152,6 +152,15 @@ test.describe('facets and filters', () => {
     expect(new URL(page.url()).searchParams.get('ready')).toBeNull();
   });
 
+  test('Escape closes the Filter menu and the focus returns to its button', async ({ page, lif }) => {
+    await lif.create('Alpha');
+    await page.goto(`${lif.baseURL}/items`);
+    await find(page).filterButton().click();
+    await expect(page.getByRole('dialog', { name: 'Filter' })).toBeVisible();
+    await find(page).close();
+    await expect(find(page).filterButton()).toBeFocused();
+  });
+
   test('a value shows how many of the rows in view have it, and each choice is named for a screen reader', async ({ page, lif }) => {
     await lif.create('One', { status: 'todo' });
     await lif.create('Two', { status: 'todo' });
@@ -203,5 +212,23 @@ test.describe('facets and filters', () => {
     await page.getByRole('button', { name: 'Clear scope' }).click();
     await expect(page.getByTestId('scope')).toHaveCount(0);
     await expect(row(page, /Stray task/)).toBeVisible();
+  });
+});
+
+test.describe('Ready in a store whose default status is draft', () => {
+  // The section `lif:` is replaced whole, so it names the path and the prefix again.
+  test.use({ lifConfigExtra: 'lif:\n  path: .lif\n  prefix: dr-\n  id_length: 4\n  default_status: draft\n  default_type: task\n' });
+
+  // The CLI lists todo and leaves out draft, whatever the default status is; so does the page (the server runs ApplyReadyFilter).
+  test('Ready shows todo and hides draft, and still hides what a blocked parent holds back', async ({ page, lif }) => {
+    await lif.create('Ready one', { status: 'todo' });
+    await lif.create('Still a draft');
+    const blocker = await lif.create('Blocker', { status: 'todo' });
+    const parent = await lif.create('Blocked parent', { type: 'feature', status: 'todo', blockedBy: blocker });
+    await lif.create('Child of the blocked parent', { status: 'todo', parent });
+    await page.goto(`${lif.baseURL}/items?ready=1`);
+    await expect(page.getByTestId('filter-ready')).toHaveAttribute('aria-pressed', 'true');
+    await expect(row(page, /Ready one|Blocker/)).toHaveCount(2);
+    await expect(row(page, /Still a draft|Blocked parent|Child of the blocked parent/)).toHaveCount(0);
   });
 });

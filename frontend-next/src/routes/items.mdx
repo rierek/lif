@@ -83,7 +83,7 @@ Ready is on (`ready=1`): only the work that can start now shows, by the rule of 
 
 #### Decisions & Information
 
-The server applies the rule (`readyFilter` in `find/item-filter.ts`); the Storybook fake client reproduces its four fields.
+The page sends `ready: true` and the server applies the rule of the CLI (`ApplyReadyFilter`); the Storybook fake client reproduces the rule.
 
 ### ItemPreview
 

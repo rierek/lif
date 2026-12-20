@@ -37,7 +37,7 @@ flowchart LR
 
 ## Decisions & Information
 
-- Ready has the rule of the CLI (`lif list --ready`, `lif next`), written once in `readyFilter` (`find/item-filter.ts`): not blocked (an ancestor's blocker counts), no done ancestor, an open status that is the default one, no container type. The server applies it, so the list, the roadmap and the count agree.
+- Ready is the rule of the CLI (`lif list --ready`, `lif next`) and nothing else: the page sends `ready: true` and the server runs `ApplyReadyFilter`, the function of the CLI (not blocked, an ancestor's blocker counts; no done ancestor; no in-progress, draft or archive status; no container type). The list, the roadmap and the count agree, and a store with another default status gets the same answer as the CLI.
 - The URL key is `ready=1`. Old links with `blocked=1` or `blocking=1` still read: each sets the field of that name to Yes.
 - Replaces the Blocked and Blocking switches of the bar (plan 21.4, beans-c7fv).
 

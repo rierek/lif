@@ -8,7 +8,7 @@ export const MENU_SURFACE = 'rounded-md border border-border bg-shell p-1 text-s
 
 /** One row: an item of a menu (Base UI sets `data-highlighted`) or a button of a popover. Icon, label, count and chevron sit in one line. */
 export const MENU_ROW =
-  'flex min-h-(--control-height) w-full cursor-default items-center gap-2 rounded-sm px-2 text-left text-sm text-text outline-none select-none hover:bg-brand-soft focus-visible:bg-brand-soft data-highlighted:bg-brand-soft data-disabled:opacity-60';
+  'flex min-h-(--control-height) w-full cursor-default items-center gap-2 rounded-sm px-2 text-left text-sm text-text outline-none select-none hover:bg-brand-soft focus-visible:bg-brand-soft data-highlighted:bg-brand-soft data-disabled:text-text-faint';
 
 /** The count or active marker at the end of a row. */
 export const MENU_MARKER = 'text-xs font-semibold text-brand tabular-nums';

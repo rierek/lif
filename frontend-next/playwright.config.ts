@@ -1,8 +1,10 @@
 import { defineConfig } from '@playwright/test';
+import { SIZES } from './src/lib/breakpoints';
 
 const TIMING = /@timing/;
-const DESK = { viewport: { width: 1280, height: 800 } };
-const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true };
+// The sizes of the Storybook viewport presets Desktop and Phone (src/lib/breakpoints.ts).
+const DESK = { viewport: { ...SIZES.desktop } };
+const PHONE = { viewport: { ...SIZES.phone }, hasTouch: true };
 
 export default defineConfig({
   testDir: './e2e',

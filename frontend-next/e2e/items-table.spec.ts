@@ -34,15 +34,16 @@ test.describe('items table', () => {
     await expect(page.getByTestId('section').last()).toHaveAttribute('data-count', '1');
   });
 
-  test('the dot of a status takes the colour of the tone from the API', async ({ page, lif }) => {
+  test('the glyph of a status takes the colour of the tone from the API', async ({ page, lif }) => {
     await lif.create('Doing', { status: 'in-progress', type: 'task' });
     await page.goto(`${lif.baseURL}/items`);
     const configured = (await lif.graphql<{ statuses: { name: string; color: string }[] }>('{ statuses { name color } }')).statuses;
     const peach = configured.find((s) => s.name === 'in-progress')!.color;
     expect(peach).toBe('peach');
-    const dot = page.getByRole('row', { name: /Doing/ }).getByTestId('status').locator('span');
-    // Latte peach (light theme) is #fe640b.
-    await expect(dot).toHaveCSS('background-color', 'rgb(254, 100, 11)');
+    const glyph = page.getByRole('row', { name: /Doing/ }).getByTestId('status');
+    await expect(glyph).toHaveAttribute('data-color', 'peach');
+    // Latte peach (light theme), darkened on a light surface to keep 3:1 (src/lib/tone.ts).
+    await expect(glyph).toHaveCSS('color', 'color(srgb 0.796863 0.313726 0.0345098)');
   });
 
   test('a sort from a column header lists the items flat', async ({ page, lif }) => {
@@ -117,7 +118,7 @@ test.describe('items table', () => {
     const title = (await page.getByRole('row', { name: /Phone item/ }).getByText('Phone item').boundingBox())!;
     expect(title.x + title.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 
-    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('button', { name: 'View settings' }).click();
     for (const column of ['Type', 'Priority', 'ID']) await page.getByRole('menuitemcheckbox', { name: column }).click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();

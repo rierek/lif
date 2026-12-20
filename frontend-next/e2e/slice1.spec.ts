@@ -44,17 +44,17 @@ test.describe('slice 1: open the new UI and see items live', () => {
     await page.emulateMedia({ colorScheme: 'light' });
     await app.goto('/items');
     await expect(app.items.row(/Themed/)).toBeVisible();
-    const dot = app.items.row(/Themed/).getByTestId('status').locator('span');
+    const glyph = app.items.row(/Themed/).getByTestId('status');
 
     await app.theme.choose('Light');
     await expect.poll(app.theme.isDark).toBe(false);
     const light = await app.theme.lightness();
-    await expect(dot).toHaveCSS('background-color', 'rgb(254, 100, 11)'); // Latte peach
+    await expect(glyph).toHaveCSS('color', 'color(srgb 0.796863 0.313726 0.0345098)'); // Latte peach, darkened to keep 3:1
 
     await app.theme.choose('Dark');
     await expect.poll(app.theme.isDark).toBe(true);
     expect(await app.theme.lightness()).toBeLessThan(light);
-    await expect(dot).toHaveCSS('background-color', 'rgb(250, 179, 135)'); // Mocha peach
+    await expect(glyph).toHaveCSS('color', 'color(srgb 0.980392 0.701961 0.529412)'); // Mocha peach
 
     await app.theme.choose('System');
     await expect.poll(app.theme.isDark).toBe(false); // the emulated scheme is light

@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
 import type { WorkflowQuery, WorkflowValueFragment } from '@/graphql/generated';
+import { Shapes } from 'lucide-react';
+import { STATUS_GLYPHS } from '@/lib/glyphs';
 import { buildWorkflow, colorValue, createWorkflowStore, groupByStatus } from '@/lib/workflow';
 
 const value = (name: string, extra: Partial<WorkflowValueFragment> = {}): WorkflowValueFragment => ({
@@ -59,6 +61,21 @@ test('groupByStatus keeps every row: configured sections in order, then unknown 
     ['alpha', false, [3]],
     ['zeta', false, [1, 4]]
   ]);
+});
+
+test('a status takes its shape from traits and config order, never from its name', () => {
+  const open = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => value(name));
+  const wf = buildWorkflow({ ...data, statuses: [open[0], value('done', { archive: true }), ...open.slice(1), value('dropped', { archive: true })] });
+  const { half, empty, dashed, dot, ring, check, cross } = STATUS_GLYPHS;
+  // Open statuses walk the ladder in config order, the last shape repeats; the first archive status is a check, the next a cross.
+  expect(wf.statuses.map((s) => s.glyph)).toEqual([half, check, empty, dashed, dot, ring, ring, cross]);
+  expect(wf.status('unconfigured').glyph).toBe(empty);
+});
+
+test('a type the defaults lack gets the neutral shape', () => {
+  const wf = buildWorkflow(data);
+  expect(wf.type('spike').glyph).toBe(Shapes);
+  expect(wf.type('unconfigured').glyph).toBe(Shapes);
 });
 
 test('colorValue: hex as it is, a tone as a theme variable, empty as neutral', () => {

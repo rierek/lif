@@ -1,0 +1,84 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './split-view.stories';
+
+<Meta of={Stories} />
+
+# SplitView
+
+## Purpose
+
+The main content and a docked side panel in two columns: the list of the items page and the side sheet of the open item.
+
+Use it for a page whose details open beside the list on a wide screen. On a phone the panel is modal and there is no column.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SplitView["SplitView (Layout)"]:::self
+  Items["Items (Page)"]
+  SplitView -->|"sideLabel=Item"| Items
+  Roadmap["Roadmap (Page)"]
+  SplitView -->|"sideLabel=Item"| Roadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Details open beside the list, as an overlay at phone width (DESIGN.md Layout).
+
+### Information
+
+Undocked, docked and expanded.
+
+## Variants
+
+### WithoutSide
+
+#### Purpose
+
+Not docked (phone): no side column, the main content has the whole width.
+
+#### Preview
+
+<Canvas of={Stories.varWithoutSide} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### SideExpanded
+
+#### Purpose
+
+The side column takes the whole width; the main content leaves the view and the accessibility tree.
+
+#### Preview
+
+<Canvas of={Stories.stateSideExpanded} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The side column is a `complementary` landmark named by `sideLabel`. Expanded, the main content is invisible: it leaves the tab order and the accessibility tree.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

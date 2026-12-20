@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
-import { FindBarPage } from './pages';
+import { ItemToolbarPage } from './pages';
 
 // The item drawer and its URL (`/items?item=<id>`): open, switch, close, history, focus, not-found.
 // The docked column (a list that stays usable beside the drawer) exists from md up: those tests skip on the phone project.
@@ -84,7 +84,7 @@ test.describe('item drawer', () => {
     expect(page.url()).toBe(list);
     expect(sort()).toEqual(['-title']);
     await expect(app.items.domRow('Drawer Alpha')).toBeFocused();
-    await expect(new FindBarPage(page).search()).toHaveValue('Drawer');
+    await expect(new ItemToolbarPage(page).search()).toHaveValue('Drawer');
   });
 
   test('on the phone the drawer is a modal overlay: it covers the list and takes it from the accessibility tree', async ({ page, lif, app }, testInfo) => {
@@ -148,7 +148,7 @@ test.describe('item drawer', () => {
     await app.items.closeButton().click({ clickCount: 2 });
     await expect(app.items.drawer()).toBeHidden();
     expect(page.url()).toBe(list);
-    await expect(new FindBarPage(page).search()).toHaveValue('Drawer');
+    await expect(new ItemToolbarPage(page).search()).toHaveValue('Drawer');
   });
 
   test('after a load with item focus returns to that row at close', async ({ page, lif, app }) => {
@@ -180,7 +180,7 @@ test.describe('item drawer', () => {
     await expect(app.items.drawer()).toBeVisible();
     await app.items.closeButton().click();
     await expect(app.items.drawer()).toBeHidden();
-    await expect(new FindBarPage(page).search()).toBeFocused();
+    await expect(new ItemToolbarPage(page).search()).toBeFocused();
   });
 
   test('item=<id> of no item shows that it does not exist, with the id and a working close button', async ({ page, lif, app }) => {
@@ -240,7 +240,22 @@ test.describe('item drawer', () => {
     await drawer.evaluate((el) => (el.scrollTop = el.scrollHeight));
     const head = (await app.items.drawerTitle('Drawer Long').boundingBox())!;
     const top = (await drawer.boundingBox())!.y;
-    expect(head.y - top).toBeLessThan(40);
+    // The line with type, priority and ID sits above the title.
+    expect(head.y - top).toBeLessThan(80);
+  });
+
+  test('Tab walks the header as the eye reads it: Copy ID, Expand, Close', async ({ page, lif, app }) => {
+    const id = await lif.create('Drawer Order');
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Drawer Order')).toBeVisible();
+    const copy = app.items.drawer().getByRole('button', { name: /copy/i }).first();
+    await copy.focus();
+    for (const name of ['Expand', 'Close']) {
+      await page.keyboard.press('Tab');
+      await expect(app.items.drawer().getByRole('button', { name })).toBeFocused();
+    }
+    const xs = await app.items.drawer().locator('[data-testid=item-meta] button, button[aria-label=Expand], button[aria-label=Close]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+    expect(xs).toEqual([...xs].sort((x, y) => x - y)); // the DOM order is left to right
   });
 
   test.describe('docked column', () => {
@@ -273,7 +288,7 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       await expect(page.getByRole('columnheader', { name: 'Type' })).toBeHidden();
-      await page.getByRole('button', { name: 'Columns' }).click();
+      await page.getByRole('button', { name: 'View settings' }).click();
       await page.getByRole('menuitemcheckbox', { name: 'ID' }).click();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('columnheader', { name: 'ID' })).toBeVisible();
@@ -303,7 +318,7 @@ test.describe('item drawer', () => {
       const { a } = await seed(lif);
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
-      await new FindBarPage(page).search().focus();
+      await (await new ItemToolbarPage(page).openSearch()).focus();
       await page.keyboard.press('Escape');
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       expect(itemParam(page)).toBe(a);
@@ -314,14 +329,14 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
 
-      await new FindBarPage(page).search().fill('Bravo');
+      await (await new ItemToolbarPage(page).openSearch()).fill('Bravo');
       await expect(app.items.row(/Drawer Alpha/)).toHaveCount(0);
       await expect(app.items.row(/Drawer Bravo/)).toBeVisible();
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       expect(itemParam(page)).toBe(a);
       expect(new URL(page.url()).searchParams.get('q')).toBe('Bravo');
 
-      await new FindBarPage(page).sortBy('Title');
+      await new ItemToolbarPage(page).sortBy('Title');
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       const sort = () => new URL(page.url()).searchParams.getAll('sort');
       expect(itemParam(page)).toBe(a);
@@ -345,9 +360,9 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
 
-      const find = new FindBarPage(page);
+      const find = new ItemToolbarPage(page);
       await find.openField('Status');
-      await find.valueButton('Not', 'draft').click();
+      await find.valueBox('draft').click();
       await find.close();
       await expect(app.items.row(/Drawer Draft/)).toHaveCount(0);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
@@ -393,14 +408,14 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
 
-      await page.getByRole('button', { name: 'Expand' }).click();
-      await expect(page.getByRole('button', { name: 'Collapse' })).toBeVisible();
+      await page.getByRole('button', { name: 'Expand', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Collapse', exact: true })).toBeVisible();
       await expect.poll(async () => (await app.items.drawer().boundingBox())?.width).toBeGreaterThan(800);
       await expect(app.items.table()).toBeHidden();
       await expect(page.getByRole('row')).toHaveCount(0);
       expect(await page.evaluate(() => !!document.querySelector('tbody tr[tabindex="0"]:not([hidden])') && getComputedStyle(document.querySelector('tbody tr[tabindex="0"]')!).visibility)).toBe('hidden');
 
-      await page.getByRole('button', { name: 'Collapse' }).click();
+      await page.getByRole('button', { name: 'Collapse', exact: true }).click();
       await expect(app.items.table()).toBeVisible();
       await expect.poll(async () => (await app.items.drawer().boundingBox())?.width).toBe(448);
     });
@@ -408,7 +423,7 @@ test.describe('item drawer', () => {
     test('closing while expanded ends the expanded state for the next open', async ({ page, lif, app }) => {
       const { a, b } = await seed(lif);
       await app.goto(`/items?item=${a}`);
-      await page.getByRole('button', { name: 'Expand' }).click();
+      await page.getByRole('button', { name: 'Expand', exact: true }).click();
       await expect(app.items.table()).toBeHidden();
 
       await app.items.closeButton().click();
@@ -419,7 +434,7 @@ test.describe('item drawer', () => {
       await expect(app.items.drawerTitle('Drawer Bravo')).toBeVisible();
       expect(itemParam(page)).toBe(b);
       await expect(app.items.table()).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Expand' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Expand', exact: true })).toBeVisible();
     });
 
     test('a loaded item is the selected row; Escape from the list closes the drawer', async ({ page, lif, app }) => {

@@ -9,27 +9,26 @@ const store = (...rows: Row[]) => new Map(rows.map((r) => [r.id, r]));
 const config: OrderConfig = { statuses: ['todo', 'done'], priorities: ['high', 'normal'], types: ['task'], defaultPriority: 'normal' };
 
 describe('relations', () => {
-  const isArchive = (status: string) => status === 'done';
-  it('says where the link is written and marks an archive status as done', () => {
+  it('says where the link is written', () => {
     const refs = [
-      { id: 'a', title: 'A', status: 'todo' },
-      { id: 'b', title: 'B', status: 'done' }
+      { id: 'a', title: 'A', status: 'todo', type: 'task' },
+      { id: 'b', title: 'B', status: 'done', type: 'bug' }
     ];
-    expect(relations(refs, ['a'], store(), isArchive)).toEqual([
-      { id: 'a', title: 'A', status: 'todo', here: true, done: false },
-      { id: 'b', title: 'B', status: 'done', here: false, done: true }
+    expect(relations(refs, ['a'], store())).toEqual([
+      { id: 'a', title: 'A', status: 'todo', type: 'task', here: true },
+      { id: 'b', title: 'B', status: 'done', type: 'bug', here: false }
     ]);
   });
   it('prefers the live row over the answer of the server', () => {
-    const entries = relations([{ id: 'a', title: 'old', status: 'todo' }], [], store(row('a', { title: 'new', status: 'done' })), isArchive);
-    expect(entries[0]).toMatchObject({ title: 'new', status: 'done', done: true });
+    const entries = relations([{ id: 'a', title: 'old', status: 'todo', type: 'task' }], [], store(row('a', { title: 'new', status: 'done', type: 'bug' })));
+    expect(entries[0]).toMatchObject({ title: 'new', status: 'done', type: 'bug' });
   });
 });
 
 describe('blockers', () => {
   it('labels a blocker that blockedBy does not list as from a parent', () => {
-    const a = { id: 'a', title: 'A', status: 'todo' };
-    const p = { id: 'p', title: 'P', status: 'todo' };
+    const a = { id: 'a', title: 'A', status: 'todo', type: 'task' };
+    const p = { id: 'p', title: 'P', status: 'todo', type: 'task' };
     expect(blockers([a, p], [a], store()).map((b) => [b.id, b.fromParent])).toEqual([
       ['a', false],
       ['p', true]

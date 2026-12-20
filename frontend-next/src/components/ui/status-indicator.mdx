@@ -1,0 +1,72 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './status-indicator.stories';
+
+<Meta of={Stories} />
+
+# StatusIndicator
+
+## Purpose
+
+A colour dot beside a written state or name, such as Live, Stale or Read-only.
+
+Use it for live state and as the marker of a badge next to a written name. For an item status use the Icon status glyph: shape and colour, not colour alone.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  StatusIndicator["StatusIndicator (Atom)"]:::self
+  Badge["Badge (Molecule)"]
+  StatusIndicator --> Badge
+  ConnectionIndicator["ConnectionIndicator (Molecule)"]
+  StatusIndicator --> ConnectionIndicator
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A dot only for a live state and next to a written name; an item status uses the Icon glyph (owner, 2026-12-19).
+
+### Information
+
+The dot has no states of its own; the text beside it changes.
+
+## Variants
+
+### Appearance
+
+#### Purpose
+
+The app states take the FEK status colours; a workflow name beside it takes its configured colour.
+
+#### Preview
+
+<Canvas of={Stories.Appearance} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+The dot is hidden from assistive technology; the text beside it carries the meaning.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

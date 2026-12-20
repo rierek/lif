@@ -1,0 +1,87 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './section.stories';
+
+<Meta of={Stories} />
+
+# Section
+
+## Purpose
+
+A titled section of a detail view: a small uppercase heading, its content one below the other.
+
+Use it for each group of the item detail (Children, Blocking, Description, Properties, File). A section of a page is the page's own layout.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Section["Section (Molecule)"]:::self
+  HelpDialog["HelpDialog (Organism)"]
+  Section -->|"title=Type, the icon before a title, title=Status, the glyph in its column, title=Keys"| HelpDialog
+  ItemContent["ItemContent (Organism)"]
+  Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Was the inline `Group` and `Heading` of ItemContent (wave 6d), catalogue 29.
+- `level="group"` heads a group inside a section with an `h4` (Blocked by and Blocking in the Dependencies of an item, beans-d3tb). `labelOnly` went with the State section of the item drawer.
+
+### Information
+
+Titled, with a count, or as a group inside a section.
+
+## Variants
+
+### Count
+
+#### Purpose
+
+A count after the title (the children of an item).
+
+#### Preview
+
+<Canvas of={Stories.varCount} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Group
+
+#### Purpose
+
+A group inside a section (Blocked by in Dependencies): an `h4` in the meta role.
+
+#### Preview
+
+<Canvas of={Stories.varGroup} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+A `region` named by its heading: an `h3`, or an `h4` for a group.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

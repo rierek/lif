@@ -6,13 +6,12 @@ export interface Ref {
   id: string;
   title: string;
   status: string;
+  type: string;
 }
 
 /** One entry of a relation list. `here`: the link is written in the open item; else on the other item. */
 export interface Relation extends Ref {
   here: boolean;
-  /** The workflow marks the status `archive`: the entry shows as done, not as active. */
-  done: boolean;
 }
 
 /**
@@ -20,16 +19,11 @@ export interface Relation extends Ref {
  * `blockingIds`); an entry outside it is listed on the other item. A row of the live store, when there is one,
  * wins over the answer of the server: a title or status that changes stays right while the drawer is open.
  */
-export function relations(
-  refs: readonly Ref[],
-  own: readonly string[],
-  rows: ReadonlyMap<string, Row>,
-  isArchive: (status: string) => boolean
-): Relation[] {
+export function relations(refs: readonly Ref[], own: readonly string[], rows: ReadonlyMap<string, Row>): Relation[] {
   const mine = new Set(own);
   return refs.map((ref) => {
-    const { id, title, status } = rows.get(ref.id) ?? ref;
-    return { id, title, status, here: mine.has(id), done: isArchive(status) };
+    const { id, title, status, type } = rows.get(ref.id) ?? ref;
+    return { id, title, status, type, here: mine.has(id) };
   });
 }
 

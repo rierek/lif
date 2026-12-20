@@ -22,6 +22,7 @@ fragment ItemRef on Item {
   id
   title
   status
+  type
 }
 
 query ItemBody($id: ID!) {

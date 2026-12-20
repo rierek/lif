@@ -1,0 +1,80 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-side-sheet.stories';
+
+<Meta of={Stories} />
+
+# ItemSideSheet
+
+## Purpose
+
+The side sheet of one item: its title and its ID and status under it, above the content of the item.
+
+The items page opens it for the item in the URL parameter `item`, docked beside the list on a wide screen and modal on a phone.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemSideSheet["ItemSideSheet (Organism)"]:::self
+  ItemMeta["ItemMeta (Molecule)"]
+  ItemMeta --> ItemSideSheet
+  SideSheet["SideSheet (Molecule)"]
+  SideSheet --> ItemSideSheet
+  TagList["TagList (Molecule)"]
+  TagList --> ItemSideSheet
+  ItemDetails["ItemDetails (Page)"]
+  ItemSideSheet --> ItemDetails
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Replaces the route `src/routes/item-drawer.tsx`; it holds no routing, the page passes `open` and the callbacks (register).
+
+### Information
+
+Loading (the store is empty), the item, an item the store does not hold (the title is its ID), an item that left the store (the content asks the server again).
+
+## Variants
+
+None.
+
+## States
+
+### ItemUnknown
+
+#### Purpose
+
+An item the store does not hold: the title is its ID, and the content asks the server.
+
+#### Preview
+
+<Canvas of={Stories.stateItemUnknown} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A dialog named by the item title; the title takes the focus on open. Close, Expand and Collapse are named buttons.
+
+Expand takes the whole width; Close asks the host to close.
+
+<Canvas of={Stories.interactionExpand} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

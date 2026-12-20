@@ -1,0 +1,38 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './spacing-radius.stories';
+
+<Meta of={Stories} />
+
+# Spacing & Radius
+
+## Purpose
+
+Show the spacing steps in use, the one radius and the control and row heights.
+
+## Content
+
+### SpacingScale
+
+The steps of the Tailwind spacing scale (4 px) in padding, margin and gaps of the app source.
+
+<Canvas of={Stories.SpacingScale} />
+
+### RadiusScale
+
+Every Tailwind radius maps to the one lif radius: angular, with hard edges.
+
+<Canvas of={Stories.RadiusScale} />
+
+### ControlSizes
+
+Control and row heights: compact on a fine pointer, 44 px under a coarse pointer.
+
+<Canvas of={Stories.ControlSizes} />
+
+## Token source
+
+`src/styles/lif-theme.css` (`--radius`, control and row sizes); spacing is the Tailwind default `--spacing`. Names come from these files as text; values come from the browser, so this page cannot drift from the tokens.
+
+## Notes
+
+Never set a fixed control height (`h-7`); use `h-(--control-height)` so touch targets reach 44 px.

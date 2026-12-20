@@ -1,0 +1,73 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './app-settings-popup.stories';
+
+<Meta of={Stories} />
+
+# AppSettingsPopup
+
+## Purpose
+
+The menu of AppSettingsMenu: the settings of the app, the theme (Light, Dark, System) first, then the switch "Coloured type icons".
+
+Do not use it alone: AppSettingsMenu loads it on the first focus, hover or press of its cog and opens it there.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  AppSettingsPopup["AppSettingsPopup (Molecule)"]:::self
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> AppSettingsPopup
+  AppSettingsMenu["AppSettingsMenu (Molecule)"]
+  AppSettingsPopup --> AppSettingsMenu
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Its own file so the Base UI menu code (about 45 kB gzip) stays out of the first load: the cog is a plain Button with the FEK `useMenuTrigger`, and this popup sits in the FEK `MenuPopup`, the code the table menus load the same way (wave 8; the first load would otherwise pass the budget of 200 kB).
+
+### Information
+
+The FEK menu popup on the popover surface; the items are the radio and checkbox parts of DropdownMenu.
+
+## Variants
+
+None.
+
+## States
+
+### TypeIconsNeutral
+
+#### Purpose
+
+"Coloured type icons" turned off (beans-o65s): the item is unchecked and every TypeGlyph takes the text colour.
+
+#### Preview
+
+<Canvas of={Stories.stateTypeIconsNeutral} />
+
+#### Decisions & Information
+
+- The choice is stored per browser under `lif.coloured-type-icons`, read through `src/lib/use-coloured-type-icons.ts`; default on. A DropdownMenu checkbox item keeps the menu open, as the theme pick does.
+
+
+## Accessibility
+
+A `menu` named by its cog; the theme is a `group` named Theme with `menuitemradio` items and `aria-checked`; "Coloured type icons" is a `menuitemcheckbox` with `aria-checked`. The arrow keys move, Enter or Space picks and the menu stays open, Escape closes it and returns the focus to the cog.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

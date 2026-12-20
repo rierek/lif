@@ -1,0 +1,72 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './side-sheet.stories';
+
+<Meta of={Stories} />
+
+# SideSheet
+
+## Purpose
+
+A panel of details at the side of the page, on the FEK `Drawer`: docked in the side column of a SplitView on a wide screen, modal at the edge on a phone. It can expand to the whole width.
+
+Use it for the details of one thing picked from a list beside it. `ItemSideSheet` is the side sheet of an item.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SideSheet["SideSheet (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  SideSheet --> ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title (register).
+
+### Information
+
+Modal or docked; collapsed or expanded; open or closing.
+
+## Variants
+
+### Docked
+
+#### Purpose
+
+Docked in the side column of a SplitView (desk): not modal, the height of the column; Expand takes the whole width.
+
+#### Preview
+
+<Canvas of={Stories.varDocked} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+The sheet is a dialog named by its heading. The heading takes the focus on open and shows the focus ring only for keyboard focus. Close, Expand and Collapse are named buttons; the head is the sheet's own markup, so the DOM and Tab order is the visual order (the lead with its copy button, Expand, Close, the heading); Escape closes, except in a text field of a docked sheet.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

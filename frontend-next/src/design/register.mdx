@@ -1,0 +1,167 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Register" />
+
+# Register
+
+The register is the naming plan. The plan is committed before the code. It covers components (Layouts, Atoms, Molecules, Organisms), Lab pages with their guides, and token files. `pnpm test` fails on a `Layouts/`, `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file. Props live in the JSDoc of the component, not here; the story exports are on the docs page of each component. The rules are in `frontend-next/AGENTS.md`.
+
+## Levels
+
+The level of a component is the first part of its story title. A route in `src/routes/` is a Page by its path.
+
+| Rank | Level    | Holds                                                   | Raw markup                      |
+| ---- | -------- | ------------------------------------------------------- | ------------------------------- |
+| 0    | Layout   | a frame with named slots; knows no item                 | yes                             |
+| 1    | Atom     | one wrapped primitive or glyph; made of no named part   | yes, also `<button>`, `<input>` |
+| 2    | Molecule | atoms composed for one job; fills the slots of a layout | frame elements, no primitive    |
+| 3    | Organism | a section of a view: molecules, layouts and data        | none: it only composes          |
+| 4    | Page     | a route in `src/routes/`: wiring of state to organisms  | none: it only composes          |
+
+A part imports only parts of its own rank or below. Names follow the UI catalogue named in `frontend-next/AGENTS.md`; a name that binds lif data starts with a domain noun (`ItemTable`). The name of a part is the second part of its story title.
+
+## Identity
+
+The `#` column holds the number of the pattern in the UI catalogue (`61` for Button), or `none` for a part the catalogue lacks. The ID follows ADR-0009: `lif.<level>.<kebab-name>`. The ID stays on a rename and on a level change. A part merged into a wider part retires its ID; the wider part has its own ID. Status is draft, active, deprecated or retired; the rules for changing it are in `frontend-next/AGENTS.md`.
+
+A file is relative to `src/components/` unless it starts with `src/`.
+
+## Layouts
+
+| ID                       | File                    | Story title          | #    | Status |
+| ------------------------ | ----------------------- | -------------------- | ---- | ------ |
+| `lif.layout.app-shell`   | `shell/app-shell.tsx`   | `Layouts/AppShell`   | 1    | active |
+| `lif.layout.split-view`  | `ui/split-view.tsx`     | `Layouts/SplitView`  | 32   | active |
+| `lif.layout.stack`       | `ui/stack.tsx`          | `Layouts/Stack`      | 31   | active |
+| `lif.layout.page-header` | `shell/page-header.tsx` | `Layouts/PageHeader` | 2    | active |
+| `lif.layout.page-footer` | `shell/page-footer.tsx` | `Layouts/PageFooter` | none | active |
+| `lif.layout.detail-grid` | `ui/detail-grid.tsx`    | `Layouts/DetailGrid` | none | active |
+| `lif.layout.navigation-column` | `shell/navigation-column.tsx` | `Layouts/NavigationColumn` | none | active |
+
+AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; variants desktop, tablet, phone (a prop from the breakpoint). PageHeader: the title of a page and its actions. PageFooter: a frame with one slot; it renders nothing without content. DetailGrid: sections in reading order in one column; from a wide container the side sections move beside them (the item detail). SplitView: main, side; docked, expanded, side height. Stack: gap (a spacing token step), direction, justify, align. AppShell has no width prop for the navigation column: the NavigationColumn inside the Sidebar sets it (wave 8). NavigationColumn: the 56 px (collapsed) or 224 px (expanded) column with one icon column, a brand slot, rows and a foot slot; the width change is a short transition (plan sec. 20.6).
+
+## Atoms
+
+| ID                          | File                      | Story title             | #    | Status  |
+| --------------------------- | ------------------------- | ----------------------- | ---- | ------- |
+| `lif.atom.button`           | `ui/button.tsx`           | `Atoms/Button`          | 61   | active  |
+| `lif.atom.icon`             | `ui/icon.tsx`             | `Atoms/Icon`            | none | active  |
+| `lif.atom.text`             | `ui/text.tsx`             | `Atoms/Text`            | none | active  |
+| `lif.atom.status-indicator` | `ui/status-indicator.tsx` | `Atoms/StatusIndicator` | 74   | active  |
+| `lif.atom.progress-bar`     | `ui/progress-bar.tsx`     | `Atoms/ProgressBar`     | 75   | active  |
+| `lif.atom.select`           | `ui/select.tsx`           | `Atoms/Select`          | 88   | retired |
+| `lif.atom.timestamp`        | `ui/timestamp.tsx`        | `Atoms/Timestamp`       | none | active  |
+| `lif.atom.checkbox`         | `ui/checkbox.tsx`         | `Atoms/Checkbox`        | 92   | active  |
+| `lif.atom.type-icon`        | `item/type-icon.tsx`      | `Atoms/TypeIcon`        | none | retired |
+| `lif.atom.status-glyph`     | `item/status-glyph.tsx`   | `Atoms/StatusGlyph`     | none | retired |
+| `lif.atom.id-text`          | `ui/id-text.tsx`          | `Atoms/IdText`          | none | retired |
+| `lif.atom.icon-button`      | `ui/icon-button.tsx`      | `Atoms/IconButton`      | 62   | retired |
+
+Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon and StatusGlyph into `lif.atom.icon` (glyph data in `src/lib/glyphs.ts`); IdText into `lif.atom.text` (`variant="id"`). The deprecated StatusDot of `src/lib/workflow-badge.tsx` (never registered) became the Icon status glyph. Select (the native `<select>`, wave 7) had one caller, the line picker of the roadmap, which is gone (beans-l6ye); no part draws a select field now.
+
+## Molecules
+
+| ID                                  | File                             | Story title                     | #    | Status  |
+| ----------------------------------- | -------------------------------- | ------------------------------- | ---- | ------- |
+| `lif.molecule.toggle-group`         | `ui/toggle-group.tsx`            | `Molecules/ToggleGroup`         | 97   | active  |
+| `lif.molecule.dropdown-menu`        | `ui/dropdown-menu.tsx`           | `Molecules/DropdownMenu`        | 19   | active  |
+| `lif.molecule.badge`                | `ui/badge.tsx`                   | `Molecules/Badge`               | 70   | active  |
+| `lif.molecule.chip`                 | `ui/chip.tsx`                    | `Molecules/Chip`                | 71   | active  |
+| `lif.molecule.empty-state`          | `ui/empty-state.tsx`             | `Molecules/EmptyState`          | none | active  |
+| `lif.molecule.alert`                | `ui/alert.tsx`                   | `Molecules/Alert`               | 80   | active  |
+| `lif.molecule.copy-button`          | `ui/copy-button.tsx`             | `Molecules/CopyButton`          | 69   | active  |
+| `lif.molecule.section`              | `ui/section.tsx`                 | `Molecules/Section`             | 29   | active  |
+| `lif.molecule.disclosure`           | `ui/disclosure.tsx`              | `Molecules/Disclosure`          | 36   | active  |
+| `lif.molecule.description-list`     | `ui/description-list.tsx`        | `Molecules/DescriptionList`     | 118  | active  |
+| `lif.molecule.list`                 | `ui/list.tsx`                    | `Molecules/List`                | 111  | active  |
+| `lif.molecule.breadcrumb`           | `ui/breadcrumb.tsx`              | `Molecules/Breadcrumb`          | none | active  |
+| `lif.molecule.view-switcher`        | `find/view-switcher.tsx`         | `Molecules/ViewSwitcher`        | 25   | active  |
+| `lif.molecule.found-nothing`        | `find/found-nothing.tsx`         | `Molecules/FoundNothing`        | none | active  |
+| `lif.molecule.theme-switcher`       | `shell/theme-switcher.tsx`       | `Molecules/ThemeSwitcher`       | 96   | retired |
+| `lif.molecule.connection-indicator` | `connection-indicator.tsx`       | `Molecules/ConnectionIndicator` | none | active  |
+| `lif.molecule.item-menu`            | `item/item-menu.tsx`             | `Molecules/ItemMenu`            | 19   | active  |
+| `lif.molecule.side-sheet`           | `ui/side-sheet.tsx`              | `Molecules/SideSheet`           | 50   | active  |
+| `lif.molecule.group-label`          | `ui/group-label.tsx`             | `Molecules/GroupLabel`          | none | active  |
+| `lif.molecule.item-title`           | `item/item-title.tsx`            | `Molecules/ItemTitle`           | none | retired |
+| `lif.molecule.item-link`            | `item-detail/item-link.tsx`      | `Molecules/ItemLink`            | 67   | active  |
+| `lif.molecule.relation-list`        | `item-detail/relation-list.tsx`  | `Molecules/RelationList`        | 111  | retired |
+| `lif.molecule.item-meta`            | `item-detail/item-meta.tsx`      | `Molecules/ItemMeta`            | none | active  |
+| `lif.molecule.gated-markdown`       | `item-detail/gated-markdown.tsx` | `Molecules/GatedMarkdown`       | none | active  |
+| `lif.molecule.grid-row`             | `ui/grid-row.tsx`                | `Molecules/GridRow`             | none | active  |
+| `lif.molecule.navigation-list`      | `shell/navigation-list.tsx`      | `Molecules/NavigationList`      | 111  | active  |
+| `lif.molecule.tree-grid`            | `ui/tree-grid.tsx`               | `Molecules/TreeGrid`            | 115  | active  |
+| `lif.molecule.app-settings-menu`    | `shell/app-settings-menu.tsx`    | `Molecules/AppSettingsMenu`     | 19   | active  |
+| `lif.molecule.navigation-toggle`    | `shell/navigation-toggle.tsx`    | `Molecules/NavigationToggle`    | none | active  |
+| `lif.molecule.app-settings-popup`   | `shell/app-settings-popup.tsx`   | `Molecules/AppSettingsPopup`    | 19   | active  |
+| `lif.molecule.type-glyph`           | `item/type-glyph.tsx`            | `Molecules/TypeGlyph`           | none | active  |
+| `lif.molecule.status-label`         | `item/status-label.tsx`          | `Molecules/StatusLabel`         | none | active  |
+| `lif.molecule.priority-label`       | `item/priority-label.tsx`        | `Molecules/PriorityLabel`       | none | active  |
+| `lif.molecule.blocked-glyph`        | `item/blocked-glyph.tsx`         | `Molecules/BlockedGlyph`        | none | active  |
+| `lif.molecule.tag-list`             | `item/tag-list.tsx`              | `Molecules/TagList`             | none | active  |
+| `lif.molecule.view-settings-menu`   | `find/view-settings-menu.tsx`    | `Molecules/ViewSettingsMenu`    | 19   | active  |
+| `lif.molecule.view-settings-popup`  | `find/view-settings-popup.tsx`   | `Molecules/ViewSettingsPopup`   | 19   | active  |
+
+Wave 8 (plan sec. 20): AppSettingsMenu is the one settings entry of the app, a Button with the `Settings` glyph named "App settings" that opens a DropdownMenu; its first entry is the radio group Theme (Light, Dark, System); the checkbox item "Coloured type icons" follows it (beans-o65s: on by default, off draws every TypeGlyph in the text colour, stored per browser under `lif.coloured-type-icons`, read through `src/lib/use-coloured-type-icons.ts`), later settings join it. Its menu, AppSettingsPopup, loads on the first focus, hover or press of the cog (FEK `useMenuTrigger` and `MenuPopup`), so the Base UI menu code stays out of the first load. It replaces ThemeSwitcher (retired) at the foot of Sidebar and in TopNavigation on a phone. NavigationToggle collapses the Sidebar to its glyphs and expands it back (`PanelLeftClose`, `PanelLeftOpen`, "Collapse navigation" / "Expand navigation", `aria-expanded`, `aria-controls` on the aside). DropdownMenu gains `DropdownMenuRadioGroup` and `DropdownMenuRadioItem`.
+
+The item cells (beans-7icb, plan sec. 20.2): TypeGlyph is the type of an item as its glyph, coloured by the workflow unless the person turned "Coloured type icons" off in the app settings, named by the type; StatusLabel its status as glyph and name; PriorityLabel its priority as the configured symbol and name. ItemRow (Roadmap) and ItemTable (Items) draw type, status and priority with them, so both tables speak one language. BlockedGlyph (beans-hzp3, plan sec. 20.4) is the server's blocked state as the `Ban` glyph of the toolbar's Blocked switch in the danger colour, named "Blocked", in the Blocked column after Status of both tables; a free item leaves the cell empty. The title cell is the title only, so ItemTitle, which led it with a "blocked" mark, is retired. The item drawer (beans-d3tb, plan sec. 20.5): ItemMeta is the line above the title (type glyph and name, the priority salient in its colour, the ID with copy); TagList shows the tags as round pills under it (Badge `pill`, the DESIGN.md Shapes exception); ItemList (Organisms) replaces RelationList (retired) for children and dependencies.
+
+FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title. GroupLabel heads a group of rows: its name (a Badge, or a StatusLabel in the status sections of ItemTable) and its count. ItemRow was TreeRow (renamed, the ID stays); without `level` it is a list row. It became an Organism on GridRow (wave 6b); the ID `lif.molecule.tree-row` stays. ItemMenu offers the actions of `src/lib/item-actions.ts`, today only "Scope to this item". List: plain items as a list, in a column or wrapping in a row (attachments, tags). Breadcrumb: the trail of ancestors, each a button. Wave 6d moved the inline parts of ItemContent into these Molecules; the description preview folded into ItemContent and Disclosure, the title cell of ItemTable became ItemTitle. Wave 7: DropdownMenu gains DropdownMenuCheckboxItem (a setting that is on or off, the roadmap settings); GridRow gains a header cell, the set position, a roving tab stop, section guides, a top-section look and a tone in place of `dim`; TreeGrid is the `treegrid` frame with a header row and the keys of `src/lib/use-tree-keys.ts`.
+
+## Organisms
+
+| ID                               | File                                | Story title                  | #    | Status |
+| -------------------------------- | ----------------------------------- | ---------------------------- | ---- | ------ |
+| `lif.molecule.find-bar`          | `find/item-toolbar.tsx`             | `Organisms/ItemToolbar`      | 5    | active |
+| `lif.organism.item-table`        | `items-table/item-table.tsx`        | `Organisms/ItemTable`        | 112  | active |
+| `lif.organism.item-side-sheet`   | `item-detail/item-side-sheet.tsx`   | `Organisms/ItemSideSheet`    | 50   | active |
+| `lif.molecule.tree-row`          | `item/item-row.tsx`                 | `Organisms/ItemRow`          | none | active |
+| `lif.organism.item-content`      | `item-detail/item-content.tsx`      | `Organisms/ItemContent`      | none | active |
+| `lif.organism.description-modal` | `item-detail/description-modal.tsx` | `Organisms/DescriptionModal` | 46   | active |
+| `lif.organism.app-bar`           | `shell/top-navigation.tsx`          | `Organisms/TopNavigation`    | 3    | active |
+| `lif.organism.sidebar`           | `shell/sidebar.tsx`                 | `Organisms/Sidebar`          | 6    | active |
+| `lif.organism.bottom-navigation` | `shell/bottom-navigation.tsx`       | `Organisms/BottomNavigation` | 10   | active |
+| `lif.organism.navigation-rail`   | `shell/navigation-rail.tsx`         | `Organisms/NavigationRail`   | 7    | retired |
+| `lif.organism.item-roadmap`      | `roadmap/item-roadmap.tsx`          | `Organisms/ItemRoadmap`      | 115  | active |
+| `lif.organism.help-dialog`       | `shell/help-dialog.tsx`             | `Organisms/HelpDialog`       | 46   | active |
+| `lif.organism.item-list`         | `item/item-list.tsx`                | `Organisms/ItemList`         | 111  | active |
+| `lif.organism.item-tree`         | `item/item-tree.tsx`                | `Organisms/ItemTree`         | 114  | draft  |
+
+ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed lines, as a TreeGrid of ItemRow and group rows (GroupLabel); the grouping comes from `src/lib/roadmap.ts`. HelpDialog shows the legend of statuses and types and the keys of the tree from `src/lib/use-tree-keys.ts`. Sidebar is one Organism with `collapsed` (56 px, glyphs only, or 224 px with names); it composes NavigationColumn, NavigationToggle, NavigationList and AppSettingsMenu, and keeps the glyphs of both states in the same place (wave 8, plan sec. 20.6). NavigationRail is retired: the Sidebar replaces it.
+
+`ItemToolbar` lives in `find/` with the filter logic; it composes the FEK `DataViewToolbar` in its compact icon-bar mode (the FEK flag stays; lif has no prop of its own), where the Blocked and Blocking switches are icons (`Ban`, `Construction`). It sets the order of the controls in named slots (view switch, view settings, help; convention `Conventions/Toolbar`, plan sec. 20.3). ViewSettingsMenu is its "View settings" cog (`Settings` glyph): a menu with a "Columns" group (table views) and the options of the view, loaded on the first focus, hover or press by ViewSettingsPopup like AppSettingsPopup. It replaces the separate Columns button. Its ID keeps the old level (`lif.molecule.find-bar`); the level changed to Organism.
+
+`ItemTable` replaces `ItemsTable`, `ItemSideSheet` replaces the route `src/routes/item-drawer.tsx`, and `AppShell` with `TopNavigation`, `Sidebar` and `BottomNavigation` on `NavigationList` replaces `shell/shell.tsx` (wave 6c). `ItemRow` becomes an Organism on the `GridRow` molecule (wave 6b); its ID stays. `TopNavigation` was `AppBar`; its ID stays.
+
+## Lab
+
+| ID                | File                                 | Story title   | Status  |
+| ----------------- | ------------------------------------ | ------------- | ------- |
+| `lif.lab.nucleus` | `src/design/lab/nucleus.stories.tsx` | `Lab/Nucleus` | retired |
+
+## Other planned files
+
+| File                                       | Content                                                                  | Status  |
+| ------------------------------------------ | ------------------------------------------------------------------------ | ------- |
+| `src/styles/lif-theme.css`                 | token file: lif roles, fonts, sizes, motion                              | active  |
+| `src/design/foundations/`                  | Foundations pages: one MDX and one story file per scale                  | active  |
+| `src/lib/glyphs.ts`                        | data: status shapes and default type glyphs for `Icon`                   | active  |
+| `src/lib/item-actions.ts`                  | data: the actions of one item for `ItemMenu` and table rows              | active  |
+| `src/lib/use-return-focus.ts`              | hook: focus return after the side sheet closes                           | active  |
+| `src/lib/breakpoints.ts`                   | data: the breakpoints, `useBreakpoint()`, the Storybook viewport presets | active  |
+| `src/design/foundations/accessibility.mdx` | Foundations page: the accessibility rules and their proofs               | active  |
+| `src/routes/root.tsx`                      | Page: the root route, AppShell with the navigation                       | active  |
+| `src/lib/use-tree-keys.ts`                 | hook: the keys of a tree grid                                            | active  |
+| `src/lib/use-fold.ts`                      | hook: the folded rows of a tree                                          | active  |
+| `src/lib/roadmap.ts`                       | data: the roadmap groups and order from the live store                   | active  |
+| `src/lib/use-item-sheet.ts`                | hook: the item side sheet of a page (open, switch, close, Back)          | active  |
+| `src/lib/use-navigation-collapsed.ts`      | hook: the collapsed navigation, by width until chosen (`lif.navigation`) | active  |
+| `src/routes/roadmap.tsx`                   | Page: the roadmap route                                                  | active  |
+| `src/lib/workflow-badge.tsx`               | replaced by `Badge`                                                      | retired |
+| `shell/shell.tsx`                          | replaced by `AppShell` and the root route                                | retired |
+| `item-detail/description.tsx`              | folded into `ItemContent` and `Disclosure`                               | retired |
+| `item-detail/header-meta.tsx`              | renamed to the ItemMeta file                                             | retired |
+| `items-table/title-cell.tsx`               | replaced by `ItemTitle`                                                  | retired |
+| `src/lib/use-desk.ts`                      | replaced by `useBreakpoint()`                                            | retired |
+| `theme-control/theme-control.tsx`          | FEK copy, replaced by `AppSettingsMenu`; `theme-store.ts` stays          | retired |
+| `src/styles/lab.css`                       | token file: values for the Lab choices, Storybook only                   | retired |
+| `src/design/lab/nucleus.mdx`               | Lab guide: how the owner picks and sends the URL                         | retired |

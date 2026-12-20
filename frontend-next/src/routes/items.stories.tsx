@@ -1,59 +1,18 @@
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import { Provider } from 'urql';
-import type { ItemRowFragment } from '@/graphql/generated';
-import { THEME } from '@/components/shell/theme';
-import { client } from '@/lib/client';
-import { startBlockedStore } from '@/lib/blocked';
-import { startLiveStore } from '@/lib/live';
-import { parseSearch, stringifySearch } from '@/lib/view-url';
-import { startWorkflowStore } from '@/lib/workflow';
-import { routeTree } from '@/router';
-import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
 
-interface ItemsRouteProps {
-  /** The URL the router starts on. The open drawer is the `item` parameter. */
-  url: string;
-  /** The rows the fake server holds. */
-  rows: readonly ItemRowFragment[];
-}
-
-/** The real route, router and stores; only `@/lib/client` is the fake (.storybook/main.ts). */
-function ItemsRoute({ url }: ItemsRouteProps) {
-  const [router] = useState(() => createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [url] }), parseSearch, stringifySearch }));
-  return (
-    <Provider value={client}>
-      <RouterProvider router={router} />
-    </Provider>
-  );
-}
-
-// The stores are module-level singletons: each story resets the rows and starts them again, as main.tsx does.
+// The withApp decorator (.storybook/preview.tsx) renders the real route, router and stores from `parameters.app`.
 const meta = {
   title: 'Pages/Items',
-  component: ItemsRoute,
-  args: { url: '/items', rows: items },
-  beforeEach: ({ args, globals }) => {
-    // The shell applies the stored theme choice to <html> and would undo the theme global of Storybook.
-    localStorage.setItem(THEME.storageKey, globals.theme);
-    reset(args.rows);
-    const stops = [startLiveStore(), startBlockedStore(client)];
-    void startWorkflowStore(client);
-    return () => {
-      stops.forEach((stop) => stop());
-      localStorage.removeItem(THEME.storageKey);
-    };
-  }
-} satisfies Meta<typeof ItemsRoute>;
+  parameters: { app: { url: '/items', rows: items } }
+} satisfies Meta;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
 /** The list with every row of the sample data. */
-export const Ready: Story = {
+export const Default: Story = {
   play: async ({ canvasElement }) => {
     // The table draws only the rows in view, so the count comes from the page's own result line; the drawn titles must be fixture titles.
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`${items.length} items`));
@@ -64,8 +23,8 @@ export const Ready: Story = {
 };
 
 /** The drawer is open: the URL parameter `item` names the row. */
-export const Preview: Story = {
-  args: { url: '/items?item=demo-f004' },
+export const stateItemPreview: Story = {
+  parameters: { app: { url: '/items?item=demo-f004' } },
   // The body comes from the fake's `ItemBody` answer; the check also holds the axe run back until the lazy drawer has drawn.
   play: async ({ canvas }) => {
     await canvas.findByText('one item');
@@ -73,8 +32,8 @@ export const Preview: Story = {
 };
 
 /** The drawer at full width. */
-export const Expanded: Story = {
-  args: { url: '/items?item=demo-t007' },
+export const stateItemExpanded: Story = {
+  parameters: { app: { url: '/items?item=demo-t007' } },
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Expand' }));
     await canvas.findByRole('button', { name: 'Collapse' });
@@ -83,6 +42,6 @@ export const Expanded: Story = {
 };
 
 /** A project without items. */
-export const Empty: Story = {
-  args: { rows: [] }
+export const stateEmpty: Story = {
+  parameters: { app: { rows: [] } }
 };

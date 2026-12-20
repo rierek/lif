@@ -1,0 +1,102 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './badge.stories';
+
+<Meta of={Stories} />
+
+# Badge
+
+## Purpose
+
+A short name or state: a workflow name led by its colour dot, or a small framed label such as Blocked. It replaces StatusBadge, TypeBadge and PriorityBadge.
+
+Use it for a status, type or priority written next to an item, and for small state labels. An item status in a row shows as the Icon glyph instead.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Badge["Badge (Molecule)"]:::self
+  StatusIndicator["StatusIndicator (Atom)"]
+  StatusIndicator --> Badge
+  ItemRow["ItemRow (Organism)"]
+  Badge -->|"appearance=outline"| ItemRow
+  TagList["TagList (Molecule)"]
+  Badge -->|"appearance=pill"| TagList
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Replaces `src/lib/workflow-badge.tsx` (register).
+
+### Information
+
+No interactive states.
+
+## Variants
+
+### AllWorkflowNames
+
+#### Purpose
+
+Every configured status, type and priority by name, as the table and the item meta show them.
+
+#### Preview
+
+<Canvas of={Stories.varAllWorkflowNames} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Outline
+
+#### Purpose
+
+The outline look: a small framed label without a dot, such as Blocked.
+
+#### Preview
+
+<Canvas of={Stories.varOutline} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Pill
+
+#### Purpose
+
+The pill look: a round framed tag. The tags of an item under its title in the item drawer (TagList).
+
+#### Preview
+
+<Canvas of={Stories.varPill} />
+
+#### Decisions & Information
+
+- The one round shape of lif: a tag is a free word a person gave the item, not a state or a control, so it may look softer than the angular parts (owner decision 2026-12-19, draft D1, beans-d3tb; DESIGN.md Shapes).
+
+## States
+
+None.
+
+## Accessibility
+
+The dot is hidden from assistive technology; the text names the thing.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

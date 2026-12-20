@@ -1,0 +1,123 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './grid-row.stories';
+
+<Meta of={Stories} />
+
+# GridRow
+
+## Purpose
+
+One row of a `grid` or `treegrid`: the frame of the row (ARIA state, height, hover and current washes, indent, guide lines, toggle, Enter or Space to open) and its cells by width (`GridCell`). It knows no item; ItemRow fills its cells.
+
+Use it for a row of a list or a tree whose rows open something. A table with column headers and sorting is the FEK DataTable.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  GridRow["GridRow (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"size=small"| GridRow
+  ItemRoadmap["ItemRoadmap (Organism)"]
+  GridRow -->|"tone=faint"| ItemRoadmap
+  ItemRow["ItemRow (Organism)"]
+  GridRow --> ItemRow
+  TreeGrid["TreeGrid (Molecule)"]
+  GridRow -->|"width=toggle, header=true, width=glyph"| TreeGrid
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Split out of ItemRow so ItemRow can be an Organism that only composes; the frame behaviour stays with the frame, and rows and a later header share one cell-width vocabulary (plan, owner input 2026-12-19). New ID `lif.molecule.grid-row`; ItemRow keeps its ID (register).
+- The tree look of the title (level 0 bold, level 1 medium) belongs to the row: it sets `data-level`, the `fill` cell styles it; Text has no weight prop.
+
+## Variants
+
+### Tree
+
+#### Purpose
+
+Rows of a tree, levels 0 to 2: indent, guide lines, the toggle on rows with children; level 0 is bold, level 1 medium.
+
+#### Preview
+
+<Canvas of={Stories.varTree} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Section
+
+#### Purpose
+
+A roadmap section: the top row heads it (taller, on the shell surface), section lines run from its toggle to the last row, and each row knows its place among its siblings.
+
+#### Preview
+
+<Canvas of={Stories.varSection} />
+
+#### Decisions & Information
+
+- Wave 7 for the roadmap (lab lesson 4, the visual grouping of expanded sections): `section`, `guides`, `position`, a roving tab stop (`tabbable`) and `rowRef`. `tone` replaced the boolean `dim`.
+- `GridCell` got the roadmap widths (`status`, `bar`, `percent`, `count`, `chips`) and `header` for the header row of TreeGrid. Inside a TreeGrid the id, the status name, the percentage and on a phone the bar give way to the title as the grid gets narrower (container queries).
+- The toggle is no tab stop (`tabIndex={-1}`): the arrow keys fold the row only in a TreeGrid whose owner handles its keys with `useTreeKeys` (as ItemRoadmap does), so Tab leaves the grid from the cursor row (review of wave 7). A tree of GridRows without `useTreeKeys` folds by click only.
+
+## States
+
+### Current
+
+#### Purpose
+
+The row open beside the list: the current wash.
+
+#### Preview
+
+<Canvas of={Stories.stateCurrent} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Dim
+
+#### Purpose
+
+A done row recedes by colour (`tone`: `dim`; `muted` for a group, `faint` for the way to a match or a note).
+
+#### Preview
+
+<Canvas of={Stories.stateDim} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `row` with `aria-level` in a tree, `aria-expanded` when it has a toggle and `aria-current` when open. It is one tab stop; Enter or Space opens it. The toggle is a Button named by `toggleLabel` and no tab stop (`tabIndex={-1}`); the arrow keys fold the row only in a TreeGrid with `useTreeKeys`; keys and clicks on it, and clicks in an `ownsClicks` cell, stay theirs. Under a coarse pointer the row is 44 px high and the toggle takes the row height as hit area.
+
+The toggle expands and collapses; it does not open the row.
+
+<Canvas of={Stories.interactionToggle} />
+
+A click in a cell that owns its clicks (the menu cell) does not open the row; a click elsewhere does.
+
+<Canvas of={Stories.interactionOpen} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

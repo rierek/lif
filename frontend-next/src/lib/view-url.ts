@@ -2,16 +2,44 @@ import { FACET_FIELDS } from '@/components/find/item-filter';
 import { decode, encode, type DataViewState, type UrlBase } from '@/components/data-view/data-view';
 
 /**
- * What the items view starts with: the default order (no sort), the tag column hidden, and on a narrow window also Type, Priority and ID,
+ * What the items view starts with: the default order (no sort), the tag column hidden, and on a narrow window also Type, Blocked, Priority and ID,
  * so the title fits. A state equal to it leaves the URL clean; a column choice is written against it (`viewToSearch`).
  */
-export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narrow ? ['type', 'priority', 'id', 'tags'] : ['tags'] });
+export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narrow ? ['type', 'blocked', 'priority', 'id', 'tags'] : ['tags'] });
 
 /**
  * The router keeps the data-view query string whole under `view`, so repeated parameters (`f.status=a&f.status=b`) survive.
  * `item` is the open item of the drawer; it is not a view parameter and travels beside it.
  */
 export type ViewSearch = { view?: string; item?: string };
+
+/** The settings of the roadmap. */
+export interface RoadmapSettings {
+  /** Done work is hidden. */
+  hideDone: boolean;
+  /** Runs of done siblings fold into one row. */
+  fold: boolean;
+  /** The items show as the table instead of the tree. */
+  list: boolean;
+}
+
+const ROADMAP_KEYS = ['hidedone', 'fold', 'layout'];
+
+/** The roadmap settings ride in the view string beside the data-view parameters: `hidedone=1`, `fold=0`, `layout=list`. */
+export const readRoadmap = (search: ViewSearch): RoadmapSettings => {
+  const params = new URLSearchParams(search.view ?? '');
+  return { hideDone: params.get('hidedone') === '1', fold: params.get('fold') !== '0', list: params.get('layout') === 'list' };
+};
+
+/** `search` with the roadmap settings written into its view string; a default leaves no parameter. */
+export const withRoadmap = (search: ViewSearch, settings: RoadmapSettings): ViewSearch => {
+  const params = new URLSearchParams(search.view ?? '');
+  for (const key of ROADMAP_KEYS) params.delete(key);
+  if (settings.hideDone) params.set('hidedone', '1');
+  if (!settings.fold) params.set('fold', '0');
+  if (settings.list) params.set('layout', 'list');
+  return { ...search, view: params.toString() || undefined };
+};
 
 /** A malformed escape (`%E0%A4%A`) is no item: the page opens without a drawer instead of failing. */
 const decodeItem = (value: string): string | undefined => {

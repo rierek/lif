@@ -1,0 +1,76 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './tree-grid.stories';
+
+<Meta of={Stories} />
+
+# TreeGrid
+
+## Purpose
+
+A tree of rows in aligned columns (`role="treegrid"`): a sticky header row, then GridRows with a level.
+
+Use it for nested work with columns (the roadmap). A flat list with sorting by column is the DataTable.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  TreeGrid["TreeGrid (Molecule)"]:::self
+  GridRow["GridRow (Molecule)"]
+  GridRow -->|"width=toggle, header=true, width=glyph"| TreeGrid
+  ItemList["ItemList (Organism)"]
+  TreeGrid --> ItemList
+  ItemRoadmap["ItemRoadmap (Organism)"]
+  TreeGrid -->|"label=Roadmap"| ItemRoadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Wave 7, catalogue 115. It is a container: the id, the status name and the percentage of its cells give way to the title as it gets narrower, whatever the window (as the lab tree).
+- The keys live in `src/lib/use-tree-keys.ts`; the organism passes the handler, so the help lists the same table.
+- Not virtualised, as in the lab.
+
+### Information
+
+Wide or narrow.
+
+## Variants
+
+### Narrow
+
+#### Purpose
+
+A narrow grid: the id, the status name and the percentage give way to the title (a container query, not the window).
+
+#### Preview
+
+<Canvas of={Stories.varNarrow} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+A `treegrid` named by `label`; the header row holds `columnheader`s, hidden visually on a phone. The rows are one tab stop (the cursor row); the keys move within.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

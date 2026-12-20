@@ -1,0 +1,178 @@
+import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from './button';
+
+type Data = { [data: `data-${string}`]: string | number | boolean | undefined };
+
+// Written out in full: Tailwind finds a class only as a whole string.
+const TONE = { default: 'text-text', muted: 'text-text-muted', dim: 'text-text-dim', faint: 'text-text-faint' } as const;
+// The x of the toggle centre of a level: where its guide line runs.
+const guideX = (level: number) => `calc(0.5rem + ${level} * 1.5rem + 0.75rem)`;
+
+/** The section lines of a tree row (`src/lib/roadmap.ts` marks them): where a line starts, runs through and ends. */
+export interface RowGuides {
+  /** This row opens a section with rows under it: a line starts below its toggle. */
+  start: boolean;
+  /** Levels whose section runs through this row. */
+  through: readonly number[];
+  /** Levels whose section ends with this row: the line stops at its middle with a short foot. */
+  ends: readonly number[];
+}
+
+type GridRowProps = {
+  /**
+   * Nesting level in a tree: 0 for a top row; each level indents by one toggle width and adds one guide line. Leave it
+   * out for a row of a list: no indent, no toggle cell, no `aria-level`.
+   */
+  level?: number;
+  /** Whether the children show. Meaningful with `onToggle`. */
+  expanded?: boolean;
+  /** Tree rows: adds the expand toggle. Leave it out for a leaf: the row then keeps the toggle cell empty. */
+  onToggle?: () => void;
+  /** The name and tooltip of the toggle (`Collapse <title>`). Needed with `onToggle`. */
+  toggleLabel?: string;
+  /** Marks the row as the one open beside the list: the current wash. */
+  current?: boolean;
+  /** The text colour: `dim` for done work, `muted` for a group, `faint` for the way to a match or a note. Default: text. */
+  tone?: keyof typeof TONE;
+  /** A tree row that heads a top section: taller, on the shell surface, set apart from the section above. */
+  section?: boolean;
+  /** Its place among its shown siblings (`aria-posinset`, `aria-setsize`) in a tree that does not show them all. */
+  position?: { inset: number; size: number };
+  /** The row is the tab stop of its grid (default). In a grid with a roving cursor, only the cursor row is. */
+  tabbable?: boolean;
+  /** Section lines from the tree model, in place of one plain line per level. */
+  guides?: RowGuides;
+  /** The row element, to move the focus to it. */
+  rowRef?: Ref<HTMLDivElement>;
+  /** A click on the row, or Enter or Space on it. Keys and clicks on the toggle and an `ownsClicks` cell stay theirs. */
+  onOpen: () => void;
+  /** The cells: `GridCell`s. */
+  children: ReactNode;
+} & Data;
+
+/**
+ * One row of a `grid` or `treegrid`: the row frame with its ARIA state, height, hover and current washes, indent, guide
+ * lines and toggle, and Enter or Space to open. It knows no item; the cells hold the content.
+ */
+function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'default', section, position, tabbable = true, guides, rowRef, onOpen, children, ...data }: GridRowProps) {
+  const tree = level !== undefined;
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Keys on the toggle and the cells' controls belong to them.
+    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    onOpen();
+  };
+  const lines = guides
+    ? [
+        ...guides.through.map((at) =>
+          guides.ends.includes(at) ? (
+            <span key={`e${at}`} aria-hidden className="pointer-events-none absolute top-0 h-1/2 w-px bg-hairline after:absolute after:bottom-0 after:left-0 after:h-px after:w-2 after:bg-hairline" style={{ left: guideX(at) }} />
+          ) : (
+            <span key={`t${at}`} aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-hairline" style={{ left: guideX(at) }} />
+          )
+        ),
+        guides.start && <span key="s" aria-hidden className="pointer-events-none absolute top-[calc(50%+0.5rem)] bottom-0 w-px bg-hairline" style={{ left: guideX(level ?? 0) }} />
+      ]
+    : Array.from({ length: level ?? 0 }, (_, at) => <span key={at} aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-hairline" style={{ left: guideX(at) }} />);
+  return (
+    <div
+      {...data}
+      ref={rowRef}
+      role="row"
+      tabIndex={tabbable ? 0 : -1}
+      aria-level={tree ? level + 1 : undefined}
+      aria-expanded={onToggle ? Boolean(expanded) : undefined}
+      aria-current={current ? 'true' : undefined}
+      aria-posinset={position?.inset}
+      aria-setsize={position?.size}
+      data-level={level}
+      data-section={section || undefined}
+      data-tone={tone === 'default' ? undefined : tone}
+      style={tree ? ({ '--depth': level } as CSSProperties) : undefined}
+      onClick={onOpen}
+      onKeyDown={onKeyDown}
+      className={cn(
+        'group/row relative flex min-w-0 cursor-pointer items-center gap-2 overflow-hidden border-b border-hairline pr-3 text-sm',
+        section ? 'h-[max(2.5rem,var(--row-height))] border-border bg-shell not-first:mt-2 not-first:border-t' : 'h-(--row-height)',
+        tree ? 'pl-[calc(0.5rem+var(--depth)*1.5rem)]' : 'pl-3',
+        'hover:bg-wash focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring',
+        current && 'bg-wash-current hover:bg-wash-current',
+        TONE[tone]
+      )}
+    >
+      {lines}
+      {tree && (
+        <GridCell width="toggle">
+          {onToggle && (
+            <Button
+              icon={ChevronRight}
+              label={toggleLabel ?? (expanded ? 'Collapse' : 'Expand')}
+              size="small"
+              aria-expanded={Boolean(expanded)}
+              // Not a tab stop, so Tab leaves the grid from the row. The arrow keys fold the row only in a TreeGrid whose owner
+              // handles its keys with useTreeKeys (ItemRoadmap); elsewhere a tree folds by click.
+              tabIndex={-1}
+              className="[&_svg]:transition-transform aria-expanded:[&_svg]:rotate-90"
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggle();
+              }}
+            />
+          )}
+        </GridCell>
+      )}
+      {children}
+    </div>
+  );
+}
+
+// The cell widths: one vocabulary for the rows and the header of a grid. Written out in full for Tailwind. Inside a TreeGrid
+// (a container) the id, the status name, the percentage and on a phone the bar give way to the title as the grid gets narrower.
+const WIDTH = {
+  toggle: 'flex shrink-0 items-center size-6 justify-center',
+  glyph: 'flex w-4 shrink-0 items-center',
+  // The title cell: it takes the rest of the row and truncates; a tree shows level 0 bold and level 1 medium.
+  fill: 'min-w-0 flex-1 truncate group-data-[level=0]/row:font-semibold group-data-[level=1]/row:font-medium',
+  // Small labels after the title ("empty", a count): they keep their width, the title truncates before them.
+  chips: 'flex shrink-0 items-center gap-1',
+  // In a tree grid the ID gives way below 42rem, where the progress cells need the room; in a flat list it stays down to 24rem.
+  // A longer ID truncates with an ellipsis (the full ID is the cell's tooltip) and never reaches the status cell.
+  id: 'block shrink-0 w-24 truncate @max-2xl:[[role=treegrid]_&]:hidden @max-sm:hidden',
+  status: 'flex shrink-0 items-center gap-2 w-28 text-xs text-text-muted group-data-[tone]/row:text-current @max-3xl:w-4 @max-3xl:[&_[data-slot=status-name]]:sr-only',
+  // One glyph under a word header ("Blocked"): the header sets the width; narrow, it shrinks to the glyph.
+  flag: 'flex shrink-0 items-center w-18 text-xs text-text-muted @max-3xl:w-4',
+  meter: 'flex shrink-0 items-center w-16',
+  bar: 'flex shrink-0 items-center w-35 @max-2xl:w-16 @max-md:hidden',
+  percent: 'flex shrink-0 items-center justify-end w-10 text-xs tabular-nums text-text-muted group-data-[tone]/row:text-current @max-xl:hidden',
+  count: 'flex shrink-0 items-center justify-end w-16 font-mono text-id tabular-nums text-text-muted group-data-[tone]/row:text-current',
+  menu: 'flex shrink-0 items-center size-6 justify-center'
+} as const;
+
+type GridCellProps = {
+  /**
+   * The width: `toggle` and `menu` a 24 px box, `glyph` 1rem (an icon), `fill` the rest of the row, `id` 6rem (a longer ID truncates), `status` 7rem (a glyph and
+   * its name), `flag` 4.5rem (one glyph under a word header), `chips` its content, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem.
+   */
+  width: keyof typeof WIDTH;
+  /** A column header (`columnheader`) in the header row of a grid, not a cell (`gridcell`). */
+  header?: boolean;
+  /** The cell holds controls (a menu): a click in it does not open the row. */
+  ownsClicks?: boolean;
+  /** The tooltip, for a cell that truncates. */
+  title?: string;
+  /** The content; a cell may be empty, so every row has the same cells. */
+  children?: ReactNode;
+} & Data;
+
+/** One cell of a GridRow, by width. */
+function GridCell({ width, header, ownsClicks, title, children, ...data }: GridCellProps) {
+  return (
+    <span {...data} role={header ? 'columnheader' : 'gridcell'} title={title} className={WIDTH[width]} onClick={ownsClicks ? (event) => event.stopPropagation() : undefined}>
+      {children}
+    </span>
+  );
+}
+
+export { GridCell, GridRow };

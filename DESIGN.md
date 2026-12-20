@@ -1,9 +1,8 @@
 ---
 name: lif web UI
-description: Design seed of the lif web UI in frontend-next. It holds the design idea, the guiding rules and the way to the tokens, conventions and examples. Palette, type, density and motion values are not decided yet.
+description: Design of the lif web UI in frontend-next. It holds the design idea, the guiding rules, the decided palette, type, density and motion, and the way to the tokens, conventions and examples.
 ---
 
-<!-- SEED: established with the user before implementation; re-run $impeccable document once there's code to capture the actual tokens and components. -->
 <!-- Token values of this repository live only in frontend-next/src/styles/. A later `document` run must not add token keys to this frontmatter while the conformance test (frontend-next/src/design/design.test.ts) guards it. Change the test and this note together. -->
 
 # Design System: lif web UI
@@ -31,23 +30,29 @@ Two pillars carry the design:
 
 ## Colors
 
-[to be resolved during implementation]
+The FEK blue palette (`fek-theme.css`) in a light and a dark theme, decided by owner pick on 2026-12-19. Workflow tones are Catppuccin (`ctp-tones.css`); drawn as glyphs or icons on a light surface they are darkened to keep 3:1. Text that recedes uses `text-dim` and `text-faint`, never opacity. Red marks errors. The word mark `lif` is Catppuccin Mauve (`--brand-mark`, as in the README banner), the one place the brand colour is not blue.
 
 ## Typography
 
-[to be resolved during implementation]
+Geist Variable for text, the system monospace for code, decided by owner pick on 2026-12-19. Sizes come from the Tailwind text scale.
 
 ## Layout
 
-Details open beside the list, as an overlay at phone width. Density and control sizes are not decided.
+Details open beside the list, as an overlay at phone width. Density is compact on a fine pointer, decided by owner pick on 2026-12-19: controls and rows take the compact sizes of `--control-height` and `--row-height`. Under a coarse pointer they are 44 px.
+
+## Motion
+
+Standard Tailwind transitions, decided by owner pick on 2026-12-19, with the exponential ease-out curve and the hover and open durations as tokens (`lif-theme.css`). Reduced motion turns animation and transition off.
 
 ## Elevation & Depth
 
-Not decided.
+Flat ground: the page surface draws no shadow, decided by owner pick on 2026-12-19. Depth comes from the surface ladder of `fek-theme.css` (canvas, shell, group, tile, inset), each step a tone that nests in the one before, and from hairline borders. Only the overlays float above the ladder: a popover or menu on `popover` with a border and a small shadow, the side sheet on `drawer`, a dialog on `modal` over the `scrim` that dims the page behind it. No shadow token of its own; the z-index steps come from the Tailwind scale. Storybook `Foundations/Elevation & Z-Index` shows the ladder, the overlays and the steps.
 
 ## Shapes
 
 Angular, with hard edges.
+
+Exception: the tags of an item are round pills (Badge `appearance="pill"`, TagList under the title in the item drawer). A tag is a free word a person gave the item, not a state or a control, so it may look softer (owner decision 2026-12-19, draft D1, plan sec. 20.5.1, beans-d3tb).
 
 ## Do's and Don'ts
 
@@ -60,15 +65,15 @@ Angular, with hard edges.
 
 - **Don't** state a design value in a document that a token already holds. Link the token instead.
 
-## Not decided yet
-
-Palette, type, density, control sizes and motion values. The tokens in `frontend-next/src/styles/` are the incumbent values, not the decided ones. The owner decides on variants of the reference view, the item list, and then this file captures the result.
-
 ## Where things live
 
-- `PRODUCT.md` (pending): users, purpose and tone. The owner writes it; it does not exist yet.
-- Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered at Storybook `Foundations/Tokens`.
+- [`PRODUCT.md`](PRODUCT.md): users, purpose, constraints, brand commitments and tone, confirmed by the owner.
+- Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered on the Storybook Foundations pages (`Foundations/Overview`, Colors, Typography, Spacing & Radius, Elevation & Z-Index, Iconography, Motion, Accessibility). `lif-theme.css` holds the lif roles, fonts, sizes and motion.
 - Conventions: [`frontend-next/src/design/conventions/`](frontend-next/src/design/conventions/), Storybook area `Conventions`.
+- Component register: [`frontend-next/src/design/register.mdx`](frontend-next/src/design/register.mdx), Storybook `Register`. It holds the planned names, the levels and their ranks; the agent rules are in [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md).
+- Component examples: Storybook areas `Layouts`, `Atoms`, `Molecules` and `Organisms`, one story file per component beside its source. The first part of the story title is the level.
+- Component names: the names of the UI catalogue linked in [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md), as the register lists them. Maintainers find the owner's words as aliases in the project glossary of the workspace `okf/` folder.
+- Owner choices: Storybook area `Lab`.
 - Page examples: Storybook area `Pages`, on sample data.
 - Component sources: the FEK copies in [`frontend-next/README.md`](frontend-next/README.md), with the drift check.
 - Start Storybook: `cd frontend-next && mise exec -- pnpm storybook`.
@@ -76,3 +81,4 @@ Palette, type, density, control sizes and motion values. The tokens in `frontend
 ## Conventions
 
 - [Open an item from a list](frontend-next/src/design/conventions/open-item-from-list.mdx): how the item list opens, switches and closes the preview.
+- [Toolbar](frontend-next/src/design/conventions/toolbar.mdx): one compact toolbar on every list page, its fixed control order, the view settings cog and the one reset.

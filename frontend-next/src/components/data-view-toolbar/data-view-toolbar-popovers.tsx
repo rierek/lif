@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover"
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 
 import type { Column } from "@/components/data-table/data-table"
+import { Checkbox } from "@/components/ui/checkbox"
 import { MAX_SORT, type DataViewState } from "@/components/data-view/data-view"
 import { cn } from "@/lib/utils"
 import type { DataViewToolbarLabels } from "./data-view-toolbar"
@@ -14,8 +15,8 @@ import {
   removeSortKey,
   setSortKey,
   stateKey,
-  toggleNot,
-  toggleOnly,
+  checkedOf,
+  withChecked,
 } from "./data-view-toolbar-model"
 
 // The popups of the toolbar. `data-view-toolbar.tsx` imports this file on the first hover, focus or press of the filter or sort
@@ -23,9 +24,9 @@ import {
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 const FIELD =
-  "min-h-9 w-full rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-const ROW = "flex min-h-9 items-center gap-2 rounded-md px-2 text-sm"
-const SMALL = cn("grid size-8 shrink-0 place-items-center rounded-md border border-border-strong text-text hover:bg-inset disabled:opacity-40", FOCUS)
+  "min-h-(--control-height) w-full rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+const ROW = "flex min-h-(--control-height) items-center gap-2 rounded-md px-2 text-sm"
+const SMALL = cn("grid size-(--control-height) shrink-0 place-items-center rounded-md border border-border-strong text-text hover:bg-inset disabled:opacity-40", FOCUS)
 
 interface PopupProps {
   open: boolean
@@ -78,7 +79,7 @@ function Popup({ open, onOpenChange, onClosed, trigger, title, labels, result, c
             </p>
             {children}
             {/* Base UI traps the Tab key only when the popup holds a close part. It comes last, so the opening focus stays on the first field. */}
-            <Popover.Close className={cn("min-h-9 self-end rounded-md px-3 text-text-muted hover:text-text", FOCUS)}>{labels.close}</Popover.Close>
+            <Popover.Close className={cn("min-h-(--control-height) self-end rounded-md px-3 text-text-muted hover:text-text", FOCUS)}>{labels.close}</Popover.Close>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -110,7 +111,7 @@ const choiceSize = (state: DataViewState, id: string) => {
   return choice ? choice.include.length + choice.exclude.length : 0
 }
 
-/** One popover: a searchable list of fields; a field opens its values with a count each, and Only and Not per value. */
+/** One popover: a searchable list of fields; a field opens its values, each a checkbox with its count, and an All box above them. Checked values show. */
 export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, rows, searched, onChange, labels, counted, total, renderValue }: FilterProps<T>) {
   const [field, setField] = useState<string | null>(null)
   const [term, setTerm] = useState("")
@@ -152,8 +153,13 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
     )
   }
 
-  const values = fieldValues(rows, state, columns, column.id, searched).filter((v) => (v.value === "" ? labels.noValue : v.value).toLowerCase().includes(needle))
+  const all = fieldValues(rows, state, columns, column.id, searched)
+  const domain = all.map((v) => v.value)
+  const values = all.filter((v) => (v.value === "" ? labels.noValue : v.value).toLowerCase().includes(needle))
   const choice = Object.hasOwn(state.facets, column.id) ? state.facets[column.id] : undefined
+  // Checked values show. Every change writes the unchecked values as the field's exclude list.
+  const checked = checkedOf(choice, domain)
+  const set = (next: string[]) => onChange(withChecked(state, column.id, domain, next))
   return (
     <Popup open={open} onOpenChange={onOpenChange} onClosed={back} trigger={trigger} title={column.title} labels={labels} result={labels.result(counted, total)}>
       <div className="flex items-center gap-2">
@@ -165,41 +171,27 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
         <span className="font-semibold">{column.title}</span>
       </div>
       <input autoFocus type="search" aria-label={labels.searchValues} placeholder={labels.searchValues} value={term} onChange={(e) => setTerm(e.target.value)} className={FIELD} />
+      {domain.length > 0 && (
+        <div className={ROW}>
+          <Checkbox checked={checked.length === domain.length} indeterminate={checked.length > 0 && checked.length < domain.length} onCheckedChange={() => set(checked.length === domain.length ? [] : domain)}>
+            <span className="font-semibold">{labels.all}</span>
+          </Checkbox>
+        </div>
+      )}
       <ul aria-label={column.title} className="flex flex-col">
         {values.map(({ value, count }, index) => {
-          const only = choice?.include.includes(value) ?? false
-          const not = choice?.exclude.includes(value) ?? false
-          const name = value === "" ? labels.noValue : value
           const hits = `${uid}-${index}`
           return (
             <li key={value} data-empty={count === 0 || undefined} className={cn(ROW, "justify-between")}>
-              <span className={cn("min-w-0 flex-1 truncate", count === 0 && "text-text-muted")}>{renderValue(column.id, value)}</span>
+              <Checkbox checked={checked.includes(value)} aria-describedby={hits} onCheckedChange={(on) => set(on ? [...checked, value] : checked.filter((v) => v !== value))}>
+                <span className={cn("min-w-0 flex-1 truncate", count === 0 && "text-text-muted")}>{renderValue(column.id, value)}</span>
+              </Checkbox>
               <span aria-hidden className="text-text-muted tabular-nums">
                 {count}
               </span>
               <span id={hits} className="sr-only">
                 {labels.hits(count)}
               </span>
-              <button
-                type="button"
-                aria-pressed={only}
-                aria-label={labels.onlyValue(name)}
-                aria-describedby={hits}
-                onClick={() => onChange(toggleOnly(state, column.id, value))}
-                className={cn("min-h-8 rounded-md border px-2 text-xs", only ? "border-brand bg-brand text-brand-text" : "border-border-strong hover:bg-inset", FOCUS)}
-              >
-                {labels.only}
-              </button>
-              <button
-                type="button"
-                aria-pressed={not}
-                aria-label={labels.notValue(name)}
-                aria-describedby={hits}
-                onClick={() => onChange(toggleNot(state, column.id, value))}
-                className={cn("min-h-8 rounded-md border px-2 text-xs", not ? "border-status-danger bg-status-danger-soft text-status-danger" : "border-border-strong hover:bg-inset", FOCUS)}
-              >
-                {labels.not}
-              </button>
             </li>
           )
         })}
@@ -306,7 +298,7 @@ export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, on
           data-act="add"
           disabled={state.sort.length >= MAX_SORT || freeSortColumns(state, columns, state.sort.length).length === 0}
           onClick={() => change(addSortKey(state, columns), [act(state.sort.length, "field")])}
-          className={cn("min-h-9 rounded-md border border-border-strong px-3 hover:bg-inset disabled:opacity-40", FOCUS)}
+          className={cn("min-h-(--control-height) rounded-md border border-border-strong px-3 hover:bg-inset disabled:opacity-40", FOCUS)}
         >
           {labels.addKey}
         </button>

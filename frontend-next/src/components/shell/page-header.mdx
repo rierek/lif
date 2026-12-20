@@ -1,0 +1,73 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './page-header.stories';
+
+<Meta of={Stories} />
+
+# PageHeader
+
+## Purpose
+
+The head of a page: its title as the `h1` and the actions for the whole page.
+
+Every page starts its main column with one PageHeader. Controls for one item or one list belong to that part, not here.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  PageHeader["PageHeader (Layout)"]:::self
+  Items["Items (Page)"]
+  PageHeader -->|"title=Items"| Items
+  Roadmap["Roadmap (Page)"]
+  PageHeader -->|"title=Roadmap"| Roadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- It writes the `h1` in the heading text role itself: a Layout may not import the Text atom, and a page may not write `<h1>` (plan, sec. 14).
+- On a phone the title is visually hidden and stays the `h1`: the bottom bar names the place. Without actions the whole line leaves the layout there, so it adds no gap.
+
+### Information
+
+With or without actions.
+
+## Variants
+
+### Actions
+
+#### Purpose
+
+The title and an action for the whole page at the end of the line.
+
+#### Preview
+
+<Canvas of={Stories.varActions} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+The title is the one `h1` of the page; on a phone it is visually hidden but read. The actions follow it in the tab order.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

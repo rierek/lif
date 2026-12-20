@@ -1,0 +1,21 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Molecules/Overview" />
+
+# Molecules
+
+A molecule composes atoms for one job and fills the slots of a layout. It may hold frame elements, never a raw primitive such as `<button>`.
+
+- **ToggleGroup**: pressable options in one frame; **ViewSwitcher** is one of them.
+- **AppSettingsMenu**: the cog of the app settings, the theme first; **NavigationToggle** collapses the sidebar to the rail and back.
+- **DropdownMenu**: actions behind a trigger; **ItemMenu** is the kebab menu of an item.
+- **Badge**, **Chip**, **Alert**, **EmptyState**, **FoundNothing**: names, narrowings, failures and empty views.
+- **TreeGrid**: a tree of GridRows in aligned columns, with a header row and the keys of a tree.
+- **GridRow**: the frame and cells of a row of a grid or tree grid; **GroupLabel**: the head of a group of rows.
+- **SideSheet**: a panel of details beside the list or modal at the edge.
+- **NavigationList**: the links to the places of the app, as rows, a rail or tabs.
+- **Section**, **DescriptionList**, **List**, **Disclosure**, **Breadcrumb**, **CopyButton**: the parts of a detail view.
+- **TypeGlyph**, **StatusLabel**, **PriorityLabel**, **BlockedGlyph**: the cells of an item row, shared by every item table; **TagList**: the tags of an item as pills.
+- **ItemLink**, **ItemMeta**, **GatedMarkdown**, **ConnectionIndicator**: an item's link, the line above its title, Markdown, and the live feed.
+
+Organisms compose molecules and layouts and define nothing inline. The register (`Register`) lists every part and its status.

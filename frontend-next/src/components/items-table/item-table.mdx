@@ -1,0 +1,171 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-table.stories';
+
+<Meta of={Stories} />
+
+# ItemTable
+
+## Purpose
+
+The items of the items page in the FEK data view: virtual rows, sections by configured status until a person sorts or narrows, the kebab menu of a row with children.
+
+The items page shows it below its toolbar. The page has searched and filtered the rows already; the table only draws and sorts by its own columns.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemTable["ItemTable (Organism)"]:::self
+  BlockedGlyph["BlockedGlyph (Molecule)"]
+  BlockedGlyph --> ItemTable
+  GroupLabel["GroupLabel (Molecule)"]
+  GroupLabel --> ItemTable
+  PriorityLabel["PriorityLabel (Molecule)"]
+  PriorityLabel --> ItemTable
+  Stack["Stack (Layout)"]
+  Stack --> ItemTable
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel --> ItemTable
+  Text["Text (Atom)"]
+  Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> ItemTable
+  Items["Items (Page)"]
+  ItemTable --> Items
+  Roadmap["Roadmap (Page)"]
+  ItemTable --> Roadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Replaces ItemsTable; the register ID `lif.organism.item-table` is kept (register).
+- The cells speak the roadmap's language (beans-7icb, owner 2026-12-19): the columns in the order of the roadmap (Type, Title, ID, Status, Priority), the type as TypeGlyph, the ID in mono, the status as StatusLabel, the priority as PriorityLabel; no filled badge. Sort and facets by type and status work as before. The ID takes `text-dim` instead of the faint colour of its role, so a selected row (brand wash) keeps AA.
+- Blocked is its own column after Status (beans-hzp3, owner 2026-12-19): BlockedGlyph, empty for a free item; the title cell is the title only. It sorts by the server's blocked set; the toolbar's Blocked switch stays the filter. A narrow list hides it by default, like Type, Priority and ID, so the title keeps its room.
+- The section lines keep their GroupLabel; it names the status with StatusLabel, the same glyph and name as the rows (review of beans-7icb).
+
+### Information
+
+Loading, sections, narrowed, empty, a selected row. A stale connection lets the table recede by colour (`data-stale`, Stack `tone="dim"`).
+
+## Variants
+
+### Narrowed
+
+#### Purpose
+
+A search, filter or scope narrows the rows: one flat list, no sections.
+
+#### Preview
+
+<Canvas of={Stories.varNarrowed} />
+
+#### Decisions & Information
+
+None recorded.
+
+### BlockedColumnHidden
+
+#### Purpose
+
+A narrow list hides the Blocked column: the status cell carries the glyph, so a phone keeps the mark.
+
+#### Preview
+
+<Canvas of={Stories.varBlockedColumnHidden} />
+
+#### Decisions & Information
+
+- Review of beans-hzp3: the phone keeps the blocked mark, as the roadmap does narrow.
+
+### LongId
+
+#### Purpose
+
+An ID longer than its 130 px column truncates with an ellipsis; the full ID is the tooltip and the next cell keeps its place (beans-rc65).
+
+#### Preview
+
+<Canvas of={Stories.varLongId} />
+
+#### Decisions & Information
+
+- The ID is `Text` with `truncate` (the roadmap row does the same in its GridCell `id`).
+
+## States
+
+### Empty
+
+#### Purpose
+
+Nothing found: the table shows what the page passes as `empty`.
+
+#### Preview
+
+<Canvas of={Stories.stateEmpty} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Loading
+
+#### Purpose
+
+The store holds no row yet.
+
+#### Preview
+
+<Canvas of={Stories.stateLoading} />
+
+#### Decisions & Information
+
+None recorded.
+
+### RowSelected
+
+#### Purpose
+
+The open item: its row is marked selected.
+
+#### Preview
+
+<Canvas of={Stories.stateRowSelected} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Stale
+
+#### Purpose
+
+No live connection: the list may be out of date and recedes by colour, not by opacity, and keeps AA.
+
+#### Preview
+
+<Canvas of={Stories.stateStale} />
+
+#### Decisions & Information
+
+- Opacity faded the text below the contrast minimum; the Stack tone `dim` takes `text-dim` instead (beans-30vq). The colour dots of status, type and priority keep their colour; the name beside each carries the meaning. `text-dim` passes AA on every surface of the ladder, the hover surface `inset` included (4.55:1 light, 4.73:1 dark); the story checks it, since axe does not see hover.
+
+## Accessibility
+
+A grid named Items. A row opens with a click or Enter; the selected row has `aria-selected`. The row actions are a named menu button.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

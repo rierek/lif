@@ -1,0 +1,138 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import { EMPTY_STATE } from '@/components/data-view/data-view';
+import { EmptyState } from '@/components/ui/empty-state';
+import { client, connection } from '@/lib/client';
+import { startBlockedStore } from '@/lib/blocked';
+import { startLiveStore } from '@/lib/live';
+import { reset } from '@/testing/fake-client';
+import { items } from '@/testing/items';
+import { ItemTable, type ItemTableProps } from './item-table';
+
+/** The page keeps the view state; the story keeps it here. */
+function Stateful(props: Omit<ItemTableProps, 'state' | 'onStateChange'>) {
+  const [state, setState] = useState(EMPTY_STATE);
+  return <ItemTable {...props} state={state} onStateChange={setState} />;
+}
+
+const meta = {
+  title: 'Organisms/ItemTable',
+  component: Stateful,
+  parameters: { layout: 'padded' },
+  args: {
+    rows: items,
+    loading: false,
+    filtered: false,
+    scopable: new Set(items.flatMap((row) => (row.parentId ? [row.parentId] : []))),
+    onScope: fn(),
+    empty: <EmptyState message="No item matches the filters." />,
+    selected: null,
+    onOpen: fn()
+  },
+  // A live connection (else the table recedes as stale) and the blocked marks of the fake server. `parameters.stale` leaves
+  // the live store out and ends the feed a story before may have left live.
+  beforeEach: ({ parameters }) => {
+    reset(items);
+    if (parameters.stale) connection.lost();
+    const stops = [...(parameters.stale ? [] : [startLiveStore()]), startBlockedStore(client)];
+    return () => stops.forEach((stop) => stop());
+  }
+} satisfies Meta<typeof Stateful>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** Every item, in sections by configured status with their counts; a click on a row opens the item. */
+export const Default: Story = {
+  play: async ({ canvasElement, args }) => {
+    await expect(canvasElement.querySelector('[data-testid="section"]')).not.toBeNull();
+    await userEvent.click(within(canvasElement).getAllByTestId('title')[0]);
+    await expect(args.onOpen).toHaveBeenCalled();
+  }
+};
+
+/** A search, filter or scope narrows the rows: one flat list, no sections. */
+export const varNarrowed: Story = {
+  args: { filtered: true, rows: items.slice(0, 5) },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-testid="section"]')).toBeNull();
+  }
+};
+
+/** A narrow list hides the Blocked column: the status cell carries the glyph, so a phone keeps the mark. */
+export const varBlockedColumnHidden: Story = {
+  render: (args) => <ItemTable {...args} state={{ ...EMPTY_STATE, hidden: ['tags', 'blocked'] }} onStateChange={fn()} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('columnheader', { name: /Blocked/ })).toBeNull();
+    await expect((await canvas.findAllByRole('img', { name: 'Blocked' })).length).toBeGreaterThan(0);
+  }
+};
+
+/** An ID longer than its 130 px column truncates with an ellipsis, the full ID is the tooltip, and it does not reach the next cell (beans-rc65). */
+export const varLongId: Story = {
+  args: { rows: items.map((row, index) => (index === 1 ? { ...row, id: 'sproutling-feature-0042-a-very-long-identifier' } : row)) },
+  play: async ({ canvasElement }) => {
+    const id = await within(canvasElement).findByText('sproutling-feature-0042-a-very-long-identifier');
+    const cell = id.closest('td')!;
+    await expect(id.scrollWidth).toBeGreaterThan(id.clientWidth);
+    await expect(id).toHaveAttribute('title', 'sproutling-feature-0042-a-very-long-identifier');
+    await expect(cell.getBoundingClientRect().width).toBeLessThanOrEqual(130);
+    await expect(id.getBoundingClientRect().right).toBeLessThanOrEqual(cell.getBoundingClientRect().right);
+    await expect(cell.getBoundingClientRect().right).toBeLessThanOrEqual(cell.nextElementSibling!.getBoundingClientRect().left + 1);
+  }
+};
+
+/** Nothing found: the table shows what the page passes as `empty`. */
+export const stateEmpty: Story = {
+  args: { filtered: true, rows: [] },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('No item matches the filters.')).toBeVisible();
+  }
+};
+
+/** The store holds no row yet. */
+export const stateLoading: Story = {
+  args: { loading: true, rows: [] }
+};
+
+/** The open item: its row is marked selected. */
+export const stateRowSelected: Story = {
+  args: { selected: items[3].id },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector(`[data-id="${items[3].id}"]`)?.closest('tr')).toHaveAttribute('aria-selected', 'true');
+  }
+};
+
+// The relative luminance of a CSS colour as the browser paints it (WCAG 2): a canvas turns any colour into pixels.
+function luminance(colour: string): number {
+  const ctx = document.createElement('canvas').getContext('2d')!;
+  ctx.fillStyle = colour;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+};
+
+/** No live connection: the list may be out of date and recedes by colour, not by opacity, and keeps AA (the axe check runs). */
+export const stateStale: Story = {
+  parameters: { stale: true },
+  play: async ({ canvasElement }) => {
+    const frame = canvasElement.querySelector<HTMLElement>('[data-stale]')!;
+    await expect(getComputedStyle(frame).opacity).toBe('1');
+    const title = within(canvasElement).getAllByTestId('title')[0]!;
+    const text = getComputedStyle(title).color;
+    await expect(text).toBe(getComputedStyle(frame).color);
+    // Axe does not see hover: the row text keeps AA on the hover surface (`inset`) too.
+    const inset = getComputedStyle(document.documentElement).getPropertyValue('--inset').trim();
+    await expect(inset).toMatch(/^#/);
+    await expect(contrast(text, inset)).toBeGreaterThanOrEqual(4.5);
+  }
+};

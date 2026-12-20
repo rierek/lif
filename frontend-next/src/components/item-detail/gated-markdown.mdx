@@ -1,0 +1,64 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './gated-markdown.stories';
+
+<Meta of={Stories} />
+
+# GatedMarkdown
+
+## Purpose
+
+The Markdown of an item; an image, video or PDF from another origin waits behind a placeholder until a person loads it.
+
+ItemContent shows it in the description preview, DescriptionModal in the dialog.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  GatedMarkdown["GatedMarkdown (Molecule)"]:::self
+  DescriptionModal["DescriptionModal (Organism)"]
+  GatedMarkdown -->|"readingWidth=true"| DescriptionModal
+  ItemContent["ItemContent (Organism)"]
+  GatedMarkdown --> ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Registered with its story in wave 6d; `readingWidth` replaced the wrapper of DescriptionModal.
+
+### Information
+
+Gated or loaded embeds.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+The placeholder is a link naming the host ("Load image from example.org"); one click loads that one embed.
+
+One click loads that one embed.
+
+<Canvas of={Stories.interactionLoad} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

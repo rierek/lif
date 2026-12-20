@@ -1,0 +1,119 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './app-shell.stories';
+
+<Meta of={Stories} />
+
+# AppShell
+
+## Purpose
+
+The frame of every page: navigation, top bar, main area and footer, arranged for a desktop, a tablet or a phone.
+
+The root route renders it once, the current page in `main`. A page does not render it.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  AppShell["AppShell (Layout)"]:::self
+  Root["Root (Page)"]
+  AppShell --> Root
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- `variant` is a prop from `useBreakpoint()`, not CSS alone: three regions move between variants, each variant is one story and one test, and no hidden copy of the navigation stays in the DOM (plan, sec. 14). The navigation remounts at a breakpoint; it holds no state.
+- On a phone the top bar carries `data-pointer="coarse"`, the 44 px scope of `lif-theme.css`, instead of classes that reach into the theme choice.
+- The slots take the parts the root route passes; the AppShell knows no navigation data.
+- The width of the navigation column is the Sidebar's own (224 px expanded, 56 px collapsed, plus the 1 px border of the aside), not a prop of the shell and not from `variant`: the person collapses or expands the navigation on a desktop and a tablet alike (wave 8, plan sec. 20.6). The aside carries the id `app-navigation` for the toggle's `aria-controls`.
+
+### Information
+
+Desktop, tablet or phone; on a desktop and a tablet the Sidebar, expanded or collapsed.
+
+## Variants
+
+### DesktopCollapsed
+
+#### Purpose
+
+A desktop with the navigation collapsed: the Sidebar shows glyphs only in 56 px, the page takes the freed width.
+
+#### Preview
+
+<Canvas of={Stories.varDesktopCollapsed} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Tablet
+
+#### Purpose
+
+A tablet: the collapsed Sidebar beside the page (its default); it carries the brand mark and the app settings.
+
+#### Preview
+
+<Canvas of={Stories.varTablet} />
+
+#### Decisions & Information
+
+None recorded.
+
+### TabletExpanded
+
+#### Purpose
+
+A tablet with the navigation expanded: the Sidebar with names in 224 px.
+
+#### Preview
+
+<Canvas of={Stories.varTabletExpanded} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Phone
+
+#### Purpose
+
+A phone: no navigation beside the page, the bottom bar instead; every control of the top bar is a 44 px target.
+
+#### Preview
+
+<Canvas of={Stories.varPhone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+Landmarks: `aside` around the side navigation (desktop, tablet), `banner` (the top bar), `main`, and the `contentinfo` PageFooter brings when it has content. The bottom bar is fixed; the column keeps its room free, so the end of the page stays above it.
+
+The toggle collapses the Sidebar to its glyphs; it is the same button, so the keyboard keeps its place. The choice survives a remount.
+
+<Canvas of={Stories.interactionCollapse} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

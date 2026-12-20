@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { FindBarPage } from './pages';
+import { ItemToolbarPage } from './pages';
 
 const titles = (page: Page) => page.locator('tbody [data-testid="title"]').allTextContents();
 const count = (page: Page) => find(page).count();
@@ -11,7 +11,7 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; pri
   await lif.create('Charlie', { status: 'draft', priority: 'high' });
 }
 
-const find = (page: Page) => new FindBarPage(page);
+const find = (page: Page) => new ItemToolbarPage(page);
 
 test.describe('sort and the URL', () => {
   test('a sort key and direction order the rows and go into the URL', async ({ page, lif }) => {
@@ -52,7 +52,7 @@ test.describe('sort and the URL', () => {
   test('a search sets no sort key: relevance is the order until a key is set', async ({ page, lif }) => {
     await seed(lif);
     await page.goto(`${lif.baseURL}/items`);
-    await find(page).search().fill('alpha');
+    await (await find(page).openSearch()).fill('alpha');
     await expect(find(page).count()).toHaveText('1 of 3');
     await expect(find(page).sortButton()).toHaveAccessibleName('Sort');
     expect(new URL(page.url()).searchParams.getAll('sort')).toEqual([]);
@@ -62,7 +62,7 @@ test.describe('sort and the URL', () => {
     await seed(lif);
     await page.goto(`${lif.baseURL}/items`);
     await find(page).openField('Status');
-    await find(page).valueButton('Only', 'todo').click();
+    await find(page).valueBox('draft').click();
     await find(page).close();
     await find(page).sortBy('Title');
     await find(page).sortBy('-Title');
@@ -83,7 +83,7 @@ test.describe('sort and the URL', () => {
     await find(page).sortBy('Title');
     await expect.poll(() => titles(page)).toEqual(['alpha', 'Bravo', 'Charlie']);
     await find(page).openField('Status');
-    await find(page).valueButton('Only', 'draft').click();
+    await find(page).valueBox('todo').click();
     await find(page).close();
     await expect.poll(() => titles(page)).toEqual(['Charlie']);
 

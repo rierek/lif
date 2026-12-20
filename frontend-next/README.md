@@ -12,9 +12,7 @@ The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and ten 
 ## Storybook and the design docs
 
 - `pnpm storybook` serves Storybook on port 6106. `pnpm build-storybook` builds it; `pnpm test:stories` runs every story in the browser, once per theme, with an axe check.
-- Stories sort into three areas: `Foundations` (the token page), `Conventions` (one MDX page per convention, in `src/design/conventions/`), `Pages` (a view on sample data from `src/testing/fake-client.ts`).
-- `pnpm test` includes `src/design/design.test.ts`. It checks the story areas, the sections of each convention, the links in `../DESIGN.md` and that no `DESIGN.md` or `PRODUCT.md` stands in this folder. Each failure names the file and the fix.
-- `../DESIGN.md` and `../PRODUCT.md` stay in the repository root.
+- The story areas, the register of planned components, the conventions and the checks are in [`AGENTS.md`](AGENTS.md). `pnpm test` includes `src/design/design.test.ts`, which enforces them; each failure names the file and the fix.
 
 ## FEK copies
 
@@ -22,7 +20,7 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 
 | FEK item            | Path here                                     | FEK commit |
 | ------------------- | --------------------------------------------- | ---------- |
-| `theme`             | `src/styles/fek-theme.css` (lif block at end) | `67f6bee`  |
+| `theme`             | `src/styles/fek-theme.css`                    | `67f6bee`  |
 | `surface`           | `src/components/ui/surface.tsx`               | `67f6bee`  |
 | `drawer`            | `src/components/ui/drawer.tsx`                | `67f6bee`  |
 | `dialog`            | `src/components/dialog/`                      | `67f6bee`  |
@@ -31,9 +29,9 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | `data-table`        | `src/components/data-table/`                  | `67f6bee`  |
 | `data-view`         | `src/components/data-view/`                   | `67f6bee`  |
 | `data-view-toolbar` | `src/components/data-view-toolbar/`           | `67f6bee`  |
-| `theme-control`     | `src/components/theme-control/`               | `67f6bee`  |
+| `theme-control`     | `src/components/theme-control/theme-store.ts` | `67f6bee`  |
 
-`src/lib/utils.ts` is the kit's `lib/utils.ts`. The other entries in `src/components/` (the file `connection-indicator.tsx` and the folders `find`, `item-detail`, `items-table`, `shell`) are lif code.
+`src/lib/utils.ts` is the kit's `lib/utils.ts`. The other entries in `src/components/` (the file `connection-indicator.tsx` and the folders `find`, `item-detail`, `item`, `items-table`, `shell`) are lif code. `src/components/ui/` holds the FEK `surface` and `drawer` beside the lif atoms (`Button`, `Icon`, `Text`, `StatusIndicator`, `ProgressBar`) molecules (`ToggleGroup`, `DropdownMenu`, `Badge`, `Chip`, `Alert`, `EmptyState`, `GroupLabel`, `SideSheet`) and layouts (`Stack`, `SplitView`).
 
 Check drift, from this folder. `FEK` is the kit checkout. A line of output is a file that differs; the kit's stories, tests and docs are not copied, so skip `Only in` lines of the kit.
 
@@ -46,6 +44,10 @@ for i in surface drawer; do diff -B "$FEK/$i/$i.tsx" "src/components/ui/$i.tsx";
 diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 ```
 
-`theme` differs by design: `src/styles/fek-theme.css` keeps the lif block below the kit block, so `diff -B "$FEK/theme/theme.css" src/styles/fek-theme.css` shows only added lines.
+`data-view-toolbar` differs by design: compact mode, `--control-height`, and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37.
+
+`theme-control`: lif keeps only `theme-store.ts`; the lif `AppSettingsMenu` (a theme radio group in a DropdownMenu) replaces the kit's `ThemeControl`, so the drift loop reports nothing for the missing `theme-control.tsx` (an `Only in` line of the kit). Upstream proposal: ThemeControl as a menu radio group.
+
+`theme` is the FEK file unchanged: `diff -B "$FEK/theme/theme.css" src/styles/fek-theme.css` shows nothing. The lif additions (roles, fonts, sizes, motion, radius) live in `src/styles/lif-theme.css`.
 
 Add a FEK item: `cd <FEK>/public/r && mise exec -- npx shadcn@latest add ./<item>.json --cwd <absolute project dir> -o -y` (theme first; local registry dependencies resolve against the directory the command runs in, so run it from `public/r`; do not use `mise exec -C`). `-o` is needed because `src/lib/utils.ts` exists; a non-TTY run stops at that overwrite prompt, exits 0 and writes only some files. Do not run `shadcn init`: it adds a `button.tsx` and a `cn` package that the skeleton does not use.

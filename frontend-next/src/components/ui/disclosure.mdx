@@ -1,0 +1,90 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './disclosure.stories';
+
+<Meta of={Stories} />
+
+# Disclosure
+
+## Purpose
+
+Content cut to a preview, with a button for the rest; the button shows only when something is cut.
+
+Use `lines` for a long value (an extra key of an item), `preview` for a long body that opens in a dialog (the description).
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Disclosure["Disclosure (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=link, size=small, appearance=outline"| Disclosure
+  ItemContent["ItemContent (Organism)"]
+  Disclosure -->|"form=preview, openLabel=Read full description"| ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Was the inline `Value` of ItemContent and the preview of `description.tsx` (wave 6d), catalogue 36.
+- Both forms measure whether the content is cut; the old value heuristic (over 100 characters or a line break) gave way to the measure, so a value that fits shows no button.
+- The buttons are Button atoms: a link for Show more, an outline for the preview.
+
+### Information
+
+Cut or whole; in place or elsewhere.
+
+## Variants
+
+### Preview
+
+#### Purpose
+
+A preview of about twelve lines that fades out; the button opens the whole elsewhere (a dialog).
+
+#### Preview
+
+<Canvas of={Stories.varPreview} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Short
+
+#### Purpose
+
+A short value shows whole, with no button.
+
+#### Preview
+
+<Canvas of={Stories.stateShort} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+Show more is a button with `aria-expanded`; it turns into Show less. The preview button returns the focus target for the dialog (`openRef`). The fade is decorative and hidden.
+
+Show more opens the rest in place and turns into Show less.
+
+<Canvas of={Stories.interactionToggle} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -23,26 +23,37 @@ function withChoice(state: DataViewState, id: string, choice: FacetChoice): Data
   return { ...state, facets: choice.include.length || choice.exclude.length ? { ...rest, [id]: choice } : rest }
 }
 
-const toggled = (list: readonly string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
-const without = (list: readonly string[], value: string) => list.filter((v) => v !== value)
-
-/** Press "Only" on a value: it joins the include values (or leaves them), and it can no longer be an exclude value. */
-export function toggleOnly(state: DataViewState, id: string, value: string): DataViewState {
-  const now = own(state.facets, id) ?? { include: [], exclude: [] }
-  return withChoice(state, id, { include: toggled(now.include, value), exclude: without(now.exclude, value) })
+/**
+ * Every value a field offers: the values of the rows (the whole `order` of the column, with a hit or not), then any value the
+ * choice names that no row has. The values of a hidden column are not asked for here; the filter only lists a column that shows.
+ */
+export function domainOf<T>(rows: readonly T[], columns: readonly Column<T>[], state: DataViewState, id: string): string[] {
+  const column = columns.find((c) => c.id === id)
+  const values = column ? (countFacets(rows, {}, [column])[0]?.options ?? []).map(([value]) => value) : []
+  const chosen = own(state.facets, id)
+  for (const value of [...(chosen?.include ?? []), ...(chosen?.exclude ?? [])]) if (!values.includes(value)) values.push(value)
+  return values
 }
 
-/** Press "Not" on a value: it joins the exclude values (or leaves them), and it can no longer be an include value. */
-export function toggleNot(state: DataViewState, id: string, value: string): DataViewState {
-  const now = own(state.facets, id) ?? { include: [], exclude: [] }
-  return withChoice(state, id, { include: without(now.include, value), exclude: toggled(now.exclude, value) })
+/**
+ * The values of `domain` that show. No choice: all. Exclude values: all but those. Include values (an old link): only those, less any
+ * that is also excluded. A value that is new to the data is not in the choice, so it shows.
+ */
+export function checkedOf(choice: FacetChoice | undefined, domain: readonly string[]): string[] {
+  if (!choice) return [...domain]
+  return domain.filter((v) => (choice.include.length === 0 || choice.include.includes(v)) && !choice.exclude.includes(v))
 }
 
-/** Remove one value of a field, include or exclude. */
-export function removeValue(state: DataViewState, id: string, value: string): DataViewState {
-  const now = own(state.facets, id)
-  return now ? withChoice(state, id, { include: without(now.include, value), exclude: without(now.exclude, value) }) : state
+/**
+ * The state in which exactly `checked` of `domain` show. The unchecked values become the field's exclude list and the include list
+ * empties, so the choice reads the same way every time. All checked: no choice, the field has no chip.
+ */
+export function withChecked(state: DataViewState, id: string, domain: readonly string[], checked: readonly string[]): DataViewState {
+  return withChoice(state, id, { include: [], exclude: domain.filter((v) => !checked.includes(v)) })
 }
+
+/** The field without any choice: all its values show. */
+export const resetField = (state: DataViewState, id: string): DataViewState => withChoice(state, id, { include: [], exclude: [] })
 
 /** Search text, every field choice and the host's `blocked` and `blocking` flags are gone. Sort, hidden columns, mode and `scope` stay. */
 export const clearAll = (state: DataViewState): DataViewState => ({ ...state, search: "", facets: {}, blocked: false, blocking: false })
@@ -79,10 +90,7 @@ export function fieldValues<T>(rows: readonly T[], state: DataViewState, columns
   const { filter } = toTableView({ ...state, facets: rest })
   const kept = filterRows(withoutExcluded(rows, rest, columns), { search: searched ? "" : state.search, filter, sort: [], hidden: state.hidden }, columns)
   const hits = new Map(countFacets(kept, {}, [column])[0]?.options)
-  const chosen = own(state.facets, id)
-  const values = (countFacets(rows, {}, [column])[0]?.options ?? []).map(([value]) => value)
-  for (const value of [...(chosen?.include ?? []), ...(chosen?.exclude ?? [])]) if (!values.includes(value)) values.push(value)
-  return values.map((value) => ({ value, count: hits.get(value) ?? 0 }))
+  return domainOf(rows, columns, state, id).map((value) => ({ value, count: hits.get(value) ?? 0 }))
 }
 
 /**

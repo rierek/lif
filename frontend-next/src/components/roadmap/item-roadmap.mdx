@@ -1,0 +1,105 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-roadmap.stories';
+
+<Meta of={Stories} />
+
+# ItemRoadmap
+
+## Purpose
+
+The roadmap: open release lines, then Unscheduled and the closed lines, each with its work as a tree of rows in aligned columns.
+
+The roadmap page shows it in its tree layout; the grouping and order come from `src/lib/roadmap.ts`.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemRoadmap["ItemRoadmap (Organism)"]:::self
+  GridRow["GridRow (Molecule)"]
+  GridRow -->|"tone=faint"| ItemRoadmap
+  GroupLabel["GroupLabel (Molecule)"]
+  GroupLabel --> ItemRoadmap
+  Icon["Icon (Atom)"]
+  Icon --> ItemRoadmap
+  ItemRow["ItemRow (Organism)"]
+  ItemRow --> ItemRoadmap
+  ProgressBar["ProgressBar (Atom)"]
+  ProgressBar -->|"label=Work done"| ItemRoadmap
+  Text["Text (Atom)"]
+  Text -->|"variant=description, variant=code"| ItemRoadmap
+  TreeGrid["TreeGrid (Molecule)"]
+  TreeGrid -->|"label=Roadmap"| ItemRoadmap
+  Roadmap["Roadmap (Page)"]
+  ItemRoadmap --> Roadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A Blocked column after Status (beans-hzp3): the roadmap shows which work is blocked, as the Items table does; group rows leave it empty.
+- Wave 7, catalogue 115, after the lab draft (owner lesson 4): type icon at the row start, status with its name, progress as bar, percentage and done of all; a top row heads each section, section lines show what an open row holds.
+- No status or type names: the line type is the smallest `rank`, a work-holding type any rank above the leaf rank, done work the first `archive` status, a later one dropped; a type with `roadmap: false` stays out with its subtree.
+- Every item row opens its detail, a line and an epic too (beans-7883, "every row opens the preview"); the lab folded a container on Enter. The toggle, the arrows and h/l fold.
+- The lab's bug group became a leaf set: the childless children of a leaf-rank type other than the default type fold into one row per type ("Bugs · 3 (2 open)").
+- Not ported: the row motion (height and fade), the search highlight, the two-line phone row and the "Colour type icons" setting (beans-o65s).
+
+### Information
+
+Rows of items, of groups, runs and leaf sets, and notes.
+
+## Variants
+
+### Leaf sets
+
+#### Purpose
+
+Many childless items of a leaf type other than the default fold into one leaf set per type.
+
+#### Preview
+
+<Canvas of={Stories.varLeafSets} />
+
+#### Decisions & Information
+
+- A set needs two items or more; a single one stays an item row. A set of up to four starts open, from five on folded.
+
+## States
+
+None.
+
+## Accessibility
+
+A `treegrid` whose rows carry `aria-level`, `aria-setsize`, `aria-posinset` and, for a container, `aria-expanded`. One row is the tab stop; j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item (a line too) or folds a group, Escape clears the search or closes the item, `?` opens the help.
+
+The keys move the cursor and fold: j moves down, h folds the open row, l unfolds it again.
+
+<Canvas of={Stories.interactionKeys} />
+
+The grid is one tab stop: the toggles and the other rows are not, so Tab leaves the grid from the cursor row.
+
+<Canvas of={Stories.interactionTabStop} />
+
+Enter opens every item, a line as well as a leaf; on a group (here a leaf set) it folds.
+
+<Canvas of={Stories.interactionOpen} />
+
+The type glyphs of the rows and of a leaf set header follow "Coloured type icons" in the app settings: off, they take the text colour (beans-o65s).
+
+<Canvas of={Stories.interactionTypeIcons} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

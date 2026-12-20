@@ -1,0 +1,90 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './status-label.stories';
+
+<Meta of={Stories} />
+
+# StatusLabel
+
+## Purpose
+
+The status of an item as its glyph and its name.
+
+Use it in the status cell of an item row (ItemRow, ItemTable). A section heading of a status uses GroupLabel.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  StatusLabel["StatusLabel (Molecule)"]:::self
+  Icon["Icon (Atom)"]
+  Icon --> StatusLabel
+  Text["Text (Atom)"]
+  Text --> StatusLabel
+  ItemContent["ItemContent (Organism)"]
+  StatusLabel -->|"size=large"| ItemContent
+  ItemRow["ItemRow (Organism)"]
+  StatusLabel --> ItemRow
+  ItemTable["ItemTable (Organism)"]
+  StatusLabel --> ItemTable
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- One cell for both item tables (beans-7icb, plan sec. 20.2): the Items table speaks the roadmap's language, drawn once here.
+
+### Information
+
+The glyph (a shape per status, from the traits and the config order) in the status colour and the name in the meta role; a narrow grid cell hides the name visually.
+
+## Variants
+
+### All
+
+#### Purpose
+
+Every configured status, then one the configuration lacks.
+
+#### Preview
+
+<Canvas of={Stories.varAll} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Dim
+
+#### Purpose
+
+Done or context rows: it recedes by colour, never by opacity.
+
+#### Preview
+
+<Canvas of={Stories.stateDim} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The glyph is an image named by the status; the name beside it is text. The shape differs per status, so the status reads without colour.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

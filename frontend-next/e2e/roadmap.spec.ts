@@ -1,0 +1,99 @@
+import { test, expect } from './app';
+
+// The roadmap (`/roadmap`): lines and their work as a tree, the keys, the side sheet, the settings in the URL.
+
+async function seed(lif: { create: (title: string, opts?: { status?: string; type?: string; parent?: string }) => Promise<string> }) {
+  const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+  const epic = await lif.create('Epic Now', { type: 'epic', status: 'in-progress', parent: line });
+  await lif.create('Task Open', { type: 'task', status: 'todo', parent: epic });
+  await lif.create('Task Done', { type: 'task', status: 'completed', parent: epic });
+  const old = await lif.create('Line Old', { type: 'milestone', status: 'completed' });
+  await lif.create('Old Work', { type: 'task', status: 'completed', parent: old });
+  return { line, epic };
+}
+
+test.describe('roadmap', () => {
+  test('the active line opens with its active epic; the closed line waits in its group; the summary counts done work', async ({ lif, app }) => {
+    await seed(lif);
+    await app.goto('/roadmap');
+    await expect(app.roadmap.row('Line Now')).toHaveAttribute('aria-expanded', 'true');
+    await expect(app.roadmap.row('Epic Now')).toHaveAttribute('aria-expanded', 'true');
+    await expect(app.roadmap.row('Task Open')).toBeVisible();
+    await expect(app.roadmap.row('Line Old')).toHaveCount(0);
+    await expect(app.roadmap.row('Completed')).toBeVisible();
+    await expect(app.roadmap.summary()).toHaveText('2 of 3 items done');
+  });
+
+  test('a blocked item shows the Blocked glyph in its own column; a free one leaves it empty', async ({ lif, app, page }) => {
+    const { epic } = await seed(lif);
+    const waiting = await lif.create('Task Waiting', { type: 'task', status: 'todo', parent: epic });
+    const blocker = await lif.create('Blocker Task', { type: 'task', status: 'todo' });
+    lif.run(['update', waiting, '--blocked-by', blocker]);
+    await app.goto('/roadmap');
+    await expect(page.getByRole('columnheader', { name: 'Blocked' })).toHaveCount(1);
+    await expect(app.roadmap.row('Task Waiting').getByRole('img', { name: 'Blocked' })).toBeVisible();
+    await expect(app.roadmap.row('Task Open').getByTestId('blocked')).toHaveCount(0);
+  });
+
+  test('the keys move and fold; ? opens the help with the keys', async ({ lif, app, page }) => {
+    await seed(lif);
+    await app.goto('/roadmap');
+    const line = app.roadmap.row('Line Now');
+    await line.focus();
+    await page.keyboard.press('j');
+    await expect(app.roadmap.row('Epic Now')).toBeFocused();
+    await page.keyboard.press('h');
+    await expect(app.roadmap.row('Epic Now')).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('l');
+    await expect(app.roadmap.row('Epic Now')).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('?');
+    await expect(app.roadmap.help()).toBeVisible();
+    await expect(app.roadmap.help()).toContainText('Move ten rows');
+    await page.keyboard.press('Escape');
+    await expect(app.roadmap.help()).toBeHidden();
+  });
+
+  test('a leaf opens in the side sheet; Back closes it and the focus returns to its row', async ({ lif, app, page }) => {
+    await seed(lif);
+    await app.goto('/roadmap');
+    await app.roadmap.row('Task Open').click();
+    await expect(page.getByRole('dialog', { name: 'Task Open' })).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('item')).not.toBeNull();
+    await page.goBack();
+    await expect(page.getByRole('dialog', { name: 'Task Open' })).toBeHidden();
+    await expect(app.roadmap.row('Task Open')).toBeFocused();
+  });
+
+  test('a line opens in the side sheet too: every item row opens its detail', async ({ lif, app, page }) => {
+    await seed(lif);
+    await app.goto('/roadmap');
+    await app.roadmap.row('Line Now').click();
+    await expect(page.getByRole('dialog', { name: 'Line Now' })).toBeVisible();
+  });
+
+  test('under a coarse pointer a row is 44 px high and a tap at its top edge still hits the toggle', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'the coarse pointer is the touch of the phone project');
+    await seed(lif);
+    await app.goto('/roadmap');
+    const epic = app.roadmap.row('Epic Now');
+    const row = (await epic.boundingBox())!;
+    const toggle = (await epic.getByRole('button', { name: 'Collapse Epic Now' }).boundingBox())!;
+    expect(row.height).toBeGreaterThanOrEqual(44);
+    await page.touchscreen.tap(toggle.x + toggle.width / 2, row.y + 2);
+    await expect(epic).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('hide done is a setting in the URL: it hides the done task and the closed group, and survives a reload', async ({ lif, app, page }) => {
+    await seed(lif);
+    await app.goto('/roadmap');
+    await app.roadmap.settings().click();
+    await app.roadmap.setting('Hide done').click();
+    await expect(page).toHaveURL(/hidedone=1/);
+    await page.keyboard.press('Escape');
+    await expect(app.roadmap.row('Task Done')).toHaveCount(0);
+    await page.reload();
+    await expect(app.roadmap.row('Task Open')).toBeVisible();
+    await expect(app.roadmap.row('Completed')).toHaveCount(0);
+  });
+});

@@ -1,0 +1,38 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './elevation.stories';
+
+<Meta of={Stories} />
+
+# Elevation & Z-Index
+
+## Purpose
+
+Show how depth is drawn: by the surface ladder and the overlay surfaces, and which stacking steps the app uses.
+
+## Content
+
+### SurfaceLadder
+
+Depth by surface, not by shadow: each step nests in the one before.
+
+<Canvas of={Stories.SurfaceLadder} />
+
+### Overlays
+
+Popover, drawer and modal float above the ladder; the scrim dims the page behind a modal.
+
+<Canvas of={Stories.Overlays} />
+
+### ZIndex
+
+The z-index steps of the app source, from the lowest.
+
+<Canvas of={Stories.ZIndex} />
+
+## Token source
+
+`src/styles/fek-theme.css` (surfaces, overlays); z-index from the Tailwind scale. Names come from these files as text; values come from the browser, so this page cannot drift from the tokens.
+
+## Notes
+
+DESIGN.md (Elevation & Depth) decides flat ground: no shadow on the page surface, depth by the surface ladder; only the overlays float above it. There is no shadow token: a popover or menu takes the small Tailwind shadow (`shadow-md`), the drawer and the dialog a border.

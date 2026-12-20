@@ -1,0 +1,60 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './bottom-navigation.stories';
+
+<Meta of={Stories} />
+
+# BottomNavigation
+
+## Purpose
+
+The navigation of a phone: the places as tabs across the bottom of the screen.
+
+The AppShell pins it to the bottom of a phone (under 48rem).
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  BottomNavigation["BottomNavigation (Organism)"]:::self
+  NavigationList["NavigationList (Molecule)"]
+  NavigationList -->|"density=tab"| BottomNavigation
+  Root["Root (Page)"]
+  BottomNavigation --> Root
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Glyph above a small name (plan, sec. 14); the shell had text alone.
+
+### Information
+
+One look.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+The NavigationList inside is the `navigation` landmark. Each tab is at least 56 px high and shares the width.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

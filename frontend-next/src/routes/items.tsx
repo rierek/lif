@@ -1,46 +1,41 @@
-import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { CircleQuestionMark } from 'lucide-react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { isFiltered, tagOptions } from '@/components/find/facet-state';
 import { toItemFilter } from '@/components/find/item-filter';
-import { FindBar } from '@/components/find/find-bar';
+import { ItemToolbar } from '@/components/find/item-toolbar';
 import { findColumns } from '@/components/find/find-columns';
 import { FoundNothing } from '@/components/find/found-nothing';
-import { DataTableColumnsMenu } from '@/components/data-table/data-table';
+import { ViewSettingsMenu } from '@/components/find/view-settings-menu';
 import { toTableView } from '@/components/data-view/data-view';
-import { ItemsTable, itemsColumns } from '@/components/items-table/items-table';
-import { useRoomBelow } from '@/components/items-table/use-fill-height';
+import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
+import { ItemTable } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
-import { closeStep, OPENED_HERE } from '@/lib/history';
+import { PageHeader } from '@/components/shell/page-header';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { SplitView } from '@/components/ui/split-view';
+import { Stack } from '@/components/ui/stack';
+import { Text } from '@/components/ui/text';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import { useFound } from '@/lib/use-find';
-import { useDesk } from '@/lib/use-desk';
+import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea } from '@/lib/use-narrow';
+import { useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { searchToView, viewToSearch } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
-import { cn } from '@/lib/utils';
 
-// The drawer and its content stay out of the first load.
-const ItemDrawer = lazy(() => import('@/routes/item-drawer'));
-
-const TABLE = '[role="grid"][aria-label="Items"]';
+// The side sheet and its content and the help dialog stay out of the first load.
+const loadHelp = () => import('@/components/shell/help-dialog');
+const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })));
+const ItemDetails = lazy(() => import('@/routes/item-details'));
 
 export function ItemsPage() {
   const navigate = useNavigate();
-  const { history } = useRouter();
   const search = useSearch({ from: '/items' });
-  const itemId = search.item ?? null;
-  const desk = useDesk();
-  const [dock, setDock] = useState<HTMLElement | null>(null);
-  // The docked panel fills the column down to the end of the main area, so its bottom edge is on screen.
-  const room = useRoomBelow(dock);
-  const [expanded, setExpanded] = useState(false);
-  // The drawer loads on the first open and stays mounted after it; its content keeps the last item while the panel leaves.
-  const [shown, setShown] = useState(itemId);
-  if (itemId !== null && itemId !== shown) setShown(itemId);
-  // The column stays until the panel has left, so the drawer is not moved out of it (and re-mounted as a modal) while it exits.
-  const [held, setHeld] = useState(itemId !== null);
-  if (itemId !== null && !held) setHeld(true);
+  const sheet = useItemSheet();
+  const itemId = sheet.itemId;
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
   const [area, setArea] = useState<HTMLElement | null>(null);
   const narrow = useNarrowArea(area);
@@ -74,54 +69,10 @@ export function ItemsPage() {
   );
   const scopeTo = useCallback((scope: string) => change({ ...state, scope }, true), [change, state]);
 
-  // Opening from the closed state pushes an entry (marked); switching replaces it, so one Back closes however many items were read.
-  const openItem = (id: string) =>
-    navigate({ to: '.', search: (prev) => ({ ...prev, item: id }), ...(itemId ? { replace: true, state: true as const } : { state: OPENED_HERE }) });
-  // Close undoes the open: back one step when the open added the entry, else a replace. `back()` is asynchronous and `item`
-  // stays until it lands, so a second close before that must not go back again.
-  const closing = useRef(false);
-  const closeItem = () => {
-    if (!itemId || closing.current) return;
-    if (closeStep(history) === 'back') {
-      closing.current = true;
-      history.back();
-    } else navigate({ to: '.', search: (prev) => ({ ...prev, item: undefined }), replace: true, state: true });
-  };
-
-  // At close the focus returns to the row of the item that was open, looked up by the id in its title cell (the row is no longer
-  // selected, and a virtual list may have dropped the node). A row that is not rendered (scrolled away, filtered out, no such item)
-  // gives the focus to the grid's tab stop, else to the table, else (no grid) to the search box. A list hidden by the expanded drawer takes no focus: it waits for
-  // the end of the exit.
-  const openId = useRef<string | null>(null);
-  const left = useRef<string | null>(null);
-  const focusLater = useRef(false);
-  const returnFocus = () => {
-    const table = document.querySelector<HTMLElement>(TABLE);
-    const mark = left.current ? table?.querySelector(`[data-id="${CSS.escape(left.current)}"]`) : null;
-    let target = mark?.closest<HTMLElement>('tr') ?? table?.querySelector<HTMLElement>('tr[tabindex="0"]');
-    if (!target && table) {
-      table.tabIndex = -1; // a table takes the focus only by script
-      target = table;
-    }
-    // No grid is drawn when the search or a filter leaves no row: the search box is the way on.
-    target ??= document.querySelector<HTMLElement>('input[aria-label="Search items"]');
-    target?.focus();
-    focusLater.current = !!target && document.activeElement !== target;
-  };
-  useEffect(() => {
-    closing.current = false;
-    if (!itemId && openId.current) {
-      left.current = openId.current;
-      returnFocus();
-    }
-    openId.current = itemId;
-  }, [itemId]);
-  useEffect(() => {
-    if (!held && focusLater.current) returnFocus();
-  }, [held]);
+  useReturnFocus(itemId, sheet.held);
 
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
-  const tableColumns = useMemo(() => itemsColumns(workflow), [workflow]);
+  const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
   const scopable = useMemo(() => {
     const parents = new Set<string>();
     for (const row of all.values()) if (row.parentId) parents.add(row.parentId);
@@ -129,61 +80,92 @@ export function ItemsPage() {
   }, [all]);
 
   const filtered = isFiltered(state);
-  const docked = desk && held;
+  // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button.
+  const [help, setHelp] = useState(false);
+  const [helpAsked, setHelpAsked] = useState(false);
   return (
-    <div className={docked ? cn('grid items-start', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_28rem] gap-4') : undefined}>
-      {/* Expanded, the list gives up its room but keeps its width and scroll; hidden, it leaves the tab order and the accessibility tree. */}
-      <div ref={setArea} className={cn('min-w-0', docked && expanded && 'invisible h-0 overflow-hidden')}>
-        <FindBar
-          state={state}
-          onChange={change}
-          columns={columns}
-          rows={found.rows}
-          total={all.size}
-          scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
-          error={found.error}
-          after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} onView={(view) => change({ ...state, hidden: view.hidden })} />}
-        />
-        <ItemsTable
-          rows={rows}
-          columns={tableColumns}
-          loading={!workflow.ready || (all.size === 0 && !live)}
-          filtered={filtered}
-          state={state}
-          onStateChange={change}
-          scopable={scopable}
-          onScope={(id) => change({ ...state, scope: id })}
-          empty={
-            filtered ? (
-              <FoundNothing state={state} onChange={change} />
-            ) : (
-              <p className="p-4 text-text-muted">
-                No items yet. Create one with <code className="font-mono">lif create</code>.
-              </p>
-            )
-          }
-          selected={itemId}
-          onOpen={openItem}
-        />
-      </div>
-      {docked && (
-        <aside ref={setDock} aria-label="Item" className="min-w-0" style={room ? ({ '--dock-h': room } as CSSProperties) : undefined} />
-      )}
-      {shown !== null && (
-        <Suspense fallback={null}>
-          <ItemDrawer
-            id={shown}
-            open={itemId !== null && (!desk || dock !== null)}
-            desk={desk}
-            dock={dock}
-            expanded={expanded}
-            onExpandedChange={setExpanded}
-            onScope={scopeTo}
-            onClose={closeItem}
-            onClosed={() => setHeld(false)}
+    <SplitView
+      docked={sheet.docked}
+      expanded={sheet.expanded}
+      sideLabel="Item"
+      sideHeight={sheet.room}
+      mainRef={setArea}
+      sideRef={sheet.setDock}
+      main={
+        <Stack gap={3}>
+          <PageHeader title="Items" />
+          <ItemToolbar
+            state={state}
+            onChange={change}
+            columns={columns}
+            rows={found.rows}
+            total={all.size}
+            scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
+            error={found.error}
+            settings={<ViewSettingsMenu columns={{ columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }} />}
+            help={
+              <>
+                <Button
+                  icon={CircleQuestionMark}
+                  label="Help"
+                  onFocus={loadHelp}
+                  onPointerEnter={loadHelp}
+                  onClick={() => {
+                    setHelpAsked(true);
+                    setHelp(true);
+                  }}
+                />
+                {helpAsked && (
+                  <Suspense fallback={null}>
+                    <HelpDialog open={help} onOpenChange={setHelp} trigger={false} />
+                  </Suspense>
+                )}
+              </>
+            }
           />
-        </Suspense>
-      )}
-    </div>
+          <ItemTable
+            rows={rows}
+            loading={!workflow.ready || (all.size === 0 && !live)}
+            filtered={filtered}
+            state={state}
+            onStateChange={change}
+            scopable={scopable}
+            onScope={(id) => change({ ...state, scope: id })}
+            empty={
+              filtered ? (
+                <FoundNothing state={state} onChange={change} />
+              ) : (
+                <EmptyState
+                  message={
+                    <>
+                      No items yet. Create one with <Text variant="code">lif create</Text>.
+                    </>
+                  }
+                />
+              )
+            }
+            selected={itemId}
+            onOpen={sheet.open}
+          />
+        </Stack>
+      }
+      side={
+        sheet.shown !== null && (
+          <Suspense fallback={null}>
+            <ItemDetails
+              id={sheet.shown}
+              open={itemId !== null && (!sheet.desk || sheet.dock !== null)}
+              docked={sheet.desk}
+              dock={sheet.dock}
+              expanded={sheet.expanded}
+              onExpandedChange={sheet.setExpanded}
+              onScope={scopeTo}
+              onClose={sheet.close}
+              onClosed={sheet.onClosed}
+            />
+          </Suspense>
+        )
+      }
+    />
   );
 }

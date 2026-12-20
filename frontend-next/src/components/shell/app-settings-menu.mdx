@@ -1,0 +1,88 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './app-settings-menu.stories';
+
+<Meta of={Stories} />
+
+# AppSettingsMenu
+
+## Purpose
+
+The one settings entry of the app: a cog named "App settings" that opens a menu. The theme (Light, Dark, System) is its first entry; later settings of the app join the same menu.
+
+Use it once per shell: at the foot of the Sidebar, in the top bar on a phone. A view's own settings ("View settings", the cog of its toolbar) stay with the view.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  AppSettingsMenu["AppSettingsMenu (Molecule)"]:::self
+  AppSettingsPopup["AppSettingsPopup (Molecule)"]
+  AppSettingsPopup --> AppSettingsMenu
+  Button["Button (Atom)"]
+  Button -->|"label=App settings"| AppSettingsMenu
+  Sidebar["Sidebar (Organism)"]
+  AppSettingsMenu -->|"align=start"| Sidebar
+  TopNavigation["TopNavigation (Organism)"]
+  AppSettingsMenu --> TopNavigation
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Replaces ThemeSwitcher (retired): the theme moved behind a cog because more settings will follow (owner, 2026-12-19; plan sec. 20).
+- "Coloured type icons" (beans-o65s) lives beside the theme because both are looks of the app; the stored choice is `lif.coloured-type-icons` (`src/lib/use-coloured-type-icons.ts`), read by TypeGlyph. The type glyph of a roadmap group header reads the type colour itself and does not follow it yet.
+- The label "App settings" differs from the toolbar cog of a list page ("View settings"), so the two never read alike.
+- It only stores the choice (FEK `theme-store.ts`, key `lif.theme`); the root route applies it.
+- The cog is a plain Button with the FEK `useMenuTrigger`; its menu (AppSettingsPopup) loads on the first focus, hover or press, so the Base UI menu code (about 45 kB gzip) stays out of the first load, as the table menus do. A DropdownMenu with its trigger would put the shell over the size budget.
+
+### Information
+
+A ghost icon button with the `Settings` glyph; the menu marks the chosen theme with a check and stays open on a pick.
+
+## Variants
+
+### SidebarRow
+
+#### Purpose
+
+In the Sidebar (`collapsed` set): a row of the icon column, 44 px high, with the name "App settings" beside the cog. The name fades when the Sidebar is collapsed and stays the accessible name; the title is the tooltip.
+
+#### Preview
+
+<Canvas of={Stories.varSidebarRow} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+A button with `aria-haspopup="menu"`, named "App settings". The theme is a radio group named Theme in the menu (`menuitemradio`, `aria-checked`); the arrow keys move, Enter or Space picks, Escape closes and returns the focus to the cog. In the phone top bar and under a coarse pointer the cog is a 44 px target.
+
+Light, Dark or System: the chosen one carries the check; a pick stores the choice and the menu stays open.
+
+<Canvas of={Stories.interactionTheme} />
+
+The second entry, "Coloured type icons", is a checkbox item (on by default): turning it off draws every type icon in the text colour at once, and the choice is stored per browser (beans-o65s). The menu stays open.
+
+<Canvas of={Stories.interactionTypeIcons} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

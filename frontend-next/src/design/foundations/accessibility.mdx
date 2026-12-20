@@ -1,0 +1,65 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './accessibility.stories';
+import * as Iconography from './iconography.stories';
+import * as Motion from './motion.stories';
+import * as Spacing from './spacing-radius.stories';
+
+<Meta of={Stories} />
+
+# Accessibility
+
+## Purpose
+
+Show the accessibility rules of the app in one place, each with the mechanism that keeps it and the proof that checks it.
+
+## Content
+
+| Rule | Mechanism | Proof |
+| --- | --- | --- |
+| Contrast: text 4.5:1, graphics 3:1 | the colour roles of `fek-theme.css`; `text-dim` and `text-faint` only on canvas, shell and group; tones darkened on light surfaces | axe `color-contrast` on every story, light and dark |
+| Meaning not by colour alone | an item status is a glyph shape plus a colour; a pressed option shows bold text or an inset ring besides the wash | Iconography StatusGlyphs; ToggleGroup stories |
+| Visible focus | `focus-visible` outline 2 px in `--focus-ring`, offset 2 px | FocusRing below; axe |
+| Focus return | `use-return-focus.ts`; Base UI in Dialog, Menu and Drawer | e2e `item-drawer` |
+| Keyboard | Tab order; Enter and Space; Escape closes; arrow keys in ToggleGroup and DropdownMenu | the interaction stories; e2e |
+| Accessible names and landmarks | an icon Button does not compile without `label`; a labelled `nav`; one `main` | typecheck; axe `button-name`, landmarks |
+| 44 px under a coarse pointer | `--control-height`, `--row-height`, the hit area of a small Button | Spacing & Radius ControlSizes; Iconography TouchTarget; e2e `shell` |
+| Reduced motion | the `prefers-reduced-motion` block of `lif-theme.css` | Motion ReducedMotion |
+| Every story | `a11y: { test: 'error' }` in `.storybook/preview.tsx`, light and dark | `pnpm test:stories` |
+
+### FocusRing
+
+Keyboard focus shows a 2 px outline in `--focus-ring`, 2 px away from the control.
+
+<Canvas of={Stories.FocusRing} />
+
+### StatusGlyphs
+
+An item status reads by its shape as well as its colour.
+
+<Canvas of={Iconography.StatusGlyphs} />
+
+### TouchTarget
+
+The hit area of an icon button; the small size grows to the row height, 44 px under a coarse pointer.
+
+<Canvas of={Iconography.TouchTarget} />
+
+### ControlSizes
+
+The control and row heights, compact on a fine pointer and 44 px under a coarse one.
+
+<Canvas of={Spacing.ControlSizes} />
+
+### ReducedMotion
+
+Under `reduce` every animation and transition is off.
+
+<Canvas of={Motion.ReducedMotion} />
+
+## Token source
+
+`src/styles/fek-theme.css` (`--focus-ring`, the colour roles) and `src/styles/lif-theme.css` (`--control-height`, `--row-height`, the reduced-motion block). The values on this page come from the browser.
+
+## Notes
+
+The rules for parts and stories are in `frontend-next/AGENTS.md`; this page shows how the app meets them.

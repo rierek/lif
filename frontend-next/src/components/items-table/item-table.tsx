@@ -1,0 +1,127 @@
+import { useMemo, useRef, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
+import { DataView, type DataViewState } from '@/components/data-view/data-view';
+import { blockedStore } from '@/lib/blocked';
+import type { Row } from '@/lib/live-store';
+import { itemActions } from '@/lib/item-actions';
+import { isOwnSort } from '@/lib/order';
+import { useConnectionState } from '@/lib/use-items';
+import { GroupLabel } from '@/components/ui/group-label';
+import { Stack } from '@/components/ui/stack';
+import { useWorkflow } from '@/lib/workflow';
+import { itemTableColumns, ofItem } from './columns';
+import { BlockedGlyph } from '@/components/item/blocked-glyph';
+import { PriorityLabel } from '@/components/item/priority-label';
+import { StatusLabel } from '@/components/item/status-label';
+import { TypeGlyph } from '@/components/item/type-glyph';
+import { Text } from '@/components/ui/text';
+import { buildLines, lineKey, type Line } from './model';
+import { useFillHeight } from './use-fill-height';
+
+const ROW_HEIGHT = 37;
+/** The scroll box height until the page has measured the room below it. */
+const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
+
+export interface ItemTableProps {
+  /** The rows to show, in the order of the view (`orderRows`). */
+  rows: readonly Row[];
+  /** The store holds no row yet. */
+  loading: boolean;
+  /** A search, facet, flag or scope narrows `rows`; the table then draws no sections. */
+  filtered: boolean;
+  /** The data view state: sort, hidden columns, scroll position of the view. */
+  state: DataViewState;
+  /** A change of the view in the table (a column sort or hide). */
+  onStateChange: (state: DataViewState) => void;
+  /** The IDs a person can scope the view to (items with children). */
+  scopable: ReadonlySet<string>;
+  /** "Scope to this item" in the menu of a row. */
+  onScope: (id: string) => void;
+  /** What the table shows for no row. */
+  empty: ReactNode;
+  /** The ID of the open item: its row is marked selected, whether or not the rows include it. */
+  selected: string | null;
+  /** Click or Enter on an item row. */
+  onOpen: (id: string) => void;
+}
+
+/**
+ * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows.
+ * The host (the items page) has already searched and filtered `rows`.
+ */
+export function ItemTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemTableProps) {
+  const workflow = useWorkflow();
+  // The Blocked column sorts by the server's set: a new set gives new columns, so a sort by it follows.
+  const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
+  // A narrow list hides the Blocked column: the status cell then carries the glyph, so a phone keeps the mark.
+  const blockedHidden = state.hidden.includes('blocked');
+  const stale = useConnectionState() === 'stale';
+  const root = useRef<HTMLDivElement>(null);
+  const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
+  const columns = useMemo(() => {
+    const cells: Partial<Record<string, (line: Line) => ReactNode>> = {
+      status: ofItem(
+        (l) => (
+          <>
+            <StatusLabel status={l.row.status} /> {blockedHidden && <BlockedGlyph id={l.row.id} />}
+          </>
+        ),
+        null
+      ),
+      // The roadmap's cells (ItemRow): the type as its glyph, the ID in mono, the status as glyph and name. The ID takes
+      // `text-dim`, not the faint colour of its role: a selected row lies on the brand wash, where faint text misses AA.
+      type: ofItem((l) => <TypeGlyph type={l.row.type} />, null),
+      id: ofItem((l) => (
+        <Text variant="id" tone="dim" truncate title={l.row.id}>
+          {l.row.id}
+        </Text>
+      ), null),
+      blocked: ofItem((l) => <BlockedGlyph id={l.row.id} />, null),
+      priority: ofItem((l) => <PriorityLabel priority={l.row.priority} />, null),
+      // A section line heads its status in the wide title column, whatever columns a person hides.
+      title: (line) =>
+        line.kind === 'section' ? (
+          <GroupLabel count={line.count} data-testid="section" data-status={line.status.name} data-count={line.count}>
+            <StatusLabel status={line.status.name} />
+          </GroupLabel>
+        ) : (
+          // `data-id` marks the row for the focus return after the side sheet closes (use-return-focus.ts).
+          <Text variant="body" title={line.row.title} data-testid="title" data-id={line.row.id}>
+            {line.row.title}
+          </Text>
+        )
+    };
+    return itemTableColumns(workflow, blocked).map((column) => ({ ...column, cell: cells[column.id] }));
+  }, [workflow, blocked, blockedHidden]);
+
+  const sections = state.sort.length === 0 && !filtered;
+  // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.
+  const own = isOwnSort(state.sort);
+  const view = useMemo(() => (own ? { ...state, sort: [] } : state), [own, state]);
+  const change = (next: DataViewState) => onStateChange(own && next.sort.length === 0 ? { ...next, sort: state.sort } : next);
+  const lines = useMemo(
+    () => (sections ? buildLines(workflow, rows) : rows.map((row): Line => ({ kind: 'item', row }))),
+    [workflow, rows, sections]
+  );
+
+  return (
+    <Stack ref={root} tone={stale ? 'dim' : 'default'} data-stale={stale || undefined}>
+      <DataView
+        label="Items"
+        rows={lines}
+        columns={columns}
+        rowKey={lineKey}
+        viewState={view}
+        onViewStateChange={change}
+        narrowed
+        toolbarRow={false}
+        virtual={{ rowHeight: ROW_HEIGHT, maxHeight }}
+        state={loading ? 'loading' : 'ready'}
+        rowActions={(line) => (line.kind === 'item' && scopable.has(line.row.id) ? itemActions(line.row.id, { scope: onScope }) : [])}
+        selected={selected}
+        onSelect={(line) => line.kind === 'item' && onOpen(line.row.id)}
+        empty={empty}
+      />
+    </Stack>
+  );
+}

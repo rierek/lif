@@ -1,0 +1,60 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './view-switcher.stories';
+
+<Meta of={Stories} />
+
+# ViewSwitcher
+
+## Purpose
+
+The choice between the list and the tree of items, at the end of the toolbar.
+
+Use it where items show as a list or a tree. The tree view itself comes with its own item.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ViewSwitcher["ViewSwitcher (Molecule)"]:::self
+  ToggleGroup["ToggleGroup (Molecule)"]
+  ToggleGroup -->|"label=View"| ViewSwitcher
+  Roadmap["Roadmap (Page)"]
+  ViewSwitcher --> Roadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+None recorded.
+
+### Information
+
+One option is pressed (grey wash).
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+An icon ToggleGroup named View; each option is named List or Tree.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

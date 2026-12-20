@@ -1,27 +1,25 @@
+import { DESKTOP_REM, SIZES, TABLET_REM } from '../src/lib/breakpoints';
 import { test, expect } from './app';
 
 const MIN_TOUCH = 44;
-/** The desk layout starts at this width. */
-const BREAKPOINT = 768;
+/** The first px width of a tablet and of a desktop. */
+const TABLET = TABLET_REM * 16;
+const DESKTOP = DESKTOP_REM * 16;
 
 test.describe('shell layout', () => {
-  test('sidebar from 768 px, bottom navigation below it, never both', async ({ page, app }) => {
+  test('expanded sidebar from 1024 px, collapsed sidebar from 768 px, bottom navigation below it, one at a time', async ({ page, app }) => {
     await app.goto('/items');
-    for (const [width, desk] of [
-      [BREAKPOINT, true],
-      [BREAKPOINT - 1, false],
-      [1280, true],
-      [390, false]
+    for (const [width, shown] of [
+      [DESKTOP, 'sidebar'],
+      [DESKTOP - 1, 'collapsedSidebar'],
+      [TABLET, 'collapsedSidebar'],
+      [TABLET - 1, 'bottomBar'],
+      [1280, 'sidebar'],
+      [390, 'bottomBar']
     ] as const) {
       await page.setViewportSize({ width, height: 800 });
-      if (desk) {
-        await expect(app.shell.sidebar()).toBeVisible();
-        await expect(app.shell.bottomBar()).toBeHidden();
-      } else {
-        await expect(app.shell.bottomBar()).toBeVisible();
-        await expect(app.shell.sidebar()).toBeHidden();
-      }
-      // Exactly one navigation is on screen at any width.
+      await expect(app.shell[shown]()).toBeVisible();
+      for (const other of (['sidebar', 'collapsedSidebar', 'bottomBar'] as const).filter((n) => n !== shown)) await expect(app.shell[other]()).toHaveCount(0);
       await expect(app.shell.navigation()).toHaveCount(1);
     }
   });
@@ -49,7 +47,7 @@ test.describe('shell layout', () => {
 
   test('lists only the destinations that exist in the build', async ({ app }) => {
     await app.goto('/items');
-    expect(await app.shell.navLinkNames()).toEqual(['Items']);
+    expect(await app.shell.navLinkNames()).toEqual(['Items', 'Roadmap']);
     // Every link of the navigation leads to a route that renders.
     for (const href of await app.shell.navigation().getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {
       const res = await app.page.request.get(new URL(href, app.url('/')).href);
@@ -62,9 +60,68 @@ test.describe('shell layout', () => {
     await app.goto('/items');
     const targets = [
       ...(await app.shell.navigation().getByRole('link').all()),
-      ...(await app.theme.group().locator('label').all())
+      app.theme.settings()
     ];
-    expect(targets.length).toBeGreaterThanOrEqual(4);
+    expect(targets.length).toBeGreaterThanOrEqual(3);
+    for (const target of targets) {
+      const box = (await target.boundingBox())!;
+      const name = (await target.textContent()) ?? '';
+      expect(box.width, name).toBeGreaterThanOrEqual(MIN_TOUCH);
+      expect(box.height, name).toBeGreaterThanOrEqual(MIN_TOUCH);
+    }
+  });
+});
+
+test.describe('collapsible navigation', () => {
+  test('a desktop starts expanded; collapsed it shows glyphs only, gives the page the width and keeps the choice over a reload', async ({ page, app }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await app.goto('/items');
+    await expect(app.shell.sidebar()).toBeVisible();
+    const wide = (await page.locator('main').boundingBox())!.width;
+    await app.shell.collapse().click();
+    await expect(app.shell.collapsedSidebar()).toBeVisible();
+    await expect(app.shell.sidebar()).toHaveCount(0);
+    await expect(app.shell.expand()).toBeFocused();
+    // The width change is a short transition: the page takes the freed width when it ends.
+    await expect.poll(async () => (await page.locator('main').boundingBox())!.width).toBeGreaterThan(wide + 100);
+    await page.reload();
+    await expect(app.shell.collapsedSidebar()).toBeVisible();
+    await app.shell.expand().click();
+    await expect(app.shell.sidebar()).toBeVisible();
+    await page.reload();
+    await expect(app.shell.sidebar()).toBeVisible();
+  });
+
+  test('a tablet starts collapsed; the choice then holds at every width but a phone', async ({ page, app }) => {
+    await page.setViewportSize({ width: 900, height: 1000 });
+    await app.goto('/items');
+    await expect(app.shell.collapsedSidebar()).toBeVisible();
+    await app.shell.expand().click();
+    await expect(app.shell.sidebar()).toBeVisible();
+    await page.reload();
+    await expect(app.shell.sidebar()).toBeVisible();
+    await app.shell.collapse().click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(app.shell.collapsedSidebar()).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(app.shell.bottomBar()).toBeVisible();
+    await expect(app.shell.collapsedSidebar()).toHaveCount(0);
+  });
+});
+
+test.describe('touch desktop', () => {
+  test.use({ viewport: { width: DESKTOP, height: 768 }, hasTouch: true });
+
+  test('the sidebar, its toggle and the app settings are touch targets of at least 44 px', async ({ page, app }) => {
+    await app.goto('/items');
+    await expect(app.shell.sidebar()).toBeVisible();
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    const targets = [
+      ...(await app.shell.navigation().getByRole('link').all()),
+      app.shell.collapse(),
+      app.theme.settings()
+    ];
+    expect(targets.length).toBeGreaterThanOrEqual(3);
     for (const target of targets) {
       const box = (await target.boundingBox())!;
       const name = (await target.textContent()) ?? '';
@@ -75,17 +132,18 @@ test.describe('shell layout', () => {
 });
 
 test.describe('touch tablet', () => {
-  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+  test.use({ viewport: SIZES.tablet, hasTouch: true });
 
-  test('the sidebar and its theme control are touch targets of at least 44 px', async ({ page, app }) => {
+  test('the collapsed sidebar, its toggle and the app settings are touch targets of at least 44 px', async ({ page, app }) => {
     await app.goto('/items');
-    await expect(app.shell.sidebar()).toBeVisible();
+    await expect(app.shell.collapsedSidebar()).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const targets = [
       ...(await app.shell.navigation().getByRole('link').all()),
-      ...(await app.theme.group().locator('label').all())
+      app.shell.expand(),
+      app.theme.settings()
     ];
-    expect(targets.length).toBeGreaterThanOrEqual(4);
+    expect(targets.length).toBeGreaterThanOrEqual(3);
     for (const target of targets) {
       const box = (await target.boundingBox())!;
       const name = (await target.textContent()) ?? '';

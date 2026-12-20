@@ -1,0 +1,110 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './dropdown-menu.stories';
+
+<Meta of={Stories} />
+
+# DropdownMenu
+
+## Purpose
+
+A menu of actions behind a trigger (catalogue: dropdown menu; the owner's kebab menu). Parts: DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator.
+
+Use it for the actions of one thing that do not fit beside it. A right-click menu is a context menu, not this.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DropdownMenu["DropdownMenu (Molecule)"]:::self
+  Icon["Icon (Atom)"]
+  Icon --> DropdownMenu
+  Text["Text (Atom)"]
+  Text -->|"variant=label, variant=meta"| DropdownMenu
+  AppSettingsPopup["AppSettingsPopup (Molecule)"]
+  DropdownMenu --> AppSettingsPopup
+  ItemMenu["ItemMenu (Molecule)"]
+  DropdownMenu --> ItemMenu
+  ViewSettingsPopup["ViewSettingsPopup (Molecule)"]
+  DropdownMenu --> ViewSettingsPopup
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+None recorded.
+
+### Information
+
+A highlighted item takes the inset wash; a danger item is red; the popup sits on the popover surface.
+
+## Variants
+
+### Groups
+
+#### Purpose
+
+Named groups of settings split by a separator (the view settings cog): a `DropdownMenuGroup` with a `label`; a checkbox item can be `disabled`.
+
+#### Preview
+
+<Canvas of={Stories.varGroups} />
+
+#### Decisions & Information
+
+- `DropdownMenuGroup` is the group label of `DropdownMenuRadioGroup` made general (beans-6sbr review): both draw the name the same way. A `disabled` checkbox item recedes by colour, never by opacity.
+
+### Settings
+
+#### Purpose
+
+Settings that are on or off (the roadmap's gear): a click flips one and the menu stays open.
+
+#### Preview
+
+<Canvas of={Stories.varSettings} />
+
+#### Decisions & Information
+
+- `DropdownMenuCheckboxItem` came with wave 7 for the roadmap settings: a `menuitemcheckbox` with a check at the end; the menu stays open, so several settings change in one go.
+
+### Choice
+
+#### Purpose
+
+One choice of several (the theme in the app settings): a named group, the chosen value carries the check, the menu stays open on a pick.
+
+#### Preview
+
+<Canvas of={Stories.varChoice} />
+
+#### Decisions & Information
+
+- `DropdownMenuRadioGroup` and `DropdownMenuRadioItem` came with wave 8 for AppSettingsMenu: a `group` named by its label with `menuitemradio` items; like the checkbox item the menu stays open on a pick.
+
+## States
+
+None.
+
+## Accessibility
+
+Base UI Menu: the trigger is a button with `aria-haspopup`; arrow keys walk the items, Enter runs one, Escape closes and returns focus. Items are 44 px under a coarse pointer.
+
+Arrow keys walk the items, Enter runs one and closes the menu.
+
+<Canvas of={Stories.interactionKeyboard} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

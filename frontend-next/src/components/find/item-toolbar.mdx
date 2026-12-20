@@ -1,0 +1,105 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-toolbar.stories';
+
+<Meta of={Stories} />
+
+# ItemToolbar
+
+## Purpose
+
+The one toolbar of every list page: the FEK data-view toolbar as an icon bar, plus the switches only lif has (Blocked, Blocking) and the scope chip. Search opens into a field; the chips and one Clear all go below the bar.
+
+It always draws the compact form. The controls stand in the fixed order of the convention `Conventions/Toolbar`; a page fills the slots it needs (`views`, `settings`, `help`) and leaves the others out.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemToolbar["ItemToolbar (Organism)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert --> ItemToolbar
+  Chip["Chip (Molecule)"]
+  Chip -->|"label=In, removeLabel=Clear scope"| ItemToolbar
+  Stack["Stack (Layout)"]
+  Stack --> ItemToolbar
+  ToggleGroup["ToggleGroup (Molecule)"]
+  ToggleGroup -->|"label=Blocked or blocking, multiple=true"| ItemToolbar
+  Items["Items (Page)"]
+  ItemToolbar --> Items
+  Roadmap["Roadmap (Page)"]
+  ItemToolbar --> Roadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The level changed from Molecule to Organism; the ID `lif.molecule.find-bar` stays (register).
+- It composes the FEK `DataViewToolbar` in its compact mode. The FEK flag stays in the vendor copy (beans-9q37 proposes it upstream); lif has no `compact` prop of its own (beans-6sbr).
+- Filter values are checkboxes (owner, 2026-12-19; plan sec. 20.8): checked shows, unchecked is the field's exclude list, so a value that appears later shows. An old link with include values reads as "only these checked"; the next change writes excludes (the URL codec is unchanged). The popover and the chip are FEK code, forked in `data-view-toolbar`; the fork is recorded in beans-z5ss.
+- The order Search, Filter, Sort, Blocked and Blocking, `views`, `settings`, `help` is set here, in the slots, not by each page. The Columns menu is gone: the table's columns are a group in the "View settings" cog (`ViewSettingsMenu`).
+- One reset: Clear all clears the search, filters, switches and the scope too; FoundNothing offers the same reset under the same name, "Clear all" (beans-apgc). The filter chips and the scope chip share one style (`Chip`); the Blocked and Blocking switches stay switches in the bar.
+- In the icon bar the Blocked and Blocking switches are icons as well; text buttons would defeat the bar (owner, 2026-12-19). `Ban`, a no-entry sign, marks an item that cannot go on; `Construction`, a roadblock, marks one that holds others up. The names Blocked and Blocking stay as accessible names and tooltips; the pressed one shows the wash and the inset ring. 
+
+### Information
+
+Plain, filtered (chips below the bar, a pressed switch), searching, a search error (an Alert under the bar).
+
+## Variants
+
+### Roadmap
+
+#### Purpose
+
+`varRoadmap`: the Roadmap bar, the view switch between the Blocked and Blocking pair and the cog.
+
+#### Preview
+
+<Canvas of={Stories.varRoadmap} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Filtered
+
+#### Purpose
+
+A filter, a scope and a switch are set: the chips stand below the bar, the Blocked switch is pressed.
+
+#### Preview
+
+<Canvas of={Stories.stateFiltered} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The search button and box are named Search items; Blocked and Blocking are pressed buttons in a named group; the scope chip's remove button is named Clear scope.
+
+One "Clear all" resets the search, the filters, the switches and the scope.
+
+The filter lists a field's values as checkboxes with an All box (indeterminate while some are unchecked); unchecked values are hidden. One chip per filtered field reads "Status: 3 of 5" and its button gives the field all its values back.
+
+<Canvas of={Stories.interactionCheckValues} />
+
+<Canvas of={Stories.interactionClearAll} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

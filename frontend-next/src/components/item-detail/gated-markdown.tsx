@@ -25,7 +25,18 @@ const HEADINGS =
  * The Markdown of an item. An image, video or PDF from another origin does not load with the item: a placeholder with its host and a
  * "Load" button stands there, and one click loads that one embed (`loaded` holds the keys; `onLoad` adds one).
  */
-export function GatedMarkdown({ source, loaded, onLoad }: { source: string; loaded: ReadonlySet<string>; onLoad: (key: string) => void }) {
+type GatedMarkdownProps = {
+  /** The Markdown. */
+  source: string;
+  /** The keys of the embeds a person loaded. */
+  loaded: ReadonlySet<string>;
+  /** Loads one embed: adds its key to `loaded`. */
+  onLoad: (key: string) => void;
+  /** A reading width (80ch), centred: the whole description in a wide dialog. */
+  readingWidth?: boolean;
+};
+
+export function GatedMarkdown({ source, loaded, onLoad, readingWidth = false }: GatedMarkdownProps) {
   const media = useMemo(() => (source.length > BODY_MAX ? [] : remoteMedia(source, window.location.origin)), [source]);
   const text = useMemo(() => gateRemote(source, media, loaded), [source, media, loaded]);
   const click = (event: MouseEvent) => {
@@ -35,5 +46,13 @@ export function GatedMarkdown({ source, loaded, onLoad }: { source: string; load
     const medium = media[Number(link.getAttribute('href')!.slice(REMOTE_PREFIX.length))];
     if (medium) onLoad(medium.key);
   };
-  return <MarkdownView value={text} labels={LABELS} maxLength={BODY_MAX} className={`${HEADINGS} ${PLACEHOLDER}`} onClick={click} />;
+  return (
+    <MarkdownView
+      value={text}
+      labels={LABELS}
+      maxLength={BODY_MAX}
+      className={`${HEADINGS} ${PLACEHOLDER}${readingWidth ? ' mx-auto max-w-[80ch]' : ''}`}
+      onClick={click}
+    />
+  );
 }

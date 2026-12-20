@@ -1,0 +1,74 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './empty-state.stories';
+
+<Meta of={Stories} />
+
+# EmptyState
+
+## Purpose
+
+What a view shows when it has nothing to show: a message and the ways out.
+
+Use it for an empty list or a search that found nothing.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  EmptyState["EmptyState (Molecule)"]:::self
+  FoundNothing["FoundNothing (Molecule)"]
+  EmptyState --> FoundNothing
+  Items["Items (Page)"]
+  EmptyState --> Items
+  Roadmap["Roadmap (Page)"]
+  EmptyState -->|"message=No items yet., message=Nothing left to do: all work is done, and done items are hidden."| Roadmap
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- FoundNothing composes it (register).
+
+### Information
+
+With or without actions.
+
+## Variants
+
+### Actions
+
+#### Purpose
+
+The message and the ways out.
+
+#### Preview
+
+<Canvas of={Stories.varActions} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+The message is plain text; the actions are Buttons with their own names.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

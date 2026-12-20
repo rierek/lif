@@ -7,7 +7,7 @@ describe('shippedNonProduct', () => {
   it.each([
     ['a stories module', '/app/src/routes/items.stories.tsx'],
     ['a testing module', '/app/src/testing/fake-client.ts'],
-    ['a design module', '/app/src/design/token-table.tsx'],
+    ['a design module', '/app/src/design/foundations/specimen.tsx'],
     ['a scoped Storybook package', '/app/node_modules/.pnpm/@storybook+react@10/node_modules/@storybook/react/dist/index.js'],
     ['storybook/test', '/app/node_modules/.pnpm/storybook@10/node_modules/storybook/dist/test/index.js'],
     ['a Vitest package', '/app/node_modules/@vitest/expect/dist/index.js'],

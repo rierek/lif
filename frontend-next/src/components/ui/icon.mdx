@@ -1,0 +1,131 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './icon.stories';
+
+<Meta of={Stories} />
+
+# Icon
+
+## Purpose
+
+One glyph: a lucide icon or a lif glyph. Type icons, status shapes and the icons in buttons all draw through it. It replaces TypeIcon and StatusGlyph.
+
+Use it for every icon. Take type and status glyphs from the workflow (`workflow.type(name).glyph`, `workflow.status(name).glyph`), never pick them by name.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Icon["Icon (Atom)"]:::self
+  Alert["Alert (Molecule)"]
+  Icon --> Alert
+  BlockedGlyph["BlockedGlyph (Molecule)"]
+  Icon -->|"label=Blocked"| BlockedGlyph
+  Button["Button (Atom)"]
+  Icon --> Button
+  Checkbox["Checkbox (Atom)"]
+  Icon -->|"size=small"| Checkbox
+  DropdownMenu["DropdownMenu (Molecule)"]
+  Icon --> DropdownMenu
+  HelpDialog["HelpDialog (Organism)"]
+  Icon --> HelpDialog
+  ItemRoadmap["ItemRoadmap (Organism)"]
+  Icon --> ItemRoadmap
+  NavigationList["NavigationList (Molecule)"]
+  Icon --> NavigationList
+  Roadmap["Roadmap (Page)"]
+  Icon --> Roadmap
+  StatusLabel["StatusLabel (Molecule)"]
+  Icon --> StatusLabel
+  TypeGlyph["TypeGlyph (Molecule)"]
+  Icon --> TypeGlyph
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- One atom for type icons, status glyphs and the icon of a Button; it replaces TypeIcon and StatusGlyph (owner, 2026-12-19).
+- An item status shows as an Icon glyph: shape and colour, never colour alone (owner, 2026-12-19).
+
+### Information
+
+A tone is darkened on a light surface to keep 3:1; a grey or empty tone reads as neutral text; `dim` recedes by colour, never by opacity.
+
+## Variants
+
+### Variants
+
+#### Purpose
+
+Type glyphs come from the defaults per built-in type, a custom type shows the neutral `Shapes` in its colour, status shapes come from traits and config order (src/lib/glyphs.ts).
+
+#### Preview
+
+<Canvas of={Stories.Variants} />
+
+#### Decisions & Information
+
+- A type lif knows no glyph for (a project's own type, here `research`) gets the neutral `Shapes` glyph and keeps the colour of its configuration (beans-gr0b).
+
+### Appearance
+
+#### Purpose
+
+None recorded.
+
+#### Preview
+
+<Canvas of={Stories.Appearance} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Sizes
+
+#### Purpose
+
+`default` is 1 rem, `small` 0.875 rem, `large` 1.25 rem.
+
+#### Preview
+
+<Canvas of={Stories.Sizes} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### States
+
+#### Purpose
+
+Without a label the icon is decoration: hidden from assistive technology, the text beside it names the thing.
+
+#### Preview
+
+<Canvas of={Stories.States} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+With a label the icon is an image with that name and a tooltip; without, it is hidden from assistive technology. A status never hangs on colour alone: each status has its own shape.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

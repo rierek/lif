@@ -1,0 +1,127 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './text.stories';
+
+<Meta of={Stories} />
+
+# Text
+
+## Purpose
+
+Text in one role: heading, title, body, description, label, meta, id or code. Size, line height and weight come from the `--text-<role>` tokens. It replaces IdText.
+
+Use it for every piece of text a composer sets, so an organism or page needs no type classes. Markdown prose keeps its own styles.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Text["Text (Atom)"]:::self
+  Alert["Alert (Molecule)"]
+  Text -->|"variant=body, tone=danger"| Alert
+  DropdownMenu["DropdownMenu (Molecule)"]
+  Text -->|"variant=label, variant=meta"| DropdownMenu
+  GroupLabel["GroupLabel (Molecule)"]
+  Text -->|"variant=label, variant=description"| GroupLabel
+  HelpDialog["HelpDialog (Organism)"]
+  Text -->|"variant=body"| HelpDialog
+  ItemContent["ItemContent (Organism)"]
+  Text -->|"variant=id, variant=body, role=status"| ItemContent
+  ItemMeta["ItemMeta (Molecule)"]
+  Text -->|"variant=meta, aria-hidden=true, variant=heading"| ItemMeta
+  ItemRoadmap["ItemRoadmap (Organism)"]
+  Text -->|"variant=description, variant=code"| ItemRoadmap
+  ItemRow["ItemRow (Organism)"]
+  Text -->|"variant=id"| ItemRow
+  Items["Items (Page)"]
+  Text -->|"variant=code"| Items
+  ItemTable["ItemTable (Organism)"]
+  Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
+  PriorityLabel["PriorityLabel (Molecule)"]
+  Text -->|"variant=label, variant=meta"| PriorityLabel
+  Roadmap["Roadmap (Page)"]
+  Text -->|"variant=description, variant=code, variant=meta"| Roadmap
+  Sidebar["Sidebar (Organism)"]
+  Text -->|"variant=heading, tone=brand"| Sidebar
+  StatusLabel["StatusLabel (Molecule)"]
+  Text --> StatusLabel
+  TopNavigation["TopNavigation (Organism)"]
+  Text -->|"variant=heading, tone=brand"| TopNavigation
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Text roles come from type tokens (heading, description, id, ...); no role-specific atoms such as IdText (owner, 2026-12-19). IdText merged into `variant="id"`.
+- `truncate` makes the text fill its cell on one line and end in an ellipsis (a long ID in the Items table); it comes with a `title` that holds the whole text (beans-rc65).
+
+### Information
+
+The roles have no interactive states. `dim` recedes a done row by colour.
+
+## Variants
+
+### Variants
+
+#### Purpose
+
+Every role: size, line height and weight come from the `--text-<role>` tokens, the colour from the role.
+
+#### Preview
+
+<Canvas of={Stories.Variants} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Appearance
+
+#### Purpose
+
+A tone overrides the colour of the role: `dim` for done rows, `danger` for an error.
+
+#### Preview
+
+<Canvas of={Stories.Appearance} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Composition
+
+#### Purpose
+
+`render` sets the element: a heading role on an `<h2>`, a description, the quiet facts.
+
+#### Preview
+
+<Canvas of={Stories.Composition} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+Pick the element by meaning with `render` (a heading role on an `<h2>`); the role only sets the look. The colours of the roles meet AA on canvas, shell and group.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

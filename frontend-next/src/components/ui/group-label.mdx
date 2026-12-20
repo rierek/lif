@@ -1,0 +1,74 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './group-label.stories';
+
+<Meta of={Stories} />
+
+# GroupLabel
+
+## Purpose
+
+The head of a group of rows: its name and how many rows it holds. The status sections of the ItemTable start with it.
+
+Use it in the section row of a table or list that groups its rows.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  GroupLabel["GroupLabel (Molecule)"]:::self
+  Text["Text (Atom)"]
+  Text -->|"variant=label, variant=description"| GroupLabel
+  ItemRoadmap["ItemRoadmap (Organism)"]
+  GroupLabel --> ItemRoadmap
+  ItemTable["ItemTable (Organism)"]
+  GroupLabel --> ItemTable
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Heads a group of rows: its name (a Badge, or in the status sections of ItemTable a StatusLabel) and its count.
+
+### Information
+
+Any count, also 0.
+
+## Variants
+
+None.
+
+## States
+
+### EmptyGroup
+
+#### Purpose
+
+A group without rows still names its count.
+
+#### Preview
+
+<Canvas of={Stories.stateEmptyGroup} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+Plain text in the order name, count; the name names the group.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

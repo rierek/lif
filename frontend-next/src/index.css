@@ -4,14 +4,9 @@
 @import "@fontsource-variable/geist";
 @import "./styles/fek-theme.css";
 @import "./styles/ctp-tones.css";
+@import "./styles/lif-theme.css";
 
-/* Excluded from the app's stylesheet scan: the design docs, the test fakes, the stories, and the e2e specs and scripts (their strings name classes the app never uses).
-   Storybook adds the docs, fakes and stories back (.storybook/storybook.css). */
-@source not "../e2e";
-@source not "../scripts";
-@source not "./design";
-@source not "./testing";
-@source not "./**/*.stories.tsx";
+/* Shared by the app (src/app.css) and Storybook (.storybook/storybook.css); the app entry narrows the source scan. */
 
 @layer base {
   * {

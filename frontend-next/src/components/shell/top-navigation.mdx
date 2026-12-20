@@ -1,0 +1,79 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './top-navigation.stories';
+
+<Meta of={Stories} />
+
+# TopNavigation
+
+## Purpose
+
+The bar above the page: the state of the live connection, and without a navigation column also the brand and the app settings.
+
+The AppShell puts it in its top bar. Pass `standalone` on a phone, where no navigation column carries the brand and the app settings.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  TopNavigation["TopNavigation (Organism)"]:::self
+  AppSettingsMenu["AppSettingsMenu (Molecule)"]
+  AppSettingsMenu --> TopNavigation
+  ConnectionIndicator["ConnectionIndicator (Molecule)"]
+  ConnectionIndicator --> TopNavigation
+  Stack["Stack (Layout)"]
+  Stack -->|"direction=row, align=center"| TopNavigation
+  Text["Text (Atom)"]
+  Text -->|"variant=heading, tone=brand"| TopNavigation
+  Root["Root (Page)"]
+  TopNavigation --> Root
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Was AppBar in the register; its ID `lif.organism.app-bar` stays (owner names, catalogue 3).
+- One prop for the brand and the app settings: they always come and go together. Since wave 8 only a phone is standalone; the Sidebar of a tablet carries both.
+
+### Information
+
+Plain (desktop) or standalone.
+
+## Variants
+
+### Standalone
+
+#### Purpose
+
+Without a navigation column (a phone): the brand, the connection and the app settings.
+
+#### Preview
+
+<Canvas of={Stories.varStandalone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+The AppShell wraps it in the `banner` landmark. The connection indicator is a `status`; the app settings a menu button named "App settings". On a phone the AppShell makes every control here a 44 px target.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -1,0 +1,72 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './list.stories';
+
+<Meta of={Stories} />
+
+# List
+
+## Purpose
+
+Plain items as a list, one below the other or side by side; a long item breaks anywhere rather than widen its column.
+
+Use it for names and short parts (attachments, tags). Related items with a status are an ItemList.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  List["List (Molecule)"]:::self
+  ItemContent["ItemContent (Organism)"]
+  List --> ItemContent
+  TagList["TagList (Molecule)"]
+  List -->|"direction=row, label=Tags"| TagList
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- New in wave 6d for the attachments and tags of ItemContent; the tags became framed badges (Badge `outline`), as the Blocked mark.
+
+### Information
+
+A column or a row.
+
+## Variants
+
+### Row
+
+#### Purpose
+
+Parts side by side, wrapping (the tags of an item as framed badges).
+
+#### Preview
+
+<Canvas of={Stories.varRow} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+A `ul` named by `label`; each child is a `listitem`.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

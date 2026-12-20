@@ -1,0 +1,64 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
+import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
+import { TREE_KEYS } from '@/lib/use-tree-keys';
+import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
+import { HelpDialog } from './help-dialog';
+
+/** Holds `open`, as the page does. */
+function Stateful({ tree }: { tree?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return <HelpDialog open={open} onOpenChange={setOpen} tree={tree} />;
+}
+
+const meta = {
+  title: 'Organisms/HelpDialog',
+  component: HelpDialog,
+  parameters: { layout: 'padded' },
+  args: { open: false, onOpenChange: fn() },
+  render: function Render({ tree }) {
+    return <Stateful tree={tree} />;
+  }
+} satisfies Meta<typeof HelpDialog>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** The Help button; it opens the key: types and statuses from the workflow, and every key of the tree. */
+export const Default: Story = {
+  args: { tree: true },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help (?)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Roadmap key' });
+    const keys = within(within(dialog).getByRole('region', { name: 'Keys' }));
+    for (const { action } of TREE_KEYS) await expect(keys.getByText(action)).toBeInTheDocument();
+  }
+};
+
+/** A page without a tree (Items): the "Key" holds types and statuses only, and the button does not name `?`. */
+export const varPlain: Story = {
+  args: { tree: false },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Key' });
+    await expect(within(dialog).queryByRole('region', { name: 'Keys' })).toBeNull();
+    await expect(within(dialog).getByRole('region', { name: 'Status, the glyph in its column' })).toBeInTheDocument();
+  }
+};
+
+/** "Coloured type icons" off in the app settings: the type icons of the key take the text colour as well. */
+export const stateTypeIconsNeutral: Story = {
+  args: { tree: false },
+  beforeEach: () => storeColouredTypeIcons(true),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Key' });
+    const types = within(dialog).getByRole('region', { name: 'Type, the icon before a title' });
+    const glyphs = () => [...types.querySelectorAll('svg')];
+    const neutral = () => glyphs().every((g) => getComputedStyle(g).color === getComputedStyle(g.parentElement!).color);
+    await waitFor(() => expect(neutral()).toBe(false));
+    setColouredTypeIcons(false);
+    await waitFor(() => expect(neutral()).toBe(true));
+  }
+};

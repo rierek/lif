@@ -52,10 +52,15 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Every item, in sections by configured status with their counts; a click on a row opens the item. */
+/** Every item, in sections by configured status with their counts; a click on a row opens the item. A section heading stands on the group tone. */
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
-    await expect(canvasElement.querySelector('[data-testid="section"]')).not.toBeNull();
+    const section = await headOf(canvasElement);
+    // The row paints the `group` step of the surface ladder, which an item row (the page tone) does not.
+    const probe = Object.assign(document.createElement('div'), { className: 'bg-group' });
+    canvasElement.append(probe);
+    await expect(getComputedStyle(section.closest('tr')!).backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
+    probe.remove();
     await userEvent.click(within(canvasElement).getAllByTestId('title')[0]);
     await expect(args.onOpen).toHaveBeenCalled();
   }

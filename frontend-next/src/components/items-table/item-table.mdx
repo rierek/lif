@@ -53,6 +53,7 @@ flowchart LR
 - The cells speak the roadmap's language (beans-7icb, owner 2026-12-19): the columns in the order of the roadmap (Type, Title, ID, Status, Priority), the type as TypeGlyph, the ID in mono, the status as StatusLabel, the priority as PriorityLabel; no filled badge. Sort and facets by type and status work as before. The ID takes `text-dim` instead of the faint colour of its role, so a selected row (brand wash) keeps AA.
 - Blocked is its own column after Status (beans-hzp3, owner 2026-12-19): BlockedGlyph, empty for a free item; the title cell is the title only. It sorts by the server's blocked set; the toolbar's Blocked switch stays the filter. A narrow list hides it by default, like Type, Priority and ID, so the title keeps its room.
 - A section folds (beans-c6h8): its GroupLabel is the fold button (chevron, status, count; the count stays when folded). A click on it or its row, Enter or Space on the row, `h` or ArrowLeft folds, `l` or ArrowRight unfolds, as in the Roadmap tree. The table keeps the folded sections itself while it is on screen, like the Roadmap tree keeps its folds (the URL holds neither).
+- A section heading is a row on the `group` tone of the surface ladder (owner pick G1, 2026-12-20, beans-ea52); the Roadmap line rows (`GridRow` with `section`) take the same tone.
 - The section lines keep their GroupLabel; it names the status with StatusLabel, the same glyph and name as the rows (review of beans-7icb).
 
 ### Information

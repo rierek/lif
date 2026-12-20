@@ -124,6 +124,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
         rows={lines}
         columns={columns}
         rowKey={lineKey}
+        rowSurface={(line) => (line.kind === 'section' ? 'group' : undefined)}
         viewState={view}
         onViewStateChange={change}
         narrowed

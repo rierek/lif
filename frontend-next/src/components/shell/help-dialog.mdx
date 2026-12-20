@@ -7,9 +7,9 @@ import * as Stories from './help-dialog.stories';
 
 ## Purpose
 
-The key of a list page: what the type icons and the status glyphs mean and, on a tree page, the keys of the tree.
+The key of a list page: what the type icons and the status glyphs mean and, in the Roadmap view, the keys of the tree.
 
-Every list toolbar ends with its Help button. On the roadmap (`tree`) `?` opens it from anywhere on the page; Items shows the plain key.
+Every list toolbar ends with its Help button. In the Roadmap view of the items page (`tree`) `?` opens it from anywhere on the page; the List view shows the plain key.
 
 ## Preview
 
@@ -38,10 +38,10 @@ flowchart LR
   Stack -->|"direction=row, align=center"| HelpDialog
   Text["Text (Atom)"]
   Text -->|"variant=body"| HelpDialog
-  Items["Items (Page)"]
-  HelpDialog --> Items
-  Roadmap["Roadmap (Page)"]
-  HelpDialog -->|"tree=true"| Roadmap
+  ItemsList["ItemsList (Page)"]
+  HelpDialog --> ItemsList
+  RoadmapView["RoadmapView (Page)"]
+  HelpDialog -->|"tree=true"| RoadmapView
   classDef self stroke-width:3px
 ```
 
@@ -62,7 +62,7 @@ One look.
 
 #### Purpose
 
-Without `tree`: title "Key", types and statuses only (Items).
+Without `tree`: title "Key", types and statuses only (the List view).
 
 #### Preview
 

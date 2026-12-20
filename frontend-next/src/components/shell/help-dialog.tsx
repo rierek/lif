@@ -15,14 +15,14 @@ type HelpDialogProps = {
   open: boolean;
   /** Called when the dialog opens (the Help button) or closes. */
   onOpenChange: (open: boolean) => void;
-  /** The page is a tree with keys (the roadmap): the dialog is the "Roadmap key", lists the keys of the tree and the button names `?`. Without it: "Key", types and statuses only. */
+  /** The view is a tree with keys (the Roadmap view): the dialog is the "Roadmap key", lists the keys of the tree and the button names `?`. Without it: "Key", types and statuses only. */
   tree?: boolean;
   /** Draw the Help button as the dialog's trigger (default). A page that loads the dialog on demand draws the button itself and passes `false`. */
   trigger?: boolean;
 };
 
 /**
- * The key of a list page: what the type icons and the status glyphs mean (from the workflow) and, for a tree page, the keys of the
+ * The key of the items page: what the type icons and the status glyphs mean (from the workflow) and, for the Roadmap view, the keys of the
  * tree (from `use-tree-keys.ts`, the table the handler uses). The trigger is the Help button.
  */
 export function HelpDialog({ open, onOpenChange, tree = false, trigger = true }: HelpDialogProps) {

@@ -7,7 +7,7 @@ const meta = {
   title: 'Molecules/ViewSwitcher',
   component: ViewSwitcher,
   parameters: { layout: 'padded' },
-  argTypes: { value: { control: 'radio', options: ['list', 'tree'] } },
+  argTypes: { value: { control: 'radio', options: ['list', 'roadmap'] } },
   args: { value: 'list', onValueChange: fn() },
   render: function Stateful(args) {
     const [value, setValue] = useState(args.value);
@@ -26,12 +26,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** List or tree, as two icon options. */
+/** List or Roadmap, as two icon options. */
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Tree' }));
-    await expect(args.onValueChange).toHaveBeenCalledWith('tree');
-    await expect(canvas.getByRole('button', { name: 'Tree' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(canvas.getByRole('button', { name: 'Roadmap' }));
+    await expect(args.onValueChange).toHaveBeenCalledWith('roadmap');
+    await expect(canvas.getByRole('button', { name: 'Roadmap' })).toHaveAttribute('aria-pressed', 'true');
   }
 };

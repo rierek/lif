@@ -30,12 +30,14 @@ flowchart LR
   Stack -->|"direction=row, align=center"| HelpDialog
   Items["Items (Page)"]
   Stack --> Items
+  ItemsList["ItemsList (Page)"]
+  Stack --> ItemsList
   ItemTable["ItemTable (Organism)"]
   Stack --> ItemTable
   ItemToolbar["ItemToolbar (Organism)"]
   Stack --> ItemToolbar
-  Roadmap["Roadmap (Page)"]
-  Stack -->|"direction=row, align=center"| Roadmap
+  RoadmapView["RoadmapView (Page)"]
+  Stack -->|"direction=row, align=center"| RoadmapView
   TopNavigation["TopNavigation (Organism)"]
   Stack -->|"direction=row, align=center"| TopNavigation
   classDef self stroke-width:3px

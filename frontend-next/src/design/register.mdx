@@ -155,7 +155,8 @@ ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed 
 | `src/lib/roadmap.ts`                       | data: the roadmap groups and order from the live store                   | active  |
 | `src/lib/use-item-sheet.ts`                | hook: the item side sheet of a page (open, switch, close, Back)          | active  |
 | `src/lib/use-navigation-collapsed.ts`      | hook: the collapsed navigation, by width until chosen (`lif.navigation`) | active  |
-| `src/routes/roadmap.tsx`                   | Page: the roadmap route                                                  | active  |
+| `src/routes/items-list.tsx`                | Page: the List view of the items page                                    | active  |
+| `src/routes/roadmap-view.tsx`              | Page: the Roadmap view of the items page, loaded on first use            | active  |
 | `src/lib/workflow-badge.tsx`               | replaced by `Badge`                                                      | retired |
 | `shell/shell.tsx`                          | replaced by `AppShell` and the root route                                | retired |
 | `item-detail/description.tsx`              | folded into `ItemContent` and `Disclosure`                               | retired |
@@ -165,6 +166,8 @@ ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed 
 | `theme-control/theme-control.tsx`          | FEK copy, replaced by `AppSettingsMenu`; `theme-store.ts` stays          | retired |
 | `src/styles/lab.css`                       | token file: values for the Lab choices, Storybook only                   | retired |
 | `src/design/lab/nucleus.mdx`               | Lab guide: how the owner picks and sends the URL                         | retired |
+| `src/routes/roadmap.tsx`                   | merged into the items route and its Roadmap view; `/roadmap` redirects   | retired |
+| `src/routes/roadmap.mdx`                   | merged into the Pages/Items doc; Pages/Roadmap is gone                   | retired |
 | `src/design/drafts/item-toolbar.stories.tsx` | Drafts `Drafts/ItemToolbar`: toolbar looks A, B, C and menu surfaces S1, S2 (beans-6xgn, beans-hpul); deleted after the owner's pick | draft |
 | `src/design/drafts/item-toolbar.mdx`         | Drafts guide: A, B, C side by side, one sentence each; the menu surface question | draft |
 | `src/design/drafts/item-toolbar-drafts.tsx`  | draft-only parts of the toolbar looks; composes DataViewToolbar, Button, DropdownMenu | draft |

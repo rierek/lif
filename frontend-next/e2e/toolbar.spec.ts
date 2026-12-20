@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './app';
 
-// The proof of the convention Conventions/Toolbar (src/design/conventions/toolbar.mdx): every list page shows the compact toolbar
+// The proof of the convention Conventions/Toolbar (src/design/conventions/toolbar.mdx): the items page shows, in both views, the compact toolbar
 // with its controls in one fixed order, one cog holds the columns and the view options, one reset clears everything.
 
 /** The names of the controls of the bar row, in the order they stand (the chips and Clear all stand in the row below). */
@@ -15,21 +15,21 @@ const controls = (page: Page) =>
 const COMMON = ['Search items', 'Filter', 'Sort', 'Blocked', 'Blocking'];
 
 test.describe('the toolbar convention', () => {
-  test('Items: Search, Filter, Sort, the Blocked and Blocking pair, the view settings cog, Help', async ({ page, lif, app }) => {
+  test('List: Search, Filter, Sort, the Blocked and Blocking pair, the view switch, the view settings cog, Help', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
     await expect(app.items.table()).toBeVisible();
-    expect(await controls(page)).toEqual([...COMMON, 'View settings', 'Help']);
+    expect(await controls(page)).toEqual([...COMMON, 'List', 'Roadmap', 'View settings', 'Help']);
   });
 
-  test('Roadmap: the view switch joins between the pair and the cog; the others keep their order', async ({ page, lif, app }) => {
+  test('Roadmap: the same order as List; only Help names the key `?`', async ({ page, lif, app }) => {
     await lif.create('Line', { type: 'milestone', status: 'in-progress' });
-    await app.goto('/roadmap');
+    await app.goto('/items?view=roadmap');
     await expect(app.roadmap.grid()).toBeVisible();
-    expect(await controls(page)).toEqual([...COMMON, 'List', 'Tree', 'View settings', 'Help (?)']);
+    expect(await controls(page)).toEqual([...COMMON, 'List', 'Roadmap', 'View settings', 'Help (?)']);
   });
 
-  test('Help on Items opens the plain key: types and statuses, no tree keys', async ({ page, lif, app }) => {
+  test('Help in the List view opens the plain key: types and statuses, no tree keys', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
     await page.getByRole('button', { name: 'Help', exact: true }).click();
@@ -41,7 +41,7 @@ test.describe('the toolbar convention', () => {
     await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeFocused();
   });
 
-  test('no page has a Columns button; the cog lists the columns of a table and the options of the view', async ({ page, lif, app }) => {
+  test('no page has a Columns button; the cog lists the columns in List and the options in Roadmap', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
     await expect(app.items.table()).toBeVisible();
@@ -53,7 +53,7 @@ test.describe('the toolbar convention', () => {
     await page.keyboard.press('Escape');
 
     await lif.create('Line', { type: 'milestone', status: 'in-progress' });
-    await app.goto('/roadmap');
+    await app.goto('/items?view=roadmap');
     await expect(app.roadmap.grid()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Columns' })).toHaveCount(0);
     await app.roadmap.settings().click();
@@ -62,12 +62,12 @@ test.describe('the toolbar convention', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
 
-    // The roadmap as a list is a table: both groups, with a line between them.
-    await app.goto('/roadmap?layout=list');
-    await app.roadmap.settings().click();
+    // Back in the List view the cog holds the columns again, and no options.
+    await app.items.viewButton('List').click();
+    await expect(app.items.table()).toBeVisible();
+    await page.getByRole('button', { name: 'View settings' }).click();
     await expect(page.getByRole('group', { name: 'Columns' }).getByRole('menuitemcheckbox', { name: 'Status' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Options' })).toBeVisible();
-    await expect(page.getByRole('separator')).toHaveCount(1);
+    await expect(page.getByRole('group', { name: 'Options' })).toHaveCount(0);
   });
 
   test('one reset clears the search, the filters and the scope, on the toolbar and in FoundNothing', async ({ page, lif, app }) => {

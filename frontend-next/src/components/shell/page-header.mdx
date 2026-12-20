@@ -28,8 +28,10 @@ flowchart LR
   PageHeader["PageHeader (Layout)"]:::self
   Items["Items (Page)"]
   PageHeader -->|"title=Items"| Items
-  Roadmap["Roadmap (Page)"]
-  PageHeader -->|"title=Roadmap"| Roadmap
+  ItemsList["ItemsList (Page)"]
+  PageHeader -->|"title=Items"| ItemsList
+  RoadmapView["RoadmapView (Page)"]
+  PageHeader -->|"title=Items"| RoadmapView
   classDef self stroke-width:3px
 ```
 

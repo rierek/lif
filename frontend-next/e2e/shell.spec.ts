@@ -47,7 +47,7 @@ test.describe('shell layout', () => {
 
   test('lists only the destinations that exist in the build', async ({ app }) => {
     await app.goto('/items');
-    expect(await app.shell.navLinkNames()).toEqual(['Items', 'Roadmap']);
+    expect(await app.shell.navLinkNames()).toEqual(['Items']);
     // Every link of the navigation leads to a route that renders.
     for (const href of await app.shell.navigation().getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {
       const res = await app.page.request.get(new URL(href, app.url('/')).href);
@@ -62,7 +62,7 @@ test.describe('shell layout', () => {
       ...(await app.shell.navigation().getByRole('link').all()),
       app.theme.settings()
     ];
-    expect(targets.length).toBeGreaterThanOrEqual(3);
+    expect(targets.length).toBeGreaterThanOrEqual(2);
     for (const target of targets) {
       const box = (await target.boundingBox())!;
       const name = (await target.textContent()) ?? '';

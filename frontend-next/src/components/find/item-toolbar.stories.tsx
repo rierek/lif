@@ -9,7 +9,8 @@ import { items, workflow } from '@/testing/items';
 import { findColumns } from './find-columns';
 import { ItemToolbar, type ItemToolbarProps } from './item-toolbar';
 import { ViewSettingsMenu } from './view-settings-menu';
-import { ViewSwitcher, type ItemView } from './view-switcher';
+import type { ItemsView } from '@/lib/view-url';
+import { ViewSwitcher } from './view-switcher';
 
 const wf = buildWorkflow(workflow);
 const columns = findColumns(wf, ['web', 'design']);
@@ -25,7 +26,7 @@ function Help() {
 
 /** The view switch of the roadmap. */
 function Views() {
-  const [view, setView] = useState<ItemView>('tree');
+  const [view, setView] = useState<ItemsView>('roadmap');
   return <ViewSwitcher value={view} onValueChange={setView} />;
 }
 
@@ -82,7 +83,7 @@ export const Default: Story = {
 export const varRoadmap: Story = {
   args: { views: <Views />, settings: <ViewSettingsMenu options={[{ label: 'Hide done', checked: false, onChange: () => {} }]} /> },
   play: async ({ canvasElement }) => {
-    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort', 'Blocked', 'Blocking', 'List', 'Tree', 'View settings', 'Help']);
+    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort', 'Blocked', 'Blocking', 'List', 'Roadmap', 'View settings', 'Help']);
   }
 };
 

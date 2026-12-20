@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor } from 'storybook/test';
-import { items } from '@/testing/items';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { items, workflow } from '@/testing/items';
+
+// Every item closed: the first archive status of the sample workflow is done work, the closed ones keep theirs.
+const archive = workflow.statuses.filter((s) => s.archive).map((s) => s.name);
+const allDone = items.map((row) => ({ ...row, status: archive.includes(row.status) ? row.status : archive[0]! }));
+// The Roadmap view loads lazily: the first story to show it waits for its chunk.
+const LAZY = { timeout: 10000 };
 
 // The withApp decorator (.storybook/preview.tsx) renders the real route, router and stores from `parameters.app`.
 const meta = {
@@ -11,7 +17,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The list with every row of the sample data. */
+/** The List view with every row of the sample data. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     // The table draws only the rows in view, so the count comes from the page's own result line; the drawn titles must be fixture titles.
@@ -19,6 +25,18 @@ export const Default: Story = {
     const titles = [...canvasElement.querySelectorAll('[data-testid="title"]')].map((el) => el.textContent);
     expect(titles.length).toBeGreaterThan(0);
     for (const title of titles) expect(items.map((i) => i.title)).toContain(title);
+  }
+};
+
+/** The Roadmap view: the sample lines as a tree, the active line open, the summary of done work below. The same toolbar, the view switch on Roadmap. */
+export const varRoadmap: Story = {
+  parameters: { app: { url: '/items?view=roadmap' } },
+  play: async ({ canvas }) => {
+    const grid = await canvas.findByRole('treegrid', { name: 'Roadmap' }, LAZY);
+    await waitFor(() => expect(within(grid).getAllByTestId('item-row').length).toBeGreaterThan(2));
+    await expect(canvas.getByRole('heading', { level: 1, name: 'Items' })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Roadmap', pressed: true })).toBeInTheDocument();
+    await expect(canvas.getByTestId('roadmap-summary')).toHaveTextContent(/of \d+ items done/);
   }
 };
 
@@ -44,4 +62,65 @@ export const stateItemExpanded: Story = {
 /** A project without items. */
 export const stateEmpty: Story = {
   parameters: { app: { rows: [] } }
+};
+
+/** An empty project in the Roadmap view: how to create the first line. */
+export const stateRoadmapEmpty: Story = {
+  parameters: { app: { url: '/items?view=roadmap', rows: [] } },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByTestId('roadmap-empty', {}, LAZY)).toHaveTextContent('lif create');
+  }
+};
+
+/** Every line done: a line says so, and the closed group lists the lines. */
+export const stateRoadmapAllDone: Story = {
+  parameters: { app: { url: '/items?view=roadmap', rows: allDone } },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByTestId('all-done', {}, LAZY)).toHaveTextContent('Everything is done');
+  }
+};
+
+/** Done work hidden and nothing left: the way back to it. */
+export const stateRoadmapHideDone: Story = {
+  parameters: { app: { url: '/items?view=roadmap&hidedone=1', rows: allDone } },
+  play: async ({ canvas }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Show done items' }, LAZY));
+    await canvas.findByRole('treegrid', { name: 'Roadmap' });
+  }
+};
+
+/** A search that finds nothing in the Roadmap view: what was asked and the way out. */
+export const stateRoadmapNoMatches: Story = {
+  parameters: { app: { url: '/items?view=roadmap&q=zzz-nothing' } },
+  play: async ({ canvas }) => {
+    await canvas.findByTestId('clear-search', {}, LAZY);
+  }
+};
+
+/** The view switch: Roadmap, then List again; the search stays. */
+export const interactionSwitchView: Story = {
+  parameters: { app: { url: '/items?q=drawer' } },
+  play: async ({ canvas }) => {
+    await canvas.findByRole('grid', { name: 'Items' });
+    await userEvent.click(canvas.getByRole('button', { name: 'Roadmap' }));
+    await canvas.findByRole('treegrid', { name: 'Roadmap' }, LAZY);
+    await userEvent.click(canvas.getByRole('button', { name: 'List' }));
+    await canvas.findByRole('grid', { name: 'Items' });
+  }
+};
+
+/** Every Roadmap row opens the detail beside the tree: a line, then a leaf of a feature unfolded with its toggle. */
+export const interactionRoadmapOpen: Story = {
+  parameters: { app: { url: '/items?view=roadmap' } },
+  play: async ({ canvas }) => {
+    const line = items.find((r) => r.id === 'demo-m001')!;
+    const feature = items.find((r) => r.id === 'demo-f004')!;
+    const leaf = items.find((r) => r.id === 'demo-t007')!;
+    const grid = await canvas.findByRole('treegrid', { name: 'Roadmap' }, LAZY);
+    await userEvent.click(within(grid).getByTitle(line.title));
+    await screen.findByRole('dialog', { name: line.title }, LAZY);
+    await userEvent.click(within(grid).getByRole('button', { name: `Expand ${feature.title}` }));
+    await userEvent.click(await within(grid).findByTitle(leaf.title));
+    await screen.findByRole('dialog', { name: leaf.title }, LAZY);
+  }
 };

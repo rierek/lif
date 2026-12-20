@@ -36,7 +36,7 @@ export const Default: Story = {
   }
 };
 
-/** A page without a tree (Items): the "Key" holds types and statuses only, and the button does not name `?`. */
+/** A view without a tree (List): the "Key" holds types and statuses only, and the button does not name `?`. */
 export const varPlain: Story = {
   args: { tree: false },
   play: async ({ canvasElement }) => {

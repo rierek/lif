@@ -1,21 +1,22 @@
-import { List, ListTree } from 'lucide-react';
+import { List, Waypoints, type LucideIcon } from 'lucide-react';
 import { ToggleGroup } from '@/components/ui/toggle-group';
+import { ITEMS_VIEWS, type ItemsView } from '@/lib/view-url';
 
-export type ItemView = 'list' | 'tree';
+// One place for the name and glyph of each view; a view added to ITEMS_VIEWS fails to compile until it is named here.
+const VIEWS: Record<ItemsView, { label: string; icon: LucideIcon }> = {
+  list: { label: 'List', icon: List },
+  roadmap: { label: 'Roadmap', icon: Waypoints }
+};
+const OPTIONS = ITEMS_VIEWS.map((value) => ({ value, ...VIEWS[value] }));
 
-const OPTIONS = [
-  { value: 'list', label: 'List', icon: List },
-  { value: 'tree', label: 'Tree', icon: ListTree }
-];
-
-/** The choice between the list and the tree of items, as an icon ToggleGroup at the end of the toolbar. */
+/** The choice between the views of the items page (List, Roadmap), as an icon ToggleGroup in the toolbar. */
 interface ViewSwitcherProps {
   /** The shown view. */
-  value: ItemView;
+  value: ItemsView;
   /** Called with the view a person picks. */
-  onValueChange: (view: ItemView) => void;
+  onValueChange: (view: ItemsView) => void;
 }
 
 export function ViewSwitcher({ value, onValueChange }: ViewSwitcherProps) {
-  return <ToggleGroup label="View" options={OPTIONS} value={[value]} onValueChange={([next]) => onValueChange(next as ItemView)} />;
+  return <ToggleGroup label="View" options={OPTIONS} value={[value]} onValueChange={([next]) => onValueChange(next as ItemsView)} />;
 }

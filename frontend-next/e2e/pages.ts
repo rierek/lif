@@ -90,9 +90,11 @@ export class ItemsPage {
   /** The row of the open item. */
   selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
   details = (): Locator => this.page.getByTestId('details');
+  /** One option of the view switch in the toolbar: List or Roadmap; `aria-pressed` marks the shown one. */
+  viewButton = (name: 'List' | 'Roadmap') => this.page.getByRole('group', { name: 'View' }).getByRole('button', { name });
 }
 
-/** The roadmap page: the tree of lines, the settings and the help. */
+/** The Roadmap view of the items page (`/items?view=roadmap`): the tree of lines, the settings and the help. */
 export class RoadmapPage {
   constructor(private page: Page) {}
 

@@ -32,7 +32,7 @@ export const Default: Story = {
   }
 };
 
-/** A tree page has no columns: the menu holds the options only. */
+/** The Roadmap view has no columns: the menu holds the options only. */
 export const varOptionsOnly: Story = {
   args: { columns: undefined },
   play: async ({ canvasElement }) => {

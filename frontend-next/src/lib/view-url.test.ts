@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSearch, searchToView, stringifySearch, viewToSearch } from './view-url';
+import { parseSearch, readPage, roadmapRedirect, searchToView, stringifySearch, viewToSearch, withPage } from './view-url';
 
 describe('view URL', () => {
   it('keeps repeated parameters through the router codec', () => {
@@ -101,5 +101,22 @@ describe('view URL', () => {
     expect(stringifySearch({ view: 'f.status=todo', item: undefined })).toBe('?f.status=todo');
     expect(parseSearch('?item=').item).toBeUndefined();
     expect(parseSearch('?item=%E0%A4%A&q=a')).toEqual({ view: 'q=a' });
+  });
+
+  it('writes the page settings first, keeps the data view beside them and nothing for the defaults', () => {
+    const list = { view: 'q=a&f.status=todo' };
+    expect(withPage(list, readPage(list)).view).toBe('q=a&f.status=todo');
+    const roadmap = withPage(list, { view: 'roadmap', hideDone: true, fold: false });
+    expect(roadmap.view).toBe('view=roadmap&hidedone=1&fold=0&q=a&f.status=todo');
+    expect(readPage(roadmap)).toEqual({ view: 'roadmap', hideDone: true, fold: false });
+    expect(searchToView(roadmap).search).toBe('a');
+    expect(readPage({ view: 'view=board' }).view).toBe('list');
+    expect(readPage({}).view).toBe('list');
+  });
+
+  it('turns an old /roadmap link into the items page with its keys; layout=list becomes the List view', () => {
+    expect(roadmapRedirect({ view: 'hidedone=1&q=a', item: 'x-1' })).toEqual({ view: 'view=roadmap&hidedone=1&q=a', item: 'x-1' });
+    expect(roadmapRedirect({})).toEqual({ view: 'view=roadmap' });
+    expect(roadmapRedirect({ view: 'layout=list&q=a' }).view).toBe('q=a');
   });
 });

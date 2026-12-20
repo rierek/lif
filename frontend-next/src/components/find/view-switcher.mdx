@@ -7,9 +7,9 @@ import * as Stories from './view-switcher.stories';
 
 ## Purpose
 
-The choice between the list and the tree of items, at the end of the toolbar.
+The choice between the views of the items page, List and Roadmap, in the toolbar after the Blocked and Blocking pair.
 
-Use it where items show as a list or a tree. The tree view itself comes with its own item.
+Use it where one set of items shows in more than one view. The views are listed once, in `ITEMS_VIEWS` (`src/lib/view-url.ts`); this part names and draws them.
 
 ## Preview
 
@@ -28,8 +28,8 @@ flowchart LR
   ViewSwitcher["ViewSwitcher (Molecule)"]:::self
   ToggleGroup["ToggleGroup (Molecule)"]
   ToggleGroup -->|"label=View"| ViewSwitcher
-  Roadmap["Roadmap (Page)"]
-  ViewSwitcher --> Roadmap
+  Items["Items (Page)"]
+  ViewSwitcher --> Items
   classDef self stroke-width:3px
 ```
 
@@ -53,7 +53,7 @@ None.
 
 ## Accessibility
 
-An icon ToggleGroup named View; each option is named List or Tree.
+An icon ToggleGroup named View; each option is named List or Roadmap.
 
 ## Properties
 

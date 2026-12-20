@@ -10,35 +10,58 @@ export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narro
 /**
  * The router keeps the data-view query string whole under `view`, so repeated parameters (`f.status=a&f.status=b`) survive.
  * `item` is the open item of the drawer; it is not a view parameter and travels beside it.
+ * The string also carries the page settings (`readPage`).
  */
 export type ViewSearch = { view?: string; item?: string };
 
-/** The settings of the roadmap. */
-export interface RoadmapSettings {
-  /** Done work is hidden. */
+/** The views of the items page, in the order of the switch; the first is the default and writes no parameter. A new view joins here. */
+export const ITEMS_VIEWS = ['list', 'roadmap'] as const;
+export type ItemsView = (typeof ITEMS_VIEWS)[number];
+
+/** What the page itself holds, beside the data view. They are no data-view parameters and survive every change of it. */
+export interface PageSettings {
+  /** The view: the table (List) or the tree by line (Roadmap). */
+  view: ItemsView;
+  /** Roadmap: done work is hidden. */
   hideDone: boolean;
-  /** Runs of done siblings fold into one row. */
+  /** Roadmap: runs of done siblings fold into one row. */
   fold: boolean;
-  /** The items show as the table instead of the tree. */
-  list: boolean;
 }
 
-const ROADMAP_KEYS = ['hidedone', 'fold', 'layout'];
+const PAGE_KEYS = ['view', 'hidedone', 'fold'];
 
-/** The roadmap settings ride in the view string beside the data-view parameters: `hidedone=1`, `fold=0`, `layout=list`. */
-export const readRoadmap = (search: ViewSearch): RoadmapSettings => {
+/**
+ * The page settings ride in the view string beside the data-view parameters: `view=roadmap`, `hidedone=1`, `fold=0`.
+ * (The router's `view` search key holds that whole string; this `view` is one parameter inside it.)
+ */
+export const readPage = (search: ViewSearch): PageSettings => {
   const params = new URLSearchParams(search.view ?? '');
-  return { hideDone: params.get('hidedone') === '1', fold: params.get('fold') !== '0', list: params.get('layout') === 'list' };
+  const view = ITEMS_VIEWS.find((name) => name === params.get('view')) ?? ITEMS_VIEWS[0];
+  return { view, hideDone: params.get('hidedone') === '1', fold: params.get('fold') !== '0' };
 };
 
-/** `search` with the roadmap settings written into its view string; a default leaves no parameter. */
-export const withRoadmap = (search: ViewSearch, settings: RoadmapSettings): ViewSearch => {
-  const params = new URLSearchParams(search.view ?? '');
-  for (const key of ROADMAP_KEYS) params.delete(key);
+/** `search` with the page settings written into its view string, first; a default leaves no parameter. */
+export const withPage = (search: ViewSearch, settings: PageSettings): ViewSearch => {
+  const rest = new URLSearchParams(search.view ?? '');
+  for (const key of PAGE_KEYS) rest.delete(key);
+  const params = new URLSearchParams();
+  if (settings.view !== ITEMS_VIEWS[0]) params.set('view', settings.view);
   if (settings.hideDone) params.set('hidedone', '1');
   if (!settings.fold) params.set('fold', '0');
-  if (settings.list) params.set('layout', 'list');
+  for (const [key, value] of rest) params.append(key, value);
   return { ...search, view: params.toString() || undefined };
+};
+
+/**
+ * `/roadmap` was the page of the Roadmap before it became a view of the items page. An old link keeps its search keys and its open
+ * item; `layout=list` (the flat list the Roadmap had) becomes the List view, any other link the Roadmap view.
+ */
+export const roadmapRedirect = (search: ViewSearch): ViewSearch => {
+  const params = new URLSearchParams(search.view ?? '');
+  const view = params.get('layout') === 'list' ? ITEMS_VIEWS[0] : 'roadmap';
+  params.delete('layout');
+  const kept = { ...search, view: params.toString() || undefined };
+  return withPage(kept, { ...readPage(kept), view });
 };
 
 /** A malformed escape (`%E0%A4%A`) is no item: the page opens without a drawer instead of failing. */

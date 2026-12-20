@@ -36,12 +36,32 @@ const shippedModuleGuard = (): Plugin => ({
   }
 });
 
+// urql keys a request by parsing it only when the document is a string; every operation here is a typed
+// DocumentNode (src/graphql/generated.ts), so the GraphQL parser (1.6 KB gzip of the first load) is dead weight.
+// A string document fails in the production build with the message below; the dev server and the tests keep the real parser.
+const GRAPHQL_WEB = '@0no-co/graphql.web';
+const noGraphqlParser = (): Plugin => ({
+  name: 'lif-no-graphql-parser',
+  enforce: 'pre',
+  apply: 'build',
+  async resolveId(source, importer, options) {
+    if (source !== GRAPHQL_WEB) return null;
+    const real = await this.resolve(source, importer, { ...options, skipSelf: true });
+    return real && `\0no-parser:${real.id}`;
+  },
+  load(id) {
+    if (!id.startsWith('\0no-parser:')) return null;
+    const message = 'A GraphQL document must be a typed DocumentNode (src/graphql/generated.ts); the production build has no parser for strings.';
+    return `export * from ${JSON.stringify(id.slice('\0no-parser:'.length))};\nexport const parse = () => { throw new Error(${JSON.stringify(message)}); };`;
+  }
+});
+
 export default defineConfig({
   // Relative asset URLs: lif-serve injects <base href> per request (internal/web/embed.go).
   base: './',
   // A run of the e2e suite gives its dev servers their own optimizer cache (run.sh), so two runs at once do not share one.
   cacheDir: process.env.LIF_VITE_CACHE || undefined,
-  plugins: [devBase(), react(), tailwindcss(), firstLoadGuard(), shippedModuleGuard()],
+  plugins: [devBase(), react(), tailwindcss(), noGraphqlParser(), firstLoadGuard(), shippedModuleGuard()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // No `build.manifest`: it would put `.vite/manifest.json` into dist/, the folder lif-serve --ui-dir serves.
   server: { proxy: { '/api': { target: process.env.LIF_DEV_API ?? 'http://127.0.0.1:22800', ws: true } } }

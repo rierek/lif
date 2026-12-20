@@ -17,7 +17,12 @@ test.describe('item content', () => {
     await expect(details.getByRole('heading', { name: 'File' })).toBeVisible();
     await expect(details.getByTestId('etag')).not.toBeEmpty();
     await expect(details.getByTestId('path')).toContainText(id);
+    // The File section shows the exact local date and time; the relative wording is the tooltip.
     await expect(details.locator('time')).toHaveCount(2);
+    for (const time of await details.locator('time').all()) {
+      await expect(time).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+      await expect(time).toHaveAttribute('title', /\w/);
+    }
     await expect(details.getByTestId('blocked')).toHaveCount(0);
     // Type, priority and the ID (a button that copies it) are the line above the title; the status leads the properties.
     const meta = app.page.getByTestId('item-meta');

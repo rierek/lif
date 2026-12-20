@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import type { OrderConfig } from '@/lib/order';
-import { ancestors, blockers, children, extraEntries, linkedTo, relations, relativeStamp } from './item-detail-model';
+import { ancestors, blockers, children, extraEntries, linkedTo, formatStamp, relations, relativeStamp } from './item-detail-model';
 
 const row = (id: string, rest: Partial<Row> = {}): Row =>
   ({ id, title: id, status: 'todo', type: 'task', priority: 'normal', order: '', blockingIds: [], blockedByIds: [], parentId: null, ...rest }) as Row;
@@ -101,5 +101,13 @@ describe('relativeStamp', () => {
     expect(relativeStamp('2026-12-17T11:00:00Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-1, 'hour'));
     expect(relativeStamp('2026-12-14T12:00:00Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-3, 'day'));
     expect(relativeStamp('2024-12-17T12:00:00Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-2, 'year'));
+  });
+});
+
+describe('formatStamp', () => {
+  it('writes the local date and time to the minute, year first, 24 hour clock', () => {
+    const d = new Date(2026, 10, 14, 14, 2, 59); // local time, so the test holds in every zone
+    expect(formatStamp(d.toISOString())).toBe('2026-11-14 14:02');
+    expect(formatStamp(new Date(2026, 0, 5, 0, 7).toISOString())).toBe('2026-01-05 00:07');
   });
 });

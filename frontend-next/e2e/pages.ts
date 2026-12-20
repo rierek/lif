@@ -104,7 +104,7 @@ export class RoadmapPage {
   settings = () => this.page.getByRole('button', { name: 'View settings', exact: true });
   setting = (name: string) => this.page.getByRole('menuitemcheckbox', { name });
   helpButton = () => this.page.getByRole('button', { name: 'Help (?)' });
-  help = () => this.page.getByRole('dialog', { name: 'Roadmap key' });
+  help = () => this.page.getByRole('dialog', { name: 'Legend and keys' });
   summary = () => this.page.getByTestId('roadmap-summary');
 }
 

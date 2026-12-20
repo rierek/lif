@@ -32,18 +32,18 @@ export const Default: Story = {
   args: { tree: true },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help (?)' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Roadmap key' });
+    const dialog = await screen.findByRole('dialog', { name: 'Legend and keys' });
     const keys = within(within(dialog).getByRole('region', { name: 'Keys' }));
     for (const { action } of TREE_KEYS) await expect(keys.getByText(action)).toBeInTheDocument();
   }
 };
 
-/** A view without a tree (List): the "Key" holds icons and symbols only, and the button does not name `?`. */
+/** A view without a tree (List): the "Legend" holds icons and symbols only, and the button does not name `?`. */
 export const varPlain: Story = {
   args: { tree: false },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Key' });
+    const dialog = await screen.findByRole('dialog', { name: 'Legend' });
     await expect(within(dialog).queryByRole('region', { name: 'Keys' })).toBeNull();
     await expect(within(dialog).getByRole('region', { name: 'Status, the glyph in its column' })).toBeInTheDocument();
     // Every priority with its symbol (deferred an icon) and what it means.
@@ -63,7 +63,7 @@ export const stateTypeIconsNeutral: Story = {
   beforeEach: () => storeColouredTypeIcons(true),
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Key' });
+    const dialog = await screen.findByRole('dialog', { name: 'Legend' });
     const types = within(dialog).getByRole('region', { name: 'Type, the icon before a title' });
     const glyphs = () => [...types.querySelectorAll('svg')];
     const neutral = () => glyphs().every((g) => getComputedStyle(g).color === getComputedStyle(g.parentElement!).color);

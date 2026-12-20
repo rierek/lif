@@ -16,7 +16,7 @@ type HelpDialogProps = {
   open: boolean;
   /** Called when the dialog opens (the Help button) or closes. */
   onOpenChange: (open: boolean) => void;
-  /** The view is a tree with keys (the Roadmap view): the dialog is the "Roadmap key", lists the keys of the tree and the button names `?`. Without it: "Key", types, statuses and priorities only. */
+  /** The view is a tree with keys (the Roadmap view): the dialog is the "Legend and keys", lists the keys of the tree and the button names `?`. Without it: the "Legend", icons and symbols only. */
   tree?: boolean;
   /** Draw the Help button as the dialog's trigger (default). A page that loads the dialog on demand draws the button itself and passes `false`. */
   trigger?: boolean;
@@ -34,8 +34,8 @@ export function HelpDialog({ open, onOpenChange, tree = false, trigger = true }:
       open={open}
       onOpenChange={onOpenChange}
       size="lg"
-      title={tree ? 'Roadmap key' : 'Key'}
-      description={tree ? 'What the icons mean, and the keys of the tree.' : 'What the icons mean.'}
+      title={tree ? 'Legend and keys' : 'Legend'}
+      description={tree ? 'What the icons and symbols mean, and the keys of the tree.' : 'What the icons and symbols mean.'}
       labels={{ close: 'Close help' }}
       trigger={trigger ? <Button icon={CircleQuestionMark} label={tree ? 'Help (?)' : 'Help'} aria-keyshortcuts={tree ? '?' : undefined} /> : undefined}
     >

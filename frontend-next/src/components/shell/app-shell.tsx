@@ -14,13 +14,14 @@ type AppShellProps = {
   main: ReactNode;
   /** Below the page (PageFooter); it brings its own landmark. */
   footer?: ReactNode;
-  /** The navigation across the bottom of a phone (BottomNavigation); a desktop and a tablet leave it out. */
+  /** The navigation across the bottom of a phone (BottomNavigation); a desktop and a tablet leave it out, and so does a phone with nothing to choose between. */
   bottomNavigation?: ReactNode;
 };
 
 /** The frame of every page: navigation, top bar, main area and footer, arranged for a desktop, a tablet or a phone. */
 export function AppShell({ variant, navigation, topNavigation, main, footer, bottomNavigation }: AppShellProps) {
   const phone = variant === 'phone';
+  const bottom = phone && bottomNavigation;
   return (
     <Surface className="flex min-h-dvh" data-variant={variant}>
       {!phone && (
@@ -37,7 +38,7 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
         </Surface>
       )}
       {/* On a phone the column keeps the room of the bottom bar free, so the end of the page and the footer stay above it. */}
-      <div className={cn('flex min-w-0 flex-1 flex-col', phone && 'pb-16')}>
+      <div className={cn('flex min-w-0 flex-1 flex-col', bottom && 'pb-16')}>
         {/* On a phone every control of the top bar is a 44 px touch target, whatever the pointer (lif-theme.css). */}
         <Surface
           level="shell"
@@ -48,7 +49,7 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
         <main className="flex-1 p-4">{main}</main>
         {footer}
       </div>
-      {phone && <Surface level="shell" render={<div className="fixed inset-x-0 bottom-0 z-10 border-t border-border" />}>{bottomNavigation}</Surface>}
+      {bottom && <Surface level="shell" render={<div className="fixed inset-x-0 bottom-0 z-10 border-t border-border" />}>{bottomNavigation}</Surface>}
     </Surface>
   );
 }

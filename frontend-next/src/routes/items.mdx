@@ -24,10 +24,16 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Items["Items (Page)"]:::self
+  Button["Button (Atom)"]
+  Button --> Items
+  HelpDialog["HelpDialog (Organism)"]
+  HelpDialog --> Items
   ItemDetails["ItemDetails (Page)"]
   ItemDetails --> Items
   ItemsList["ItemsList (Page)"]
   ItemsList --> Items
+  ItemToolbar["ItemToolbar (Organism)"]
+  ItemToolbar --> Items
   PageHeader["PageHeader (Layout)"]
   PageHeader -->|"title=Items"| Items
   RoadmapView["RoadmapView (Page)"]
@@ -36,6 +42,10 @@ flowchart LR
   SplitView -->|"sideLabel=Item"| Items
   Stack["Stack (Layout)"]
   Stack --> Items
+  Text["Text (Atom)"]
+  Text -->|"variant=body, role=status"| Items
+  ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
+  ViewSettingsMenu --> Items
   ViewSwitcher["ViewSwitcher (Molecule)"]
   ViewSwitcher --> Items
   classDef self stroke-width:3px
@@ -51,7 +61,8 @@ flowchart LR
 - The View settings cog holds what tunes the shown view: the Columns in List, the Options (Hide done, Fold completed runs) in Roadmap. The Roadmap settings stay in the URL while List shows, so they are as they were when the person comes back.
 - The Roadmap view has no list of its own: its table is the List view. An old `/roadmap` link redirects to `/items?view=roadmap` with its search keys; `layout=list` leads to List.
 - No status or type name in the Roadmap code: lines, containers, done work and the active status come from the workflow traits (rank, archive, roadmap) in `src/lib/roadmap.ts`.
-- The side sheet and its content, the help dialog and the whole Roadmap view load on first use, not with the first load of the page.
+- The header and the toolbar are the page's, one for both views, so they stand at once on a direct visit to the Roadmap view; only the tree loads on demand and shows "Loading" until it is there. The side sheet and its content and the help dialog load on first use too.
+- The count in the toolbar is that of the search and filters, the same in both views.
 - The columns follow the room of the list, not of the window: a docked side sheet takes room from it, and a narrow list hides Type, Priority and ID.
 
 ### Information
@@ -190,5 +201,5 @@ The switch from List to Roadmap and back, and every Roadmap row opening its deta
 
 - `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the open item.
 - Page settings: `view=roadmap` (no value is List), `hidedone=1` and `fold=0` for the Roadmap view.
-- In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `blocked=1` and `blocking=1` the switches, `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean. The page settings come first in the string.
+- In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `blocked=1` and `blocking=1` the switches, `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.
 - Data: the rows of the live store (`useSnapshot`, the `ItemChanged` subscription), the workflow (statuses, types, priorities) for sections, order, lines and done work, the blocked marks of the server. The side sheet loads the item body on open.

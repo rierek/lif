@@ -40,15 +40,13 @@ export const readPage = (search: ViewSearch): PageSettings => {
   return { view, hideDone: params.get('hidedone') === '1', fold: params.get('fold') !== '0' };
 };
 
-/** `search` with the page settings written into its view string, first; a default leaves no parameter. */
+/** `search` with the page settings written into its view string; a default leaves no parameter. */
 export const withPage = (search: ViewSearch, settings: PageSettings): ViewSearch => {
-  const rest = new URLSearchParams(search.view ?? '');
-  for (const key of PAGE_KEYS) rest.delete(key);
-  const params = new URLSearchParams();
+  const params = new URLSearchParams(search.view ?? '');
+  for (const key of PAGE_KEYS) params.delete(key);
   if (settings.view !== ITEMS_VIEWS[0]) params.set('view', settings.view);
   if (settings.hideDone) params.set('hidedone', '1');
   if (!settings.fold) params.set('fold', '0');
-  for (const [key, value] of rest) params.append(key, value);
   return { ...search, view: params.toString() || undefined };
 };
 

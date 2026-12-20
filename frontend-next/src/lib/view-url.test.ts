@@ -103,11 +103,11 @@ describe('view URL', () => {
     expect(parseSearch('?item=%E0%A4%A&q=a')).toEqual({ view: 'q=a' });
   });
 
-  it('writes the page settings first, keeps the data view beside them and nothing for the defaults', () => {
+  it('writes the page settings beside the data view and nothing for the defaults', () => {
     const list = { view: 'q=a&f.status=todo' };
     expect(withPage(list, readPage(list)).view).toBe('q=a&f.status=todo');
     const roadmap = withPage(list, { view: 'roadmap', hideDone: true, fold: false });
-    expect(roadmap.view).toBe('view=roadmap&hidedone=1&fold=0&q=a&f.status=todo');
+    expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0');
     expect(readPage(roadmap)).toEqual({ view: 'roadmap', hideDone: true, fold: false });
     expect(searchToView(roadmap).search).toBe('a');
     expect(readPage({ view: 'view=board' }).view).toBe('list');
@@ -115,7 +115,7 @@ describe('view URL', () => {
   });
 
   it('turns an old /roadmap link into the items page with its keys; layout=list becomes the List view', () => {
-    expect(roadmapRedirect({ view: 'hidedone=1&q=a', item: 'x-1' })).toEqual({ view: 'view=roadmap&hidedone=1&q=a', item: 'x-1' });
+    expect(roadmapRedirect({ view: 'hidedone=1&q=a', item: 'x-1' })).toEqual({ view: 'q=a&view=roadmap&hidedone=1', item: 'x-1' });
     expect(roadmapRedirect({})).toEqual({ view: 'view=roadmap' });
     expect(roadmapRedirect({ view: 'layout=list&q=a' }).view).toBe('q=a');
   });

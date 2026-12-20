@@ -1,33 +1,50 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { CircleQuestionMark } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import ItemsList from '@/routes/items-list';
+import { tagOptions } from '@/components/find/facet-state';
+import { findColumns } from '@/components/find/find-columns';
+import { toItemFilter } from '@/components/find/item-filter';
+import { ItemToolbar } from '@/components/find/item-toolbar';
+import { ViewSettingsMenu } from '@/components/find/view-settings-menu';
 import { ViewSwitcher } from '@/components/find/view-switcher';
+import { toTableView } from '@/components/data-view/data-view';
+import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { PageHeader } from '@/components/shell/page-header';
+import { Button } from '@/components/ui/button';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
+import { Text } from '@/components/ui/text';
+import { useFound } from '@/lib/use-find';
+import { useSnapshot } from '@/lib/use-items';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
+import { useWorkflow } from '@/lib/workflow';
 
-// The side sheet and its content stay out of the first load, and so does the Roadmap view.
+// The side sheet and its content, the help dialog and the Roadmap view stay out of the first load.
+const loadHelp = () => import('@/components/shell/help-dialog');
+const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })));
 const ItemDetails = lazy(() => import('@/routes/item-details'));
 const RoadmapView = lazy(() => import('@/routes/roadmap-view'));
 
 /**
- * The items page: one search, filter and sort bar over the same items in two views, List (the table with its status
- * sections) and Roadmap (the tree by line). The view and the Roadmap settings live in the URL beside the data view
- * (`lib/view-url.ts`); an open item shows in the side sheet.
+ * The items page: one header and one search, filter and sort bar over the same items in two views, List (the table with its
+ * status sections) and Roadmap (the tree by line). The bar is the page's, so it stands while a view loads. The view and the
+ * Roadmap settings live in the URL beside the data view (`lib/view-url.ts`); an open item shows in the side sheet.
  */
 export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: '/items' });
   const sheet = useItemSheet();
+  const { rows: all } = useSnapshot();
+  const workflow = useWorkflow();
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
   const [area, setArea] = useState<HTMLElement | null>(null);
   const narrow = useNarrowArea(area);
   const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
-  const page = useMemo(() => readPage(search), [search]);
+  const page = readPage(search);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step. The page settings and the open item stay.
@@ -37,14 +54,25 @@ export function ItemsPage() {
       navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item }), replace, state: () => ({}) }),
     [navigate, narrow]
   );
-  // Switching the view is one Back step, with search, filters, sort, scope and the open item as they are.
-  const switchView = (view: ItemsView) =>
-    navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
-  // A setting replaces the entry: it is no step of the view to go back to.
-  const setSettings = (next: Partial<PageSettings>) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace: true });
-  const scopeTo = useCallback((scope: string) => change({ ...state, scope }, true), [change, state]);
+  // Switching the view is one Back step, with search, filters, sort, scope and the open item as they are. A setting replaces the
+  // entry: it is no step of the view to go back to.
+  const setPage = (next: Partial<PageSettings>, replace: boolean) =>
+    navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace, ...(replace ? {} : { state: () => ({}) }) });
+  const switchView = (view: ItemsView) => setPage({ view }, false);
+  const setSettings = (next: Partial<PageSettings>) => setPage(next, true);
 
-  const views = <ViewSwitcher value={page.view} onValueChange={switchView} />;
+  const found = useFound(useMemo(() => toItemFilter(state), [state]));
+  const roadmap = page.view === 'roadmap';
+  const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
+  const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
+
+  // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button, or on `?` in the tree.
+  const [help, setHelp] = useState(false);
+  const [helpAsked, setHelpAsked] = useState(false);
+  const askHelp = () => {
+    setHelpAsked(true);
+    setHelp(true);
+  };
   return (
     <SplitView
       docked={sheet.docked}
@@ -54,19 +82,73 @@ export function ItemsPage() {
       mainRef={setArea}
       sideRef={sheet.setDock}
       main={
-        page.view === 'roadmap' ? (
-          <Suspense
-            fallback={
-              <Stack gap={3}>
-                <PageHeader title="Items" />
-              </Stack>
+        <Stack gap={3}>
+          <PageHeader title="Items" />
+          <ItemToolbar
+            state={state}
+            onChange={change}
+            columns={columns}
+            rows={found.rows}
+            total={all.size}
+            scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
+            error={found.error}
+            views={<ViewSwitcher value={page.view} onValueChange={switchView} />}
+            settings={
+              <ViewSettingsMenu
+                columns={roadmap ? undefined : { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }}
+                options={
+                  roadmap
+                    ? [
+                        { label: 'Hide done', checked: page.hideDone, onChange: (on) => setSettings({ hideDone: on }) },
+                        { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) }
+                      ]
+                    : undefined
+                }
+              />
             }
-          >
-            <RoadmapView state={state} onChange={change} views={views} settings={page} onSettings={setSettings} itemId={sheet.itemId} onOpen={sheet.open} onClose={sheet.close} />
-          </Suspense>
-        ) : (
-          <ItemsList state={state} onChange={change} views={views} itemId={sheet.itemId} held={sheet.held} onOpen={sheet.open} />
-        )
+            help={
+              <>
+                <Button
+                  icon={CircleQuestionMark}
+                  label={roadmap ? 'Help (?)' : 'Help'}
+                  aria-keyshortcuts={roadmap ? '?' : undefined}
+                  onFocus={loadHelp}
+                  onPointerEnter={loadHelp}
+                  onClick={askHelp}
+                />
+                {helpAsked && (
+                  <Suspense fallback={null}>
+                    <HelpDialog open={help} onOpenChange={setHelp} tree={roadmap} trigger={false} />
+                  </Suspense>
+                )}
+              </>
+            }
+          />
+          {roadmap ? (
+            // Only the tree loads on demand; the header and the bar above stand at once.
+            <Suspense
+              fallback={
+                <Text variant="body" role="status">
+                  Loading
+                </Text>
+              }
+            >
+              <RoadmapView
+                state={state}
+                onChange={change}
+                found={found.rows}
+                settings={page}
+                onSettings={setSettings}
+                itemId={sheet.itemId}
+                onOpen={sheet.open}
+                onClose={sheet.close}
+                onHelp={askHelp}
+              />
+            </Suspense>
+          ) : (
+            <ItemsList state={state} onChange={change} found={found.rows} itemId={sheet.itemId} held={sheet.held} onOpen={sheet.open} />
+          )}
+        </Stack>
       }
       side={
         sheet.shown !== null && (
@@ -78,7 +160,7 @@ export function ItemsPage() {
               dock={sheet.dock}
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}
-              onScope={scopeTo}
+              onScope={(scope) => change({ ...state, scope }, true)}
               onClose={sheet.close}
               onClosed={sheet.onClosed}
             />

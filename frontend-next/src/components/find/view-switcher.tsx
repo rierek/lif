@@ -1,11 +1,11 @@
-import { List, Waypoints, type LucideIcon } from 'lucide-react';
+import { Flag, ListTodo, type LucideIcon } from 'lucide-react';
 import { ToggleGroup } from '@/components/ui/toggle-group';
 import { ITEMS_VIEWS, type ItemsView } from '@/lib/view-url';
 
 // One place for the name and glyph of each view; a view added to ITEMS_VIEWS fails to compile until it is named here.
 const VIEWS: Record<ItemsView, { label: string; icon: LucideIcon }> = {
-  list: { label: 'List', icon: List },
-  roadmap: { label: 'Roadmap', icon: Waypoints }
+  list: { label: 'List', icon: ListTodo },
+  roadmap: { label: 'Roadmap', icon: Flag }
 };
 const OPTIONS = ITEMS_VIEWS.map((value) => ({ value, ...VIEWS[value] }));
 

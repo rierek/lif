@@ -128,6 +128,27 @@ test.describe('roadmap', () => {
     await expect(app.roadmap.row('Task Done')).toHaveCount(0);
   });
 
+  test('a direct visit shows the header and the toolbar at once; only the tree waits for its code', async ({ lif, app, page }) => {
+    await seed(lif);
+    // Hold back the code of the Roadmap view until the toolbar is checked.
+    let release!: () => void;
+    // (The TypeScript lib of the project predates Promise.withResolvers.)
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/assets/roadmap-view-*.js', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await app.goto('/items?view=roadmap');
+    await expect(page.getByRole('heading', { level: 1, name: 'Items' })).toBeVisible();
+    await expect(app.items.viewButton('Roadmap')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'View settings', exact: true })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible();
+    await expect(app.roadmap.grid()).toHaveCount(0);
+    release();
+    await expect(app.roadmap.grid()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Loading' })).toHaveCount(0);
+  });
+
   test('an old /roadmap link lands on the Roadmap view with its search keys; layout=list lands on List', async ({ lif, app, page }) => {
     await seed(lif);
     await app.goto('/roadmap?hidedone=1&q=Task');

@@ -74,6 +74,19 @@ test.describe('item content', () => {
     await expect(app.items.drawerTitle('Mid')).toBeVisible();
   });
 
+  test('the parent link opens the parent in the drawer', async ({ app, lif }) => {
+    const parent = await lif.create('Holder', { type: 'epic' });
+    const child = await lif.create('Held', { type: 'task', parent });
+    await app.goto(`/items?item=${child}`);
+    const link = app.items.details().getByTestId('parent').getByRole('link', { name: 'Holder' });
+    // A link looks like one: underlined at rest.
+    await expect(link).toHaveCSS('text-decoration-line', 'underline');
+    await link.click();
+    await expect(app.page).toHaveURL(new RegExp(`item=${parent}`));
+    await expect(app.items.drawerTitle('Holder')).toBeVisible();
+    await expect(app.items.details().getByRole('heading', { name: /^Children/ })).toContainText('(1)');
+  });
+
   test('a long child title is cut on its row; status is the glyph, the title gets the room', async ({ app, lif }) => {
     const parent = await lif.create('Holder', { type: 'epic' });
     const long = `A child title that is far too long for one line of the drawer ${'and goes on '.repeat(12)}to the end`;

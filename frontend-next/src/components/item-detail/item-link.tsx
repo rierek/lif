@@ -23,7 +23,7 @@ type ItemLinkProps = {
 
 /**
  * A link to an item. A plain click opens it in the host (the same drawer); a click with a modifier or another button is the
- * browser's (a new tab). The text takes two lines at most.
+ * browser's (a new tab). The text takes two lines at most and stays underlined, so it reads as a link.
  */
 export function ItemLink({ nav, id, title, children }: ItemLinkProps) {
   const go = (event: MouseEvent) => {
@@ -32,7 +32,7 @@ export function ItemLink({ nav, id, title, children }: ItemLinkProps) {
     nav.open(id);
   };
   return (
-    <a href={nav.href(id)} onClick={go} title={title} className="min-w-0 flex-1 line-clamp-2 wrap-anywhere underline-offset-2 hover:underline">
+    <a href={nav.href(id)} onClick={go} title={title} className="min-w-0 flex-1 line-clamp-2 wrap-anywhere underline underline-offset-2 hover:decoration-2">
       {children}
     </a>
   );

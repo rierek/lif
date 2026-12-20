@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { Provider } from 'urql';
-import { expect, fn, screen, userEvent, waitFor } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { SplitView } from '@/components/ui/split-view';
 import { Text } from '@/components/ui/text';
 import { client } from '@/lib/client';
@@ -12,10 +12,11 @@ import { items } from '@/testing/items';
 import { ItemContent } from './item-content';
 import { ItemSideSheet } from './item-side-sheet';
 
-const nav = { href: (id: string) => `#${id}`, open: fn(), scope: fn() };
-
 /** The items page docks the sheet in the side column of its SplitView (desk), or opens it modal (phone); the story does the same. */
-function Host({ id, docked }: { id: string; docked: boolean }) {
+function Host({ id: first, docked }: { id: string; docked: boolean }) {
+  // The host opens the item a link names, as the items page does: a link in the content changes the item the sheet shows.
+  const [id, setId] = useState(first);
+  const nav = { href: (to: string) => `#${to}`, open: setId, scope: () => {} };
   const [open, setOpen] = useState(docked);
   const [expanded, setExpanded] = useState(false);
   const [dock, setDock] = useState<HTMLElement | null>(null);
@@ -93,5 +94,14 @@ export const interactionExpand: Story = {
     await expect(screen.queryByText('The list')).not.toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Item drawer' })).toBeNull());
+  }
+};
+
+/** The parent link of the content opens the parent in the same sheet. */
+export const interactionParentOpens: Story = {
+  play: async () => {
+    const dialog = await screen.findByRole('dialog', { name: 'Item drawer' });
+    await userEvent.click(await within(dialog).findByRole('link', { name: 'Items page' }));
+    await expect(await screen.findByRole('dialog', { name: 'Items page' })).toBeVisible();
   }
 };

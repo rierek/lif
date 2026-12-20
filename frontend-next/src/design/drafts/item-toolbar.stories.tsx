@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { GroupRowDraft, type Look as GroupLook } from './group-row-drafts';
 import { MenuSurfaceDraft, type Surface } from './menu-surface-drafts';
 import { ToolbarDraft, type Look } from './item-toolbar-drafts';
 
@@ -92,3 +93,23 @@ export const MenuS2: Story = { render: surface('S2') };
 
 /** Clicking through S1: the All box of Status turns from mixed to checked, and a View settings item flips. The other looks share the markup. */
 export const interactionMenus: Story = { render: surface('S1'), play: menus };
+
+const group = (look: GroupLook): Story['render'] =>
+  function GroupRows() {
+    return <GroupRowDraft look={look} />;
+  };
+
+const groups: Story['play'] = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  await expect(canvas.getAllByTestId('group-row').length).toBeGreaterThanOrEqual(4);
+  await expect(canvas.getByRole('region', { name: 'Roadmap view: lines' })).toBeVisible();
+};
+
+/** Today: a List section is a plain row, a Roadmap line sits on the shell tone under a hairline. */
+export const GroupToday: Story = { render: group('today'), play: groups };
+
+/** G1: every group row on the group tone with a hairline above, in both views. */
+export const GroupG1: Story = { render: group('G1'), play: groups };
+
+/** G2: a bar in the status colour at the left edge (brand colour on a line), a bolder label; the text keeps the text colour. */
+export const GroupG2: Story = { render: group('G2'), play: groups };

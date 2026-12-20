@@ -57,6 +57,28 @@ The `canvas` tone with a stronger border, a line search, a tint and an accent ba
 
 <Canvas of={Stories.MenuS2} />
 
+## 3. How a group row stands out
+
+The List view heads each status with a section row, the Roadmap view heads each line with a group row; both draw the same `GroupLabel`. Each Canvas shows both views on sample data. Owner words (`beans-ea52`): group rows should stand out by colour so they read as group headers.
+
+### Today
+
+A List section is a plain row; a Roadmap line sits on the `shell` tone under a hairline.
+
+<Canvas of={Stories.GroupToday} />
+
+### G1: the group tone
+
+Every group row, in both views, on the `group` tone of the surface ladder with a hairline above it.
+
+<Canvas of={Stories.GroupG1} />
+
+### G2: a colour bar and a bolder label
+
+A 4 px bar at the left edge in the status colour (the brand colour on a Roadmap line, which has no status), the `shell` tone and a bolder label. The text keeps the text colour, so contrast stays AA.
+
+<Canvas of={Stories.GroupG2} />
+
 ## Accessibility
 
 Every control has a name: icon buttons by `label`, the view button by "View: List" (its visible word is part of the name), the fields of a menu by `aria-label`. A toggle exposes `aria-pressed`, a checkbox `aria-checked`, a menu `menuitemradio` and `menuitemcheckbox`. The focus ring of every control comes from the Button and the field styles; the accent tint keeps 4.5:1 text contrast in both themes and carries a ring, so the on state does not rely on colour alone. The stories pass axe in light and dark. The interaction story clicks through the toggle and the view menu:

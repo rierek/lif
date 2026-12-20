@@ -1,0 +1,66 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-toolbar.stories';
+
+<Meta of={Stories} />
+
+# ItemToolbar drafts
+
+## Purpose
+
+Two questions for the owner's pick (plans 21.2, 21.4, 21.6 and 21.5; items `beans-6xgn` and `beans-hpul`). Both are drafts on the real parts, nothing reaches the app, and the folder is deleted after the pick. Every bar is clickable: the Ready toggle flips, the view button opens a menu with List, Roadmap and Board, Filter, Sort, the cog and Help open as in the app. Each Canvas shows the List and the Roadmap view in one state: Ready on, the filter chips Status and Blocking set. Blocked and Blocking are no buttons any more; they are two fields of the Filter popover with the values Yes and No and show as chips. A ready item is never blocked, so the open state sets Blocking, not Blocked. Use the theme toggle of Storybook for light and dark, and the viewport tool for the phone.
+
+## 1. The look of the bar
+
+All three keep the order Search, Filter, Sort, Ready, the view, the cog, Help, and the view as one labelled dropdown button with the glyph and name of the current view.
+
+### A: calm buttons
+
+Every control is a borderless button, the groups are cut by a thin divider, and a toggle that is on takes a filled accent tint with a ring and `aria-pressed`.
+
+<Canvas of={Stories.VariantA} />
+
+### B: buttons that show their state
+
+Ready and the view are each one framed button that shows its state (tint when on, the name of the current view), so they read as the two controls that hold a state; the groups stand apart by a gap and no divider.
+
+<Canvas of={Stories.VariantB} />
+
+### C: fewer controls
+
+Ready is one word inside the Filter and Sort group, then one divider, the view, one divider, the cog and Help: one borderless style and the fewest marks.
+
+<Canvas of={Stories.VariantC} />
+
+### On a phone
+
+The bar wraps to two lines at 390 px, the dividers drop out and the targets keep 44 px under a coarse pointer. A docs page cannot narrow its canvas: open the stories `VariantAPhone`, `VariantBPhone` and `VariantCPhone` of this area.
+
+## 2. The surface of the menus
+
+The Filter popover (the fields, then the values of Status with checkboxes), the Sort popover and the View settings menu, open at once in three looks. They are static copies for the comparison; the checkboxes and rows react. All colours are tokens, the shadow is the small one, the shapes stay angular.
+
+### Today
+
+The popover surface, loose padding, a framed search, bare field names and a Close button.
+
+<Canvas of={Stories.MenuToday} />
+
+### S1: a quiet step above the page
+
+The `shell` tone, a hairline border, the small shadow, 14 px compact rows, a tint highlight, an inset search with a glyph, an icon, a count and a chevron on each field, and a reset row instead of Close.
+
+<Canvas of={Stories.MenuS1} />
+
+### S2: the page tone, held by a border
+
+The `canvas` tone with a stronger border, a line search, a tint and an accent bar on the highlighted row, counts in a small box, group names in small capitals and a reset row instead of Close.
+
+<Canvas of={Stories.MenuS2} />
+
+## Accessibility
+
+Every control has a name: icon buttons by `label`, the view button by "View: List" (its visible word is part of the name), the fields of a menu by `aria-label`. A toggle exposes `aria-pressed`, a checkbox `aria-checked`, a menu `menuitemradio` and `menuitemcheckbox`. The focus ring of every control comes from the Button and the field styles; the accent tint keeps 4.5:1 text contrast in both themes and carries a ring, so the on state does not rely on colour alone. The stories pass axe in light and dark. The interaction story clicks through the toggle and the view menu:
+
+<Canvas of={Stories.interactionBar} />
+
+<Canvas of={Stories.interactionMenus} />

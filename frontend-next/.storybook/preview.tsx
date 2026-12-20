@@ -166,7 +166,8 @@ const preview: Preview = {
           ['Overview', '*'],
           'Conventions',
           ['Overview', '*'],
-          'Lab'
+          'Lab',
+          'Drafts'
         ]
       }
     },

@@ -106,9 +106,9 @@ describe('view URL', () => {
   it('writes the page settings beside the data view and nothing for the defaults', () => {
     const list = { view: 'q=a&f.status=todo' };
     expect(withPage(list, readPage(list)).view).toBe('q=a&f.status=todo');
-    const roadmap = withPage(list, { view: 'roadmap', hideDone: true, fold: false });
-    expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0');
-    expect(readPage(roadmap)).toEqual({ view: 'roadmap', hideDone: true, fold: false });
+    const roadmap = withPage(list, { view: 'roadmap', hideDone: true, fold: false, progress: false });
+    expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0&progress=0');
+    expect(readPage(roadmap)).toEqual({ view: 'roadmap', hideDone: true, fold: false, progress: false });
     expect(searchToView(roadmap).search).toBe('a');
     expect(readPage({ view: 'view=board' }).view).toBe('list');
     expect(readPage({}).view).toBe('list');

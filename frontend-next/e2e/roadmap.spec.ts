@@ -14,7 +14,7 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('roadmap', () => {
-  test('the active line opens with its active epic; the closed line waits in its group; the summary counts done work', async ({ lif, app }) => {
+  test('the active line opens with its active epic; the closed line waits in its group; the done count is in the row', async ({ lif, app, page }) => {
     await seed(lif);
     await app.goto('/items?view=roadmap');
     await expect(app.roadmap.row('Line Now')).toHaveAttribute('aria-expanded', 'true');
@@ -22,7 +22,7 @@ test.describe('roadmap', () => {
     await expect(app.roadmap.row('Task Open')).toBeVisible();
     await expect(app.roadmap.row('Line Old')).toHaveCount(0);
     await expect(app.roadmap.row('Completed')).toBeVisible();
-    await expect(app.roadmap.summary()).toHaveText('2 of 3 items done');
+    await expect(page.getByTestId('roadmap-summary')).toHaveCount(0); // the Summary line is gone
   });
 
   test('a blocked item shows the Blocked glyph in its own column; a free one leaves it empty', async ({ lif, app, page }) => {
@@ -83,6 +83,36 @@ test.describe('roadmap', () => {
     await page.touchscreen.tap(toggle.x + toggle.width / 2, row.y + 2);
     await expect(epic).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('Progress is a View setting, on by default and in the URL when off; no Summary line', async ({ lif, app, page }, testInfo) => {
+    const isPhone = testInfo.project.name === 'phone';
+    await seed(lif);
+    await app.goto('/items?view=roadmap');
+    const grid = app.roadmap.grid();
+    // The bar column gives way on a phone, so the columns are checked on the desk only; the setting and the URL on both.
+    if (!isPhone) await expect(grid.getByRole('columnheader', { name: 'Progress' })).toHaveCount(1);
+    if (!isPhone) await expect(grid.getByRole('progressbar').first()).toBeVisible();
+    await app.roadmap.settings().click();
+    await expect(app.roadmap.setting('Progress')).toHaveAttribute('aria-checked', 'true');
+    await app.roadmap.setting('Progress').click();
+    await expect(page).toHaveURL(/progress=0/);
+    await page.keyboard.press('Escape');
+    await expect(grid.getByRole('progressbar')).toHaveCount(0);
+    await expect(grid.getByRole('columnheader', { name: 'Progress' })).toHaveCount(0);
+    await expect(grid.getByRole('columnheader', { name: 'Done' })).toHaveCount(0);
+    await expect(app.roadmap.row('Epic Now')).toBeVisible();
+    await page.reload();
+    await expect(app.roadmap.row('Epic Now')).toBeVisible();
+    await expect(grid.getByRole('progressbar')).toHaveCount(0);
+    await app.roadmap.settings().click();
+    await expect(app.roadmap.setting('Progress')).toHaveAttribute('aria-checked', 'false');
+    await app.roadmap.setting('Progress').click();
+    await expect(page).not.toHaveURL(/progress=/);
+    await page.keyboard.press('Escape');
+    // The bar column gives way on a phone, so the columns are checked on the desk only; the setting and the URL on both.
+    if (!isPhone) await expect(grid.getByRole('columnheader', { name: 'Progress' })).toHaveCount(1);
+    if (!isPhone) await expect(grid.getByRole('progressbar').first()).toBeVisible();
   });
 
   test('hide done is a setting in the URL: it hides the done task and the closed group, and survives a reload', async ({ lif, app, page }) => {

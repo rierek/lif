@@ -21,7 +21,7 @@ interface RoadmapViewProps {
   onChange: (next: DataViewState, replace?: boolean) => void;
   /** What the page found for the search and filters. */
   found: Found['rows'];
-  /** The page settings: Hide done and fold completed runs are the ones this view reads. */
+  /** The page settings: Hide done, fold completed runs and Progress are the ones this view reads. */
   settings: PageSettings;
   onSettings: (next: Partial<PageSettings>) => void;
   /** The open item, and how a row opens it and the sheet closes. */
@@ -34,11 +34,11 @@ interface RoadmapViewProps {
 
 /**
  * The Roadmap view of the items page: the release lines and their work as a tree, under the toolbar of the page. The toolbar,
- * with the View settings (hide done, fold done runs) and the help, is the page's, so it shows while this view loads. The view
+ * with the View settings (hide done, fold done runs, progress) and the help, is the page's, so it shows while this view loads. The view
  * loads on its first use, so it stays out of the first load of the page.
  */
 export default function RoadmapView({ state, onChange: change, found, settings, onSettings: setSettings, itemId, onOpen, onClose, onHelp }: RoadmapViewProps) {
-  const { hideDone, fold } = settings;
+  const { hideDone, fold, progress } = settings;
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   const names = roadmapNames(workflow);
@@ -61,7 +61,6 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
 
   const allDone = !model.open.length && model.groups.some((g) => g.status !== null) && !hideDone;
   const notice = rows.length > 0 ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
-  const summary = model.total ? `${model.completed} of ${model.total} items done` : 'No items';
 
   return (
     <>
@@ -96,6 +95,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
       ) : (
         <ItemRoadmap
           rows={rows}
+          progress={progress}
           selected={itemId}
           locked={filtering}
           onToggle={(row: RoadmapRow, open: boolean) => folds.setOpen(row.key, open)}
@@ -104,9 +104,6 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
           onHelp={onHelp}
         />
       )}
-      <Text variant="meta" aria-live="polite" data-testid="roadmap-summary">
-        {summary}
-      </Text>
     </>
   );
 }

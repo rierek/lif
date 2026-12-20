@@ -100,7 +100,8 @@ export function ItemsPage() {
                   roadmap
                     ? [
                         { label: 'Hide done', checked: page.hideDone, onChange: (on) => setSettings({ hideDone: on }) },
-                        { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) }
+                        { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) },
+                        { label: 'Progress', checked: page.progress, onChange: (on) => setSettings({ progress: on }) }
                       ]
                     : undefined
                 }

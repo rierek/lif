@@ -105,7 +105,6 @@ export class RoadmapPage {
   setting = (name: string) => this.page.getByRole('menuitemcheckbox', { name });
   helpButton = () => this.page.getByRole('button', { name: 'Help (?)' });
   help = () => this.page.getByRole('dialog', { name: 'Legend and keys' });
-  summary = () => this.page.getByTestId('roadmap-summary');
 }
 
 /** The app at `base`, with its page objects. */

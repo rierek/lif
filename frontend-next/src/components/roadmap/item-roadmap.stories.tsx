@@ -13,7 +13,7 @@ import { ItemRoadmap } from './item-roadmap';
 const workflow = buildWorkflow(sampleWorkflow);
 
 /** Folds rows and keeps the open item, as the roadmap page does. */
-function Stateful({ source, onOpenItem }: { source: readonly Row[]; onOpenItem: (id: string) => void }) {
+function Stateful({ source, progress, onOpenItem }: { source: readonly Row[]; progress: boolean; onOpenItem: (id: string) => void }) {
   const model = useMemo(() => buildModel(source, workflow), [source]);
   // The feature with tasks under it starts open too, so the stories have leaves to open.
   const folds = useFold(new Set([...model.expanded, 'demo-f004']), false);
@@ -22,6 +22,7 @@ function Stateful({ source, onOpenItem }: { source: readonly Row[]; onOpenItem: 
   return (
     <ItemRoadmap
       rows={rows}
+      progress={progress}
       selected={selected}
       locked={false}
       onToggle={(row, open) => folds.setOpen(row.key, open)}
@@ -39,10 +40,10 @@ const meta = {
   title: 'Organisms/ItemRoadmap',
   component: ItemRoadmap,
   parameters: { layout: 'padded' },
-  args: { rows: [], selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn(), onHelp: fn() },
+  args: { rows: [], progress: true, selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn(), onHelp: fn() },
   // `parameters.source`: the rows of the store; the sample items by default.
   render: function Render(args, { parameters }) {
-    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} onOpenItem={args.onOpenItem} />;
+    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} progress={args.progress} onOpenItem={args.onOpenItem} />;
   }
 } satisfies Meta<typeof ItemRoadmap>;
 export default meta;
@@ -67,6 +68,17 @@ const manyOdd = [
   ...items,
   ...['The toggle of a row has no hover wash', 'A long title of a row truncates before the id and keeps its tooltip with the whole of it', 'The help lists a key twice', 'A filter chip loses its value on reload'].map((title, i) => ({ ...odd, id: `demo-b10${i}`, title }))
 ];
+
+/** Progress off in the View settings: the tree has no bar, percentage or done-of-all column, in the header or in a row. */
+export const varNoProgress: Story = {
+  args: { progress: false },
+  play: async ({ canvasElement }) => {
+    const grid = within(canvasElement).getByRole('treegrid', { name: 'Roadmap' });
+    await expect(within(grid).queryAllByRole('columnheader', { name: /progress|percent|done/i })).toHaveLength(0);
+    await expect(within(grid).queryAllByRole('progressbar')).toHaveLength(0);
+    await expect(within(grid).getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+  }
+};
 
 /** Many childless items of a leaf type other than the default fold into one leaf set per type ("Bugs · 5 (5 open)"); from five on it starts folded. */
 export const varLeafSets: Story = {

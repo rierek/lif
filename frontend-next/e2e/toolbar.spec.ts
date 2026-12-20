@@ -62,7 +62,7 @@ test.describe('the toolbar convention', () => {
     await expect(page.getByRole('button', { name: 'Columns' })).toHaveCount(0);
     await app.roadmap.settings().click();
     await expect(page.getByRole('group', { name: 'Columns' })).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Options' }).getByRole('menuitemcheckbox')).toHaveText(['Hide done', 'Fold completed runs']);
+    await expect(page.getByRole('group', { name: 'Options' }).getByRole('menuitemcheckbox')).toHaveText(['Hide done', 'Fold completed runs', 'Progress']);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
 

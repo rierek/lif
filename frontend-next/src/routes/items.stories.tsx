@@ -28,7 +28,7 @@ export const Default: Story = {
   }
 };
 
-/** The Roadmap view: the sample lines as a tree, the active line open, the summary of done work below. The same toolbar, the view switch on Roadmap. */
+/** The Roadmap view: the sample lines as a tree, the active line open, with its progress columns. The same toolbar, the view switch on Roadmap. */
 export const varRoadmap: Story = {
   parameters: { app: { url: '/items?view=roadmap' } },
   play: async ({ canvas }) => {
@@ -36,7 +36,8 @@ export const varRoadmap: Story = {
     await waitFor(() => expect(within(grid).getAllByTestId('item-row').length).toBeGreaterThan(2));
     await expect(canvas.getByRole('heading', { level: 1, name: 'Items' })).toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: 'Roadmap', pressed: true })).toBeInTheDocument();
-    await expect(canvas.getByTestId('roadmap-summary')).toHaveTextContent(/of \d+ items done/);
+    await expect(canvas.queryByTestId('roadmap-summary')).toBeNull();
+    await expect(within(grid).getAllByRole('progressbar').length).toBeGreaterThan(0);
   }
 };
 

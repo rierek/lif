@@ -24,7 +24,27 @@ export const Default: Story = {
   }
 };
 
+/** With `expanded` the label is the fold button of its group: named by its content, `aria-expanded` says the state. */
+export const varFoldButton: Story = {
+  args: { expanded: true },
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: new RegExp(`${wf.statuses[1].name}\\s*3`) });
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(button).toHaveAttribute('tabindex', '-1');
+  }
+};
+
 /** A group without rows still names its count. */
 export const stateEmptyGroup: Story = {
   args: { count: 0 }
+};
+
+/** Folded: the chevron points right, the count is still there. */
+export const stateFolded: Story = {
+  args: { expanded: false },
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(within(button).getByText('3')).toBeVisible();
+  }
 };

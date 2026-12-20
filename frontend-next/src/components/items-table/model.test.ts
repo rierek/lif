@@ -28,4 +28,11 @@ describe('buildLines', () => {
   it('keeps the order rows come in within a section', () => {
     expect(keys(buildLines(workflow, [row('b', 'review'), row('a', 'review')])).slice(0, 3)).toEqual(['section:review', 'b', 'a']);
   });
+
+  it('keeps the heading and the count of a folded section and drops its items', () => {
+    const lines = buildLines(workflow, [row('a', 'review'), row('b', 'review'), row('c', 'shipped')], ['review']);
+    expect(keys(lines)).toEqual(['section:review', 'section:shipped', 'c']);
+    expect(lines[0]).toMatchObject({ count: 2, open: false });
+    expect(lines[1]).toMatchObject({ count: 1, open: true });
+  });
 });

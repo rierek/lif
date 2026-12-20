@@ -130,4 +130,30 @@ test.describe('items table', () => {
     await page.reload();
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
   });
+
+  test('a status section is a fold button: the items go, the count stays, keys h and l', async ({ page, lif }) => {
+    await lif.create('Fold alpha', { status: 'todo', type: 'task' });
+    await lif.create('Fold beta', { status: 'todo', type: 'task' });
+    await page.goto(`${lif.baseURL}/items`);
+    const head = page.locator('[data-testid=section][data-status=todo]');
+    const button = head.getByRole('button');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('row', { name: /Fold alpha/ })).toBeVisible();
+
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(head).toHaveAttribute('data-count', '2');
+    await expect(button).toContainText('2');
+    await expect(page.getByRole('row', { name: /Fold alpha/ })).toHaveCount(0);
+
+    // The row takes the keys: l unfolds, h folds again.
+    await head.locator('xpath=ancestor::tr').focus();
+    await page.keyboard.press('l');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('row', { name: /Fold beta/ })).toBeVisible();
+    await page.keyboard.press('h');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
 });

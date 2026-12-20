@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { EMPTY_STATE } from '@/components/data-view/data-view';
 import { EmptyState } from '@/components/ui/empty-state';
 import { client, connection } from '@/lib/client';
@@ -15,6 +15,15 @@ function Stateful(props: Omit<ItemTableProps, 'state' | 'onStateChange'>) {
   const [state, setState] = useState(EMPTY_STATE);
   return <ItemTable {...props} state={state} onStateChange={setState} />;
 }
+
+// The sample status the fold stories use: the first one that holds items.
+const sampleStatus = items[0]!.status;
+// The heading of the sample status, once the rows have loaded.
+const headOf = async (canvasElement: HTMLElement) => {
+  const heads = await within(canvasElement).findAllByTestId('section', {}, { timeout: 10000 });
+  return heads.find((head) => head.dataset.status === sampleStatus)!;
+};
+const inStatus = (status: string) => items.filter((row) => row.status === status).length;
 
 const meta = {
   title: 'Organisms/ItemTable',
@@ -134,5 +143,30 @@ export const stateStale: Story = {
     const inset = getComputedStyle(document.documentElement).getPropertyValue('--inset').trim();
     await expect(inset).toMatch(/^#/);
     await expect(contrast(text, inset)).toBeGreaterThanOrEqual(4.5);
+  }
+};
+
+/** A status section is a button with `aria-expanded`: it folds the items away and keeps its count; `l`, `h` and Enter on the row fold and unfold it. */
+export const interactionSectionFold: Story = {
+  play: async ({ canvasElement }) => {
+    const section = await headOf(canvasElement);
+    const button = within(section).getByRole('button');
+    const first = items.find((row) => row.status === sampleStatus)!;
+    const shown = () => canvasElement.querySelector(`[data-id="${first.id}"]`) !== null;
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(shown()).toBe(true));
+    await userEvent.click(button);
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(section).toHaveAttribute('data-count', String(inStatus(sampleStatus)));
+    await waitFor(() => expect(shown()).toBe(false));
+    // The row takes the keys: l unfolds, h folds again, Enter toggles.
+    section.closest('tr')!.focus();
+    await userEvent.keyboard('l');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(shown()).toBe(true));
+    await userEvent.keyboard('h');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{Enter}');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
   }
 };

@@ -7,7 +7,7 @@ import * as Stories from './view-switcher.stories';
 
 ## Purpose
 
-The choice between the views of the items page, List and Roadmap, in the toolbar after the Blocked and Blocking pair.
+The choice between the views of the items page, List and Roadmap, as one labelled dropdown button in the toolbar, after Ready.
 
 Use it where one set of items shows in more than one view. The views are listed once, in `ITEMS_VIEWS` (`src/lib/view-url.ts`); this part names and draws them.
 
@@ -26,8 +26,12 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ViewSwitcher["ViewSwitcher (Molecule)"]:::self
-  ToggleGroup["ToggleGroup (Molecule)"]
-  ToggleGroup -->|"label=View"| ViewSwitcher
+  Button["Button (Atom)"]
+  Button --> ViewSwitcher
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> ViewSwitcher
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| ViewSwitcher
   Items["Items (Page)"]
   ViewSwitcher --> Items
   classDef self stroke-width:3px
@@ -41,7 +45,7 @@ None recorded.
 
 ### Information
 
-One option is pressed (grey wash).
+The button shows the glyph and the name of the shown view; the menu lists every view with its glyph and a check at the shown one. A pick closes the menu. On a phone the name hides and the glyph and the chevron stay. A third view (Board) joins in `ITEMS_VIEWS`.
 
 ## Variants
 
@@ -53,7 +57,7 @@ None.
 
 ## Accessibility
 
-An icon ToggleGroup named View; each option is named List or Roadmap.
+A menu button named "View: List" (the shown view); its menu is a radio group named View with the items List and Roadmap.
 
 ## Properties
 

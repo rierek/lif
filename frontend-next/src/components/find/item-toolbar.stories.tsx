@@ -59,18 +59,13 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The bar as the Items page shows it: Search, Filter, Sort, the Blocked and Blocking pair, the view settings cog and Help. */
+/** The bar as the Items page shows it: Search, Filter, Sort, Ready, the view settings cog and Help. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort', 'Blocked', 'Blocking', 'View settings', 'Help']);
-    // The switches show no text: the icon carries the look, the label the name and the tooltip.
-    for (const name of ['Blocked', 'Blocking']) {
-      const button = canvas.getByRole('button', { name });
-      await expect(button).toHaveTextContent(/^$/);
-      await expect(button).toHaveAttribute('title', name);
-    }
-    await expect(canvas.getByRole('group', { name: 'Blocked or blocking' })).toBeVisible();
+    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort', 'Ready', 'View settings', 'Help']);
+    await expect(canvas.getByRole('button', { name: 'Ready' })).toHaveAttribute('aria-pressed', 'false');
+    expect(canvas.queryByRole('button', { name: 'Blocked' })).toBeNull();
     await expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`${items.length} items`);
     expect(canvas.queryByRole('button', { name: 'Columns' })).toBeNull();
     expect(canvas.queryByRole('searchbox')).toBeNull();
@@ -79,38 +74,43 @@ export const Default: Story = {
   }
 };
 
-/** The bar as the Roadmap page shows it: the same controls, the view switch added before the cog. */
+/** The bar as the Roadmap page shows it: the same controls, the view switch (a dropdown button named for the shown view) added before the cog. */
 export const varRoadmap: Story = {
   args: { views: <Views />, settings: <ViewSettingsMenu options={[{ label: 'Hide done', checked: false, onChange: () => {} }]} /> },
   play: async ({ canvasElement }) => {
-    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort', 'Blocked', 'Blocking', 'List', 'Roadmap', 'View settings', 'Help']);
+    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort', 'Ready', 'View: Roadmap', 'View settings', 'Help']);
   }
 };
 
-const FILTERED = { ...EMPTY_STATE, facets: { status: { include: [wf.statuses[1].name], exclude: [] } }, blocked: true, scope: 'demo-e002' };
+const FILTERED = { ...EMPTY_STATE, facets: { status: { include: [wf.statuses[1].name], exclude: [] } }, ready: true, scope: 'demo-e002' };
+const SCOPES = [
+  { value: 'demo-e003', label: 'Design foundations' },
+  { value: 'demo-e002', label: 'Items page' }
+];
 
-/** A filter, a scope and a switch are set: the chips stand below the bar, the Blocked switch is pressed. */
+/** A filter, a scope and Ready are set: the chips stand below the bar, Ready is pressed, the Filter button counts the filter and the scope. */
 export const stateFiltered: Story = {
-  args: { start: FILTERED, scopeLabel: 'Items page' },
+  args: { start: FILTERED, scopeLabel: 'Items page', scopes: SCOPES },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     // One chip per field: how many of its values show (an old include link reads as only those).
     await expect(canvasElement.querySelector('[data-slot="chip"]')).toHaveTextContent(`Status:1 of ${wf.statuses.length}`);
     await expect(canvas.getByTestId('scope')).toHaveTextContent('Items page');
-    await expect(canvas.getByTestId('filter-blocked')).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByTestId('filter-ready')).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByRole('button', { name: 'Filter, 2 set' })).toBeVisible();
   }
 };
 
-/** One reset clears the filter, the scope and the switch; its name says the scope is included. A pressed icon switch shows its ring. */
+/** One reset clears the filter, the scope and Ready; its name says the scope is included. A pressed Ready shows its ring. */
 export const interactionClearAll: Story = {
   args: { start: FILTERED, scopeLabel: 'Items page' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(getComputedStyle(canvas.getByTestId('filter-blocked')).boxShadow).not.toBe('none');
+    await expect(getComputedStyle(canvas.getByTestId('filter-ready')).boxShadow).not.toBe('none');
     await userEvent.click(canvas.getByRole('button', { name: 'Clear all' }));
     await expect(canvasElement.querySelector('[data-slot="chip"]')).toBeNull();
     await expect(canvas.queryByTestId('scope')).toBeNull();
-    await expect(canvas.getByTestId('filter-blocked')).toHaveAttribute('aria-pressed', 'false');
+    await expect(canvas.getByTestId('filter-ready')).toHaveAttribute('aria-pressed', 'false');
     await expect(canvas.queryByRole('button', { name: 'Clear all' })).toBeNull();
   }
 };
@@ -137,6 +137,33 @@ export const interactionCheckValues: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="chip"]')).toHaveTextContent(`Status:0 of ${count}`));
     await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-slot="chip"] button')!);
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="chip"]')).toBeNull());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+};
+
+/** Blocked is a field of the Filter menu with the values Yes and No: unchecking No leaves Yes, and the chip names it. */
+export const interactionBlockedField: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Filter' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Blocked/ }, { timeout: 10000 }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'No' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="chip"]')).toHaveTextContent('Blocked:Yes'));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+};
+
+/** The scope is a field of the Filter menu: pick an item to limit the view to its descendants, and its chip appears below the bar. */
+export const interactionScopeField: Story = {
+  args: { scopes: SCOPES, scopeLabel: 'Items page' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Filter' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Scope/ }, { timeout: 10000 }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Items page' }));
+    await waitFor(() => expect(canvas.getByTestId('scope')).toHaveTextContent('Items page'));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }

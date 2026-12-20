@@ -136,10 +136,10 @@ test.describe('roadmap', () => {
     await seed(lif);
     await app.goto('/items?q=Task');
     await expect(app.items.table()).toBeVisible();
-    await expect(app.items.viewButton('List')).toHaveAttribute('aria-pressed', 'true');
-    await app.items.viewButton('Roadmap').click();
+    await expect(app.items.viewSwitch()).toHaveAccessibleName('View: List');
+    await app.items.switchView('Roadmap');
     await expect(app.roadmap.grid()).toBeVisible();
-    await expect(app.items.viewButton('Roadmap')).toHaveAttribute('aria-pressed', 'true');
+    await expect(app.items.viewSwitch()).toHaveAccessibleName('View: Roadmap');
     expect(new URL(page.url()).searchParams.get('view')).toBe('roadmap');
     expect(new URL(page.url()).searchParams.get('q')).toBe('Task');
     await expect(app.roadmap.row('Task Open')).toBeVisible();
@@ -154,11 +154,11 @@ test.describe('roadmap', () => {
     await seed(lif);
     await app.goto('/items?view=roadmap&hidedone=1');
     await expect(app.roadmap.grid()).toBeVisible();
-    await app.items.viewButton('List').click();
+    await app.items.switchView('List');
     await expect(app.items.table()).toBeVisible();
     expect(new URL(page.url()).searchParams.get('hidedone')).toBe('1');
     expect(new URL(page.url()).searchParams.get('view')).toBeNull();
-    await app.items.viewButton('Roadmap').click();
+    await app.items.switchView('Roadmap');
     await expect(app.roadmap.row('Task Done')).toHaveCount(0);
   });
 
@@ -174,7 +174,7 @@ test.describe('roadmap', () => {
     });
     await app.goto('/items?view=roadmap');
     await expect(page.getByRole('heading', { level: 1, name: 'Items' })).toBeVisible();
-    await expect(app.items.viewButton('Roadmap')).toHaveAttribute('aria-pressed', 'true');
+    await expect(app.items.viewSwitch()).toHaveAccessibleName('View: Roadmap');
     await expect(page.getByRole('button', { name: 'View settings', exact: true })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible();
     await expect(app.roadmap.grid()).toHaveCount(0);

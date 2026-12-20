@@ -90,8 +90,13 @@ export class ItemsPage {
   /** The row of the open item. */
   selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
   details = (): Locator => this.page.getByTestId('details');
-  /** One option of the view switch in the toolbar: List or Roadmap; `aria-pressed` marks the shown one. */
-  viewButton = (name: 'List' | 'Roadmap') => this.page.getByRole('group', { name: 'View' }).getByRole('button', { name });
+  /** The view switch in the toolbar: one dropdown button named for the shown view ("View: List"). */
+  viewSwitch = () => this.page.getByRole('button', { name: /^View: / });
+  /** Opens the view switch and picks a view. */
+  async switchView(name: 'List' | 'Roadmap') {
+    await this.viewSwitch().click();
+    await this.page.getByRole('menuitemradio', { name }).click();
+  }
 }
 
 /** The Roadmap view of the items page (`/items?view=roadmap`): the tree of lines, the settings and the help. */
@@ -147,8 +152,7 @@ export class ItemToolbarPage {
   filterButton = () => this.group().getByRole('button', { name: /^Filter/ });
   sortButton = () => this.group().getByRole('button', { name: /^Sort/ });
   private popup = (name: string) => this.page.getByRole('dialog', { name });
-  blocked = () => this.page.getByTestId('filter-blocked');
-  blocking = () => this.page.getByTestId('filter-blocking');
+  ready = () => this.page.getByTestId('filter-ready');
   scope = () => this.page.getByTestId('scope');
   /** The reset of the toolbar (FoundNothing has one of the same name). */
   clearAll = () => this.page.locator('[data-slot="data-view-toolbar"]').getByRole('button', { name: 'Clear all' });

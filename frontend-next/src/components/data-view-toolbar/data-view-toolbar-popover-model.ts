@@ -35,9 +35,9 @@ export function fieldValues<T>(rows: readonly T[], state: DataViewState, columns
   return domainOf(rows, columns, state, id).map((value) => ({ value, count: hits.get(value) ?? 0 }))
 }
 
-/** The columns a sort key may still pick: every column that no other key uses. `index` is the key being edited (or `state.sort.length` for a new one). */
+/** The columns a sort key may still pick: every column that no other key uses, except a flag. `index` is the key being edited (or `state.sort.length` for a new one). */
 export const freeSortColumns = <T>(state: DataViewState, columns: readonly Column<T>[], index: number): Column<T>[] =>
-  columns.filter((c) => !state.sort.some((key, i) => i !== index && key.id === c.id))
+  columns.filter((c) => !c.flag && !state.sort.some((key, i) => i !== index && key.id === c.id))
 
 /** A new last key on the first free column, ascending; unchanged at the limit or when no column is free. */
 export function addSortKey<T>(state: DataViewState, columns: readonly Column<T>[]): DataViewState {

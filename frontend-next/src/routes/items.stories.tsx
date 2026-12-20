@@ -35,9 +35,22 @@ export const varRoadmap: Story = {
     const grid = await canvas.findByRole('treegrid', { name: 'Roadmap' }, LAZY);
     await waitFor(() => expect(within(grid).getAllByTestId('item-row').length).toBeGreaterThan(2));
     await expect(canvas.getByRole('heading', { level: 1, name: 'Items' })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Roadmap', pressed: true })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'View: Roadmap' })).toBeInTheDocument();
     await expect(canvas.queryByTestId('roadmap-summary')).toBeNull();
     await expect(within(grid).getAllByRole('progressbar').length).toBeGreaterThan(0);
+  }
+};
+
+/** Ready is on (`ready=1`): the rule of the CLI leaves out the containers, the work in progress, the blocked work and what sits under a done parent. */
+export const stateReady: Story = {
+  parameters: { app: { url: '/items?ready=1' } },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await canvas.findByTestId('filter-ready')).toHaveAttribute('aria-pressed', 'true');
+    // A container (the milestone, the epic) never counts as ready work, and the bar says how many of the items pass.
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`of ${items.length}`));
+    const shown = Number(/^(\d+)/.exec(canvasElement.querySelector('[data-slot="result"]')!.textContent!)![1]);
+    expect(shown).toBeGreaterThan(0);
+    expect(shown).toBeLessThan(items.length);
   }
 };
 
@@ -103,9 +116,11 @@ export const interactionSwitchView: Story = {
   parameters: { app: { url: '/items?q=drawer' } },
   play: async ({ canvas }) => {
     await canvas.findByRole('grid', { name: 'Items' });
-    await userEvent.click(canvas.getByRole('button', { name: 'Roadmap' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'View: List' }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Roadmap' }));
     await canvas.findByRole('treegrid', { name: 'Roadmap' }, LAZY);
-    await userEvent.click(canvas.getByRole('button', { name: 'List' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'View: Roadmap' }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'List' }));
     await canvas.findByRole('grid', { name: 'Items' });
   }
 };

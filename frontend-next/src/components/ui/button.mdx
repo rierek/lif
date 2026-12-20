@@ -52,6 +52,8 @@ flowchart LR
   Button --> Items
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
+  ReadyToggle["ReadyToggle (Molecule)"]
+  Button -->|"label=Ready"| ReadyToggle
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
   SideSheet["SideSheet (Molecule)"]
@@ -60,6 +62,8 @@ flowchart LR
   Button --> ToggleGroup
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
   Button -->|"label=View settings"| ViewSettingsMenu
+  ViewSwitcher["ViewSwitcher (Molecule)"]
+  Button --> ViewSwitcher
   classDef self stroke-width:3px
 ```
 

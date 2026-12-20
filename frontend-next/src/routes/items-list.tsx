@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
+import { scopableIds } from '@/lib/scope';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
@@ -42,11 +43,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
 
   useReturnFocus(itemId, held);
 
-  const scopable = useMemo(() => {
-    const parents = new Set<string>();
-    for (const row of all.values()) if (row.parentId) parents.add(row.parentId);
-    return parents;
-  }, [all]);
+  const scopable = useMemo(() => scopableIds(all.values()), [all]);
 
   const filtered = isFiltered(state);
   return (

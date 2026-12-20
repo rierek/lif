@@ -1,17 +1,16 @@
-import { Ban, Construction } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
 import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
-import { DataViewToolbar, type DataViewToolbarLabels } from '@/components/data-view-toolbar/data-view-toolbar';
+import { DataViewToolbar, type DataViewToolbarLabels, type ScopeOption } from '@/components/data-view-toolbar/data-view-toolbar';
+import { ReadyToggle } from '@/components/find/ready-toggle';
 import { Alert } from '@/components/ui/alert';
 import { Chip } from '@/components/ui/chip';
 import { Stack } from '@/components/ui/stack';
-import { ToggleGroup } from '@/components/ui/toggle-group';
 import type { Row } from '@/lib/live-store';
 
 export interface ItemToolbarProps {
-  /** The data view state the toolbar edits: search, facets, sort, switches and scope. */
+  /** The data view state the toolbar edits: search, facets, sort, Ready and scope. */
   state: DataViewState;
   /** `replace`: the change takes the place of the history entry (the rest of the typing of a search). */
   onChange: (state: DataViewState, replace: boolean) => void;
@@ -25,7 +24,9 @@ export interface ItemToolbarProps {
   scopeLabel: string | undefined;
   /** The server's message for the search text (a query it cannot parse); the last result stays on screen. */
   error: string | undefined;
-  /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after the Blocked and Blocking pair. */
+  /** The rows the view can be scoped to: the Filter menu offers them in its Scope field. */
+  scopes?: readonly ScopeOption[];
+  /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after Ready. */
   views?: ReactNode;
   /** The "View settings" cog (`ViewSettingsMenu`); it comes after the view switch. */
   settings?: ReactNode;
@@ -38,22 +39,15 @@ const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
 
-// The switches only lif has, as icons named and titled by their label: Ban (a no-entry sign) for an item that cannot go on,
-// Construction (a roadblock) for one that holds others up.
-const SWITCHES = [
-  { value: 'blocked', label: 'Blocked', 'data-testid': 'filter-blocked', icon: Ban },
-  { value: 'blocking', label: 'Blocking', 'data-testid': 'filter-blocking', icon: Construction }
-] as const;
-
 /**
- * The one toolbar of every list page: the FEK data-view toolbar as an icon bar, plus the switches only lif has (Blocked, Blocking) and the
- * scope chip. The controls come in a fixed order, Search, Filter, Sort, the Blocked and Blocking pair, `views`, `settings`, `help`; a page
- * leaves out a slot it does not need. Below the bar the filter chips and the scope chip share one style, and one Clear all resets all of
+ * The one toolbar of every list page: the FEK data-view toolbar as an icon bar, plus the quick filter Ready and the scope chip. The controls
+ * come in a fixed order, Search, Filter, Sort, Ready, `views`, `settings`, `help`, in groups cut by thin dividers; a page leaves out a slot
+ * it does not need. Blocked, Blocking and the scope are fields of the Filter menu. Below the bar the filter chips and the scope chip share one style, and one Clear all resets all of
  * them, the scope included. It edits the data-view state; the server filter follows from it (`toItemFilter`).
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, error, views, settings, help }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, error, views, settings, help }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -97,22 +91,15 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         extraChips={scopeChip}
         clear={clearFilters}
         active={filtered}
-        extra={
-          <ToggleGroup
-            label="Blocked or blocking"
-            multiple
-            options={SWITCHES}
-            value={SWITCHES.filter((s) => state[s.value]).map((s) => s.value)}
-            onValueChange={(on) => change({ ...shown, blocked: on.includes('blocked'), blocking: on.includes('blocking') })}
-          />
-        }
-        after={
+        scopes={scopes}
+        groups={[
+          <ReadyToggle on={state.ready} onChange={(ready) => change({ ...shown, ready })} />,
+          views,
           <>
-            {views}
             {settings}
             {help}
           </>
-        }
+        ]}
       />
       {error !== undefined && <Alert data-testid="search-error">{error}</Alert>}
     </Stack>

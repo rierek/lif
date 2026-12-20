@@ -32,10 +32,26 @@ function isBlocked(r: ItemRowFragment): boolean {
   return activeBlockers(r).length > 0 || (parent !== undefined && isBlocked(parent));
 }
 
-// ponytail: the search is a case-insensitive substring of the title; the server's Bleve syntax and the facets are not reproduced (no story filters).
+/** The row has an ancestor in an archive status (`excludeImplicitTerminal`). */
+function hasDoneAncestor(r: ItemRowFragment): boolean {
+  const parent = r.parentId === null ? undefined : byId(r.parentId);
+  return parent !== undefined && (archived.has(parent.status) || hasDoneAncestor(parent));
+}
+
+// ponytail: the search is a case-insensitive substring of the title, and of the other fields only those of the quick filter Ready (isBlocked,
+// excludeStatus, excludeType, excludeImplicitTerminal); the server's Bleve syntax and the other facets are not reproduced.
 function matching(f: ItemFilter | undefined): string[] {
   const q = f?.search?.toLowerCase();
-  return rows.filter((r) => !q || r.title.toLowerCase().includes(q)).map((r) => r.id);
+  return rows
+    .filter(
+      (r) =>
+        (!q || r.title.toLowerCase().includes(q)) &&
+        (f?.isBlocked == null || isBlocked(r) === f.isBlocked) &&
+        !f?.excludeStatus?.includes(r.status) &&
+        !f?.excludeType?.includes(r.type) &&
+        !(f?.excludeImplicitTerminal && hasDoneAncestor(r))
+    )
+    .map((r) => r.id);
 }
 
 function answer(name: string, variables: Record<string, unknown>): object {

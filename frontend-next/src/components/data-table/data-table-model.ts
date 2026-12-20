@@ -24,6 +24,8 @@ export interface Column<T> {
   cell?: (row: T) => ReactNode
   /** The glyph of the column's row in a filter menu. */
   glyph?: Glyph
+  /** A Yes/No flag (Blocked): a filter field only. Its chip names the shown values instead of counting them, and the sort menu leaves it out. */
+  flag?: boolean
 }
 
 /** What the table shows. The host owns it; the table reports each change. */

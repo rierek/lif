@@ -131,8 +131,8 @@ function DropdownMenuRadioGroup({ label, value, onValueChange, children }: { lab
   );
 }
 
-/** One value of a `DropdownMenuRadioGroup`: the label and a check at the end on the chosen one. The menu stays open on a pick, like a checkbox item. */
-function DropdownMenuRadioItem({ value, children }: { value: string; children: string }) {
+/** One value of a `DropdownMenuRadioGroup`: an optional glyph, the label and a check at the end on the chosen one. The menu stays open on a pick, like a checkbox item. */
+function DropdownMenuRadioItem({ value, glyph, children }: { value: string; glyph?: Glyph; children: string }) {
   return (
     <Menu.RadioItem
       data-slot="dropdown-menu-radio-item"
@@ -140,7 +140,10 @@ function DropdownMenuRadioItem({ value, children }: { value: string; children: s
       closeOnClick={false}
       className={cn(MENU_ROW, 'justify-between gap-6')}
     >
-      <Text variant="body">{children}</Text>
+      <span className="flex items-center gap-2">
+        {glyph && <Icon glyph={glyph} size="small" />}
+        <Text variant="body">{children}</Text>
+      </span>
       <Menu.RadioItemIndicator className="flex data-unchecked:invisible" keepMounted>
         <Icon glyph={Check} size="small" />
       </Menu.RadioItemIndicator>

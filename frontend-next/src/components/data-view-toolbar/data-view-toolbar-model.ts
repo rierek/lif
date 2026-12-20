@@ -41,12 +41,12 @@ export function checkedOf(choice: FacetChoice | undefined, domain: readonly stri
 /** The field without any choice: all its values show. */
 export const resetField = (state: DataViewState, id: string): DataViewState => withChoice(state, id, { include: [], exclude: [] })
 
-/** Search text, every field choice and the host's `blocked` and `blocking` flags are gone. Sort, hidden columns, mode and `scope` stay. */
-export const clearAll = (state: DataViewState): DataViewState => ({ ...state, search: "", facets: {}, blocked: false, blocking: false })
+/** Search text, every field choice and the host's `ready` flag are gone. Sort, hidden columns, mode and `scope` stay. */
+export const clearAll = (state: DataViewState): DataViewState => ({ ...state, search: "", facets: {}, ready: false })
 
-/** True when `clearAll` would change something that shows: search, a chip, or one of the two flags. */
+/** True when `clearAll` would change something that shows: search, a chip, or the flag. */
 export const hasFilter = <T>(state: DataViewState, columns: readonly Column<T>[]): boolean =>
-  state.search !== "" || state.blocked || state.blocking || chipsOf(state, columns).length > 0
+  state.search !== "" || state.ready || chipsOf(state, columns).length > 0
 
 /** The columns that offer a filter: those with a `facet` that are not hidden (a hidden column offers no filter, as in the table). */
 export const filterable = <T>(columns: readonly Column<T>[], hidden: readonly string[] = []): Column<T>[] => columns.filter((c) => c.facet && !hidden.includes(c.id))
@@ -64,7 +64,7 @@ export function chipsOf<T>(state: DataViewState, columns: readonly Column<T>[]):
 }
 
 /**
- * How many rows the state lets through: search, include and exclude values. The host's `blocked`, `blocking` and `scope` are not applied here.
+ * How many rows the state lets through: search, include and exclude values. The host's `ready` and `scope` are not applied here.
  * With `searched` the host has already applied the search to `rows`, so the text in `state.search` is not applied again.
  */
 export const shownCount = <T>(rows: readonly T[], state: DataViewState, columns: readonly Column<T>[], searched = false): number =>

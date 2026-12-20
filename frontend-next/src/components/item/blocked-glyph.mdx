@@ -7,9 +7,9 @@ import * as Stories from './blocked-glyph.stories';
 
 ## Purpose
 
-The blocked state of an item as one glyph: the `Ban` sign of the toolbar's Blocked switch in the danger colour. A free item shows nothing.
+The blocked state of an item as one glyph: the `Ban` sign of the toolbar's Blocked filter field in the danger colour. A free item shows nothing.
 
-Use it in the Blocked column of an item row (ItemRow, ItemTable). It is not a filter; the toolbar's Blocked switch filters.
+Use it in the Blocked column of an item row (ItemRow, ItemTable). It is not a filter; the Blocked field of the Filter menu filters.
 
 ## Preview
 
@@ -42,7 +42,7 @@ flowchart LR
 ## Decisions & Information
 
 - Blocked is its own column, not part of the title (owner decision 2026-12-19, beans-hzp3, plan sec. 20.4). It replaces the framed "blocked" mark that led the title (ItemTitle, retired).
-- The same glyph as the toolbar's Blocked switch, so the column and the filter read as one thing.
+- The same glyph as the Blocked field of the Filter menu, so the column and the filter read as one thing.
 
 ### Information
 

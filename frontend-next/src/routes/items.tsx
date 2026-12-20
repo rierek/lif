@@ -17,6 +17,8 @@ import { Button } from '@/components/ui/button';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { blockingIds, useBlockedIds } from '@/lib/blocked';
+import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useSnapshot } from '@/lib/use-items';
 import { useItemSheet } from '@/lib/use-item-sheet';
@@ -60,13 +62,23 @@ export function ItemsPage() {
   const switchView = (view: ItemsView) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
   const setSettings = (next: Partial<PageSettings>) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace: true });
 
-  const found = useFound(useMemo(() => toItemFilter(state), [state]));
+  const found = useFound(useMemo(() => toItemFilter(state, workflow), [state, workflow]));
   const roadmap = page.view === 'roadmap';
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.
   const [counted, setCounted] = useState<RoadmapCount | null>(null);
   const count = (roadmap && counted) || { rows: found.rows, total: all.size };
-  const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
+  const blocked = useBlockedIds();
+  const blocking = useMemo(() => blockingIds([...all.values()], (status) => workflow.status(status).archive), [all, workflow]);
+  const columns = useMemo(() => findColumns(workflow, tagOptions(all.values()), { blocked, blocking }), [workflow, all, blocked, blocking]);
+  const scopes = useMemo(
+    () =>
+      [...scopableIds(all.values())]
+        .flatMap((id) => all.get(id) ?? [])
+        .map((row) => ({ value: row.id, label: row.title }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [all]
+  );
   const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
 
   // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button, or on `?` in the tree.
@@ -94,6 +106,7 @@ export function ItemsPage() {
             rows={count.rows}
             total={count.total}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
+            scopes={scopes}
             error={found.error}
             views={<ViewSwitcher value={page.view} onValueChange={switchView} />}
             settings={

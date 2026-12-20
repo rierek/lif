@@ -56,7 +56,7 @@ flowchart LR
 ## Decisions & Information
 
 - A Page only wires state to Organisms: the URL to the view, the live store to the rows, the side sheet to the open item (`src/lib/use-item-sheet.ts`).
-- The view switch reads "List | Roadmap" ("Roadmap" is the word of the terminal interface). List is the default and opens first. The views are listed once, in `ITEMS_VIEWS` (`src/lib/view-url.ts`).
+- The view switch is one dropdown button that lists List and Roadmap ("Roadmap" is the word of the terminal interface). List is the default and opens first. The views are listed once, in `ITEMS_VIEWS` (`src/lib/view-url.ts`).
 - Switching the view is one Back step. A setting (Hide done, fold completed runs, Progress) replaces the entry.
 - The View settings cog holds what tunes the shown view: the Columns in List, the Options (Hide done, Fold completed runs) in Roadmap. The Roadmap settings stay in the URL while List shows, so they are as they were when the person comes back.
 - The Roadmap view has no list of its own: its table is the List view. An old `/roadmap` link redirects to `/items?view=roadmap` with its search keys; `layout=list` leads to List.
@@ -70,6 +70,20 @@ flowchart LR
 The List view, the Roadmap view, an item open, the item at full width, a project without items, and the Roadmap view with no line, every line done, done work hidden and a search without match.
 
 ## States
+
+### Ready
+
+#### Purpose
+
+Ready is on (`ready=1`): only the work that can start now shows, by the rule of `lif list --ready`.
+
+#### Preview
+
+<Canvas of={Stories.stateReady} />
+
+#### Decisions & Information
+
+The server applies the rule (`readyFilter` in `find/item-filter.ts`); the Storybook fake client reproduces its four fields.
 
 ### ItemPreview
 
@@ -185,7 +199,7 @@ None recorded.
 
 ## Accessibility
 
-Landmarks from the AppShell (`aside`, `banner`, `main`); one `h1`, "Items", from the PageHeader in both views. The view switch is a group named View of two toggle buttons, List and Roadmap; the pressed one has `aria-pressed`. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. On a phone the side sheet is a modal over the list.
+Landmarks from the AppShell (`aside`, `banner`, `main`); one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. On a phone the side sheet is a modal over the list.
 
 In Roadmap the tree is a `treegrid` named Roadmap with one tab stop: j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item or folds a group, Escape clears the search or closes the item, `?` opens the help with these keys. The side sheet takes the focus at its title and returns it to the row.
 
@@ -201,5 +215,5 @@ The switch from List to Roadmap and back, and every Roadmap row opening its deta
 
 - `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the open item.
 - Page settings: `view=roadmap` (no value is List), `hidedone=1`, `fold=0` and `progress=0` for the Roadmap view.
-- In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `blocked=1` and `blocking=1` the switches, `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.
+- In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `ready=1` the quick filter Ready (the Blocked and Blocking fields are `f.blocked=Yes` and `f.blocking=Yes`; old links with `blocked=1` or `blocking=1` still read as those), `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.
 - Data: the rows of the live store (`useSnapshot`, the `ItemChanged` subscription), the workflow (statuses, types, priorities) for sections, order, lines and done work, the blocked marks of the server. The side sheet loads the item body on open.

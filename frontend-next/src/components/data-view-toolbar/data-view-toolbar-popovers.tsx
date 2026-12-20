@@ -1,5 +1,5 @@
 import { Popover } from "@base-ui/react/popover"
-import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Search, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Search, Target, X } from "lucide-react"
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 
 import type { Column } from "@/components/data-table/data-table"
@@ -9,7 +9,7 @@ import { Icon } from "@/components/ui/icon"
 import { MENU_FIELD, MENU_FIELD_INPUT, MENU_FOOTER, MENU_MARKER, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
 import { MAX_SORT, type DataViewState } from "@/components/data-view/data-view"
 import { cn } from "@/lib/utils"
-import type { DataViewToolbarLabels } from "./data-view-toolbar"
+import type { DataViewToolbarLabels, ScopeOption } from "./data-view-toolbar"
 import { filterable, stateKey, checkedOf } from "./data-view-toolbar-model"
 import { addSortKey, fieldValues, freeSortColumns, moveSortKey, removeSortKey, setSortKey, withChecked } from "./data-view-toolbar-popover-model"
 
@@ -105,11 +105,16 @@ interface FilterProps<T> extends Common<T> {
   rows: readonly T[]
   searched?: boolean
   renderValue: (field: string, value: string) => ReactNode
+  /** The rows the view can be limited to: a Scope field after the others picks one (`state.scope`). */
+  scopes?: readonly ScopeOption[]
   /** Something is set that the reset row clears. */
   active: boolean
   /** The reset row of the field list: Clear all. */
   onClear: () => void
 }
+
+/** The id of the Scope field in the field list; no column has it. */
+const SCOPE = "scope"
 
 const choiceSize = (state: DataViewState, id: string) => {
   const choice = Object.hasOwn(state.facets, id) ? state.facets[id] : undefined
@@ -117,7 +122,7 @@ const choiceSize = (state: DataViewState, id: string) => {
 }
 
 /** One popover: a searchable list of fields; a field opens its values, each a checkbox with its count, and an All box above them. Checked values show. */
-export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, rows, searched, onChange, labels, counted, total, renderValue, active, onClear }: FilterProps<T>) {
+export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, rows, searched, onChange, labels, counted, total, renderValue, scopes, active, onClear }: FilterProps<T>) {
   const [field, setField] = useState<string | null>(null)
   const [term, setTerm] = useState("")
   const uid = useId()
@@ -131,8 +136,45 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
     setTerm("")
   }
 
+  const header = (title: string) => (
+    <div className="flex items-center gap-1">
+      <Button icon={ChevronLeft} label={labels.back} onClick={back} />
+      <span className="font-semibold">{title}</span>
+    </div>
+  )
+
+  if (scopes && field === SCOPE) {
+    const options = scopes.filter((o) => o.label.toLowerCase().includes(needle))
+    return (
+      <Popup open={open} onOpenChange={onOpenChange} onClosed={back} trigger={trigger} title={labels.scope} result={labels.result(counted, total)}>
+        {header(labels.scope)}
+        <SearchField label={labels.searchValues} value={term} onChange={setTerm} />
+        <ul aria-label={labels.scope} className="flex flex-col">
+          {options.map((o) => (
+            <li key={o.value}>
+              <button type="button" aria-pressed={state.scope === o.value} onClick={() => onChange({ ...state, scope: state.scope === o.value ? null : o.value })} className={cn(MENU_ROW, "justify-between")}>
+                <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                {state.scope === o.value && <Icon glyph={Check} size="small" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {options.length === 0 && <p className="px-2 py-1 text-text-muted">{labels.noValues}</p>}
+        <div className={MENU_FOOTER}>
+          <Button appearance="ghost" icon={X} disabled={state.scope === null} onClick={() => onChange({ ...state, scope: null })} className={FOOTER_BUTTON}>
+            {labels.removeField(labels.scope)}
+          </Button>
+        </div>
+      </Popup>
+    )
+  }
+
   if (!column) {
-    const shown = fields.filter((c) => c.title.toLowerCase().includes(needle))
+    const entries = [
+      ...fields.map((c) => ({ id: c.id, title: c.title, glyph: c.glyph, set: choiceSize(state, c.id) })),
+      ...(scopes ? [{ id: SCOPE, title: labels.scope, glyph: Target, set: state.scope === null ? 0 : 1 }] : [])
+    ]
+    const shown = entries.filter((c) => c.title.toLowerCase().includes(needle))
     return (
       <Popup open={open} onOpenChange={onOpenChange} onClosed={back} trigger={trigger} title={labels.filter} result={labels.result(counted, total)}>
         <SearchField label={labels.searchFields} value={term} onChange={setTerm} />
@@ -149,7 +191,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
               >
                 {c.glyph && <Icon glyph={c.glyph} size="small" />}
                 <span className="min-w-0 flex-1 truncate">{c.title}</span>
-                {choiceSize(state, c.id) > 0 && <span className={MENU_MARKER}>{choiceSize(state, c.id)}</span>}
+                {c.set > 0 && <span className={MENU_MARKER}>{c.set}</span>}
                 <Icon glyph={ChevronRight} size="small" dim />
               </button>
             </li>
@@ -174,10 +216,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
   const set = (next: string[]) => onChange(withChecked(state, column.id, domain, next))
   return (
     <Popup open={open} onOpenChange={onOpenChange} onClosed={back} trigger={trigger} title={column.title} result={labels.result(counted, total)}>
-      <div className="flex items-center gap-1">
-        <Button icon={ChevronLeft} label={labels.back} onClick={back} />
-        <span className="font-semibold">{column.title}</span>
-      </div>
+      {header(column.title)}
       <SearchField label={labels.searchValues} value={term} onChange={setTerm} />
       {domain.length > 0 && (
         <div className="px-2">

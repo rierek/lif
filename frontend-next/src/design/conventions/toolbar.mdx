@@ -16,11 +16,11 @@ Every list page: Items (`src/routes/items.tsx`), in its List and Roadmap views (
 ## Behaviour
 
 1. The toolbar has one form: the compact icon bar. Search is an icon that opens into a field; Filter and Sort are icon buttons with a count; there is no open search box and no labelled button.
-2. The controls stand in this order, each present only when the page needs it: Search, Filter, Sort | the Blocked and Blocking pair | the view switch (only when the page has more than one view) | the "View settings" cog | Help. Items, in both views: Search, Filter, Sort, pair, view switch (List, Roadmap), cog, Help. A control a page leaves out does not move the others.
+2. The controls stand in this order, each present only when the page needs it: Search, Filter, Sort | Ready | the view switch (only when the page has more than one view) | the "View settings" cog and Help. Items, in both views: Search, Filter, Sort, Ready, view switch (a dropdown button named for the shown view: List, Roadmap), cog, Help. Thin dividers cut the groups; a phone drops them. A control a page leaves out does not move the others.
 3. The order is set by `ItemToolbar` (the slots `views`, `settings`, `help`), not by each page.
 4. The "View settings" cog (`Settings` glyph) is the one place for everything that tunes the current view: a group "Columns" with a checkbox item per column (the List view only), a separator, and a group "Options" with the options of the view (Roadmap: Hide done, Fold completed runs). A page with only one group shows only that group. There is no separate Columns button.
 5. The menu loads on the first focus, hover or press of the cog, so the first load stays under its size budget.
-6. The search text, the filter chips and the scope show below the bar in one chip style. The Blocked and Blocking pair stays in the bar as pressed icon buttons; a pressed one shows the grey wash and the inset ring.
+6. The search text, the filter chips and the scope show below the bar in one chip style. Blocked, Blocking and the scope are fields of the Filter menu and show as chips; Ready is the one quick filter in the bar, a button that shows its on state by the brand tint and a ring.
 7. One reset clears everything, the scope included, named "Clear all". The toolbar and FoundNothing offer it under the same name.
 
 ## Exceptions

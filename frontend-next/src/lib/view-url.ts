@@ -1,4 +1,4 @@
-import { FACET_FIELDS } from '@/components/find/item-filter';
+import { FACET_FIELDS, YES } from '@/components/find/item-filter';
 import { decode, encode, type DataViewState, type UrlBase } from '@/components/data-view/data-view';
 
 /**
@@ -126,7 +126,7 @@ function readHidden(params: URLSearchParams, base: UrlBase): string[] {
  */
 function cleanFacets(facets: DataViewState['facets']): DataViewState['facets'] {
   const clean: DataViewState['facets'] = {};
-  for (const field of Object.keys(FACET_FIELDS)) {
+  for (const field of FACET_FIELDS) {
     const choice = facets[field];
     if (!choice) continue;
     const include = choice.include.filter((v) => !choice.exclude.includes(v));
@@ -147,5 +147,16 @@ export const searchToView = (search: ViewSearch, narrow = false): DataViewState 
   params.delete('hide');
   params.delete('show');
   const state = { ...decode(params.toString(), base), hidden };
-  return { ...state, facets: cleanFacets(state.facets), sort: state.sort.filter((key) => key.id !== 'relevance') };
+  return { ...state, facets: cleanFacets(withLegacyFlags(state.facets, params)), sort: state.sort.filter((key) => key.id !== 'relevance') };
 };
+
+/** `blocked=1` and `blocking=1` were two switches of the bar. An old link still reads: each is now the field of that name set to Yes. */
+function withLegacyFlags(facets: DataViewState['facets'], params: URLSearchParams): DataViewState['facets'] {
+  const next = { ...facets };
+  for (const field of ['blocked', 'blocking']) {
+    if (params.get(field) !== '1') continue;
+    const choice = next[field] ?? { include: [], exclude: [] };
+    next[field] = { ...choice, include: [...new Set([...choice.include, YES])] };
+  }
+  return next;
+}

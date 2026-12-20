@@ -12,21 +12,21 @@ const controls = (page: Page) =>
     .locator('button')
     .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent ?? ''));
 
-const COMMON = ['Search items', 'Filter', 'Sort', 'Blocked', 'Blocking'];
+const COMMON = ['Search items', 'Filter', 'Sort', 'Ready'];
 
 test.describe('the toolbar convention', () => {
-  test('List: Search, Filter, Sort, the Blocked and Blocking pair, the view switch, the view settings cog, Help', async ({ page, lif, app }) => {
+  test('List: Search, Filter, Sort, Ready, the view switch, the view settings cog, Help', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
     await expect(app.items.table()).toBeVisible();
-    expect(await controls(page)).toEqual([...COMMON, 'List', 'Roadmap', 'View settings', 'Help']);
+    expect(await controls(page)).toEqual([...COMMON, 'View: List', 'View settings', 'Help']);
   });
 
   test('Roadmap: the same order as List; only Help names the key `?`', async ({ page, lif, app }) => {
     await lif.create('Line', { type: 'milestone', status: 'in-progress' });
     await app.goto('/items?view=roadmap');
     await expect(app.roadmap.grid()).toBeVisible();
-    expect(await controls(page)).toEqual([...COMMON, 'List', 'Roadmap', 'View settings', 'Help (?)']);
+    expect(await controls(page)).toEqual([...COMMON, 'View: Roadmap', 'View settings', 'Help (?)']);
   });
 
   test('Help in the List view opens the plain legend: types, statuses and priorities, no tree keys', async ({ page, lif, app }) => {
@@ -67,7 +67,7 @@ test.describe('the toolbar convention', () => {
     await expect(page.getByRole('menu')).toHaveCount(0);
 
     // Back in the List view the cog holds the columns again, and no options.
-    await app.items.viewButton('List').click();
+    await app.items.switchView('List');
     await expect(app.items.table()).toBeVisible();
     await page.getByRole('button', { name: 'View settings' }).click();
     await expect(page.getByRole('group', { name: 'Columns' }).getByRole('menuitemcheckbox', { name: 'Status' })).toBeVisible();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import type { Column } from "@/components/data-table/data-table"
 import type { DataViewState } from "@/components/data-view/data-view"
@@ -21,6 +21,8 @@ export interface DataViewToolbarLabels {
   /** The name of the Sort trigger when `n` sort keys are set. */
   sortSet: (n: number) => string
   fields: string
+  /** The name of the Scope field (see `scopes`). */
+  scope: string
   searchFields: string
   searchValues: string
   noFields: string
@@ -58,6 +60,7 @@ export const DEFAULT_LABELS: DataViewToolbarLabels = {
   filterSet: (n) => `Filter, ${n} set`,
   sortSet: (n) => `Sort, ${n} ${n === 1 ? "key" : "keys"}`,
   fields: "Fields",
+  scope: "Scope",
   searchFields: "Search fields",
   searchValues: "Search values",
   noFields: "No field matches.",
@@ -80,6 +83,14 @@ export const DEFAULT_LABELS: DataViewToolbarLabels = {
   result: (shown, total) => `${shown} of ${total}`,
 }
 
+/** One item a view can be scoped to. */
+export interface ScopeOption {
+  /** The row id, what `state.scope` holds. */
+  value: string
+  /** What the Scope field lists. */
+  label: string
+}
+
 export interface DataViewToolbarProps<T> {
   /** The view's state; the toolbar reads search, include and exclude values and sort keys. */
   state: DataViewState
@@ -89,7 +100,7 @@ export interface DataViewToolbarProps<T> {
   columns: readonly Column<T>[]
   /** The rows of the view, before search and filters: they give the counts and the total. */
   rows: readonly T[]
-  /** The number of rows that pass, when the host counts (a server does, or `blocked` and `scope` narrow the rows). Default: search, include and exclude values applied to `rows`. */
+  /** The number of rows that pass, when the host counts (a server does, or `ready` and `scope` narrow the rows). Default: search, include and exclude values applied to `rows`. */
   shown?: number
   /**
    * The host has already applied the search text to `rows` (a server did, with its own syntax), so the toolbar does not apply it again to count:
@@ -103,8 +114,12 @@ export interface DataViewToolbarProps<T> {
   before?: ReactNode
   /** Content at the end of the group, inside its border (a column menu, say). */
   menu?: ReactNode
-  /** Content right after the group: host toggles such as Blocked, Blocking or a scope chip. */
+  /** Content right after the group: a host toggle. */
   extra?: ReactNode
+  /** Compact only: the groups after Search, Filter and Sort, each behind a thin divider (a narrow bar drops the dividers and keeps the order). */
+  groups?: readonly ReactNode[]
+  /** The rows the view can be limited to (`state.scope`): the Filter menu gets a Scope field that sets one. Leave it out for a view without scopes. */
+  scopes?: readonly ScopeOption[]
   /** Content after that, at the end of the row. A compact bar shows it right after the group, so the bar ends with it. */
   after?: ReactNode
   /**
@@ -128,6 +143,9 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 /** The icon bar's Filter and Sort triggers: an icon `Button` that grows to make room for its count. */
 const ICON_CELL = "w-auto min-w-(--control-height) gap-1 px-1.5 data-popup-open:bg-inset data-popup-open:text-text"
 const ICON_COUNT = "text-xs font-semibold text-brand"
+/** A thin line between two groups of the icon bar. A narrow bar has no room for it. */
+const Divider = () => <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border @max-md:hidden" />
+
 /** A cell of the button group. */
 const CELL = cn("inline-flex min-h-(--control-height) items-center gap-1.5 px-3 text-sm text-text hover:bg-inset data-popup-open:bg-inset", FOCUS)
 const BADGE = "rounded-sm bg-brand px-1.5 text-xs font-semibold text-brand-text"
@@ -168,6 +186,8 @@ export function DataViewToolbar<T>({
   before,
   menu,
   extra,
+  groups,
+  scopes,
   after,
   renderValue,
   className,
@@ -181,6 +201,8 @@ export function DataViewToolbar<T>({
   const filterPopup = usePopupTrigger(loadPopovers)
   const sortPopup = usePopupTrigger(loadPopovers)
   const chips = chipsOf(state, columns)
+  // The Scope field is a filter field too: it counts on the Filter trigger like a chip.
+  const filterCount = chips.length + (scopes && state.scope !== null ? 1 : 0)
   const counted = useMemo(() => shown ?? shownCount(rows, state, columns, searched), [shown, rows, state, columns, searched])
   const text = (field: string, value: string): ReactNode => renderValue?.(field, value) ?? (value === "" ? labels.noValue : value)
   const FilterPopover = filterPopup.mod?.FilterPopover
@@ -228,7 +250,7 @@ export function DataViewToolbar<T>({
     </button>
   )
   const result = (
-    <span role="status" data-slot="result" className={cn("whitespace-nowrap text-text-muted", compact && !active && "sr-only")}>
+    <span role="status" data-slot="result" className={cn("whitespace-nowrap text-text-muted", compact && (!active ? "sr-only" : "@max-md:sr-only"))}>
       {labels.result(counted, total ?? rows.length)}
     </span>
   )
@@ -256,21 +278,21 @@ export function DataViewToolbar<T>({
             />
           )}
           {compact ? (
-            <Button {...filterPopup.props} label={chips.length > 0 ? labels.filterSet(chips.length) : labels.filter} icon={FilterIcon} className={ICON_CELL}>
-              {chips.length > 0 && (
+            <Button {...filterPopup.props} label={filterCount > 0 ? labels.filterSet(filterCount) : labels.filter} icon={FilterIcon} className={ICON_CELL}>
+              {filterCount > 0 && (
                 <span aria-hidden className={ICON_COUNT} data-slot="filter-count">
-                  {chips.length}
+                  {filterCount}
                 </span>
               )}
             </Button>
           ) : (
-            <button {...filterPopup.props} aria-label={chips.length > 0 ? labels.filterSet(chips.length) : undefined} className={CELL}>
+            <button {...filterPopup.props} aria-label={filterCount > 0 ? labels.filterSet(filterCount) : undefined} className={CELL}>
               <FilterIcon />
               {labels.filter}
-              {chips.length > 0 && " "}
-              {chips.length > 0 && (
+              {filterCount > 0 && " "}
+              {filterCount > 0 && (
                 <span aria-hidden className={BADGE} data-slot="filter-count">
-                  {chips.length}
+                  {filterCount}
                 </span>
               )}
             </button>
@@ -298,6 +320,13 @@ export function DataViewToolbar<T>({
           {menu}
         </div>
         {extra}
+        {compact &&
+          groups?.filter((group) => group).map((group, i) => (
+            <Fragment key={i}>
+              <Divider />
+              {group}
+            </Fragment>
+          ))}
         {compact ? (
           after
         ) : (
@@ -311,15 +340,23 @@ export function DataViewToolbar<T>({
       </div>
       {(chips.length > 0 || (compact && (active || extraChips))) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
+          {/* The result line of the bar moves here on a phone, where the bar has no room for it. */}
+          {compact && active && (
+            <span aria-hidden className="whitespace-nowrap text-text-muted @md:hidden">
+              {labels.result(counted, total ?? rows.length)}
+            </span>
+          )}
           {chips.map((chip) => {
             // One chip per field: how many of its values show. The button gives the field all its values back.
             const domain = domainOf(rows, columns, state, chip.field)
-            const shown = checkedOf({ include: chip.include, exclude: chip.exclude }, domain).length
+            const checked = checkedOf({ include: chip.include, exclude: chip.exclude }, domain)
+            // A Yes/No flag names its shown values ("Blocked: Yes"); any other field counts them ("Status: 2 of 5").
+            const value = columns.find((c) => c.id === chip.field)?.flag && checked.length > 0 ? checked.map((v) => text(chip.field, v)) : labels.chipValue(checked.length, domain.length)
             return (
               <span key={chip.field} data-slot="chip" className="inline-flex flex-wrap items-center gap-1 rounded-md border border-border bg-group px-2 py-1">
                 <span className="font-semibold text-text-muted">{chip.title}:</span>
                 <span className="inline-flex items-center gap-0.5 rounded bg-inset pl-1.5">
-                  {labels.chipValue(shown, domain.length)}
+                  {value}
                   <button
                     type="button"
                     aria-label={labels.removeField(chip.title)}
@@ -350,6 +387,7 @@ export function DataViewToolbar<T>({
           counted={counted}
           total={total ?? rows.length}
           renderValue={text}
+          scopes={scopes}
           active={active}
           onClear={() => onChange(clear(state))}
         />

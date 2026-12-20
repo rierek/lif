@@ -39,6 +39,7 @@ const shippedModuleGuard = (): Plugin => ({
 // urql keys a request by parsing it only when the document is a string; every operation here is a typed
 // DocumentNode (src/graphql/generated.ts), so the GraphQL parser (1.6 KB gzip of the first load) is dead weight.
 // A string document fails in the production build with the message below; the dev server and the tests keep the real parser.
+// On an urql update, check that `parse` is still used only by `keyDocument` (src/graphql/documents.test.ts forbids string documents).
 const GRAPHQL_WEB = '@0no-co/graphql.web';
 const noGraphqlParser = (): Plugin => ({
   name: 'lif-no-graphql-parser',

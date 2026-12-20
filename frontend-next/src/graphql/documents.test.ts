@@ -65,9 +65,25 @@ it('sends every mutation with an ifMatch', () => {
   }
 });
 
+// The production build has no GraphQL parser (vite.config.ts), so a string document would only fail there.
+const INLINE_DOCUMENT = /\bgql\s*[`(]|\bgraphql\s*\(\s*[`'"]/;
+// The string must open like a document (`{`, an operation keyword): `query: '?raw'` of an asset import is none.
+const OPENS = "[`'\"]\\s*(?:\\{|(?:query|mutation|subscription|fragment)\\b)";
+const STRING_DOCUMENT = new RegExp(`\\b(?:query|mutation|subscription)\\s*:\\s*${OPENS}|\\.(?:query|mutation|subscription)\\(\\s*${OPENS}`);
+
 it('keeps documents out of the code: they live in .graphql files only', () => {
   const code = files(src).filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.test.ts') && !f.endsWith('generated.ts'));
   for (const file of code) {
-    expect(readFileSync(file, 'utf-8'), file).not.toMatch(/\bgql\s*[`(]|\bgraphql\s*\(\s*[`'"]/);
+    const text = readFileSync(file, 'utf-8');
+    expect(text, file).not.toMatch(INLINE_DOCUMENT);
+    expect(text, file).not.toMatch(STRING_DOCUMENT);
   }
+});
+
+it('recognises a string document handed to urql', () => {
+  expect("client.query('{ items { id } }', {})").toMatch(STRING_DOCUMENT);
+  expect('client.mutation(`mutation { x }`, {})').toMatch(STRING_DOCUMENT);
+  expect("useQuery({ query: '{ items { id } }' })").toMatch(STRING_DOCUMENT);
+  expect('client.query(ItemBodyDocument, {})').not.toMatch(STRING_DOCUMENT);
+  expect('useQuery({ query: ItemBodyDocument })').not.toMatch(STRING_DOCUMENT);
 });

@@ -6,18 +6,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { MAX_SORT, type DataViewState } from "@/components/data-view/data-view"
 import { cn } from "@/lib/utils"
 import type { DataViewToolbarLabels } from "./data-view-toolbar"
-import {
-  addSortKey,
-  fieldValues,
-  filterable,
-  freeSortColumns,
-  moveSortKey,
-  removeSortKey,
-  setSortKey,
-  stateKey,
-  checkedOf,
-  withChecked,
-} from "./data-view-toolbar-model"
+import { filterable, stateKey, checkedOf } from "./data-view-toolbar-model"
+import { addSortKey, fieldValues, freeSortColumns, moveSortKey, removeSortKey, setSortKey, withChecked } from "./data-view-toolbar-popover-model"
 
 // The popups of the toolbar. `data-view-toolbar.tsx` imports this file on the first hover, focus or press of the filter or sort
 // trigger, so the Base UI popover code stays out of the first load.

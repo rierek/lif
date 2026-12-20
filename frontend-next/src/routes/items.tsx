@@ -2,6 +2,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import ItemsList from '@/routes/items-list';
+import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
 import { findColumns } from '@/components/find/find-columns';
 import { toItemFilter } from '@/components/find/item-filter';
@@ -56,13 +57,15 @@ export function ItemsPage() {
   );
   // Switching the view is one Back step, with search, filters, sort, scope and the open item as they are. A setting replaces the
   // entry: it is no step of the view to go back to.
-  const setPage = (next: Partial<PageSettings>, replace: boolean) =>
-    navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace, ...(replace ? {} : { state: () => ({}) }) });
-  const switchView = (view: ItemsView) => setPage({ view }, false);
-  const setSettings = (next: Partial<PageSettings>) => setPage(next, true);
+  const switchView = (view: ItemsView) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
+  const setSettings = (next: Partial<PageSettings>) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace: true });
 
   const found = useFound(useMemo(() => toItemFilter(state), [state]));
   const roadmap = page.view === 'roadmap';
+  // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
+  // the done work); until it has, or in List, the count is that of the search and filters.
+  const [counted, setCounted] = useState<RoadmapCount | null>(null);
+  const count = (roadmap && counted) || { rows: found.rows, total: all.size };
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
   const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
 
@@ -88,8 +91,8 @@ export function ItemsPage() {
             state={state}
             onChange={change}
             columns={columns}
-            rows={found.rows}
-            total={all.size}
+            rows={count.rows}
+            total={count.total}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             error={found.error}
             views={<ViewSwitcher value={page.view} onValueChange={switchView} />}
@@ -144,6 +147,7 @@ export function ItemsPage() {
                 onOpen={sheet.open}
                 onClose={sheet.close}
                 onHelp={askHelp}
+                onCount={setCounted}
               />
             </Suspense>
           ) : (

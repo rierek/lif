@@ -118,11 +118,15 @@ test.describe('roadmap', () => {
   test('hide done is a setting in the URL: it hides the done task and the closed group, and survives a reload', async ({ lif, app, page }) => {
     await seed(lif);
     await app.goto('/items?view=roadmap');
+    const count = page.locator('[data-slot="result"]');
+    await expect(count).toHaveText('6 items');
     await app.roadmap.settings().click();
     await app.roadmap.setting('Hide done').click();
     await expect(page).toHaveURL(/hidedone=1/);
     await page.keyboard.press('Escape');
     await expect(app.roadmap.row('Task Done')).toHaveCount(0);
+    // The toolbar counts what the tree can show: the three open items.
+    await expect(count).toHaveText('3 items');
     await page.reload();
     await expect(app.roadmap.row('Task Open')).toBeVisible();
     await expect(app.roadmap.row('Completed')).toHaveCount(0);

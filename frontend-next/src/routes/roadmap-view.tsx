@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { isFiltered } from '@/components/find/facet-state';
 import { FoundNothing } from '@/components/find/found-nothing';
@@ -16,6 +16,12 @@ import { useSnapshot } from '@/lib/use-items';
 import type { PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
+/** What the tree counts: the found rows it shows and how many rows it holds (hidden types and, with Hide done, done work left out). */
+export interface RoadmapCount {
+  rows: Found['rows'];
+  total: number;
+}
+
 interface RoadmapViewProps {
   state: DataViewState;
   onChange: (next: DataViewState, replace?: boolean) => void;
@@ -30,6 +36,8 @@ interface RoadmapViewProps {
   onClose: () => void;
   /** The `?` key asks for the help. */
   onHelp: () => void;
+  /** Called with what the tree counts, for the toolbar of the page; `null` when the view leaves. */
+  onCount: (count: RoadmapCount | null) => void;
 }
 
 /**
@@ -37,7 +45,7 @@ interface RoadmapViewProps {
  * with the View settings (hide done, fold done runs, progress) and the help, is the page's, so it shows while this view loads. The view
  * loads on its first use, so it stays out of the first load of the page.
  */
-export default function RoadmapView({ state, onChange: change, found, settings, onSettings: setSettings, itemId, onOpen, onClose, onHelp }: RoadmapViewProps) {
+export default function RoadmapView({ state, onChange: change, found, settings, onSettings: setSettings, itemId, onOpen, onClose, onHelp, onCount }: RoadmapViewProps) {
   const { hideDone, fold, progress } = settings;
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
@@ -51,6 +59,16 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
     () => flatten(model, workflow, { filtering, matched, hideDone, fold, sort: state.sort }, folds.expanded),
     [model, workflow, filtering, matched, hideDone, fold, state.sort, folds.expanded]
   );
+
+  // The toolbar counts what the tree can show: not the types the roadmap hides, and with Hide done not the done work.
+  const count = useMemo(() => {
+    const kept = new Set(model.rows.filter((row) => !(hideDone && workflow.status(row.status).archive)).map((row) => row.id));
+    return { rows: found.filter((row) => kept.has(row.id)), total: kept.size };
+  }, [model, found, hideDone, workflow]);
+  useEffect(() => {
+    onCount(count);
+    return () => onCount(null);
+  }, [count, onCount]);
 
   const escape = () => {
     if (state.search !== '') change({ ...state, search: '' });

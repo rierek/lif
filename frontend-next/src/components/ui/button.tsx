@@ -56,14 +56,14 @@ export type ButtonProps = Content & {
   appearance?: 'ghost' | 'outline' | 'link' | 'danger';
   /** `default` is `--control-height`; `small` is a 24 px box for rows, with the hit area of the row. */
   size?: 'default' | 'small';
-  /** Classes of a composer that owns the look around it (ToggleGroup options); not for one-off styling. */
+  /** Classes of a composer that owns the look around it (ReadyToggle); not for one-off styling. */
   className?: string;
 } & Omit<ComponentProps<'button'>, 'children' | 'className'>;
 
 /**
  * A native `<button type="button">`. The variant follows from the content, never set: `icon` without text is the icon variant
  * (square, `--control-height`), `icon` with text is icon-text, text alone is text; `data-variant` names it.
- * Selection belongs to ToggleGroup, so there is no pressed state. No Base UI Button: it adds about 2 KB gzip to the first load
+ * It has no pressed state of its own; a composer sets `aria-pressed` and the look (ReadyToggle). No Base UI Button: it adds about 2 KB gzip to the first load
  * and nothing a native button lacks here.
  */
 export function Button({ icon, label, children, appearance = 'ghost', size = 'default', className, ...props }: ButtonProps) {

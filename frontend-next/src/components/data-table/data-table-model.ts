@@ -1,5 +1,7 @@
 import type { ReactNode } from "react"
 
+import type { Glyph } from "@/lib/glyphs"
+
 /** A cell value. `null` is empty: it sorts last in both directions and counts as "no value" in a facet. */
 export type Value = string | number | null
 
@@ -20,6 +22,8 @@ export interface Column<T> {
   hidden?: boolean
   /** The cell content; without it the value is the text. */
   cell?: (row: T) => ReactNode
+  /** The glyph of the column's row in a filter menu. */
+  glyph?: Glyph
 }
 
 /** What the table shows. The host owns it; the table reports each change. */

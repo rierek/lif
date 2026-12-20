@@ -4,6 +4,11 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Icon } from './icon';
 
+/** The box: a menu item that is checked draws the same box without an input (`DropdownMenuCheckboxItem`). */
+export const CHECKBOX_BOX = 'grid size-4 shrink-0 place-items-center rounded-sm border border-border-strong bg-canvas text-text';
+/** The box while it is checked or indeterminate. */
+export const CHECKBOX_BOX_ON = 'border-text bg-inset';
+
 type CheckboxProps = {
   /** Whether the box is checked. With `indeterminate` the box shows a dash instead. */
   checked: boolean;
@@ -37,7 +42,10 @@ export function Checkbox({ checked, indeterminate = false, onCheckedChange, disa
         aria-label={label}
         aria-describedby={describedBy}
         onCheckedChange={(next) => onCheckedChange(next)}
-        className="grid size-4 shrink-0 place-items-center rounded-sm border border-border-strong bg-canvas text-text outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-checked:border-text data-checked:bg-inset data-indeterminate:border-text data-indeterminate:bg-inset"
+        className={cn(
+          CHECKBOX_BOX,
+          'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-checked:border-text data-checked:bg-inset data-indeterminate:border-text data-indeterminate:bg-inset'
+        )}
       >
         <Primitive.Indicator className="grid place-items-center">
           <Icon glyph={indeterminate ? Minus : Check} size="small" />

@@ -1,8 +1,12 @@
 import { Popover } from "@base-ui/react/popover"
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Search, X } from "lucide-react"
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 
 import type { Column } from "@/components/data-table/data-table"
+import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Icon } from "@/components/ui/icon"
+import { MENU_FIELD, MENU_FIELD_INPUT, MENU_FOOTER, MENU_MARKER, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
 import { MAX_SORT, type DataViewState } from "@/components/data-view/data-view"
 import { cn } from "@/lib/utils"
 import type { DataViewToolbarLabels } from "./data-view-toolbar"
@@ -10,13 +14,10 @@ import { filterable, stateKey, checkedOf } from "./data-view-toolbar-model"
 import { addSortKey, fieldValues, freeSortColumns, moveSortKey, removeSortKey, setSortKey, withChecked } from "./data-view-toolbar-popover-model"
 
 // The popups of the toolbar. `data-view-toolbar.tsx` imports this file on the first hover, focus or press of the filter or sort
-// trigger, so the Base UI popover code stays out of the first load.
+// trigger, so the Base UI popover code stays out of the first load. The look is the shared menu surface (`ui/menu-surface.ts`).
 
-const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-const FIELD =
-  "min-h-(--control-height) w-full rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-const ROW = "flex min-h-(--control-height) items-center gap-2 rounded-md px-2 text-sm"
-const SMALL = cn("grid size-(--control-height) shrink-0 place-items-center rounded-md border border-border-strong text-text hover:bg-inset disabled:opacity-40", FOCUS)
+const SELECT = cn(MENU_FIELD_INPUT, "min-h-(--control-height) rounded-sm bg-group px-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring")
+const FOOTER_BUTTON = "w-full justify-start px-2"
 
 interface PopupProps {
   open: boolean
@@ -25,14 +26,16 @@ interface PopupProps {
   onClosed?: () => void
   trigger: RefObject<HTMLButtonElement | null>
   title: string
-  labels: DataViewToolbarLabels
   /** The result line (`labels.result`). The page behind a modal popup is inert, so it announces a change from in here. */
   result: string
   children: ReactNode
 }
 
-/** A popover under its trigger; under 640 px a sheet at the bottom of the screen. The focus stays inside while it is open. */
-function Popup({ open, onOpenChange, onClosed, trigger, title, labels, result, children }: PopupProps) {
+/**
+ * A popover under its trigger; under 640 px a sheet at the bottom of the screen. Escape, a press outside and the trigger close it:
+ * it has no Close button. The focus leaves it with Tab, which closes it.
+ */
+function Popup({ open, onOpenChange, onClosed, trigger, title, result, children }: PopupProps) {
   return (
     <Popover.Root
       open={open}
@@ -62,18 +65,26 @@ function Popup({ open, onOpenChange, onClosed, trigger, title, labels, result, c
           <Popover.Popup
             finalFocus={trigger}
             aria-label={title}
-            className="flex max-h-[min(30rem,70vh)] w-80 max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-auto rounded-md border border-border bg-popover p-2 text-sm text-text shadow-md outline-none max-sm:max-h-[80vh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
+            className={cn("flex max-h-[min(30rem,70vh)] w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-auto max-sm:max-h-[80vh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none", MENU_SURFACE)}
           >
             <p role="status" className="sr-only">
               {result}
             </p>
             {children}
-            {/* Base UI traps the Tab key only when the popup holds a close part. It comes last, so the opening focus stays on the first field. */}
-            <Popover.Close className={cn("min-h-(--control-height) self-end rounded-md px-3 text-text-muted hover:text-text", FOCUS)}>{labels.close}</Popover.Close>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>
+  )
+}
+
+/** The search field of a popover: a glyph and a bare input in an inset box, no frame. */
+function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label className={MENU_FIELD}>
+      <Icon glyph={Search} size="small" />
+      <input autoFocus type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className={MENU_FIELD_INPUT} />
+    </label>
   )
 }
 
@@ -94,6 +105,10 @@ interface FilterProps<T> extends Common<T> {
   rows: readonly T[]
   searched?: boolean
   renderValue: (field: string, value: string) => ReactNode
+  /** Something is set that the reset row clears. */
+  active: boolean
+  /** The reset row of the field list: Clear all. */
+  onClear: () => void
 }
 
 const choiceSize = (state: DataViewState, id: string) => {
@@ -102,7 +117,7 @@ const choiceSize = (state: DataViewState, id: string) => {
 }
 
 /** One popover: a searchable list of fields; a field opens its values, each a checkbox with its count, and an All box above them. Checked values show. */
-export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, rows, searched, onChange, labels, counted, total, renderValue }: FilterProps<T>) {
+export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, rows, searched, onChange, labels, counted, total, renderValue, active, onClear }: FilterProps<T>) {
   const [field, setField] = useState<string | null>(null)
   const [term, setTerm] = useState("")
   const uid = useId()
@@ -119,8 +134,8 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
   if (!column) {
     const shown = fields.filter((c) => c.title.toLowerCase().includes(needle))
     return (
-      <Popup open={open} onOpenChange={onOpenChange} onClosed={back} trigger={trigger} title={labels.filter} labels={labels} result={labels.result(counted, total)}>
-        <input autoFocus type="search" aria-label={labels.searchFields} placeholder={labels.searchFields} value={term} onChange={(e) => setTerm(e.target.value)} className={FIELD} />
+      <Popup open={open} onOpenChange={onOpenChange} onClosed={back} trigger={trigger} title={labels.filter} result={labels.result(counted, total)}>
+        <SearchField label={labels.searchFields} value={term} onChange={setTerm} />
         <ul aria-label={labels.fields} className="flex flex-col">
           {shown.map((c) => (
             <li key={c.id}>
@@ -130,15 +145,22 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
                   setField(c.id)
                   setTerm("")
                 }}
-                className={cn(ROW, "w-full justify-between text-left hover:bg-inset", FOCUS)}
+                className={MENU_ROW}
               >
-                {c.title}
-                {choiceSize(state, c.id) > 0 && <span className="rounded-full bg-brand px-1.5 text-xs font-semibold text-brand-text">{choiceSize(state, c.id)}</span>}
+                {c.glyph && <Icon glyph={c.glyph} size="small" />}
+                <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                {choiceSize(state, c.id) > 0 && <span className={MENU_MARKER}>{choiceSize(state, c.id)}</span>}
+                <Icon glyph={ChevronRight} size="small" dim />
               </button>
             </li>
           ))}
         </ul>
         {shown.length === 0 && <p className="px-2 py-1 text-text-muted">{labels.noFields}</p>}
+        <div className={MENU_FOOTER}>
+          <Button appearance="ghost" icon={X} disabled={!active} onClick={onClear} className={FOOTER_BUTTON}>
+            {labels.clearAll}
+          </Button>
+        </div>
       </Popup>
     )
   }
@@ -151,18 +173,14 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
   const checked = checkedOf(choice, domain)
   const set = (next: string[]) => onChange(withChecked(state, column.id, domain, next))
   return (
-    <Popup open={open} onOpenChange={onOpenChange} onClosed={back} trigger={trigger} title={column.title} labels={labels} result={labels.result(counted, total)}>
-      <div className="flex items-center gap-2">
-        <button type="button" aria-label={labels.back} onClick={back} className={SMALL}>
-          <svg viewBox="0 0 16 16" aria-hidden className="size-3.5 fill-none stroke-current stroke-2">
-            <path d="M10 3 5 8l5 5" />
-          </svg>
-        </button>
+    <Popup open={open} onOpenChange={onOpenChange} onClosed={back} trigger={trigger} title={column.title} result={labels.result(counted, total)}>
+      <div className="flex items-center gap-1">
+        <Button icon={ChevronLeft} label={labels.back} onClick={back} />
         <span className="font-semibold">{column.title}</span>
       </div>
-      <input autoFocus type="search" aria-label={labels.searchValues} placeholder={labels.searchValues} value={term} onChange={(e) => setTerm(e.target.value)} className={FIELD} />
+      <SearchField label={labels.searchValues} value={term} onChange={setTerm} />
       {domain.length > 0 && (
-        <div className={ROW}>
+        <div className="px-2">
           <Checkbox checked={checked.length === domain.length} indeterminate={checked.length > 0 && checked.length < domain.length} onCheckedChange={() => set(checked.length === domain.length ? [] : domain)}>
             <span className="font-semibold">{labels.all}</span>
           </Checkbox>
@@ -172,7 +190,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
         {values.map(({ value, count }, index) => {
           const hits = `${uid}-${index}`
           return (
-            <li key={value} data-empty={count === 0 || undefined} className={cn(ROW, "justify-between")}>
+            <li key={value} data-empty={count === 0 || undefined} className={cn(MENU_ROW, "justify-between")}>
               <Checkbox checked={checked.includes(value)} aria-describedby={hits} onCheckedChange={(on) => set(on ? [...checked, value] : checked.filter((v) => v !== value))}>
                 <span className={cn("min-w-0 flex-1 truncate", count === 0 && "text-text-muted")}>{renderValue(column.id, value)}</span>
               </Checkbox>
@@ -187,6 +205,11 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
         })}
       </ul>
       {values.length === 0 && <p className="px-2 py-1 text-text-muted">{labels.noValues}</p>}
+      <div className={MENU_FOOTER}>
+        <Button appearance="ghost" icon={X} disabled={checked.length === domain.length} onClick={() => set(domain)} className={FOOTER_BUTTON}>
+          {labels.removeField(column.title)}
+        </Button>
+      </div>
     </Popup>
   )
 }
@@ -216,19 +239,19 @@ export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, on
   }
 
   return (
-    <Popup open={open} onOpenChange={onOpenChange} trigger={trigger} title={labels.sort} labels={labels} result={labels.result(counted, total)}>
-      <div ref={root} className="flex flex-col gap-2">
-        <ol aria-label={labels.sort} className="flex flex-col gap-2">
+    <Popup open={open} onOpenChange={onOpenChange} trigger={trigger} title={labels.sort} result={labels.result(counted, total)}>
+      <div ref={root} className="flex flex-col gap-1">
+        <ol aria-label={labels.sort} className="flex flex-col gap-1">
           {state.sort.map((key, i) => {
             const n = i + 1
             return (
-              <li key={i} data-row={i} aria-label={labels.sortKey(n)} className="flex items-center gap-1">
+              <li key={i} data-row={i} aria-label={labels.sortKey(n)} className="flex items-center gap-0.5">
                 <select
                   data-act="field"
                   aria-label={labels.sortField(n)}
                   value={key.id}
                   onChange={(e) => onChange(setSortKey(state, i, { ...key, id: e.target.value }))}
-                  className={cn(FIELD, "min-w-0 flex-1")}
+                  className={cn(SELECT, "flex-1")}
                 >
                   {freeSortColumns(state, columns, i).map((c) => (
                     <option key={c.id} value={c.id}>
@@ -236,62 +259,43 @@ export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, on
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  aria-label={labels.direction(n, key.desc)}
-                  onClick={() => onChange(setSortKey(state, i, { ...key, desc: !key.desc }))}
-                  className={cn(SMALL, "w-auto px-2 text-xs")}
-                >
-                  {key.desc ? labels.descending : labels.ascending}
-                </button>
-                <button
-                  type="button"
+                <Button icon={key.desc ? ArrowDown : ArrowUp} label={labels.direction(n, key.desc)} onClick={() => onChange(setSortKey(state, i, { ...key, desc: !key.desc }))} />
+                <Button
+                  icon={ChevronUp}
                   data-act="up"
-                  aria-label={labels.moveUp(n)}
+                  label={labels.moveUp(n)}
                   disabled={i === 0}
                   onClick={() => change(moveSortKey(state, i, -1), [act(i - 1, "up"), act(i - 1, "down")])}
-                  className={SMALL}
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden className="size-3.5 fill-none stroke-current stroke-2">
-                    <path d="m3 10 5-5 5 5" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
+                />
+                <Button
+                  icon={ChevronDown}
                   data-act="down"
-                  aria-label={labels.moveDown(n)}
+                  label={labels.moveDown(n)}
                   disabled={i === state.sort.length - 1}
                   onClick={() => change(moveSortKey(state, i, 1), [act(i + 1, "down"), act(i + 1, "up")])}
-                  className={SMALL}
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden className="size-3.5 fill-none stroke-current stroke-2">
-                    <path d="m3 6 5 5 5-5" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
+                />
+                <Button
+                  icon={X}
                   data-act="remove"
-                  aria-label={labels.removeKey(n)}
+                  label={labels.removeKey(n)}
                   onClick={() => change(removeSortKey(state, i), [act(i, "remove"), act(i - 1, "remove"), "[data-act=add]"])}
-                  className={SMALL}
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden className="size-3.5 fill-none stroke-current stroke-2">
-                    <path d="m4 4 8 8M12 4l-8 8" />
-                  </svg>
-                </button>
+                />
               </li>
             )
           })}
         </ol>
-        <button
-          type="button"
-          data-act="add"
-          disabled={state.sort.length >= MAX_SORT || freeSortColumns(state, columns, state.sort.length).length === 0}
-          onClick={() => change(addSortKey(state, columns), [act(state.sort.length, "field")])}
-          className={cn("min-h-(--control-height) rounded-md border border-border-strong px-3 hover:bg-inset disabled:opacity-40", FOCUS)}
-        >
-          {labels.addKey}
-        </button>
+        <div className={MENU_FOOTER}>
+          <Button
+            appearance="ghost"
+            icon={Plus}
+            data-act="add"
+            disabled={state.sort.length >= MAX_SORT || freeSortColumns(state, columns, state.sort.length).length === 0}
+            onClick={() => change(addSortKey(state, columns), [act(state.sort.length, "field")])}
+            className={FOOTER_BUTTON}
+          >
+            {labels.addKey}
+          </Button>
+        </div>
       </div>
     </Popup>
   )

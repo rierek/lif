@@ -16,8 +16,6 @@ export interface DataViewToolbarLabels {
   /** The name of the search button while the field is open. */
   closeSearch: string
   clearAll: string
-  /** The name of the button that closes a popover. */
-  close: string
   /** The name of the Filter trigger when `n` fields have a choice. */
   filterSet: (n: number) => string
   /** The name of the Sort trigger when `n` sort keys are set. */
@@ -57,7 +55,6 @@ export const DEFAULT_LABELS: DataViewToolbarLabels = {
   sort: "Sort",
   closeSearch: "Close search",
   clearAll: "Clear all",
-  close: "Close",
   filterSet: (n) => `Filter, ${n} set`,
   sortSet: (n) => `Sort, ${n} ${n === 1 ? "key" : "keys"}`,
   fields: "Fields",
@@ -342,7 +339,20 @@ export function DataViewToolbar<T>({
         </div>
       )}
       {FilterPopover && (
-        <FilterPopover {...filterPopup.popup} rows={rows} searched={searched} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} renderValue={text} />
+        <FilterPopover
+          {...filterPopup.popup}
+          rows={rows}
+          searched={searched}
+          state={state}
+          columns={columns}
+          onChange={onChange}
+          labels={labels}
+          counted={counted}
+          total={total ?? rows.length}
+          renderValue={text}
+          active={active}
+          onClear={() => onChange(clear(state))}
+        />
       )}
       {SortPopover && <SortPopover {...sortPopup.popup} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} />}
     </div>

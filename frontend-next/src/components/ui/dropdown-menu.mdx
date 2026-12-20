@@ -26,10 +26,12 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   DropdownMenu["DropdownMenu (Molecule)"]:::self
+  Checkbox["Checkbox (Atom)"]
+  Checkbox --> DropdownMenu
   Icon["Icon (Atom)"]
-  Icon --> DropdownMenu
+  Icon -->|"size=small"| DropdownMenu
   Text["Text (Atom)"]
-  Text -->|"variant=label, variant=meta"| DropdownMenu
+  Text -->|"variant=body"| DropdownMenu
   AppSettingsPopup["AppSettingsPopup (Molecule)"]
   DropdownMenu --> AppSettingsPopup
   ItemMenu["ItemMenu (Molecule)"]
@@ -47,7 +49,7 @@ None recorded.
 
 ### Information
 
-A highlighted item takes the inset wash; a danger item is red; the popup sits on the popover surface.
+A highlighted item takes the brand tint; a danger item is red; the popup sits on the menu surface (`menu-surface.ts`: the `shell` step of the ladder, a hairline border, the small shadow), the one surface of every menu and popover (beans-hpul, owner pick S1).
 
 ## Variants
 
@@ -77,7 +79,7 @@ Settings that are on or off (the roadmap's gear): a click flips one and the menu
 
 #### Decisions & Information
 
-- `DropdownMenuCheckboxItem` came with wave 7 for the roadmap settings: a `menuitemcheckbox` with a check at the end; the menu stays open, so several settings change in one go.
+- `DropdownMenuCheckboxItem` came with wave 7 for the roadmap settings: a `menuitemcheckbox` that draws the box of the Checkbox atom before the label (a drawing: the item is the one control); the menu stays open, so several settings change in one go.
 
 ### Choice
 

@@ -47,7 +47,7 @@ test.describe('tag picker', () => {
     await expect(app.edit.notice()).toBeHidden();
   });
 
-  test('a tag the server refuses shows its message and the chip goes', async ({ page, lif, app }) => {
+  test('a tag the server refuses shows its message; the form keeps the chip to correct', async ({ page, lif, app }) => {
     const id = await lif.create('Tag refused');
     await app.goto(`/items?item=${id}`);
     await app.edit.pencil().click();
@@ -55,8 +55,11 @@ test.describe('tag picker', () => {
     await page.keyboard.type('Upper');
     await page.keyboard.press('Enter');
     await app.edit.save().click();
-    await expect(app.edit.notice()).toContainText('Upper');
-    await expect(app.edit.tagChip('Upper')).toBeHidden();
+    await expect(app.items.drawer()).toContainText('Upper');
+    await expect(app.edit.tagChip('Upper')).toBeVisible();
     expect(tagsOf(lif, id)()).toEqual([]);
+    await app.edit.removeTag('Upper').click();
+    await app.edit.save().click();
+    await expect(app.edit.form()).toHaveCount(0);
   });
 });

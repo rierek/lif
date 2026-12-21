@@ -95,7 +95,7 @@ test.describe('parent picker', () => {
     await expect(app.edit.form()).toBeVisible();
   });
 
-  test('a refused write shows the server message and keeps the stored parent', async ({ page, lif, app }) => {
+  test('a refused write shows the server message; the form keeps the picked parent, the file the stored one', async ({ page, lif, app }) => {
     const { child } = await seed(lif);
     await answerWrites(page, 'UpdateItem', refusal('parent is not allowed here'));
     await app.goto(`/items?item=${child}`);
@@ -104,8 +104,8 @@ test.describe('parent picker', () => {
     await app.edit.parentInput().fill('beta');
     await page.getByRole('option', { name: /Beta rollout epic/ }).click();
     await app.edit.save().click();
-    await expect(app.edit.notice()).toContainText('parent is not allowed here');
-    await expect(app.edit.parentField()).toContainText('No parent');
+    await expect(app.items.drawer()).toContainText('parent is not allowed here');
+    await expect(app.edit.parentField()).toContainText('Beta rollout epic');
     expect(metaOf(lif, child)()).not.toContain('parent:');
   });
 });

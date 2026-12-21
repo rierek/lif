@@ -54,7 +54,7 @@ None.
 
 ## Accessibility
 
-A `status` region; Undo is a button. Nothing takes the focus.
+The message is announced by the page's `ToastRegion`, an empty live region that is always mounted. Undo is a button; after Undo the focus goes to the list. Nothing else takes the focus.
 
 <Canvas of={Stories.interactionUndo} />
 

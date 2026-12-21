@@ -37,9 +37,9 @@ export function DeleteImpact({ title, id, path, links, attachments }: DeleteImpa
         <Text variant="id" tone="dim">
           {id}
         </Text>
-        <Text variant="code" tone="dim">
-          {path}
-        </Text>
+        <span className="font-mono break-all">
+          <Text variant="meta">{path}</Text>
+        </span>
       </div>
       {links.length > 0 && (
         <section className="grid gap-1">

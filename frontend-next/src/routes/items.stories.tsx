@@ -169,14 +169,15 @@ export const interactionDeleteRow: Story = {
     const row = await canvas.findByRole('row', { name: new RegExp(gone.title) });
     await userEvent.click(within(row).getByRole('button', { name: /Row actions/ }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    // One wait for the lazy flow; the answers of the fake server and the page's updates follow within the default waits.
     const dialog = await screen.findByRole('dialog', { name: 'Delete item' }, LAZY);
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Move to trash' })).toBeEnabled(), LAZY);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Move to trash' })).toBeEnabled());
     await expect(within(dialog).getByTestId('delete-links')).toHaveTextContent('child');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move to trash' }));
-    const notice = (await canvas.findByText(`Moved “${gone.title}” to the trash.`, undefined, LAZY)).closest('[role="status"]') as HTMLElement;
+    const notice = (await canvas.findByText(`Moved “${gone.title}” to the trash.`)).closest('[role="status"]') as HTMLElement;
     await waitFor(() => expect(canvas.queryByRole('row', { name: new RegExp(gone.title) })).toBeNull());
     await userEvent.click(within(notice).getByRole('button', { name: 'Undo' }));
-    await expect(await canvas.findByRole('row', { name: new RegExp(gone.title) }, LAZY)).toBeVisible();
+    await expect(await canvas.findByRole('row', { name: new RegExp(gone.title) })).toBeVisible();
   }
 };
 

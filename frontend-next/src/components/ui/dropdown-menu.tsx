@@ -47,17 +47,22 @@ function DropdownMenuItem({
   glyph,
   children,
   appearance,
+  disabled,
   onClick
 }: {
   glyph?: Glyph;
   children: string;
   appearance?: 'danger';
+  /** Why the action is off: the entry takes no click and shows the reason as its tooltip. */
+  disabled?: string;
   onClick: () => void;
 }) {
   return (
     <Menu.Item
       data-slot="dropdown-menu-item"
       data-appearance={appearance}
+      disabled={disabled !== undefined}
+      title={disabled}
       onClick={onClick}
       className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger')}
     >

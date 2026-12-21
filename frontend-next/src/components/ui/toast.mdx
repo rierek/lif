@@ -39,12 +39,12 @@ flowchart LR
 
 ## Decisions & Information
 
-- Owner pick (beans-o0w9, `Drafts/Trash`): a small message in the bottom corner, a few seconds, the list does not move, with Undo. It is a fixed box, so nothing in the page shifts.
-- The surface is the menu surface of the shell step with a hairline border and a small shadow (DESIGN.md, Elevation & Depth). It stands above the bottom bar on a phone and beside the navigation on a desktop.
+- Owner pick (beans-o0w9, `Drafts/Trash`): a small message in the bottom corner, a few seconds, the list does not move, with Undo. It stands in the `ToastRegion` of the page, a fixed live region, so nothing in the page shifts.
+- The surface is the menu surface of the shell step with a hairline border and a small shadow (DESIGN.md, Elevation & Depth). The region puts it above the bottom bar on a phone and at the left edge of the page on a desktop.
 
 ### Information
 
-It is a live region (`role="status"`): a screen reader reads the text when it appears. It takes no focus and is no modal.
+The live region is the `ToastRegion`, not the Toast: it must be in the page before the text. A Toast takes no focus and is no modal.
 
 ## Variants
 
@@ -80,7 +80,7 @@ None recorded.
 
 ## Accessibility
 
-A `status` region; Undo and Dismiss are Buttons with their own names and the 44 px hit area of a small Button under a coarse pointer. The host removes the message by itself, so it does not trap a keyboard user.
+Announced by the `status` region it stands in; Undo and Dismiss are Buttons with their own names and the 44 px hit area of a small Button under a coarse pointer. The host removes the message by itself, so it does not trap a keyboard user.
 
 ## Properties
 

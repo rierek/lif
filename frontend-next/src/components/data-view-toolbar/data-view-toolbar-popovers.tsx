@@ -108,6 +108,7 @@ const POPOVER_LABELS: Omit<DataViewToolbarLabels, BarLabelKey> = {
   moveDown: (n) => `Move sort key ${n} down`,
   removeKey: (n) => `Remove sort key ${n}`,
   addKey: "Add sort key",
+  sortNote: (order) => `Default order: ${order}`,
 }
 const useLabels = (given: BarLabels): DataViewToolbarLabels => useMemo(() => ({ ...POPOVER_LABELS, ...given }) as DataViewToolbarLabels, [given])
 
@@ -278,7 +279,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
 }
 
 /** One popover: up to three sort keys, each with field, direction, move up and down and remove, and a button to add a key. */
-export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, onChange, labels: given, counted, total, note }: Common<T> & { note?: string }) {
+export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, onChange, labels: given, counted, total, defaultOrder }: Common<T> & { defaultOrder?: string }) {
   const labels = useLabels(given)
   const root = useRef<HTMLDivElement>(null)
   // Where the focus goes after the next change: the first of these selectors that finds an enabled element. A row that moves or
@@ -348,9 +349,9 @@ export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, on
             )
           })}
         </ol>
-        {note && (
+        {defaultOrder !== undefined && (
           <p data-slot="sort-note" className="px-2 py-1 text-meta text-text-muted">
-            {note}
+            {labels.sortNote(defaultOrder)}
           </p>
         )}
         <div className={MENU_FOOTER}>

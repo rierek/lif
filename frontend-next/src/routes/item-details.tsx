@@ -9,7 +9,7 @@ import { DrawerSpine } from '@/components/ui/drawer-spine';
 import { SheetStack } from '@/components/ui/sheet-stack';
 import { itemActions } from '@/lib/item-actions';
 import { layoutSteps } from '@/lib/sheet-stack';
-import { useSnapshot } from '@/lib/use-items';
+import { useConnectionState, useSnapshot } from '@/lib/use-items';
 
 export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'onClose' | 'children'> & {
   /** The stack of items, the first step first and the open one last. */
@@ -19,7 +19,7 @@ export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'onCl
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
   /** Delete in the item menu of a sheet: the page opens the delete dialog. */
-  onDelete: (id: string) => void;
+  onDelete: (id: string, trigger: HTMLElement | null) => void;
   /** The top step closes (Escape, outside press, swipe). */
   onClose: () => void;
   /** Keep the first `count` steps; the rest go. */
@@ -40,6 +40,7 @@ const clip = (title: string) => (title.length > 30 ? `${title.slice(0, 29)}…` 
 export default function ItemDetails({ path, sheets: fullSheets, onScope, onDelete, onClose, onKeep, onStep, ...sheet }: ItemDetailsProps) {
   const router = useRouter();
   const { rows } = useSnapshot();
+  const connection = useConnectionState();
   const top = path.length - 1;
   const title = (id: string) => rows.get(id)?.title ?? id;
   const nav = (from: number): ItemNav => ({
@@ -51,7 +52,7 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, onDelet
     <ItemSideSheet
       {...sheet}
       id={path[index]}
-      actions={itemActions(path[index], { remove: onDelete })}
+      actions={itemActions(path[index], { remove: onDelete, connection })}
       dock={dock}
       autoFocus={index === top}
       // Expanding an older sheet makes it the newest first: the expanded view shows the newest step.

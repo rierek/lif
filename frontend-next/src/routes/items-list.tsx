@@ -22,7 +22,7 @@ interface ItemsListProps {
   held: boolean;
   onOpen: (id: string) => void;
   /** Delete in the menu of a row: the page opens the delete dialog. */
-  onDelete: (id: string) => void;
+  onDelete: (id: string, trigger: HTMLElement | null) => void;
 }
 
 /** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its View settings. */

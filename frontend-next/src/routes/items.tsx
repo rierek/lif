@@ -17,6 +17,7 @@ import { PageHeader } from '@/components/shell/page-header';
 import { Button } from '@/components/ui/button';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
+import { ToastRegion } from '@/components/ui/toast-region';
 import { Text } from '@/components/ui/text';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { scopableIds } from '@/lib/scope';
@@ -35,10 +36,9 @@ const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })
 const ItemDetails = lazy(() => import('@/routes/item-details'));
 const RoadmapView = lazy(() => import('@/routes/roadmap-view'));
 
-// The order while no sort key is set: the list gives a search its relevance (`orderRows`); the roadmap keeps its own order.
-const LIST_ORDER = { name: 'Default', note: 'Default order: by status, then manual order, priority, type and title.' };
-const RELEVANCE_ORDER = { name: 'Relevance', note: 'Without a sort key the best match comes first.' };
-const ROADMAP_ORDER = { name: 'Default', note: 'Default order: the roadmap’s own, by status, then manual order, priority, type and title.' };
+// How the list is ordered while no sort key is set (`orderRows`, the roadmap's own order); a search in the list orders by relevance.
+const LIST_ORDER = 'status, manual order, priority, type, title';
+const ROADMAP_ORDER = 'roadmap order';
 
 /**
  * The items page: one header and one search, filter and sort bar over the same items in two views, List (the table with its
@@ -93,7 +93,7 @@ export function ItemsPage() {
 
   // Delete: a menu (a row's or the drawer's) asks; the lazy flow names what the delete changes, does it and offers Undo.
   const [deleteAsk, setDeleteAsk] = useState<DeleteAsk | null>(null);
-  const askDelete = (id: string) => setDeleteAsk({ id, opener: document.querySelector<HTMLElement>('button[data-popup-open]') });
+  const askDelete = (id: string, opener: HTMLElement | null) => setDeleteAsk({ id, opener });
 
   // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button, or on `?` in the tree.
   const [help, setHelp] = useState(false);
@@ -122,7 +122,8 @@ export function ItemsPage() {
             total={count.total}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             scopes={scopes}
-            defaultOrder={roadmap ? ROADMAP_ORDER : state.search.trim() === '' ? LIST_ORDER : RELEVANCE_ORDER}
+            defaultOrder={roadmap ? ROADMAP_ORDER : LIST_ORDER}
+            relevance={!roadmap && state.search.trim() !== ''}
             error={found.error}
             views={<ViewSwitcher value={page.view} onValueChange={switchView} />}
             settings={
@@ -182,11 +183,14 @@ export function ItemsPage() {
           ) : (
             <ItemsList state={state} onChange={change} found={found.rows} itemId={sheet.itemId} held={sheet.held} onOpen={sheet.open} onDelete={askDelete} />
           )}
-          {deleteAsk && (
-            <Suspense fallback={null}>
-              <DeleteFlow ask={deleteAsk} path={sheet.path} onKeep={sheet.keep} />
-            </Suspense>
-          )}
+          {/* Always there, empty: a live region announces only text that arrives after it. The message of a delete is rendered into it. */}
+          <ToastRegion>
+            {deleteAsk && (
+              <Suspense fallback={null}>
+                <DeleteFlow ask={deleteAsk} path={sheet.path} onKeep={sheet.keep} />
+              </Suspense>
+            )}
+          </ToastRegion>
         </Stack>
       }
       side={

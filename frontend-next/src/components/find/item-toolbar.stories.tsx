@@ -50,7 +50,7 @@ const meta = {
     rows: items,
     total: items.length,
     scopeLabel: undefined,
-    defaultOrder: { name: 'Default', note: 'Default order: by status, then manual order, priority, type and title.' },
+    defaultOrder: 'status, manual order, priority, type, title',
     error: undefined,
     settings: TableSettings,
     help: <Help />
@@ -148,7 +148,7 @@ export const interactionSortOrder: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Sort: Default' }));
-    const note = await screen.findByText('Default order: by status, then manual order, priority, type and title.', undefined, { timeout: 10000 });
+    const note = await screen.findByText('Default order: status, manual order, priority, type, title', undefined, { timeout: 10000 });
     await expect(note).toBeVisible();
     await userEvent.click(await screen.findByRole('button', { name: 'Add sort key' }));
     await waitFor(() => expect(canvas.getByRole('button', { name: /^Sort: .*, 1 key$/ })).toBeInTheDocument());

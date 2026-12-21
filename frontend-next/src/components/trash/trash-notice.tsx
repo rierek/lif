@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Toast } from '@/components/ui/toast';
 import { lostLinksText, restoreItem } from '@/lib/trash';
+import { focusList } from '@/lib/use-return-focus';
 
 /** How long the message stays, in milliseconds. */
 const SHOWN_MS = 10_000;
@@ -14,7 +15,8 @@ type TrashNoticeProps = {
 
 /**
  * The message after a delete: "Moved “title” to the trash." with Undo, in the bottom corner for ten seconds. Undo restores the item,
- * and the message then says what came back and which links could not be put back; that message goes after ten seconds too.
+ * and the message then says what came back and which links could not be put back; that message goes after ten seconds too, and the
+ * focus goes to the list. The host mounts one notice per delete (a new `key`), so the time starts again with each.
  */
 export function TrashNotice({ item, onClose }: TrashNoticeProps) {
   const [result, setResult] = useState<string | null>(null);
@@ -32,6 +34,8 @@ export function TrashNotice({ item, onClose }: TrashNoticeProps) {
     try {
       const { title, lost } = await restoreItem(item.id);
       setResult(lost.length > 0 ? `Restored “${title}”. Could not put back ${lostLinksText(lost)}.` : `Restored “${title}”.`);
+      // The Undo button that had the focus is gone with this render: the focus goes back to the list, to the row once it is there.
+      focusList(item.id);
     } catch (error) {
       setResult(`Could not restore “${item.title}”: ${error instanceof Error ? error.message : String(error)}`);
     } finally {

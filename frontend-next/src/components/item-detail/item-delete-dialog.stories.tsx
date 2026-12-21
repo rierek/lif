@@ -28,7 +28,7 @@ export const Default: Story = {
   play: async () => {
     const dialog = await screen.findByRole('dialog', { name: 'Delete item' }, LAZY);
     await expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Move to trash' })).toBeEnabled(), LAZY);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Move to trash' })).toBeEnabled());
     await expect(within(dialog).getByTestId('delete-item')).toHaveTextContent(gone.title);
     await expect(within(dialog).getByRole('list', { name: 'Items that link to it' }).querySelectorAll('li')).toHaveLength(3);
     await expect(within(dialog).getByRole('list', { name: 'Attachments' })).toHaveTextContent('drawer-layout.png');
@@ -41,9 +41,9 @@ export const Default: Story = {
 export const interactionDelete: Story = {
   play: async ({ args }) => {
     const dialog = await screen.findByRole('dialog', { name: 'Delete item' }, LAZY);
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Move to trash' })).toBeEnabled(), LAZY);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Move to trash' })).toBeEnabled());
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move to trash' }));
-    await waitFor(() => expect(args.onDeleted).toHaveBeenCalledWith({ id: gone.id, title: gone.title }), LAZY);
+    await waitFor(() => expect(args.onDeleted).toHaveBeenCalledWith({ id: gone.id, title: gone.title }));
   }
 };
 

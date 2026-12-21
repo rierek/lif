@@ -5,7 +5,6 @@ import { items } from '@/testing/items';
 import { TrashNotice } from './trash-notice';
 
 const gone = items.find((row) => row.id === 'demo-t012')!;
-const LAZY = { timeout: 10000 };
 
 const meta = {
   title: 'Organisms/TrashNotice',
@@ -26,7 +25,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent(`Moved “${gone.title}” to the trash.`);
+    await expect(canvas.getByText(`Moved “${gone.title}” to the trash.`)).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Undo' })).toBeVisible();
   }
 };
@@ -36,7 +35,7 @@ export const interactionUndo: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(`Restored “${gone.title}”.`), LAZY);
+    await waitFor(() => expect(canvas.getByText(`Restored “${gone.title}”.`)).toBeVisible());
     await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull();
   }
 };

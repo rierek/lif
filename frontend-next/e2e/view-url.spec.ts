@@ -64,7 +64,7 @@ test.describe('sort and the URL', () => {
     await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Default');
     await find(page).sortButton().click();
     const note = page.getByRole('dialog', { name: 'Sort' }).locator('[data-slot="sort-note"]');
-    await expect(note).toHaveText('Default order: by status, then manual order, priority, type and title.');
+    await expect(note).toHaveText('Default order: status, manual order, priority, type, title');
     // The line stands above Add sort key.
     const [noteY, addY] = await Promise.all([note.boundingBox(), page.getByRole('button', { name: 'Add sort key' }).boundingBox()]);
     expect(noteY!.y).toBeLessThan(addY!.y);

@@ -46,8 +46,8 @@ type GridRowProps = {
   guides?: RowGuides;
   /** The row element, to move the focus to it. */
   rowRef?: Ref<HTMLDivElement>;
-  /** A click on the row, or Enter or Space on it. Keys and clicks on the toggle and an `ownsClicks` cell stay theirs. */
-  onOpen: () => void;
+  /** A click on the row, or Enter or Space on it. Keys and clicks on the toggle and an `ownsClicks` cell stay theirs. A row that opens nothing (the trash) leaves it out: no pointer, no hover wash. */
+  onOpen?: () => void;
   /** The cells: `GridCell`s. */
   children: ReactNode;
 } & Data;
@@ -60,7 +60,7 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
   const tree = level !== undefined;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Keys on the toggle and the cells' controls belong to them.
-    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+    if (!onOpen || event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
     onOpen();
   };
@@ -94,11 +94,12 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
       onClick={onOpen}
       onKeyDown={onKeyDown}
       className={cn(
-        'group/row relative flex min-w-0 cursor-pointer items-center gap-2 overflow-hidden border-b border-hairline pr-3 text-sm',
+        'group/row relative flex min-w-0 items-center gap-2 overflow-hidden border-b border-hairline pr-3 text-sm',
         // A hovered section row sits on tile, where faint text fails AA (lif-theme.css): it lifts faint text to dim.
         section
           ? 'h-[max(2.5rem,var(--row-height))] border-border bg-group not-first:mt-2 not-first:border-t hover:bg-tile data-[tone=faint]:hover:text-text-dim hover:[&_.text-text-faint]:text-text-dim'
-          : 'h-(--row-height) hover:bg-wash',
+          : 'h-(--row-height)',
+        onOpen && (section ? 'cursor-pointer' : 'cursor-pointer hover:bg-wash'),
         tree ? 'pl-[calc(0.5rem+var(--depth)*1.5rem)]' : 'pl-3',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring',
         current && 'bg-wash-current hover:bg-wash-current',

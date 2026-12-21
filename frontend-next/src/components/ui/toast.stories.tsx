@@ -12,11 +12,11 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The message with Undo and Dismiss, in a live region; Undo and Dismiss call the host. */
+/** The message with Undo and Dismiss; Undo and Dismiss call the host. */
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent('Moved “Item drawer” to the trash.');
+    await expect(canvas.getByText('Moved “Item drawer” to the trash.')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
     await expect(args.onUndo).toHaveBeenCalledOnce();
     await userEvent.click(canvas.getByRole('button', { name: 'Dismiss' }));

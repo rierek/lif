@@ -20,10 +20,14 @@ export interface DataViewToolbarLabels {
   filterSet: (n: number) => string
   /** The name of the Sort trigger when `n` sort keys are set. */
   sortSet: (n: number) => string
-  /** The name of the Sort trigger with `defaultOrder` and no sort key: the name of the default order. */
+  /** With `defaultOrder`: the visible name of the Sort trigger, `order` being "Default" or the title of the first sort key. */
   sortOrder: (order: string) => string
-  /** The name of the Sort trigger with `defaultOrder` and `n` sort keys: the title of the first key. */
-  sortOrderSet: (title: string, n: number) => string
+  /** With `defaultOrder`: the name of the Sort trigger when `n` sort keys are set, `order` being the title of the first. */
+  sortOrderSet: (order: string, n: number) => string
+  /** With `defaultOrder`: how the view reads when no sort key is set. */
+  sortDefault: string
+  /** With `defaultOrder`: the muted line in the Sort popover. */
+  sortNote: (order: string) => string
   fields: string
   /** The name of the Scope field (see `scopes`). */
   scope: string
@@ -55,7 +59,7 @@ export interface DataViewToolbarLabels {
 }
 
 /** The texts the bar itself shows. The popups have the rest (`POPOVER_LABELS`), so they load with the popups. */
-export type BarLabelKey = "group" | "search" | "filter" | "sort" | "closeSearch" | "clearAll" | "filterSet" | "sortSet" | "sortOrder" | "sortOrderSet" | "noValue" | "chipValue" | "removeField" | "result"
+export type BarLabelKey = "group" | "search" | "filter" | "sort" | "closeSearch" | "clearAll" | "filterSet" | "sortSet" | "sortOrder" | "sortOrderSet" | "sortDefault" | "noValue" | "chipValue" | "removeField" | "result"
 /** The labels the bar passes on: its own texts and what the host changed. */
 export type BarLabels = Pick<DataViewToolbarLabels, BarLabelKey> & Partial<DataViewToolbarLabels>
 
@@ -69,7 +73,8 @@ export const DEFAULT_LABELS: Pick<DataViewToolbarLabels, BarLabelKey> = {
   filterSet: (n) => `Filter, ${n} set`,
   sortSet: (n) => `Sort, ${n} ${n === 1 ? "key" : "keys"}`,
   sortOrder: (order) => `Sort: ${order}`,
-  sortOrderSet: (title, n) => `Sort: ${title}, ${n} ${n === 1 ? "key" : "keys"}`,
+  sortOrderSet: (order, n) => `Sort: ${order}, ${n} ${n === 1 ? "key" : "keys"}`,
+  sortDefault: "Default",
   noValue: "(no value)",
   chipValue: (shown, of) => `${shown} of ${of}`,
   removeField: (title) => `Show all ${title}`,
@@ -82,14 +87,6 @@ export interface ScopeOption {
   value: string
   /** What the Scope field lists. */
   label: string
-}
-
-/** The order a view has while no sort key is set. */
-export interface DefaultOrder {
-  /** Its name: the Sort button reads "Sort: <name>". */
-  name: string
-  /** One muted line above Add sort key in the Sort menu. */
-  note: string
 }
 
 export interface DataViewToolbarProps<T> {
@@ -121,8 +118,11 @@ export interface DataViewToolbarProps<T> {
   groups?: readonly ReactNode[]
   /** The rows the view can be limited to (`state.scope`): the Filter menu gets a Scope field that sets one. Leave it out for a view without scopes. */
   scopes?: readonly ScopeOption[]
-  /** lif only (beans-td3t). The order of the view while no sort key is set: the Sort button names it ("Sort: Default", then "Sort: <title of the first key>, n keys") and the Sort menu says it in a line. Leave it out for a plain "Sort". */
-  defaultOrder?: DefaultOrder
+  /**
+   * How the view is ordered when no sort key is set, as a phrase ("status, then priority, type and title"). With it the Sort button names the order ("Sort: Default", then "Sort: <title of the first key>")
+   * and the Sort popover says the default in a muted line above the add button. Default: the button says "Sort" and the popover has no line. (FEK f2c1764, beans-td3t.)
+   */
+  defaultOrder?: string
   /** Content after that, at the end of the row. It stands right after the groups, so the bar ends with it. Pass icon `Button`s. */
   after?: ReactNode
   /** Chips of the host (a scope, say), shown with the filter chips. */
@@ -217,14 +217,8 @@ export function DataViewToolbar<T>({
   }
 
   const first = state.sort[0]
-  const sortName =
-    defaultOrder && first
-      ? labels.sortOrderSet(columns.find((c) => c.id === first.id)?.title ?? first.id, state.sort.length)
-      : defaultOrder
-        ? labels.sortOrder(defaultOrder.name)
-        : first
-          ? labels.sortSet(state.sort.length)
-          : labels.sort
+  const firstKey = first ? (columns.find((c) => c.id === first.id)?.title ?? first.id) : labels.sortDefault
+  const sortName = defaultOrder === undefined ? (first ? labels.sortSet(state.sort.length) : labels.sort) : first ? labels.sortOrderSet(firstKey, state.sort.length) : labels.sortOrder(firstKey)
 
   const active = activeGiven ?? hasFilter(state, columns)
   const clearButton = (
@@ -332,7 +326,7 @@ export function DataViewToolbar<T>({
           onClear={() => onChange(clear(state))}
         />
       )}
-      {SortPopover && <SortPopover {...sortPopup.popup} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} note={defaultOrder?.note} />}
+      {SortPopover && <SortPopover {...sortPopup.popup} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} defaultOrder={defaultOrder} />}
     </div>
   )
 }

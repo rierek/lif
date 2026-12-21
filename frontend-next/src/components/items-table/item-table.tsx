@@ -37,8 +37,8 @@ export interface ItemTableProps {
   scopable: ReadonlySet<string>;
   /** "Scope to this item" in the menu of a row. */
   onScope: (id: string) => void;
-  /** "Delete" in the menu of every item row: the host opens the delete dialog. */
-  onDelete: (id: string) => void;
+  /** "Delete" in the menu of every item row: the host opens the delete dialog; `trigger` is the menu button, where the focus returns on Cancel. */
+  onDelete: (id: string, trigger: HTMLElement | null) => void;
   /** What the table shows for no row. */
   empty: ReactNode;
   /** The ID of the open item: its row is marked selected, whether or not the rows include it. */
@@ -58,7 +58,8 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
   const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
   // A narrow list hides the Blocked column: the status cell then carries the glyph, so a phone keeps the mark.
   const blockedHidden = state.hidden.includes('blocked');
-  const stale = useConnectionState() === 'stale';
+  const connection = useConnectionState();
+  const stale = connection === 'stale';
   const root = useRef<HTMLDivElement>(null);
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
   const columns = useMemo(() => {
@@ -133,7 +134,11 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
         toolbarRow={false}
         virtual={{ rowHeight: ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
-        rowActions={(line) => (line.kind === 'item' ? itemActions(line.row.id, { scope: scopable.has(line.row.id) ? onScope : undefined, remove: onDelete }) : [])}
+        rowActions={(line) =>
+          line.kind === 'item'
+            ? itemActions(line.row.id, { scope: scopable.has(line.row.id) ? onScope : undefined, remove: onDelete, connection }).map(({ disabled, run, ...action }) => ({ ...action, reason: disabled, run: (_row: Line, trigger: HTMLElement | null) => run(trigger) }))
+            : []
+        }
         selected={selected}
         onSelect={(line) => (line.kind === 'item' ? onOpen(line.row.id) : setFolded(line.status.name, line.open))}
         empty={empty}

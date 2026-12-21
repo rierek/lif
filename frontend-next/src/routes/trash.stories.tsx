@@ -18,8 +18,9 @@ type Story = StoryObj<typeof meta>;
 /** The Trash page: its one sentence, Empty trash in the header and one line per deleted item. */
 export const Default: Story = {
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Trash' }, LAZY)).toBeInTheDocument();
+    // One wait for the lazy route and the first answer; the rest is there by then.
     await expect(await canvas.findAllByTestId('trashed-item', undefined, LAZY)).toHaveLength(3);
+    await expect(canvas.getByRole('heading', { level: 1, name: 'Trash' })).toBeInTheDocument();
     await expect(canvas.getByText(/until you restore it or empty the trash/)).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Empty trash' })).toBeEnabled();
     await expect(canvas.getByRole('link', { name: 'Trash' })).toHaveAttribute('aria-current', 'page');
@@ -30,8 +31,10 @@ export const Default: Story = {
 export const interactionRestore: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole('button', { name: `Restore ${title('demo-t012')}` }, LAZY));
-    await waitFor(() => expect(canvas.getByTestId('trash-result')).toHaveTextContent(`Restored ${title('demo-t012')}.`), LAZY);
-    await waitFor(() => expect(canvas.getAllByTestId('trashed-item')).toHaveLength(2), LAZY);
+    await waitFor(() => {
+      expect(canvas.getByTestId('trash-result')).toHaveTextContent(`Restored ${title('demo-t012')}.`);
+      expect(canvas.getAllByTestId('trashed-item')).toHaveLength(2);
+    });
   }
 };
 
@@ -41,8 +44,10 @@ export const interactionEmptyTrash: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Empty trash' }, LAZY));
     const dialog = await screen.findByRole('dialog', { name: 'Empty the trash?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Empty trash' }));
-    await waitFor(() => expect(canvas.getByTestId('trash-result')).toHaveTextContent('Removed 3 items for good.'), LAZY);
-    await expect(await canvas.findByText('The trash is empty.', undefined, LAZY)).toBeVisible();
+    await waitFor(() => {
+      expect(canvas.getByTestId('trash-result')).toHaveTextContent('Removed 3 items for good.');
+      expect(canvas.getByText('The trash is empty.')).toBeVisible();
+    });
     await expect(canvas.getByRole('button', { name: 'Empty trash' })).toBeDisabled();
   }
 };

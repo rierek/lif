@@ -26,6 +26,8 @@ test.describe('delete', () => {
     await app.goto('/items');
     for (const title of ['Row with children', 'Row without children', 'Child row']) {
       await app.items.rowMenu(title).click();
+      // The menu code loads on the first press: wait for the menu before reading its entries (`allTextContents` does not wait).
+      await expect(app.items.menuEntry('Delete')).toBeVisible();
       const entries = await app.page.getByRole('menuitem').allTextContents();
       expect(entries.at(-1), title).toBe('Delete');
       await expect(app.items.menuEntry('Delete')).toHaveAttribute('data-appearance', 'danger');
@@ -120,6 +122,56 @@ test.describe('delete', () => {
     await expect(app.items.domRow('Doomed epic')).toBeVisible();
     expect(lif.run(['show', epic])).toContain('Doomed epic');
     expect(lif.run(['show', child])).toContain(`parent: ${epic}`);
+  });
+
+  test('a second delete of the same item after Undo shows a new message with Undo and a new time', async ({ lif, app }) => {
+    test.setTimeout(45_000);
+    const id = await lif.create('Again and again');
+    await app.goto('/items');
+    // The live region is in the page before any message, and empty.
+    await expect(app.page.locator('[role="status"]:empty')).toHaveCount(1);
+    const remove = async () => {
+      await app.items.rowMenu('Again and again').click();
+      await app.items.menuEntry('Delete').click();
+      await app.items.deleteDialog().getByRole('button', { name: 'Move to trash' }).click();
+    };
+    await remove();
+    await expect(app.items.notice()).toContainText('Moved “Again and again” to the trash.');
+    await app.items.notice().getByRole('button', { name: 'Undo' }).click();
+    await expect(app.items.notice()).toContainText('Restored “Again and again”.');
+    // The focus is back on the list: the Undo button that had it is gone.
+    await expect.poll(() => app.items.listHoldsFocus()).toBe(true);
+    await expect(app.items.domRow('Again and again')).toBeVisible();
+
+    await remove();
+    await expect(app.items.notice()).toContainText('Moved “Again and again” to the trash.');
+    await expect(app.items.notice().getByRole('button', { name: 'Undo' })).toBeVisible();
+    // The time started again with the second message: it is still there after what is left of the first ten seconds.
+    await app.page.waitForTimeout(6_000);
+    await expect(app.items.notice().getByRole('button', { name: 'Undo' })).toBeVisible();
+    await app.items.notice().getByRole('button', { name: 'Undo' }).click();
+    await expect(app.items.notice()).toContainText('Restored “Again and again”.');
+    expect(lif.run(['show', id])).toContain('Again and again');
+  });
+
+  test('Delete is off with a reason while the connection is stale, and does nothing', async ({ lif, app }) => {
+    await lif.create('Held item');
+    await app.goto('/items');
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'live');
+    // The menu code loads on its first use, from the server: open the menu once before the server goes.
+    await app.items.rowMenu('Held item').click();
+    await expect(app.items.menuEntry('Delete')).toBeEnabled();
+    await app.page.keyboard.press('Escape');
+    await expect(app.page.getByRole('menu')).toHaveCount(0);
+    await lif.stopServer();
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'stale');
+    await app.items.rowMenu('Held item').click();
+    const entry = app.items.menuEntry('Delete');
+    await expect(entry).toBeDisabled();
+    await expect(entry).toHaveAttribute('title', 'The list may be out of date. Changes are paused.');
+    await entry.click({ force: true });
+    await expect(app.items.deleteDialog()).toHaveCount(0);
+    await lif.startServer();
   });
 
   test('the message goes away by itself and Dismiss closes it; the list does not move', async ({ lif, app }) => {

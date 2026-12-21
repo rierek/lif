@@ -24,15 +24,13 @@ type TrashListProps = {
   onRestore: (entry: TrashEntry) => void;
 };
 
-const none = () => {};
-
 /** The deleted items, one line each: the type, the title, the ID, when it was deleted and a Restore button named for the item. */
 export function TrashList({ entries, restoring, onRestore }: TrashListProps) {
   if (entries.length === 0) return <Text variant="description">The trash is empty.</Text>;
   return (
     <TreeGrid label="Trashed items">
       {entries.map((entry) => (
-        <GridRow key={entry.id} data-testid="trashed-item" onOpen={none}>
+        <GridRow key={entry.id} data-testid="trashed-item">
           <GridCell width="glyph">
             <TypeGlyph type={entry.type} />
           </GridCell>

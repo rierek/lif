@@ -53,7 +53,19 @@ None.
 
 ## States
 
-None.
+### WritesOff
+
+#### Purpose
+
+The connection forbids writes (the rows may be old, or the server refuses changes): Delete is off and its tooltip says why; Scope stays on.
+
+#### Preview
+
+<Canvas of={Stories.stateWritesOff} />
+
+#### Decisions & Information
+
+The texts are those of the connection indicator (`WRITES_OFF` in `src/lib/connection.ts`); the host passes the state to `itemActions`.
 
 ## Accessibility
 

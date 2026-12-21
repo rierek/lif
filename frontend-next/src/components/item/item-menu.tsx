@@ -1,4 +1,5 @@
 import { EllipsisVertical } from 'lucide-react';
+import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { ItemAction } from '@/lib/item-actions';
@@ -16,12 +17,13 @@ interface ItemMenuProps {
 
 /** The kebab menu of one item: a framed icon button that opens the item's actions. */
 export function ItemMenu({ title, actions, size = 'default', tabbable = true }: ItemMenuProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button icon={EllipsisVertical} label={`Actions for ${title}`} appearance="outline" size={size} tabIndex={tabbable ? 0 : -1} />} />
+      <DropdownMenuTrigger render={<Button ref={trigger} icon={EllipsisVertical} label={`Actions for ${title}`} appearance="outline" size={size} tabIndex={tabbable ? 0 : -1} />} />
       <DropdownMenuContent>
         {actions.map((action) => (
-          <DropdownMenuItem key={action.id} glyph={action.glyph} appearance={action.appearance} onClick={action.run}>
+          <DropdownMenuItem key={action.id} glyph={action.glyph} appearance={action.appearance} disabled={action.disabled} onClick={() => action.run(trigger.current)}>
             {action.label}
           </DropdownMenuItem>
         ))}

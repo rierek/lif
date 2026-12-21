@@ -22,7 +22,8 @@ type DeleteFlowProps = {
 export default function DeleteFlow({ ask, path, onKeep }: DeleteFlowProps) {
   const { rows } = useSnapshot();
   const [deleting, setDeleting] = useState<string | null>(ask.id);
-  const [trashed, setTrashed] = useState<{ id: string; title: string } | null>(null);
+  // `count` numbers the deletes: the message of a second delete of the same item (after an Undo) is a new message with a new time.
+  const [trashed, setTrashed] = useState<{ id: string; title: string; count: number } | null>(null);
   const afterDelete = useRef<string | null>(null);
 
   const [seen, setSeen] = useState(ask);
@@ -38,7 +39,7 @@ export default function DeleteFlow({ ask, path, onKeep }: DeleteFlowProps) {
   };
   const deleted = (item: { id: string; title: string }) => {
     setDeleting(null);
-    setTrashed(item);
+    setTrashed((last) => ({ ...item, count: (last?.count ?? 0) + 1 }));
     // The sheet of the item goes with it (with what was opened from it); the focus goes to the list once the row has left it.
     const at = path.indexOf(item.id);
     if (at >= 0) onKeep(at);
@@ -55,7 +56,7 @@ export default function DeleteFlow({ ask, path, onKeep }: DeleteFlowProps) {
   return (
     <>
       {deleting !== null && <ItemDeleteDialog id={deleting} onClose={closeDelete} onDeleted={deleted} />}
-      {trashed && <TrashNotice key={trashed.id} item={trashed} onClose={closeNotice} />}
+      {trashed && <TrashNotice key={trashed.count} item={trashed} onClose={closeNotice} />}
     </>
   );
 }

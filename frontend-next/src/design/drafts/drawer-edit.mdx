@@ -1,0 +1,96 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './drawer-edit.stories';
+
+<Meta of={Stories} />
+
+# Editing in the item drawer
+
+## Purpose
+
+Five questions for the owner's pick (build item `beans-d3bc`, package D): how a person changes an item in the drawer. Every Canvas is the real drawer on the same sample item "Expand the drawer to the full width of the page", docked beside a list. The controls click as in the app, but nothing is written: a value you pick stays in the Canvas until you reload the page. The parts are the real sheet, content, buttons, menus and combobox. The drafts are deleted after the pick. Use the theme toggle of Storybook for light and dark.
+
+A short note on what is the same in every look: a change is saved the moment the control changes, one field at a time. If the item changed on disk in the meantime, the banner of question 4 shows and the change waits for a choice.
+
+## 1. Type, priority, status and title in the head
+
+### Today: read only
+
+Type, priority and the ID stand above the title. Nothing in the head changes.
+
+<Canvas of={Stories.HeadToday} />
+
+### A: quiet
+
+The head looks as today, with the status next to the priority. A pointer on a value, or the keyboard, shows that it opens a list of its values. The pencil next to the title shows the same way. On a touch screen there is no pointer, so the keyboard or a long look is needed to find them.
+
+<Canvas of={Stories.HeadQuiet} />
+
+### B: visible
+
+Each of the three values carries a small chevron, as the view switch of the toolbar does. The pencil next to the title is always there. A touch screen finds every control without help; the head carries a little more drawing.
+
+<Canvas of={Stories.HeadVisible} />
+
+In both looks the status list offers the open statuses only. "Completed" and "Scrapped" come through the item menu (question 3), because they ask for a summary or a reason.
+
+## 2. Tags
+
+### Today: read only
+
+The tags are round pills under the title.
+
+<Canvas of={Stories.TagsToday} />
+
+### A: pills with a cross and an "Add tag" button
+
+Each pill has a small cross that takes the tag away. An "Add tag" button turns into a field that suggests the tags of the store; a name that does not exist yet can be created in place.
+
+<Canvas of={Stories.TagsPills} />
+
+### B: one tag field
+
+The tags are chips inside one field that is always there. Click into it to type or to pick from the list of the store's tags; a cross on a chip takes the tag away.
+
+<Canvas of={Stories.TagsField} />
+
+## 3. Item menu: Complete, Scrap, Delete
+
+One proposal. The menu sits next to the ID in the head. Complete, Scrap and Delete join the menu; Delete is red and last. Each entry opens its dialog (draft dialogs, see the page Drafts/ItemDialogs); nothing is changed. "Scope to this item" stays in the menu where the item has children.
+
+<Canvas of={Stories.ItemMenuProposal} />
+
+## 4. Conflict banner and the change view
+
+When an item changed on disk after a person opened it, a banner stands above the content: what happened, that the change is not saved yet, and three buttons. "Reload" drops the change and shows the file. "Keep mine" overwrites the file with the change. "Show differences" shows the fields that differ, and the description line by line (a red line was on disk, a green line is the person's).
+
+### A: the differences open in the drawer
+
+The differences open under the buttons, one field after the other. The drawer is narrow, so the disk and the person's text stand one above the other.
+
+<Canvas of={Stories.ConflictInline} />
+
+### B: the differences open in a dialog
+
+The differences open in a wide dialog with the disk on the left and the person's text on the right. Reload and Keep mine are in the dialog as well.
+
+<Canvas of={Stories.ConflictDialog} />
+
+## 5. Parent
+
+### Today: a trail and a link
+
+The parent shows as a trail and a link to its item. To change it, a person edits the file.
+
+<Canvas of={Stories.ParentToday} />
+
+### A: Change and Remove, search in place
+
+"Change" and "Remove" stand under the parent. "Change" turns the row into a search field that lists only items that may hold this one; "Remove" takes the parent away at once. A name that does not exist yet can be created as the new parent. Click into the field to see the list.
+
+<Canvas of={Stories.ParentInline} />
+
+### B: one Change button, a dialog
+
+One "Change" stands under the parent. It opens a dialog with the same search, the same create option and a "No parent" button.
+
+<Canvas of={Stories.ParentDialog} />

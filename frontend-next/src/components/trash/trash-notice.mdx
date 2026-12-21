@@ -1,0 +1,63 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './trash-notice.stories';
+
+<Meta of={Stories} />
+
+# TrashNotice
+
+## Purpose
+
+The message after a delete: "Moved “title” to the trash." with Undo.
+
+The items page shows it after a delete, in the bottom corner, for ten seconds. It loads on first use.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  TrashNotice["TrashNotice (Organism)"]:::self
+  Toast["Toast (Molecule)"]
+  Toast --> TrashNotice
+  Items["Items (Page)"]
+  TrashNotice --> Items
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick (beans-o0w9, `Drafts/Trash`, A): a small message in a corner, a few seconds, the list does not move, with Undo. It goes after ten seconds (beans-1ddf).
+- Undo restores the item through the server. The message then says what came back and names the links that could not be put back; it goes after ten seconds too.
+
+### Information
+
+It composes Toast. The host passes a stable `onClose`; the timer starts again when the message changes.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A `status` region; Undo is a button. Nothing takes the focus.
+
+<Canvas of={Stories.interactionUndo} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

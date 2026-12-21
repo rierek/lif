@@ -12,8 +12,10 @@ const buttonVariants = cva(
       appearance: {
         ghost: 'text-text-muted hover:bg-inset hover:text-text',
         outline: 'border border-border-strong py-1 text-text hover:bg-inset',
+        // The one filled button: the main action of a dialog (owner pick, beans-o0w9).
+        primary: 'border border-primary bg-primary py-1 text-primary-foreground hover:opacity-90',
         link: 'text-text-muted underline-offset-2 hover:underline',
-        danger: 'text-status-danger hover:bg-status-danger-soft'
+        danger: 'border border-status-danger py-1 text-status-danger hover:bg-status-danger-soft'
       },
       // `small` is a 24 px box whose hit area grows to the row height (44 px under a coarse pointer), never past the row.
       size: { default: '', small: 'relative after:absolute after:-inset-y-[calc((var(--row-height)-1.5rem)/2)]' }
@@ -52,8 +54,8 @@ type Content =
     };
 
 export type ButtonProps = Content & {
-  /** The look: `ghost` (quiet, the default), `outline` (framed), `link` (text only), `danger` (destructive). */
-  appearance?: 'ghost' | 'outline' | 'link' | 'danger';
+  /** The look: `ghost` (quiet, the default), `outline` (framed), `primary` (filled in the brand colour: the main action of a dialog), `link` (text only), `danger` (destructive, framed in the danger colour). */
+  appearance?: 'ghost' | 'outline' | 'primary' | 'link' | 'danger';
   /** `default` is `--control-height`; `small` is a 24 px box for rows, with the hit area of the row. */
   size?: 'default' | 'small';
   /** Classes of a composer that owns the look around it (ReadyToggle); not for one-off styling. */

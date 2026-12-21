@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react';
+import { Toast } from '@/components/ui/toast';
+import { lostLinksText, restoreItem } from '@/lib/trash';
+
+/** How long the message stays, in milliseconds. */
+const SHOWN_MS = 10_000;
+
+type TrashNoticeProps = {
+  /** The item that was just moved into the trash. */
+  item: { id: string; title: string };
+  /** The time is up, or Dismiss was pressed. */
+  onClose: () => void;
+};
+
+/**
+ * The message after a delete: "Moved “title” to the trash." with Undo, in the bottom corner for ten seconds. Undo restores the item,
+ * and the message then says what came back and which links could not be put back; that message goes after ten seconds too.
+ */
+export function TrashNotice({ item, onClose }: TrashNoticeProps) {
+  const [result, setResult] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(onClose, SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [result, onClose]);
+
+  const undo = async () => {
+    // A second press while the request runs would fail with "not found" and hide the success.
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { title, lost } = await restoreItem(item.id);
+      setResult(lost.length > 0 ? `Restored “${title}”. Could not put back ${lostLinksText(lost)}.` : `Restored “${title}”.`);
+    } catch (error) {
+      setResult(`Could not restore “${item.title}”: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return result === null ? (
+    <Toast message={`Moved “${item.title}” to the trash.`} onUndo={undo} undoing={busy} onDismiss={onClose} />
+  ) : (
+    <Toast message={result} onDismiss={onClose} />
+  );
+}

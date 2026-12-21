@@ -28,16 +28,22 @@ flowchart LR
   Text["Text (Atom)"]:::self
   Alert["Alert (Molecule)"]
   Text -->|"variant=body, tone=danger"| Alert
+  DeleteImpact["DeleteImpact (Molecule)"]
+  Text -->|"variant=label, variant=id, tone=dim"| DeleteImpact
   DropdownMenu["DropdownMenu (Molecule)"]
   Text -->|"variant=body"| DropdownMenu
   EmptyState["EmptyState (Molecule)"]
   Text -->|"variant=title"| EmptyState
+  EmptyTrashDialog["EmptyTrashDialog (Organism)"]
+  Text -->|"variant=body"| EmptyTrashDialog
   GroupLabel["GroupLabel (Molecule)"]
   Text -->|"variant=label, variant=description"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
   Text -->|"variant=body"| HelpDialog
   ItemContent["ItemContent (Organism)"]
   Text -->|"variant=id, variant=body, role=status"| ItemContent
+  ItemDeleteDialog["ItemDeleteDialog (Organism)"]
+  Text -->|"variant=body, role=status"| ItemDeleteDialog
   ItemMeta["ItemMeta (Molecule)"]
   Text -->|"variant=meta, aria-hidden=true, variant=heading"| ItemMeta
   ItemRoadmap["ItemRoadmap (Organism)"]
@@ -58,8 +64,14 @@ flowchart LR
   Text -->|"variant=heading, tone=brand"| Sidebar
   StatusLabel["StatusLabel (Molecule)"]
   Text --> StatusLabel
+  Toast["Toast (Molecule)"]
+  Text -->|"variant=body"| Toast
   TopNavigation["TopNavigation (Organism)"]
   Text -->|"variant=heading, tone=brand"| TopNavigation
+  Trash["Trash (Page)"]
+  Text -->|"variant=description, variant=body, role=status"| Trash
+  TrashList["TrashList (Organism)"]
+  Text -->|"variant=description, variant=id, tone=dim"| TrashList
   classDef self stroke-width:3px
 ```
 

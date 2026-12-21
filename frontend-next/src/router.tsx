@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from '@tanstack/react-router';
 import { basepath } from '@/lib/paths';
 import { Root } from '@/routes/root';
 import { ItemsPage } from '@/routes/items';
@@ -21,6 +21,9 @@ const validateSearch = (search: Record<string, unknown>): ViewSearch => ({
 // The view state of the items page is the query string as the data-view codec writes it, plus `item`, the open drawer; see `lib/view-url.ts`.
 const itemsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'items', component: ItemsPage, validateSearch });
 
+// The trash page loads on first use: it brings the write documents with it.
+const trashRoute = createRoute({ getParentRoute: () => rootRoute, path: 'trash', component: lazyRouteComponent(() => import('@/routes/trash'), 'TrashPage') });
+
 // The Roadmap is a view of the items page; an old `/roadmap` link lands there with its search keys.
 const roadmapRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -32,7 +35,7 @@ const roadmapRoute = createRoute({
 });
 
 // Exported for the page stories, which build their own router on a memory history.
-export const routeTree = rootRoute.addChildren([indexRoute, itemsRoute, roadmapRoute]);
+export const routeTree = rootRoute.addChildren([indexRoute, itemsRoute, trashRoute, roadmapRoute]);
 
 // basepath comes from document.baseURI, which lif-serve sets per request.
 export const router = createRouter({ routeTree, basepath, parseSearch, stringifySearch });

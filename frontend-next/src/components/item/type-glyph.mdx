@@ -28,6 +28,8 @@ flowchart LR
   TypeGlyph["TypeGlyph (Molecule)"]:::self
   Icon["Icon (Atom)"]
   Icon --> TypeGlyph
+  DeleteImpact["DeleteImpact (Molecule)"]
+  TypeGlyph --> DeleteImpact
   ItemDetails["ItemDetails (Page)"]
   TypeGlyph --> ItemDetails
   ItemMeta["ItemMeta (Molecule)"]
@@ -36,6 +38,8 @@ flowchart LR
   TypeGlyph --> ItemRow
   ItemTable["ItemTable (Organism)"]
   TypeGlyph --> ItemTable
+  TrashList["TrashList (Organism)"]
+  TypeGlyph --> TrashList
   classDef self stroke-width:3px
 ```
 

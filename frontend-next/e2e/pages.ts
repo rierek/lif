@@ -98,6 +98,18 @@ export class ItemsPage {
   /** The row of the open item. */
   selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
   details = (): Locator => this.page.getByTestId('details');
+  /** The menu button of a row of the table (the DOM table: the modal drawer hides the list from the accessibility tree). */
+  rowMenu = (title: string) => this.domRow(title).getByRole('button', { name: /Row actions/ });
+  /** The item menu of the open drawer, right of the ID. */
+  drawerMenu = () => this.drawer().getByRole('button', { name: /^Actions for / });
+  /** An entry of the open menu. */
+  menuEntry = (name: string) => this.page.getByRole('menuitem', { name });
+  /** The delete dialog and what it holds. */
+  deleteDialog = () => this.page.getByRole('dialog', { name: 'Delete item' });
+  /** The message after a delete (and after Undo): a live region in the bottom corner. */
+  notice = () => this.page.getByRole('status').filter({ hasText: /to the trash|Restored|Could not restore/ });
+  /** Whether the focus is in the items list. */
+  listHoldsFocus = () => this.page.evaluate(() => !!document.activeElement?.closest('table, [role="grid"]'));
   /** The view switch in the toolbar: one dropdown button named for the shown view ("View: List"). */
   viewSwitch = () => this.page.getByRole('button', { name: /^View: / });
   /** Opens the view switch and picks a view. */
@@ -105,6 +117,20 @@ export class ItemsPage {
     await this.viewSwitch().click();
     await this.page.getByRole('menuitemradio', { name }).click();
   }
+}
+
+/** The Trash page (`/trash`): the deleted items, Restore on each, Empty trash behind a confirmation. */
+export class TrashPage {
+  constructor(private page: Page) {}
+
+  list = () => this.page.getByRole('grid', { name: 'Trashed items' });
+  entries = () => this.page.getByTestId('trashed-item');
+  entry = (title: string) => this.entries().filter({ hasText: title });
+  restore = (title: string) => this.entry(title).getByRole('button', { name: /^Restore / });
+  empty = () => this.page.getByText('The trash is empty.');
+  emptyButton = () => this.page.getByRole('button', { name: 'Empty trash', exact: true });
+  emptyDialog = () => this.page.getByRole('dialog', { name: 'Empty the trash?' });
+  result = () => this.page.getByTestId('trash-result');
 }
 
 /** The Roadmap view of the items page (`/items?view=roadmap`): the tree of lines, the settings and the help. */
@@ -126,6 +152,7 @@ export class App {
   readonly connection: ConnectionIndicator;
   readonly items: ItemsPage;
   readonly roadmap: RoadmapPage;
+  readonly trash: TrashPage;
   readonly theme: ThemeControlPage;
 
   constructor(
@@ -136,6 +163,7 @@ export class App {
     this.connection = new ConnectionIndicator(page);
     this.items = new ItemsPage(page);
     this.roadmap = new RoadmapPage(page);
+    this.trash = new TrashPage(page);
     this.theme = new ThemeControlPage(page);
   }
 

@@ -1,0 +1,87 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './toast.stories';
+
+<Meta of={Stories} />
+
+# Toast
+
+## Purpose
+
+A small message in the bottom corner of the page that says what happened and may offer Undo.
+
+Use it for a result the person can take back at once (a delete). The host decides how long it stays; it is no place for an error that needs a decision.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Toast["Toast (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=link, size=small, label=Dismiss"| Toast
+  Text["Text (Atom)"]
+  Text -->|"variant=body"| Toast
+  TrashNotice["TrashNotice (Organism)"]
+  Toast --> TrashNotice
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick (beans-o0w9, `Drafts/Trash`): a small message in the bottom corner, a few seconds, the list does not move, with Undo. It is a fixed box, so nothing in the page shifts.
+- The surface is the menu surface of the shell step with a hairline border and a small shadow (DESIGN.md, Elevation & Depth). It stands above the bottom bar on a phone and beside the navigation on a desktop.
+
+### Information
+
+It is a live region (`role="status"`): a screen reader reads the text when it appears. It takes no focus and is no modal.
+
+## Variants
+
+### MessageOnly
+
+#### Purpose
+
+A message with no way back: only Dismiss.
+
+#### Preview
+
+<Canvas of={Stories.varMessageOnly} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Undoing
+
+#### Purpose
+
+Undo is on its way: its button is off so a second press does nothing.
+
+#### Preview
+
+<Canvas of={Stories.stateUndoing} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `status` region; Undo and Dismiss are Buttons with their own names and the 44 px hit area of a small Button under a coarse pointer. The host removes the message by itself, so it does not trap a keyboard user.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

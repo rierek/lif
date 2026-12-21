@@ -41,6 +41,8 @@ export interface TableView {
 export interface RowAction<T> {
   id: string
   label: string
+  /** lif only: `danger` sets the entry in the danger colour (Delete). */
+  appearance?: "danger"
   run: (row: T) => void
   disabled?: (row: T) => boolean
 }

@@ -37,6 +37,8 @@ export interface ItemTableProps {
   scopable: ReadonlySet<string>;
   /** "Scope to this item" in the menu of a row. */
   onScope: (id: string) => void;
+  /** "Delete" in the menu of every item row: the host opens the delete dialog. */
+  onDelete: (id: string) => void;
   /** What the table shows for no row. */
   empty: ReactNode;
   /** The ID of the open item: its row is marked selected, whether or not the rows include it. */
@@ -50,7 +52,7 @@ export interface ItemTableProps {
  * click, Enter or Space on its row, and h or ArrowLeft folds it, l or ArrowRight unfolds it, like the Roadmap tree.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemTableProps) {
+export function ItemTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, onDelete, empty, selected, onOpen }: ItemTableProps) {
   const workflow = useWorkflow();
   // The Blocked column sorts by the server's set: a new set gives new columns, so a sort by it follows.
   const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
@@ -131,7 +133,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
         toolbarRow={false}
         virtual={{ rowHeight: ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
-        rowActions={(line) => (line.kind === 'item' && scopable.has(line.row.id) ? itemActions(line.row.id, { scope: onScope }) : [])}
+        rowActions={(line) => (line.kind === 'item' ? itemActions(line.row.id, { scope: scopable.has(line.row.id) ? onScope : undefined, remove: onDelete }) : [])}
         selected={selected}
         onSelect={(line) => (line.kind === 'item' ? onOpen(line.row.id) : setFolded(line.status.name, line.open))}
         empty={empty}

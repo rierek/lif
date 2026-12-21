@@ -184,7 +184,7 @@ export function RowActionsPopup<T>({ popup, actions, data }: { popup: Omit<Popup
   return (
     <MenuPopup {...popup} align="end">
       {actions.map((a) => (
-        <Menu.Item key={a.id} className={ITEM} disabled={a.disabled?.(data)} onClick={() => a.run(data)}>
+        <Menu.Item key={a.id} className={cn(ITEM, a.appearance === "danger" && "text-status-danger")} data-appearance={a.appearance} disabled={a.disabled?.(data)} onClick={() => a.run(data)}>
           {a.label}
         </Menu.Item>
       ))}

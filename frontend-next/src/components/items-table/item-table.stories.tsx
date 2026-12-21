@@ -35,6 +35,7 @@ const meta = {
     filtered: false,
     scopable: new Set(items.flatMap((row) => (row.parentId ? [row.parentId] : []))),
     onScope: fn(),
+    onDelete: fn(),
     empty: <EmptyState message="No item matches the filters." />,
     selected: null,
     onOpen: fn()

@@ -21,10 +21,12 @@ interface ItemsListProps {
   itemId: string | null;
   held: boolean;
   onOpen: (id: string) => void;
+  /** Delete in the menu of a row: the page opens the delete dialog. */
+  onDelete: (id: string) => void;
 }
 
 /** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its View settings. */
-export default function ItemsList({ state, onChange, found, itemId, held, onOpen }: ItemsListProps) {
+export default function ItemsList({ state, onChange, found, itemId, held, onOpen, onDelete }: ItemsListProps) {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   const live = useConnectionState() === 'live';
@@ -55,6 +57,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       onStateChange={onChange}
       scopable={scopable}
       onScope={(id) => onChange({ ...state, scope: id })}
+      onDelete={onDelete}
       empty={
         filtered ? (
           <FoundNothing state={state} total={all.size} onChange={onChange} />

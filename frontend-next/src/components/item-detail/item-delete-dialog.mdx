@@ -1,0 +1,74 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-delete-dialog.stories';
+
+<Meta of={Stories} />
+
+# ItemDeleteDialog
+
+## Purpose
+
+Delete of one item, on the FEK Dialog: it names what the delete changes and moves the item into the trash.
+
+The items page mounts it for one delete, from the menu of a row or of the drawer, and unmounts it when it closes. It loads on first use.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemDeleteDialog["ItemDeleteDialog (Organism)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert --> ItemDeleteDialog
+  Button["Button (Atom)"]
+  Button -->|"appearance=danger"| ItemDeleteDialog
+  DeleteImpact["DeleteImpact (Molecule)"]
+  DeleteImpact --> ItemDeleteDialog
+  Stack["Stack (Layout)"]
+  Stack --> ItemDeleteDialog
+  Text["Text (Atom)"]
+  Text -->|"variant=body, role=status"| ItemDeleteDialog
+  Items["Items (Page)"]
+  ItemDeleteDialog --> Items
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner picks (beans-o0w9): the main action of a destructive dialog uses the danger style (the framed danger Button), Cancel is quiet and has the focus first; the dialog names the links and attachments as open lists (`DeleteImpact`).
+- It asks the server once when it opens (`ItemDeleteInfo`: the etag, the file, the linking items, the attachments) and sends `deleteItem` with that etag. A conflict keeps the dialog open, says so and asks again (beans-acxn).
+- No "Archive instead" (D89).
+
+### Information
+
+The delete moves the item, its attachments and the links to it into the trash (`.trash/<id>/`); Restore on the Trash page or Undo in the message brings them back. Any other failure shows in the dialog and keeps it open.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A modal dialog named "Delete item", described by the sentence that the item and its attachments move to the trash. Cancel has the focus first. The loading text is a `status`; a failure is an `alert`.
+
+<Canvas of={Stories.interactionDelete} />
+
+<Canvas of={Stories.interactionCancel} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

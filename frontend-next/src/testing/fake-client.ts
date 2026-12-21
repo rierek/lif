@@ -10,10 +10,21 @@ let rows: readonly ItemRowFragment[] = items;
 // One function per open subscription; each sends the answer for the current rows.
 const open = new Set<() => void>();
 
-/** Replaces the rows and sends every open subscription its new first answer (an INITIAL_SNAPSHOT for the feed). */
-export function reset(next: readonly ItemRowFragment[] = items): void {
+/** The trash of the sample: items deleted earlier, newest first (the Trash page and Restore work on it). */
+const DELETED_EARLIER = ['demo-t012', 'demo-f011', 'demo-t015'].map((id, at) => ({ id, deletedAt: new Date(Date.UTC(2026, 11, 20 - at, 9, 30)).toISOString() }));
+/** The attachments of the sample items. */
+const ATTACHMENTS: Record<string, string[]> = { 'demo-f004': ['drawer-layout.png', 'review-notes.md'] };
+let trash: { id: string; deletedAt: string }[] = [...DELETED_EARLIER];
+
+function setRows(next: readonly ItemRowFragment[]): void {
   rows = next;
   open.forEach((send) => send());
+}
+
+/** Replaces the rows and sends every open subscription its new first answer (an INITIAL_SNAPSHOT for the feed). The trash starts over too. */
+export function reset(next: readonly ItemRowFragment[] = items): void {
+  trash = [...DELETED_EARLIER];
+  setRows(next);
 }
 
 const fail = (kind: string, name: string) => new Error(`fake client: no answer for ${kind} "${name}"; add it to src/testing/fake-client.ts`);
@@ -57,6 +68,53 @@ function answer(name: string, variables: Record<string, unknown>): object {
       return workflow;
     case 'BlockedIds':
       return { items: rows.filter(isBlocked).map(({ id }) => ({ id })) };
+    case 'ItemDeleteInfo': {
+      const r = byId(variables.id as string);
+      if (!r) return { item: null };
+      // The links the linking item holds: a child holds `parent`, an item that is blocked by or blocks this one holds `blocked_by` or `blocking`.
+      const incomingLinks = rows.flatMap((o) => [
+        ...(o.parentId === r.id ? [{ kind: 'parent', item: o }] : []),
+        ...(o.blockedByIds.includes(r.id) ? [{ kind: 'blocked_by', item: o }] : []),
+        ...(o.blockingIds.includes(r.id) ? [{ kind: 'blocking', item: o }] : [])
+      ]);
+      return {
+        item: {
+          id: r.id,
+          title: r.title,
+          path: `${r.id}.md`,
+          etag: r.etag,
+          attachments: ATTACHMENTS[r.id] ?? [],
+          incomingLinks: incomingLinks.map(({ kind, item: o }) => ({ kind, item: { id: o.id, title: o.title, type: o.type } }))
+        }
+      };
+    }
+    case 'DeleteItem': {
+      const r = byId(variables.id as string);
+      if (r) {
+        trash = [{ id: r.id, deletedAt: new Date().toISOString() }, ...trash];
+        setRows(rows.filter((o) => o.id !== r.id));
+      }
+      return { deleteItem: true };
+    }
+    case 'TrashedItems':
+      return {
+        trashedItems: trash.map(({ id, deletedAt }) => {
+          const { title, type } = items.find((r) => r.id === id)!;
+          return { id, title, type, deletedAt };
+        })
+      };
+    case 'RestoreItem': {
+      const id = variables.id as string;
+      const r = items.find((o) => o.id === id)!;
+      trash = trash.filter((t) => t.id !== id);
+      if (!byId(id)) setRows([...rows, r]);
+      return { restoreItem: { item: { id, title: r.title }, notRestoredLinks: [] } };
+    }
+    case 'EmptyTrash': {
+      const gone = trash.filter((t) => t.deletedAt <= (variables.before as string));
+      trash = trash.filter((t) => !gone.includes(t));
+      return { emptyTrash: gone.length };
+    }
     case 'ItemBody': {
       const r = byId(variables.id as string);
       if (!r) return { item: null };

@@ -1,0 +1,95 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './trash-list.stories';
+
+<Meta of={Stories} />
+
+# TrashList
+
+## Purpose
+
+The deleted items, one line each, with Restore.
+
+The Trash page shows it. Each line holds the type, the title, the ID, when it was deleted and a Restore button named for the item.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  TrashList["TrashList (Organism)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, size=small"| TrashList
+  GridRow["GridRow (Molecule)"]
+  GridRow --> TrashList
+  Text["Text (Atom)"]
+  Text -->|"variant=description, variant=id, tone=dim"| TrashList
+  Timestamp["Timestamp (Atom)"]
+  Timestamp --> TrashList
+  TreeGrid["TreeGrid (Molecule)"]
+  TreeGrid -->|"label=Trashed items"| TrashList
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> TrashList
+  Trash["Trash (Page)"]
+  TrashList --> Trash
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick (beans-o0w9, `Drafts/Trash`, A): the trash is a page of its own with its own place in the navigation.
+- A grid of GridRows like the other lists. A row opens nothing: the only action is Restore.
+
+### Information
+
+The list is the server's, newest first; it is never live, the page reads it again after each step.
+
+## Variants
+
+### Empty
+
+#### Purpose
+
+Nothing in the trash: one sentence.
+
+#### Preview
+
+<Canvas of={Stories.varEmpty} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Restoring
+
+#### Purpose
+
+A Restore is on its way: the button of that item is off.
+
+#### Preview
+
+<Canvas of={Stories.stateRestoring} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `grid` named "Trashed items". Each Restore button is named "Restore" followed by the title of the item.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

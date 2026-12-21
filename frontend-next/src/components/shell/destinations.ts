@@ -1,5 +1,5 @@
 import type { LinkProps } from '@tanstack/react-router';
-import { ListTodo, type LucideIcon } from 'lucide-react';
+import { ListTodo, Trash2, type LucideIcon } from 'lucide-react';
 
 /** One place of the navigation: its route, its name and the glyph the Sidebar and the tabs show beside the name. */
 export interface Destination {
@@ -10,5 +10,6 @@ export interface Destination {
 
 /** The places the navigation lists. Only what exists in the build; add a line when a route lands. */
 export const DESTINATIONS: readonly Destination[] = [
-  { to: '/items', label: 'Items', glyph: ListTodo }
+  { to: '/items', label: 'Items', glyph: ListTodo },
+  { to: '/trash', label: 'Trash', glyph: Trash2 }
 ];

@@ -9,7 +9,7 @@ import * as Stories from './item-menu.stories';
 
 The kebab menu of one item.
 
-Use it on an item row and in the side sheet header. It offers only the actions that exist: today "Scope to this item".
+Use it on an item row and in the side sheet header. It offers only the actions that exist: "Scope to this item" and Delete (the danger entry, last).
 
 ## Preview
 
@@ -32,6 +32,8 @@ flowchart LR
   DropdownMenu --> ItemMenu
   ItemRow["ItemRow (Organism)"]
   ItemMenu -->|"size=small"| ItemRow
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  ItemMenu -->|"size=small"| ItemSideSheet
   classDef self stroke-width:3px
 ```
 
@@ -39,7 +41,7 @@ flowchart LR
 
 ## Decisions & Information
 
-- The kebab menu of an item offers only "Scope to this item" for now (owner, 2026-12-19).
+- The kebab menu of an item offers "Scope to this item" and, last, Delete in the danger style (owner pick, beans-o0w9). Delete opens the delete dialog of the host; the menu moves nothing itself. Complete and Scrap join it with their dialogs.
 
 ### Information
 

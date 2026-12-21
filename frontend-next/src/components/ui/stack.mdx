@@ -28,6 +28,8 @@ flowchart LR
   Stack["Stack (Layout)"]:::self
   HelpDialog["HelpDialog (Organism)"]
   Stack -->|"direction=row, align=center"| HelpDialog
+  ItemDeleteDialog["ItemDeleteDialog (Organism)"]
+  Stack --> ItemDeleteDialog
   Items["Items (Page)"]
   Stack --> Items
   ItemTable["ItemTable (Organism)"]
@@ -38,6 +40,8 @@ flowchart LR
   Stack -->|"direction=row, align=center"| RoadmapView
   TopNavigation["TopNavigation (Organism)"]
   Stack -->|"direction=row, align=center"| TopNavigation
+  Trash["Trash (Page)"]
+  Stack --> Trash
   classDef self stroke-width:3px
 ```
 

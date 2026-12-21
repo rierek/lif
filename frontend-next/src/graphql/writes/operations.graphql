@@ -54,6 +54,7 @@ query ItemDeleteInfo($id: ID!) {
       item {
         id
         title
+        type
       }
     }
   }

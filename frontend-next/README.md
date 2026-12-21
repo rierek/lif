@@ -24,6 +24,7 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | `surface`           | `src/components/ui/surface.tsx`               | `67f6bee`  |
 | `drawer`            | `src/components/ui/drawer.tsx`                | `67f6bee`  |
 | `dialog`            | `src/components/dialog/`                      | `67f6bee`  |
+| `combobox`          | `src/components/combobox/`                    | `250b1b9`  |
 | `markdown`          | `src/components/markdown/`                    | `67f6bee`  |
 | `media`             | `src/components/media/`                       | `67f6bee`  |
 | `data-table`        | `src/components/data-table/`                  | `67f6bee`  |
@@ -37,7 +38,7 @@ Check drift, from this folder. `FEK` is the kit checkout. A line of output is a 
 
 ```sh
 FEK=<kit checkout>/registry/fek
-for i in dialog markdown media data-table data-view data-view-toolbar theme-control; do
+for i in dialog combobox markdown media data-table data-view data-view-toolbar theme-control; do
   diff -rqB "$FEK/$i" "src/components/$i" | grep -v "^Only in $FEK/$i:"
 done
 for i in surface drawer; do diff -B "$FEK/$i/$i.tsx" "src/components/ui/$i.tsx"; done

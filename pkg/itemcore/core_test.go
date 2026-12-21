@@ -377,7 +377,7 @@ func TestDelete(t *testing.T) {
 	}
 
 	// Delete
-	err := core.Delete("del1")
+	err := core.Delete("del1", nil)
 	if err != nil {
 		t.Fatalf("Delete() error = %v", err)
 	}
@@ -397,7 +397,7 @@ func TestDelete(t *testing.T) {
 func TestDeleteNotFound(t *testing.T) {
 	core, _ := setupTestCore(t)
 
-	err := core.Delete("nonexistent")
+	err := core.Delete("nonexistent", nil)
 	if err != ErrNotFound {
 		t.Errorf("Delete() error = %v, want ErrNotFound", err)
 	}
@@ -421,7 +421,7 @@ func TestDeleteShortID(t *testing.T) {
 	createTestItem(t, core, "beans-xyz1", "Test", "todo")
 
 	// Delete by short ID (without prefix)
-	err := core.Delete("xyz1")
+	err := core.Delete("xyz1", nil)
 	if err != nil {
 		t.Fatalf("Delete() error = %v", err)
 	}
@@ -439,7 +439,7 @@ func TestDeletePartialIDNotFound(t *testing.T) {
 	createTestItem(t, core, "unique123", "Test", "todo")
 
 	// Partial ID should not match
-	err := core.Delete("unique")
+	err := core.Delete("unique", nil)
 	if err != ErrNotFound {
 		t.Errorf("Delete() error = %v, want ErrNotFound", err)
 	}

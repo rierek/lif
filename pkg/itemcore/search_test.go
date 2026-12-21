@@ -170,7 +170,7 @@ func TestSearch_DeleteUpdatesIndex(t *testing.T) {
 	}
 
 	// Delete the item
-	if err := core.Delete("del1"); err != nil {
+	if err := core.Delete("del1", nil); err != nil {
 		t.Fatalf("Delete() error = %v", err)
 	}
 

@@ -3,8 +3,10 @@ package itemgraph
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sort"
+	"time"
 
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
@@ -124,10 +126,30 @@ func (r *CoreResolver) CreateItem(ctx context.Context, input model.CreateItemInp
 
 // UpdateItem updates an existing item.
 func (r *CoreResolver) UpdateItem(ctx context.Context, id string, input model.UpdateItemInput, opts ...itemcore.UpdateOption) (*item.Item, error) {
-	return r.retryStale(id, input.IfMatch, func() (*item.Item, error) { return r.updateItem(ctx, id, input, opts...) })
+	return r.updateItemIn(ctx, id, input, nil, opts...)
 }
 
-func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.UpdateItemInput, opts ...itemcore.UpdateOption) (*item.Item, error) {
+// updateItemIn is UpdateItem for a change that is part of a batch. A link
+// removed by input is also removed from the file of the other item, except
+// from the items in skip: they have a change of their own in the batch, which
+// carries the removal (see UpdateItems).
+func (r *CoreResolver) updateItemIn(ctx context.Context, id string, input model.UpdateItemInput, skip map[string]bool, opts ...itemcore.UpdateOption) (*item.Item, error) {
+	return r.retryStale(id, input.IfMatch, func() (*item.Item, error) { return r.updateItem(ctx, id, input, skip, opts...) })
+}
+
+// pendingUpdate is an update with all of its input applied and nothing
+// written: prev is the stored item, b the item as the write would leave it.
+type pendingUpdate struct {
+	prev, b *item.Item
+	reslug  bool // the title changed and the slug followed it: rename after the write
+}
+
+// applyUpdate applies input to a copy of the stored item and validates the
+// result: the title and body rules, parent, type change, and the blocking and
+// blocked-by links. It writes nothing and runs no gate. updateItem writes the
+// result; the batch write checks every change with it before the first write,
+// so both judge a change by the same rules.
+func (r *CoreResolver) applyUpdate(id string, input model.UpdateItemInput) (*pendingUpdate, error) {
 	b, err := r.Core.Get(id)
 	if err != nil {
 		return nil, err
@@ -279,6 +301,16 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 		r.RemoveBlockedByRelationships(b, input.RemoveBlockedBy)
 	}
 
+	return &pendingUpdate{prev: prev, b: b, reslug: reslug}, nil
+}
+
+func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.UpdateItemInput, skip map[string]bool, opts ...itemcore.UpdateOption) (*item.Item, error) {
+	p, err := r.applyUpdate(id, input)
+	if err != nil {
+		return nil, err
+	}
+	prev, b, reslug := p.prev, p.b, p.reslug
+
 	// All input is applied and nothing is written yet: the gate point.
 	opts, err = r.beforeUpdate(prev, b, input.IfMatch, opts)
 	if err != nil {
@@ -291,6 +323,10 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 		return nil, err
 	}
 
+	// The link is gone from this item's file; remove it from the other file
+	// that declares it, in the same call.
+	edgeErr := r.removeOtherSides(b.ID, r.removedEdges(b.ID, input), skip)
+
 	var renameErr error
 	if reslug {
 		renameErr = r.renameToTitleSlug(b)
@@ -300,6 +336,12 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 	ran := r.afterUpdate(prev, b)
 	if renameErr != nil {
 		return nil, renameErr
+	}
+	if edgeErr != nil {
+		// The item itself is written. A crash between its write and this edit
+		// leaves the link declared in the other file; removing it again
+		// finishes the job.
+		return r.refreshed(b, ran), fmt.Errorf("%s is written, but removing its link from the other file failed: %w", b.ID, edgeErr)
 	}
 
 	return r.refreshed(b, ran), nil
@@ -322,24 +364,55 @@ func (r *CoreResolver) renameToTitleSlug(b *item.Item) error {
 	return nil
 }
 
-// DeleteItem removes an item and its incoming links.
-func (r *CoreResolver) DeleteItem(ctx context.Context, id string) (bool, error) {
-	// Verify item exists
-	if _, ok := r.Core.NormalizeID(id); !ok {
-		return false, itemcore.ErrNotFound
-	}
-
-	// Remove incoming links first
-	if _, err := r.Core.RemoveLinksTo(id); err != nil {
+// DeleteItem removes an item and its incoming links. A non-empty ifMatch that
+// differs from the etag of the item file fails with an ETagMismatchError
+// before any file changes.
+func (r *CoreResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
+	if err := r.requireETag(ifMatch); err != nil {
 		return false, err
 	}
-
-	// Delete the item
-	if err := r.Core.Delete(id); err != nil {
+	if err := r.Core.Delete(id, ifMatch); err != nil {
 		return false, err
 	}
-
 	return true, nil
+}
+
+// TrashedItems lists the trash, newest first.
+func (r *CoreResolver) TrashedItems(ctx context.Context) ([]*itemcore.TrashEntry, error) {
+	entries, err := r.Core.Trashed()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*itemcore.TrashEntry, len(entries))
+	for i := range entries {
+		out[i] = &entries[i]
+	}
+	return out, nil
+}
+
+// RestoreResult is the outcome of RestoreItem: the item and the links that
+// could not be put back.
+type RestoreResult struct {
+	Item             *item.Item
+	NotRestoredLinks []*itemcore.RemovedLink
+}
+
+// RestoreItem brings a deleted item back from the trash.
+func (r *CoreResolver) RestoreItem(ctx context.Context, id string) (*RestoreResult, error) {
+	b, skipped, err := r.Core.Restore(id)
+	if err != nil {
+		return nil, err
+	}
+	res := &RestoreResult{Item: b, NotRestoredLinks: make([]*itemcore.RemovedLink, len(skipped))}
+	for i := range skipped {
+		res.NotRestoredLinks[i] = &skipped[i]
+	}
+	return res, nil
+}
+
+// EmptyTrash removes trashed items for good and returns how many.
+func (r *CoreResolver) EmptyTrash(ctx context.Context, before *time.Time) (int, error) {
+	return r.Core.EmptyTrash(before)
 }
 
 // SetParent sets or clears the parent of an item.
@@ -411,6 +484,9 @@ func (r *CoreResolver) addBlocking(ctx context.Context, id string, targetID stri
 	if cycle := r.Core.DetectCycle(b, "blocking", normalizedTargetID); cycle != nil {
 		return nil, cycleError("would create cycle", cycle)
 	}
+	if err := r.refuseDeclaredByOther(b, b.ID, normalizedTargetID); err != nil {
+		return nil, err
+	}
 
 	b.AddBlocking(normalizedTargetID)
 	if err := r.Core.Update(b, ifMatch); err != nil {
@@ -434,6 +510,9 @@ func (r *CoreResolver) removeBlocking(ctx context.Context, id string, targetID s
 
 	b.RemoveBlocking(normalizedTargetID)
 	if err := r.Core.Update(b, ifMatch); err != nil {
+		return nil, err
+	}
+	if err := r.removeOtherSides(b.ID, []itemcore.BlockingEdge{{Blocker: b.ID, Waiting: normalizedTargetID}}, nil); err != nil {
 		return nil, err
 	}
 	return b, nil
@@ -465,6 +544,9 @@ func (r *CoreResolver) addBlockedBy(ctx context.Context, id string, targetID str
 	if cycle := r.Core.DetectCycle(b, "blocked_by", normalizedTargetID); cycle != nil {
 		return nil, cycleError("would create cycle", cycle)
 	}
+	if err := r.refuseDeclaredByOther(b, normalizedTargetID, b.ID); err != nil {
+		return nil, err
+	}
 
 	b.AddBlockedBy(normalizedTargetID)
 	if err := r.Core.Update(b, ifMatch); err != nil {
@@ -488,6 +570,9 @@ func (r *CoreResolver) removeBlockedBy(ctx context.Context, id string, targetID 
 
 	b.RemoveBlockedBy(normalizedTargetID)
 	if err := r.Core.Update(b, ifMatch); err != nil {
+		return nil, err
+	}
+	if err := r.removeOtherSides(b.ID, []itemcore.BlockingEdge{{Blocker: normalizedTargetID, Waiting: b.ID}}, nil); err != nil {
 		return nil, err
 	}
 	return b, nil

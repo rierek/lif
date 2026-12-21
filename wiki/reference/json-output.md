@@ -13,6 +13,7 @@ The repository publishes a JSON Schema (draft 2020-12) for the `--json` output o
 | `items.schema.json` | An array of items: `list`, and the verbs above with several IDs. `list` prints `null` when nothing matches. |
 | `response.schema.json` | The envelope: every error, a plain success with a message (`archive`, `next` without a ready item, `init`), and a partly failed batch. |
 | `check.schema.json` | `lif check --json`. |
+| `trash.schema.json` | `lif trash list --json`: an array of trashed items with ID, title, type, deletion time, old path and the links the delete removed. |
 | `graph.schema.json` | `lif graph --format json`. |
 | `milestones.schema.json` | `lif milestones --json`. |
 | `progress.schema.json` | `lif progress --json`. |
@@ -27,12 +28,12 @@ The schemas allow properties they do not list, so a reader must ignore unknown f
 
 ## Using `--json`
 
-Commands with `--json`: `archive`, `check`, `complete`, `create`, `delete`, `graphql`, `init`, `list`, `milestones`, `next`, `order`, `progress`, `promote`, `rename`, `roadmap`, `scrap`, `show`, `start`, `tag`, `update`, `version`.
+Commands with `--json`: `archive`, `check`, `complete`, `create`, `delete`, `graphql`, `init`, `list`, `milestones`, `next`, `order`, `progress`, `promote`, `rename`, `roadmap`, `scrap`, `show`, `start`, `tag`, `trash list`, `update`, `version`.
 
 Commands without it: `graph` (uses `--format json`), `path`, `pick`, `prime`, `tui`.
 
 - With `--json` the human-readable lines are omitted.
-- `lif delete --json` implies `--force`: there is no confirmation prompt, and references to the deleted item in other items' front matter are dropped without a warning.
+- `lif delete --json` implies `--force`: there is no confirmation prompt, and references to the deleted item in other items' front matter are dropped without a warning. The item goes to the trash ([`lif trash`](../commands/lif-trash/)) and can be restored.
 - `lif graphql --json` turns off colors. Output is indented with two spaces.
 - `lif list --json` includes the body only with `--full`. It prints `null`, not `[]`, when a filter matches nothing.
 

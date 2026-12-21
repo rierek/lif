@@ -59,6 +59,11 @@ subscription ItemChanged {
   }
 }
 
+# The ID set of a filter, once: what the item picker lists. The live feed above is for views that stay open.
+query ItemIds($filter: ItemFilter) {
+  itemIds(filter: $filter)
+}
+
 # The ID set of a search or filter: the current set first, a new set whenever a change alters it.
 subscription ItemIdsChanged($filter: ItemFilter) {
   itemIdsChanged(filter: $filter)
@@ -69,6 +74,56 @@ mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
   updateItem(id: $id, input: $input) {
     ...ItemRow
   }
+}
+
+# Several items in one call, each change with its own ifMatch. One refusal writes nothing (extensions.failures); a failed write stops the rest.
+mutation UpdateItems($changes: [ItemChangeInput!]!) {
+  updateItems(changes: $changes) {
+    ...ItemRow
+  }
+}
+
+# A new item (the bar creates a parent from a title). It has no file yet, so there is nothing to compare: no ifMatch.
+mutation CreateItem($input: CreateItemInput!) {
+  createItem(input: $input) {
+    ...ItemRow
+  }
+}
+
+# The server writes the status and the section texts (D95); the client sends only what the person typed.
+mutation CompleteItem($id: ID!, $summary: String, $commit: String, $ifMatch: String!) {
+  completeItem(id: $id, summary: $summary, commit: $commit, ifMatch: $ifMatch) {
+    ...ItemRow
+  }
+}
+
+mutation ScrapItem($id: ID!, $reason: String!, $ifMatch: String!) {
+  scrapItem(id: $id, reason: $reason, ifMatch: $ifMatch) {
+    ...ItemRow
+  }
+}
+
+# What a delete of the item changes, asked once when the delete dialog opens: the etag is what the delete sends as ifMatch.
+query ItemDeleteInfo($id: ID!) {
+  item(id: $id) {
+    id
+    title
+    path
+    etag
+    attachments
+    incomingLinks {
+      kind
+      item {
+        id
+        title
+      }
+    }
+  }
+}
+
+# Moves the item, its attachments and the links to it into the trash (restore brings them back).
+mutation DeleteItem($id: ID!, $ifMatch: String!) {
+  deleteItem(id: $id, ifMatch: $ifMatch)
 }
 
 mutation SetParent($id: ID!, $parentId: String, $ifMatch: String!) {
@@ -137,4 +192,31 @@ query BlockedIds {
   items(filter: { isBlocked: true }) {
     id
   }
+}
+
+query TrashedItems {
+  trashedItems {
+    id
+    title
+    type
+    deletedAt
+  }
+}
+
+mutation RestoreItem($id: ID!) {
+  restoreItem(id: $id) {
+    item {
+      id
+      title
+    }
+    notRestoredLinks {
+      from
+      kind
+      to
+    }
+  }
+}
+
+mutation EmptyTrash($before: Time) {
+  emptyTrash(before: $before)
 }

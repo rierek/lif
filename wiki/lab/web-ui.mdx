@@ -26,7 +26,7 @@ Today the web UI covers part of what the CLI and the TUI can do. The new one rea
 
 I plan to leave the Workspace section (agent chat, changes, terminal) out of the new UI and keep the web UI to item files. I remove nothing before I know who relies on it.
 
-Deleting an item stays permanent, as in the CLI and the TUI. The new web UI asks for confirmation and names the items that link to it. Archive is the soft way. If you would rather have a trash you can restore from, say so in the discussion.
+Deleting an item no longer loses it. In the CLI, the TUI and the new web UI a delete moves the item, its attachments and the links to it into a trash, and a restore brings them back. Only emptying the trash deletes for good. The new web UI asks for confirmation first and names the items that link to the item and its attachments. Archive stays the way to keep an item out of the way without deleting it.
 
 These and other open questions are in [discussion #25](https://github.com/rierek/lif/discussions/25). Please answer there.
 
@@ -43,6 +43,10 @@ Until then I publish the work on a public branch in steps. Each time a part is f
 ## Journal
 
 Newest first.
+
+### 2026-12-17
+
+Delete now has a trash. A deleted item goes into a hidden `.trash/` folder of the store with its attachments and a record of the links that pointed at it, so it stays out of the list, the watcher and the search. `lif trash list`, `lif trash restore` and `lif trash empty` manage it, and the web UI has a Trash page and an Undo notice after a delete. The delete dialog in the item drawer shows what a delete changes before you confirm it: the linking items, the attachments, and that you can restore the item. This replaces what I wrote before about deleting being permanent.
 
 ### 2026-12-16
 

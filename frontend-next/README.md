@@ -47,6 +47,8 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 
 `data-view-toolbar` differs by design: compact mode, `--control-height`, and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37.
 
+`data-table` has one lif-only split: `data-table-view-edits.ts` holds `withFacet`, `withHidden`, `withSortOnly` and `withSortThen`, which only the lazy menus use, so they stay out of the first load (in the FEK file they sit in `data-table-model.ts`). The drift loop reports `data-table-model.ts` and the extra file. P7 takes `data-table` again from FEK `e49bf72` (multi-select) and takes this split upstream into FEK then.
+
 `theme-control`: lif keeps only `theme-store.ts`; the lif `AppSettingsMenu` (a theme radio group in a DropdownMenu) replaces the kit's `ThemeControl`, so the drift loop reports nothing for the missing `theme-control.tsx` (an `Only in` line of the kit). Upstream proposal: ThemeControl as a menu radio group.
 
 `theme` is the FEK file unchanged: `diff -B "$FEK/theme/theme.css" src/styles/fek-theme.css` shows nothing. The lif additions (roles, fonts, sizes, motion, radius) live in `src/styles/lif-theme.css`.

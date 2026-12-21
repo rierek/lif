@@ -3,9 +3,6 @@ import { ConflictError, type Mutator } from '@/lib/mutate';
 import { createDrafts, type Drafts } from '@/lib/drafts';
 import { mergePatch, without, type ListKey } from '@/lib/patch-merge';
 
-// The drafts merge with it; the writer module and the drafts load with the first write, not with the first page.
-export { mergePatch };
-
 const isEmpty = (patch: ItemPatch) => Object.values(patch).every((v) => v === undefined);
 
 const unique = (list: readonly string[]) => [...new Set(list)];

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ChangeType, type ItemRowFragment } from '@/graphql/generated';
 import { createDrafts } from '@/lib/drafts';
-import { applyPatch, createItemWriter, differences, mergePatch, settledBy } from '@/lib/item-write';
+import { mergePatch } from '@/lib/patch-merge';
+import { applyPatch, createItemWriter, differences, settledBy } from '@/lib/item-write';
 import { createLiveStore } from '@/lib/live-store';
 import { ConflictError, WriteError, type Mutator } from '@/lib/mutate';
 

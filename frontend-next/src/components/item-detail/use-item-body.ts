@@ -1,28 +1,43 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useClient, type CombinedError } from 'urql';
+import { useClient, type Client, type CombinedError } from 'urql';
 import { ItemBodyDocument, type ItemBodyQuery } from '@/graphql/writes/generated';
 
+export type ItemBody = { data?: ItemBodyQuery; error?: CombinedError };
+
 /**
- * The body and the other single-item fields of one item: a query at mount, `refetch` asks again. The data of the last answer
- * stays while the next one is on the way. Not urql's `useQuery`: that hook ships in the first load next to `Provider`, which
- * the entry needs; this one needs only the client of the context.
+ * One item's body query as a plain function. `refetch` stops the query in flight (the client would otherwise hand a second query with the
+ * same key the older answer) and sends a new one; `dispose` stops it for good, so no answer arrives after it. `onResult` gets the data of
+ * the last answer until the next one brings data or an error; an error clears the data.
+ */
+export function createItemBodyLoader(client: Pick<Client, 'query'>, id: string, onResult: (body: ItemBody) => void) {
+  let current: ItemBody = {};
+  let running: { unsubscribe(): void } | undefined;
+  const stop = () => running?.unsubscribe();
+  return {
+    refetch(): void {
+      stop();
+      running = client.query(ItemBodyDocument, { id }, { requestPolicy: 'network-only' }).subscribe(({ data, error }) => {
+        current = { data: data !== undefined || error ? data : current.data, error };
+        onResult(current);
+      });
+    },
+    dispose: stop
+  };
+}
+
+/**
+ * The body and the other single-item fields of one item: a query at mount, `refetch` asks again. Not urql's `useQuery`: that hook ships
+ * in the first load next to `Provider`, which the entry needs; this one needs only the client of the context.
  */
 export function useItemBody(id: string) {
   const client = useClient();
-  const [state, setState] = useState<{ data?: ItemBodyQuery; error?: CombinedError }>({});
-  const latest = useRef(0);
-  const refetch = useCallback(() => {
-    const mine = ++latest.current;
-    void client
-      .query(ItemBodyDocument, { id }, { requestPolicy: 'network-only' })
-      .toPromise()
-      .then(({ data, error }) => {
-        if (mine === latest.current) setState((s) => ({ data: data !== undefined || error ? data : s.data, error }));
-      });
-  }, [client, id]);
+  const [body, setBody] = useState<ItemBody>({});
+  const loader = useRef<ReturnType<typeof createItemBodyLoader>>(undefined);
   useEffect(() => {
-    refetch();
-    return () => void latest.current++; // an answer after unmount or for another id is dropped
-  }, [refetch]);
-  return [state, refetch] as const;
+    loader.current = createItemBodyLoader(client, id, setBody);
+    loader.current.refetch();
+    return () => loader.current?.dispose();
+  }, [client, id]);
+  const refetch = useCallback(() => loader.current?.refetch(), []);
+  return [body, refetch] as const;
 }

@@ -60,3 +60,13 @@ export const varWide: Story = {
     await expect(properties.left).toBeGreaterThan(blocking.right);
   }
 };
+
+/** An item without a description: the section stays and reads None, like the empty dependency groups. */
+export const stateDescriptionNone: Story = {
+  args: { id: 'demo-f011' },
+  play: async ({ canvasElement }) => {
+    const details = within(await within(canvasElement).findByTestId('details'));
+    await expect(await details.findByTestId('no-description')).toHaveTextContent('None');
+    await expect(details.getByRole('heading', { name: 'Description' })).toBeVisible();
+  }
+};

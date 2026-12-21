@@ -21,6 +21,8 @@ interface ItemRowProps {
   level?: number;
   /** Units of work done over all units below it. Pass it for a container only; a leaf shows no bar. */
   progress?: { done: number; total: number };
+  /** In a tree: the progress cells (bar, percentage, done of all) show. Without them the row has none, and the grid has no such columns. */
+  showProgress?: boolean;
   /** A container that holds no work yet: its count shows a dash instead of a bar. */
   empty?: boolean;
   /** Small labels after the title ("all done"). */
@@ -55,7 +57,7 @@ interface ItemRowProps {
  * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows no progress cells, and no menu cell
  * without actions.
  */
-export function ItemRow({ row, level, progress, empty, chips = [], expanded, onToggle, current, context, section, position, tabbable, guides, rowRef, actions = [], onOpen }: ItemRowProps) {
+export function ItemRow({ row, level, progress, showProgress = true, empty, chips = [], expanded, onToggle, current, context, section, position, tabbable, guides, rowRef, actions = [], onOpen }: ItemRowProps) {
   const workflow = useWorkflow();
   const status = workflow.status(row.status);
   const dim = status.archive || context === true;
@@ -105,12 +107,14 @@ export function ItemRow({ row, level, progress, empty, chips = [], expanded, onT
       <GridCell width="flag">
         <BlockedGlyph id={row.id} dim={dim} />
       </GridCell>
-      {tree && <GridCell width="bar">{bar && <ProgressBar done={bar.done} total={bar.total} label="Work done" dim={dim} />}</GridCell>}
-      {tree && <GridCell width="percent">{bar && `${percent}%`}</GridCell>}
-      {tree && (
-        <GridCell width="count" title={empty ? 'No items yet' : bar ? `${bar.done} of ${bar.total} items done` : undefined}>
-          {empty ? '–' : bar && `${bar.done}/${bar.total}`}
-        </GridCell>
+      {tree && showProgress && (
+        <>
+          <GridCell width="bar">{bar && <ProgressBar done={bar.done} total={bar.total} label="Work done" dim={dim} />}</GridCell>
+          <GridCell width="percent">{bar && `${percent}%`}</GridCell>
+          <GridCell width="count" title={empty ? 'No items yet' : bar ? `${bar.done} of ${bar.total} items done` : undefined}>
+            {empty ? '–' : bar && `${bar.done}/${bar.total}`}
+          </GridCell>
+        </>
       )}
       {/* Every tree row has the menu cell, empty without actions. The menu and its items (in a portal, but inside this row for React) do not open the row. */}
       {(tree || actions.length > 0) && (

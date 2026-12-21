@@ -26,8 +26,12 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   PriorityLabel["PriorityLabel (Molecule)"]:::self
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| PriorityLabel
   Text["Text (Atom)"]
   Text -->|"variant=label, variant=meta"| PriorityLabel
+  HelpDialog["HelpDialog (Organism)"]
+  PriorityLabel -->|"symbolOnly=true"| HelpDialog
   ItemMeta["ItemMeta (Molecule)"]
   PriorityLabel -->|"salient=true"| ItemMeta
   ItemTable["ItemTable (Organism)"]
@@ -43,7 +47,7 @@ flowchart LR
 
 ### Information
 
-The symbol (‼, !, ↓, →) in the priority colour, the name in the meta role and the text colour.
+The symbol (‼ and ! from the configuration; the configured arrows ↓ and → drawn as the icons ArrowDown and ArrowDownToLine, so the two have one weight and deferred ends on a line, beans-5o7n; a custom symbol stays text) in the priority colour, the name in the meta role and the text colour. `symbolOnly` shows the symbol alone, for the legend of the help dialog.
 
 ## Variants
 
@@ -56,6 +60,20 @@ Every configured priority, then one the configuration lacks.
 #### Preview
 
 <Canvas of={Stories.varAll} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SymbolOnly
+
+#### Purpose
+
+The symbol alone, as the legend of the help dialog shows it (the name stands beside it there).
+
+#### Preview
+
+<Canvas of={Stories.varSymbolOnly} />
 
 #### Decisions & Information
 

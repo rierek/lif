@@ -5,11 +5,11 @@ type TimestampProps = {
   value: string;
 };
 
-/** A moment as relative time ("last month"); the exact date and time in the tooltip. */
+/** A moment as its exact local date and time ("2026-11-14 14:02"); the relative time ("last month") in the tooltip. */
 export function Timestamp({ value }: TimestampProps) {
   return (
-    <time dateTime={value} title={formatStamp(value)}>
-      {relativeStamp(value)}
+    <time dateTime={value} title={relativeStamp(value)}>
+      {formatStamp(value)}
     </time>
   );
 }

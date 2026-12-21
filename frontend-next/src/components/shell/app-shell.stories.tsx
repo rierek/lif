@@ -93,6 +93,18 @@ export const varPhone: Story = {
   }
 };
 
+/** A phone with nothing to choose between (one place): no bottom bar, and the page keeps the room the bar would take. */
+export const varPhoneNoBottomBar: Story = {
+  globals: { viewport: { value: 'phone' } },
+  args: { variant: 'phone', topNavigation: <TopNavigation standalone />, bottomNavigation: undefined },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId('bottom-navigation')).toBeNull();
+    await expect(canvas.getByRole('banner')).toBeVisible();
+    await expect(getComputedStyle(canvas.getByRole('main').parentElement!).paddingBottom).toBe('0px');
+  }
+};
+
 // The shell as the root route wires it, and a story-only way for the play to remount it (a `remount` event on the window).
 function Wired() {
   const navigation = useNavigationCollapsed('desktop');

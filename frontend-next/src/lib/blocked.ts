@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Client } from 'urql';
 import { BlockedIdsDocument } from '@/graphql/generated';
-import { liveStore, type LiveStore } from '@/lib/live-store';
+import { liveStore, type LiveStore, type Row } from '@/lib/live-store';
 
 type FetchIds = () => Promise<readonly string[]>;
 
@@ -82,6 +82,20 @@ export function startBlockedStore(client: Client, live: LiveStore = liveStore, s
 /** Whether the server judges the item blocked; the component re-renders only when this answer changes. */
 export function useBlocked(id: string): boolean {
   return useSyncExternalStore(blockedStore.subscribe, () => blockedStore.getIds().has(id));
+}
+
+/** The IDs the server judges blocked, for the counts of the Blocked field: the component re-renders when the set changes. */
+export function useBlockedIds(): ReadonlySet<string> {
+  return useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
+}
+
+/**
+ * The IDs of the items that actively block another one: not in an archive status, and either listing a target in `blocking` or listed
+ * in another item's `blocked_by` (both link directions count, as in `ActiveBlocking` of the server). The counts of the Blocking field.
+ */
+export function blockingIds(rows: readonly Row[], isArchive: (status: string) => boolean): Set<string> {
+  const listed = new Set(rows.flatMap((row) => row.blockedByIds));
+  return new Set(rows.filter((row) => !isArchive(row.status) && (row.blockingIds.length > 0 || listed.has(row.id))).map((row) => row.id));
 }
 
 /** Whether the first answer of the server is in; a view that mirrors the blocked rule waits for it before it asks for more. */

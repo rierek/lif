@@ -36,7 +36,7 @@ type GridRowProps = {
   current?: boolean;
   /** The text colour: `dim` for done work, `muted` for a group, `faint` for the way to a match or a note. Default: text. */
   tone?: keyof typeof TONE;
-  /** A tree row that heads a top section: taller, on the shell surface, set apart from the section above. */
+  /** A tree row that heads a top section: taller, on the group tone of the surface ladder under a hairline, set apart from the section above. */
   section?: boolean;
   /** Its place among its shown siblings (`aria-posinset`, `aria-setsize`) in a tree that does not show them all. */
   position?: { inset: number; size: number };
@@ -95,9 +95,9 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
       onKeyDown={onKeyDown}
       className={cn(
         'group/row relative flex min-w-0 cursor-pointer items-center gap-2 overflow-hidden border-b border-hairline pr-3 text-sm',
-        section ? 'h-[max(2.5rem,var(--row-height))] border-border bg-shell not-first:mt-2 not-first:border-t' : 'h-(--row-height)',
+        section ? 'h-[max(2.5rem,var(--row-height))] border-border bg-group not-first:mt-2 not-first:border-t hover:bg-tile' : 'h-(--row-height) hover:bg-wash',
         tree ? 'pl-[calc(0.5rem+var(--depth)*1.5rem)]' : 'pl-3',
-        'hover:bg-wash focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring',
+        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring',
         current && 'bg-wash-current hover:bg-wash-current',
         TONE[tone]
       )}

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Column } from '@/components/data-table/data-table';
 import { EMPTY_STATE } from '@/components/data-view/data-view';
-import { checkedOf, domainOf, resetField, withChecked } from './data-view-toolbar-model';
+import { checkedOf, domainOf, resetField } from './data-view-toolbar-model';
+import { withChecked } from './data-view-toolbar-popover-model';
 
 const status: Column<{ status: string }> = { id: 'status', title: 'Status', order: ['draft', 'todo', 'done'], value: (r) => r.status, facet: (r) => [r.status] };
 const rows = [{ status: 'todo' }];

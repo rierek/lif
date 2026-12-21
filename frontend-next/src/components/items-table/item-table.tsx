@@ -1,5 +1,5 @@
-import { useMemo, useRef, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
@@ -46,7 +46,8 @@ export interface ItemTableProps {
 }
 
 /**
- * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows.
+ * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows. A section heading folds:
+ * click, Enter or Space on its row, and h or ArrowLeft folds it, l or ArrowRight unfolds it, like the Roadmap tree.
  * The host (the items page) has already searched and filtered `rows`.
  */
 export function ItemTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemTableProps) {
@@ -81,7 +82,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
       // A section line heads its status in the wide title column, whatever columns a person hides.
       title: (line) =>
         line.kind === 'section' ? (
-          <GroupLabel count={line.count} data-testid="section" data-status={line.status.name} data-count={line.count}>
+          <GroupLabel count={line.count} expanded={line.open} data-testid="section" data-status={line.status.name} data-count={line.count}>
             <StatusLabel status={line.status.name} />
           </GroupLabel>
         ) : (
@@ -95,22 +96,35 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
   }, [workflow, blocked, blockedHidden]);
 
   const sections = state.sort.length === 0 && !filtered;
+  // The folded sections, like the folds of the Roadmap tree: the table keeps them while it is on screen.
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  const setFolded = (status: string, folding: boolean) => setCollapsed(folding ? [...collapsed, status] : collapsed.filter((name) => name !== status));
   // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.
   const own = isOwnSort(state.sort);
   const view = useMemo(() => (own ? { ...state, sort: [] } : state), [own, state]);
   const change = (next: DataViewState) => onStateChange(own && next.sort.length === 0 ? { ...next, sort: state.sort } : next);
   const lines = useMemo(
-    () => (sections ? buildLines(workflow, rows) : rows.map((row): Line => ({ kind: 'item', row }))),
-    [workflow, rows, sections]
+    () => (sections ? buildLines(workflow, rows, collapsed) : rows.map((row): Line => ({ kind: 'item', row }))),
+    [workflow, rows, sections, collapsed]
   );
 
+  // Section keys on the focused row, as in the Roadmap tree: h and ArrowLeft fold, l and ArrowRight unfold.
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const folding = { h: true, ArrowLeft: true, l: false, ArrowRight: false }[event.key];
+    const status = (event.target as HTMLElement).querySelector<HTMLElement>('[data-status]')?.dataset.status;
+    if (folding === undefined || !status) return;
+    event.preventDefault();
+    if (collapsed.includes(status) !== folding) setFolded(status, folding);
+  };
+
   return (
-    <Stack ref={root} tone={stale ? 'dim' : 'default'} data-stale={stale || undefined}>
+    <Stack ref={root} onKeyDown={onKeyDown} tone={stale ? 'dim' : 'default'} data-stale={stale || undefined}>
       <DataView
         label="Items"
         rows={lines}
         columns={columns}
         rowKey={lineKey}
+        rowSurface={(line) => (line.kind === 'section' ? 'group' : undefined)}
         viewState={view}
         onViewStateChange={change}
         narrowed
@@ -119,7 +133,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
         state={loading ? 'loading' : 'ready'}
         rowActions={(line) => (line.kind === 'item' && scopable.has(line.row.id) ? itemActions(line.row.id, { scope: onScope }) : [])}
         selected={selected}
-        onSelect={(line) => line.kind === 'item' && onOpen(line.row.id)}
+        onSelect={(line) => (line.kind === 'item' ? onOpen(line.row.id) : setFolded(line.status.name, line.open))}
         empty={empty}
       />
     </Stack>

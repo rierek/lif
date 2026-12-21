@@ -3,11 +3,13 @@ import { Check } from 'lucide-react';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import type { Glyph } from '@/lib/glyphs';
 import { cn } from '@/lib/utils';
+import { CHECKBOX_BOX, CHECKBOX_BOX_ON } from './checkbox';
 import { Icon } from './icon';
+import { MENU_HEADING, MENU_ROW, MENU_SURFACE } from './menu-surface';
 import { Text } from './text';
 
-// After the shadcn base-nova dropdown-menu (Base UI Menu), cut to five parts and moved to the lif tokens: the popover
-// surface, the border, the inset wash of a highlighted item, `--radius` through `rounded-*`.
+// After the shadcn base-nova dropdown-menu (Base UI Menu), cut to five parts and moved to the lif tokens: the menu surface
+// (`menu-surface.ts`, shared with every popover), the brand tint of a highlighted item, `--radius` through `rounded-*`.
 
 /** The menu: holds its trigger and content; it opens on click, Enter, Space or the down arrow. */
 type DropdownMenuProps = Omit<ComponentProps<typeof Menu.Root>, 'children'> & {
@@ -24,14 +26,14 @@ function DropdownMenuTrigger({ render }: { render: ReactElement }) {
   return <Menu.Trigger data-slot="dropdown-menu-trigger" render={render} />;
 }
 
-/** The popup of the items, on the popover surface; it aligns to the end of the trigger by default. */
+/** The popup of the items, on the menu surface; it aligns to the end of the trigger by default. */
 function DropdownMenuContent({ children, align = 'end' }: { children: ReactNode; align?: 'start' | 'center' | 'end' }) {
   return (
     <Menu.Portal>
       <Menu.Positioner align={align} sideOffset={4} className="z-50 outline-none">
         <Menu.Popup
           data-slot="dropdown-menu-content"
-          className="max-h-(--available-height) min-w-40 overflow-y-auto rounded-md border border-border bg-popover p-1 text-text shadow-md outline-none"
+          className={cn('max-h-(--available-height) min-w-40 overflow-y-auto', MENU_SURFACE)}
         >
           {children}
         </Menu.Popup>
@@ -57,13 +59,10 @@ function DropdownMenuItem({
       data-slot="dropdown-menu-item"
       data-appearance={appearance}
       onClick={onClick}
-      className={cn(
-        'flex min-h-(--control-height) cursor-default items-center gap-2 rounded-sm px-2 outline-none select-none data-disabled:opacity-60 data-highlighted:bg-inset',
-        appearance === 'danger' && 'text-status-danger'
-      )}
+      className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger')}
     >
-      {glyph && <Icon glyph={glyph} />}
-      <Text variant="label" tone={appearance}>
+      {glyph && <Icon glyph={glyph} size="small" />}
+      <Text variant="body" tone={appearance}>
         {children}
       </Text>
     </Menu.Item>
@@ -71,8 +70,8 @@ function DropdownMenuItem({
 }
 
 /**
- * A setting that is on or off: the label and a check at the end. A click flips it and the menu stays open, so several settings
- * can be set in one go.
+ * A setting that is on or off: the box of the Checkbox atom and the label. A click flips it and the menu stays open, so several
+ * settings can be set in one go. The box is a drawing: the item itself is the one control, so a screen reader hears one checkbox item.
  */
 function DropdownMenuCheckboxItem({
   children,
@@ -93,14 +92,14 @@ function DropdownMenuCheckboxItem({
       onCheckedChange={(next) => onCheckedChange(next)}
       disabled={disabled}
       closeOnClick={false}
-      className="flex min-h-(--control-height) cursor-default items-center justify-between gap-6 rounded-sm px-2 outline-none select-none data-highlighted:bg-inset"
+      className={MENU_ROW}
     >
-      <Text variant="label" tone={disabled ? 'dim' : undefined}>
+      <span aria-hidden className={cn(CHECKBOX_BOX, checked && CHECKBOX_BOX_ON, disabled && 'border-border text-text-faint')}>
+        {checked && <Icon glyph={Check} size="small" />}
+      </span>
+      <Text variant="body" tone={disabled ? 'dim' : undefined}>
         {children}
       </Text>
-      <Menu.CheckboxItemIndicator className="flex data-unchecked:invisible" keepMounted>
-        <Icon glyph={Check} />
-      </Menu.CheckboxItemIndicator>
     </Menu.CheckboxItem>
   );
 }
@@ -108,9 +107,7 @@ function DropdownMenuCheckboxItem({
 /** The name of a group in the menu: a small muted line above its items. */
 function GroupName({ children }: { children: string }) {
   return (
-    <Menu.GroupLabel className="px-2 pt-1 pb-0.5">
-      <Text variant="meta">{children}</Text>
-    </Menu.GroupLabel>
+    <Menu.GroupLabel className={MENU_HEADING}>{children}</Menu.GroupLabel>
   );
 }
 
@@ -134,18 +131,21 @@ function DropdownMenuRadioGroup({ label, value, onValueChange, children }: { lab
   );
 }
 
-/** One value of a `DropdownMenuRadioGroup`: the label and a check at the end on the chosen one. The menu stays open on a pick, like a checkbox item. */
-function DropdownMenuRadioItem({ value, children }: { value: string; children: string }) {
+/** One value of a `DropdownMenuRadioGroup`: an optional glyph, the label and a check at the end on the chosen one. The menu stays open on a pick, like a checkbox item. */
+function DropdownMenuRadioItem({ value, glyph, children }: { value: string; glyph?: Glyph; children: string }) {
   return (
     <Menu.RadioItem
       data-slot="dropdown-menu-radio-item"
       value={value}
       closeOnClick={false}
-      className="flex min-h-(--control-height) cursor-default items-center justify-between gap-6 rounded-sm px-2 outline-none select-none data-highlighted:bg-inset"
+      className={cn(MENU_ROW, 'justify-between gap-6')}
     >
-      <Text variant="label">{children}</Text>
+      <span className="flex items-center gap-2">
+        {glyph && <Icon glyph={glyph} size="small" />}
+        <Text variant="body">{children}</Text>
+      </span>
       <Menu.RadioItemIndicator className="flex data-unchecked:invisible" keepMounted>
-        <Icon glyph={Check} />
+        <Icon glyph={Check} size="small" />
       </Menu.RadioItemIndicator>
     </Menu.RadioItem>
   );

@@ -28,7 +28,7 @@ test.describe('the bar and the table', () => {
     await expect(page.getByRole('columnheader', { name: 'Status' })).toBeHidden();
   });
 
-  test('on a phone the controls stay in one row, also with three digits', async ({ page, lif }, info) => {
+  test('on a phone the whole bar stays in one row, also with three digits', async ({ page, lif }, info) => {
     test.skip(info.project.name !== 'phone', 'phone width only');
     for (let n = 0; n < 100; n++) await lif.create(`Item ${n}`);
     await page.goto(`${lif.baseURL}/items`);
@@ -37,9 +37,10 @@ test.describe('the bar and the table', () => {
       const box = (await loc.boundingBox())!;
       return Math.round(box.y + box.height / 2);
     };
-    const blocked = await middle(page.getByTestId('filter-blocked'));
-    expect(await middle(page.getByTestId('filter-blocking'))).toBe(blocked);
-    for (const name of ['Search items', 'Filter', 'Sort', 'View settings', 'Help']) expect(Math.abs((await middle(page.getByRole('button', { name }))) - blocked)).toBeLessThan(6);
+    const ready = await middle(page.getByTestId('filter-ready'));
+    for (const name of ['Search items', 'Filter', 'Sort', /^View: /, 'View settings', 'Help']) expect(Math.abs((await middle(page.getByRole('button', { name }))) - ready)).toBeLessThan(6);
+    // Under the bar the page does not scroll sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 
   test('showing a column and hiding it again leaves the URL clean', async ({ page, lif }) => {

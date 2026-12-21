@@ -29,7 +29,7 @@ flowchart LR
   Alert["Alert (Molecule)"]
   Text -->|"variant=body, tone=danger"| Alert
   DropdownMenu["DropdownMenu (Molecule)"]
-  Text -->|"variant=label, variant=meta"| DropdownMenu
+  Text -->|"variant=body"| DropdownMenu
   GroupLabel["GroupLabel (Molecule)"]
   Text -->|"variant=label, variant=description"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
@@ -43,13 +43,15 @@ flowchart LR
   ItemRow["ItemRow (Organism)"]
   Text -->|"variant=id"| ItemRow
   Items["Items (Page)"]
-  Text -->|"variant=code"| Items
+  Text -->|"variant=body, role=status"| Items
+  ItemsList["ItemsList (Page)"]
+  Text -->|"variant=code"| ItemsList
   ItemTable["ItemTable (Organism)"]
   Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
   PriorityLabel["PriorityLabel (Molecule)"]
   Text -->|"variant=label, variant=meta"| PriorityLabel
-  Roadmap["Roadmap (Page)"]
-  Text -->|"variant=description, variant=code, variant=meta"| Roadmap
+  RoadmapView["RoadmapView (Page)"]
+  Text -->|"variant=description, variant=code"| RoadmapView
   Sidebar["Sidebar (Organism)"]
   Text -->|"variant=heading, tone=brand"| Sidebar
   StatusLabel["StatusLabel (Molecule)"]

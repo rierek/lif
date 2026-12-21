@@ -7,9 +7,9 @@ import * as Stories from './items.stories';
 
 ## Purpose
 
-The list of every item of the project: search, filter, sort and sections by status, the open item in the side sheet beside the list.
+Every item of the project in one page with two views under one toolbar: List (a table with sections by status) and Roadmap (the release lines and their work as a tree, open lines first, then Unscheduled and the closed lines, with progress per line and container). The open item shows in the side sheet beside the view.
 
-The route `/items`, the first page of the app (`/` leads here). Use it to find an item and read it; the roadmap shows the same items by release line.
+The route `/items`, the first page of the app (`/` leads here). Use List to find an item and read it, Roadmap to see where each line stands. Search, filter, sort, scope and the open item stay when the view changes.
 
 ## Preview
 
@@ -25,29 +25,29 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   Items["Items (Page)"]:::self
   Button["Button (Atom)"]
-  Button -->|"label=Help"| Items
-  EmptyState["EmptyState (Molecule)"]
-  EmptyState --> Items
-  FoundNothing["FoundNothing (Molecule)"]
-  FoundNothing --> Items
+  Button --> Items
   HelpDialog["HelpDialog (Organism)"]
   HelpDialog --> Items
   ItemDetails["ItemDetails (Page)"]
   ItemDetails --> Items
-  ItemTable["ItemTable (Organism)"]
-  ItemTable --> Items
+  ItemsList["ItemsList (Page)"]
+  ItemsList --> Items
   ItemToolbar["ItemToolbar (Organism)"]
   ItemToolbar --> Items
   PageHeader["PageHeader (Layout)"]
   PageHeader -->|"title=Items"| Items
+  RoadmapView["RoadmapView (Page)"]
+  RoadmapView --> Items
   SplitView["SplitView (Layout)"]
   SplitView -->|"sideLabel=Item"| Items
   Stack["Stack (Layout)"]
   Stack --> Items
   Text["Text (Atom)"]
-  Text -->|"variant=code"| Items
+  Text -->|"variant=body, role=status"| Items
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
   ViewSettingsMenu --> Items
+  ViewSwitcher["ViewSwitcher (Molecule)"]
+  ViewSwitcher --> Items
   classDef self stroke-width:3px
 ```
 
@@ -55,15 +55,35 @@ flowchart LR
 
 ## Decisions & Information
 
-- A Page only wires state to Organisms: the URL to the view, the live store to the rows, the side sheet to the open item (`src/lib/use-item-sheet.ts`, shared with the roadmap).
-- The side sheet and its content load on the first open, not with the first load of the list.
+- A Page only wires state to Organisms: the URL to the view, the live store to the rows, the side sheet to the open item (`src/lib/use-item-sheet.ts`).
+- The view switch is one dropdown button that lists List and Roadmap ("Roadmap" is the word of the terminal interface). List is the default and opens first. The views are listed once, in `ITEMS_VIEWS` (`src/lib/view-url.ts`).
+- Switching the view is one Back step. A setting (Hide done, fold completed runs, Progress) replaces the entry.
+- The View settings cog holds what tunes the shown view: the Columns in List, the Options (Hide done, Fold completed runs) in Roadmap. The Roadmap settings stay in the URL while List shows, so they are as they were when the person comes back.
+- The Roadmap view has no list of its own: its table is the List view. An old `/roadmap` link redirects to `/items?view=roadmap` with its search keys; `layout=list` leads to List.
+- No status or type name in the Roadmap code: lines, containers, done work and the active status come from the workflow traits (rank, archive, roadmap) in `src/lib/roadmap.ts`.
+- The header and the toolbar are the page's, one for both views, so they stand at once on a direct visit to the Roadmap view; only the tree loads on demand and shows "Loading" until it is there. The side sheet and its content and the help dialog load on first use too.
+- The count in the toolbar is that of the search and filters, the same in both views.
 - The columns follow the room of the list, not of the window: a docked side sheet takes room from it, and a narrow list hides Type, Priority and ID.
 
 ### Information
 
-The list, the list with an item open, the item at full width, a project without items.
+The List view, the Roadmap view, an item open, the item at full width, a project without items, and the Roadmap view with no line, every line done, done work hidden and a search without match.
 
 ## States
+
+### Ready
+
+#### Purpose
+
+Ready is on (`ready=1`): only the work that can start now shows, by the rule of `lif list --ready`.
+
+#### Preview
+
+<Canvas of={Stories.stateReady} />
+
+#### Decisions & Information
+
+The page sends `ready: true` and the server applies the rule of the CLI (`ApplyReadyFilter`); the Storybook fake client reproduces the rule.
 
 ### ItemPreview
 
@@ -107,12 +127,93 @@ A project without items: how to create the first one.
 
 None recorded.
 
+### Roadmap
+
+#### Purpose
+
+The Roadmap view (`view=roadmap`): the release lines as a tree, under the same toolbar as List.
+
+#### Preview
+
+<Canvas of={Stories.varRoadmap} />
+
+#### Decisions & Information
+
+None recorded.
+
+### RoadmapEmpty
+
+#### Purpose
+
+An empty project in the Roadmap view: how to create the first line.
+
+#### Preview
+
+<Canvas of={Stories.stateRoadmapEmpty} />
+
+#### Decisions & Information
+
+None recorded.
+
+### RoadmapAllDone
+
+#### Purpose
+
+Every line done: a line says so, and the closed group lists the lines.
+
+#### Preview
+
+<Canvas of={Stories.stateRoadmapAllDone} />
+
+#### Decisions & Information
+
+None recorded.
+
+### RoadmapHideDone
+
+#### Purpose
+
+Done work hidden and nothing left: the way back to it.
+
+#### Preview
+
+<Canvas of={Stories.stateRoadmapHideDone} />
+
+#### Decisions & Information
+
+None recorded.
+
+### RoadmapNoMatches
+
+#### Purpose
+
+A search that finds nothing in the Roadmap view: what was asked and the way out.
+
+#### Preview
+
+<Canvas of={Stories.stateRoadmapNoMatches} />
+
+#### Decisions & Information
+
+None recorded.
+
 ## Accessibility
 
-Landmarks from the AppShell (`aside`, `banner`, `main`); one `h1`, "Items", from the PageHeader. The table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. On a phone the side sheet is a modal over the list.
+Landmarks from the AppShell (`aside`, `banner`, `main`); one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. On a phone the side sheet is a modal over the list.
+
+In Roadmap the tree is a `treegrid` named Roadmap with one tab stop: j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item or folds a group, Escape clears the search or closes the item, `?` opens the help with these keys. The side sheet takes the focus at its title and returns it to the row.
+
+### Interactions
+
+The switch from List to Roadmap and back, and every Roadmap row opening its detail:
+
+<Canvas of={Stories.interactionSwitchView} />
+
+<Canvas of={Stories.interactionRoadmapOpen} />
 
 ## URL and data
 
-- `/items?view=<…>&item=<id>`: `view` holds the data-view state as one query string, `item` the open item.
-- In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `blocked=1` and `blocking=1` the switches, `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.
-- Data: the rows of the live store (`useSnapshot`, the `ItemChanged` subscription), the workflow (statuses, types, priorities) for sections and order, the blocked marks of the server. The side sheet loads the item body on open.
+- `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the open item.
+- Page settings: `view=roadmap` (no value is List), `hidedone=1`, `fold=0` and `progress=0` for the Roadmap view.
+- In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `ready=1` the quick filter Ready (the Blocked and Blocking fields are `f.blocked=Yes` and `f.blocking=Yes`; old links with `blocked=1` or `blocking=1` still read as those), `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.
+- Data: the rows of the live store (`useSnapshot`, the `ItemChanged` subscription), the workflow (statuses, types, priorities) for sections, order, lines and done work, the blocked marks of the server. The side sheet loads the item body on open.

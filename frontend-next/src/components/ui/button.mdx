@@ -9,7 +9,7 @@ import * as Stories from './button.stories';
 
 One button for every action: text, icon and text, or an icon alone. It replaces IconButton.
 
-Use it for any action in the UI. A choice among options that stay pressed is a ToggleGroup, not a row of buttons. A link to another page is a link.
+Use it for any action in the UI. A choice among options is a menu (DropdownMenu radio group), not a row of buttons; a switch that stays on is a Button with `aria-pressed` (ReadyToggle). A link to another page is a link.
 
 ## Preview
 
@@ -42,22 +42,26 @@ flowchart LR
   Button -->|"appearance=outline"| FoundNothing
   GridRow["GridRow (Molecule)"]
   Button -->|"size=small"| GridRow
+  GroupLabel["GroupLabel (Molecule)"]
+  Button -->|"size=small"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
   Button --> HelpDialog
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
   Items["Items (Page)"]
-  Button -->|"label=Help"| Items
+  Button --> Items
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
-  Roadmap["Roadmap (Page)"]
-  Button -->|"appearance=outline"| Roadmap
+  ReadyToggle["ReadyToggle (Molecule)"]
+  Button -->|"label=Ready"| ReadyToggle
+  RoadmapView["RoadmapView (Page)"]
+  Button -->|"appearance=outline"| RoadmapView
   SideSheet["SideSheet (Molecule)"]
   Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
-  ToggleGroup["ToggleGroup (Molecule)"]
-  Button --> ToggleGroup
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
   Button -->|"label=View settings"| ViewSettingsMenu
+  ViewSwitcher["ViewSwitcher (Molecule)"]
+  Button --> ViewSwitcher
   classDef self stroke-width:3px
 ```
 
@@ -67,7 +71,7 @@ flowchart LR
 
 - One atom with the variants text, icon and text, and icon; it replaces IconButton (owner, 2026-12-19).
 - `appearance` is the look; the variant follows from the content and is never set (owner rule).
-- No pressed state: selection belongs to ToggleGroup.
+- No pressed state of its own: a composer that needs one sets `aria-pressed` and a `data-pressed` look through `className` (ReadyToggle).
 - A native `<button>`, not Base UI Button: Base UI added about 2 KB gzip to the first load (review of wave 5).
 - Compact on a fine pointer, 44 px under a coarse pointer (owner pick 2026-12-19, DESIGN.md Layout).
 - A `link` button is text: no box, the height of its line, wrapped lines flush left (wave 6d: Show more, the ancestor steps, the copy id). At `size="small"` it has no enlarged hit area: it sits between lines of text, and the area would cover the rows beside it.

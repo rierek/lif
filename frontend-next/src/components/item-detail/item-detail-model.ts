@@ -79,9 +79,10 @@ export function extraEntries(extra: unknown): { key: string; value: string }[] {
     .map(([key, value]) => ({ key, value: typeof value === 'string' ? value : JSON.stringify(value) }));
 }
 
-const stamp = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+// The Swedish locale writes the ISO-like order year-month-day with a 24 hour clock in every browser; the time zone stays the person's own.
+const stamp = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-/** Local date and time to the minute. */
+/** Local date and time to the minute, ISO-like: "2026-11-14 14:02". */
 export const formatStamp = (iso: string): string => stamp.format(new Date(iso));
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });

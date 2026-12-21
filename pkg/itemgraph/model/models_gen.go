@@ -296,6 +296,10 @@ type ItemFilter struct {
 	ExcludeImplicitTerminal *bool `json:"excludeImplicitTerminal,omitempty"`
 	// Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error.
 	DescendantsOf *string `json:"descendantsOf,omitempty"`
+	// Include only items that are ready to work on: the rule of `lif list --ready` and `lif next`. Not blocked (an ancestor's
+	// blocker counts), not in progress, draft or in an archive status, no scrapped or completed ancestor, and not a container
+	// type. It is added to the other fields of the filter; with `isBlocked: true` nothing can match.
+	Ready *bool `json:"ready,omitempty"`
 }
 
 type Mutation struct {

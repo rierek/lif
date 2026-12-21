@@ -7,7 +7,7 @@ import * as Stories from './item-toolbar.stories';
 
 ## Purpose
 
-The one toolbar of every list page: the FEK data-view toolbar as an icon bar, plus the switches only lif has (Blocked, Blocking) and the scope chip. Search opens into a field; the chips and one Clear all go below the bar.
+The one toolbar of every list page: the FEK data-view toolbar as an icon bar, plus the quick filter Ready and the scope chip. Search opens into a field; the chips and one Clear all go below the bar. Blocked, Blocking and the scope are fields of the Filter menu.
 
 It always draws the compact form. The controls stand in the fixed order of the convention `Conventions/Toolbar`; a page fills the slots it needs (`views`, `settings`, `help`) and leaves the others out.
 
@@ -30,14 +30,12 @@ flowchart LR
   Alert --> ItemToolbar
   Chip["Chip (Molecule)"]
   Chip -->|"label=In, removeLabel=Clear scope"| ItemToolbar
+  ReadyToggle["ReadyToggle (Molecule)"]
+  ReadyToggle --> ItemToolbar
   Stack["Stack (Layout)"]
   Stack --> ItemToolbar
-  ToggleGroup["ToggleGroup (Molecule)"]
-  ToggleGroup -->|"label=Blocked or blocking, multiple=true"| ItemToolbar
   Items["Items (Page)"]
   ItemToolbar --> Items
-  Roadmap["Roadmap (Page)"]
-  ItemToolbar --> Roadmap
   classDef self stroke-width:3px
 ```
 
@@ -48,9 +46,10 @@ flowchart LR
 - The level changed from Molecule to Organism; the ID `lif.molecule.find-bar` stays (register).
 - It composes the FEK `DataViewToolbar` in its compact mode. The FEK flag stays in the vendor copy (beans-9q37 proposes it upstream); lif has no `compact` prop of its own (beans-6sbr).
 - Filter values are checkboxes (owner, 2026-12-19; plan sec. 20.8): checked shows, unchecked is the field's exclude list, so a value that appears later shows. An old link with include values reads as "only these checked"; the next change writes excludes (the URL codec is unchanged). The popover and the chip are FEK code, forked in `data-view-toolbar`; the fork is recorded in beans-z5ss.
-- The order Search, Filter, Sort, Blocked and Blocking, `views`, `settings`, `help` is set here, in the slots, not by each page. The Columns menu is gone: the table's columns are a group in the "View settings" cog (`ViewSettingsMenu`).
-- One reset: Clear all clears the search, filters, switches and the scope too; FoundNothing offers the same reset under the same name, "Clear all" (beans-apgc). The filter chips and the scope chip share one style (`Chip`); the Blocked and Blocking switches stay switches in the bar.
-- In the icon bar the Blocked and Blocking switches are icons as well; text buttons would defeat the bar (owner, 2026-12-19). `Ban`, a no-entry sign, marks an item that cannot go on; `Construction`, a roadblock, marks one that holds others up. The names Blocked and Blocking stay as accessible names and tooltips; the pressed one shows the wash and the inset ring. 
+- The order Search, Filter, Sort, Ready, `views`, `settings`, `help` is set here, in the slots, not by each page; thin dividers cut the groups (Search, Filter and Sort; Ready; the view switch; the cog and Help), and a phone drops them. The Columns menu is gone: the table's columns are a group in the "View settings" cog (`ViewSettingsMenu`).
+- One reset: Clear all clears the search, filters, Ready and the scope too; FoundNothing offers the same reset under the same name, "Clear all" (beans-apgc). The filter chips and the scope chip share one style (`Chip`); Ready is the one quick switch of the bar.
+- Look A (owner pick 2026-12-20, beans-c7fv): every control is a borderless icon button; Ready shows its glyph and the word and takes the brand tint and a ring when on (`ReadyToggle`); the view switch is one labelled dropdown button (`ViewSwitcher`). On a phone the words give way to glyphs, the result line moves below the bar next to the chips and Clear all, and the bar stays in one row.
+- Blocked and Blocking are fields of the Filter menu with the values Yes and No (`Ban`, `Construction`); their chips name the shown value ("Blocked: Yes"). The scope is a field too: picking an item limits the view to its descendants, and the scope chip stands below the bar with the filter chips. Old links with `blocked=1` or `blocking=1` still read as those fields set to Yes.
 
 ### Information
 
@@ -62,7 +61,7 @@ Plain, filtered (chips below the bar, a pressed switch), searching, a search err
 
 #### Purpose
 
-`varRoadmap`: the Roadmap bar, the view switch between the Blocked and Blocking pair and the cog.
+`varRoadmap`: the Roadmap bar, the view switch between Ready and the cog.
 
 #### Preview
 
@@ -78,7 +77,7 @@ None recorded.
 
 #### Purpose
 
-A filter, a scope and a switch are set: the chips stand below the bar, the Blocked switch is pressed.
+A filter, a scope and Ready are set: the chips stand below the bar, Ready is pressed, the Filter button counts the filter and the scope.
 
 #### Preview
 
@@ -90,15 +89,21 @@ None recorded.
 
 ## Accessibility
 
-The search button and box are named Search items; Blocked and Blocking are pressed buttons in a named group; the scope chip's remove button is named Clear scope.
+The search button and box are named Search items; Ready is a button with `aria-pressed`; the scope chip's remove button is named Clear scope.
 
-One "Clear all" resets the search, the filters, the switches and the scope.
+One "Clear all" resets the search, the filters, Ready and the scope.
 
 The filter lists a field's values as checkboxes with an All box (indeterminate while some are unchecked); unchecked values are hidden. One chip per filtered field reads "Status: 3 of 5" and its button gives the field all its values back.
 
 <Canvas of={Stories.interactionCheckValues} />
 
 <Canvas of={Stories.interactionClearAll} />
+
+Blocked and Blocking list Yes and No as checkboxes; the Scope field lists the items that have children and picks one.
+
+<Canvas of={Stories.interactionBlockedField} />
+
+<Canvas of={Stories.interactionScopeField} />
 
 ## Properties
 

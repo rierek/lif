@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSearch, searchToView, stringifySearch, viewToSearch } from './view-url';
+import { parseSearch, readPage, roadmapRedirect, searchToView, stringifySearch, viewToSearch, withPage } from './view-url';
 
 describe('view URL', () => {
   it('keeps repeated parameters through the router codec', () => {
@@ -43,16 +43,16 @@ describe('view URL', () => {
 
   it('keeps a choice made at the other width through a change, until the person undoes it', () => {
     // Phone: ID shown (show=id). Widen and press Blocked: ID is a wide default, yet show=id stays.
-    const wide = { ...searchToView({ view: 'show=id' }, false), blocked: true };
-    expect(viewToSearch(wide, false, { view: 'show=id' }).view).toBe('blocked=1&show=id');
+    const wide = { ...searchToView({ view: 'show=id' }, false), ready: true };
+    expect(viewToSearch(wide, false, { view: 'show=id' }).view).toBe('ready=1&show=id');
     // Narrow again: ID is shown. Hiding it undoes the choice.
-    const narrow = searchToView({ view: 'blocked=1&show=id' }, true);
+    const narrow = searchToView({ view: 'ready=1&show=id' }, true);
     expect(narrow.hidden).toEqual(['type', 'blocked', 'priority', 'tags']);
-    expect(viewToSearch({ ...narrow, hidden: [...narrow.hidden, 'id'] }, true, { view: 'blocked=1&show=id' }).view).toBe('blocked=1');
+    expect(viewToSearch({ ...narrow, hidden: [...narrow.hidden, 'id'] }, true, { view: 'ready=1&show=id' }).view).toBe('ready=1');
     // Desk: Priority hidden (hide=priority). Narrow it is a default; a change keeps hide=priority, and showing it drops it.
-    const phone = { ...searchToView({ view: 'hide=priority' }, true), blocked: true };
-    expect(viewToSearch(phone, true, { view: 'hide=priority' }).view).toBe('blocked=1&hide=priority');
-    expect(viewToSearch({ ...phone, hidden: phone.hidden.filter((id) => id !== 'priority') }, true, { view: 'hide=priority' }).view).toBe('blocked=1&show=priority');
+    const phone = { ...searchToView({ view: 'hide=priority' }, true), ready: true };
+    expect(viewToSearch(phone, true, { view: 'hide=priority' }).view).toBe('ready=1&hide=priority');
+    expect(viewToSearch({ ...phone, hidden: phone.hidden.filter((id) => id !== 'priority') }, true, { view: 'hide=priority' }).view).toBe('ready=1&show=priority');
     const deskAgain = { ...searchToView({ view: 'hide=priority' }, false), hidden: ['tags'] };
     expect(viewToSearch(deskAgain, false, { view: 'hide=priority' }).view).toBeUndefined();
   });
@@ -72,8 +72,8 @@ describe('view URL', () => {
   });
 
   it('falls back to the default for a parameter it cannot read', () => {
-    const view = searchToView({ view: 'mode=nope&blocked=maybe&sort=-&scope=' });
-    expect(view).toMatchObject({ mode: 'table', blocked: false, sort: [], scope: null });
+    const view = searchToView({ view: 'mode=nope&ready=maybe&sort=-&scope=' });
+    expect(view).toMatchObject({ mode: 'table', ready: false, sort: [], scope: null });
   });
 
   it('drops the relevance key of the old sort control', () => {
@@ -101,5 +101,30 @@ describe('view URL', () => {
     expect(stringifySearch({ view: 'f.status=todo', item: undefined })).toBe('?f.status=todo');
     expect(parseSearch('?item=').item).toBeUndefined();
     expect(parseSearch('?item=%E0%A4%A&q=a')).toEqual({ view: 'q=a' });
+  });
+
+  it('writes the page settings beside the data view and nothing for the defaults', () => {
+    const list = { view: 'q=a&f.status=todo' };
+    expect(withPage(list, readPage(list)).view).toBe('q=a&f.status=todo');
+    const roadmap = withPage(list, { view: 'roadmap', hideDone: true, fold: false, progress: false });
+    expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0&progress=0');
+    expect(readPage(roadmap)).toEqual({ view: 'roadmap', hideDone: true, fold: false, progress: false });
+    expect(searchToView(roadmap).search).toBe('a');
+    expect(readPage({ view: 'view=board' }).view).toBe('list');
+    expect(readPage({}).view).toBe('list');
+  });
+
+  it('turns an old /roadmap link into the items page with its keys; layout=list becomes the List view', () => {
+    expect(roadmapRedirect({ view: 'hidedone=1&q=a', item: 'x-1' })).toEqual({ view: 'q=a&view=roadmap&hidedone=1', item: 'x-1' });
+    expect(roadmapRedirect({})).toEqual({ view: 'view=roadmap' });
+    expect(roadmapRedirect({ view: 'layout=list&q=a' }).view).toBe('q=a');
+  });
+
+  it('reads the old blocked=1 and blocking=1 switches as the fields of that name set to Yes, and writes them as fields', () => {
+    const state = searchToView({ view: 'blocked=1&blocking=1&ready=1' });
+    expect(state.ready).toBe(true);
+    expect(state.facets.blocked).toEqual({ include: ['Yes'], exclude: [] });
+    expect(state.facets.blocking).toEqual({ include: ['Yes'], exclude: [] });
+    expect(viewToSearch(state).view).toBe('ready=1&f.blocked=Yes&f.blocking=Yes');
   });
 });

@@ -32,10 +32,23 @@ function isBlocked(r: ItemRowFragment): boolean {
   return activeBlockers(r).length > 0 || (parent !== undefined && isBlocked(parent));
 }
 
-// ponytail: the search is a case-insensitive substring of the title; the server's Bleve syntax and the facets are not reproduced (no story filters).
+/** The row has an ancestor in an archive status (`excludeImplicitTerminal`). */
+function hasDoneAncestor(r: ItemRowFragment): boolean {
+  const parent = r.parentId === null ? undefined : byId(r.parentId);
+  return parent !== undefined && (archived.has(parent.status) || hasDoneAncestor(parent));
+}
+
+const containers = new Set(workflow.types.filter((t) => t.rank !== null && t.rank !== undefined && t.rank >= 1 && t.rank <= 3).map((t) => t.name));
+
+/** The rule of `ready: true` on the server (`ApplyReadyFilter`): not blocked (an ancestor's blocker counts), not in progress, draft or archived, no done ancestor, no container type. */
+function isReady(r: ItemRowFragment): boolean {
+  return !isBlocked(r) && !['in-progress', 'draft'].includes(r.status) && !archived.has(r.status) && !hasDoneAncestor(r) && !containers.has(r.type);
+}
+
+// ponytail: the search is a case-insensitive substring of the title, and of the other fields only `ready` is honoured; the server's Bleve syntax and the facets are not reproduced.
 function matching(f: ItemFilter | undefined): string[] {
   const q = f?.search?.toLowerCase();
-  return rows.filter((r) => !q || r.title.toLowerCase().includes(q)).map((r) => r.id);
+  return rows.filter((r) => (!q || r.title.toLowerCase().includes(q)) && (!f?.ready || isReady(r))).map((r) => r.id);
 }
 
 function answer(name: string, variables: Record<string, unknown>): object {

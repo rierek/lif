@@ -22,10 +22,8 @@ export interface DataViewState {
   search: string
   /** Field (column) id to its choice. A field without an entry does not filter. An entry holds at least one value. */
   facets: Record<string, FacetChoice>
-  /** Only rows that something blocks. The host applies it to `rows`; `DataView` only holds it. */
-  blocked: boolean
-  /** Only rows that block something. The host applies it to `rows`; `DataView` only holds it. */
-  blocking: boolean
+  /** Only rows that are ready to work on. The host applies it to `rows`; `DataView` only holds it. */
+  ready: boolean
   /** The first key is the main one; at most `MAX_SORT` keys, each column once. */
   sort: { id: string; desc: boolean }[]
   /** Ids of the hidden columns. */
@@ -38,8 +36,7 @@ export const EMPTY_STATE: DataViewState = {
   mode: "table",
   search: "",
   facets: {},
-  blocked: false,
-  blocking: false,
+  ready: false,
   sort: [],
   hidden: [],
   scope: null,

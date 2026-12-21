@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   GroupLabel["GroupLabel (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"size=small"| GroupLabel
   Text["Text (Atom)"]
   Text -->|"variant=label, variant=description"| GroupLabel
   ItemRoadmap["ItemRoadmap (Organism)"]
@@ -47,7 +49,19 @@ Any count, also 0.
 
 ## Variants
 
-None.
+### FoldButton
+
+#### Purpose
+
+With `expanded` the label is the fold button of its group.
+
+#### Preview
+
+<Canvas of={Stories.varFoldButton} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## States
 
@@ -65,9 +79,23 @@ A group without rows still names its count.
 
 None recorded.
 
+### Folded
+
+#### Purpose
+
+A group that folds (`expanded`): the label is a button with `aria-expanded`; folded, the chevron points right and the count stays.
+
+#### Preview
+
+<Canvas of={Stories.stateFolded} />
+
+#### Decisions & Information
+
+- The button is no tab stop (`tabIndex={-1}`) and has no handler: the row that holds it takes Tab and the keys, as the toggle of a tree row does, and a click on the button reaches the row, which folds the group.
+
 ## Accessibility
 
-Plain text in the order name, count; the name names the group.
+Without `expanded`: plain text in the order name, count; the name names the group. With it: a button named by its content (name and count), `aria-expanded` says open or folded.
 
 ## Properties
 

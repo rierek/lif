@@ -7,7 +7,7 @@ const meta = {
   title: 'Molecules/FoundNothing',
   component: FoundNothing,
   parameters: { layout: 'padded' },
-  args: { state: { ...EMPTY_STATE, search: 'drawer', blocked: true }, onChange: fn() }
+  args: { state: { ...EMPTY_STATE, search: 'drawer', ready: true }, onChange: fn() }
 } satisfies Meta<typeof FoundNothing>;
 export default meta;
 
@@ -25,7 +25,7 @@ export const Default: Story = {
 
 /** Only filters narrow the view: one way out. */
 export const varFiltersOnly: Story = {
-  args: { state: { ...EMPTY_STATE, blocking: true } },
+  args: { state: { ...EMPTY_STATE, ready: true } },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getAllByRole('button')).toHaveLength(1);
   }

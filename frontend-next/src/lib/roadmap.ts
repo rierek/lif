@@ -43,7 +43,6 @@ export interface RoadmapModel {
   /** Containers that start expanded. */
   expanded: ReadonlySet<string>;
   total: number;
-  completed: number;
 }
 
 /** The traits of the workflow the roadmap reads. */
@@ -221,8 +220,7 @@ export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapMo
     groups,
     byKey,
     expanded,
-    total: top.reduce((sum, r) => sum + r.total, 0),
-    completed: top.reduce((sum, r) => sum + r.done, 0)
+    total: top.reduce((sum, r) => sum + r.total, 0)
   };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createBlockedStore, startBlockedStore } from './blocked';
-import { createLiveStore } from './live-store';
+import { blockingIds, createBlockedStore, startBlockedStore } from './blocked';
+import { createLiveStore, type Row } from './live-store';
 import { ChangeType } from '@/graphql/generated';
 
 /** A fetch the test settles by hand. */
@@ -111,5 +111,20 @@ describe('startBlockedStore', () => {
     live.push({ type: ChangeType.InitialSnapshot, itemId: '', items: [] });
     await tick();
     expect(fetches).toBe(2);
+  });
+});
+
+describe('blockingIds', () => {
+  const row = (id: string, status: string, patch: { blockingIds?: string[]; blockedByIds?: string[] } = {}) => ({ id, status, blockingIds: [], blockedByIds: [], ...patch }) as unknown as Row;
+  const archive = (status: string) => status === 'completed';
+
+  it('names an open item that another lists as a blocker, or that lists a target itself', () => {
+    const rows = [row('a', 'todo'), row('b', 'todo', { blockedByIds: ['a'] }), row('c', 'in-progress', { blockingIds: ['b'] }), row('d', 'todo')];
+    expect([...blockingIds(rows, archive)].sort()).toEqual(['a', 'c']);
+  });
+
+  it('leaves out a done blocker and an id that no row has', () => {
+    const rows = [row('a', 'completed'), row('b', 'todo', { blockedByIds: ['a', 'ghost'] })];
+    expect(blockingIds(rows, archive).size).toBe(0);
   });
 });

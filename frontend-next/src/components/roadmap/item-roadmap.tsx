@@ -16,7 +16,9 @@ const COLUMNS: readonly TreeGridColumn[] = [
   { label: 'Title', width: 'fill' },
   { label: 'Id', width: 'id' },
   { label: 'Status', width: 'status' },
-  { label: 'Blocked', width: 'flag' },
+  { label: 'Blocked', width: 'flag' }
+];
+const PROGRESS_COLUMNS: readonly TreeGridColumn[] = [
   { label: 'Progress', width: 'bar' },
   { label: 'Percent done', width: 'percent', hidden: true },
   { label: 'Done', width: 'count' }
@@ -25,6 +27,8 @@ const COLUMNS: readonly TreeGridColumn[] = [
 type ItemRoadmapProps = {
   /** The rows as `src/lib/roadmap.ts` flattens them. */
   rows: readonly RoadmapRow[];
+  /** The progress columns (bar, percentage, done of all) show. */
+  progress: boolean;
   /** The item open in the side sheet: its row takes the current wash. */
   selected: string | null;
   /** A filter decides what is open: h goes to the parent instead of folding. */
@@ -44,7 +48,7 @@ type ItemRoadmapProps = {
  * columns (TreeGrid). One row holds the cursor and is the tab stop; the keys of `use-tree-keys.ts` move and fold it, Enter or a
  * click opens a leaf or folds a container.
  */
-export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEscape, onHelp }: ItemRoadmapProps) {
+export function ItemRoadmap({ rows, progress, selected, locked, onToggle, onOpenItem, onEscape, onHelp }: ItemRoadmapProps) {
   const workflow = useWorkflow();
   const colouredTypeIcons = useColouredTypeIcons();
   const [cursor, setCursor] = useState<string | null>(null);
@@ -103,7 +107,7 @@ export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEs
   };
 
   return (
-    <TreeGrid label="Roadmap" columns={COLUMNS} onKeyDown={onKeyDown}>
+    <TreeGrid label="Roadmap" columns={progress ? [...COLUMNS, ...PROGRESS_COLUMNS] : COLUMNS} onKeyDown={onKeyDown}>
       {rows.map((row) => {
         const n = row.node;
         const common = {
@@ -137,6 +141,7 @@ export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEs
               {...common}
               row={n.row}
               progress={n.container ? { done: n.done, total: n.total } : undefined}
+              showProgress={progress}
               empty={n.isEmpty}
               chips={chips}
               expanded={row.open}
@@ -172,11 +177,15 @@ export function ItemRoadmap({ rows, selected, locked, onToggle, onOpenItem, onEs
             <GridCell width="id" />
             <GridCell width="status" />
             <GridCell width="flag" />
-            <GridCell width="bar">{n.total > 0 && <ProgressBar done={n.done} total={n.total} label="Work done" dim={done} />}</GridCell>
-            <GridCell width="percent">{n.total > 0 && `${percent}%`}</GridCell>
-            <GridCell width="count" title={n.total > 0 ? `${n.done} of ${n.total} items done` : undefined}>
-              {n.total > 0 && `${n.done}/${n.total}`}
-            </GridCell>
+            {progress && (
+              <>
+                <GridCell width="bar">{n.total > 0 && <ProgressBar done={n.done} total={n.total} label="Work done" dim={done} />}</GridCell>
+                <GridCell width="percent">{n.total > 0 && `${percent}%`}</GridCell>
+                <GridCell width="count" title={n.total > 0 ? `${n.done} of ${n.total} items done` : undefined}>
+                  {n.total > 0 && `${n.done}/${n.total}`}
+                </GridCell>
+              </>
+            )}
             <GridCell width="menu" />
           </GridRow>
         );

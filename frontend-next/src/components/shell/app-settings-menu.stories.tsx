@@ -59,6 +59,8 @@ export const interactionTheme: Story = {
     await waitFor(() => expect(readThemeChoice(THEME.storageKey)).toBe(next.toLowerCase()));
     await expect(within(group).getByRole('menuitemradio', { name: next })).toHaveAttribute('aria-checked', 'true');
     await userEvent.keyboard('{Escape}');
+    // The axe check runs after the play: the menu is closed by then, with its focus guards gone.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }
 };
 
@@ -88,7 +90,8 @@ export const interactionTypeIcons: Story = {
     await waitFor(() => expect(item).toHaveAttribute('aria-checked', 'true'));
     await userEvent.click(item);
     await waitFor(() => expect(glyphs().every((c) => c === text)).toBe(true));
-    await expect(item).toHaveAttribute('aria-checked', 'false');
+    // The click sets state: the check follows with the next render.
+    await waitFor(() => expect(item).toHaveAttribute('aria-checked', 'false'));
     await expect(window.localStorage.getItem('lif.coloured-type-icons')).toBe('off');
     await userEvent.click(item);
     await waitFor(() => expect(glyphs().some((c) => c !== text)).toBe(true));

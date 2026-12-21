@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { priorityGlyph } from '@/lib/glyphs';
 import { workflow } from '@/testing/items';
 import { PriorityLabel } from './priority-label';
 
@@ -40,6 +41,19 @@ export const varAll: Story = {
     const shown = canvasElement.querySelectorAll('[data-known]');
     await expect(shown).toHaveLength(names.length + 1);
     await expect(shown[shown.length - 1]).toHaveAttribute('data-known', 'false');
+    // A priority with an icon draws it, the others show the configured text.
+    for (const { name, symbol } of workflow.priorities) {
+      const label = [...shown].find((el) => el.textContent?.includes(name))!;
+      await expect(label.querySelector('svg') !== null).toBe(priorityGlyph(symbol ?? '') !== undefined);
+    }
+  }
+};
+
+/** The symbol alone, as the legend of the help dialog shows it. */
+export const varSymbolOnly: Story = {
+  args: { symbolOnly: true },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByTestId('priority')).toBeNull();
   }
 };
 

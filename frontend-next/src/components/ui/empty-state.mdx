@@ -28,10 +28,10 @@ flowchart LR
   EmptyState["EmptyState (Molecule)"]:::self
   FoundNothing["FoundNothing (Molecule)"]
   EmptyState --> FoundNothing
-  Items["Items (Page)"]
-  EmptyState --> Items
-  Roadmap["Roadmap (Page)"]
-  EmptyState -->|"message=No items yet., message=Nothing left to do: all work is done, and done items are hidden."| Roadmap
+  ItemsList["ItemsList (Page)"]
+  EmptyState --> ItemsList
+  RoadmapView["RoadmapView (Page)"]
+  EmptyState -->|"message=Nothing left to do: all work is done, and done items are hidden."| RoadmapView
   classDef self stroke-width:3px
 ```
 

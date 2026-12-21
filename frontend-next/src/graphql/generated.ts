@@ -72,6 +72,12 @@ export type ItemFilter = {
   /** Include only items with these priorities (OR logic) */
   priority?: Array<string> | null | undefined;
   /**
+   * Include only items that are ready to work on: the rule of `lif list --ready` and `lif next`. Not blocked (an ancestor's
+   * blocker counts), not in progress, draft or in an archive status, no scrapped or completed ancestor, and not a container
+   * type. It is added to the other fields of the filter; with `isBlocked: true` nothing can match.
+   */
+  ready?: boolean | null | undefined;
+  /**
    * Full-text search across slug, title, and body using Bleve query syntax.
    *
    * Examples:

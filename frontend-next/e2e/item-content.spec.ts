@@ -3,19 +3,26 @@ import { test, expect } from './app';
 // The drawer content: every field of an item with its relations and children, read only.
 
 test.describe('item content', () => {
-  test('a bare item shows one quiet line for no relations and nothing else empty', async ({ app, lif }) => {
+  test('a bare item says None for the description and shows one quiet line for no relations', async ({ app, lif }) => {
     const id = await lif.create('Bare');
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('Not blocking anything');
-    for (const name of ['Parent', 'Children', 'Description', 'Attachments']) {
+    for (const name of ['Parent', 'Children', 'Attachments']) {
       await expect(details.getByRole('heading', { name: new RegExp(`^${name}`) }), name).toHaveCount(0);
     }
-    await expect(details.getByText('None', { exact: true })).toHaveCount(0);
+    // An empty description does not hide: it reads None, like the empty Blocked by and Blocking.
+    const description = details.locator('section', { has: app.page.getByRole('heading', { name: 'Description' }) });
+    await expect(description.getByTestId('no-description')).toHaveText('None');
     await expect(details.getByRole('heading', { name: 'File' })).toBeVisible();
     await expect(details.getByTestId('etag')).not.toBeEmpty();
     await expect(details.getByTestId('path')).toContainText(id);
+    // The File section shows the exact local date and time; the relative wording is the tooltip.
     await expect(details.locator('time')).toHaveCount(2);
+    for (const time of await details.locator('time').all()) {
+      await expect(time).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+      await expect(time).toHaveAttribute('title', /\w/);
+    }
     await expect(details.getByTestId('blocked')).toHaveCount(0);
     // Type, priority and the ID (a button that copies it) are the line above the title; the status leads the properties.
     const meta = app.page.getByTestId('item-meta');
@@ -70,6 +77,19 @@ test.describe('item content', () => {
 
     await parent.getByRole('link', { name: 'Mid' }).click();
     await expect(app.items.drawerTitle('Mid')).toBeVisible();
+  });
+
+  test('the parent link opens the parent in the drawer', async ({ app, lif }) => {
+    const parent = await lif.create('Holder', { type: 'epic' });
+    const child = await lif.create('Held', { type: 'task', parent });
+    await app.goto(`/items?item=${child}`);
+    const link = app.items.details().getByTestId('parent').getByRole('link', { name: 'Holder' });
+    // A link looks like one: underlined at rest.
+    await expect(link).toHaveCSS('text-decoration-line', 'underline');
+    await link.click();
+    await expect(app.page).toHaveURL(new RegExp(`item=${parent}`));
+    await expect(app.items.drawerTitle('Holder')).toBeVisible();
+    await expect(app.items.details().getByRole('heading', { name: /^Children/ })).toContainText('(1)');
   });
 
   test('a long child title is cut on its row; status is the glyph, the title gets the room', async ({ app, lif }) => {

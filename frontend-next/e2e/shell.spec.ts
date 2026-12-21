@@ -1,26 +1,29 @@
 import { DESKTOP_REM, SIZES, TABLET_REM } from '../src/lib/breakpoints';
+import { DESTINATIONS } from '../src/components/shell/destinations';
 import { test, expect } from './app';
 
 const MIN_TOUCH = 44;
 /** The first px width of a tablet and of a desktop. */
 const TABLET = TABLET_REM * 16;
 const DESKTOP = DESKTOP_REM * 16;
+/** The phone has its bottom bar only while there is more than one place to go to. */
+const PHONE_NAVIGATION = DESTINATIONS.length > 1 ? 'bottomBar' : null;
 
 test.describe('shell layout', () => {
-  test('expanded sidebar from 1024 px, collapsed sidebar from 768 px, bottom navigation below it, one at a time', async ({ page, app }) => {
+  test('expanded sidebar from 1024 px, collapsed sidebar from 768 px, bottom navigation (with more than one place) below it, one at a time', async ({ page, app }) => {
     await app.goto('/items');
     for (const [width, shown] of [
       [DESKTOP, 'sidebar'],
       [DESKTOP - 1, 'collapsedSidebar'],
       [TABLET, 'collapsedSidebar'],
-      [TABLET - 1, 'bottomBar'],
+      [TABLET - 1, PHONE_NAVIGATION],
       [1280, 'sidebar'],
-      [390, 'bottomBar']
+      [390, PHONE_NAVIGATION]
     ] as const) {
       await page.setViewportSize({ width, height: 800 });
-      await expect(app.shell[shown]()).toBeVisible();
+      if (shown) await expect(app.shell[shown]()).toBeVisible();
       for (const other of (['sidebar', 'collapsedSidebar', 'bottomBar'] as const).filter((n) => n !== shown)) await expect(app.shell[other]()).toHaveCount(0);
-      await expect(app.shell.navigation()).toHaveCount(1);
+      await expect(app.shell.navigation()).toHaveCount(shown ? 1 : 0);
     }
   });
 
@@ -45,9 +48,10 @@ test.describe('shell layout', () => {
     }
   });
 
-  test('lists only the destinations that exist in the build', async ({ app }) => {
+  test('lists only the destinations that exist in the build', async ({ app }, testInfo) => {
     await app.goto('/items');
-    expect(await app.shell.navLinkNames()).toEqual(['Items', 'Roadmap']);
+    // A phone shows no navigation while there is one place only.
+    expect(await app.shell.navLinkNames()).toEqual(testInfo.project.name === 'phone' && !PHONE_NAVIGATION ? [] : ['Items']);
     // Every link of the navigation leads to a route that renders.
     for (const href of await app.shell.navigation().getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {
       const res = await app.page.request.get(new URL(href, app.url('/')).href);
@@ -62,7 +66,7 @@ test.describe('shell layout', () => {
       ...(await app.shell.navigation().getByRole('link').all()),
       app.theme.settings()
     ];
-    expect(targets.length).toBeGreaterThanOrEqual(3);
+    expect(targets.length).toBeGreaterThanOrEqual(1);
     for (const target of targets) {
       const box = (await target.boundingBox())!;
       const name = (await target.textContent()) ?? '';
@@ -104,7 +108,7 @@ test.describe('collapsible navigation', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(app.shell.collapsedSidebar()).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(app.shell.bottomBar()).toBeVisible();
+    await expect(app.shell.bottomBar()).toHaveCount(PHONE_NAVIGATION ? 1 : 0);
     await expect(app.shell.collapsedSidebar()).toHaveCount(0);
   });
 });

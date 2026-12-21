@@ -12,6 +12,7 @@ const same = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.si
 /**
  * The IDs the server judges blocked. The app never works the blocked rule out itself: `refresh` asks the server.
  * Calls that arrive while a fetch runs collapse into one more fetch afterwards, so a burst costs two requests at most.
+ * Listeners hear it once the burst has ended; `isSettled` is false until then.
  * A failed fetch keeps the last set; the next change (or the snapshot after a reconnect) asks again.
  */
 export function createBlockedStore() {
@@ -22,8 +23,8 @@ export function createBlockedStore() {
   const listeners = new Set<() => void>();
   return {
     getIds: (): ReadonlySet<string> => ids,
-    /** True once the first fetch has ended, with an answer or an error. */
-    isSettled: (): boolean => settled,
+    /** True once the first fetch has ended, with an answer or an error, and no fetch runs or waits: the set answers for the rows on screen. */
+    isSettled: (): boolean => settled && !running,
     subscribe(fn: () => void): () => void {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -39,22 +40,16 @@ export function createBlockedStore() {
           again = false;
           try {
             const next = new Set(await fetchIds());
-            const changed = !same(ids, next);
-            ids = next;
-            if (changed || !settled) {
-              settled = true;
-              listeners.forEach((fn) => fn());
-            }
+            if (!same(ids, next)) ids = next;
           } catch {
             // keep the last set; a refresh queued meanwhile still runs
           }
         } while (again);
       } finally {
+        // One notice per burst: a view that asks the server in turn must not see a half-way set.
         running = false;
-        if (!settled) {
-          settled = true;
-          listeners.forEach((fn) => fn());
-        }
+        settled = true;
+        listeners.forEach((fn) => fn());
       }
     }
   };

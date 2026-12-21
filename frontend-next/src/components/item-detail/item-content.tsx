@@ -16,7 +16,7 @@ import type { OrderConfig } from '@/lib/order';
 import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemList } from '@/components/item/item-list';
 import { StatusLabel } from '@/components/item/status-label';
-import { ancestors, blockers, children as childRows, extraEntries, linkedTo, relations } from './item-detail-model';
+import { ancestors, blockers, children as childRows, extraEntries, linkedTo, nextAsk, relations, type Asked } from './item-detail-model';
 import { GatedMarkdown } from './gated-markdown';
 import { useItemBody } from './use-item-body';
 import { ItemLink, type ItemNav } from './item-link';
@@ -61,25 +61,13 @@ export function ItemContent({ id, nav }: ItemContentProps) {
   // every ancestor (a blocker of an ancestor blocks this item; a finished one is inherited) and the status of each blocker the answer names.
   const outer = `${blocked}|${linked}|${chain.map((a) => `${a.id}:${a.row?.status}:${a.row?.blockedByIds}:${a.row?.blockingIds}`).join(';')}`;
   const active = item ? item.activeBlockers.map((b) => `${b.id}:${rows.get(b.id)?.status}`).join(';') : null;
-  const asked = useRef<{ outer: string; active: string | null } | null>(null);
+  // One stored change is one ask at most: `nextAsk` holds the rule (beans-badv).
+  const asked = useRef<Asked | null>(null);
   useEffect(() => {
-    if (!ready) return;
-    const last = asked.current;
-    const stale = item !== undefined && stored !== undefined && stored.etag !== item.etag;
-    if (!last && !stale) {
-      asked.current = { outer, active }; // the query that started with the first render
-      return;
-    }
-    // The first answer brings the blockers and, for an archived item, its parent and so the ancestors: that is no change.
-    const first = last?.active === null && active !== null;
-    if (first && !stale) {
-      asked.current = { outer, active };
-      return;
-    }
-    if (last && last.outer === outer && last.active === active && !stale) return;
-    asked.current = { outer, active };
-    refetch();
-  }, [ready, stored?.etag, item?.etag, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
+    const { ask, last } = nextAsk(asked.current, { ready, outer, active, etag: stored?.etag, answer: item, answerEtag: item?.etag });
+    asked.current = last;
+    if (ask) refetch();
+  }, [ready, stored?.etag, item, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const config = useMemo<OrderConfig>(
     () => ({

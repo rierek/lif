@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Route } from '@playwright/test';
 
 /** Page objects: the only place that knows a selector. A spec asks them for locators and actions. */
 
@@ -146,6 +146,99 @@ export class RoadmapPage {
   help = () => this.page.getByRole('dialog', { name: 'Legend and keys' });
 }
 
+/** Editing in the drawer: the status menu of the head, the pencil and the edit form, the conflict banner, the item dialogs. */
+export class EditPage {
+  constructor(private page: Page) {}
+
+  /** The button of a value menu: "Status: todo" in the head, "Type: task" and "Priority: high" in the form. */
+  menuButton = (field: string) => this.page.getByRole('button', { name: new RegExp(`^${field}: `) });
+  /** The values of the open value menu. */
+  choices = () => this.page.getByRole('menuitemradio');
+  choice = (name: string) => this.page.getByRole('menuitemradio', { name, exact: true });
+  /** Opens the value menu of `field` and picks `name`. */
+  async pick(field: string, name: string) {
+    await this.menuButton(field).click();
+    await this.choice(name).click();
+  }
+  pencil = () => this.page.getByRole('button', { name: 'Edit item', exact: true });
+  form = () => this.page.getByRole('form', { name: 'Edit item' });
+  title = () => this.form().getByRole('textbox', { name: 'Title' });
+  save = () => this.form().getByRole('button', { name: 'Save' });
+  cancel = () => this.form().getByRole('button', { name: 'Cancel' });
+  banner = () => this.page.getByTestId('conflict-banner');
+  bannerButton = (name: 'Reload' | 'Show differences' | 'Keep mine') => this.banner().getByRole('button', { name });
+  differences = () => this.page.getByTestId('conflict-difference');
+  /** A refused write, or an item that left the list under a change. */
+  notice = () => this.page.getByTestId('write-notice');
+  discardDialog = () => this.page.getByRole('dialog', { name: 'Discard changes?' });
+  addTag = () => this.form().getByRole('button', { name: 'Add tag' });
+  tagField = () => this.page.getByRole('combobox', { name: 'Add a tag' });
+  tagChip = (tag: string) => this.form().getByTestId('tag-chip').filter({ hasText: new RegExp(`^${tag}$`) });
+  removeTag = (tag: string) => this.form().getByRole('button', { name: `Remove tag ${tag}` });
+  option = (name: string | RegExp) => this.page.getByRole('option', { name });
+  parentField = () => this.form().getByTestId('parent-field');
+  changeParent = () => this.form().getByRole('button', { name: /^(Change parent|Set parent)$/ });
+  removeParent = () => this.form().getByRole('button', { name: 'Remove parent' });
+  parentInput = () => this.page.getByRole('combobox', { name: 'New parent' });
+  pickerScope = () => this.page.getByTestId('picker-scope');
+  closeDialog = (kind: 'Complete' | 'Scrap') => this.page.getByRole('dialog', { name: `${kind} item` });
+}
+
+/** The fields of a write: the item's file as `lif show --meta` prints it. */
+export const metaOf = (lif: { run: (args: string[]) => string }, id: string) => () => lif.run(['show', id, '--meta']);
+
+/** Answers every write of `operation` (`UpdateItem`, `CompleteItem`, ...) with `respond` instead of the server. */
+export const answerWrites = (page: Page, operation: string, respond: (route: Route) => Promise<void>) =>
+  page.route(
+    (url) => url.pathname.endsWith('/api/graphql'),
+    async (route) => {
+      if (route.request().method() === 'POST' && (route.request().postData() ?? '').includes(`mutation ${operation}`)) await respond(route);
+      else await route.fallback();
+    }
+  );
+
+/** A refusal of the server with `message` (`VALIDATION_ERROR`). */
+export const refusal = (message: string) => (route: Route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: null, errors: [{ message, extensions: { code: 'VALIDATION_ERROR' } }] }) });
+
+/** Holds the live events of the server back until `release`: a foreign write reaches the file, the page does not see it yet. */
+export async function holdFeed(page: Page) {
+  let held = false;
+  const buffer: (() => void)[] = [];
+  const delivered: string[] = [];
+  await page.routeWebSocket(
+    () => true,
+    (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((message) => server.send(message));
+      const forward = (message: string | Buffer) => {
+        delivered.push(String(message));
+        ws.send(message);
+      };
+      server.onMessage((message) => (held ? buffer.push(() => forward(message)) : forward(message)));
+    }
+  );
+  return {
+    hold: () => {
+      held = true;
+    },
+    release: () => {
+      held = false;
+      buffer.splice(0).forEach((send) => send());
+    },
+    /** Resolves once a live event with the item's etag in the file has reached the page. */
+    caughtUp: async (lif: { graphql: <T>(query: string) => Promise<T> }, id: string) => {
+      await expect
+        .poll(async () => {
+          const { item } = await lif.graphql<{ item: { etag: string } }>(`{ item(id: "${id}") { etag } }`);
+          return delivered.some((message) => message.includes(item.etag));
+        })
+        .toBe(true);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    }
+  };
+}
+
 /** The app at `base`, with its page objects. */
 export class App {
   readonly shell: ShellPage;
@@ -154,6 +247,7 @@ export class App {
   readonly roadmap: RoadmapPage;
   readonly trash: TrashPage;
   readonly theme: ThemeControlPage;
+  readonly edit: EditPage;
 
   constructor(
     readonly page: Page,
@@ -165,6 +259,7 @@ export class App {
     this.roadmap = new RoadmapPage(page);
     this.trash = new TrashPage(page);
     this.theme = new ThemeControlPage(page);
+    this.edit = new EditPage(page);
   }
 
   goto = (path = '/') => this.page.goto(`${this.base}${path}`);

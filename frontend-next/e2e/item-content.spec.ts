@@ -270,8 +270,8 @@ test.describe('item content', () => {
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details.getByRole('button', { name: 'Read full description' })).toBeVisible();
-    // Tab stops: links, buttons and the item rows (role=row, the tab stop of their grid).
-    const focusable = details.locator('a[href], button, [role=row][tabindex="0"]');
+    // Tab stops: links, buttons and the item rows (role=row, the tab stop of their grid). The title link of a row is no stop: the row is.
+    const focusable = details.locator('a[href]:not([tabindex="-1"]), button, [role=row][tabindex="0"]');
     const names = await focusable.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim() || el.getAttribute('aria-label') || ''));
     const stops = [/^Holder$/, /^Show more$/, /Kid/, /Open blocker/, /^Read full description$/];
     expect(names).toHaveLength(stops.length);

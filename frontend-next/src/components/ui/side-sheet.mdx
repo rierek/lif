@@ -7,7 +7,7 @@ import * as Stories from './side-sheet.stories';
 
 ## Purpose
 
-A panel of details at the side of the page, on the FEK `Drawer`: docked in the side column of a SplitView on a wide screen, modal at the edge on a phone. It can expand to the whole width.
+A panel of details at the side of the page, on the FEK `Drawer`: docked in the side column of a SplitView on a wide screen, a modal bottom sheet on a phone. It can expand to the whole width.
 
 Use it for the details of one thing picked from a list beside it. `ItemSideSheet` is the side sheet of an item.
 
@@ -37,7 +37,7 @@ flowchart LR
 
 ## Decisions & Information
 
-- lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or modal at the edge, with a focusable title (register).
+- lif's side sheet on the FEK `Drawer`: docked in the side column of a SplitView or a modal bottom sheet, with a focusable title (register). A `trail` above the head holds the way the person came: the earlier steps of a stack (beans-syrb).
 
 ### Information
 
@@ -59,9 +59,35 @@ Docked in the side column of a SplitView (desk): not modal, the height of the co
 
 None recorded.
 
+### Trail
+
+#### Purpose
+
+A trail above the head (the earlier steps of a stack, or a path): it stays with the head and comes before the lead in the reading order.
+
+#### Preview
+
+<Canvas of={Stories.varTrail} />
+
+#### Decisions & Information
+
+None recorded.
+
 ## States
 
-None.
+### WithoutFocus
+
+#### Purpose
+
+A sheet that opens beside the one the person works in leaves the focus where it is.
+
+#### Preview
+
+<Canvas of={Stories.stateWithoutFocus} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## Accessibility
 

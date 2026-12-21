@@ -32,7 +32,7 @@ A file is relative to `src/components/` unless it starts with `src/`.
 | ------------------------ | ----------------------- | -------------------- | ---- | ------ |
 | `lif.layout.app-shell`   | `shell/app-shell.tsx`   | `Layouts/AppShell`   | 1    | active |
 | `lif.layout.split-view`  | `ui/split-view.tsx`     | `Layouts/SplitView`  | 32   | active |
-| `lif.layout.sheet-stack` | `ui/sheet-stack.tsx`    | `Layouts/SheetStack` | none | draft  |
+| `lif.layout.sheet-stack` | `ui/sheet-stack.tsx`    | `Layouts/SheetStack` | none | active |
 | `lif.layout.stack`       | `ui/stack.tsx`          | `Layouts/Stack`      | 31   | active |
 | `lif.layout.page-header` | `shell/page-header.tsx` | `Layouts/PageHeader` | 2    | active |
 | `lif.layout.page-footer` | `shell/page-footer.tsx` | `Layouts/PageFooter` | none | active |
@@ -57,7 +57,7 @@ AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; varia
 | `lif.atom.status-glyph`     | `item/status-glyph.tsx`   | `Atoms/StatusGlyph`     | none | retired |
 | `lif.atom.id-text`          | `ui/id-text.tsx`          | `Atoms/IdText`          | none | retired |
 | `lif.atom.icon-button`      | `ui/icon-button.tsx`      | `Atoms/IconButton`      | 62   | retired |
-| `lif.atom.drawer-spine`     | `ui/drawer-spine.tsx`     | `Atoms/DrawerSpine`     | none | draft   |
+| `lif.atom.drawer-spine`     | `ui/drawer-spine.tsx`     | `Atoms/DrawerSpine`     | none | active  |
 
 Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon and StatusGlyph into `lif.atom.icon` (glyph data in `src/lib/glyphs.ts`); IdText into `lif.atom.text` (`variant="id"`). The deprecated StatusDot of `src/lib/workflow-badge.tsx` (never registered) became the Icon status glyph. Select (the native `<select>`, wave 7) had one caller, the line picker of the roadmap, which is gone (beans-l6ye); no part draws a select field now.
 
@@ -176,6 +176,6 @@ ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed 
 | `src/design/drafts/item-toolbar-drafts.tsx`  | draft-only parts of the toolbar looks; composes DataViewToolbar, Button, DropdownMenu | retired |
 | `src/design/drafts/menu-surface-drafts.tsx`  | draft-only replicas of the Filter, Sort and View settings menus in three surface looks | retired |
 | `src/design/drafts/group-row-drafts.tsx`    | draft-only list sections and roadmap group rows in three looks (beans-ea52) | retired |
-| `src/design/drafts/drawer-stack.stories.tsx` | Drafts `Drafts/DrawerStack`: stacked item drawers, side, expanded and phone (beans-xfn3); deleted after the owner's pick | active |
-| `src/design/drafts/drawer-stack.mdx`         | Drafts guide: Today against D1, D2, F1, F2, P1, P2; deleted after the owner's pick | active |
-| `src/design/drafts/drawer-stack-drafts.tsx`  | draft-only drawer stack, spines, step heads and stage; composes ItemContent, ItemList, Breadcrumb, Button; deleted after the owner's pick | active |
+| `src/design/drafts/drawer-stack.stories.tsx` | Drafts `Drafts/DrawerStack`: stacked item drawers, side, expanded and phone (beans-xfn3); owner picks 2026-12-21: D2 side, F1 expanded, P2 phone; built in beans-syrb as `SheetStack`, `DrawerSpine` and the stack of the item details route, the drafts deleted there | retired |
+| `src/design/drafts/drawer-stack.mdx`         | Drafts guide: Today against D1, D2, F1, F2, P1, P2; deleted in beans-syrb | retired |
+| `src/design/drafts/drawer-stack-drafts.tsx`  | draft-only drawer stack, spines, step heads and stage; composes ItemContent, ItemList, Breadcrumb, Button; deleted in beans-syrb | retired |

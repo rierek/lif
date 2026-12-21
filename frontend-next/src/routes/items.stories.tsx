@@ -63,6 +63,15 @@ export const stateItemPreview: Story = {
   }
 };
 
+/** Three drawers deep, each from a relation of the one before (`item` repeated): the newest drawer is open, the oldest step is a spine. */
+export const stateItemStacked: Story = {
+  parameters: { app: { url: '/items?item=demo-e002&item=demo-f005&item=demo-t013' } },
+  play: async ({ canvas }) => {
+    await screen.findByRole('dialog', { name: 'Group the facets by what they narrow' }, LAZY);
+    await expect(await canvas.findByRole('button', { name: 'Back to Items page' })).toBeVisible();
+  }
+};
+
 /** The drawer at full width. */
 export const stateItemExpanded: Story = {
   parameters: { app: { url: '/items?item=demo-t007' } },
@@ -138,5 +147,21 @@ export const interactionRoadmapOpen: Story = {
     await userEvent.click(within(grid).getByRole('button', { name: `Expand ${feature.title}` }));
     await userEvent.click(await within(grid).findByTitle(leaf.title));
     await screen.findByRole('dialog', { name: leaf.title }, LAZY);
+  }
+};
+
+/** A relation row of the open drawer opens that item as a further drawer; Escape closes the newest one. */
+export const interactionItemDive: Story = {
+  parameters: { app: { url: '/items?item=demo-t013' } },
+  play: async () => {
+    const blocker = items.find((r) => r.id === 'demo-t007')!;
+    const first = await screen.findByRole('dialog', { name: 'Group the facets by what they narrow' }, LAZY);
+    const row = await within(first).findByRole('row', { name: new RegExp(blocker.title) });
+    await expect(within(row).getByRole('link', { name: blocker.title })).toHaveAttribute('href', expect.stringContaining('item=demo-t007'));
+    await userEvent.click(row);
+    await screen.findByRole('dialog', { name: blocker.title }, LAZY);
+    await userEvent.keyboard('{Escape}');
+    await screen.findByRole('dialog', { name: 'Group the facets by what they narrow' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: blocker.title })).toBeNull());
   }
 };

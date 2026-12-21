@@ -170,7 +170,7 @@ export function ItemContent({ id, nav }: ItemContentProps) {
         ),
         kids.length > 0 && (
           <Section key="children" title="Children" count={kids.length}>
-            <ItemList label="Children" entries={kids.map((kid) => ({ row: kid }))} onOpen={nav.open} />
+            <ItemList label="Children" entries={kids.map((kid) => ({ row: kid }))} href={nav.href} onOpen={nav.open} />
           </Section>
         ),
         // Always there, so its place never moves; an empty group says so in one muted line.
@@ -178,7 +178,7 @@ export function ItemContent({ id, nav }: ItemContentProps) {
           <Section key="dependencies" title="Dependencies">
             <Section title="Blocked by" level="group">
               {blockedBy.length > 0 ? (
-                <ItemList label="Blocked by" entries={blockedBy} onOpen={nav.open} />
+                <ItemList label="Blocked by" entries={blockedBy} href={nav.href} onOpen={nav.open} />
               ) : (
                 <Text variant="description" data-testid="no-relations">
                   Not blocked by anything
@@ -187,7 +187,7 @@ export function ItemContent({ id, nav }: ItemContentProps) {
             </Section>
             <Section title="Blocking" level="group">
               {blocking.length > 0 ? (
-                <ItemList label="Blocking" entries={blocking} onOpen={nav.open} />
+                <ItemList label="Blocking" entries={blocking} href={nav.href} onOpen={nav.open} />
               ) : (
                 <Text variant="description" data-testid="no-relations">
                   Not blocking anything

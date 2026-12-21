@@ -64,10 +64,11 @@ flowchart LR
 - The header and the toolbar are the page's, one for both views, so they stand at once on a direct visit to the Roadmap view; only the tree loads on demand and shows "Loading" until it is there. The side sheet and its content and the help dialog load on first use too.
 - The count in the toolbar is that of the search and filters, the same in both views.
 - The columns follow the room of the list, not of the window: a docked side sheet takes room from it, and a narrow list hides Type, Priority and ID.
+- Stacked drawers (beans-syrb, owner picks D2, F1, P2 of beans-xfn3): children, Blocked by, Blocking and the parent are links; a click opens the item as a further drawer, Ctrl or Cmd click and the middle button open a new tab. The stack is `item` repeated in the URL, so Back closes the newest drawer and a reload restores the stack. Beside the list the newest two drawers stand in full from 100rem of window width (one below it) and older steps fold to spines; a click in an older drawer or on a spine drops every drawer to its right. Expanded, the open item takes the width with the path above its title. On a phone the stack is a bottom sheet with the older steps above it. A list row over a deeper stack makes that item the only step.
 
 ### Information
 
-The List view, the Roadmap view, an item open, the item at full width, a project without items, and the Roadmap view with no line, every line done, done work hidden and a search without match.
+The List view, the Roadmap view, an item open, a stack of three drawers, the item at full width, a project without items, and the Roadmap view with no line, every line done, done work hidden and a search without match.
 
 ## States
 
@@ -94,6 +95,20 @@ An item open beside the list: the URL parameter `item` names it.
 #### Preview
 
 <Canvas of={Stories.stateItemPreview} />
+
+#### Decisions & Information
+
+None recorded.
+
+### ItemStacked
+
+#### Purpose
+
+Three drawers deep, each from a relation of the one before (`item` repeated): the newest drawer is open, the oldest step is a spine.
+
+#### Preview
+
+<Canvas of={Stories.stateItemStacked} />
 
 #### Decisions & Information
 
@@ -199,7 +214,7 @@ None recorded.
 
 ## Accessibility
 
-Landmarks from the AppShell (`aside`, `banner`, `main`); one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. On a phone the side sheet is a modal over the list.
+Landmarks from the AppShell (`aside`, `banner`, `main`); one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. A relation opened from the sheet gives the focus to the title of the new drawer; closing it gives the focus to the title of the drawer below. A spine is a button named "Back to" and the title of the step, and in the expanded view the steps of the path are buttons in a navigation named Path. On a phone the side sheet is a modal bottom sheet over the list.
 
 In Roadmap the tree is a `treegrid` named Roadmap with one tab stop: j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item or folds a group, Escape clears the search or closes the item, `?` opens the help with these keys. The side sheet takes the focus at its title and returns it to the row.
 
@@ -211,9 +226,13 @@ The switch from List to Roadmap and back, and every Roadmap row opening its deta
 
 <Canvas of={Stories.interactionRoadmapOpen} />
 
+A relation row of the open drawer opening that item as a further drawer, and Escape closing the newest:
+
+<Canvas of={Stories.interactionItemDive} />
+
 ## URL and data
 
-- `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the open item.
+- `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the stack of open items (`item=<id>&item=<id>`, the first step first; one `item` is the old single link).
 - Page settings: `view=roadmap` (no value is List), `hidedone=1`, `fold=0` and `progress=0` for the Roadmap view.
 - In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `ready=1` the quick filter Ready (the Blocked and Blocking fields are `f.blocked=Yes` and `f.blocking=Yes`; old links with `blocked=1` or `blocking=1` still read as those), `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.
 - Data: the rows of the live store (`useSnapshot`, the `ItemChanged` subscription), the workflow (statuses, types, priorities) for sections, order, lines and done work, the blocked marks of the server. The side sheet loads the item body on open.

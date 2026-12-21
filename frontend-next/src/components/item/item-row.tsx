@@ -47,6 +47,8 @@ interface ItemRowProps {
   rowRef?: Ref<HTMLDivElement>;
   /** The actions of the item (`itemActions`); the row shows its kebab menu when there is one. */
   actions?: readonly ItemAction[];
+  /** The address of the item: its title is a link, so a click with a modifier or the middle button opens it in a new tab. A plain click is the row's. */
+  href?: string;
   /** Called with the item ID when the row is clicked, or Enter or Space is pressed on it. */
   onOpen: (id: string) => void;
 }
@@ -57,7 +59,7 @@ interface ItemRowProps {
  * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows no progress cells, and no menu cell
  * without actions.
  */
-export function ItemRow({ row, level, progress, showProgress = true, empty, chips = [], expanded, onToggle, current, context, section, position, tabbable, guides, rowRef, actions = [], onOpen }: ItemRowProps) {
+export function ItemRow({ row, level, progress, showProgress = true, empty, chips = [], expanded, onToggle, current, context, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
   const workflow = useWorkflow();
   const status = workflow.status(row.status);
   const dim = status.archive || context === true;
@@ -84,7 +86,7 @@ export function ItemRow({ row, level, progress, showProgress = true, empty, chip
       <GridCell width="glyph">
         <TypeGlyph type={row.type} dim={dim} />
       </GridCell>
-      <GridCell width="fill" title={row.title}>
+      <GridCell width="fill" title={row.title} href={href}>
         {row.title}
       </GridCell>
       {chips.length > 0 && (

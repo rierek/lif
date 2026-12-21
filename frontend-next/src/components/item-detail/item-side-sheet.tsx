@@ -27,6 +27,7 @@ export function ItemSideSheet({ id, children, ...sheet }: ItemSideSheetProps) {
   return (
     <SideSheet
       {...sheet}
+      focusKey={id}
       title={item?.title ?? (loaded ? id : 'Loading')}
       lead={item && <ItemMeta id={id} row={item} />}
       meta={item && item.tags.length > 0 && <TagList tags={item.tags} />}

@@ -15,7 +15,7 @@ const indexRoute = createRoute({
 });
 const validateSearch = (search: Record<string, unknown>): ViewSearch => ({
   view: typeof search.view === 'string' && search.view !== '' ? search.view : undefined,
-  item: typeof search.item === 'string' && search.item !== '' ? search.item : undefined
+  item: Array.isArray(search.item) && search.item.length > 0 ? search.item.filter((id): id is string => typeof id === 'string' && id !== '') : undefined
 });
 
 // The view state of the items page is the query string as the data-view codec writes it, plus `item`, the open drawer; see `lib/view-url.ts`.

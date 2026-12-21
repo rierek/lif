@@ -9,8 +9,10 @@ export interface SplitViewProps {
    * free to show as a modal when not, where there is no column.
    */
   side: ReactNode;
-  /** The side column is there, 28rem wide, beside `main`. Without it `main` has the whole width. */
+  /** The side column is there beside `main`. Without it `main` has the whole width. */
   docked: boolean;
+  /** The width of the side column, a CSS length. Default 28rem, one side sheet. */
+  sideWidth?: string;
   /** The side column takes the whole width; `main` keeps its width and scroll but leaves the view, the tab order and the accessibility tree. */
   expanded: boolean;
   /** The name of the side column (a landmark). */
@@ -24,9 +26,12 @@ export interface SplitViewProps {
 }
 
 /** Main content and a docked side panel in two columns; the panel can expand over the whole width. */
-export function SplitView({ main, side, docked, expanded, sideLabel, sideHeight, mainRef, sideRef }: SplitViewProps) {
+export function SplitView({ main, side, docked, sideWidth = '28rem', expanded, sideLabel, sideHeight, mainRef, sideRef }: SplitViewProps) {
   return (
-    <div className={docked ? cn('grid items-start', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_28rem] gap-4') : undefined}>
+    <div
+      className={docked ? cn('grid items-start', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_var(--side-w)] gap-4') : undefined}
+      style={docked ? ({ '--side-w': sideWidth } as CSSProperties) : undefined}
+    >
       <div ref={mainRef} className={cn('min-w-0', docked && expanded && 'invisible h-0 overflow-hidden')}>
         {main}
       </div>

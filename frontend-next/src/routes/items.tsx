@@ -21,8 +21,10 @@ import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useSnapshot } from '@/lib/use-items';
+import { stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea } from '@/lib/use-narrow';
+import { useTwoSheets } from '@/lib/breakpoints';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
@@ -41,6 +43,7 @@ export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: '/items' });
   const sheet = useItemSheet();
+  const twoSheets = useTwoSheets();
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
@@ -91,6 +94,7 @@ export function ItemsPage() {
   return (
     <SplitView
       docked={sheet.docked}
+      sideWidth={stackWidth(sheet.shown.length, twoSheets ? 2 : 1)}
       expanded={sheet.expanded}
       sideLabel="Item"
       sideHeight={sheet.room}
@@ -169,17 +173,20 @@ export function ItemsPage() {
         </Stack>
       }
       side={
-        sheet.shown !== null && (
+        sheet.shown.length > 0 && (
           <Suspense fallback={null}>
             <ItemDetails
-              id={sheet.shown}
-              open={sheet.itemId !== null && (!sheet.desk || sheet.dock !== null)}
+              path={sheet.shown}
+              twoSheets={twoSheets}
+              open={sheet.path.length > 0 && (!sheet.desk || sheet.dock !== null)}
               docked={sheet.desk}
               dock={sheet.dock}
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}
               onScope={(scope) => change({ ...state, scope }, true)}
               onClose={sheet.close}
+              onKeep={sheet.keep}
+              onStep={sheet.openFrom}
               onClosed={sheet.onClosed}
             />
           </Suspense>

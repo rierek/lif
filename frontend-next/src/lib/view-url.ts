@@ -9,10 +9,10 @@ export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narro
 
 /**
  * The router keeps the data-view query string whole under `view`, so repeated parameters (`f.status=a&f.status=b`) survive.
- * `item` is the open item of the drawer; it is not a view parameter and travels beside it.
- * The string also carries the page settings (`readPage`).
+ * `item` is the stack of open item drawers, the first step first (`item=a&item=b`); it is not a view parameter and travels beside it.
+ * An old link with one `item` is a stack of one. The string also carries the page settings (`readPage`).
  */
-export type ViewSearch = { view?: string; item?: string };
+export type ViewSearch = { view?: string; item?: readonly string[] };
 
 /** The views of the items page, in the order of the switch; the first is the default and writes no parameter. A new view joins here. */
 export const ITEMS_VIEWS = ['list', 'roadmap'] as const;
@@ -74,21 +74,23 @@ const decodeItem = (value: string): string | undefined => {
   }
 };
 
-/** Splits the `item` parameter off the query string; the rest stays byte for byte (a view string is compared and re-encoded elsewhere). */
+/** Splits the `item` parameters off the query string; the rest stays byte for byte (a view string is compared and re-encoded elsewhere). */
 export const parseSearch = (search: string): Record<string, unknown> => {
-  let item: string | undefined;
+  const item: string[] = [];
   const rest: string[] = [];
   for (const part of search.replace(/^\?/, '').split('&')) {
     if (part === '') continue;
-    if (part.startsWith('item=')) item ??= decodeItem(part.slice(5));
-    else rest.push(part);
+    if (part.startsWith('item=')) {
+      const id = decodeItem(part.slice(5));
+      if (id) item.push(id);
+    } else rest.push(part);
   }
-  return { view: rest.join('&'), ...(item ? { item } : {}) };
+  return { view: rest.join('&'), ...(item.length > 0 ? { item } : {}) };
 };
 
 export const stringifySearch = (search: Record<string, unknown>): string => {
-  const parts = [typeof search.view === 'string' ? search.view : '', typeof search.item === 'string' && search.item !== '' ? `item=${encodeURIComponent(search.item)}` : ''];
-  const text = parts.filter((part) => part !== '').join('&');
+  const item = Array.isArray(search.item) ? search.item.map((id) => `item=${encodeURIComponent(String(id))}`) : [];
+  const text = [typeof search.view === 'string' ? search.view : '', ...item].filter((part) => part !== '').join('&');
   return text === '' ? '' : `?${text}`;
 };
 

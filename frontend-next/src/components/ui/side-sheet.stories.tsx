@@ -22,8 +22,8 @@ function Host({ docked, onClose, ...props }: Omit<ComponentProps<typeof SideShee
       dock={dock}
       expanded={expanded}
       onExpandedChange={setExpanded}
-      onClose={() => {
-        onClose();
+      onClose={(how) => {
+        onClose(how);
         setOpen(false);
       }}
       onClosed={() => {}}
@@ -57,7 +57,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Modal at the edge (phone): the heading takes the focus; Close asks the host to close. */
+/** Modal at the bottom edge (phone): the heading takes the focus; Close asks the host to close, as `button`. */
 export const Default: Story = {
   play: async ({ args }) => {
     await userEvent.click(screen.getByRole('button', { name: 'Open details' }));
@@ -68,7 +68,17 @@ export const Default: Story = {
     const heading = within(dialog).getByRole('heading', { name: 'Item drawer' });
     await waitFor(() => expect(heading).toHaveFocus(), { timeout: 3000 });
     await userEvent.click(await within(dialog).findByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(args.onClose).toHaveBeenCalledOnce());
+    await waitFor(() => expect(args.onClose).toHaveBeenCalledWith('button'));
+  }
+};
+
+/** A trail above the head (the earlier steps of a stack, or a path): it stays with the head and comes before the lead in the reading order. */
+export const varTrail: Story = {
+  args: { trail: <Text variant="description">Earlier step</Text> },
+  play: async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Open details' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Item drawer' });
+    await expect(within(dialog).getByText('Earlier step')).toBeVisible();
   }
 };
 
@@ -79,5 +89,16 @@ export const varDocked: Story = {
     await userEvent.click(await screen.findByRole('button', { name: 'Expand' }));
     await expect(await screen.findByRole('button', { name: 'Collapse' })).toBeVisible();
     await expect(screen.queryByText('The list')).not.toBeVisible();
+  }
+};
+
+/** A sheet that opens beside the one the person works in leaves the focus where it is. */
+export const stateWithoutFocus: Story = {
+  args: { autoFocus: false },
+  play: async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Open details' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Item drawer' });
+    await waitFor(() => expect(dialog).not.toHaveAttribute('data-starting-style'), { timeout: 3000 });
+    await expect(within(dialog).getByRole('heading', { name: 'Item drawer' })).not.toHaveFocus();
   }
 };

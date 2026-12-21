@@ -88,6 +88,12 @@ const IDLE: WriteView = { state: 'idle' };
 const SAVING: WriteView = { state: 'saving' };
 const NO_PATCH: ItemPatch = {};
 
+/** How a save meets a refusal of the server (not a conflict). */
+export interface SaveOptions {
+  /** `true` keeps the draft and rejects with the server's error (the edit form: the person corrects or cancels); by default the draft goes and the view says why (the one-click status save). */
+  keepOnRefusal?: boolean;
+}
+
 /** What the writer knows about one item besides the draft in the store. */
 interface Slot {
   inflight: boolean;
@@ -116,7 +122,7 @@ export interface ItemWriter {
   /** Merges `patch` into the item's draft; nothing is sent. */
   edit(id: string, patch: ItemPatch): void;
   /** Sends the draft, or queues it behind the write in flight. */
-  save(id: string): Promise<void>;
+  save(id: string, options?: SaveOptions): Promise<void>;
   /** `edit`, then `save`. */
   write(id: string, patch: ItemPatch): Promise<void>;
   /** Drops the draft: the person takes what is stored. */
@@ -174,7 +180,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     notify();
   }
 
-  async function send(id: string, draft: Draft): Promise<void> {
+  async function send(id: string, draft: Draft, keepOnRefusal: boolean): Promise<void> {
     const s = slot(id);
     const sentOn = row(id)?.etag;
     s.inflight = true;
@@ -182,6 +188,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     s.waiting = NO_PATCH;
     s.failure = undefined;
     notify();
+    let refused: { error: unknown } | undefined;
     try {
       const saved = await mutator.updateItem(id, draft.baseEtag, draft.patch);
       s.inflight = false;
@@ -192,11 +199,12 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       drafts.settle(id, draft, saved.etag, s.waiting); // notifies
       const next = drafts.get(id);
       s.waiting = NO_PATCH;
-      if (s.again && next && !isEmpty(next.patch)) return send(id, next);
+      if (s.again && next && !isEmpty(next.patch)) return send(id, next, keepOnRefusal);
     } catch (error) {
       s.inflight = false;
       s.waiting = NO_PATCH; // the draft holds every edit
       if (error instanceof ConflictError) s.conflicted = true;
+      else if (keepOnRefusal) refused = { error };
       else {
         s.failure = error instanceof Error ? error.message : String(error);
         drafts.discard(id);
@@ -204,6 +212,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     }
     s.again = false;
     notify();
+    if (refused) throw refused.error;
   }
 
   const writer: ItemWriter = {
@@ -246,7 +255,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       if (s.inflight) s.waiting = mergePatch(s.waiting, patch);
       drafts.edit(id, patch); // notifies
     },
-    async save(id) {
+    async save(id, { keepOnRefusal = false } = {}) {
       const s = slot(id);
       if (s.inflight) {
         s.again = true;
@@ -254,7 +263,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       }
       const draft = drafts.get(id);
       if (s.conflicted || !draft || isEmpty(draft.patch)) return;
-      await send(id, draft);
+      await send(id, draft, keepOnRefusal);
     },
     write(id, patch) {
       writer.edit(id, patch);

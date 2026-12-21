@@ -232,6 +232,19 @@ describe('writer', () => {
     expect(t.updateItem).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the draft on another error when asked to and rejects with it; the next save sends it again', async () => {
+    const t = setup();
+    t.updateItem.mockRejectedValueOnce(new WriteError('title is too long'));
+    t.writer.edit('x-1', { title: 'mine' });
+    await expect(t.writer.save('x-1', { keepOnRefusal: true })).rejects.toThrow('title is too long');
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+    expect(t.drafts.get('x-1')?.patch).toEqual({ title: 'mine' });
+    const again = t.writer.save('x-1', { keepOnRefusal: true });
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', expect.any(String), { title: 'mine' });
+    t.answer();
+    await again;
+  });
+
   it('drops the draft on another error and says why until the next edit or dismiss', async () => {
     const t = setup();
     t.updateItem.mockRejectedValueOnce(new WriteError('no such status'));

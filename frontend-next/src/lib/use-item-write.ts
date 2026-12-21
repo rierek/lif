@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { WRITES_OFF } from '@/lib/connection';
-import { applyPatch, createItemWriter, type WriteView } from '@/lib/item-write';
+import { applyPatch, createItemWriter, type SaveOptions, type WriteView } from '@/lib/item-write';
 import { liveStore, type ItemPatch, type Row } from '@/lib/live-store';
 import { mutator } from '@/lib/mutator';
 import { useConnectionState, useItem } from '@/lib/use-items';
@@ -28,7 +28,7 @@ export interface ItemWrite {
   pending: ItemPatch;
   disabledReason: DisabledReason;
   edit: (patch: ItemPatch) => void;
-  save: () => Promise<void>;
+  save: (options?: SaveOptions) => Promise<void>;
   write: (patch: ItemPatch) => Promise<void>;
   reload: () => void;
   drop: (keys: readonly (keyof ItemPatch)[]) => void;
@@ -47,7 +47,7 @@ export function useItemWrite(id: string): ItemWrite {
   const actions = useMemo(
     () => ({
       edit: (patch: ItemPatch) => itemWriter.edit(id, patch),
-      save: () => itemWriter.save(id),
+      save: (options?: SaveOptions) => itemWriter.save(id, options),
       write: (patch: ItemPatch) => itemWriter.write(id, patch),
       reload: () => itemWriter.reload(id),
       drop: (keys: readonly (keyof ItemPatch)[]) => itemWriter.drop(id, keys),

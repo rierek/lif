@@ -216,15 +216,32 @@ test.describe('edit form', () => {
     await expect(app.edit.form()).toBeHidden();
   });
 
-  test('a refused save shows the server message and the stored values', async ({ page, lif, app }) => {
+  test('a refused save keeps the form and the typed values and shows the server message; Cancel drops them', async ({ page, lif, app }) => {
     await answerWrites(page, 'UpdateItem', refusal('title is too long'));
     const id = await open(lif, app, 'Form refused');
     await app.edit.pencil().click();
     await app.edit.title().fill('Refused title');
     await app.edit.save().click();
-    await expect(app.edit.notice()).toContainText('title is too long');
-    await expect(app.edit.title()).toHaveValue('Form refused');
+    await expect(app.items.drawer()).toContainText('title is too long');
+    await expect(app.edit.title()).toHaveValue('Refused title');
     expect(metaOf(lif, id)()).toContain('title: Form refused');
+    await app.edit.cancel().click();
+    await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
+    await expect(app.edit.form()).toHaveCount(0);
+    await expect(app.items.drawerTitle('Form refused')).toBeVisible();
+  });
+
+  test('a refused save after Save created a new parent names the created parent', async ({ page, lif, app }) => {
+    await answerWrites(page, 'UpdateItem', refusal('parent is not allowed'));
+    const id = await open(lif, app, 'Child refused', { type: 'task' });
+    await app.edit.pencil().click();
+    await app.edit.changeParent().click();
+    await app.edit.parentInput().fill('Fresh parent');
+    await page.getByRole('option', { name: /Create “Fresh parent” as/ }).click();
+    await app.edit.save().click();
+    await expect(app.items.drawer()).toContainText(/The new parent “Fresh parent” \(\S+\) was created, but the change was not saved: parent is not allowed/);
+    await expect(app.edit.form()).toBeVisible();
+    expect(metaOf(lif, id)()).not.toContain('parent:');
   });
 
   test('an item that leaves the list under a pending change says so and shows the change as text', async ({ lif, app }) => {

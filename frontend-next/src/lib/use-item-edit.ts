@@ -20,7 +20,7 @@ export interface ItemEdit {
   newParent: NewParent | null;
   /** A save runs. */
   saving: boolean;
-  /** The server refused to create the new parent: its message; the form stays. */
+  /** The server refused the save or the new parent: its message; the form stays with the person's changes (owner decision: a form keeps them, j5m4-5). */
   error: string | null;
   /** "Discard changes?" is asked, and what closes after Discard: the form, the form and the drawer, or the form and then the held navigation. */
   asking: 'form' | 'sheet' | 'navigation' | null;
@@ -28,7 +28,7 @@ export interface ItemEdit {
   change: (patch: ItemPatch) => void;
   /** Pick a new parent that Save creates. */
   createParent: (title: string, type: string) => void;
-  /** Writes every change as one patch with one `ifMatch`; the form closes unless the server refused it or it conflicts. */
+  /** Writes every change as one patch with one `ifMatch`; the form closes unless the server refused it (the changes stay) or it conflicts. */
   save: () => Promise<void>;
   /** Cancel or Escape: with changes it asks first. */
   cancel: () => void;
@@ -123,6 +123,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       if (saving) return;
       setSaving(true);
       setError(null);
+      let created: string | undefined;
       try {
         const title = write.pending.title?.trim();
         if (title !== undefined) {
@@ -131,15 +132,17 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
         }
         if (newParent) {
           const made = await mutator.createItem(newParent);
+          created = `The new parent “${newParent.title}” (${made.id}) was created, but the change was not saved: `;
           setNewParent(null);
           write.edit({ parent: made.id });
         }
         kept.current = true;
-        await write.save();
+        await write.save({ keepOnRefusal: true });
         if (landed()) leave(true);
         else kept.current = false;
       } catch (failure) {
-        setError(messageOf(failure));
+        kept.current = false;
+        setError((created ?? '') + messageOf(failure));
       } finally {
         setSaving(false);
       }

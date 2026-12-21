@@ -13,8 +13,8 @@ import { useSnapshot } from '@/lib/use-items';
 export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'onClose' | 'children'> & {
   /** The stack of items, the first step first and the open one last. */
   path: readonly string[];
-  /** The window holds two full sheets side by side (desk); else one, and the older steps fold to spines. */
-  twoSheets: boolean;
+  /** How many full sheets stand side by side beside the list (1 or 2, by the room of the page); the older steps fold to spines. */
+  sheets: 1 | 2;
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
   /** The top step closes (Escape, outside press, swipe). */
@@ -34,7 +34,7 @@ const clip = (title: string) => (title.length > 30 ? `${title.slice(0, 29)}…` 
  * with the path above its title; on a phone the stack is one bottom sheet with the older steps above it. Choosing an older step drops every
  * step to its right. The items page loads it on the first open and keeps it mounted after it.
  */
-export default function ItemDetails({ path, twoSheets, onScope, onClose, onKeep, onStep, ...sheet }: ItemDetailsProps) {
+export default function ItemDetails({ path, sheets: fullSheets, onScope, onClose, onKeep, onStep, ...sheet }: ItemDetailsProps) {
   const router = useRouter();
   const { rows } = useSnapshot();
   const top = path.length - 1;
@@ -65,7 +65,7 @@ export default function ItemDetails({ path, twoSheets, onScope, onClose, onKeep,
 
   // Beside the list (and expanded, with the top step alone): the SheetStack puts each step in its own column of the side column.
   if (sheet.docked) {
-    const { from, full } = sheet.expanded ? { from: top, full: top } : layoutSteps(path.length, twoSheets ? 2 : 1);
+    const { from, full } = sheet.expanded ? { from: top, full: top } : layoutSteps(path.length, fullSheets);
     const entries = path.slice(from).map((id, at) => {
       const index = from + at;
       return index < full

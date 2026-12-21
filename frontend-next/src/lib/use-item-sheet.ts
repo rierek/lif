@@ -63,7 +63,6 @@ export function useItemSheet() {
   const keep = (count: number) => {
     if (count >= path.length) return;
     if (count === top) close();
-    else if (count === 0) void navigate({ ...set(NONE), replace: true, state: true });
     else void navigate({ ...set(path.slice(0, count)), state: () => ({}) });
   };
   const key = path.join('\n');

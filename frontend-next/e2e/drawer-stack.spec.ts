@@ -131,6 +131,34 @@ test.describe('stacked drawers', () => {
       expect(stack(page)).toEqual([top, kid]);
     });
 
+    test('Close on the first of two full drawers is a new entry: everything closes, Back restores both', async ({ page, lif, app }) => {
+      const { top, kid } = await seed(lif);
+      await page.setViewportSize({ width: 1700, height: 900 });
+      await app.goto(`/items?item=${top}&item=${kid}`);
+      await expect(app.items.drawerOf('Stack Kid')).toBeVisible();
+      await app.items.drawerOf('Stack Top').getByRole('button', { name: 'Close' }).click();
+      await expect(app.items.drawer()).toBeHidden();
+      expect(stack(page)).toEqual([]);
+      await page.goBack();
+      await expect(app.items.drawerOf('Stack Kid')).toBeVisible();
+      await expect(app.items.drawerOf('Stack Top')).toBeVisible();
+      expect(stack(page)).toEqual([top, kid]);
+    });
+
+    // The room is the page area (list and side column), so the navigation decides at one window width.
+    for (const [nav, full] of [['collapsed', 2], ['expanded', 1]] as const) {
+      test(`1440 px with the navigation ${nav}: ${full} full drawer${full > 1 ? 's' : ''} beside a readable list`, async ({ page, lif, app }) => {
+        const { top, kid, grandkid } = await seed(lif);
+        await page.addInitScript((value) => localStorage.setItem('lif.navigation', value), nav);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await app.goto(`/items?item=${top}&item=${kid}&item=${grandkid}`);
+        await expect(app.items.drawerOf('Stack Grandkid')).toBeVisible();
+        await expect(app.items.drawer()).toHaveCount(full);
+        const list = (await page.getByRole('grid', { name: 'Items' }).boundingBox())!;
+        expect(list.width).toBeGreaterThanOrEqual(22 * 16 - 1);
+      });
+    }
+
     test('Escape with two full drawers closes only the newest', async ({ page, lif, app }) => {
       const { top, kid, grandkid } = await seed(lif);
       await page.setViewportSize({ width: 1700, height: 900 });

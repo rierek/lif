@@ -44,13 +44,3 @@ const current = (): Breakpoint => (window.matchMedia(DESKTOP_UP).matches ? 'desk
 
 /** The breakpoint of the window, following a resize. The AppShell variant; from `tablet` up the item side sheet docks. */
 export const useBreakpoint = (): Breakpoint => useSyncExternalStore(subscribe, current);
-
-/** From here on two sheets of a stack stand side by side beside the list (the list keeps about 22rem beside the navigation). */
-export const TWO_SHEETS_REM = 100;
-const subscribeWide = (notify: () => void) => {
-  const query = window.matchMedia(`(min-width: ${TWO_SHEETS_REM}rem)`);
-  query.addEventListener('change', notify);
-  return () => query.removeEventListener('change', notify);
-};
-/** The window holds two full sheets of a stack beside the list, following a resize. */
-export const useTwoSheets = (): boolean => useSyncExternalStore(subscribeWide, () => window.matchMedia(`(min-width: ${TWO_SHEETS_REM}rem)`).matches);

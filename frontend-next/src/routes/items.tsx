@@ -21,10 +21,9 @@ import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useSnapshot } from '@/lib/use-items';
-import { stackWidth } from '@/lib/sheet-stack';
+import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
-import { useNarrowArea } from '@/lib/use-narrow';
-import { useTwoSheets } from '@/lib/breakpoints';
+import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
@@ -43,12 +42,13 @@ export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: '/items' });
   const sheet = useItemSheet();
-  const twoSheets = useTwoSheets();
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
   const [area, setArea] = useState<HTMLElement | null>(null);
   const narrow = useNarrowArea(area);
+  // The page area is the list and the side column together (the frame of the list): two full drawers need room for both and a readable list.
+  const sheets = sheetsFor(sheet.shown.length, useWidthRem(area?.parentElement ?? null));
   const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
   const page = readPage(search);
 
@@ -94,7 +94,7 @@ export function ItemsPage() {
   return (
     <SplitView
       docked={sheet.docked}
-      sideWidth={stackWidth(sheet.shown.length, twoSheets ? 2 : 1)}
+      sideWidth={stackWidth(sheet.shown.length, sheets)}
       expanded={sheet.expanded}
       sideLabel="Item"
       sideHeight={sheet.room}
@@ -177,7 +177,7 @@ export function ItemsPage() {
           <Suspense fallback={null}>
             <ItemDetails
               path={sheet.shown}
-              twoSheets={twoSheets}
+              sheets={sheets}
               open={sheet.path.length > 0 && (!sheet.desk || sheet.dock !== null)}
               docked={sheet.desk}
               dock={sheet.dock}

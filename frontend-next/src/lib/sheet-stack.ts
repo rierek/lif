@@ -19,3 +19,13 @@ export function stackWidth(count: number, sheets: number): string {
   const shown = Math.max(1, count - full);
   return `${shown * SHEET_REM + spines * SPINE_REM + (shown + spines - 1) * GAP_REM}rem`;
 }
+
+/** The least the list keeps beside a stack, in rem: its title, status and a glyph or two. */
+const LIST_REM = 22;
+/** The gap of the SplitView between the list and the side column. */
+const COLUMN_GAP_REM = 1;
+
+/** How many full sheets a stack of `count` steps shows beside the list in a page area `areaRem` wide (list and side column together): two when the list keeps its minimum, else one. */
+export function sheetsFor(count: number, areaRem: number): 1 | 2 {
+  return count > 1 && areaRem >= LIST_REM + COLUMN_GAP_REM + parseFloat(stackWidth(count, 2)) ? 2 : 1;
+}

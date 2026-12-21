@@ -125,8 +125,9 @@ test.describe('delete', () => {
   });
 
   test('a second delete of the same item after Undo shows a new message with Undo and a new time', async ({ lif, app }) => {
-    test.setTimeout(45_000);
     const id = await lif.create('Again and again');
+    // The page's clock: the ten seconds of a message pass at once, not in real time.
+    await app.page.clock.install();
     await app.goto('/items');
     // The live region is in the page before any message, and empty.
     await expect(app.page.locator('[role="status"]:empty')).toHaveCount(1);
@@ -142,12 +143,14 @@ test.describe('delete', () => {
     // The focus is back on the list: the Undo button that had it is gone.
     await expect.poll(() => app.items.listHoldsFocus()).toBe(true);
     await expect(app.items.domRow('Again and again')).toBeVisible();
+    // Five of the ten seconds of this message pass.
+    await app.page.clock.fastForward(5_000);
 
     await remove();
     await expect(app.items.notice()).toContainText('Moved “Again and again” to the trash.');
     await expect(app.items.notice().getByRole('button', { name: 'Undo' })).toBeVisible();
-    // The time started again with the second message: it is still there after what is left of the first ten seconds.
-    await app.page.waitForTimeout(6_000);
+    // The time started again with the second message: it is still there after more than what was left of the last ten seconds.
+    await app.page.clock.fastForward(6_000);
     await expect(app.items.notice().getByRole('button', { name: 'Undo' })).toBeVisible();
     await app.items.notice().getByRole('button', { name: 'Undo' }).click();
     await expect(app.items.notice()).toContainText('Restored “Again and again”.');
@@ -168,7 +171,9 @@ test.describe('delete', () => {
     await app.items.rowMenu('Held item').click();
     const entry = app.items.menuEntry('Delete');
     await expect(entry).toBeDisabled();
-    await expect(entry).toHaveAttribute('title', 'The list may be out of date. Changes are paused.');
+    // The reason shows in the entry, not only as a tooltip: a touch screen has none.
+    await expect(entry).toContainText('The list may be out of date. Changes are paused.');
+    await expect(entry).toHaveAccessibleDescription('The list may be out of date. Changes are paused.');
     await entry.click({ force: true });
     await expect(app.items.deleteDialog()).toHaveCount(0);
     await lif.startServer();

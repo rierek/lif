@@ -35,7 +35,7 @@ export const Default: Story = {
   }
 };
 
-/** Delete is off with the reason as its tooltip while the connection forbids writes; Scope stays on. */
+/** Delete is off while the connection forbids writes; the reason shows under its label and describes it. Scope stays on. */
 export const stateWritesOff: Story = {
   args: { actions: itemActions(items[1].id, { scope, remove, connection: 'stale' }) },
   play: async ({ canvasElement }) => {
@@ -43,7 +43,9 @@ export const stateWritesOff: Story = {
     const entries = await screen.findAllByRole('menuitem');
     await expect(entries[0]).not.toHaveAttribute('aria-disabled', 'true');
     await expect(entries[1]).toHaveAttribute('aria-disabled', 'true');
-    await expect(entries[1]).toHaveAttribute('title', 'The list may be out of date. Changes are paused.');
+    await expect(entries[1]).toHaveAccessibleName('Delete');
+    await expect(entries[1]).toHaveAccessibleDescription('The list may be out of date. Changes are paused.');
+    await expect(entries[1]).toHaveTextContent('The list may be out of date. Changes are paused.');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }

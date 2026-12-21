@@ -54,7 +54,12 @@ export interface DataViewToolbarLabels {
   result: (shown: number, total: number) => string
 }
 
-export const DEFAULT_LABELS: DataViewToolbarLabels = {
+/** The texts the bar itself shows. The popups have the rest (`POPOVER_LABELS`), so they load with the popups. */
+export type BarLabelKey = "group" | "search" | "filter" | "sort" | "closeSearch" | "clearAll" | "filterSet" | "sortSet" | "sortOrder" | "sortOrderSet" | "noValue" | "chipValue" | "removeField" | "result"
+/** The labels the bar passes on: its own texts and what the host changed. */
+export type BarLabels = Pick<DataViewToolbarLabels, BarLabelKey> & Partial<DataViewToolbarLabels>
+
+export const DEFAULT_LABELS: Pick<DataViewToolbarLabels, BarLabelKey> = {
   group: "Filter and sort",
   search: "Search",
   filter: "Filter",
@@ -65,27 +70,9 @@ export const DEFAULT_LABELS: DataViewToolbarLabels = {
   sortSet: (n) => `Sort, ${n} ${n === 1 ? "key" : "keys"}`,
   sortOrder: (order) => `Sort: ${order}`,
   sortOrderSet: (title, n) => `Sort: ${title}, ${n} ${n === 1 ? "key" : "keys"}`,
-  fields: "Fields",
-  scope: "Scope",
-  searchFields: "Search fields",
-  searchValues: "Search values",
-  noFields: "No field matches.",
-  noValues: "No value matches.",
   noValue: "(no value)",
-  all: "All",
-  hits: (n) => `${n} ${n === 1 ? "hit" : "hits"}`,
   chipValue: (shown, of) => `${shown} of ${of}`,
   removeField: (title) => `Show all ${title}`,
-  back: "Back to fields",
-  sortKey: (n) => `Sort key ${n}`,
-  sortField: (n) => `Field of sort key ${n}`,
-  ascending: "Ascending",
-  descending: "Descending",
-  direction: (n, desc) => `Direction of sort key ${n}: ${desc ? "descending" : "ascending"}`,
-  moveUp: (n) => `Move sort key ${n} up`,
-  moveDown: (n) => `Move sort key ${n} down`,
-  removeKey: (n) => `Remove sort key ${n}`,
-  addKey: "Add sort key",
   result: (shown, total) => `${shown} of ${total}`,
 }
 
@@ -351,7 +338,7 @@ export function DataViewToolbar<T>({
 }
 
 /** The search of the icon bar: an icon button that opens into a field. A text keeps the field open; Escape clears it, then closes the field. */
-function CompactSearch({ value, onChange, labels }: { value: string; onChange: (value: string) => void; labels: DataViewToolbarLabels }) {
+function CompactSearch({ value, onChange, labels }: { value: string; onChange: (value: string) => void; labels: Pick<DataViewToolbarLabels, "search" | "closeSearch"> }) {
   const [asked, setAsked] = useState(false)
   const open = asked || value !== ""
   const field = useRef<HTMLInputElement>(null)

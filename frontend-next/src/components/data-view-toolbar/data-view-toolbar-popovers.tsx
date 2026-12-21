@@ -1,6 +1,6 @@
 import { Popover } from "@base-ui/react/popover"
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Search, Target, X } from "lucide-react"
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 
 import type { Column } from "@/components/data-table/data-table"
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,7 @@ import { Icon } from "@/components/ui/icon"
 import { MENU_FIELD, MENU_FIELD_INPUT, MENU_FOOTER, MENU_MARKER, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
 import { MAX_SORT, type DataViewState } from "@/components/data-view/data-view"
 import { cn } from "@/lib/utils"
-import type { DataViewToolbarLabels, ScopeOption } from "./data-view-toolbar"
+import type { BarLabelKey, BarLabels, DataViewToolbarLabels, ScopeOption } from "./data-view-toolbar"
 import { filterable, stateKey, checkedOf } from "./data-view-toolbar-model"
 import { addSortKey, fieldValues, freeSortColumns, moveSortKey, removeSortKey, setSortKey, withChecked } from "./data-view-toolbar-popover-model"
 
@@ -88,6 +88,29 @@ function SearchField({ label, value, onChange }: { label: string; value: string;
   )
 }
 
+/** The texts only the popups show; the bar's own are `DEFAULT_LABELS`. */
+const POPOVER_LABELS: Omit<DataViewToolbarLabels, BarLabelKey> = {
+  fields: "Fields",
+  scope: "Scope",
+  searchFields: "Search fields",
+  searchValues: "Search values",
+  noFields: "No field matches.",
+  noValues: "No value matches.",
+  all: "All",
+  hits: (n) => `${n} ${n === 1 ? "hit" : "hits"}`,
+  back: "Back to fields",
+  sortKey: (n) => `Sort key ${n}`,
+  sortField: (n) => `Field of sort key ${n}`,
+  ascending: "Ascending",
+  descending: "Descending",
+  direction: (n, desc) => `Direction of sort key ${n}: ${desc ? "descending" : "ascending"}`,
+  moveUp: (n) => `Move sort key ${n} up`,
+  moveDown: (n) => `Move sort key ${n} down`,
+  removeKey: (n) => `Remove sort key ${n}`,
+  addKey: "Add sort key",
+}
+const useLabels = (given: BarLabels): DataViewToolbarLabels => useMemo(() => ({ ...POPOVER_LABELS, ...given }) as DataViewToolbarLabels, [given])
+
 interface Common<T> {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -95,7 +118,7 @@ interface Common<T> {
   state: DataViewState
   columns: readonly Column<T>[]
   onChange: (state: DataViewState) => void
-  labels: DataViewToolbarLabels
+  labels: BarLabels
   /** The rows that pass the view and the rows of the view: the result line. */
   counted: number
   total: number
@@ -122,7 +145,8 @@ const choiceSize = (state: DataViewState, id: string) => {
 }
 
 /** One popover: a searchable list of fields; a field opens its values, each a checkbox with its count, and an All box above them. Checked values show. */
-export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, rows, searched, onChange, labels, counted, total, renderValue, scopes, active, onClear }: FilterProps<T>) {
+export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, rows, searched, onChange, labels: given, counted, total, renderValue, scopes, active, onClear }: FilterProps<T>) {
+  const labels = useLabels(given)
   const [field, setField] = useState<string | null>(null)
   const [term, setTerm] = useState("")
   const uid = useId()
@@ -254,7 +278,8 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
 }
 
 /** One popover: up to three sort keys, each with field, direction, move up and down and remove, and a button to add a key. */
-export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, onChange, labels, counted, total, note }: Common<T> & { note?: string }) {
+export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, onChange, labels: given, counted, total, note }: Common<T> & { note?: string }) {
+  const labels = useLabels(given)
   const root = useRef<HTMLDivElement>(null)
   // Where the focus goes after the next change: the first of these selectors that finds an enabled element. A row that moves or
   // goes away takes its button along, so the focus would fall to the popup. The host may apply the change later: the target waits

@@ -26,10 +26,10 @@ flowchart LR
   Items["Items (Page)"]:::self
   Button["Button (Atom)"]
   Button --> Items
+  DeleteFlow["DeleteFlow (Page)"]
+  DeleteFlow --> Items
   HelpDialog["HelpDialog (Organism)"]
   HelpDialog --> Items
-  ItemDeleteDialog["ItemDeleteDialog (Organism)"]
-  ItemDeleteDialog --> Items
   ItemDetails["ItemDetails (Page)"]
   ItemDetails --> Items
   ItemsList["ItemsList (Page)"]
@@ -46,8 +46,6 @@ flowchart LR
   Stack --> Items
   Text["Text (Atom)"]
   Text -->|"variant=body, role=status"| Items
-  TrashNotice["TrashNotice (Organism)"]
-  TrashNotice --> Items
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
   ViewSettingsMenu --> Items
   ViewSwitcher["ViewSwitcher (Molecule)"]

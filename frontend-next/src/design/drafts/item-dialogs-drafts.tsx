@@ -14,7 +14,7 @@ export type MainLook = 'framed' | 'filled';
 export type DeleteLook = 'lists' | 'counts';
 
 // The filled main button: the brand fill of the theme (`primary`), nothing new. Only the framed look is a registered Button appearance today.
-const FILLED = 'border-primary bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground';
+export const FILLED = 'border-primary bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground';
 // The same box drawn by tag name: there is no text field atom yet, so the draft draws the one native element it needs. The build brings the atom.
 const TextArea = 'textarea';
 const FIELD =

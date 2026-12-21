@@ -7,9 +7,57 @@ import * as Stories from './drawer-edit.stories';
 
 ## Purpose
 
-Five questions for the owner's pick (build item `beans-d3bc`, package D): how a person changes an item in the drawer. Every Canvas is the real drawer on the same sample item "Expand the drawer to the full width of the page", docked beside a list. The controls click as in the app, but nothing is written: a value you pick stays in the Canvas until you reload the page. The parts are the real sheet, content, buttons, menus and combobox. The drafts are deleted after the pick. Use the theme toggle of Storybook for light and dark.
+Six questions for the owner's pick (build items `beans-d3bc` and `beans-o0w9`, package D): how a person changes an item in the drawer. Question 0 comes first: questions 1, 2 and 5 depend on it. Every Canvas is the real drawer on the same sample item "Expand the drawer to the full width of the page", docked beside a list. The controls click as in the app, but nothing is written: a value you pick stays in the Canvas until you reload the page. The parts are the real sheet, content, buttons, menus and combobox. The drafts are deleted after the pick. Use the theme toggle of Storybook for light and dark.
 
 A short note on what is the same in every look: a change is saved the moment the control changes, one field at a time. If the item changed on disk in the meantime, the banner of question 4 shows and the change waits for a choice.
+
+## 0. Edit in place or in one form?
+
+One principle for the whole drawer: either each value is edited where it stands (question 1, 2 and 5 below), or one form edits the whole item. If the form wins, questions 1, 2 and 5 shrink to the look of the fields inside the form, and the head stays read only.
+
+### Inline (picked so far)
+
+Type, priority, status and title change in the head, the tags and the parent in their places, one value at a time and saved at once. This is look B of question 1 (the three questions below, as picked so far).
+
+<Canvas of={Stories.HeadVisible} />
+
+### C: edit form
+
+The head is read only and has a pencil beside Expand and Close. "Edit" is also the first entry of the item menu. Both switch the body of the drawer to one form: title, type, priority, status (open statuses only), tags with a cross and "Add tag", the parent with Change and Remove, and a place for the description (its editor comes later with `beans-rx6c`). Save (filled) and Cancel stay at the foot while the form scrolls. Nothing is saved until Save. Escape or Cancel after a change asks "Discard changes?". A changed-on-disk banner stands at the top of the form.
+
+<Canvas of={Stories.FormView} />
+
+<Canvas of={Stories.FormOpen} />
+
+The form with a conflict:
+
+<Canvas of={Stories.FormConflict} />
+
+### D: edit form plus quick status
+
+As C, and status (only status) stays a one-click menu under the title, because a change of status is the most frequent quick change. The form has no status field; the status menu saves at once.
+
+<Canvas of={Stories.QuickView} />
+
+<Canvas of={Stories.QuickOpen} />
+
+### On a phone (390 px wide)
+
+The same head and form at phone width. The build shows the drawer as the bottom sheet of the drawer stack; the drafts draw it as a narrow sheet so it fits on this page.
+
+<Canvas of={Stories.PhoneFormView} />
+
+<Canvas of={Stories.PhoneFormOpen} />
+
+<Canvas of={Stories.PhoneQuickView} />
+
+<Canvas of={Stories.PhoneQuickOpen} />
+
+Interaction proofs: the pencil opens the form and Discard returns to the read-only head; "Edit" is the first entry of the menu.
+
+<Canvas of={Stories.interactionFormDiscard} />
+
+<Canvas of={Stories.interactionFormFromMenu} />
 
 ## 1. Type, priority, status and title in the head
 

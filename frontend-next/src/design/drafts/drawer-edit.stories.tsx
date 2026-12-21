@@ -7,6 +7,7 @@ import { startLiveStore } from '@/lib/live';
 import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
 import { ParentStage, SheetStage } from './drawer-edit-drafts';
+import { EditFormStage } from './edit-form-drafts';
 
 // Five questions about editing in the item drawer (beans-d3bc, package D): the head, the tags, the item menu, the conflict banner and the
 // parent. Each shows today's drawer first. The controls click as in the app but write nothing: every value lives in the story.
@@ -31,6 +32,31 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+/** C: the head is read only; a pencil in the head and "Edit" in the item menu open one form. */
+export const FormView: Story = { render: () => <EditFormStage variant="form" /> };
+
+/** C: the form open. Title, type, priority, status, tags, parent and a place for the description; Save and Cancel stay at the foot. */
+export const FormOpen: Story = { render: () => <EditFormStage variant="form" editing /> };
+
+/** C: the form open on an item that changed on disk: the banner stands at the top of the form. */
+export const FormConflict: Story = { render: () => <EditFormStage variant="form" editing conflict /> };
+
+/** D: as C, and status stays a one-click menu in the head. */
+export const QuickView: Story = { render: () => <EditFormStage variant="quick" /> };
+
+/** D: the form open; it has no status field, the head keeps the status menu. */
+export const QuickOpen: Story = { render: () => <EditFormStage variant="quick" editing /> };
+
+/** C on a phone (390 px wide): the head, then the form. */
+export const PhoneFormView: Story = { render: () => <EditFormStage variant="form" phone /> };
+
+export const PhoneFormOpen: Story = { render: () => <EditFormStage variant="form" phone editing /> };
+
+/** D on a phone: the status menu in the head, then the form without status. */
+export const PhoneQuickView: Story = { render: () => <EditFormStage variant="quick" phone /> };
+
+export const PhoneQuickOpen: Story = { render: () => <EditFormStage variant="quick" phone editing /> };
 
 /** Today: type, priority and ID above the title; read only. */
 export const HeadToday: Story = { render: () => <SheetStage /> };
@@ -67,6 +93,39 @@ export const ParentInline: Story = { render: () => <ParentStage look="inline" />
 
 /** B: one "Change" under the parent; it opens a dialog with the search, the list and "No parent". */
 export const ParentDialog: Story = { render: () => <ParentStage look="dialog" /> };
+
+/** The pencil opens the form; a change and Cancel ask "Discard changes?"; Discard returns to the read-only head with the old title. */
+export const interactionFormDiscard: Story = {
+  render: () => <EditFormStage variant="form" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Edit item' }));
+    const title = await screen.findByRole('textbox', { name: 'Title' });
+    await userEvent.type(title, ' again');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    const ask = await screen.findByRole('dialog', { name: 'Discard changes?' });
+    await waitFor(() => expect(ask).toBeVisible());
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit item' })).toBeNull());
+    await expect(await screen.findByRole('heading', { name: 'Expand the drawer to the full width of the page' })).toBeVisible();
+  }
+};
+
+/** "Edit" is the first entry of the item menu and opens the same form; Save keeps the new title. */
+export const interactionFormFromMenu: Story = {
+  render: () => <EditFormStage variant="form" />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: /^Actions for/ }));
+    const entries = await screen.findAllByRole('menuitem');
+    await expect(entries[0]).toHaveTextContent('Edit');
+    await userEvent.click(entries[0]!);
+    const title = await screen.findByRole('textbox', { name: 'Title' });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'A new title');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await expect(await screen.findByRole('heading', { name: 'A new title' })).toBeVisible();
+  }
+};
 
 /** The quiet head: a click on type, priority or status opens the list of its values; a pick replaces the shown value. */
 export const interactionHeadQuiet: Story = {

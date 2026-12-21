@@ -45,10 +45,10 @@ export const ITEM = items.find((row) => row.id === 'demo-t007')!;
 /** The tags a person may add: the tags of the store. */
 export const ALL_TAGS = ['web', 'design', 'release', 'a11y', 'docs', 'perf'];
 
-const NAV = { href: (id: string) => `#${id}`, open: () => {}, scope: () => {} };
+export const NAV = { href: (id: string) => `#${id}`, open: () => {}, scope: () => {} };
 const none = () => {};
 const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-const FIELD =
+export const FIELD =
   'h-(--control-height) w-full min-w-0 rounded-md border border-border-strong bg-canvas px-3 text-sm text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 
 export type HeadLook = 'today' | 'quiet' | 'visible';
@@ -61,14 +61,17 @@ interface Choice {
   glyph?: Glyph;
 }
 
-/** One value of the head (type, priority or status) as a button that opens the list of its values. */
-function ValueMenu({ field, value, choices, show, look, onPick }: { field: string; value: string; choices: readonly Choice[]; show: ReactNode; look: HeadLook; onPick: (value: string) => void }) {
+/**
+ * One value (type, priority or status) as a button that opens the list of its values. In the head it is a small ghost button; with `form`
+ * it is a framed button of the normal height, as a field of the edit form.
+ */
+export function ValueMenu({ field, value, choices, show, look, form = false, onPick }: { field: string; value: string; choices: readonly Choice[]; show: ReactNode; look: HeadLook; form?: boolean; onPick: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
         render={
-          <Button appearance="ghost" size="small" label={`${field}: ${value}`}>
+          <Button appearance={form ? 'outline' : 'ghost'} size={form ? 'default' : 'small'} label={`${field}: ${value}`}>
             {show}
             {look === 'visible' && <Icon glyph={ChevronDown} size="small" />}
           </Button>
@@ -94,7 +97,7 @@ function ValueMenu({ field, value, choices, show, look, onPick }: { field: strin
   );
 }
 
-interface Fields {
+export interface Fields {
   type: string;
   priority: string;
   status: string;
@@ -102,34 +105,51 @@ interface Fields {
   tags: string[];
 }
 
-/** The line above the title with editable type, priority and status; `look` sets how a person sees that they can edit. */
-function EditableLine({ fields, look, set, menu }: { fields: Fields; look: Exclude<HeadLook, 'today'>; set: (patch: Partial<Fields>) => void; menu: ReactNode }) {
+interface MenuProps {
+  value: string;
+  look?: HeadLook;
+  form?: boolean;
+  onPick: (value: string) => void;
+}
+
+export function TypeMenu({ value, look = 'visible', form, onPick }: MenuProps) {
   const workflow = useWorkflow();
   return (
+    <ValueMenu
+      field="Type"
+      value={value}
+      choices={workflow.types}
+      look={look}
+      form={form}
+      onPick={onPick}
+      show={
+        <span className="inline-flex items-center gap-1.5">
+          <TypeGlyph type={value} />
+          {workflow.type(value).name}
+        </span>
+      }
+    />
+  );
+}
+
+export function PriorityMenu({ value, look = 'visible', form, onPick }: MenuProps) {
+  const workflow = useWorkflow();
+  return <ValueMenu field="Priority" value={value} choices={workflow.priorities} look={look} form={form} onPick={onPick} show={<PriorityLabel priority={value} salient />} />;
+}
+
+/** Completed and Scrapped go through their dialogs (they ask for a summary or a reason), so the menu offers the open statuses. */
+export function StatusMenu({ value, look = 'visible', form, onPick }: MenuProps) {
+  const workflow = useWorkflow();
+  return <ValueMenu field="Status" value={value} choices={workflow.statuses.filter((status) => !status.archive)} look={look} form={form} onPick={onPick} show={<StatusLabel status={value} />} />;
+}
+
+/** The line above the title with editable type, priority and status; `look` sets how a person sees that they can edit. */
+function EditableLine({ fields, look, set, menu }: { fields: Fields; look: Exclude<HeadLook, 'today'>; set: (patch: Partial<Fields>) => void; menu: ReactNode }) {
+  return (
     <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
-      <ValueMenu
-        field="Type"
-        value={fields.type}
-        choices={workflow.types}
-        look={look}
-        onPick={(type) => set({ type })}
-        show={
-          <span className="inline-flex items-center gap-1.5">
-            <TypeGlyph type={fields.type} />
-            {workflow.type(fields.type).name}
-          </span>
-        }
-      />
-      <ValueMenu field="Priority" value={fields.priority} choices={workflow.priorities} look={look} onPick={(priority) => set({ priority })} show={<PriorityLabel priority={fields.priority} salient />} />
-      <ValueMenu
-        field="Status"
-        value={fields.status}
-        // Completed and Scrapped go through their dialogs (they ask for a summary or a reason), so the menu offers the open statuses.
-        choices={workflow.statuses.filter((status) => !status.archive)}
-        look={look}
-        onPick={(status) => set({ status })}
-        show={<StatusLabel status={fields.status} />}
-      />
+      <TypeMenu value={fields.type} look={look} onPick={(type) => set({ type })} />
+      <PriorityMenu value={fields.priority} look={look} onPick={(priority) => set({ priority })} />
+      <StatusMenu value={fields.status} look={look} onPick={(status) => set({ status })} />
       <span className="ml-auto flex items-center gap-1">
         <CopyButton text={ITEM.id} what="the id" />
         {menu}
@@ -179,7 +199,7 @@ function EditableTitle({ title, look, onSave }: { title: string; look: Exclude<H
 }
 
 /** The tags with a way to take one away (an x in the pill) and one to add (a button that turns into the tag field). */
-function PillTags({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
+export function PillTags({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
   const [adding, setAdding] = useState(false);
   const add = (tag: string) => {
     const name = tag.trim();
@@ -239,11 +259,12 @@ function FieldTags({ tags, onChange }: { tags: string[]; onChange: (tags: string
   );
 }
 
-/** The item menu of the proposal: Complete, Scrap and Delete join Scope; each opens its dialog (draft dialogs, nothing is written). */
-function useMenu(open: (kind: 'complete' | 'scrap' | 'delete') => void): ItemAction[] {
+/** The item menu of the proposal: Complete, Scrap and Delete join Scope; each opens its dialog (draft dialogs, nothing is written). With `edit`, Edit comes first. */
+export function useMenu(open: (kind: 'complete' | 'scrap' | 'delete') => void, edit?: () => void): ItemAction[] {
   const workflow = useWorkflow();
   const archive = workflow.statuses.filter((status) => status.archive);
   return [
+    ...(edit ? [{ id: 'edit', label: 'Edit', glyph: Pencil, run: edit }] : []),
     { id: 'complete', label: 'Complete', glyph: archive[0]!.glyph, run: () => open('complete') },
     { id: 'scrap', label: 'Scrap', glyph: (archive[1] ?? archive[0])!.glyph, run: () => open('scrap') },
     { id: 'delete', label: 'Delete', glyph: Trash2, appearance: 'danger', run: () => open('delete') }
@@ -449,11 +470,11 @@ export function SheetStage({ head = 'today', tags = 'today', menu = false, confl
 }
 
 /** The ancestors of the sample item above its parent: milestone and epic. */
-const TRAIL = [
+export const TRAIL = [
   { id: 'demo-m001', label: items.find((row) => row.id === 'demo-m001')!.title },
   { id: 'demo-e002', label: items.find((row) => row.id === 'demo-e002')!.title }
 ];
-const PARENT = items.find((row) => row.id === 'demo-f004')!;
+export const PARENT = items.find((row) => row.id === 'demo-f004')!;
 /** Whatever may be a parent of a task: a milestone, an epic or a feature. */
 const CANDIDATES = items.filter((row) => ['demo-m001', 'demo-e002', 'demo-e003', 'demo-f004', 'demo-f005', 'demo-f011', 'demo-e014'].includes(row.id));
 type Candidate = (typeof CANDIDATES)[number];
@@ -475,6 +496,61 @@ function ParentSearch({ onPick, onCreate }: { onPick: (row: Candidate) => void; 
       onCreate={onCreate}
       labels={{ create: (text) => `Create “${text}” as ${made}` }}
     />
+  );
+}
+
+export interface ParentRef {
+  id: string;
+  title: string;
+}
+
+/** The parent as a trail and a link with Change and Remove; Change turns the row into a search field (with create-new). */
+export function ParentField({ parent, onChange }: { parent: ParentRef | null; onChange: (parent: ParentRef | null) => void }) {
+  const [picking, setPicking] = useState(false);
+  const pick = (next: ParentRef | null) => {
+    onChange(next);
+    setPicking(false);
+  };
+  if (picking) {
+    // Escape cancels with the keyboard. While the list is open the combobox hides the rest of the drawer from assistive
+    // technology, so the pointer's Cancel is no tab stop.
+    return (
+      <div
+        className="grid gap-2"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          event.stopPropagation();
+          setPicking(false);
+        }}
+      >
+        <ParentSearch onPick={pick} onCreate={(title) => pick({ id: 'new-item', title })} />
+        <Button appearance="link" size="small" tabIndex={-1} onClick={() => setPicking(false)}>
+          Cancel
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-1">
+      {parent && <Breadcrumb label="Ancestors" items={TRAIL} />}
+      {parent ? (
+        <ItemLink nav={NAV} id={parent.id} title={parent.title}>
+          {parent.title}
+        </ItemLink>
+      ) : (
+        <Text variant="description">No parent</Text>
+      )}
+      <span className="flex items-center gap-3">
+        <Button appearance="link" size="small" aria-label="Change parent" onClick={() => setPicking(true)}>
+          {parent ? 'Change' : 'Set parent'}
+        </Button>
+        {parent && (
+          <Button appearance="link" size="small" aria-label="Remove parent" onClick={() => pick(null)}>
+            Remove
+          </Button>
+        )}
+      </span>
+    </div>
   );
 }
 
@@ -506,15 +582,8 @@ export function ParentStage({ look }: { look: ParentLook }) {
                 <Breadcrumb label="Ancestors" items={TRAIL} />
                 {link}
               </>
-            ) : picking && look === 'inline' ? (
-              // Escape cancels with the keyboard. While the list is open the combobox hides the rest of the drawer from assistive
-              // technology, so the pointer's Cancel is no tab stop.
-              <div className="grid gap-2" onKeyDown={(event) => event.key === 'Escape' && setPicking(false)}>
-                <ParentSearch onPick={pick} onCreate={(title) => pick({ id: 'new-item', title })} />
-                <Button appearance="link" size="small" tabIndex={-1} onClick={() => setPicking(false)}>
-                  Cancel
-                </Button>
-              </div>
+            ) : look === 'inline' ? (
+              <ParentField parent={parent} onChange={setParent} />
             ) : (
               <div className="grid gap-1">
                 {parent && <Breadcrumb label="Ancestors" items={TRAIL} />}
@@ -523,11 +592,6 @@ export function ParentStage({ look }: { look: ParentLook }) {
                   <Button appearance="link" size="small" aria-label="Change parent" onClick={() => setPicking(true)}>
                     {parent ? 'Change' : 'Set parent'}
                   </Button>
-                  {look === 'inline' && parent && (
-                    <Button appearance="link" size="small" aria-label="Remove parent" onClick={() => pick(null)}>
-                      Remove
-                    </Button>
-                  )}
                 </span>
               </div>
             )}

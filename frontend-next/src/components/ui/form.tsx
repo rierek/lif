@@ -15,6 +15,8 @@ type FormProps = {
   onSubmit: () => void;
   /** The fields, one below the other. */
   children: ReactNode;
+  /** Escape inside the form (also in a text field, where the drawer does not take it): the host cancels. A popup of the form handles its own. */
+  onEscape?: () => void;
   /** The buttons at the foot (Save, Cancel). They stay in view at the bottom of the scroll box while the fields scroll. */
   actions?: ReactNode;
   /** The scroll box the form sits in: the docked side sheet, or a sheet at the edge of the screen (a phone); sets how far the foot reaches out. */
@@ -22,7 +24,7 @@ type FormProps = {
 };
 
 /** A form: its fields in one column with a fixed gap, and an optional foot of buttons that stays at the bottom of the scroll box. */
-export function Form({ label, id, onSubmit, children, actions, edge = 'docked' }: FormProps) {
+export function Form({ label, id, onSubmit, onEscape, children, actions, edge = 'docked' }: FormProps) {
   return (
     <form
       id={id}
@@ -31,6 +33,12 @@ export function Form({ label, id, onSubmit, children, actions, edge = 'docked' }
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
+      }}
+      onKeyDown={(event) => {
+        // A key in a portalled popup (a menu of the form) bubbles here through React, not through the DOM: that one is the popup's.
+        if (event.key !== 'Escape' || !onEscape || !event.currentTarget.contains(event.target as Node)) return;
+        event.stopPropagation();
+        onEscape();
       }}
     >
       {children}

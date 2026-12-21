@@ -37,7 +37,7 @@ export type ItemEditFormProps = {
   edge?: 'docked' | 'edge';
   /** Save, or Enter in the title. */
   onSave: () => void;
-  /** Cancel. */
+  /** Cancel, or Escape in the form. */
   onCancel: () => void;
   /** Replaces the query of the parent picker (a story answers it). */
   fetchIds?: FetchIds;
@@ -56,6 +56,7 @@ export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, 
       label="Edit item"
       edge={edge}
       onSubmit={onSave}
+      onEscape={onCancel}
       actions={
         <>
           <Button onClick={onCancel}>Cancel</Button>

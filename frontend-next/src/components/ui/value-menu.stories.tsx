@@ -88,6 +88,8 @@ export const interactionKeyboard: Story = {
     await waitFor(() => expect(button).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     await screen.findByRole('menu');
+    // Base UI highlights the first entry a frame after the menu shows; a key before that is lost.
+    await waitFor(() => expect(screen.getAllByRole('menuitemradio')[0]).toHaveFocus());
     await userEvent.keyboard('{End}');
     await waitFor(() => expect(screen.getByRole('menuitemradio', { name: 'small' })).toHaveFocus());
     await userEvent.keyboard('{Enter}');

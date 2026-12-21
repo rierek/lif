@@ -1,3 +1,4 @@
+/** The text without case and accents, with the offsets that map a span of it back to the original. */
 type Folded = { text: string; starts: number[]; ends: number[] }
 
 /**

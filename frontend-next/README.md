@@ -1,6 +1,6 @@
 # frontend-next
 
-The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and ten FEK items (table below). The old UI in `../frontend` is untouched. The design idea and its rules are in `../DESIGN.md`.
+The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and eleven FEK items (table below). The old UI in `../frontend` is untouched. The design idea and its rules are in `../DESIGN.md`.
 
 - `pnpm dev` | `build` | `typecheck` | `lint` | `test` | `codegen`. `lint` fails on a root-absolute `/api` or `/assets` path in `src/` (the path gate), on a colour literal, a Tailwind palette class or a custom property declaration outside `src/styles/` (the colour gate; it also scans `../DESIGN.md`, a root `PRODUCT.md` and `.storybook/*.css`), and on a built-in status, type or priority name as a string literal (the name gate).
 - `pnpm codegen` regenerates `src/graphql/generated.ts` from `../internal/graph/schema.graphqls` (the server has introspection off).
@@ -22,8 +22,8 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | ------------------- | --------------------------------------------- | ---------- |
 | `theme`             | `src/styles/fek-theme.css`                    | `67f6bee`  |
 | `surface`           | `src/components/ui/surface.tsx`               | `67f6bee`  |
-| `drawer`            | `src/components/ui/drawer.tsx`                | `67f6bee`  |
-| `dialog`            | `src/components/dialog/`                      | `67f6bee`  |
+| `drawer`            | `src/components/ui/drawer.tsx`                | `250b1b9`  |
+| `dialog`            | `src/components/dialog/`                      | `250b1b9`  |
 | `combobox`          | `src/components/combobox/`                    | `250b1b9`  |
 | `markdown`          | `src/components/markdown/`                    | `67f6bee`  |
 | `media`             | `src/components/media/`                       | `67f6bee`  |

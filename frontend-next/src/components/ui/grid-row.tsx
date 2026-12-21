@@ -95,7 +95,10 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
       onKeyDown={onKeyDown}
       className={cn(
         'group/row relative flex min-w-0 cursor-pointer items-center gap-2 overflow-hidden border-b border-hairline pr-3 text-sm',
-        section ? 'h-[max(2.5rem,var(--row-height))] border-border bg-group not-first:mt-2 not-first:border-t hover:bg-tile' : 'h-(--row-height) hover:bg-wash',
+        // A hovered section row sits on tile, where faint text fails AA (lif-theme.css): it lifts faint text to dim.
+        section
+          ? 'h-[max(2.5rem,var(--row-height))] border-border bg-group not-first:mt-2 not-first:border-t hover:bg-tile data-[tone=faint]:hover:text-text-dim hover:[&_.text-text-faint]:text-text-dim'
+          : 'h-(--row-height) hover:bg-wash',
         tree ? 'pl-[calc(0.5rem+var(--depth)*1.5rem)]' : 'pl-3',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring',
         current && 'bg-wash-current hover:bg-wash-current',

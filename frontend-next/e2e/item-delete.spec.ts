@@ -30,6 +30,7 @@ test.describe('delete', () => {
       expect(entries.at(-1), title).toBe('Delete');
       await expect(app.items.menuEntry('Delete')).toHaveAttribute('data-appearance', 'danger');
       await app.page.keyboard.press('Escape');
+      await expect(app.page.getByRole('menu')).toHaveCount(0);
     }
   });
 

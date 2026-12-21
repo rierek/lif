@@ -34,20 +34,23 @@ export interface ItemActionVerbs {
   archived?: boolean;
   /** The connection state: a write action is off while the rows may be old or the server refuses writes. */
   connection?: ConnectionState;
+  /** Why the item itself takes no Complete or Scrap now (its conflict, an item not in the list, its form with changes), or `undefined`. */
+  itemOff?: (id: string) => string | undefined;
 }
 
 /**
  * The actions of one item, in menu order: Edit, "Scope to this item", Complete, Scrap, then Delete, the destructive one, last (owner pick,
  * beans-o0w9). Complete and Scrap show only for an item outside the archive statuses. Every write action is off with the reason while
- * `connection` forbids writes.
+ * `connection` forbids writes; Complete and Scrap also while `itemOff` names a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { edit, scope, complete, scrap, remove, archived = false, connection = 'live' }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { edit, scope, complete, scrap, remove, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
+  const closeOff = off ?? itemOff?.(id);
   const actions: ItemAction[] = [];
   if (edit) actions.push({ id: 'edit', label: 'Edit', disabled: off, run: () => edit(id) });
   if (scope) actions.push({ id: 'scope', label: 'Scope to this item', run: () => scope(id) });
-  if (complete && !archived) actions.push({ id: 'complete', label: 'Complete', disabled: off, run: (trigger) => complete(id, trigger) });
-  if (scrap && !archived) actions.push({ id: 'scrap', label: 'Scrap', disabled: off, run: (trigger) => scrap(id, trigger) });
+  if (complete && !archived) actions.push({ id: 'complete', label: 'Complete', disabled: closeOff, run: (trigger) => complete(id, trigger) });
+  if (scrap && !archived) actions.push({ id: 'scrap', label: 'Scrap', disabled: closeOff, run: (trigger) => scrap(id, trigger) });
   if (remove) actions.push({ id: 'delete', label: 'Delete', appearance: 'danger', disabled: off, run: (trigger) => remove(id, trigger) });
   return actions;
 }

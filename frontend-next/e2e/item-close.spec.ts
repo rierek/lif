@@ -120,4 +120,19 @@ test.describe('complete and scrap', () => {
       await expect(entry).toContainText('The server refuses changes.');
     }
   });
+
+  test('while the form of the item holds changes, Complete and Scrap of its row menu are off and say why', async ({ lif, app }, info) => {
+    test.skip(info.project.name === 'phone', 'the list is behind the modal sheet');
+    const id = await lif.create('Form open', { status: 'todo' });
+    await app.goto(`/items?item=${id}`);
+    await app.edit.pencil().click();
+    await app.edit.title().fill('Form open, changed');
+    await app.items.rowMenu('Form open').click();
+    for (const name of ['Complete', 'Scrap']) {
+      const entry = app.items.menuEntry(name);
+      await expect(entry).toBeDisabled();
+      await expect(entry).toContainText('Save or cancel the changes of the form first.');
+    }
+    await expect(app.items.menuEntry('Delete')).toBeEnabled();
+  });
 });

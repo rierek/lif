@@ -38,6 +38,15 @@ describe('itemActions', () => {
     ]);
   });
 
+  it('turns Complete and Scrap off with the reason the item gives; the other actions stay on', () => {
+    const actions = itemActions('a', { ...all(), itemOff: (id) => (id === 'a' ? 'Save or cancel first.' : undefined) });
+    expect(actions.filter((a) => a.disabled).map((a) => [a.id, a.disabled])).toEqual([
+      ['complete', 'Save or cancel first.'],
+      ['scrap', 'Save or cancel first.']
+    ]);
+    expect(itemActions('b', { ...all(), itemOff: (id) => (id === 'a' ? 'off' : undefined) }).every((a) => a.disabled === undefined)).toBe(true);
+  });
+
   it('keeps every action on while the connection is live', () => {
     expect(itemActions('a', { ...all(), connection: 'live' }).every((a) => a.disabled === undefined)).toBe(true);
   });

@@ -95,7 +95,20 @@ export function ItemsPage() {
   // Complete, Scrap and Delete: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog, and after a delete offers Undo.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
   const asking = (kind: ItemAsk['kind']) => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
-  const verbs = { complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete') };
+  // Why an open item takes no Complete or Scrap now (its conflict, its form with changes): its sheet says, both menus read it.
+  const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const reportOff = useCallback(
+    (id: string, off: string | null) =>
+      setOffs((prev) => {
+        if ((prev.get(id) ?? null) === off) return prev;
+        const next = new Map(prev);
+        if (off) next.set(id, off);
+        else next.delete(id);
+        return next;
+      }),
+    []
+  );
+  const verbs = { complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), itemOff: (id: string) => offs.get(id) };
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
   // another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
@@ -233,6 +246,7 @@ export function ItemsPage() {
               onKeep={sheet.keep}
               onStep={sheet.openFrom}
               onClosed={sheet.onClosed}
+              onItemOff={reportOff}
             />
           </Suspense>
         )

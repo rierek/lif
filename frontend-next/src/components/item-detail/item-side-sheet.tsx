@@ -1,5 +1,5 @@
 import { Pencil } from 'lucide-react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { tagOptions } from '@/components/find/facet-state';
 import { ConflictBanner } from '@/components/item-edit/conflict-banner';
 import { conflictBannerProps } from '@/components/item-edit/conflict-banner-model';
@@ -32,6 +32,8 @@ export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'lead' | 'meta' 
   editing?: boolean;
   /** The pencil opens the form (`true`); Save, Discard or Cancel close it (`false`). Without it the sheet has no pencil. */
   onEditingChange?: (editing: boolean) => void;
+  /** The sheet tells why the item takes no Complete or Scrap now (its conflict, not in the list, its form with changes), `null` when it does; the host's menus read it. */
+  onItemOff?: (id: string, off: string | null) => void;
   /** The content of the item (`ItemContent` with the navigation of the host). */
   children: ReactNode;
 };
@@ -46,7 +48,7 @@ const FORM_FIRST = 'Save or cancel the changes of the form first.';
  * content, in the form above the fields. It holds no routing: the host sets `open` and answers `onClose`. An archived item is not in the
  * store: the sheet shows its ID, and the content shows the head itself.
  */
-export function ItemSideSheet({ id, actions = [], editing = false, onEditingChange, children, ...sheet }: ItemSideSheetProps) {
+export function ItemSideSheet({ id, actions = [], editing = false, onEditingChange, onItemOff, children, ...sheet }: ItemSideSheetProps) {
   const workflow = useWorkflow();
   const loaded = useStoreLoaded();
   const { rows } = useSnapshot();
@@ -62,6 +64,12 @@ export function ItemSideSheet({ id, actions = [], editing = false, onEditingChan
   // The heading takes the focus again once a conflict is resolved: the banner button that had it is gone.
   const [resolved, setResolved] = useState(0);
   const reason = write.disabledReason && DISABLED_TEXT[write.disabledReason];
+  const itemOff = write.disabledReason === 'conflict' || write.disabledReason === 'not-live' ? DISABLED_TEXT[write.disabledReason] : edit.dirty ? FORM_FIRST : null;
+  useEffect(() => {
+    if (!onItemOff) return;
+    onItemOff(id, itemOff);
+    return () => onItemOff(id, null);
+  }, [onItemOff, id, itemOff]);
   const banner = conflictBannerProps(write.view, {
     keepMine: () => void edit.keepMine().then(() => setResolved((n) => n + 1)),
     reload: () => {

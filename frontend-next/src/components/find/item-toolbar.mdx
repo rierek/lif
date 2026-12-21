@@ -44,7 +44,7 @@ flowchart LR
 ## Decisions & Information
 
 - The level changed from Molecule to Organism; the ID `lif.molecule.find-bar` stays (register).
-- It composes the FEK `DataViewToolbar` in its compact mode. The FEK flag stays in the vendor copy (beans-9q37 proposes it upstream); lif has no `compact` prop of its own (beans-6sbr).
+- It composes the lif copy of `DataViewToolbar`, which has only the compact form: the `compact` prop and the boxed form of the FEK copy are deleted here (beans-9q37 proposes the flag upstream).
 - Filter values are checkboxes (owner, 2026-12-19; plan sec. 20.8): checked shows, unchecked is the field's exclude list, so a value that appears later shows. An old link with include values reads as "only these checked"; the next change writes excludes (the URL codec is unchanged). The popover and the chip are FEK code, forked in `data-view-toolbar`; the fork is recorded in beans-z5ss.
 - The Sort button names the order of the list (beans-td3t), so a person knows how the rows are ordered without opening the menu. It is a lif fork of the FEK `data-view-toolbar` (the optional `defaultOrder` prop and the labels `sortOrder` and `sortOrderSet`); the `README.md` FEK section lists it.
 - The order Search, Filter, Sort, Ready, `views`, `settings`, `help` is set here, in the slots, not by each page; thin dividers cut the groups (Search, Filter and Sort; Ready; the view switch; the cog and Help), and a phone drops them. The Columns menu is gone: the table's columns are a group in the "View settings" cog (`ViewSettingsMenu`).

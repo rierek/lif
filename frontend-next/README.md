@@ -45,7 +45,7 @@ for i in surface drawer; do diff -B "$FEK/$i/$i.tsx" "src/components/ui/$i.tsx";
 diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 ```
 
-`data-view-toolbar` differs by design: compact mode, `--control-height`, the optional `defaultOrder` prop with the labels `sortOrder` and `sortOrderSet` (the compact Sort button reads "Sort: Default", then "Sort: Title, 2 keys", and the Sort menu has one muted line above "Add sort key"; beans-td3t, upstream proposal with it), and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37.
+`data-view-toolbar` differs by design: only the compact icon bar is left (the `compact` prop, the boxed button group with its open search field and the labelled Filter and Sort cells are deleted: dead code in lif, 0.3 KB of the first load; the kit copy has both), `--control-height`, the optional `defaultOrder` prop with the labels `sortOrder` and `sortOrderSet` (the compact Sort button reads "Sort: Default", then "Sort: Title, 2 keys", and the Sort menu has one muted line above "Add sort key"; beans-td3t, upstream proposal with it), and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37.
 
 `data-table` has one lif-only split: `data-table-view-edits.ts` holds `withFacet`, `withHidden`, `withSortOnly` and `withSortThen`, which only the lazy menus use, so they stay out of the first load (in the FEK file they sit in `data-table-model.ts`). The drift loop reports `data-table-model.ts` and the extra file. P7 takes `data-table` again from FEK `e49bf72` (multi-select) and takes this split upstream into FEK then.
 

@@ -90,7 +90,6 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         total={total}
         labels={labels}
         defaultOrder={defaultOrder}
-        compact
         extraChips={scopeChip}
         clear={clearFilters}
         active={filtered}

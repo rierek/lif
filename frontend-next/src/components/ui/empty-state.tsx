@@ -1,17 +1,27 @@
 import type { ReactNode } from 'react';
+import { Text } from './text';
 
 type EmptyStateProps = {
+  /** The headline, an `h2`: what is empty, in a few words. Leave it out for a message alone. */
+  title?: string;
   /** What is missing and why, in one sentence. */
   message: ReactNode;
   /** The ways out (Buttons); leave it out when there is none. */
   actions?: ReactNode;
 } & { [data: `data-${string}`]: string | number | boolean | undefined };
 
-/** What a view shows when it has nothing to show: the message, then the actions that change that. */
-export function EmptyState({ message, actions, ...data }: EmptyStateProps) {
+/** What a view shows when it has nothing to show: the headline, the message, then the actions that change that. */
+export function EmptyState({ title, message, actions, ...data }: EmptyStateProps) {
   return (
     <div {...data} className="flex flex-col items-start gap-3 p-6 text-sm text-text">
-      <p>{message}</p>
+      <div className="grid gap-1">
+        {title && (
+          <Text variant="title" render={<h2 />}>
+            {title}
+          </Text>
+        )}
+        <p className={title ? 'text-text-muted' : undefined}>{message}</p>
+      </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );

@@ -221,19 +221,13 @@ export function ItemContent({ id, nav }: ItemContentProps) {
       foot={
         item && (
           <Section title="File">
-            <DescriptionList size="small">
-              <DescriptionItem label="Created">{row?.createdAt ? <Timestamp value={row.createdAt} /> : null}</DescriptionItem>
-              <DescriptionItem label="Updated">{row?.updatedAt ? <Timestamp value={row.updatedAt} /> : null}</DescriptionItem>
-              <DescriptionItem label="Etag" testId="etag" mono>
-                {item.etag}
-              </DescriptionItem>
-              <DescriptionItem label="Order" testId="order" mono>
-                {row?.order}
-              </DescriptionItem>
-              <DescriptionItem label="Path" testId="path" mono>
-                {item.path}
-              </DescriptionItem>
-            </DescriptionList>
+            <Text variant="meta" data-testid="file-times">
+              Created {row?.createdAt && <Timestamp value={row.createdAt} />} · Updated {row?.updatedAt && <Timestamp value={row.updatedAt} />}
+              {row?.order && <> · Order <Text variant="code">{row.order}</Text></>}
+            </Text>
+            <Text variant="code" tone="dim" data-testid="path">
+              {item.path}
+            </Text>
           </Section>
         )
       }

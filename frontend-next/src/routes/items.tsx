@@ -33,6 +33,11 @@ const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })
 const ItemDetails = lazy(() => import('@/routes/item-details'));
 const RoadmapView = lazy(() => import('@/routes/roadmap-view'));
 
+// The order while no sort key is set: the list gives a search its relevance (`orderRows`); the roadmap keeps its own order.
+const LIST_ORDER = { name: 'Default', note: 'Default order: by status, then manual order, priority, type and title.' };
+const RELEVANCE_ORDER = { name: 'Relevance', note: 'Without a sort key the best match comes first.' };
+const ROADMAP_ORDER = { name: 'Default', note: 'Default order: the roadmap’s own, by status, then manual order, priority, type and title.' };
+
 /**
  * The items page: one header and one search, filter and sort bar over the same items in two views, List (the table with its
  * status sections) and Roadmap (the tree by line). The bar is the page's, so it stands while a view loads. The view and the
@@ -111,6 +116,7 @@ export function ItemsPage() {
             total={count.total}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             scopes={scopes}
+            defaultOrder={roadmap ? ROADMAP_ORDER : state.search.trim() === '' ? LIST_ORDER : RELEVANCE_ORDER}
             error={found.error}
             views={<ViewSwitcher value={page.view} onValueChange={switchView} />}
             settings={

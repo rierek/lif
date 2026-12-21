@@ -167,7 +167,7 @@ export function TrashStage({ place }: { place: TrashPlace }) {
           ) : (
             <>
               <PageHeader title="Items" />
-              <ItemToolbar state={EMPTY_STATE} onChange={none} columns={columns} rows={[]} total={entries.length} scopeLabel={undefined} error={undefined} views={<ViewsWithTrash />} />
+              <ItemToolbar state={EMPTY_STATE} onChange={none} columns={columns} rows={[]} total={entries.length} scopeLabel={undefined} defaultOrder={{ name: 'Default', note: '' }} error={undefined} views={<ViewsWithTrash />} />
               <div className="flex items-center justify-between gap-3">
                 <Text variant="label">Trash ({entries.length})</Text>
                 {empty}

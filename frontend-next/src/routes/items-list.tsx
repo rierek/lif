@@ -57,7 +57,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       onScope={(id) => onChange({ ...state, scope: id })}
       empty={
         filtered ? (
-          <FoundNothing state={state} onChange={onChange} />
+          <FoundNothing state={state} total={all.size} onChange={onChange} />
         ) : (
           <EmptyState
             message={

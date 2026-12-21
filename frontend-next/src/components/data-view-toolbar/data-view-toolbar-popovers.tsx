@@ -254,7 +254,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
 }
 
 /** One popover: up to three sort keys, each with field, direction, move up and down and remove, and a button to add a key. */
-export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, onChange, labels, counted, total }: Common<T>) {
+export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, onChange, labels, counted, total, note }: Common<T> & { note?: string }) {
   const root = useRef<HTMLDivElement>(null)
   // Where the focus goes after the next change: the first of these selectors that finds an enabled element. A row that moves or
   // goes away takes its button along, so the focus would fall to the popup. The host may apply the change later: the target waits
@@ -323,6 +323,11 @@ export function SortPopover<T>({ open, onOpenChange, trigger, state, columns, on
             )
           })}
         </ol>
+        {note && (
+          <p data-slot="sort-note" className="px-2 py-1 text-meta text-text-muted">
+            {note}
+          </p>
+        )}
         <div className={MENU_FOOTER}>
           <Button
             appearance="ghost"

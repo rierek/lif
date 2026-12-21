@@ -7,26 +7,32 @@ const meta = {
   title: 'Molecules/FoundNothing',
   component: FoundNothing,
   parameters: { layout: 'padded' },
-  args: { state: { ...EMPTY_STATE, search: 'drawer', ready: true }, onChange: fn() }
+  args: { state: { ...EMPTY_STATE, search: 'drawer', ready: true }, total: 723, onChange: fn() }
 } satisfies Meta<typeof FoundNothing>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A search and a filter found nothing: drop the search, or clear everything. */
+/** A search found nothing: the headline, the search text and the number of items searched, and one action, Clear search (also with a filter set). */
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 2, name: 'No items found' })).toBeInTheDocument();
+    // The quotation marks of the <q> come from the browser's style, not from the text.
+    await expect(canvas.getByText(/Nothing in 723 items matches/)).toHaveTextContent('Nothing in 723 items matches drawer.');
+    await expect(canvas.getAllByRole('button')).toHaveLength(1);
     await userEvent.click(canvas.getByRole('button', { name: 'Clear search' }));
     await expect(args.onChange).toHaveBeenCalledWith({ ...args.state, search: '' });
-    await expect(canvas.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
   }
 };
 
-/** Only filters narrow the view: one way out. */
+/** Only filters narrow the view: the sentence names the filters and the one action is the toolbar's reset, Clear all. */
 export const varFiltersOnly: Story = {
   args: { state: { ...EMPTY_STATE, ready: true } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByRole('button')).toHaveLength(1);
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Nothing in 723 items matches the filters.')).toBeInTheDocument();
+    await expect(canvas.getAllByRole('button')).toHaveLength(1);
+    await expect(canvas.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
   }
 };

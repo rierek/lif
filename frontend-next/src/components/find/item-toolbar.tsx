@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
 import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
-import { DataViewToolbar, type DataViewToolbarLabels, type ScopeOption } from '@/components/data-view-toolbar/data-view-toolbar';
+import { DataViewToolbar, type DataViewToolbarLabels, type DefaultOrder, type ScopeOption } from '@/components/data-view-toolbar/data-view-toolbar';
 import { ReadyToggle } from '@/components/find/ready-toggle';
 import { Alert } from '@/components/ui/alert';
 import { Chip } from '@/components/ui/chip';
@@ -26,6 +26,8 @@ export interface ItemToolbarProps {
   error: string | undefined;
   /** The rows the view can be scoped to: the Filter menu offers them in its Scope field. */
   scopes?: readonly ScopeOption[];
+  /** The order of the shown view while no sort key is set: the Sort button names it and the Sort menu says it (beans-td3t). */
+  defaultOrder: DefaultOrder;
   /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after Ready. */
   views?: ReactNode;
   /** The "View settings" cog (`ViewSettingsMenu`); it comes after the view switch. */
@@ -47,7 +49,7 @@ const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, error, views, settings, help }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, error, views, settings, help }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -87,6 +89,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         searched
         total={total}
         labels={labels}
+        defaultOrder={defaultOrder}
         compact
         extraChips={scopeChip}
         clear={clearFilters}

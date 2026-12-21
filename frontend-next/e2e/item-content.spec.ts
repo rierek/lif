@@ -15,7 +15,11 @@ test.describe('item content', () => {
     const description = details.locator('section', { has: app.page.getByRole('heading', { name: 'Description' }) });
     await expect(description.getByTestId('no-description')).toHaveText('None');
     await expect(details.getByRole('heading', { name: 'File' })).toBeVisible();
-    await expect(details.getByTestId('etag')).not.toBeEmpty();
+    // The File section is two lines (beans-qknl): "Created … · Updated …" and the path. No Etag; no Order while the item has none.
+    const file = details.locator('section', { has: app.page.getByRole('heading', { name: 'File' }) });
+    await expect(file.getByTestId('file-times')).toHaveText(/^Created \d{4}-\d{2}-\d{2} \d{2}:\d{2} · Updated \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    await expect(file).not.toContainText(/etag|order/i);
+    await expect(file.locator('dt, dd')).toHaveCount(0);
     await expect(details.getByTestId('path')).toContainText(id);
     // The File section shows the exact local date and time; the relative wording is the tooltip.
     await expect(details.locator('time')).toHaveCount(2);
@@ -450,16 +454,23 @@ test.describe('item content', () => {
     await expect(app.items.details().getByTestId('blocked')).toHaveCount(0);
   });
 
+  test('the File section names the Order once the item has one (beans-qknl)', async ({ app, lif }) => {
+    const id = await lif.create('Ordered');
+    await lif.create('Sibling');
+    lif.run(['order', id, '--first']);
+    await app.goto(`/items?item=${id}`);
+    const times = app.items.details().getByTestId('file-times');
+    await expect(times).toContainText(/ · Order \S+$/);
+  });
+
   test('a change on disk shows within 2 s: the body, extra keys, attachments', async ({ app, lif }) => {
     const id = await lif.create('Changing', { body: 'first body' });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('first body');
-    const etag = await details.getByTestId('etag').textContent();
     lif.run(['update', id, '--body', 'second body', '--set', 'note=added']);
     await expect(details).toContainText('second body', { timeout: 2_000 });
     await expect(details).toContainText('added');
-    await expect(details.getByTestId('etag')).not.toHaveText(etag!);
   });
 
   test('no mutation leaves the page while items are opened, read and closed', async ({ app, lif }) => {

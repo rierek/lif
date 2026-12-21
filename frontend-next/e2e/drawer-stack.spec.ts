@@ -137,7 +137,7 @@ test.describe('stacked drawers', () => {
       await app.goto(`/items?item=${top}&item=${kid}`);
       await expect(app.items.drawerOf('Stack Kid')).toBeVisible();
       await app.items.drawerOf('Stack Top').getByRole('button', { name: 'Close' }).click();
-      await expect(app.items.drawer()).toBeHidden();
+      await expect(app.items.drawer()).toHaveCount(0);
       expect(stack(page)).toEqual([]);
       await page.goBack();
       await expect(app.items.drawerOf('Stack Kid')).toBeVisible();

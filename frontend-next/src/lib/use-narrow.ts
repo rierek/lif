@@ -23,3 +23,17 @@ export function useNarrowArea(area: HTMLElement | null): boolean {
   }, [area]);
   return narrow;
 }
+
+/** The width of `area` in rem, following a resize; 0 until `area` is drawn. */
+export function useWidthRem(area: HTMLElement | null): number {
+  const [rem, setRem] = useState(0);
+  useLayoutEffect(() => {
+    if (!area) return;
+    const fit = () => setRem(area.clientWidth / parseFloat(getComputedStyle(document.documentElement).fontSize));
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(area);
+    return () => watch.disconnect();
+  }, [area]);
+  return rem;
+}

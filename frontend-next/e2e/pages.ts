@@ -87,6 +87,14 @@ export class ItemsPage {
   drawer = () => this.page.getByRole('dialog');
   drawerTitle = (title: string) => this.drawer().getByText(title, { exact: true });
   closeButton = () => this.drawer().getByRole('button', { name: 'Close' });
+  /** One drawer of a stack, by the title of its item (a stack holds several dialogs). */
+  drawerOf = (title: string) => this.page.getByRole('dialog', { name: title, exact: true });
+  /** An earlier step of the stack: a spine beside the drawers (desk) or a line above the sheet (phone). */
+  spine = (title: string) => this.page.getByRole('button', { name: `Back to ${title}`, exact: true });
+  /** A step of the path above the title of the expanded drawer. */
+  pathStep = (title: string) => this.page.getByRole('navigation', { name: 'Path' }).getByRole('button', { name: title });
+  /** The link a relation row of a drawer holds: its title, with the address of the item. */
+  relation = (drawer: string, title: string) => this.drawerOf(drawer).getByRole('row', { name: new RegExp(title) }).getByRole('link', { name: title });
   /** The row of the open item. */
   selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
   details = (): Locator => this.page.getByTestId('details');

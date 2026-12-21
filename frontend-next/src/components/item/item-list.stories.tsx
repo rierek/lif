@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fireEvent, fn, userEvent, within } from 'storybook/test';
 import { client } from '@/lib/client';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
@@ -59,6 +59,22 @@ export const varNarrow: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(kids[0].id)).not.toBeVisible();
+  }
+};
+
+/** With `href` each title is a link to its item: a plain click opens the row and the link does not navigate; a click with a modifier is the browser's (a new tab) and does not open the row. */
+export const varLinks: Story = {
+  args: { href: (id: string) => `/items?item=${id}` },
+  play: async ({ args, canvasElement }) => {
+    const link = within(canvasElement).getByRole('link', { name: kids[0].title });
+    await expect(link).toHaveAttribute('href', `/items?item=${kids[0].id}`);
+    // The story page must not leave: the default of the click is stopped on the link itself.
+    link.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(link, { ctrlKey: true });
+    await expect(args.onOpen).not.toHaveBeenCalled();
+    await userEvent.click(link);
+    await expect(args.onOpen).toHaveBeenCalledOnce();
+    await expect(args.onOpen).toHaveBeenCalledWith(kids[0].id);
   }
 };
 

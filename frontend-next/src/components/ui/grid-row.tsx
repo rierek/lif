@@ -1,4 +1,4 @@
-import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from 'react';
+import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, Ref } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
@@ -162,15 +162,31 @@ type GridCellProps = {
   ownsClicks?: boolean;
   /** The tooltip, for a cell that truncates. */
   title?: string;
+  /**
+   * The content is a link to this address. A plain click is the row's (it opens); a click with a modifier or another button is the
+   * browser's (a new tab). The link is no tab stop: the row is, and Enter on it opens.
+   */
+  href?: string;
   /** The content; a cell may be empty, so every row has the same cells. */
   children?: ReactNode;
 } & Data;
 
 /** One cell of a GridRow, by width. */
-function GridCell({ width, header, ownsClicks, title, children, ...data }: GridCellProps) {
+function GridCell({ width, header, ownsClicks, title, href, children, ...data }: GridCellProps) {
+  // The row opens on a plain click, which bubbles up from the link; the browser's own clicks stay out of the row.
+  const follow = (event: MouseEvent) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) event.stopPropagation();
+    else event.preventDefault();
+  };
   return (
     <span {...data} role={header ? 'columnheader' : 'gridcell'} title={title} className={WIDTH[width]} onClick={ownsClicks ? (event) => event.stopPropagation() : undefined}>
-      {children}
+      {href ? (
+        <a href={href} tabIndex={-1} onClick={follow} className="hover:underline">
+          {children}
+        </a>
+      ) : (
+        children
+      )}
     </span>
   );
 }

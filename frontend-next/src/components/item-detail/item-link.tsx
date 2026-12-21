@@ -4,7 +4,7 @@ import type { MouseEvent, ReactNode } from 'react';
 export interface ItemNav {
   /** The address of an item, for the link (copy, open in a new tab). */
   href: (id: string) => string;
-  /** Open an item in the same drawer. */
+  /** Open an item as the next step of the stack of drawers. */
   open: (id: string) => void;
   /** Scope the list to an item; the drawer stays open on the item it shows. */
   scope: (id: string) => void;
@@ -22,7 +22,7 @@ type ItemLinkProps = {
 };
 
 /**
- * A link to an item. A plain click opens it in the host (the same drawer); a click with a modifier or another button is the
+ * A link to an item. A plain click opens it in the host (the next drawer of the stack); a click with a modifier or another button is the
  * browser's (a new tab). The text takes two lines at most and stays underlined, so it reads as a link.
  */
 export function ItemLink({ nav, id, title, children }: ItemLinkProps) {

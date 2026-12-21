@@ -88,16 +88,23 @@ describe('view URL', () => {
 
   it('carries the open item beside the view, whichever comes first', () => {
     const search = parseSearch('?item=beans-ab12&f.status=todo&q=a%20b');
-    expect(search).toEqual({ view: 'f.status=todo&q=a%20b', item: 'beans-ab12' });
+    expect(search).toEqual({ view: 'f.status=todo&q=a%20b', item: ['beans-ab12'] });
     expect(stringifySearch(search)).toBe('?f.status=todo&q=a%20b&item=beans-ab12');
     expect(parseSearch(stringifySearch(search))).toEqual(search);
     expect(searchToView(search).facets.status.include).toEqual(['todo']);
-    expect(stringifySearch({ item: 'x y' })).toBe('?item=x%20y');
+    expect(stringifySearch({ item: ['x y'] })).toBe('?item=x%20y');
+  });
+
+  it('holds the stack of drawers as repeated item parameters, the first step first', () => {
+    const search = parseSearch('?item=a1&q=x&item=b%202&item=&item=%E0%A4%A&item=c3');
+    expect(search).toEqual({ view: 'q=x', item: ['a1', 'b 2', 'c3'] });
+    expect(stringifySearch(search)).toBe('?q=x&item=a1&item=b%202&item=c3');
+    expect(stringifySearch({ item: [] })).toBe('');
   });
 
   it('writes a view change without touching the item, and the item without touching the view', () => {
     const state = searchToView({ view: 'f.status=todo' });
-    expect(stringifySearch({ ...viewToSearch(state), item: 'a1' })).toBe('?f.status=todo&item=a1');
+    expect(stringifySearch({ ...viewToSearch(state), item: ['a1'] })).toBe('?f.status=todo&item=a1');
     expect(stringifySearch({ view: 'f.status=todo', item: undefined })).toBe('?f.status=todo');
     expect(parseSearch('?item=').item).toBeUndefined();
     expect(parseSearch('?item=%E0%A4%A&q=a')).toEqual({ view: 'q=a' });
@@ -115,7 +122,7 @@ describe('view URL', () => {
   });
 
   it('turns an old /roadmap link into the items page with its keys; layout=list becomes the List view', () => {
-    expect(roadmapRedirect({ view: 'hidedone=1&q=a', item: 'x-1' })).toEqual({ view: 'q=a&view=roadmap&hidedone=1', item: 'x-1' });
+    expect(roadmapRedirect({ view: 'hidedone=1&q=a', item: ['x-1'] })).toEqual({ view: 'q=a&view=roadmap&hidedone=1', item: ['x-1'] });
     expect(roadmapRedirect({})).toEqual({ view: 'view=roadmap' });
     expect(roadmapRedirect({ view: 'layout=list&q=a' }).view).toBe('q=a');
   });

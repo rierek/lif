@@ -1,33 +1,116 @@
-import { useNavigate, useRouter } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { ItemContent } from '@/components/item-detail/item-content';
 import type { ItemNav } from '@/components/item-detail/item-link';
 import { ItemSideSheet, type ItemSideSheetProps } from '@/components/item-detail/item-side-sheet';
+import { TypeGlyph } from '@/components/item/type-glyph';
+import { Breadcrumb } from '@/components/ui/breadcrumb';
+import { DrawerSpine } from '@/components/ui/drawer-spine';
+import { SheetStack } from '@/components/ui/sheet-stack';
+import { layoutSteps } from '@/lib/sheet-stack';
+import { useSnapshot } from '@/lib/use-items';
 
-export type ItemDetailsProps = Omit<ItemSideSheetProps, 'children'> & {
+export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'onClose' | 'children'> & {
+  /** The stack of items, the first step first and the open one last. */
+  path: readonly string[];
+  /** How many full sheets stand side by side beside the list (1 or 2, by the room of the page); the older steps fold to spines. */
+  sheets: 1 | 2;
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
+  /** The top step closes (Escape, outside press, swipe). */
+  onClose: () => void;
+  /** Keep the first `count` steps; the rest go. */
+  onKeep: (count: number) => void;
+  /** A relation of step `from` opens as the next step. */
+  onStep: (id: string, from: number) => void;
 };
 
+/** A long title as the label of a step in the path. */
+const clip = (title: string) => (title.length > 30 ? `${title.slice(0, 29)}…` : title);
+
 /**
- * The side sheet of the open item with the navigation of this router: items open at `?item=<id>`, the view state stays. A switch
- * replaces the entry and keeps its mark, so one Back still closes the sheet; a scope is a view change of the page, which drops the
- * mark. The items page loads it on the first open and keeps it mounted after it.
+ * The side sheets of the open items with the navigation of this router: the stack lives at `?item=<id>&item=<id>`, the view state stays. Beside
+ * the list the newest steps stand side by side as full sheets and the older ones fold to spines; expanded, the top step takes the whole width
+ * with the path above its title; on a phone the stack is one bottom sheet with the older steps above it. Choosing an older step drops every
+ * step to its right. The items page loads it on the first open and keeps it mounted after it.
  */
-export default function ItemDetails({ onScope, ...sheet }: ItemDetailsProps) {
-  const navigate = useNavigate();
+export default function ItemDetails({ path, sheets: fullSheets, onScope, onClose, onKeep, onStep, ...sheet }: ItemDetailsProps) {
   const router = useRouter();
-  const nav = useMemo<ItemNav>(
-    () => ({
-      href: (to) => router.buildLocation({ to: '.', search: (prev) => ({ ...prev, item: to }) }).href,
-      open: (to) => void navigate({ to: '.', search: (prev) => ({ ...prev, item: to }), replace: true, state: true }),
-      scope: onScope
-    }),
-    [navigate, router, onScope]
-  );
-  return (
-    <ItemSideSheet {...sheet}>
-      <ItemContent key={sheet.id} id={sheet.id} nav={nav} />
+  const { rows } = useSnapshot();
+  const top = path.length - 1;
+  const title = (id: string) => rows.get(id)?.title ?? id;
+  const nav = (from: number): ItemNav => ({
+    href: (to) => router.buildLocation({ to: '.', search: (prev) => ({ ...prev, item: [to] }) }).href,
+    open: (to) => onStep(to, from),
+    scope: onScope
+  });
+  const step = (index: number, dock: HTMLElement | null, trail?: ReactNode) => (
+    <ItemSideSheet
+      {...sheet}
+      id={path[index]}
+      dock={dock}
+      autoFocus={index === top}
+      // Expanding an older sheet makes it the newest first: the expanded view shows the newest step.
+      onExpandedChange={(next) => {
+        if (index < top) onKeep(index + 1);
+        sheet.onExpandedChange(next);
+      }}
+      trail={trail}
+      onClose={(how) => (how === 'button' ? onKeep(index) : onClose())}
+    >
+      <ItemContent key={path[index]} id={path[index]} nav={nav(index)} />
     </ItemSideSheet>
+  );
+  const back = (index: number) => () => onKeep(index + 1);
+
+  // Beside the list (and expanded, with the top step alone): the SheetStack puts each step in its own column of the side column.
+  if (sheet.docked) {
+    const { from, full } = sheet.expanded ? { from: top, full: top } : layoutSteps(path.length, fullSheets);
+    const entries = path.slice(from).map((id, at) => {
+      const index = from + at;
+      return index < full
+        ? {
+            key: id,
+            spine: (
+              <DrawerSpine
+                orientation="vertical"
+                label={`Back to ${title(id)}`}
+                glyph={rows.get(id) && <TypeGlyph type={rows.get(id)!.type} />}
+                onClick={back(index)}
+              >
+                {title(id)}
+              </DrawerSpine>
+            )
+          }
+        : {
+            key: id,
+            // A click in an older sheet makes it the newest first; a relation it opens then goes on from there.
+            onPress: index < top ? () => onKeep(index + 1) : undefined,
+            sheet: (dock: HTMLElement) =>
+              step(
+                index,
+                dock,
+                sheet.expanded && top > 0 ? (
+                  <Breadcrumb label="Path" items={path.slice(0, top).map((before, at) => ({ id: before, label: clip(title(before)), onSelect: back(at) }))} />
+                ) : undefined
+              )
+          };
+    });
+    return <SheetStack dock={sheet.dock} entries={entries} expanded={sheet.expanded} />;
+  }
+
+  // On a phone: one modal bottom sheet; the older steps are lines above its title.
+  return step(
+    top,
+    null,
+    top > 0 ? (
+      <>
+        {path.slice(0, top).map((id, index) => (
+          <DrawerSpine key={id} orientation="horizontal" label={`Back to ${title(id)}`} glyph={rows.get(id) && <TypeGlyph type={rows.get(id)!.type} />} onClick={back(index)}>
+            {title(id)}
+          </DrawerSpine>
+        ))}
+      </>
+    ) : undefined
   );
 }

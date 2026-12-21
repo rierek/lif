@@ -38,7 +38,7 @@ Geist Variable for text, the system monospace for code, decided by owner pick on
 
 ## Layout
 
-Details open beside the list, as an overlay at phone width. Density is compact on a fine pointer, decided by owner pick on 2026-12-19: controls and rows take the compact sizes of `--control-height` and `--row-height`. Under a coarse pointer they are 44 px.
+Details open beside the list, as an overlay at phone width. An item opened from the details opens as a further drawer: older steps fold to spines beside the list, the expanded view shows the path above the title, and a phone shows a bottom sheet with the older steps above it (owner picks of 2026-12-21, `Conventions/Open an item from a list`). Density is compact on a fine pointer, decided by owner pick on 2026-12-19: controls and rows take the compact sizes of `--control-height` and `--row-height`. Under a coarse pointer they are 44 px.
 
 ## Motion
 

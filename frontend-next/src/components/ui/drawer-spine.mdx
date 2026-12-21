@@ -1,0 +1,82 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './drawer-spine.stories';
+
+<Meta of={Stories} />
+
+# DrawerSpine
+
+## Purpose
+
+An earlier step of a stack of drawers, folded to a strip: its glyph and title. Choosing it goes back to that step and drops every step to its right.
+
+Use it for the older steps of the item drawers: vertical beside the sheets on a desk, horizontal above the sheet on a phone.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DrawerSpine["DrawerSpine (Atom)"]:::self
+  ItemDetails["ItemDetails (Page)"]
+  DrawerSpine -->|"orientation=vertical, orientation=horizontal"| ItemDetails
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick D2 and P2 (beans-xfn3): older steps fold to narrow spines beside the list, and to lines above the sheet on a phone.
+
+### Information
+
+The spine is 2.875rem wide and as tall as a docked sheet. The title is cut to one line.
+
+## Variants
+
+### Variants
+
+#### Purpose
+
+Vertical beside the sheets on a desk; horizontal above the sheet on a phone: the glyph and the title on one line.
+
+#### Preview
+
+<Canvas of={Stories.Variants} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### States
+
+#### Purpose
+
+A long title is cut with an ellipsis on one line; the name and the tooltip hold it whole.
+
+#### Preview
+
+<Canvas of={Stories.States} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A native button named "Back to" and the title (`label`, also the tooltip): the name says what it does, not only where it points. It has the focus ring of the other controls.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

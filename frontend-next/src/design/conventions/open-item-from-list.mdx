@@ -13,20 +13,24 @@ A person reads one item without losing the place in the list. The preview opens 
 
 ## Scope
 
-The items list in `src/routes/items.tsx` and the preview of one item in `src/routes/item-details.tsx` (the `ItemSideSheet` with the navigation of the router). The URL parameter `item` is the open item. The rest of the view (search, filters, sort, columns) stays in the other URL parameters (`src/lib/view-url.ts`).
+The items list in `src/routes/items.tsx` and the preview of one item in `src/routes/item-details.tsx` (the `ItemSideSheet` with the navigation of the router). The URL parameter `item` is the open item; repeated (`item=<id>&item=<id>`) it is the stack of drawers, the first step first. The rest of the view (search, filters, sort, columns) stays in the other URL parameters (`src/lib/view-url.ts`).
 
 ## Behaviour
 
 1. On a wide screen (the specs check 1280 px), the preview docks in a 28 rem column beside the list. The list stays usable: search, facets and sort change while the preview is open and keep the open item.
-2. On a narrow screen (the specs check 390 px), the preview is a modal drawer over the list.
+2. On a narrow screen (the specs check 390 px), the preview is a modal bottom sheet over the list.
 3. A click or Enter on a focused row opens the preview. The row is selected, `item=<id>` is in the URL, and focus moves to the title of the preview. Enter shows a focus ring on the title; a click does not.
 4. An open from the list adds one history entry. A load with `item=<id>` shows the list and the preview on that item.
-5. A click on another row (docked) replaces `item`, adds no history entry, and moves the selection. One Back step closes the preview however many items were read.
+5. A click on another row (docked) with one item open replaces `item`, adds no history entry, and moves the selection. One Back step closes the preview however many items were read from the list. With a deeper stack open the row makes its item the only step, as a new history entry.
 6. Expand widens the preview over the list. The list leaves the tab order and the accessibility tree. Collapse restores it. Closing while expanded ends the expanded state.
 7. Close, Escape and browser Back close the preview and keep the search term, the filters and the sort. After an open from the list this is one history step back. After a load with `item=<id>` Close replaces the entry and the history does not grow. Two quick clicks on Close step back once.
 8. Escape in a text field does not close the docked preview. Escape from the list does.
 9. After Back the list is at the scroll position it had before the open.
 10. At close, focus returns to the row of the item. If that row is not drawn (filtered out, no such item), focus goes to the tab stop of the grid. If the search finds nothing, focus goes to the search box.
+11. Children, Blocked by, Blocking and the parent in the preview are links to the item (`<a href>`). A click on one opens that item as a further drawer: one history entry, `item` repeated in the URL, focus on the title of the new drawer. A click with Ctrl or Cmd, or the middle button, opens the item in a new tab.
+12. Beside the list the newest drawer is open in full and older steps fold to spines (a narrow strip with the title written downward); when the page area (list and side column) holds the list at 22 rem or more beside two drawers, the newest two are open in full, so a collapsed navigation at 1440 px shows two and an expanded one shows one. A click on a spine, or anywhere in an older drawer, drops every drawer to its right; a relation opened in an older drawer drops what stood right of it first.
+13. Browser Back and Escape close the newest drawer; the Close button of a drawer closes that drawer and those to its right. Focus goes to the title of the drawer below. A reload restores the stack; an old link with one `item` is a stack of one.
+14. Expanded, the open item takes the whole width with the path of the steps before it above its title; each step in the path leads back to it. On a phone the stack is one bottom sheet with the older steps as lines above its title.
 
 ## Exceptions
 
@@ -48,7 +52,7 @@ The story `Pages/Items` `Preview` (the preview open) is shown here. The story `P
 
 <Canvas of={ItemsStories.stateItemPreview} />
 
-The specs `e2e/item-drawer.spec.ts` (open, switch, expand, close, focus, history, missing item), `e2e/shell.spec.ts` (Back keeps the list position, Escape keeps the history) and `e2e/view-url.spec.ts` (Back restores the view).
+The specs `e2e/item-drawer.spec.ts` (open, switch, expand, close, focus, history, missing item), `e2e/drawer-stack.spec.ts` (open from a relation, links, spines, drop to the right, Back, reload, Escape, expanded path, phone sheet), `e2e/shell.spec.ts` (Back keeps the list position, Escape keeps the history) and `e2e/view-url.spec.ts` (Back restores the view).
 
 ## Components
 

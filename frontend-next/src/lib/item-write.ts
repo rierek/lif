@@ -1,8 +1,9 @@
 import type { Draft, ItemPatch, LiveStore, Row } from '@/lib/live-store';
 import { ConflictError, type Mutator } from '@/lib/mutate';
+import { createDrafts, type Drafts } from '@/lib/drafts';
 import { mergePatch, without, type ListKey } from '@/lib/patch-merge';
 
-// The live store merges drafts with it and loads with the first page; the writer module loads with the drawer.
+// The drafts merge with it; the writer module and the drafts load with the first write, not with the first page.
 export { mergePatch };
 
 const isEmpty = (patch: ItemPatch) => Object.values(patch).every((v) => v === undefined);
@@ -131,7 +132,7 @@ export interface ItemWriter {
   dismiss(id: string): void;
 }
 
-export function createItemWriter({ store, mutator }: { store: LiveStore; mutator: Mutator }): ItemWriter {
+export function createItemWriter({ store, mutator, drafts = createDrafts(store) }: { store: LiveStore; mutator: Mutator; drafts?: Drafts }): ItemWriter {
   const slots = new Map<string, Slot>();
   const listeners = new Set<() => void>();
   let detach: (() => void) | undefined;
@@ -150,7 +151,7 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
 
   function derive(id: string, s: Slot): WriteView {
     if (s.inflight) return SAVING;
-    const draft = store.getDraft(id);
+    const draft = drafts.get(id);
     const r = row(id);
     if (draft && !r) return { state: 'gone', patch: draft.patch };
     if (s.failure !== undefined) return { state: 'failed', message: s.failure };
@@ -164,10 +165,10 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
     for (const [id, s] of slots) {
       const r = row(id);
       if (!landedOf(id, s)) s.landed = undefined;
-      const draft = store.getDraft(id);
+      const draft = drafts.get(id);
       if (!draft || !r || s.inflight || !moved(id, s, r, draft) || !settledBy(r, draft.patch)) continue;
       s.conflicted = false;
-      store.discardDraft(id);
+      drafts.discard(id);
     }
   }
 
@@ -191,8 +192,8 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
       // Only a row on the etag the write started on, or on the one it was based on (the live event of our earlier write), waits for the live event of this write; any other etag is a foreign change.
       const ours = now && (now.etag === sentOn || now.etag === draft.baseEtag);
       s.landed = now && now.etag !== saved.etag && ours ? { patch: draft.patch, stale: now.etag, etag: saved.etag } : undefined;
-      store.settleDraft(id, draft, saved.etag, s.waiting); // notifies
-      const next = store.getDraft(id);
+      drafts.settle(id, draft, saved.etag, s.waiting); // notifies
+      const next = drafts.get(id);
       s.waiting = NO_PATCH;
       if (s.again && next && !isEmpty(next.patch)) return send(id, next);
     } catch (error) {
@@ -201,7 +202,7 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
       if (error instanceof ConflictError) s.conflicted = true;
       else {
         s.failure = error instanceof Error ? error.message : String(error);
-        store.discardDraft(id);
+        drafts.discard(id);
       }
     }
     s.again = false;
@@ -212,14 +213,14 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
     view(id) {
       const s = slots.get(id);
       if (!s) return IDLE;
-      const inputs = [store.getDraft(id), row(id), s.inflight, s.failure, s.conflicted, landedOf(id, s)];
+      const inputs = [drafts.get(id), row(id), s.inflight, s.failure, s.conflicted, landedOf(id, s)];
       if (!s.view || s.view.inputs.some((v, i) => v !== inputs[i])) s.view = { inputs, value: derive(id, s) };
       return s.view.value;
     },
     pending(id) {
       const s = slots.get(id);
       const landed = s && landedOf(id, s);
-      const draft = store.getDraft(id);
+      const draft = drafts.get(id);
       if (!s || (!landed && !draft)) return NO_PATCH;
       if (!s.shown || s.shown.inputs[0] !== landed || s.shown.inputs[1] !== draft) {
         s.shown = { inputs: [landed, draft], value: mergePatch(landed?.patch ?? NO_PATCH, draft?.patch ?? NO_PATCH) };
@@ -238,15 +239,15 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
       };
     },
     edit(id, patch) {
-      const draft = store.beginDraft(id);
+      const draft = drafts.begin(id);
       if (!draft) return; // not in the store: nothing to base an edit on
       const s = slot(id);
       const landed = landedOf(id, s);
       // A change of the person that starts before the live event of the last write: the row on screen still has the old etag, the file the new one.
-      if (landed && Object.keys(draft.patch).length === 0 && draft.baseEtag === landed.stale) store.rebaseDraft(id, landed.etag);
+      if (landed && Object.keys(draft.patch).length === 0 && draft.baseEtag === landed.stale) drafts.rebase(id, landed.etag);
       s.failure = undefined;
       if (s.inflight) s.waiting = mergePatch(s.waiting, patch);
-      store.editDraft(id, patch); // notifies
+      drafts.edit(id, patch); // notifies
     },
     async save(id) {
       const s = slot(id);
@@ -254,7 +255,7 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
         s.again = true;
         return;
       }
-      const draft = store.getDraft(id);
+      const draft = drafts.get(id);
       if (s.conflicted || !draft || isEmpty(draft.patch)) return;
       await send(id, draft);
     },
@@ -264,7 +265,7 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
     },
     reload: (id) => writer.dismiss(id),
     drop(id, keys) {
-      const draft = store.getDraft(id);
+      const draft = drafts.get(id);
       if (!draft) return;
       const s = slot(id);
       const omit = (patch: ItemPatch): ItemPatch => Object.fromEntries(Object.entries(patch).filter(([key]) => !keys.includes(key as keyof ItemPatch)));
@@ -274,16 +275,16 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
       if (isEmpty(rest) && !s.inflight) {
         s.conflicted = false;
         s.again = false;
-        store.discardDraft(id); // notifies
-      } else store.setDraftPatch(id, rest);
+        drafts.discard(id); // notifies
+      } else drafts.setPatch(id, rest);
       notify();
     },
     async keepMine(id) {
       const s = slot(id);
       const r = row(id);
-      if (!r || !store.getDraft(id)) return;
+      if (!r || !drafts.get(id)) return;
       s.conflicted = false;
-      store.rebaseDraft(id, r.etag); // notifies
+      drafts.rebase(id, r.etag); // notifies
       await writer.save(id);
     },
     dismiss(id) {
@@ -292,7 +293,7 @@ export function createItemWriter({ store, mutator }: { store: LiveStore; mutator
       s.failure = undefined;
       s.again = false;
       s.waiting = NO_PATCH;
-      store.discardDraft(id);
+      drafts.discard(id);
       notify();
     }
   };

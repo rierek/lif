@@ -1,6 +1,5 @@
 import { ChangeType, type ItemRowFragment } from '@/graphql/generated';
 import type { UpdateItemInput } from '@/graphql/writes/generated';
-import { mergePatch } from '@/lib/patch-merge';
 
 export type Row = ItemRowFragment;
 
@@ -51,7 +50,6 @@ export function createLiveStore(schedule: Schedule = frameOrTimer) {
   let queue = new Map<string, ChangeEvent>();
   let scheduled = false;
   const listeners = new Set<() => void>();
-  const drafts = new Map<string, Draft>();
 
   function publish(rows: ReadonlyMap<string, Row>): void {
     snapshot = { rows };
@@ -77,58 +75,8 @@ export function createLiveStore(schedule: Schedule = frameOrTimer) {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
-    /** The draft of an item; a new object after every edit, the same one in between. */
-    getDraft: (id: string): Draft | undefined => drafts.get(id),
-    /** Starts a draft from the row on screen, or returns the one that exists. `undefined` when the item is not in the store. */
-    beginDraft(id: string): Draft | undefined {
-      const existing = drafts.get(id);
-      const row = snapshot.rows.get(id);
-      // A draft without a change holds nothing the user wrote: it starts again from the row on screen.
-      if (existing && (Object.keys(existing.patch).length > 0 || !row)) return existing;
-      if (!row) return undefined;
-      const draft: Draft = { id, baseEtag: row.etag, patch: {} };
-      drafts.set(id, draft);
-      listeners.forEach((fn) => fn());
-      return draft;
-    },
-    /** Merges `patch` into the draft; the base etag stays. */
-    editDraft(id: string, patch: ItemPatch): void {
-      const draft = drafts.get(id);
-      if (!draft) throw new Error(`no draft for ${id}`);
-      drafts.set(id, { ...draft, patch: mergePatch(draft.patch, patch) });
-      listeners.forEach((fn) => fn());
-    },
-    /** Moves the draft onto another base etag (the person chose to keep their change over a foreign one). */
-    rebaseDraft(id: string, etag: string): void {
-      const draft = drafts.get(id);
-      if (!draft) return;
-      drafts.set(id, { ...draft, baseEtag: etag });
-      listeners.forEach((fn) => fn());
-    },
-    /** Replaces the change of the draft; the base etag stays. */
-    setDraftPatch(id: string, patch: ItemPatch): void {
-      const draft = drafts.get(id);
-      if (!draft) return;
-      drafts.set(id, { ...draft, patch });
-      listeners.forEach((fn) => fn());
-    },
-    /** Drops the draft (the user cancels the edit). */
-    discardDraft(id: string): void {
-      if (drafts.delete(id)) listeners.forEach((fn) => fn());
-    },
-    /**
-     * A save of `saved` succeeded and the server answered with `etag`. That draft is done and goes. An edit made while the save ran
-     * stays and moves its base to `etag`: the server holds the saved part now, so the next save must not conflict with it. `rest` is
-     * the part of that edit the save did not carry; without it the whole draft stays.
-     */
-    settleDraft(id: string, saved: Draft, etag: string, rest?: ItemPatch): void {
-      const draft = drafts.get(id);
-      if (!draft) return;
-      const patch = rest ?? draft.patch;
-      if (draft === saved || Object.keys(patch).length === 0) drafts.delete(id);
-      else drafts.set(id, { ...draft, baseEtag: etag, patch });
-      listeners.forEach((fn) => fn());
-    },
+    /** Tells the listeners something outside the rows changed (a draft, see drafts.ts). */
+    notify: (): void => listeners.forEach((fn) => fn()),
     push(event: ChangeEvent): void {
       if (event.type === ChangeType.InitialSnapshot) {
         performance.mark('lif:snapshot-frame');

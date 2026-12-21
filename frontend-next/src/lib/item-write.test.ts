@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ChangeType, type ItemRowFragment } from '@/graphql/generated';
+import { createDrafts } from '@/lib/drafts';
 import { applyPatch, createItemWriter, differences, mergePatch, settledBy } from '@/lib/item-write';
 import { createLiveStore } from '@/lib/live-store';
 import { ConflictError, WriteError, type Mutator } from '@/lib/mutate';
@@ -72,7 +73,8 @@ function setup() {
     return new Promise<ItemRowFragment>((resolve, reject) => pending.push({ etag, patch, resolve, reject }));
   });
   const mutator = { updateItem } as unknown as Mutator;
-  const writer = createItemWriter({ store, mutator });
+  const drafts = createDrafts(store);
+  const writer = createItemWriter({ store, mutator, drafts });
 
   /** Answers the oldest write the way the server does. */
   function answer(): void {
@@ -92,7 +94,7 @@ function setup() {
     store.push({ type: ChangeType.Updated, itemId: 'x-1', item: current });
     flush();
   }
-  return { store, writer, updateItem, answer, foreign, live, flush };
+  return { store, drafts, writer, updateItem, answer, foreign, live, flush };
 }
 
 describe('writer', () => {
@@ -104,7 +106,7 @@ describe('writer', () => {
     t.answer();
     await done;
     expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
-    expect(t.store.getDraft('x-1')).toBeUndefined();
+    expect(t.drafts.get('x-1')).toBeUndefined();
   });
 
   it('keeps showing the written value until the row has caught up, and calls that no conflict', async () => {
@@ -154,7 +156,7 @@ describe('writer', () => {
     expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e2', { removeTags: ['b'] });
     t.answer();
     await first;
-    expect(t.store.getDraft('x-1')).toBeUndefined();
+    expect(t.drafts.get('x-1')).toBeUndefined();
   });
 
   it('starts a new edit from the row on screen once the draft held no change', async () => {
@@ -192,7 +194,7 @@ describe('writer', () => {
     t.writer.subscribe(seen);
     t.writer.edit('x-1', { title: 'mine' });
     t.foreign({ title: 'mine' });
-    expect(t.store.getDraft('x-1')).toBeUndefined();
+    expect(t.drafts.get('x-1')).toBeUndefined();
   });
 
   it('keeps the draft on a CONFLICT answer; keepMine sends it on the stored etag; reload drops it', async () => {
@@ -203,7 +205,7 @@ describe('writer', () => {
     t.answer(); // sent with e1, the server is on e2
     await refused;
     expect(t.writer.view('x-1').state).toBe('conflict');
-    expect(t.store.getDraft('x-1')).toBeDefined();
+    expect(t.drafts.get('x-1')).toBeDefined();
 
     const kept = t.writer.keepMine('x-1');
     expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e2', { title: 'mine' });
@@ -215,7 +217,7 @@ describe('writer', () => {
     t.foreign({ priority: 'low' });
     t.writer.reload('x-1');
     expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
-    expect(t.store.getDraft('x-1')).toBeUndefined();
+    expect(t.drafts.get('x-1')).toBeUndefined();
   });
 
   it('save does nothing while the conflict stands', async () => {
@@ -234,7 +236,7 @@ describe('writer', () => {
     t.updateItem.mockRejectedValueOnce(new WriteError('no such status'));
     await t.writer.write('x-1', { status: 'nope' });
     expect(t.writer.view('x-1')).toEqual({ state: 'failed', message: 'no such status' });
-    expect(t.store.getDraft('x-1')).toBeUndefined();
+    expect(t.drafts.get('x-1')).toBeUndefined();
     t.writer.edit('x-1', { title: 'next' });
     expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
     t.updateItem.mockRejectedValueOnce(new WriteError('again'));
@@ -283,20 +285,20 @@ describe('writer', () => {
     expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e2', { priority: 'high' });
     t.answer();
     await first;
-    expect(t.store.getDraft('x-1')).toBeUndefined();
+    expect(t.drafts.get('x-1')).toBeUndefined();
   });
 
   it('drop of the only key removes the draft; during a conflict the other changes stay and the conflict with them', () => {
     const t = setup();
     t.writer.edit('x-1', { title: 'typed' });
     t.writer.drop('x-1', ['title']);
-    expect(t.store.getDraft('x-1')).toBeUndefined();
+    expect(t.drafts.get('x-1')).toBeUndefined();
     t.writer.edit('x-1', { status: 'done' });
     t.writer.edit('x-1', { title: 'typed' });
     t.foreign({ status: 'draft' });
     expect(t.writer.view('x-1').state).toBe('conflict');
     t.writer.drop('x-1', ['title']);
-    expect(t.store.getDraft('x-1')?.patch).toEqual({ status: 'done' });
+    expect(t.drafts.get('x-1')?.patch).toEqual({ status: 'done' });
     expect(t.writer.view('x-1').state).toBe('conflict');
   });
 

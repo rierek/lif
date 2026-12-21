@@ -1,33 +1,3 @@
-# What the open item shows beyond its row. Rows never carry these: they load with the open item only, and again
-# whenever its etag changes. `blockedItems` is the reverse of `blockedBy` (both link directions).
-fragment ItemRef on Item {
-  id
-  title
-  status
-  type
-}
-
-query ItemBody($id: ID!) {
-  item(id: $id) {
-    ...ItemRow
-    body
-    extra
-    path
-    attachments
-    implicitStatus
-    implicitStatusFrom
-    blockedBy {
-      ...ItemRef
-    }
-    blockedItems {
-      ...ItemRef
-    }
-    activeBlockers {
-      ...ItemRef
-    }
-  }
-}
-
 subscription ItemChanged {
   itemChanged(includeInitial: true, includeArchived: false) {
     type

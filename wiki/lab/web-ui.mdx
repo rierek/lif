@@ -34,7 +34,7 @@ These and other open questions are in [discussion #25](https://github.com/rierek
 
 The new UI ships as one release when it is complete, not in parts. A new React app grows beside the current UI and replaces it in one switch. I keep changes to the current UI small until then.
 
-Until then I publish the work on a public branch in steps. Each time a part is finished and checked, I push it and say so in the discussion. The first step covers reading, search and opening an item.
+Until then I publish the work on the public branch `release/web-ui` in steps. Each time a part is finished and checked, I push it and say so in the discussion.
 
 ## Wireframes
 
@@ -43,6 +43,20 @@ Until then I publish the work on a public branch in steps. Each time a part is f
 ## Journal
 
 Newest first.
+
+### 2026-12-21
+
+The first steps are on the public branch `release/web-ui`. You can try them; the new UI does not change items yet.
+
+There is one Items page with a List and a Roadmap view. You get search, filters, sorting and a Ready button. Ready uses the same rule as the command line: a task under a blocked parent is not ready. Opening an item shows it in a drawer next to the list, on the phone as a bottom sheet, with its parent, links, description and file details. The list updates live when item files change. Light and dark theme work, and the layout fits a phone.
+
+![The Items page on a desktop, an item open in the drawer next to the list.](../assets/lab/web-ui-items-desk.webp)
+
+![The same list on a phone.](../assets/lab/web-ui-items-phone.webp)
+
+How to try it, and what is missing, is in [the discussion](https://github.com/rierek/lif/discussions/25#discussioncomment-20594456).
+
+Next: stacked drawers, so you can dive from an item into the items related to it. After that comes editing, with a markdown editor, and saved views.
 
 ### 2026-12-16
 

@@ -45,9 +45,13 @@ export function TagPicker({ tags, options, onPick, disabled = false }: TagPicker
       {tags.length > 0 && (
         <List direction="row" label="Tags of the item">
           {tags.map((tag) => (
-            <Badge key={tag} appearance="pill" data-testid="tag-chip">
+            <Badge
+              key={tag}
+              appearance="pill"
+              data-testid="tag-chip"
+              trailing={<Button icon={X} size="small" label={`Remove tag ${tag}`} disabled={disabled} onClick={() => onPick({ removeTags: [tag] })} />}
+            >
               {tag}
-              <Button icon={X} size="small" label={`Remove tag ${tag}`} disabled={disabled} onClick={() => onPick({ removeTags: [tag] })} className="-my-1 -mr-1.5" />
             </Badge>
           ))}
         </List>

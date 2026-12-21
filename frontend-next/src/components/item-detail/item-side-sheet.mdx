@@ -28,6 +28,8 @@ flowchart LR
   ItemSideSheet["ItemSideSheet (Organism)"]:::self
   Alert["Alert (Molecule)"]
   Alert --> ItemSideSheet
+  BlockedGlyph["BlockedGlyph (Molecule)"]
+  BlockedGlyph --> ItemSideSheet
   Button["Button (Atom)"]
   Button -->|"size=small, label=Edit item"| ItemSideSheet
   ConflictBanner["ConflictBanner (Molecule)"]

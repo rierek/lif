@@ -5,6 +5,7 @@ import { ConflictBanner } from '@/components/item-edit/conflict-banner';
 import { conflictBannerProps } from '@/components/item-edit/conflict-banner-model';
 import { ItemEditForm } from '@/components/item-edit/item-edit-form';
 import { WriteNotice } from '@/components/item-edit/write-notice';
+import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemMenu } from '@/components/item/item-menu';
 import { StatusLabel } from '@/components/item/status-label';
 import { TagList } from '@/components/item/tag-list';
@@ -111,7 +112,7 @@ export function ItemSideSheet({ id, actions = [], editing = false, onEditingChan
         lead={
           shown &&
           (form ? (
-            <Stack direction="row" justify="between" align="center">
+            <Stack direction="row" justify="between" align="center" gap={2} wrap>
               {status}
               <CopyButton text={id} what="the id" />
             </Stack>
@@ -135,6 +136,7 @@ export function ItemSideSheet({ id, actions = [], editing = false, onEditingChan
           ) : (
             <Stack direction="row" gap={2} align="center">
               {status}
+              <BlockedGlyph id={id} />
               {shown.tags.length > 0 && <TagList tags={shown.tags} />}
             </Stack>
           ))

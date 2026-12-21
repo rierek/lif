@@ -27,11 +27,11 @@ test.describe('item content', () => {
       await expect(time).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
       await expect(time).toHaveAttribute('title', /\w/);
     }
-    await expect(details.getByTestId('blocked')).toHaveCount(0);
-    // Type, priority and the ID (a button that copies it) are the line above the title; the status leads the properties.
+    await expect(app.items.drawer().getByTestId('blocked')).toHaveCount(0);
+    // Type, priority and the ID (a button that copies it) are the line above the title; the status menu is under it.
     const meta = app.page.getByTestId('item-meta');
     await expect(meta.getByRole('button', { name: new RegExp(id) })).toHaveText(id);
-    await expect(details.getByTestId('status').first()).toBeVisible();
+    await expect(app.items.drawer().getByTestId('status').first()).toBeVisible();
     await expect(meta.getByTestId('type')).toBeVisible();
   });
 
@@ -247,7 +247,9 @@ test.describe('item content', () => {
   test('wide: the main items stay in column 1, the properties and the file in column 2', async ({ app, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'desk', 'a phone sheet is never wide');
     const blocker = await lif.create('Blocker', { type: 'task' });
-    const id = await lif.create('Bare', { type: 'epic', body: 'A short description.', blockedBy: blocker });
+    // A parent gives the properties an entry: the status of a live item is the drawer head's menu.
+    const holder = await lif.create('Holder', { type: 'milestone' });
+    const id = await lif.create('Bare', { type: 'epic', body: 'A short description.', blockedBy: blocker, parent: holder });
     await lif.create('Kid', { parent: id });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
@@ -358,7 +360,7 @@ test.describe('item content', () => {
     lif.update(first, { status: 'completed' });
     await expect(blockers.filter({ hasText: 'Blocker A' }).getByTestId('status')).toHaveAccessibleName('completed', { timeout: 5_000 });
     await expect(blockers.filter({ hasText: 'Blocker B' }).getByTestId('status')).toHaveAccessibleName('todo');
-    await expect(app.items.details().getByTestId('blocked').first()).toBeVisible();
+    await expect(app.items.drawer().getByTestId('blocked').first()).toBeVisible();
   });
 
   test('an ancestor that gains a blocker adds it to an item that is blocked already', async ({ app, lif }) => {
@@ -462,14 +464,14 @@ test.describe('item content', () => {
     const free = await lif.create('Free');
     await app.goto(`/items?item=${subject}`);
     const details = app.items.details();
-    await expect(details.getByTestId('blocked').first()).toBeVisible();
+    await expect(app.items.drawer().getByTestId('blocked').first()).toBeVisible();
     await expect(details.getByRole('grid', { name: 'Blocked by' }).getByRole('row')).toContainText('Gate');
     await expect(details.getByRole('grid', { name: 'Blocked by' }).getByRole('row')).toContainText('from a parent');
     lif.update(gate, { status: 'completed' });
-    await expect(details.getByTestId('blocked')).toHaveCount(0, { timeout: 5_000 });
+    await expect(app.items.drawer().getByTestId('blocked')).toHaveCount(0, { timeout: 5_000 });
     await expect(details.getByRole('grid', { name: 'Blocked by' }).getByRole('row')).toHaveCount(0);
     await app.goto(`/items?item=${free}`);
-    await expect(app.items.details().getByTestId('blocked')).toHaveCount(0);
+    await expect(app.items.drawer().getByTestId('blocked')).toHaveCount(0);
   });
 
   test('the File section names the Order once the item has one (beans-qknl)', async ({ app, lif }) => {

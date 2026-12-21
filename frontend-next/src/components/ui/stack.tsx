@@ -18,11 +18,13 @@ export type StackProps = Omit<ComponentProps<'div'>, 'className' | 'style'> & {
   justify?: keyof typeof JUSTIFY;
   /** Across the line: `stretch` (default) makes each child as wide (column) or tall (row) as the stack; `start` and `center` keep their own size. */
   align?: keyof typeof ALIGN;
+  /** The children that do not fit the line go on to the next one (a row of a narrow head). */
+  wrap?: boolean;
   /** `dim`: the content may be out of date (a stale connection) and recedes by colour. `text-dim` passes AA on every surface of the ladder and on the selected wash. */
   tone?: keyof typeof TONE;
 };
 
 /** Children in one line, a fixed gap apart. Further props (`ref`, `data-*`, `aria-*`) go to the frame. */
-export function Stack({ gap, direction = 'column', justify = 'start', align = 'stretch', tone = 'default', ...props }: StackProps) {
-  return <div {...props} className={cn('flex', DIRECTION[direction], JUSTIFY[justify], ALIGN[align], gap && GAP[gap], TONE[tone])} />;
+export function Stack({ gap, direction = 'column', justify = 'start', align = 'stretch', wrap = false, tone = 'default', ...props }: StackProps) {
+  return <div {...props} className={cn('flex', DIRECTION[direction], JUSTIFY[justify], ALIGN[align], wrap && 'flex-wrap', gap && GAP[gap], TONE[tone])} />;
 }

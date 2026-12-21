@@ -104,10 +104,11 @@ export function ItemContent({ id, nav }: ItemContentProps) {
       data-testid="details"
       lead={!stored && item && <ItemMeta key="header" id={id} row={row} title={item.title} />}
       side={
-        (row || extra.length > 0) && (
+        // The status of a live item is the drawer head's menu; Properties names it only for an archived one (that head shows no menu).
+        ((!stored && row) || item?.implicitStatus || (row?.parentId && parent) || extra.length > 0) && (
           <Section title="Properties">
             <DescriptionList>
-              {row && (
+              {!stored && row && (
                 <DescriptionItem label="Status">
                   <StatusLabel status={row.status} size="large" /> <BlockedGlyph id={id} />
                 </DescriptionItem>

@@ -1,6 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import type { DeleteAsk } from '@/routes/delete-flow';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
@@ -23,15 +24,12 @@ import { useFound } from '@/lib/use-find';
 import { useSnapshot } from '@/lib/use-items';
 import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
-import { focusList } from '@/lib/use-return-focus';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
-// The side sheet and its content, the help dialog, the Roadmap view and the delete dialog with its Undo message stay out of the first load.
-const loadTrashNotice = () => import('@/components/trash/trash-notice');
-const ItemDeleteDialog = lazy(() => import('@/components/item-detail/item-delete-dialog').then((m) => ({ default: m.ItemDeleteDialog })));
-const TrashNotice = lazy(() => loadTrashNotice().then((m) => ({ default: m.TrashNotice })));
+// The side sheet and its content, the help dialog, the Roadmap view and the delete flow (dialog and Undo message) stay out of the first load.
+const DeleteFlow = lazy(() => import('@/routes/delete-flow'));
 const loadHelp = () => import('@/components/shell/help-dialog');
 const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })));
 const ItemDetails = lazy(() => import('@/routes/item-details'));
@@ -93,36 +91,9 @@ export function ItemsPage() {
   );
   const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
 
-  // Delete: a menu (a row's or the drawer's) asks, the lazy dialog names what the delete changes and does it, the lazy message offers Undo.
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const [trashed, setTrashed] = useState<{ id: string; title: string } | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
-  const afterDelete = useRef<string | null>(null);
-  const askDelete = (id: string) => {
-    // The menu is still open: its button marks itself, and gets the focus back when Cancel closes the dialog.
-    opener.current = document.querySelector<HTMLElement>('button[data-popup-open]');
-    void loadTrashNotice();
-    setDeleting(id);
-  };
-  const closeDelete = () => {
-    setDeleting(null);
-    requestAnimationFrame(() => opener.current?.focus());
-  };
-  const deleted = (item: { id: string; title: string }) => {
-    setDeleting(null);
-    setTrashed(item);
-    // The sheet of the item goes with it (with what was opened from it); the focus goes to the list once the row has left it.
-    const at = sheet.path.indexOf(item.id);
-    if (at >= 0) sheet.keep(at);
-    afterDelete.current = item.id;
-  };
-  useEffect(() => {
-    if (afterDelete.current !== null && !all.has(afterDelete.current)) {
-      afterDelete.current = null;
-      focusList(null);
-    }
-  }, [all]);
-  const closeNotice = useCallback(() => setTrashed(null), []);
+  // Delete: a menu (a row's or the drawer's) asks; the lazy flow names what the delete changes, does it and offers Undo.
+  const [deleteAsk, setDeleteAsk] = useState<DeleteAsk | null>(null);
+  const askDelete = (id: string) => setDeleteAsk({ id, opener: document.querySelector<HTMLElement>('button[data-popup-open]') });
 
   // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button, or on `?` in the tree.
   const [help, setHelp] = useState(false);
@@ -211,14 +182,9 @@ export function ItemsPage() {
           ) : (
             <ItemsList state={state} onChange={change} found={found.rows} itemId={sheet.itemId} held={sheet.held} onOpen={sheet.open} onDelete={askDelete} />
           )}
-          {deleting !== null && (
+          {deleteAsk && (
             <Suspense fallback={null}>
-              <ItemDeleteDialog id={deleting} onClose={closeDelete} onDeleted={deleted} />
-            </Suspense>
-          )}
-          {trashed && (
-            <Suspense fallback={null}>
-              <TrashNotice key={trashed.id} item={trashed} onClose={closeNotice} />
+              <DeleteFlow ask={deleteAsk} path={sheet.path} onKeep={sheet.keep} />
             </Suspense>
           )}
         </Stack>

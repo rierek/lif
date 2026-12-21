@@ -27,7 +27,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async () => {
     const dialog = await screen.findByRole('dialog', { name: 'Delete item' }, LAZY);
-    await expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Move to trash' })).toBeEnabled());
     await expect(within(dialog).getByTestId('delete-item')).toHaveTextContent(gone.title);
     await expect(within(dialog).getByRole('list', { name: 'Items that link to it' }).querySelectorAll('li')).toHaveLength(3);

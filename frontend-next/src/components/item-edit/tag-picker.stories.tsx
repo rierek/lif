@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { TagPicker } from './tag-picker';
 
 const meta = {
@@ -34,7 +34,7 @@ export const interactionAddTags: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Add tag' }));
     const field = canvas.getByRole('combobox', { name: 'Add a tag' });
-    await expect(field).toHaveFocus();
+    await waitFor(() => expect(field).toHaveFocus());
     await userEvent.click(field);
     const options = await screen.findAllByRole('option');
     await expect(options.map((option) => option.textContent)).toEqual(['a11y', 'design']);

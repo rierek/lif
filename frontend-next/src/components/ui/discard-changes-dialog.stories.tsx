@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { DiscardChangesDialog } from './discard-changes-dialog';
 
 const meta = {
@@ -16,7 +16,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ args }) => {
     const dialog = await screen.findByRole('dialog', { name: 'Discard changes?' }, { timeout: 10000 });
-    await expect(within(dialog).getByRole('button', { name: 'Keep editing' })).toHaveFocus();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Keep editing' })).toHaveFocus());
     await userEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
     await expect(args.onDiscard).toHaveBeenCalled();
   }

@@ -71,7 +71,7 @@ export const interactionChangeParent: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Change parent' }));
     const input = canvas.getByRole('combobox', { name: 'New parent' });
-    await expect(input).toHaveFocus();
+    await waitFor(() => expect(input).toHaveFocus());
     await userEvent.type(input, 'Items page');
     const option = await screen.findByRole('option', { name: /Items page/ }, { timeout: 10000 });
     await userEvent.click(option);

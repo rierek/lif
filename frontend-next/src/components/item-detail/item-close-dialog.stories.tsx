@@ -40,7 +40,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ args }) => {
     const dialog = await screen.findByRole('dialog', { name: 'Complete item' }, LAZY);
-    await expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     await expect(within(dialog).getByRole('textbox', { name: 'Summary' })).toHaveAccessibleDescription('Added to the end of the description.');
     await expect(within(dialog).getByRole('textbox', { name: 'Commit' })).toHaveAccessibleDescription('A git ref such as HEAD or a SHA.');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Summary' }), 'All done.');

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, screen, userEvent, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Provider } from 'urql';
 import { client, connection } from '@/lib/client';
 import { startLiveStore } from '@/lib/live';
@@ -55,7 +55,7 @@ export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     const form = within(canvasElement).getByRole('form', { name: 'Edit item' });
     const title = within(form).getByRole('textbox', { name: 'Title' });
-    await expect(title).toHaveFocus();
+    await waitFor(() => expect(title).toHaveFocus());
     await userEvent.type(title, '!');
     await expect(args.onChange).toHaveBeenLastCalledWith({ title: `${item.title}!` });
     await userEvent.click(within(form).getByRole('button', { name: /^Priority: / }));

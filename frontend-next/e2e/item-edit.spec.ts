@@ -233,6 +233,7 @@ test.describe('edit form', () => {
 
   test('a refused save after Save created a new parent names the created parent', async ({ page, lif, app }) => {
     await answerWrites(page, 'UpdateItem', refusal('parent is not allowed'));
+    await lif.create('Some epic', { type: 'epic' });
     const id = await open(lif, app, 'Child refused', { type: 'task' });
     await app.edit.pencil().click();
     await app.edit.changeParent().click();

@@ -4,7 +4,7 @@ import {
   TrashedItemsDocument,
   type RestoreItemMutation,
   type TrashedItemsQuery
-} from '@/graphql/generated';
+} from '@/graphql/writes/generated';
 import { client, connection } from '@/lib/client';
 import { raise } from '@/lib/mutate';
 

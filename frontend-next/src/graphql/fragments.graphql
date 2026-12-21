@@ -1,0 +1,17 @@
+# Row fields only: the body and `extra` load with the open item (ItemBody).
+fragment ItemRow on Item {
+  id
+  slug
+  title
+  status
+  type
+  priority
+  tags
+  createdAt
+  updatedAt
+  order
+  etag
+  parentId
+  blockingIds
+  blockedByIds
+}

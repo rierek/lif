@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mutator } from '@/lib/client';
 import { liveStore, type Row } from '@/lib/live-store';
 import { BatchError, type ItemChange } from '@/lib/mutate';
+import { mutator } from '@/lib/mutator';
 import { linkIndex, outcomeOf, type BulkOutcome, type Created } from './bulk-model';
 import { afterPatch, inverseChanges, withLinks } from './undo';
 

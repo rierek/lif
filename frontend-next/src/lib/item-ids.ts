@@ -1,4 +1,4 @@
-import { ItemIdsDocument, type ItemFilter } from '@/graphql/generated';
+import { ItemIdsDocument, type ItemFilter } from '@/graphql/writes/generated';
 import { client } from '@/lib/client';
 
 /** The IDs of the items a filter selects, in the server's order: one query, no subscription. */

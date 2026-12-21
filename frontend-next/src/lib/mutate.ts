@@ -12,7 +12,7 @@ import {
   UpdateItemDocument,
   UpdateItemsDocument,
   type ItemRowFragment
-} from '@/graphql/generated';
+} from '@/graphql/writes/generated';
 import type { Connection } from '@/lib/connection';
 import type { ItemPatch } from '@/lib/live-store';
 

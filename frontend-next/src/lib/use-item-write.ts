@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import { mutator } from '@/lib/client';
 import { applyPatch, createItemWriter, type WriteView } from '@/lib/item-write';
 import { liveStore, type ItemPatch, type Row } from '@/lib/live-store';
+import { mutator } from '@/lib/mutator';
 import { useConnectionState, useItem } from '@/lib/use-items';
 
 /** The one writer of the app: every field edit of every item goes through it. */

@@ -1,4 +1,5 @@
-import { ChangeType, type ItemRowFragment, type UpdateItemInput } from '@/graphql/generated';
+import { ChangeType, type ItemRowFragment } from '@/graphql/generated';
+import type { UpdateItemInput } from '@/graphql/writes/generated';
 import { mergePatch } from '@/lib/patch-merge';
 
 export type Row = ItemRowFragment;

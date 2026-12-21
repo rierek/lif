@@ -27,15 +27,21 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   Text["Text (Atom)"]:::self
   Alert["Alert (Molecule)"]
-  Text -->|"variant=body, tone=danger"| Alert
+  Text -->|"variant=body, tone=danger, variant=label"| Alert
+  ConflictBanner["ConflictBanner (Molecule)"]
+  Text -->|"variant=meta, role=status"| ConflictBanner
   DeleteImpact["DeleteImpact (Molecule)"]
   Text -->|"variant=label, variant=id, tone=dim"| DeleteImpact
+  DifferenceList["DifferenceList (Molecule)"]
+  Text -->|"variant=label, variant=code, aria-hidden=true"| DifferenceList
   DropdownMenu["DropdownMenu (Molecule)"]
   Text -->|"variant=body, variant=meta"| DropdownMenu
   EmptyState["EmptyState (Molecule)"]
   Text -->|"variant=title"| EmptyState
   EmptyTrashDialog["EmptyTrashDialog (Organism)"]
   Text -->|"variant=body"| EmptyTrashDialog
+  FormField["FormField (Molecule)"]
+  Text -->|"variant=meta, variant=label"| FormField
   GroupLabel["GroupLabel (Molecule)"]
   Text -->|"variant=label, variant=description"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
@@ -44,18 +50,28 @@ flowchart LR
   Text -->|"variant=id, variant=body, role=status"| ItemContent
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]
   Text -->|"variant=body, role=status"| ItemDeleteDialog
+  ItemEditForm["ItemEditForm (Organism)"]
+  Text -->|"variant=description"| ItemEditForm
   ItemMeta["ItemMeta (Molecule)"]
   Text -->|"variant=meta, aria-hidden=true, variant=heading"| ItemMeta
+  ItemPicker["ItemPicker (Molecule)"]
+  Text -->|"variant=meta, variant=id"| ItemPicker
   ItemRoadmap["ItemRoadmap (Organism)"]
   Text -->|"variant=description, variant=code"| ItemRoadmap
   ItemRow["ItemRow (Organism)"]
   Text -->|"variant=id"| ItemRow
   Items["Items (Page)"]
   Text -->|"variant=body, role=status"| Items
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  Text -->|"variant=description"| ItemSideSheet
   ItemsList["ItemsList (Page)"]
   Text -->|"variant=code"| ItemsList
   ItemTable["ItemTable (Organism)"]
   Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
+  ParentField["ParentField (Molecule)"]
+  Text -->|"variant=body, variant=id, variant=description"| ParentField
+  ParentPicker["ParentPicker (Molecule)"]
+  Text -->|"variant=meta"| ParentPicker
   PriorityLabel["PriorityLabel (Molecule)"]
   Text -->|"variant=label, variant=meta"| PriorityLabel
   RoadmapView["RoadmapView (Page)"]
@@ -72,6 +88,8 @@ flowchart LR
   Text -->|"variant=description, variant=body, role=status"| Trash
   TrashList["TrashList (Organism)"]
   Text -->|"variant=description, variant=id, tone=dim"| TrashList
+  WriteNotice["WriteNotice (Molecule)"]
+  Text -->|"variant=description"| WriteNotice
   classDef self stroke-width:3px
 ```
 

@@ -1,0 +1,68 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './form.stories';
+
+<Meta of={Stories} />
+
+# Form
+
+## Purpose
+
+A form: its fields in one column and an optional foot of buttons that stays at the bottom of the scroll box (the drawer). Not for a single control outside a form.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Form["Form (Layout)"]:::self
+  ItemCloseDialog["ItemCloseDialog (Organism)"]
+  Form --> ItemCloseDialog
+  ItemEditForm["ItemEditForm (Organism)"]
+  Form -->|"label=Edit item"| ItemEditForm
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick D of beans-o0w9 (2026-12-21), built in P3 and P4 of beans-d3bc.
+- The foot reaches the edges of the docked or edge sheet (`edge`), so the buttons stay in view while the fields scroll.
+
+## Variants
+
+### WithoutFoot
+
+#### Purpose
+
+The fields of a dialog: the buttons stand in the dialog footer and name the form by its `id`.
+
+#### Preview
+
+<Canvas of={Stories.varWithoutFoot} />
+
+#### Decisions & Information
+
+None recorded.
+
+
+## States
+
+None.
+
+## Accessibility
+
+A `form` landmark named by `label`. Enter in a one-line field submits.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

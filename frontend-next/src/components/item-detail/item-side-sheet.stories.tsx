@@ -4,7 +4,7 @@ import { Provider } from 'urql';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { SplitView } from '@/components/ui/split-view';
 import { Text } from '@/components/ui/text';
-import { client } from '@/lib/client';
+import { client, connection } from '@/lib/client';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
 import { reset } from '@/testing/fake-client';
@@ -13,7 +13,8 @@ import { ItemContent } from './item-content';
 import { ItemSideSheet } from './item-side-sheet';
 
 /** The items page docks the sheet in the side column of its SplitView (desk), or opens it modal (phone); the story does the same. */
-function Host({ id: first, docked }: { id: string; docked: boolean }) {
+function Host({ id: first, docked, editing: startEditing = false }: { id: string; docked: boolean; editing?: boolean }) {
+  const [editing, setEditing] = useState(startEditing);
   // The host opens the item a link names, as the items page does: a link in the content changes the item the sheet shows.
   const [id, setId] = useState(first);
   const nav = { href: (to: string) => `#${to}`, open: setId, scope: () => {} };
@@ -30,6 +31,8 @@ function Host({ id: first, docked }: { id: string; docked: boolean }) {
       onExpandedChange={setExpanded}
       onClose={() => setOpen(false)}
       onClosed={() => {}}
+      editing={editing}
+      onEditingChange={setEditing}
     >
       <ItemContent key={id} id={id} nav={nav} />
     </ItemSideSheet>
@@ -50,7 +53,8 @@ function Host({ id: first, docked }: { id: string; docked: boolean }) {
 const meta = {
   title: 'Organisms/ItemSideSheet',
   component: Host,
-  parameters: { layout: 'padded' },
+  // The edit form holds a navigation while it has changes: the sheet runs inside a router.
+  parameters: { layout: 'padded', router: { url: '/' } },
   args: { id: 'demo-f004', docked: true },
   // The content asks the fake server for the body.
   decorators: [
@@ -63,7 +67,8 @@ const meta = {
   // The sheet reads the item from the live store; the fake server holds the sample rows.
   beforeEach: () => {
     reset(items);
-    const stops = [startLiveStore(), startBlockedStore(client)];
+    connection.frame(true);
+    const stops = [startLiveStore(), startBlockedStore(client), () => connection.lost()];
     return () => stops.forEach((stop) => stop());
   }
 } satisfies Meta<typeof Host>;
@@ -76,6 +81,16 @@ export const Default: Story = {
   play: async () => {
     await expect(await screen.findByRole('dialog', { name: 'Item drawer' })).toBeVisible();
     await screen.findByText('one item');
+  }
+};
+
+/** The edit form in place of the content: the head names the form and keeps the status menu; Save and Cancel at the foot. */
+export const varEditing: Story = {
+  args: { editing: true },
+  play: async () => {
+    const form = await screen.findByRole('form', { name: 'Edit item' }, { timeout: 10000 });
+    await expect(within(form).getByRole('textbox', { name: 'Title' })).toHaveValue('Item drawer');
+    await expect(screen.getByRole('button', { name: /^Status: / })).toBeVisible();
   }
 };
 
@@ -103,5 +118,34 @@ export const interactionParentOpens: Story = {
     const dialog = await screen.findByRole('dialog', { name: 'Item drawer' });
     await userEvent.click(await within(dialog).findByRole('link', { name: 'Items page' }));
     await expect(await screen.findByRole('dialog', { name: 'Items page' })).toBeVisible();
+  }
+};
+
+/** The status in the head is a one-click menu of the open statuses: a pick saves at once. */
+export const interactionStatusMenu: Story = {
+  play: async () => {
+    const dialog = await screen.findByRole('dialog', { name: 'Item drawer' });
+    const status = await within(dialog).findByRole('button', { name: /^Status: / });
+    await userEvent.click(status);
+    const values = await screen.findAllByRole('menuitemradio');
+    const other = values.find((value) => value.getAttribute('aria-checked') !== 'true')!;
+    const name = other.textContent!;
+    await userEvent.click(other);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: `Status: ${name}` })).toBeVisible());
+  }
+};
+
+/** The pencil opens the form; Cancel with a change asks "Discard changes?", and Discard returns to the read view. */
+export const interactionDiscard: Story = {
+  play: async () => {
+    const dialog = await screen.findByRole('dialog', { name: 'Item drawer' });
+    await userEvent.click(await within(dialog).findByRole('button', { name: 'Edit item' }));
+    const form = await screen.findByRole('form', { name: 'Edit item' }, { timeout: 10000 });
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Title' }), 'Renamed');
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    const ask = await screen.findByRole('dialog', { name: 'Discard changes?' }, { timeout: 10000 });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Discard' }));
+    await expect(await screen.findByRole('dialog', { name: 'Item drawer' })).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Edit item' })).toBeNull());
   }
 };

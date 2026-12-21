@@ -1,31 +1,44 @@
 import { describe, expect, it, vi } from 'vitest';
 import { itemActions } from './item-actions';
 
+const all = () => ({ edit: vi.fn(), scope: vi.fn(), complete: vi.fn(), scrap: vi.fn(), remove: vi.fn() });
+
 describe('itemActions', () => {
-  it('offers Scope and Delete, Delete last, only for the verbs the host has', () => {
-    const verbs = { scope: vi.fn(), remove: vi.fn() };
-    expect(itemActions('a', verbs).map((a) => a.id)).toEqual(['scope', 'delete']);
-    expect(itemActions('a', { remove: verbs.remove }).map((a) => a.id)).toEqual(['delete']);
+  it('offers Edit first and Delete last, only for the verbs the host has', () => {
+    expect(itemActions('a', all()).map((a) => a.id)).toEqual(['edit', 'scope', 'complete', 'scrap', 'delete']);
+    expect(itemActions('a', { remove: vi.fn() }).map((a) => a.id)).toEqual(['delete']);
     expect(itemActions('a', {})).toEqual([]);
   });
 
-  it('hands the menu button to the host when Delete runs', () => {
-    const remove = vi.fn();
+  it('offers no Complete and no Scrap for an item in an archive status', () => {
+    expect(itemActions('a', { ...all(), archived: true }).map((a) => a.id)).toEqual(['edit', 'scope', 'delete']);
+  });
+
+  it('hands the menu button to the host when a dialog verb runs', () => {
+    const verbs = all();
     const button = {} as HTMLElement;
-    itemActions('a', { remove }).at(-1)!.run(button);
-    expect(remove).toHaveBeenCalledWith('a', button);
+    for (const action of itemActions('a', verbs)) action.run(button);
+    expect(verbs.complete).toHaveBeenCalledWith('a', button);
+    expect(verbs.scrap).toHaveBeenCalledWith('a', button);
+    expect(verbs.remove).toHaveBeenCalledWith('a', button);
+    expect(verbs.edit).toHaveBeenCalledWith('a');
   });
 
   it.each([
     ['stale', 'The list may be out of date. Changes are paused.'],
     ['read-only', 'The server refuses changes.']
-  ] as const)('turns Delete off with the reason while the connection is %s', (connection, reason) => {
-    const delete_ = itemActions('a', { remove: vi.fn(), connection }).at(-1)!;
-    expect(delete_.disabled).toBe(reason);
+  ] as const)('turns every write action off with the reason while the connection is %s; Scope stays on', (connection, reason) => {
+    const actions = itemActions('a', { ...all(), connection });
+    expect(actions.map((a) => [a.id, a.disabled])).toEqual([
+      ['edit', reason],
+      ['scope', undefined],
+      ['complete', reason],
+      ['scrap', reason],
+      ['delete', reason]
+    ]);
   });
 
-  it('keeps Delete on while the connection is live, and Scope on whatever the connection is', () => {
-    expect(itemActions('a', { remove: vi.fn(), connection: 'live' }).at(-1)!.disabled).toBeUndefined();
-    expect(itemActions('a', { scope: vi.fn(), connection: 'stale' })[0]!.disabled).toBeUndefined();
+  it('keeps every action on while the connection is live', () => {
+    expect(itemActions('a', { ...all(), connection: 'live' }).every((a) => a.disabled === undefined)).toBe(true);
   });
 });

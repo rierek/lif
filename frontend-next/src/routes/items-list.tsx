@@ -5,6 +5,8 @@ import { ItemTable } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
+import { itemActions, type ItemActionVerbs } from '@/lib/item-actions';
+import type { Row } from '@/lib/live-store';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
 import { scopableIds } from '@/lib/scope';
@@ -21,15 +23,16 @@ interface ItemsListProps {
   itemId: string | null;
   held: boolean;
   onOpen: (id: string) => void;
-  /** Delete in the menu of a row: the page opens the delete dialog. */
-  onDelete: (id: string, trigger: HTMLElement | null) => void;
+  /** What the menu of a row asks of the page: Edit, Complete, Scrap, Delete. */
+  verbs: Pick<ItemActionVerbs, 'edit' | 'complete' | 'scrap' | 'remove'>;
 }
 
 /** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its View settings. */
-export default function ItemsList({ state, onChange, found, itemId, held, onOpen, onDelete }: ItemsListProps) {
+export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs }: ItemsListProps) {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
-  const live = useConnectionState() === 'live';
+  const connection = useConnectionState();
+  const live = connection === 'live';
 
   const config = useMemo<OrderConfig>(
     () => ({
@@ -46,6 +49,13 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   useReturnFocus(itemId, held);
 
   const scopable = useMemo(() => scopableIds(all.values()), [all]);
+  const actions = (row: Row) =>
+    itemActions(row.id, {
+      ...verbs,
+      scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
+      archived: workflow.status(row.status).archive,
+      connection
+    });
 
   const filtered = isFiltered(state);
   return (
@@ -55,9 +65,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       filtered={filtered}
       state={state}
       onStateChange={onChange}
-      scopable={scopable}
-      onScope={(id) => onChange({ ...state, scope: id })}
-      onDelete={onDelete}
+      actions={actions}
       empty={
         filtered ? (
           <FoundNothing state={state} total={all.size} onChange={onChange} />

@@ -29,13 +29,21 @@ flowchart LR
   Icon["Icon (Atom)"]
   Icon --> Alert
   Text["Text (Atom)"]
-  Text -->|"variant=body, tone=danger"| Alert
+  Text -->|"variant=body, tone=danger, variant=label"| Alert
+  ConflictBanner["ConflictBanner (Molecule)"]
+  Alert -->|"appearance=banner, tone=warning"| ConflictBanner
+  ItemCloseDialog["ItemCloseDialog (Organism)"]
+  Alert --> ItemCloseDialog
   ItemContent["ItemContent (Organism)"]
   Alert --> ItemContent
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]
   Alert --> ItemDeleteDialog
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  Alert --> ItemSideSheet
   ItemToolbar["ItemToolbar (Organism)"]
   Alert --> ItemToolbar
+  WriteNotice["WriteNotice (Molecule)"]
+  Alert -->|"appearance=banner, heading=The change was not saved., heading=This item left the list (deleted or archived on disk). Your change was not saved."| WriteNotice
   classDef self stroke-width:3px
 ```
 
@@ -51,7 +59,33 @@ It appears and disappears with the error.
 
 ## Variants
 
-None.
+### Banner
+
+#### Purpose
+
+A framed box with a heading, the message and buttons, for a message the person acts on (a refused write, WriteNotice).
+
+#### Preview
+
+<Canvas of={Stories.varBanner} />
+
+#### Decisions & Information
+
+- Added for the safe writes (beans-d3bc): ConflictBanner and WriteNotice build on it, so every failure message is one part.
+
+### BannerWarning
+
+#### Purpose
+
+A choice the person must make (a conflict), on the warning tone, with more content under the buttons.
+
+#### Preview
+
+<Canvas of={Stories.varBannerWarning} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## States
 

@@ -1,7 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark } from 'lucide-react';
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
-import type { DeleteAsk } from '@/routes/delete-flow';
+import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
@@ -29,8 +29,9 @@ import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
-// The side sheet and its content, the help dialog, the Roadmap view and the delete flow (dialog and Undo message) stay out of the first load.
-const DeleteFlow = lazy(() => import('@/routes/delete-flow'));
+// The side sheet and its content, the help dialog, the Roadmap view and the dialogs of the item menus (Complete, Scrap, Delete with its
+// Undo message) stay out of the first load.
+const ItemActionFlow = lazy(() => import('@/routes/item-action-flow'));
 const loadHelp = () => import('@/components/shell/help-dialog');
 const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })));
 const ItemDetails = lazy(() => import('@/routes/item-details'));
@@ -91,9 +92,29 @@ export function ItemsPage() {
   );
   const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
 
-  // Delete: a menu (a row's or the drawer's) asks; the lazy flow names what the delete changes, does it and offers Undo.
-  const [deleteAsk, setDeleteAsk] = useState<DeleteAsk | null>(null);
-  const askDelete = (id: string, opener: HTMLElement | null) => setDeleteAsk({ id, opener });
+  // Complete, Scrap and Delete: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog, and after a delete offers Undo.
+  const [ask, setAsk] = useState<ItemAsk | null>(null);
+  const asking = (kind: ItemAsk['kind']) => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
+  const verbs = { complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete') };
+  // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
+  // another item (the drawer closes, another item opens).
+  // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editNext, setEditNext] = useState<string | null>(null);
+  const top = sheet.path.at(-1) ?? null;
+  const [lastTop, setLastTop] = useState(top);
+  if (top !== lastTop) {
+    setLastTop(top);
+    setEditing(top !== null && (top === editNext || top === editing) ? top : null);
+    setEditNext(null);
+  }
+  const edit = (id: string) => {
+    if (id === top) setEditing(id);
+    else {
+      setEditNext(id);
+      sheet.open(id);
+    }
+  };
 
   // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button, or on `?` in the tree.
   const [help, setHelp] = useState(false);
@@ -181,13 +202,13 @@ export function ItemsPage() {
               />
             </Suspense>
           ) : (
-            <ItemsList state={state} onChange={change} found={found.rows} itemId={sheet.itemId} held={sheet.held} onOpen={sheet.open} onDelete={askDelete} />
+            <ItemsList state={state} onChange={change} found={found.rows} itemId={sheet.itemId} held={sheet.held} onOpen={sheet.open} verbs={{ ...verbs, edit }} />
           )}
           {/* Always there, empty: a live region announces only text that arrives after it. The message of a delete is rendered into it. */}
           <ToastRegion>
-            {deleteAsk && (
+            {ask && (
               <Suspense fallback={null}>
-                <DeleteFlow ask={deleteAsk} path={sheet.path} onKeep={sheet.keep} />
+                <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} />
               </Suspense>
             )}
           </ToastRegion>
@@ -205,7 +226,9 @@ export function ItemsPage() {
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}
               onScope={(scope) => change({ ...state, scope }, true)}
-              onDelete={askDelete}
+              verbs={verbs}
+              editing={editing}
+              onEditingChange={setEditing}
               onClose={sheet.close}
               onKeep={sheet.keep}
               onStep={sheet.openFrom}

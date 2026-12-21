@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import { WRITES_OFF } from '@/lib/connection';
 import { applyPatch, createItemWriter, type WriteView } from '@/lib/item-write';
 import { liveStore, type ItemPatch, type Row } from '@/lib/live-store';
 import { mutator } from '@/lib/mutator';
@@ -10,12 +11,21 @@ export const itemWriter = createItemWriter({ store: liveStore, mutator });
 /** Why the edit controls are off, or `null`. */
 export type DisabledReason = 'read-only' | 'stale' | 'not-live' | 'conflict' | null;
 
+/** The one text per reason: the tooltip and description of a control that is off. The connection texts are those of the indicator. */
+export const DISABLED_TEXT: Record<Exclude<DisabledReason, null>, string> = {
+  ...WRITES_OFF,
+  'not-live': 'This item is not in the list, so it cannot be changed here.',
+  conflict: 'This item changed on disk. Choose Reload or Keep mine first.'
+};
+
 export interface ItemWrite {
   view: WriteView;
   /** The stored row; `undefined` when the item is not in the live store. */
   row: Row | undefined;
   /** The row as it will look once the pending change is written: show this. */
   shown: Row | undefined;
+  /** The change on top of the row: what the server holds and the row lacks yet, and the draft. */
+  pending: ItemPatch;
   disabledReason: DisabledReason;
   edit: (patch: ItemPatch) => void;
   save: () => Promise<void>;
@@ -46,5 +56,5 @@ export function useItemWrite(id: string): ItemWrite {
     }),
     [id]
   );
-  return { view, row, shown, disabledReason, ...actions };
+  return { view, row, shown, pending, disabledReason, ...actions };
 }

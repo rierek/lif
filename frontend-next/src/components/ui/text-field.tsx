@@ -1,0 +1,45 @@
+import { useEffect, useRef } from 'react';
+import { cn } from '@/lib/utils';
+
+const BOX =
+  'w-full min-w-0 rounded-md border border-border-strong bg-canvas px-3 text-sm text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:text-text-dim';
+
+export type TextFieldProps = {
+  /** The text in the box. */
+  value: string;
+  /** Called with the whole text on every change. */
+  onValueChange: (value: string) => void;
+  /** With a number of lines the box is a text area for text of several lines; without, one line. */
+  rows?: number;
+  /** The id a `<label htmlFor>` names (FormField passes it). */
+  id?: string;
+  /** The name for a box without a visible label. */
+  'aria-label'?: string;
+  /** The id of a hint or reason that describes the box. */
+  'aria-describedby'?: string;
+  /** Shown while the box is empty. */
+  placeholder?: string;
+  /** The box cannot change now: it keeps the focus and the text, takes no typing and says so (`aria-disabled`). */
+  disabled?: boolean;
+  /** The box takes the focus when it mounts, with its text selected, so typing replaces it. */
+  autoFocus?: boolean;
+};
+
+/**
+ * A box to type text into: a native `<input type="text">`, or with `rows` a `<textarea>`. It has the height of a control on one line
+ * (`--control-height`, 44 px under a coarse pointer). A box that is off stays focusable and keeps its text (`readOnly` with
+ * `aria-disabled`), so a focus inside it is not lost when a write pauses.
+ */
+export function TextField({ value, onValueChange, rows, disabled = false, autoFocus = false, ...props }: TextFieldProps) {
+  const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  // A box opened on request starts with its text selected: the first key replaces it.
+  useEffect(() => {
+    if (autoFocus) box.current?.select();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the box mounts
+  const shared = { ...props, ref: box, value, readOnly: disabled, 'aria-disabled': disabled || undefined, autoFocus };
+  return rows ? (
+    <textarea {...shared} rows={rows} onChange={(event) => onValueChange(event.target.value)} className={cn(BOX, 'py-2')} />
+  ) : (
+    <input {...shared} type="text" onChange={(event) => onValueChange(event.target.value)} className={cn(BOX, 'h-(--control-height)')} />
+  );
+}

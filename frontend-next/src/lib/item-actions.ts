@@ -1,38 +1,53 @@
-import { Focus, Trash2 } from 'lucide-react';
 import { WRITES_OFF, type ConnectionState } from './connection';
-import type { Glyph } from './glyphs';
 
 /** One action on an item: what the item menu and the row actions of the table offer. */
+/** The actions there are; the item menu draws each with its glyph (the glyphs load with the menu, not with the list). */
+export type ItemActionId = 'edit' | 'scope' | 'complete' | 'scrap' | 'delete';
+
 export interface ItemAction {
-  id: string;
+  id: ItemActionId;
   label: string;
-  glyph: Glyph;
   /** `danger` for a destructive action (Delete). */
   appearance?: 'danger';
-  /** Why the action is off (a stale or refused connection); it is the tooltip, and the entry does nothing. */
+  /** Why the action is off (a stale or refused connection); the entry shows it under its label and does nothing. */
   disabled?: string;
   /** `trigger` is the button that opened the menu: a dialog the action opens gives the focus back to it. */
   run: (trigger: HTMLElement | null) => void;
 }
 
+/** A verb that opens a dialog: `trigger` is the menu button, where the focus returns on Cancel. */
+type Ask = (id: string, trigger: HTMLElement | null) => void;
+
 /** What a host can do with an item. A host passes the verbs it has; an action is offered only for a verb that is there. */
 export interface ItemActionVerbs {
+  /** Open the item with its edit form (the row menu; the drawer has its own pencil). */
+  edit?: (id: string) => void;
   /** Set the list scope to the item. Pass it only when the item can scope the list (it has children). */
   scope?: (id: string) => void;
-  /** Ask to delete the item: the host opens the delete dialog; `trigger` is the menu button. */
-  remove?: (id: string, trigger: HTMLElement | null) => void;
+  /** Ask to complete the item: the host opens the Complete dialog. */
+  complete?: Ask;
+  /** Ask to scrap the item: the host opens the Scrap dialog. */
+  scrap?: Ask;
+  /** Ask to delete the item: the host opens the delete dialog. */
+  remove?: Ask;
+  /** The item is in an archive status: it has no Complete and no Scrap (they would set one). */
+  archived?: boolean;
   /** The connection state: a write action is off while the rows may be old or the server refuses writes. */
   connection?: ConnectionState;
 }
 
 /**
- * The actions of one item, in menu order: "Scope to this item", then Delete, the destructive one, last. Complete and Scrap
- * (owner pick, beans-o0w9) come before Delete with their dialogs. Delete is off with the reason while `connection` forbids writes.
+ * The actions of one item, in menu order: Edit, "Scope to this item", Complete, Scrap, then Delete, the destructive one, last (owner pick,
+ * beans-o0w9). Complete and Scrap show only for an item outside the archive statuses. Every write action is off with the reason while
+ * `connection` forbids writes.
  */
-export function itemActions(id: string, { scope, remove, connection = 'live' }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { edit, scope, complete, scrap, remove, archived = false, connection = 'live' }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
-  return [
-    ...(scope ? [{ id: 'scope', label: 'Scope to this item', glyph: Focus, run: () => scope(id) }] : []),
-    ...(remove ? [{ id: 'delete', label: 'Delete', glyph: Trash2, appearance: 'danger' as const, disabled: off, run: (trigger: HTMLElement | null) => remove(id, trigger) }] : [])
-  ];
+  const actions: ItemAction[] = [];
+  if (edit) actions.push({ id: 'edit', label: 'Edit', disabled: off, run: () => edit(id) });
+  if (scope) actions.push({ id: 'scope', label: 'Scope to this item', run: () => scope(id) });
+  if (complete && !archived) actions.push({ id: 'complete', label: 'Complete', disabled: off, run: (trigger) => complete(id, trigger) });
+  if (scrap && !archived) actions.push({ id: 'scrap', label: 'Scrap', disabled: off, run: (trigger) => scrap(id, trigger) });
+  if (remove) actions.push({ id: 'delete', label: 'Delete', appearance: 'danger', disabled: off, run: (trigger) => remove(id, trigger) });
+  return actions;
 }

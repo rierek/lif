@@ -1,0 +1,101 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-edit-form.stories';
+
+<Meta of={Stories} />
+
+# ItemEditForm
+
+## Purpose
+
+The form of an item: title, type, priority, tags, parent and the place of the description, Save and Cancel at the foot. It holds no write: the host gives values and takes changes, so a New item form can use it.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemEditForm["ItemEditForm (Organism)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"type=submit, appearance=primary"| ItemEditForm
+  Form["Form (Layout)"]
+  Form -->|"label=Edit item"| ItemEditForm
+  FormField["FormField (Molecule)"]
+  FormField -->|"label=Title, label=Type, label=Priority"| ItemEditForm
+  ParentField["ParentField (Molecule)"]
+  ParentField --> ItemEditForm
+  PriorityLabel["PriorityLabel (Molecule)"]
+  PriorityLabel -->|"salient=true"| ItemEditForm
+  TagPicker["TagPicker (Molecule)"]
+  TagPicker --> ItemEditForm
+  Text["Text (Atom)"]
+  Text -->|"variant=description"| ItemEditForm
+  TextField["TextField (Atom)"]
+  TextField -->|"autoFocus=true"| ItemEditForm
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> ItemEditForm
+  ValueMenu["ValueMenu (Molecule)"]
+  ValueMenu -->|"field=Type, appearance=outline, field=Priority"| ItemEditForm
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  ItemEditForm --> ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick D of beans-o0w9 (2026-12-21), built in P3 and P4 of beans-d3bc.
+- Save is the one filled button and is off while the title is blank, while a save runs and while the fields are off.
+- The description editor comes with beans-rx6c; the row says so.
+
+## Variants
+
+None.
+
+## States
+
+### TitleBlank
+
+#### Purpose
+
+A blank title: Save is off.
+
+#### Preview
+
+<Canvas of={Stories.stateTitleBlank} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Conflict
+
+#### Purpose
+
+A conflict: the banner above the fields, the fields and Save off.
+
+#### Preview
+
+<Canvas of={Stories.stateConflict} />
+
+#### Decisions & Information
+
+None recorded.
+
+
+## Accessibility
+
+A `form` landmark "Edit item"; the title field takes the focus with its text selected. Each field has its visible label.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

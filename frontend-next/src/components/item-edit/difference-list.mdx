@@ -1,0 +1,67 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './difference-list.stories';
+
+<Meta of={Stories} />
+
+# DifferenceList
+
+## Purpose
+
+The fields a conflict touches, one under the other: the value on disk above the person's; a text of several lines line by line. It loads lazily with the first Show differences.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DifferenceList["DifferenceList (Molecule)"]:::self
+  Text["Text (Atom)"]
+  Text -->|"variant=label, variant=code, aria-hidden=true"| DifferenceList
+  ConflictBanner["ConflictBanner (Molecule)"]
+  DifferenceList --> ConflictBanner
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The comparison is capped (`MAX_COMPARED_CHARS`, `MAX_COMPARED_LINES` in `line-diff.ts`); a cut text says so.
+
+## Variants
+
+### Lines
+
+#### Purpose
+
+A text of several lines past the cap.
+
+#### Preview
+
+<Canvas of={Stories.varLines} />
+
+#### Decisions & Information
+
+None recorded.
+
+
+## States
+
+None.
+
+## Accessibility
+
+A description list: the field label is the term, the two values its details. The line marks (− +) are hidden from assistive technology; the colours are support only.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

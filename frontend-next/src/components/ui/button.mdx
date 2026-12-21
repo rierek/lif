@@ -34,8 +34,12 @@ flowchart LR
   Button -->|"appearance=link, size=small"| Breadcrumb
   Chip["Chip (Molecule)"]
   Button -->|"size=small"| Chip
+  ConflictBanner["ConflictBanner (Molecule)"]
+  Button -->|"appearance=outline"| ConflictBanner
   CopyButton["CopyButton (Molecule)"]
   Button -->|"appearance=link, size=small"| CopyButton
+  DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
+  Button -->|"appearance=danger"| DiscardChangesDialog
   Disclosure["Disclosure (Molecule)"]
   Button -->|"appearance=link, size=small, appearance=outline"| Disclosure
   EmptyTrashDialog["EmptyTrashDialog (Organism)"]
@@ -48,28 +52,42 @@ flowchart LR
   Button -->|"size=small"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
   Button --> HelpDialog
+  ItemCloseDialog["ItemCloseDialog (Organism)"]
+  Button -->|"type=submit, appearance=primary"| ItemCloseDialog
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]
   Button -->|"appearance=danger"| ItemDeleteDialog
+  ItemEditForm["ItemEditForm (Organism)"]
+  Button -->|"type=submit, appearance=primary"| ItemEditForm
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
   Items["Items (Page)"]
   Button --> Items
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  Button -->|"size=small, label=Edit item"| ItemSideSheet
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
+  ParentField["ParentField (Molecule)"]
+  Button -->|"appearance=link, size=small, label=Remove parent"| ParentField
   ReadyToggle["ReadyToggle (Molecule)"]
   Button -->|"label=Ready"| ReadyToggle
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
   SideSheet["SideSheet (Molecule)"]
   Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
+  TagPicker["TagPicker (Molecule)"]
+  Button -->|"size=small, label=Cancel adding a tag, appearance=outline"| TagPicker
   Toast["Toast (Molecule)"]
   Button -->|"appearance=link, size=small, label=Dismiss"| Toast
   TrashList["TrashList (Organism)"]
   Button -->|"appearance=outline, size=small"| TrashList
+  ValueMenu["ValueMenu (Molecule)"]
+  Button --> ValueMenu
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
   Button -->|"label=View settings"| ViewSettingsMenu
   ViewSwitcher["ViewSwitcher (Molecule)"]
   Button --> ViewSwitcher
+  WriteNotice["WriteNotice (Molecule)"]
+  Button -->|"appearance=outline"| WriteNotice
   classDef self stroke-width:3px
 ```
 

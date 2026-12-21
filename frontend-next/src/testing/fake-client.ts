@@ -115,6 +115,46 @@ function answer(name: string, variables: Record<string, unknown>): object {
       trash = trash.filter((t) => !gone.includes(t));
       return { emptyTrash: gone.length };
     }
+    case 'ItemIds': {
+      const filter = (variables.filter ?? {}) as ItemFilter;
+      const ids = matching(filter);
+      const of = filter.eligibleParentFor ?? [];
+      if (of.length === 0) return { itemIds: ids };
+      // ponytail: an eligible parent is a container type (rank 1 to 3) outside the archive and not one of the items; the server's type rule and the descendant check are not reproduced.
+      return { itemIds: ids.filter((id) => !of.includes(id) && containers.has(byId(id)!.type) && !archived.has(byId(id)!.status)) };
+    }
+    case 'UpdateItem': {
+      const { id, input } = variables as { id: string; input: { ifMatch: string; title?: string; status?: string; type?: string; priority?: string; parent?: string; addTags?: string[]; removeTags?: string[] } };
+      const r = byId(id);
+      if (!r) throw new Error(`item not found: ${id}`);
+      const tags = [...r.tags.filter((tag) => !input.removeTags?.includes(tag)), ...(input.addTags ?? []).filter((tag) => !r.tags.includes(tag))];
+      const next = {
+        ...r,
+        title: input.title ?? r.title,
+        status: input.status ?? r.status,
+        type: input.type ?? r.type,
+        priority: input.priority ?? r.priority,
+        parentId: input.parent === undefined ? r.parentId : input.parent || null,
+        tags,
+        etag: `${r.etag}+`
+      };
+      setRows(rows.map((o) => (o.id === id ? next : o)));
+      return { updateItem: next };
+    }
+    case 'CompleteItem':
+    case 'ScrapItem': {
+      const r = byId(variables.id as string)!;
+      const status = workflow.statuses.filter((s) => s.archive)[name === 'CompleteItem' ? 0 : 1]!.name;
+      const next = { ...r, status, etag: `${r.etag}+` };
+      setRows(rows.map((o) => (o.id === r.id ? next : o)));
+      return { [name === 'CompleteItem' ? 'completeItem' : 'scrapItem']: next };
+    }
+    case 'CreateItem': {
+      const { input } = variables as { input: { title: string; type: string } };
+      const made = { ...items[0]!, id: `demo-n${rows.length}`, title: input.title, type: input.type, parentId: null, tags: [], blockingIds: [], blockedByIds: [], etag: 'new' };
+      setRows([...rows, made]);
+      return { createItem: made };
+    }
     case 'ItemBody': {
       const r = byId(variables.id as string);
       if (!r) return { item: null };

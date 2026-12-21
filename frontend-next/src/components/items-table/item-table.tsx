@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
-import { itemActions } from '@/lib/item-actions';
+import type { ItemAction } from '@/lib/item-actions';
 import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
 import { GroupLabel } from '@/components/ui/group-label';
@@ -33,12 +33,8 @@ export interface ItemTableProps {
   state: DataViewState;
   /** A change of the view in the table (a column sort or hide). */
   onStateChange: (state: DataViewState) => void;
-  /** The IDs a person can scope the view to (items with children). */
-  scopable: ReadonlySet<string>;
-  /** "Scope to this item" in the menu of a row. */
-  onScope: (id: string) => void;
-  /** "Delete" in the menu of every item row: the host opens the delete dialog; `trigger` is the menu button, where the focus returns on Cancel. */
-  onDelete: (id: string, trigger: HTMLElement | null) => void;
+  /** The actions of the menu of an item row (`itemActions`): Edit, Scope, Complete, Scrap, Delete; `trigger` of `run` is the menu button. */
+  actions: (row: Row) => readonly ItemAction[];
   /** What the table shows for no row. */
   empty: ReactNode;
   /** The ID of the open item: its row is marked selected, whether or not the rows include it. */
@@ -52,7 +48,7 @@ export interface ItemTableProps {
  * click, Enter or Space on its row, and h or ArrowLeft folds it, l or ArrowRight unfolds it, like the Roadmap tree.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, onDelete, empty, selected, onOpen }: ItemTableProps) {
+export function ItemTable({ rows, loading, filtered, state, onStateChange, actions, empty, selected, onOpen }: ItemTableProps) {
   const workflow = useWorkflow();
   // The Blocked column sorts by the server's set: a new set gives new columns, so a sort by it follows.
   const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
@@ -136,7 +132,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
         state={loading ? 'loading' : 'ready'}
         rowActions={(line) =>
           line.kind === 'item'
-            ? itemActions(line.row.id, { scope: scopable.has(line.row.id) ? onScope : undefined, remove: onDelete, connection }).map(({ disabled, run, ...action }) => ({ ...action, reason: disabled, run: (_row: Line, trigger: HTMLElement | null) => run(trigger) }))
+            ? actions(line.row).map(({ disabled, run, ...action }) => ({ ...action, reason: disabled, run: (_row: Line, trigger: HTMLElement | null) => run(trigger) }))
             : []
         }
         selected={selected}

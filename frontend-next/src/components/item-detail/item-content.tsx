@@ -1,6 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from 'urql';
-import { ItemBodyDocument } from '@/graphql/writes/generated';
 import { useBlocked, useBlockedSettled } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
 import { useItem, useSnapshot } from '@/lib/use-items';
@@ -20,6 +18,7 @@ import { ItemList } from '@/components/item/item-list';
 import { StatusLabel } from '@/components/item/status-label';
 import { ancestors, blockers, children as childRows, extraEntries, linkedTo, relations } from './item-detail-model';
 import { GatedMarkdown } from './gated-markdown';
+import { useItemBody } from './use-item-body';
 import { ItemLink, type ItemNav } from './item-link';
 import { ItemMeta } from './item-meta';
 
@@ -50,11 +49,7 @@ export function ItemContent({ id, nav }: ItemContentProps) {
   // first blocked answer: both change the key, and a refetch before them would ask twice.
   const ready = useBlockedSettled();
   // The body and the other single-item fields are not row fields: one query with the open item, again when it changes.
-  const [{ data, error }, refetch] = useQuery({
-    query: ItemBodyDocument,
-    variables: { id },
-    requestPolicy: 'network-only'
-  });
+  const [{ data, error }, refetch] = useItemBody(id);
   const item = data?.item ?? undefined;
   const missing = data !== undefined && data.item === null;
   // The store holds no archived item; its row fields come with the answer.
@@ -83,7 +78,7 @@ export function ItemContent({ id, nav }: ItemContentProps) {
     }
     if (last && last.outer === outer && last.active === active && !stale) return;
     asked.current = { outer, active };
-    refetch({ requestPolicy: 'network-only' });
+    refetch();
   }, [ready, stored?.etag, item?.etag, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const config = useMemo<OrderConfig>(

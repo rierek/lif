@@ -4,7 +4,8 @@ import { useRef, type ReactNode, type RefObject } from "react"
 import { MENU_HEADING, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
 import { cn } from "@/lib/utils"
 
-import { withFacet, withHidden, withSortOnly, withSortThen, MAX_SORT, type Column, type Facet, type RowAction, type TableView } from "./data-table-model"
+import { MAX_SORT, type Column, type Facet, type RowAction, type TableView } from "./data-table-model"
+import { withFacet, withHidden, withSortOnly, withSortThen } from "./data-table-view-edits"
 import type { DataTableLabels } from "./data-table"
 import type { Highlight } from "./menu-trigger"
 

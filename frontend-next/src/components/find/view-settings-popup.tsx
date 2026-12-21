@@ -1,5 +1,6 @@
 import { MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
-import { withHidden, type Column, type TableView } from '@/components/data-table/data-table-model';
+import type { Column, TableView } from '@/components/data-table/data-table-model';
+import { withHidden } from '@/components/data-table/data-table-view-edits';
 import { DropdownMenuCheckboxItem, DropdownMenuGroup, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 
 /** The columns of a table view and which of them show. */

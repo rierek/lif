@@ -41,6 +41,10 @@ Describe the change as Why (why it is needed), How (the approach), and What (wha
 
 CI runs on every pull request. For first-time contributors GitHub holds it until the maintainer approves the run.
 
+## Windows
+
+Windows needs Git, `just` and the tools `mise.toml` pins, but no Git Bash or WSL. `just lint`, `just test-web`, `just check-web` and `just test-e2e` work there, and CI runs them on `windows-latest`. `just test` does not pass on Windows yet. The recipes that drive bash, tmux or `install` stay Unix-only, and `just --list` on Windows leaves them out. The mise tasks `release:*`, `dev:kill` and `test:zsh` stay Unix-only too.
+
 ## License
 
 Lif is licensed under Apache-2.0. By submitting a contribution you agree that it is licensed under the same terms.

@@ -43,3 +43,34 @@ jobs:
         run: mise build
       - name: Test
         run: mise test
+
+  # Stock Windows: no Git Bash, WSL or zsh, only Git, just and the tools mise.toml
+  # pins. just test joins once the Go tests pass on Windows.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Drop Git Bash from PATH, as on a stock Windows install
+        run: |
+          $path = $env:PATH -split ';' | Where-Object { $_ -notmatch '\\Git\\(usr\\|mingw64\\)?bin\\?$' }
+          "PATH=$($path -join ';')" >> $env:GITHUB_ENV
+      - uses: actions/checkout@v7
+      - name: Install mise
+        run: |
+          irm https://mise.run/powershell | iex
+          "$HOME\.local\bin" >> $env:GITHUB_PATH
+          "$env:LOCALAPPDATA\mise\shims" >> $env:GITHUB_PATH
+      - name: Install just
+        run: mise use -g just@1
+      - name: Install dependencies
+        run: mise run deps
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: pnpm exec playwright install chromium chromium-headless-shell
+      - name: Lint
+        run: just lint
+      - name: Test web
+        run: just test-web
+      - name: Check web
+        run: just check-web
+      - name: Test e2e
+        run: just test-e2e

@@ -14,7 +14,7 @@
     "lint": "prettier --check . && eslint .",
     "test:unit": "vitest",
     "test": "npm run test:unit -- --run",
-    "test:e2e": "bash e2e/run.sh",
+    "test:e2e": "playwright test",
     "codegen": "graphql-codegen --config codegen.ts"
   },
   "devDependencies": {

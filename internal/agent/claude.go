@@ -260,11 +260,7 @@ func (m *Manager) readOutput(itemID string, stdout io.Reader, workDir string, pr
 			if newContent := extractFileContent(toolInputBuf.String()); newContent != "" {
 				filePath := extractFilePath(toolInputBuf.String())
 				// Strip workDir prefix for display
-				label := filePath
-				if workDir != "" {
-					label = strings.TrimPrefix(label, workDir+"/")
-				}
-				diff := computeUnifiedDiff(writeOldContent, newContent, label)
+				diff := computeUnifiedDiff(writeOldContent, newContent, relToWorkDir(filePath, workDir))
 				if diff != "" {
 					m.mu.Lock()
 					if s, ok := m.sessions[itemID]; ok && toolMsgIdx >= 0 && toolMsgIdx < len(s.Messages) {

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -58,7 +59,8 @@ func legacyProject(t *testing.T) string {
 	t.Helper()
 	dir := evalSymlinks(t, t.TempDir())
 	writeFixtureFile(t, filepath.Join(dir, config.LegacyConfigFileName),
-		"beans:\n    path: "+config.LegacyDefaultStoreDir+"\n    prefix: leg-\n    id_length: 4\n    default_status: todo\n    default_type: task\n")
+		"beans:\n    path: "+config.LegacyDefaultStoreDir+"\n    prefix: leg-\n    id_length: 4\n    default_status: todo\n    default_type: task\n"+
+			fmt.Sprintf("server:\n    port: %d\n", freePort(t)))
 	writeFixtureFile(t, filepath.Join(dir, config.LegacyDefaultStoreDir, "leg-aaa1--first.md"), legacyItemFile)
 	writeFixtureFile(t, filepath.Join(dir, config.LegacyDefaultStoreDir, "leg-bbb2--second.md"),
 		strings.Replace(legacyItemFile, "First", "Second", 1))

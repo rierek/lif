@@ -2,6 +2,7 @@ package agent
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 )
 
@@ -302,6 +303,19 @@ var toolInputSummaryFields = []string{
 	"prompt",      // Agent (fallback — usually long, truncated)
 }
 
+// relToWorkDir returns path relative to workDir, with slashes, when path is
+// inside workDir, and path unchanged otherwise. On Windows either path may use
+// backslashes or slashes.
+func relToWorkDir(path, workDir string) string {
+	if workDir == "" {
+		return path
+	}
+	if rel, ok := strings.CutPrefix(filepath.ToSlash(path), filepath.ToSlash(workDir)+"/"); ok {
+		return rel
+	}
+	return path
+}
+
 // extractToolSummary tries to extract a short summary from accumulated
 // tool input JSON. If workDir is non-empty, it is stripped from file_path
 // values so the display shows relative paths. Returns empty string if
@@ -315,9 +329,8 @@ func extractToolSummary(inputJSON, workDir string) string {
 		if v, ok := obj[field]; ok {
 			if s, ok := v.(string); ok && s != "" {
 				// Strip workDir prefix from file paths
-				if field == "file_path" && workDir != "" {
-					prefix := workDir + "/"
-					s = strings.TrimPrefix(s, prefix)
+				if field == "file_path" {
+					s = relToWorkDir(s, workDir)
 				}
 				// Truncate long values
 				if len(s) > 80 {

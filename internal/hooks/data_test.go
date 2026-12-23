@@ -12,7 +12,8 @@ import (
 
 func TestD01_EnvAndArgsCarryBeforeAndAfterState(t *testing.T) {
 	p := newProj(t, tasksOf(task("t",
-		`printf '%s %s>%s %s>%s [%s] %s' "$LIF_ITEM_ID" "$LIF_PREV_STATUS" "$LIF_STATUS" "$LIF_PREV_PARENT" "$LIF_PARENT" "$LIF_CHANGED" "$1"`))+
+		pick(`printf '%s %s>%s %s>%s [%s] %s' "$LIF_ITEM_ID" "$LIF_PREV_STATUS" "$LIF_STATUS" "$LIF_PREV_PARENT" "$LIF_PARENT" "$LIF_CHANGED" "$1"`,
+			`[Console]::Out.Write("$env:LIF_ITEM_ID $env:LIF_PREV_STATUS>$env:LIF_STATUS $env:LIF_PREV_PARENT>$env:LIF_PARENT [$env:LIF_CHANGED] $($args[0])")`)))+
 		hooksOf(hook("h", "event: [updated]", "run: t", "args: [prev_type]")))
 	p.allow()
 	prev := &item.Item{ID: "beans-x1", Status: "todo", Type: "task", Parent: "m1"}
@@ -28,7 +29,8 @@ func TestD01_EnvAndArgsCarryBeforeAndAfterState(t *testing.T) {
 
 func TestD02_ExtraKeyReachesArgsAndEnvBeforeAndAfter(t *testing.T) {
 	p := newProj(t, tasksOf(task("t",
-		`printf '%s|%s|%s|%s' "$1" "$2" "$LIF_FIELD_TARGET_ENTRY" "$LIF_PREV_FIELD_TARGET_ENTRY"`))+
+		pick(`printf '%s|%s|%s|%s' "$1" "$2" "$LIF_FIELD_TARGET_ENTRY" "$LIF_PREV_FIELD_TARGET_ENTRY"`,
+			`[Console]::Out.Write("$($args[0])|$($args[1])|$env:LIF_FIELD_TARGET_ENTRY|$env:LIF_PREV_FIELD_TARGET_ENTRY")`)))+
 		hooksOf(hook("h", "event: [updated]", "run: t", "args: [target_entry, prev_target_entry]")))
 	p.allow()
 	prev, next := it("todo"), it("todo")
@@ -45,7 +47,8 @@ func TestD02_ExtraKeyReachesArgsAndEnvBeforeAndAfter(t *testing.T) {
 
 func TestD03_ExtraValuesAreFormattedByKind(t *testing.T) {
 	p := newProj(t, tasksOf(task("t",
-		`printf '%s|%s|%s|%s|%s' "$1" "$2" "$3" "$4" "$LIF_FIELD_MY_KEY"`))+
+		pick(`printf '%s|%s|%s|%s|%s' "$1" "$2" "$3" "$4" "$LIF_FIELD_MY_KEY"`,
+			`[Console]::Out.Write("$($args[0])|$($args[1])|$($args[2])|$($args[3])|$env:LIF_FIELD_MY_KEY")`)))+
 		hooksOf(hook("h", "event: [updated]", "run: t", "args: [n, ok, list, m]")))
 	p.allow()
 	next := it("todo")
@@ -66,7 +69,8 @@ func TestD03_ExtraValuesAreFormattedByKind(t *testing.T) {
 }
 
 func TestD04_EnvNamesHookStageAndEvent(t *testing.T) {
-	const script = `printf '%s %s %s %s' "$LIF_HOOK" "$LIF_STAGE" "$LIF_EVENT" "$LIF_TAGS"`
+	script := pick(`printf '%s %s %s %s' "$LIF_HOOK" "$LIF_STAGE" "$LIF_EVENT" "$LIF_TAGS"`,
+		`[Console]::Out.Write("$env:LIF_HOOK $env:LIF_STAGE $env:LIF_EVENT $env:LIF_TAGS")`)
 	prev, next := it("todo"), it("todo", "a", "b")
 	m := upd(prev, next, "tags")
 
@@ -96,7 +100,7 @@ func TestD04_EnvNamesHookStageAndEvent(t *testing.T) {
 }
 
 func TestD05_ArgsAreNotInterpretedByTheShell(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `printf '%s' "$1"`))+
+	p := newProj(t, tasksOf(task("t", pick(`printf '%s' "$1"`, `[Console]::Out.Write($args[0])`)))+
 		hooksOf(hook("h", "event: [updated]", "run: t", "args: [title]")))
 	p.allow()
 	next := it("todo")
@@ -111,7 +115,8 @@ func TestD05_ArgsAreNotInterpretedByTheShell(t *testing.T) {
 }
 
 func TestD06_GateSeesTheOldFileAndTheNewStatus(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", "grep status: \"$LIF_ITEM_PATH\"\necho \"$LIF_STATUS\"\nexit 1"))+
+	p := newProj(t, tasksOf(task("t", pick("grep status: \"$LIF_ITEM_PATH\"\necho \"$LIF_STATUS\"\nexit 1",
+		"Get-Content -LiteralPath $env:LIF_ITEM_PATH | Select-String 'status:' | ForEach-Object { $_.Line }\necho \"$env:LIF_STATUS\"\nexit 1")))+
 		hooksOf(hook("g", "stage: before", "event: [updated]", "run: t")))
 	p.allow()
 	writeFile(t, filepath.Join(p.store, "sub", "beans-x1--t.md"), "---\ntitle: T\nstatus: todo\n---\n")
@@ -134,7 +139,8 @@ func TestD06_GateSeesTheOldFileAndTheNewStatus(t *testing.T) {
 }
 
 func TestD07_StdinIsEmpty(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", "if read l; then echo line; else echo EOF; fi"))+
+	p := newProj(t, tasksOf(task("t", pick("if read l; then echo line; else echo EOF; fi",
+		"if ($null -ne [Console]::In.ReadLine()) { echo line } else { echo EOF }")))+
 		hooksOf(hook("h", "event: [updated]", "run: t")))
 	p.allow()
 	// Input waits on the process's own stdin; the task must not see it.
@@ -159,7 +165,7 @@ func TestD07_StdinIsEmpty(t *testing.T) {
 }
 
 func TestD08_TwoKeysOfOneEnvNameFirstInSortedOrderWins(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `printf '[%s]' "$LIF_FIELD_MY_KEY"`))+
+	p := newProj(t, tasksOf(task("t", pick(`printf '[%s]' "$LIF_FIELD_MY_KEY"`, `[Console]::Out.Write("[$env:LIF_FIELD_MY_KEY]")`)))+
 		hooksOf(hook("h", "event: [updated]", "run: t")))
 	p.allow()
 	next := it("todo")
@@ -187,7 +193,7 @@ func TestD08_TwoKeysOfOneEnvNameFirstInSortedOrderWins(t *testing.T) {
 }
 
 func TestD09_BuiltInNameWinsOverAnExtraKey(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `printf '%s' "$1"`))+
+	p := newProj(t, tasksOf(task("t", pick(`printf '%s' "$1"`, `[Console]::Out.Write($args[0])`)))+
 		hooksOf(hook("h", "event: [updated]", "run: t", "args: [id]")))
 	p.allow()
 	next := it("todo")
@@ -204,11 +210,15 @@ func TestD09_BuiltInNameWinsOverAnExtraKey(t *testing.T) {
 // TestEnvListsEveryVariable pins the whole environment contract of a hook
 // task: D01-D09 each look at some of these variables.
 func TestEnvListsEveryVariable(t *testing.T) {
-	p := newProj(t, tasksOf(task("t",
+	p := newProj(t, tasksOf(task("t", pick(
 		`printf '%s\n' "NO_HOOKS=$LIF_NO_HOOKS" "HOOK=$LIF_HOOK" "STAGE=$LIF_STAGE" "EVENT=$LIF_EVENT" "CHANGED=$LIF_CHANGED" `+
 			`"ID=$LIF_ITEM_ID" "PATH=$LIF_ITEM_PATH" "STATUS=$LIF_STATUS" "TYPE=$LIF_TYPE" "PARENT=$LIF_PARENT" "TAGS=$LIF_TAGS" `+
 			`"PREV_STATUS=$LIF_PREV_STATUS" "PREV_TYPE=$LIF_PREV_TYPE" "PREV_PARENT=$LIF_PREV_PARENT" "PREV_TAGS=$LIF_PREV_TAGS" `+
-			`"FIELD_K=$LIF_FIELD_K" "PREV_FIELD_K=$LIF_PREV_FIELD_K"`))+
+			`"FIELD_K=$LIF_FIELD_K" "PREV_FIELD_K=$LIF_PREV_FIELD_K"`,
+		`Write-Output "NO_HOOKS=$env:LIF_NO_HOOKS","HOOK=$env:LIF_HOOK","STAGE=$env:LIF_STAGE","EVENT=$env:LIF_EVENT","CHANGED=$env:LIF_CHANGED",`+
+			`"ID=$env:LIF_ITEM_ID","PATH=$env:LIF_ITEM_PATH","STATUS=$env:LIF_STATUS","TYPE=$env:LIF_TYPE","PARENT=$env:LIF_PARENT","TAGS=$env:LIF_TAGS",`+
+			`"PREV_STATUS=$env:LIF_PREV_STATUS","PREV_TYPE=$env:LIF_PREV_TYPE","PREV_PARENT=$env:LIF_PREV_PARENT","PREV_TAGS=$env:LIF_PREV_TAGS",`+
+			`"FIELD_K=$env:LIF_FIELD_K","PREV_FIELD_K=$env:LIF_PREV_FIELD_K"`)))+
 		hooksOf(hook("h", "event: [updated]", "run: t")))
 	p.allow()
 	prev := &item.Item{ID: "beans-x1", Path: "p/x.md", Status: "todo", Type: "task", Parent: "m1", Tags: []string{"a"},

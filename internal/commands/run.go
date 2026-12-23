@@ -54,6 +54,11 @@ A failing step stops the run. Steps run with 'sh -ec': a failing command in a
 multi-line step stops the step; end a command with '|| true' to ignore its
 failure.
 
+On Windows, which has no sh, steps run in PowerShell instead: pwsh when it is
+on PATH, else Windows PowerShell. Args are in $args, and the declared args and
+the variables above are environment variables ($env:id, $env:LIF). A failing
+cmdlet stops the step; see the tasks page of the wiki for the details.
+
 Exit code of lif run:
   0       every step succeeded
   n       the step failed with exit code n (passed through)

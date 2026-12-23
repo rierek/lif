@@ -3,6 +3,7 @@ package agent
 import (
 	"io"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -118,12 +119,15 @@ func TestReadOutputErrorDoesNotClobberSuccessor(t *testing.T) {
 // status: readOutput returned on a scanner error while the child was still
 // writing, so spawnAndRun's cmd.Wait() blocked forever on a full pipe and
 // m.processes[itemID] was never cleaned up. readOutput has to signal the child
-// itself — signal(), not kill(), because proc.done is only closed after
+// itself — stop(), not kill(), because proc.done is only closed after
 // readOutput returns.
 func TestReadOutputStreamErrorTerminatesChild(t *testing.T) {
 	m, _, proc := newStreamTestManager("bean-wedged")
 
 	cmd := exec.Command("sleep", "30")
+	if runtime.GOOS == "windows" {
+		cmd = exec.Command("powershell.exe", "-NoProfile", "-Command", "Start-Sleep 30")
+	}
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("starting the stand-in child: %v", err)
 	}

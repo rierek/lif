@@ -8,7 +8,7 @@ import (
 )
 
 func TestGateTimeoutBlocksAndKillsTheTask(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", "sleep 30"))+
+	p := newProj(t, tasksOf(task("t", pick("sleep 30", "Start-Sleep -Seconds 30")))+
 		hooksOf(hook("g", "stage: before", "event: [updated]", "run: t", "timeout: 1")))
 	p.allow()
 
@@ -24,7 +24,7 @@ func TestGateTimeoutBlocksAndKillsTheTask(t *testing.T) {
 }
 
 func TestAfterHookTimeoutWarnsAndNextHookRuns(t *testing.T) {
-	p := newProj(t, tasksOf(task("slow", "sleep 30"), task("mark", `touch "$LIF_ROOT/ran"`))+
+	p := newProj(t, tasksOf(task("slow", pick("sleep 30", "Start-Sleep -Seconds 30")), task("mark", touchRoot("ran")))+
 		hooksOf(
 			hook("a", "event: [updated]", "run: slow", "timeout: 1"),
 			hook("b", "event: [updated]", "run: mark")))
@@ -40,7 +40,7 @@ func TestAfterHookTimeoutWarnsAndNextHookRuns(t *testing.T) {
 }
 
 func TestGateOutputIsCapped(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", "head -c 3000000 /dev/zero | tr '\\0' x\nexit 1"))+
+	p := newProj(t, tasksOf(task("t", pick("head -c 3000000 /dev/zero | tr '\\0' x\nexit 1", "[Console]::Out.Write('x' * 3000000)\nexit 1")))+
 		hooksOf(hook("g", "stage: before", "event: [updated]", "run: t")))
 	p.allow()
 
@@ -52,7 +52,7 @@ func TestGateOutputIsCapped(t *testing.T) {
 }
 
 func TestUnwatchedWriteDoesNotWaitForARunningHook(t *testing.T) {
-	p := newProj(t, tasksOf(task("slow", "sleep 3"))+
+	p := newProj(t, tasksOf(task("slow", pick("sleep 3", "Start-Sleep -Seconds 3")))+
 		hooksOf(hook("h", "event: [updated]", "to: [draft]", "run: slow"),
 			hook("g", "stage: before", "event: [updated]", "to: [draft]", "run: slow")))
 	p.allow()
@@ -78,7 +78,7 @@ func TestUnwatchedWriteDoesNotWaitForARunningHook(t *testing.T) {
 }
 
 func TestHookDepthLimitStopsRecursion(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `touch "$LIF_ROOT/ran"`))+
+	p := newProj(t, tasksOf(task("t", touchRoot("ran")))+
 		hooksOf(hook("h", "event: [updated]", "run: t"),
 			hook("g", "stage: before", "event: [updated]", "run: t")))
 	p.allow()
@@ -96,7 +96,8 @@ func TestHookDepthLimitStopsRecursion(t *testing.T) {
 }
 
 func TestHookTaskGetsDepthPlusOne(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `echo "$LIF_HOOK_DEPTH" > "$LIF_ROOT/depth"`))+
+	p := newProj(t, tasksOf(task("t", pick(`echo "$LIF_HOOK_DEPTH" > "$LIF_ROOT/depth"`,
+		"[IO.File]::WriteAllText(\"$env:LIF_ROOT/depth\", \"$env:LIF_HOOK_DEPTH`n\")")))+
 		hooksOf(hook("h", "event: [updated]", "run: t")))
 	p.allow()
 	t.Setenv("LIF_HOOK_DEPTH", "1")

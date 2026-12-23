@@ -12,6 +12,20 @@ import (
 	"github.com/rierek/lif/pkg/item"
 )
 
+// freePort returns a loopback port that nothing listened on a moment ago.
+// A prefix rebrand refuses while something answers on the configured server
+// port, so tests must not use the default 8080, where a developer's own
+// lif-serve or another program may listen.
+func freePort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().(*net.TCPAddr).Port
+}
+
 // newTestCore builds a Core over a temp .beans dir with one item file.
 func newTestCore(t *testing.T, prefix string, files map[string]string) *Core {
 	t.Helper()
@@ -31,6 +45,7 @@ func newTestCore(t *testing.T, prefix string, files map[string]string) *Core {
 	}
 	cfg := config.DefaultWithPrefix(prefix)
 	cfg.SetConfigDir(repo) // ensure Save/ConfigDir target repo root
+	cfg.Server.Port = freePort(t)
 	c := New(itemsDir, cfg)
 	if err := c.Load(); err != nil {
 		t.Fatal(err)
@@ -369,15 +384,15 @@ func TestNewItemPath(t *testing.T) {
 		},
 		{
 			name: "nested subdir preserved", oldPath: "epic-auth/tp-aaaa--slug.md",
-			newID: "tp-zzzz", newSlug: "slug", want: filepath.Join("epic-auth", "tp-zzzz--slug.md"),
+			newID: "tp-zzzz", newSlug: "slug", want: "epic-auth/tp-zzzz--slug.md",
 		},
 		{
 			name: "deeply nested subdir preserved", oldPath: "epic-auth/sub/tp-aaaa--slug.md",
-			newID: "tp-zzzz", newSlug: "newslug", want: filepath.Join("epic-auth", "sub", "tp-zzzz--newslug.md"),
+			newID: "tp-zzzz", newSlug: "newslug", want: "epic-auth/sub/tp-zzzz--newslug.md",
 		},
 		{
 			name: "nested subdir, slug cleared", oldPath: "epic-auth/tp-aaaa--slug.md",
-			newID: "tp-zzzz", newSlug: "", want: filepath.Join("epic-auth", "tp-zzzz--.md"),
+			newID: "tp-zzzz", newSlug: "", want: "epic-auth/tp-zzzz--.md",
 		},
 	}
 	for _, tt := range tests {
@@ -461,7 +476,7 @@ func TestRenameID_cascadesRefs_nestedSubdir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantPath := filepath.Join("epic-auth", "tp-zzzz--parent.md")
+	wantPath := "epic-auth/tp-zzzz--parent.md"
 	if len(plan.Changes) != 1 || plan.Changes[0].NewPath != wantPath {
 		t.Fatalf("Changes = %+v, want NewPath %q", plan.Changes, wantPath)
 	}

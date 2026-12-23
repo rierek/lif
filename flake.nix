@@ -55,7 +55,7 @@
 
             src = ./.;
 
-            vendorHash = "sha256-e5RhtV+l9AhWVnbU7pPyG2l7ylAtb3x8/NLm8Pm/Sjw=";
+            vendorHash = "sha256-fKmFc5nm19SUoNMnG3YPbs9tC/dhj9Nqpl528qgU3Jc=";
 
             preBuild = ''
               rm -rf internal/web/dist

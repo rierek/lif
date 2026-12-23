@@ -6,12 +6,19 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/rierek/lif/internal/tasks"
 	"github.com/spf13/cobra"
 )
+
+// echoLine is the step that prints word and a newline. echo ends a line in \r\n
+// on Windows, and these tests compare the exact bytes.
+func echoLine(word string) string {
+	return pick("echo "+word, "[Console]::Out.Write(\""+word+"`n\")")
+}
 
 // runEnv builds a project dir (with .lif.yml when project != "") and a HOME
 // (with .lif/tasks.yml when global != ""), moves into the project dir and
@@ -60,7 +67,7 @@ func TestTR01_ArgsPwdOriginReachStep(t *testing.T) {
 	dir := runEnv(t, `tasks:
   show:
     args: [id]
-    steps: ['printf "%s|%s|%s" "$id" "$PWD" "$LIF_TASK_ORIGIN"']
+    steps: ['`+pick(`printf "%s|%s|%s" "$id" "$PWD" "$LIF_TASK_ORIGIN"`, "[Console]::Out.Write(\"$env:id|$($PWD.Path)|$env:LIF_TASK_ORIGIN\")")+`']
 `, "")
 	out, _, err := runTR(t, "run", "show", "beans-x1")
 	if err != nil {
@@ -76,7 +83,7 @@ func TestTR02_PwdIsProjectDirFromSubdir(t *testing.T) {
 	dir := runEnv(t, `tasks:
   show:
     args: [id]
-    steps: ['printf "%s|%s|%s" "$id" "$PWD" "$LIF_TASK_ORIGIN"']
+    steps: ['`+pick(`printf "%s|%s|%s" "$id" "$PWD" "$LIF_TASK_ORIGIN"`, "[Console]::Out.Write(\"$env:id|$($PWD.Path)|$env:LIF_TASK_ORIGIN\")")+`']
 `, "")
 	sub := filepath.Join(dir, "a", "b")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
@@ -93,7 +100,7 @@ func TestTR02_PwdIsProjectDirFromSubdir(t *testing.T) {
 }
 
 func TestTR03_ProjectWinsGlobalFlagPicksGlobal(t *testing.T) {
-	runEnv(t, "tasks:\n  who:\n    steps: ['echo project']\n", "tasks:\n  who:\n    steps: ['echo global']\n")
+	runEnv(t, "tasks:\n  who:\n    steps: ['"+echoLine("project")+"']\n", "tasks:\n  who:\n    steps: ['"+echoLine("global")+"']\n")
 	out, _, err := runTR(t, "run", "who")
 	if err != nil || out != "project\n" {
 		t.Fatalf("out = %q, err = %v", out, err)
@@ -105,7 +112,7 @@ func TestTR03_ProjectWinsGlobalFlagPicksGlobal(t *testing.T) {
 }
 
 func TestTR04_EverythingAfterNameGoesToTask(t *testing.T) {
-	runEnv(t, "tasks:\n  echo-args:\n    steps: ['printf \"%s \" \"$@\"']\n", "")
+	runEnv(t, "tasks:\n  echo-args:\n    steps: ['"+pick(`printf "%s " "$@"`, `foreach ($a in $args) { [Console]::Out.Write("$a ") }`)+"']\n", "")
 	out, _, err := runTR(t, "run", "echo-args", "--help", "--", "x")
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +176,7 @@ func TestTR07_EmptySetPrintsHint(t *testing.T) {
 }
 
 func TestTR08_GlobalTaskRunsWithoutProject(t *testing.T) {
-	runEnv(t, "", "tasks:\n  g:\n    steps: ['printf ok']\n")
+	runEnv(t, "", "tasks:\n  g:\n    steps: ['"+pick("printf ok", `[Console]::Out.Write("ok")`)+"']\n")
 	out, _, err := runTR(t, "run", "g")
 	if err != nil || out != "ok" {
 		t.Fatalf("out = %q, err = %v", out, err)
@@ -182,7 +189,7 @@ func TestTR09_ConfigFlagSetsRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFixtureFile(t, filepath.Join(other, ".lif.yml"), "tasks:\n  where:\n    steps: ['pwd']\n")
+	writeFixtureFile(t, filepath.Join(other, ".lif.yml"), "tasks:\n  where:\n    steps: ['"+pick("pwd", "[Console]::Out.Write($PWD.Path)")+"']\n")
 	out, _, err := runTR(t, "--config", filepath.Join(other, ".lif.yml"), "run", "where")
 	if err != nil {
 		t.Fatal(err)
@@ -252,6 +259,9 @@ func TestTR11d_RunFlagErrorsExitTwo(t *testing.T) {
 }
 
 func TestTR11c_SignaledStepExits128PlusSignal(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no signals: a step cannot die of one")
+	}
 	runEnv(t, "tasks:\n  sig:\n    steps: ['kill -TERM $$']\n", "")
 	_, _, err := runTR(t, "run", "sig")
 	if got := exitCode(err); got != 143 {
@@ -312,7 +322,7 @@ func TestTR14_RunIsBootstrapSkip(t *testing.T) {
 
 // TRUST-09: a project task that hides a global one says so on stderr.
 func TestTR_ProjectTaskShadowingAGlobalOneIsAnnounced(t *testing.T) {
-	runEnv(t, "tasks:\n  who:\n    steps: ['echo project']\n", "tasks:\n  who:\n    steps: ['echo global']\n")
+	runEnv(t, "tasks:\n  who:\n    steps: ['"+echoLine("project")+"']\n", "tasks:\n  who:\n    steps: ['"+echoLine("global")+"']\n")
 	out, errOut, err := runTR(t, "run", "who")
 	if err != nil || out != "project\n" {
 		t.Fatalf("out = %q, err = %v", out, err)
@@ -347,7 +357,7 @@ func TestTR15_MissingConfigFileIsError(t *testing.T) {
 }
 
 func TestTR16_StorePathReachesStepsAbsolute(t *testing.T) {
-	dir := runEnv(t, "tasks:\n    p:\n        steps: ['echo \"$LIF_PATH\"']\n", "")
+	dir := runEnv(t, "tasks:\n    p:\n        steps: ['"+pick(`echo "$LIF_PATH"`, "[Console]::Out.Write(\"$env:LIF_PATH`n\")")+"']\n", "")
 	out, _, err := runTR(t, "--lif-path", "rel/store", "run", "p")
 	if err != nil {
 		t.Fatal(err)

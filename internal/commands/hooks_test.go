@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -22,6 +23,21 @@ import (
 // real root command through runInProject, so PersistentPreRunE builds the
 // dispatcher the way a user's call does. Tasks run the lif binary that
 // TestMain built, through "$LIF".
+
+// pick returns the Unix or the Windows form of a step. Windows steps run in
+// PowerShell; they write with [Console]::Out.Write where a test compares the
+// bytes, so a line ends in \n, not \r\n.
+func pick(unix, windows string) string {
+	if runtime.GOOS == "windows" {
+		return windows
+	}
+	return unix
+}
+
+// touchRoot is the step that creates the empty file name in $LIF_ROOT.
+func touchRoot(name string) string {
+	return pick(`touch "$LIF_ROOT/`+name+`"`, `New-Item -ItemType File -Force -Path "$env:LIF_ROOT/`+name+`" | Out-Null`)
+}
 
 // hookEnv isolates one hook test: a private HOME (the developer's global
 // hooks and trust file stay out of reach), hooks switched on, and no
@@ -114,9 +130,9 @@ func logLines(t *testing.T, dir, name string) []string {
 
 // blockingGate blocks every change to completed: exit code 3, the output
 // "detail" on stderr and the message "Fix it.".
-const blockingGate = `tasks:
+var blockingGate = `tasks:
   deny:
-    steps: ['echo detail >&2; exit 3']
+    steps: ['` + pick(`echo detail >&2; exit 3`, "[Console]::Error.Write(\"detail`n\"); exit 3") + `']
 hooks:
   g:
     stage: before
@@ -128,10 +144,10 @@ hooks:
 `
 
 // blockOnlyB is blockingGate for the item ex-bbbb alone.
-const blockOnlyB = `tasks:
+var blockOnlyB = `tasks:
   deny-b:
     args: [id]
-    steps: ['[ "$id" = ex-bbbb ] || exit 0; echo detail >&2; exit 3']
+    steps: ['` + pick(`[ "$id" = ex-bbbb ] || exit 0; echo detail >&2; exit 3`, "if ($env:id -ne \"ex-bbbb\") { exit 0 }; [Console]::Error.Write(\"detail`n\"); exit 3") + `']
 hooks:
   g:
     stage: before
@@ -144,9 +160,9 @@ hooks:
 `
 
 // logTask is a task that appends "<hook> <item id>" to the file log.
-const logTask = `tasks:
+var logTask = `tasks:
   log:
-    steps: ['echo "$LIF_HOOK $LIF_ITEM_ID" >> "$LIF_ROOT/log"']
+    steps: ['` + pick(`echo "$LIF_HOOK $LIF_ITEM_ID" >> "$LIF_ROOT/log"`, "[IO.File]::AppendAllText(\"$env:LIF_ROOT/log\", \"$env:LIF_HOOK $env:LIF_ITEM_ID`n\")") + `']
 `
 
 func TestA01_FailingAfterHookWarnsAndTheNextOneRuns(t *testing.T) {
@@ -155,7 +171,7 @@ func TestA01_FailingAfterHookWarnsAndTheNextOneRuns(t *testing.T) {
   t:
     steps: ['exit 4']
   m:
-    steps: ['touch "$LIF_ROOT/marker"']
+    steps: ['`+touchRoot("marker")+`']
 hooks:
   a:
     event: [updated]
@@ -222,10 +238,10 @@ func TestA03_NestedLifCallRunsWithNoHooksAndFiresNone(t *testing.T) {
   tag-it:
     args: [id]
     steps:
-      - '"$LIF" update "$id" --tag hooked'
-      - 'printf %s "$LIF_NO_HOOKS" > "$LIF_ROOT/seen"'
+      - '`+pick(`"$LIF" update "$id" --tag hooked`, `& $env:LIF update $env:id --tag hooked`)+`'
+      - '`+pick(`printf %s "$LIF_NO_HOOKS" > "$LIF_ROOT/seen"`, `[IO.File]::WriteAllText("$env:LIF_ROOT/seen", $env:LIF_NO_HOOKS)`)+`'
   mark-second:
-    steps: ['touch "$LIF_ROOT/second"']
+    steps: ['`+touchRoot("second")+`']
 hooks:
   first:
     event: [updated]
@@ -272,7 +288,7 @@ func TestHookItemPathIsAbsoluteWithRelativeStore(t *testing.T) {
 			hookEnv(t)
 			dir := hookProject(t, `tasks:
   where:
-    steps: ['printf %s "$LIF_ITEM_PATH" > "$LIF_ROOT/seen"']
+    steps: ['`+pick(`printf %s "$LIF_ITEM_PATH" > "$LIF_ROOT/seen"`, `[IO.File]::WriteAllText("$env:LIF_ROOT/seen", $env:LIF_ITEM_PATH)`)+`']
 hooks:
   h:
     event: [updated]
@@ -306,7 +322,7 @@ func TestA09_AHookThatWritesALaterTargetKeepsItsWrite(t *testing.T) {
 	hookEnv(t)
 	dir := hookProject(t, `tasks:
   touch-b:
-    steps: ['"$LIF" update ex-bbbb --tag from-hook']
+    steps: ['`+pick(`"$LIF" update ex-bbbb --tag from-hook`, `& $env:LIF update ex-bbbb --tag from-hook`)+`']
 hooks:
   h:
     event: [updated]
@@ -331,9 +347,9 @@ func TestG01_PassingGateWritesTheChangeAndAfterHooksRun(t *testing.T) {
 	hookEnv(t)
 	dir := hookProject(t, `tasks:
   pass:
-    steps: ['touch "$LIF_ROOT/gate"']
+    steps: ['`+touchRoot("gate")+`']
   after:
-    steps: ['touch "$LIF_ROOT/after"']
+    steps: ['`+touchRoot("after")+`']
 hooks:
   g:
     stage: before
@@ -418,7 +434,7 @@ func TestG05_BlockedChangeFiresNoAfterHook(t *testing.T) {
   deny:
     steps: ['exit 1']
   after:
-    steps: ['touch "$LIF_ROOT/after"']
+    steps: ['`+touchRoot("after")+`']
 hooks:
   g:
     stage: before
@@ -448,7 +464,7 @@ func TestG09_GateSeesTheExtraKeyThatCompleteAndUpdateSet(t *testing.T) {
 	dir := hookProject(t, `tasks:
   see:
     args: [target_entry]
-    steps: ['printf %s "$target_entry" > "$LIF_ROOT/seen"']
+    steps: ['`+pick(`printf %s "$target_entry" > "$LIF_ROOT/seen"`, `[IO.File]::WriteAllText("$env:LIF_ROOT/seen", $env:target_entry)`)+`']
 hooks:
   g:
     stage: before
@@ -526,11 +542,14 @@ func TestG13_RequireTargetEntryExampleBlocksUntilTheEntryExists(t *testing.T) {
 	dir := hookProject(t, `tasks:
   check-target-entry:
     args: [id, target_entry]
-    steps:
+`+pick(`    steps:
       - |
         [ -n "$target_entry" ] || { echo "field target_entry is empty" >&2; exit 1; }
         grep -qF -- "$id" "$target_entry" || { echo "$id not found in $target_entry" >&2; exit 1; }
-hooks:
+`, "    steps:\n"+
+		"      - |\n"+
+		"        if (-not $env:target_entry) { [Console]::Error.Write(\"field target_entry is empty`n\"); exit 1 }\n"+
+		"        if (-not (Select-String -SimpleMatch -Quiet -LiteralPath $env:target_entry -Pattern $env:id)) { [Console]::Error.Write(\"$env:id not found in $env:target_entry`n\"); exit 1 }\n")+`hooks:
   require-target-entry:
     stage: before
     event: [updated]
@@ -576,7 +595,7 @@ func TestG14_GateThatWritesTheItemMakesTheOuterWriteConflict(t *testing.T) {
 	dir := hookProject(t, `tasks:
   tag-x:
     args: [id]
-    steps: ['"$LIF" update "$id" --tag x']
+    steps: ['`+pick(`"$LIF" update "$id" --tag x`, `& $env:LIF update $env:id --tag x`)+`']
 hooks:
   g:
     stage: before
@@ -628,6 +647,9 @@ func TestG15_BatchBlockInTextModeNamesTheBlockedAndTheWrittenItem(t *testing.T) 
 }
 
 func TestG17_GateKilledBySignalBlocksWithCouldNotRun(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no signals: a step cannot die of one")
+	}
 	hookEnv(t)
 	dir := hookProject(t, `tasks:
   die:
@@ -726,7 +748,7 @@ func TestT10_UnsetHomeOnlyWarnsAndTheWriteSucceeds(t *testing.T) {
 	hookEnv(t)
 	dir := hookProject(t, `tasks:
   t:
-    steps: ['touch "$LIF_ROOT/ran"']
+    steps: ['`+touchRoot("ran")+`']
 hooks:
   h:
     event: [updated]
@@ -1003,7 +1025,7 @@ func TestW09_CreatedHookThatWritesItsItemDoesNotBreakCreateUnset(t *testing.T) {
 	dir := hookProject(t, `tasks:
   tag-t:
     args: [id]
-    steps: ['"$LIF" update "$id" --tag t']
+    steps: ['`+pick(`"$LIF" update "$id" --tag t`, `& $env:LIF update $env:id --tag t`)+`']
 hooks:
   h:
     event: [created]

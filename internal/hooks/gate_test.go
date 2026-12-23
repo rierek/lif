@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"errors"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -35,7 +36,7 @@ func TestG04_GateWithoutMessageShowsOnlyTheTaskOutput(t *testing.T) {
 func TestG06_FirstBlockingGateWinsAndLaterGatesDoNotRun(t *testing.T) {
 	p := newProj(t, tasksOf(
 		task("fail", "exit 1"),
-		task("mark", `touch "$LIF_ROOT/marker"`))+
+		task("mark", touchRoot("marker")))+
 		hooksOf(
 			hook("b", "stage: before", "event: [updated]", "run: mark"),
 			hook("a", "stage: before", "event: [updated]", "run: fail")))
@@ -56,8 +57,8 @@ func TestG06_FirstBlockingGateWinsAndLaterGatesDoNotRun(t *testing.T) {
 // TestPassingGateLetsTheNextGateRun: exit 0 is no block, the next gate follows.
 func TestPassingGateLetsTheNextGateRun(t *testing.T) {
 	p := newProj(t, tasksOf(
-		task("pass", `touch "$LIF_ROOT/marker-a"`),
-		task("fail", `touch "$LIF_ROOT/marker-b"`+"\nexit 1"))+
+		task("pass", touchRoot("marker-a")),
+		task("fail", touchRoot("marker-b")+"\nexit 1"))+
 		hooksOf(
 			hook("a", "stage: before", "event: [updated]", "run: pass"),
 			hook("b", "stage: before", "event: [updated]", "run: fail")))
@@ -88,7 +89,7 @@ func TestG07_GateNamingAnUnknownTaskBlocks(t *testing.T) {
 }
 
 func TestG08_BrokenGlobalFileBlocksEveryGateCheck(t *testing.T) {
-	p := newProj(t, tasksOf(task("mark", `touch "$LIF_ROOT/marker"`))+
+	p := newProj(t, tasksOf(task("mark", touchRoot("marker")))+
 		hooksOf(hook("g", "stage: before", "event: [updated]", "run: mark")))
 	p.allow()
 	globalPath := p.global("tasks: [unclosed\n")
@@ -111,7 +112,7 @@ func TestG08_BrokenGlobalFileBlocksEveryGateCheck(t *testing.T) {
 }
 
 func TestG12_GateDoesNotRunForANonMatchingChange(t *testing.T) {
-	p := newProj(t, tasksOf(task("mark", `touch "$LIF_ROOT/marker"`))+
+	p := newProj(t, tasksOf(task("mark", touchRoot("marker")))+
 		hooksOf(hook("g", "stage: before", "event: [updated]", "to: [completed]", "run: mark")))
 	p.allow()
 
@@ -145,7 +146,7 @@ func TestG16_GateWithAMissingTaskArgumentBlocks(t *testing.T) {
 // TestGateBlockTextAndStepCode is the Dispatcher side of G02: the text of a
 // block, and no way to reach the step code of the gate through the error.
 func TestGateBlockTextAndStepCode(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", "echo detail >&2\nexit 3"))+
+	p := newProj(t, tasksOf(task("t", pick("echo detail >&2\nexit 3", "[Console]::Error.Write(\"detail`n\")\nexit 3")))+
 		hooksOf(hook("g", "stage: before", "event: [updated]", "run: t", `message: "Fix it."`)))
 	p.allow()
 
@@ -164,7 +165,7 @@ func TestGateBlockTextAndStepCode(t *testing.T) {
 
 // TestGateMergesStdoutAndStderr: both streams of a gate land in one buffer, in order.
 func TestGateMergesStdoutAndStderr(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", "echo out\necho err >&2\nexit 1"))+
+	p := newProj(t, tasksOf(task("t", pick("echo out\necho err >&2\nexit 1", "[Console]::Out.Write(\"out`n\")\n[Console]::Error.Write(\"err`n\")\nexit 1")))+
 		hooksOf(hook("g", "stage: before", "event: [updated]", "run: t")))
 	p.allow()
 
@@ -178,6 +179,9 @@ func TestGateMergesStdoutAndStderr(t *testing.T) {
 // a signal blocks, and so does a missing lif binary.
 func TestGateThatCannotRunBlocks(t *testing.T) {
 	t.Run("signal", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("a step ends by a signal on Unix only")
+		}
 		p := newProj(t, tasksOf(task("t", "kill -TERM $$"))+
 			hooksOf(hook("g", "stage: before", "event: [updated]", "run: t")))
 		p.allow()
@@ -192,7 +196,7 @@ func TestGateThatCannotRunBlocks(t *testing.T) {
 		old := tasks.LifPath
 		tasks.LifPath = ""
 		t.Cleanup(func() { tasks.LifPath = old })
-		p := newProj(t, tasksOf(task("t", `"$LIF" version`))+
+		p := newProj(t, tasksOf(task("t", pick(`"$LIF" version`, `& $env:LIF version`)))+
 			hooksOf(hook("g", "stage: before", "event: [updated]", "run: t")))
 		p.allow()
 

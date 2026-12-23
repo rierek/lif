@@ -210,11 +210,7 @@ release-clean:
 docs-gen:
     go run ./cmd/lif-docgen wiki/reference/commands
 
-# Unix-only: on Windows invopop/jsonschema keys Go comments by backslash
-# paths and drops every description.
-
 # Regenerate the JSON Schema files for --json output from the Go types
-[unix]
 schemas:
     go run ./cmd/lif-schemagen schemas
 

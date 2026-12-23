@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -44,13 +45,23 @@ func paletteHas(m model, label string) bool {
 	return false
 }
 
-const helloTasks = `
+// stepPick returns the Unix or the Windows form of a step. Windows steps run
+// in PowerShell: args are env vars, and [Console]::Out.Write ends a line in \n,
+// not \r\n.
+func stepPick(unix, windows string) string {
+	if runtime.GOOS == "windows" {
+		return windows
+	}
+	return unix
+}
+
+var helloTasks = `
 tasks:
   hello:
     desc: say hello
     args: [id]
     steps:
-      - 'echo "hello $id"'
+      - '` + stepPick(`echo "hello $id"`, `[Console]::Out.Write("hello $env:id`+"`n"+`")`) + `'
 `
 
 func TestTaskActionOfferedOnlyForMatchingStatus(t *testing.T) {
@@ -220,7 +231,7 @@ func TestTaskOutputOverlayScrolls(t *testing.T) {
 tasks:
   many:
     steps:
-      - 'seq 1 100'
+      - '`+stepPick(`seq 1 100`, `1..100 | ForEach-Object { [Console]::Out.Write("$_`+"`n"+`") }`)+`'
 `)
 	m = step(t, m, runTaskCmd(m.store, "many", "")().(taskDoneMsg))
 	if v := m.View(); !strings.Contains(v, "\n") || strings.Contains(v, " 100 ") {
@@ -261,7 +272,7 @@ func TestTaskDoneWithoutOutputShowsToast(t *testing.T) {
 tasks:
   quiet:
     steps:
-      - 'true'
+      - '`+stepPick(`true`, `$null`)+`'
 `)
 	nm, cmd := m.Update(runTaskCmd(m.store, "quiet", "")())
 	m = nm.(model)

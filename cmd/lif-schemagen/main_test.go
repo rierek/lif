@@ -121,3 +121,27 @@ func TestItemSchemaRequiresETag(t *testing.T) {
 		t.Error("item without etag validates, want it rejected")
 	}
 }
+
+// The descriptions come from the Go doc comments. The comment keys are file
+// paths, so on Windows they were all dropped (backslashes).
+func TestSchemasKeepDocComments(t *testing.T) {
+	t.Chdir("../..")
+	files, err := schemas()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Defs map[string]struct {
+			Properties map[string]struct {
+				Description string `json:"description"`
+			} `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(files["item.schema.json"], &doc); err != nil {
+		t.Fatal(err)
+	}
+	got := doc.Defs[itemDef].Properties["title"].Description
+	if want := "Title is the human-readable title."; got != want {
+		t.Errorf("title description = %q, want %q", got, want)
+	}
+}

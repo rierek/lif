@@ -601,7 +601,7 @@ func TestTerminalNeedsAnAllowedOriginAndHost(t *testing.T) {
 		if err := conn.Write(ctx, coderws.MessageText, []byte(`{"type":"init","sessionId":"__central__","cols":80,"rows":24}`)); err != nil {
 			t.Fatal(err)
 		}
-		if err := conn.Write(ctx, coderws.MessageText, []byte(`{"type":"input","data":"echo lif-$((40+2))\n"}`)); err != nil {
+		if err := conn.Write(ctx, coderws.MessageText, []byte(pick(`{"type":"input","data":"echo lif-$((40+2))\n"}`, `{"type":"input","data":"echo lif-$((40+2))\r"}`))); err != nil {
 			t.Fatal(err)
 		}
 		var seen strings.Builder

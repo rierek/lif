@@ -453,7 +453,7 @@ func TestStartShowsTheTagThatTheAfterHookSet(t *testing.T) {
 	dir := hookProject(t, `tasks:
   tag:
     args: [id]
-    steps: ['"$LIF" update "$id" --tag hooked']
+    steps: ['`+pick(`"$LIF" update "$id" --tag hooked`, `& $env:LIF update $env:id --tag hooked`)+`']
 hooks:
   h:
     event: [updated]

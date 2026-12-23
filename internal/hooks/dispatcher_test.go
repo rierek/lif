@@ -48,7 +48,7 @@ func TestNoHooksIgnoresABrokenGlobalFile(t *testing.T) {
 func TestNoHooksSkipsGatesAndNamesTheMatchingOnes(t *testing.T) {
 	for _, value := range []string{"1", "0"} {
 		t.Run("LIF_NO_HOOKS="+value, func(t *testing.T) {
-			p := newProj(t, tasksOf(task("block", `touch "$LIF_ROOT/marker"`+"\nexit 1"))+
+			p := newProj(t, tasksOf(task("block", touchRoot("marker")+"\nexit 1"))+
 				hooksOf(
 					hook("g", "stage: before", "event: [updated]", "run: block"),
 					hook("n", "stage: before", "event: [updated]", "to: [completed]", "run: block")))
@@ -72,7 +72,7 @@ func TestNoHooksSkipsGatesAndNamesTheMatchingOnes(t *testing.T) {
 // TestFireLoadErrorWarns is the Fire side of G08: a broken global file warns
 // and runs nothing.
 func TestFireLoadErrorWarns(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `touch "$LIF_ROOT/ran"`))+
+	p := newProj(t, tasksOf(task("t", touchRoot("ran")))+
 		hooksOf(hook("h", "event: [updated]", "run: t")))
 	p.allow()
 	globalPath := p.global("tasks: [unclosed\n")
@@ -114,7 +114,7 @@ func TestBrokenTrustFileBlocksEvenAProjectWithoutHooks(t *testing.T) {
 // TestUnsetHomeIsNoError is the Dispatcher side of T10: nothing is allowed,
 // nothing fails.
 func TestUnsetHomeIsNoError(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `touch "$LIF_ROOT/ran"`))+
+	p := newProj(t, tasksOf(task("t", touchRoot("ran")))+
 		hooksOf(
 			hook("g", "stage: before", "event: [updated]", "run: t"),
 			hook("a", "event: [updated]", "run: t")))
@@ -160,8 +160,8 @@ func TestGateLoadErrorOfAProjectWithoutGates(t *testing.T) {
 // other's hooks.
 func TestGateRunsOnlyGatesAndFireOnlyAfterHooks(t *testing.T) {
 	p := newProj(t, tasksOf(
-		task("g", `touch "$LIF_ROOT/gate"`),
-		task("a", `touch "$LIF_ROOT/after"`))+
+		task("g", touchRoot("gate")),
+		task("a", touchRoot("after")))+
 		hooksOf(
 			hook("gate", "stage: before", "event: [updated]", "run: g"),
 			hook("after", "event: [updated]", "run: a")))
@@ -185,7 +185,7 @@ func TestGateRunsOnlyGatesAndFireOnlyAfterHooks(t *testing.T) {
 // TestFireSkipsAChangeThatDoesNotMatch: Fire runs an after hook only for a
 // change that matches it.
 func TestFireSkipsAChangeThatDoesNotMatch(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `touch "$LIF_ROOT/ran"`))+
+	p := newProj(t, tasksOf(task("t", touchRoot("ran")))+
 		hooksOf(hook("h", "event: [updated]", "to: [completed]", "run: t")))
 	p.allow()
 
@@ -200,7 +200,8 @@ func TestFireSkipsAChangeThatDoesNotMatch(t *testing.T) {
 // TestFireCreatedHasAnEmptyBeforeState: a created item has no Prev; the task
 // sees empty before values.
 func TestFireCreatedHasAnEmptyBeforeState(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `printf '%s|%s|%s|%s' "$LIF_EVENT" "$LIF_PREV_STATUS" "$LIF_STATUS" "$1"`))+
+	p := newProj(t, tasksOf(task("t", pick(`printf '%s|%s|%s|%s' "$LIF_EVENT" "$LIF_PREV_STATUS" "$LIF_STATUS" "$1"`,
+		`[Console]::Out.Write("$env:LIF_EVENT|$env:LIF_PREV_STATUS|$env:LIF_STATUS|$($args[0])")`)))+
 		hooksOf(hook("h", "event: [created]", "run: t", "args: [prev_tags]")))
 	p.allow()
 

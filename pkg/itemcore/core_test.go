@@ -1312,8 +1312,8 @@ func TestArchive(t *testing.T) {
 	}
 
 	// Verify path is updated
-	if archived.Path != filepath.Join(ArchiveDir, "arc1--to-archive.md") {
-		t.Errorf("Path = %q, want %q", archived.Path, filepath.Join(ArchiveDir, "arc1--to-archive.md"))
+	if archived.Path != ArchiveDir+"/arc1--to-archive.md" {
+		t.Errorf("Path = %q, want %q", archived.Path, ArchiveDir+"/arc1--to-archive.md")
 	}
 }
 

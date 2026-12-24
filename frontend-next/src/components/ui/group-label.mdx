@@ -1,0 +1,102 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './group-label.stories';
+
+<Meta of={Stories} />
+
+# GroupLabel
+
+## Purpose
+
+The head of a group of rows: its name and how many rows it holds. The status sections of the ItemTable start with it.
+
+Use it in the section row of a table or list that groups its rows.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  GroupLabel["GroupLabel (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"size=small"| GroupLabel
+  Text["Text (Atom)"]
+  Text -->|"variant=label, variant=description"| GroupLabel
+  ItemRoadmap["ItemRoadmap (Organism)"]
+  GroupLabel --> ItemRoadmap
+  ItemTable["ItemTable (Organism)"]
+  GroupLabel --> ItemTable
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Heads a group of rows: its name (a Badge, or in the status sections of ItemTable a StatusLabel) and its count.
+
+### Information
+
+Any count, also 0.
+
+## Variants
+
+### FoldButton
+
+#### Purpose
+
+With `expanded` the label is the fold button of its group.
+
+#### Preview
+
+<Canvas of={Stories.varFoldButton} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### EmptyGroup
+
+#### Purpose
+
+A group without rows still names its count.
+
+#### Preview
+
+<Canvas of={Stories.stateEmptyGroup} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Folded
+
+#### Purpose
+
+A group that folds (`expanded`): the label is a button with `aria-expanded`; folded, the chevron points right and the count stays.
+
+#### Preview
+
+<Canvas of={Stories.stateFolded} />
+
+#### Decisions & Information
+
+- The button is no tab stop (`tabIndex={-1}`) and has no handler: the row that holds it takes Tab and the keys, as the toggle of a tree row does, and a click on the button reaches the row, which folds the group.
+
+## Accessibility
+
+Without `expanded`: plain text in the order name, count; the name names the group. With it: a button named by its content (name and count), `aria-expanded` says open or folded.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

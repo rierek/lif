@@ -33,13 +33,35 @@ describe('toItemFilter', () => {
     });
   });
 
-  it('maps the blocked and blocking flags and the scope', () => {
-    expect(toItemFilter(state({ blocked: true }))).toEqual({ isBlocked: true });
-    expect(toItemFilter(state({ blocking: true }))).toEqual({ hasBlocking: true });
+  it('maps the Blocked and Blocking fields (Yes and No) and the scope', () => {
+    const field = (id: string, choice: { include: string[]; exclude: string[] }) => state({ facets: { [id]: choice } });
+    expect(toItemFilter(field('blocked', { include: ['Yes'], exclude: [] }))).toEqual({ isBlocked: true });
+    expect(toItemFilter(field('blocked', { include: [], exclude: ['Yes'] }))).toEqual({ isBlocked: false });
+    expect(toItemFilter(field('blocking', { include: ['Yes'], exclude: [] }))).toEqual({ hasBlocking: true });
+    expect(toItemFilter(field('blocking', { include: [], exclude: ['Yes'] }))).toEqual({ noBlocking: true });
     expect(toItemFilter(state({ scope: 'x-1' }))).toEqual({ descendantsOf: 'x-1' });
+  });
+
+  it('finds nothing when the Yes/No boxes leave no row, and does not filter when both show', () => {
+    expect(toItemFilter(state({ facets: { blocked: { include: [], exclude: ['Yes', 'No'] } } }))).toEqual({ hasParent: true, noParent: true });
+    expect(toItemFilter(state({ facets: { blocked: { include: ['Yes', 'No'], exclude: [] } } }))).toBeUndefined();
   });
 
   it('leaves out "no value" and a field the server does not know', () => {
     expect(toItemFilter(state({ facets: { priority: { include: [''], exclude: [] }, title: { include: ['a'], exclude: [] } } }))).toBeUndefined();
+  });
+
+  describe('Ready', () => {
+    it('asks the server for the rule of the CLI with one field, and nothing else', () => {
+      expect(toItemFilter(state({ ready: true }))).toEqual({ ready: true });
+    });
+
+    it('keeps the other fields beside it', () => {
+      expect(toItemFilter(state({ ready: true, search: 'a', facets: { type: { include: [], exclude: ['bug'] } } }))).toEqual({ ready: true, search: 'a', excludeType: ['bug'] });
+    });
+
+    it('sends Blocked: Yes with it, which the server answers with nothing', () => {
+      expect(toItemFilter(state({ ready: true, facets: { blocked: { include: ['Yes'], exclude: [] } } }))).toEqual({ ready: true, isBlocked: true });
+    });
   });
 });

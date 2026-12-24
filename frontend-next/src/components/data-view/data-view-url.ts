@@ -11,7 +11,7 @@ const sameSort = (a: UrlBase["sort"], b: UrlBase["sort"]) => sameList(a, b, (x, 
 /**
  * The view state as URL search parameters. A value that equals the default is left out, so the default view has an empty query.
  *
- * - `q` search text, `mode` (not `table`), `blocked=1`, `blocking=1`, `scope=<row id>`.
+ * - `q` search text, `mode` (not `table`), `ready=1`, `scope=<row id>`.
  * - `sort` once per key, `-id` for descending; `hide` once per hidden column. Both are left out when they equal `base`; an empty list that differs from `base` is one empty value (`hide=`).
  * - `f.<field>` once per include value, `x.<field>` once per exclude value, fields in name order so equal states give one URL. `""` is the "no value" choice.
  *
@@ -21,8 +21,7 @@ export function encode(view: DataViewState, base: UrlBase = NONE): URLSearchPara
   const params = new URLSearchParams()
   if (view.search !== "") params.set("q", view.search)
   if (view.mode !== "table") params.set("mode", view.mode)
-  if (view.blocked) params.set("blocked", "1")
-  if (view.blocking) params.set("blocking", "1")
+  if (view.ready) params.set("ready", "1")
   if (view.scope !== null && view.scope !== "") params.set("scope", view.scope)
   if (!sameSort(view.sort, base.sort)) {
     if (view.sort.length === 0) params.append("sort", "")
@@ -69,8 +68,7 @@ export function decode(params: string | URLSearchParams, base: UrlBase = NONE): 
     mode: MODES.find((m) => m === mode) ?? "table",
     search: p.get("q") ?? "",
     facets: Object.fromEntries([...facets].map(([id, choice]): [string, FacetChoice] => [id, { include: [...choice.include], exclude: [...choice.exclude] }])),
-    blocked: p.get("blocked") === "1",
-    blocking: p.get("blocking") === "1",
+    ready: p.get("ready") === "1",
     sort: p.has("sort") ? sort : base.sort.map((key) => ({ ...key })),
     hidden: p.has("hide") ? unique(p.getAll("hide").filter((id) => id !== "")) : [...base.hidden],
     scope: p.get("scope") || null,

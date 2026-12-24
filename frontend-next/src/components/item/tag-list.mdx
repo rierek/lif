@@ -1,0 +1,83 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './tag-list.stories';
+
+<Meta of={Stories} />
+
+# TagList
+
+## Purpose
+
+The tags of an item as round pills in a wrapping row. Use it under the title of an item (the item drawer header). A tag in a table cell stays plain text.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  TagList["TagList (Molecule)"]:::self
+  Badge["Badge (Molecule)"]
+  Badge -->|"appearance=pill"| TagList
+  List["List (Molecule)"]
+  List -->|"direction=row, label=Tags"| TagList
+  ItemMeta["ItemMeta (Molecule)"]
+  TagList --> ItemMeta
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  TagList --> ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Tags sit under the title as pills, not in the properties (owner direction 2026-12-19, plan sec. 20.5.1, beans-d3tb).
+- Round pills (draft D1, owner decision 2026-12-19): the one exception to the angular shapes of DESIGN.md, because a tag is a free word a person gave the item, not a state or a control.
+
+## Variants
+
+### ManyTags
+
+#### Purpose
+
+Many tags in a narrow column: the row wraps, no pill is cut.
+
+#### Preview
+
+<Canvas of={Stories.varManyTags} />
+
+#### Decisions & Information
+
+None.
+
+## States
+
+### ItemUntagged
+
+#### Purpose
+
+An item without tags: nothing renders, so no empty row takes room.
+
+#### Preview
+
+<Canvas of={Stories.stateItemUntagged} />
+
+#### Decisions & Information
+
+None.
+
+## Accessibility
+
+A list named "Tags"; each tag is a list item with its text. The pills hold no control.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

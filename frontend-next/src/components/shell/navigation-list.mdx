@@ -1,0 +1,87 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './navigation-list.stories';
+
+<Meta of={Stories} />
+
+# NavigationList
+
+## Purpose
+
+The links to the places of the app as one navigation landmark, the link of the current place marked. Sidebar and BottomNavigation compose it, each in its own density.
+
+Use it for the main navigation between places. Links inside a page, or a list of items, are no NavigationList.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  NavigationList["NavigationList (Molecule)"]:::self
+  Icon["Icon (Atom)"]
+  Icon --> NavigationList
+  BottomNavigation["BottomNavigation (Organism)"]
+  NavigationList -->|"density=tab"| BottomNavigation
+  Sidebar["Sidebar (Organism)"]
+  NavigationList -->|"density=row"| Sidebar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- One Molecule for the markup of the navigations (`<nav>`, links, `aria-current`): two callers, so the seam is real (plan, sec. 14 and 20.6).
+- The current place keeps the brand wash it had in the shell. Every link shows its glyph; in the `row` density the glyph sits in the icon column of the Sidebar (14 px inside the link), so it does not move when the names fade.
+
+### Information
+
+Each link is plain or current (`aria-current="page"`, set by the router).
+
+## Variants
+
+### Tab
+
+#### Purpose
+
+Glyph above a small name, the tabs sharing the width (the bottom bar of a phone).
+
+#### Preview
+
+<Canvas of={Stories.varTab} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Collapsed
+
+#### Purpose
+
+The names fade out (`collapsed`); each link keeps its name as accessible name and as the native tooltip (`title`), and the glyph stays where it was.
+
+#### Preview
+
+<Canvas of={Stories.stateCollapsed} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `navigation` landmark named Main (`label`). The router marks the current link with `aria-current="page"`; it shows bold on the brand wash. Every link is at least 44 px high; the glyphs are hidden from assistive technology, the name is the text.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

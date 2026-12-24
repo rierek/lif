@@ -1,0 +1,83 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './sheet-stack.stories';
+
+<Meta of={Stories} />
+
+# SheetStack
+
+## Purpose
+
+The steps of a stack of drawers side by side in the side column of a SplitView: older steps as spines, the newest as full sheets, each in a column of its own.
+
+Use it with `SplitView` when one sheet is not enough: the item drawers that a person dives into from relation to relation. It knows no item; the host decides which steps fold.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SheetStack["SheetStack (Layout)"]:::self
+  ItemDetails["ItemDetails (Page)"]
+  SheetStack --> ItemDetails
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick D2 (beans-xfn3): up to two full sheets beside the list, the older steps as spines.
+- Each sheet has a column element of its own, so the sheet docks into it like a single side sheet does.
+
+### Information
+
+The side column of the SplitView takes its width from `sideWidth`; `src/lib/sheet-stack.ts` computes it from the number of steps.
+
+## Variants
+
+### TwoSheets
+
+#### Purpose
+
+Two sheets in full beside one spine: each sheet has a column of its own.
+
+#### Preview
+
+<Canvas of={Stories.varTwoSheets} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Expanded
+
+#### Purpose
+
+The newest sheet takes the whole column, the spines are gone.
+
+#### Preview
+
+<Canvas of={Stories.stateExpanded} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The stack adds no landmark: the side column is the `complementary` landmark of the SplitView, each sheet a dialog named by its title, each spine a button.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -1,0 +1,131 @@
+/*
+ * lif theme: the roles, fonts, sizes, motion and shape lif adds to the FEK theme (fek-theme.css).
+ * Components use these names; the values below are the defaults. A Lab page may override them from a
+ * Storybook-only `lab.css`.
+ *
+ * Text colours pass AA contrast: `--text-dim` on every surface of the ladder (inset, the hover surface, included);
+ * `--text-faint` only on canvas, shell and group, never on tile or inset.
+ * Rows recede by colour, never by opacity.
+ */
+
+:root {
+  /* text colours */
+  --text-dim: #526077;
+  --text-faint: #5f6d82;
+
+  /* fonts */
+  --font-ui: 'Geist Variable', sans-serif;
+  --font-code: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* control and row sizes */
+  --control-height: 1.75rem;
+  --control-height-coarse: 2.75rem;
+  --row-height: 2rem;
+  --row-height-group: 2.25rem;
+
+  /* motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-hover: 140ms;
+  --motion-open: 260ms;
+
+  /* shape */
+  --radius: 2px; /* DESIGN.md: "Angular, with hard edges" */
+}
+
+/*
+ * Workflow tones drawn as glyphs and icons (src/lib/tone.ts) need 3:1 against the surface (WCAG 1.4.11).
+ * On a light surface the Catppuccin tones do not (peach 2.98:1 on canvas, yellow 2.4:1), so they are mixed
+ * with black by this share; at 20% the weakest tone (yellow) reaches 3.65:1 on canvas and shell.
+ * Dark surfaces need no mix.
+ */
+:root {
+  --tone-darken: 20%;
+  --tone-shade: black;
+}
+
+.dark {
+  --tone-darken: 0%;
+  --text-dim: #9aa7ba;
+  --text-faint: #8f9db2;
+}
+
+/* Derived from the palette, so they follow it. Declared for :root and .dark like the shadcn aliases. */
+:root, .dark {
+  /* lines and washes */
+  --hairline: color-mix(in srgb, var(--border) 60%, transparent);
+  --wash: color-mix(in srgb, var(--text) 3%, transparent);
+  --wash-current: color-mix(in srgb, var(--text) 5.5%, transparent);
+
+  /* the brand word mark: Catppuccin Mauve, as the README banner shows it */
+  --brand-mark: var(--ctp-mauve);
+}
+
+/* Compact on a fine pointer (above); 44 px touch targets under a coarse pointer (DESIGN.md). */
+@media (pointer: coarse) {
+  :root {
+    --control-height: var(--control-height-coarse);
+    --row-height: var(--control-height-coarse);
+    --row-height-group: var(--control-height-coarse);
+  }
+}
+
+/* Simulates a coarse pointer on a fine one (stories, tests). Permanent: the Coarse stories rely on it. */
+[data-pointer='coarse'] {
+  --control-height: var(--control-height-coarse);
+  --row-height: var(--control-height-coarse);
+  --row-height-group: var(--control-height-coarse);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* The text roles of the Text atom: size, line height and weight; the values are the Tailwind steps they replace. */
+@theme {
+  /* text roles */
+  --text-heading: 1.125rem;
+  --text-heading--line-height: calc(1.75 / 1.125);
+  --text-heading--font-weight: 600;
+  --text-title: 0.875rem;
+  --text-title--line-height: calc(1.25 / 0.875);
+  --text-body: 0.875rem;
+  --text-body--line-height: calc(1.25 / 0.875);
+  --text-description: 0.875rem;
+  --text-description--line-height: calc(1.25 / 0.875);
+  --text-label: 0.875rem;
+  --text-label--line-height: calc(1.25 / 0.875);
+  --text-label--font-weight: 500;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: calc(1 / 0.75);
+  --text-id: 0.75rem;
+  --text-id--line-height: calc(1 / 0.75);
+  --text-code: 0.875rem;
+  --text-code--line-height: calc(1.25 / 0.875);
+}
+
+@theme inline {
+  --color-text-dim: var(--text-dim);
+  --color-text-faint: var(--text-faint);
+  --color-hairline: var(--hairline);
+  --color-wash: var(--wash);
+  --color-wash-current: var(--wash-current);
+  --color-brand-mark: var(--brand-mark);
+
+  --font-sans: var(--font-ui);
+  --font-heading: var(--font-ui);
+  --font-mono: var(--font-code);
+
+  --radius-xs: 1px;
+  --radius-sm: var(--radius);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
+}

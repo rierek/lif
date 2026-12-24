@@ -1,0 +1,60 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './connection-indicator.stories';
+
+<Meta of={Stories} />
+
+# ConnectionIndicator
+
+## Purpose
+
+The one indicator of the live feed: the state as text, a supporting dot, the hint in the tooltip.
+
+TopNavigation shows it once.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ConnectionIndicator["ConnectionIndicator (Molecule)"]:::self
+  StatusIndicator["StatusIndicator (Atom)"]
+  StatusIndicator --> ConnectionIndicator
+  TopNavigation["TopNavigation (Organism)"]
+  ConnectionIndicator --> TopNavigation
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Registered with its story in wave 6d; unchanged.
+
+### Information
+
+Live, stale or read-only.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A `status`: a change of state is announced. The text names the state; the colour only supports it.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -1,0 +1,71 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './detail-grid.stories';
+
+<Meta of={Stories} />
+
+# DetailGrid
+
+## Purpose
+
+Sections of a detail view in one column in reading order; from a wide container the side sections move to a column beside the main ones.
+
+Use it for the content of one record (the item detail). A list beside a panel is SplitView.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DetailGrid["DetailGrid (Layout)"]:::self
+  ItemContent["ItemContent (Organism)"]
+  DetailGrid --> ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Split out of ItemContent (wave 6d) so ItemContent only composes. The grid placement (side sections spanning the main rows, the file below them) stays as it was.
+- Each main section is wrapped in a cell pinned to column 1; the slots take the sections as arrays, so the count of main rows follows from them.
+
+### Information
+
+One column or two, by the width of its container (`@3xl`).
+
+## Variants
+
+### Wide
+
+#### Purpose
+
+A wide container: the side sections move beside the main ones, the file below the properties.
+
+#### Preview
+
+<Canvas of={Stories.varWide} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+An `article`. The DOM and Tab order is the reading order of the one-column form; the two-column form only places, it does not reorder.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

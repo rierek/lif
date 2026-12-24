@@ -86,6 +86,8 @@ export interface DataTableProps<T> {
   rows: readonly T[]
   columns: readonly Column<T>[]
   rowKey: (row: T) => string
+  /** The step of the surface ladder of a row that stands out, a group heading say; the other rows stay on the page tone. */
+  rowSurface?: (row: T) => "shell" | "group" | undefined
   /** Controlled. The table changes it only through `onViewChange`; the host keeps it. */
   view: TableView
   onViewChange: (view: TableView) => void
@@ -239,6 +241,9 @@ function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data }: {
   )
 }
 
+// Written out in full for Tailwind.
+const SURFACE = { shell: "bg-shell hover:bg-group", group: "bg-group hover:bg-tile" } as const
+
 function BodyRow<T>({
   row,
   index,
@@ -249,6 +254,7 @@ function BodyRow<T>({
   labels,
   height,
   autoScroll,
+  surface,
   onFocus,
   onMove,
   onSelect,
@@ -266,6 +272,7 @@ function BodyRow<T>({
   height: number | undefined
   /** Scroll the page to the row when it becomes the selected one. A virtual table scrolls its own window instead. */
   autoScroll: boolean
+  surface: "shell" | "group" | undefined
   onFocus: () => void
   /** A row key press: true when it moved focus. */
   onMove: (key: string, index: number) => boolean
@@ -300,7 +307,7 @@ function BodyRow<T>({
       style={height === undefined ? undefined : { height }}
       onClick={() => onSelect?.(data)}
       onDoubleClick={() => onOpen?.(data)}
-      className={cn("cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : "hover:bg-inset")}
+      className={cn("cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : "hover:bg-inset", surface && SURFACE[surface])}
     >
       {row.getVisibleCells().map((cell, index) => {
         const column = columns.get(cell.column.id)!
@@ -333,6 +340,7 @@ export function DataTable<T>({
   rows,
   columns,
   rowKey,
+  rowSurface,
   view,
   onViewChange,
   selected,
@@ -562,6 +570,7 @@ export function DataTable<T>({
                   labels={labels}
                   height={virtual?.rowHeight}
                   autoScroll={!virtual}
+                  surface={rowSurface?.(row.original)}
                   onFocus={() => {
                     wanted.current = null
                     setFocusKey(row.id)

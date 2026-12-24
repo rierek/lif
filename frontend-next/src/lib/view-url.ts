@@ -1,17 +1,69 @@
-import { FACET_FIELDS } from '@/components/find/item-filter';
+import { FACET_FIELDS, YES } from '@/components/find/item-filter';
 import { decode, encode, type DataViewState, type UrlBase } from '@/components/data-view/data-view';
 
 /**
- * What the items view starts with: the default order (no sort), the tag column hidden, and on a narrow window also Type, Priority and ID,
+ * What the items view starts with: the default order (no sort), the tag column hidden, and on a narrow window also Type, Blocked, Priority and ID,
  * so the title fits. A state equal to it leaves the URL clean; a column choice is written against it (`viewToSearch`).
  */
-export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narrow ? ['type', 'priority', 'id', 'tags'] : ['tags'] });
+export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narrow ? ['type', 'blocked', 'priority', 'id', 'tags'] : ['tags'] });
 
 /**
  * The router keeps the data-view query string whole under `view`, so repeated parameters (`f.status=a&f.status=b`) survive.
- * `item` is the open item of the drawer; it is not a view parameter and travels beside it.
+ * `item` is the stack of open item drawers, the first step first (`item=a&item=b`); it is not a view parameter and travels beside it.
+ * An old link with one `item` is a stack of one. The string also carries the page settings (`readPage`).
  */
-export type ViewSearch = { view?: string; item?: string };
+export type ViewSearch = { view?: string; item?: readonly string[] };
+
+/** The views of the items page, in the order of the switch; the first is the default and writes no parameter. A new view joins here. */
+export const ITEMS_VIEWS = ['list', 'roadmap'] as const;
+export type ItemsView = (typeof ITEMS_VIEWS)[number];
+
+/** What the page itself holds, beside the data view. They are no data-view parameters and survive every change of it. */
+export interface PageSettings {
+  /** The view: the table (List) or the tree by line (Roadmap). */
+  view: ItemsView;
+  /** Roadmap: done work is hidden. */
+  hideDone: boolean;
+  /** Roadmap: runs of done siblings fold into one row. */
+  fold: boolean;
+  /** Roadmap: the progress columns (bar, percentage, done of all) show. */
+  progress: boolean;
+}
+
+const PAGE_KEYS = ['view', 'hidedone', 'fold', 'progress'];
+
+/**
+ * The page settings ride in the view string beside the data-view parameters: `view=roadmap`, `hidedone=1`, `fold=0`, `progress=0`.
+ * (The router's `view` search key holds that whole string; this `view` is one parameter inside it.)
+ */
+export const readPage = (search: ViewSearch): PageSettings => {
+  const params = new URLSearchParams(search.view ?? '');
+  const view = ITEMS_VIEWS.find((name) => name === params.get('view')) ?? ITEMS_VIEWS[0];
+  return { view, hideDone: params.get('hidedone') === '1', fold: params.get('fold') !== '0', progress: params.get('progress') !== '0' };
+};
+
+/** `search` with the page settings written into its view string; a default leaves no parameter. */
+export const withPage = (search: ViewSearch, settings: PageSettings): ViewSearch => {
+  const params = new URLSearchParams(search.view ?? '');
+  for (const key of PAGE_KEYS) params.delete(key);
+  if (settings.view !== ITEMS_VIEWS[0]) params.set('view', settings.view);
+  if (settings.hideDone) params.set('hidedone', '1');
+  if (!settings.fold) params.set('fold', '0');
+  if (!settings.progress) params.set('progress', '0');
+  return { ...search, view: params.toString() || undefined };
+};
+
+/**
+ * `/roadmap` was the page of the Roadmap before it became a view of the items page. An old link keeps its search keys and its open
+ * item; `layout=list` (the flat list the Roadmap had) becomes the List view, any other link the Roadmap view.
+ */
+export const roadmapRedirect = (search: ViewSearch): ViewSearch => {
+  const params = new URLSearchParams(search.view ?? '');
+  const view = params.get('layout') === 'list' ? ITEMS_VIEWS[0] : 'roadmap';
+  params.delete('layout');
+  const kept = { ...search, view: params.toString() || undefined };
+  return withPage(kept, { ...readPage(kept), view });
+};
 
 /** A malformed escape (`%E0%A4%A`) is no item: the page opens without a drawer instead of failing. */
 const decodeItem = (value: string): string | undefined => {
@@ -22,21 +74,23 @@ const decodeItem = (value: string): string | undefined => {
   }
 };
 
-/** Splits the `item` parameter off the query string; the rest stays byte for byte (a view string is compared and re-encoded elsewhere). */
+/** Splits the `item` parameters off the query string; the rest stays byte for byte (a view string is compared and re-encoded elsewhere). */
 export const parseSearch = (search: string): Record<string, unknown> => {
-  let item: string | undefined;
+  const item: string[] = [];
   const rest: string[] = [];
   for (const part of search.replace(/^\?/, '').split('&')) {
     if (part === '') continue;
-    if (part.startsWith('item=')) item ??= decodeItem(part.slice(5));
-    else rest.push(part);
+    if (part.startsWith('item=')) {
+      const id = decodeItem(part.slice(5));
+      if (id) item.push(id);
+    } else rest.push(part);
   }
-  return { view: rest.join('&'), ...(item ? { item } : {}) };
+  return { view: rest.join('&'), ...(item.length > 0 ? { item } : {}) };
 };
 
 export const stringifySearch = (search: Record<string, unknown>): string => {
-  const parts = [typeof search.view === 'string' ? search.view : '', typeof search.item === 'string' && search.item !== '' ? `item=${encodeURIComponent(search.item)}` : ''];
-  const text = parts.filter((part) => part !== '').join('&');
+  const item = Array.isArray(search.item) ? search.item.map((id) => `item=${encodeURIComponent(String(id))}`) : [];
+  const text = [typeof search.view === 'string' ? search.view : '', ...item].filter((part) => part !== '').join('&');
   return text === '' ? '' : `?${text}`;
 };
 
@@ -74,7 +128,7 @@ function readHidden(params: URLSearchParams, base: UrlBase): string[] {
  */
 function cleanFacets(facets: DataViewState['facets']): DataViewState['facets'] {
   const clean: DataViewState['facets'] = {};
-  for (const field of Object.keys(FACET_FIELDS)) {
+  for (const field of FACET_FIELDS) {
     const choice = facets[field];
     if (!choice) continue;
     const include = choice.include.filter((v) => !choice.exclude.includes(v));
@@ -95,5 +149,16 @@ export const searchToView = (search: ViewSearch, narrow = false): DataViewState 
   params.delete('hide');
   params.delete('show');
   const state = { ...decode(params.toString(), base), hidden };
-  return { ...state, facets: cleanFacets(state.facets), sort: state.sort.filter((key) => key.id !== 'relevance') };
+  return { ...state, facets: cleanFacets(withLegacyFlags(state.facets, params)), sort: state.sort.filter((key) => key.id !== 'relevance') };
 };
+
+/** `blocked=1` and `blocking=1` were two switches of the bar. An old link still reads: each is now the field of that name set to Yes. */
+function withLegacyFlags(facets: DataViewState['facets'], params: URLSearchParams): DataViewState['facets'] {
+  const next = { ...facets };
+  for (const field of ['blocked', 'blocking']) {
+    if (params.get(field) !== '1') continue;
+    const choice = next[field] ?? { include: [], exclude: [] };
+    next[field] = { ...choice, include: [...new Set([...choice.include, YES])] };
+  }
+  return next;
+}

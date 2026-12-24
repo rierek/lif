@@ -1,0 +1,50 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './iconography.stories';
+
+<Meta of={Stories} />
+
+# Iconography
+
+## Purpose
+
+Show the glyphs of the web UI: the lif status shapes, the glyph of each type and status of the workflow, the icon sizes and the hit area of an icon button.
+
+## Content
+
+### Catalog
+
+The lif glyphs of `src/lib/glyphs.ts`: the status shapes, drawn on 16 px like the lucide icons beside them.
+
+<Canvas of={Stories.Catalog} />
+
+### TypeGlyphs
+
+The glyph of each configured type: the default of a built-in type, else a neutral shape, in the type colour.
+
+<Canvas of={Stories.TypeGlyphs} />
+
+### StatusGlyphs
+
+The shape of each configured status, from traits and config order: the open statuses walk half, empty, dashed, dot, ring; the first archive status is a check, further ones a cross.
+
+<Canvas of={Stories.StatusGlyphs} />
+
+### Sizes
+
+The two sizes of the Icon atom: 1 rem and 0.875 rem.
+
+<Canvas of={Stories.Sizes} />
+
+### TouchTarget
+
+The hit area of an icon button: `--control-height` for the default size; the small 24 px box grows its hit area to the row height.
+
+<Canvas of={Stories.TouchTarget} />
+
+## Token source
+
+`src/lib/glyphs.ts` (status shapes, default type glyphs), the workflow colours (`src/styles/ctp-tones.css`), `src/styles/lif-theme.css` (`--control-height`, `--row-height`). Glyphs and values come from the code and the browser, so this page cannot drift.
+
+## Notes
+
+Every icon draws through the Icon atom; a lif glyph is made with `createLucideIcon`, so it renders like a lucide icon. A status never hangs on colour alone: each status has its own shape.

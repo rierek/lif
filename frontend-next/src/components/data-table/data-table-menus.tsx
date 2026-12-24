@@ -1,6 +1,7 @@
 import { Menu } from "@base-ui/react/menu"
 import { useRef, type ReactNode, type RefObject } from "react"
 
+import { MENU_HEADING, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
 import { cn } from "@/lib/utils"
 
 import { withFacet, withHidden, withSortOnly, withSortThen, MAX_SORT, type Column, type Facet, type RowAction, type TableView } from "./data-table-model"
@@ -10,10 +11,9 @@ import type { Highlight } from "./menu-trigger"
 // The popups of the table's menus. `data-table.tsx` imports this file on the first press or focus of a trigger,
 // so the Base UI menu code stays out of the first load. The triggers are plain buttons there; this file owns what opens.
 
-const POPUP = "max-h-[min(28rem,70vh)] min-w-52 overflow-auto rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none"
-export const ITEM =
-  "flex min-h-8 cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 outline-none data-disabled:opacity-60 data-highlighted:bg-inset"
-export const GROUP_LABEL = "px-2 pt-2 pb-1 text-xs font-semibold text-text-muted"
+const POPUP = cn("max-h-[min(28rem,70vh)] min-w-52 overflow-auto", MENU_SURFACE)
+export const ITEM = MENU_ROW
+export const GROUP_LABEL = MENU_HEADING
 
 export const Check = () => (
   <svg viewBox="0 0 16 16" aria-hidden className="size-3.5 shrink-0 fill-none stroke-current stroke-2">

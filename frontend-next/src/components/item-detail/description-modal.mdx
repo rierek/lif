@@ -1,0 +1,60 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './description-modal.stories';
+
+<Meta of={Stories} />
+
+# DescriptionModal
+
+## Purpose
+
+The whole description of an item in a wide dialog with a reading width.
+
+ItemContent loads it on the first click of "Read full description".
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DescriptionModal["DescriptionModal (Organism)"]:::self
+  GatedMarkdown["GatedMarkdown (Molecule)"]
+  GatedMarkdown -->|"readingWidth=true"| DescriptionModal
+  ItemContent["ItemContent (Organism)"]
+  DescriptionModal --> ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- An Organism on the FEK Dialog (catalogue 46); registered with its story in wave 6d.
+
+### Information
+
+One look.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A modal dialog named `<title>: description`; the focus returns to the button that opened it.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

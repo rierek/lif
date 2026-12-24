@@ -1,0 +1,78 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './navigation-toggle.stories';
+
+<Meta of={Stories} />
+
+# NavigationToggle
+
+## Purpose
+
+Collapses the Sidebar to its glyph column and expands it back, so a narrow desktop or a tablet keeps room for the views.
+
+Use it once, in the first row under the brand mark of the Sidebar. A phone has no navigation beside the page and no toggle.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  NavigationToggle["NavigationToggle (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button --> NavigationToggle
+  Sidebar["Sidebar (Organism)"]
+  NavigationToggle --> Sidebar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Collapsed is the same Sidebar with glyphs only (56 px), expanded the Sidebar with names (224 px), on desktop and tablet alike. The toggle is one fixed place, the first row of the icon column, in both states (owner feedback, 2026-12-19; plan sec. 20.6).
+- Until the person chooses, the width decides: a desktop expanded, a tablet collapsed. The choice persists per browser (`src/lib/use-navigation-collapsed.ts`, key `lif.navigation`) and then holds at every width except a phone.
+- No keyboard shortcut. The width animation belongs to the Sidebar.
+
+### Information
+
+A ghost button: `PanelLeftClose` when expanded, `PanelLeftOpen` when collapsed. The text beside the glyph (`children`) is the Sidebar's; the accessible name stays "Collapse navigation" or "Expand navigation".
+
+## Variants
+
+None.
+
+## States
+
+### Collapsed
+
+#### Purpose
+
+In the collapsed Sidebar: it expands the navigation.
+
+#### Preview
+
+<Canvas of={Stories.stateCollapsed} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A button named "Collapse navigation" or "Expand navigation", with `aria-expanded` and `aria-controls` on the navigation column (the aside of AppShell). The Sidebar stays mounted across a toggle, so the focus stays on the toggle. Under a coarse pointer it is a 44 px target.
+
+A click flips `aria-expanded`, the glyph and the name.
+
+<Canvas of={Stories.interactionToggle} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

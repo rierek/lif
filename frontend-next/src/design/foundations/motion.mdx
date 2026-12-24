@@ -1,0 +1,38 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './motion.stories';
+
+<Meta of={Stories} />
+
+# Motion
+
+## Purpose
+
+Show the durations and the curve of every transition, and how reduced motion turns them off.
+
+## Content
+
+### Durations
+
+How long a hover and an opening take.
+
+<Canvas of={Stories.Durations} />
+
+### Easing
+
+The exponential ease-out curve: a fast start that settles.
+
+<Canvas of={Stories.Easing} />
+
+### ReducedMotion
+
+The setting of this browser; under `reduce`, lif-theme.css turns animation and transition off.
+
+<Canvas of={Stories.ReducedMotion} />
+
+## Token source
+
+`src/styles/lif-theme.css` (`--motion-hover`, `--motion-open`, `--ease-out-expo`). Names come from these files as text; values come from the browser, so this page cannot drift from the tokens.
+
+## Notes
+
+Standard Tailwind transitions take these tokens; no part sets its own duration.

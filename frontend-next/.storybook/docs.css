@@ -3,3 +3,13 @@
 .sbdocs-content ol:not(.docs-story ol) {
   list-style: decimal;
 }
+
+/* On a phone a wide table (the props table, a register table) scrolls inside its own box, so no docs page scrolls sideways.
+   Wider screens keep the table layout that fills the column. */
+@media (max-width: 40rem) {
+  .sbdocs-content table:not(.docs-story table) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}

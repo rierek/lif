@@ -1,0 +1,62 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './colors.stories';
+
+<Meta of={Stories} />
+
+# Colors
+
+## Purpose
+
+Show every colour token of the web UI in the light and the dark theme, so a part picks a role, never a value.
+
+## Content
+
+### Surfaces
+
+The surface ladder: canvas, shell, group, tile, inset. Nest steps in order.
+
+<Canvas of={Stories.Surfaces} />
+
+### Text
+
+`text` and `text-muted` from FEK; `text-dim` and `text-faint` from lif for rows that recede (AA only on canvas, shell and group).
+
+<Canvas of={Stories.Text} />
+
+### Lines
+
+Borders and the lif hairline, hover wash and current wash.
+
+<Canvas of={Stories.Lines} />
+
+### Brand
+
+The brand fill, the text on it, its soft fill, and the focus ring.
+
+<Canvas of={Stories.Brand} />
+
+### Status
+
+Strong colours for text and icons, soft colours for fills.
+
+<Canvas of={Stories.Status} />
+
+### Tones
+
+The Catppuccin tones that a workflow colour in `.lif.yml` names; drawn as glyphs they are darkened on light surfaces.
+
+<Canvas of={Stories.Tones} />
+
+### Aliases
+
+The shadcn names, mapped to FEK roles; only FEK and shadcn parts use them.
+
+<Canvas of={Stories.Aliases} />
+
+## Token source
+
+`src/styles/fek-theme.css` (roles, FEK copy, byte-equal to FEK), `src/styles/lif-theme.css` (lif colours), `src/styles/ctp-tones.css` (tones). Names come from these files as text; values come from the browser, so this page cannot drift from the tokens.
+
+## Notes
+
+Layers: tones are the only primitives; FEK roles have none below them. Red marks errors. Meaning never hangs on colour alone: a status also has a shape.

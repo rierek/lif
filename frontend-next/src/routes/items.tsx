@@ -1,189 +1,197 @@
-import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { isFiltered, tagOptions } from '@/components/find/facet-state';
-import { toItemFilter } from '@/components/find/item-filter';
-import { FindBar } from '@/components/find/find-bar';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { CircleQuestionMark } from 'lucide-react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import ItemsList from '@/routes/items-list';
+import type { RoadmapCount } from '@/routes/roadmap-view';
+import { tagOptions } from '@/components/find/facet-state';
 import { findColumns } from '@/components/find/find-columns';
-import { FoundNothing } from '@/components/find/found-nothing';
-import { DataTableColumnsMenu } from '@/components/data-table/data-table';
+import { toItemFilter } from '@/components/find/item-filter';
+import { ItemToolbar } from '@/components/find/item-toolbar';
+import { ViewSettingsMenu } from '@/components/find/view-settings-menu';
+import { ViewSwitcher } from '@/components/find/view-switcher';
 import { toTableView } from '@/components/data-view/data-view';
-import { ItemsTable, itemsColumns } from '@/components/items-table/items-table';
-import { useRoomBelow } from '@/components/items-table/use-fill-height';
+import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import type { DataViewState } from '@/components/data-view/data-view';
-import { closeStep, OPENED_HERE } from '@/lib/history';
-import { orderRows, type OrderConfig } from '@/lib/order';
+import { PageHeader } from '@/components/shell/page-header';
+import { Button } from '@/components/ui/button';
+import { SplitView } from '@/components/ui/split-view';
+import { Stack } from '@/components/ui/stack';
+import { Text } from '@/components/ui/text';
+import { blockingIds, useBlockedIds } from '@/lib/blocked';
+import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
-import { useDesk } from '@/lib/use-desk';
-import { useNarrowArea } from '@/lib/use-narrow';
-import { useConnectionState, useSnapshot } from '@/lib/use-items';
-import { searchToView, viewToSearch } from '@/lib/view-url';
+import { useSnapshot } from '@/lib/use-items';
+import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
+import { useItemSheet } from '@/lib/use-item-sheet';
+import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
+import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
-import { cn } from '@/lib/utils';
 
-// The drawer and its content stay out of the first load.
-const ItemDrawer = lazy(() => import('@/routes/item-drawer'));
+// The side sheet and its content, the help dialog and the Roadmap view stay out of the first load.
+const loadHelp = () => import('@/components/shell/help-dialog');
+const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })));
+const ItemDetails = lazy(() => import('@/routes/item-details'));
+const RoadmapView = lazy(() => import('@/routes/roadmap-view'));
 
-const TABLE = '[role="grid"][aria-label="Items"]';
-
+/**
+ * The items page: one header and one search, filter and sort bar over the same items in two views, List (the table with its
+ * status sections) and Roadmap (the tree by line). The bar is the page's, so it stands while a view loads. The view and the
+ * Roadmap settings live in the URL beside the data view (`lib/view-url.ts`); an open item shows in the side sheet.
+ */
 export function ItemsPage() {
   const navigate = useNavigate();
-  const { history } = useRouter();
   const search = useSearch({ from: '/items' });
-  const itemId = search.item ?? null;
-  const desk = useDesk();
-  const [dock, setDock] = useState<HTMLElement | null>(null);
-  // The docked panel fills the column down to the end of the main area, so its bottom edge is on screen.
-  const room = useRoomBelow(dock);
-  const [expanded, setExpanded] = useState(false);
-  // The drawer loads on the first open and stays mounted after it; its content keeps the last item while the panel leaves.
-  const [shown, setShown] = useState(itemId);
-  if (itemId !== null && itemId !== shown) setShown(itemId);
-  // The column stays until the panel has left, so the drawer is not moved out of it (and re-mounted as a modal) while it exits.
-  const [held, setHeld] = useState(itemId !== null);
-  if (itemId !== null && !held) setHeld(true);
+  const sheet = useItemSheet();
+  const { rows: all } = useSnapshot();
+  const workflow = useWorkflow();
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
   const [area, setArea] = useState<HTMLElement | null>(null);
   const narrow = useNarrowArea(area);
+  // The page area is the list and the side column together (the frame of the list): two full drawers need room for both and a readable list.
+  const sheets = sheetsFor(sheet.shown.length, useWidthRem(area?.parentElement ?? null));
   const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
-  const { rows: all } = useSnapshot();
-  const workflow = useWorkflow();
-  const live = useConnectionState() === 'live';
-
-  const filter = useMemo(() => toItemFilter(state), [state]);
-  const found = useFound(filter);
-
-  const config = useMemo<OrderConfig>(
-    () => ({
-      statuses: workflow.statuses.map((e) => e.name),
-      priorities: workflow.priorities.map((e) => e.name),
-      types: workflow.types.map((e) => e.name),
-      defaultPriority: workflow.defaults.priority
-    }),
-    [workflow]
-  );
-  const searching = state.search.trim() !== '';
-  const rows = useMemo(() => orderRows(found.rows, state.sort, searching, config), [found.rows, state.sort, searching, config]);
+  const page = readPage(search);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
-  // Every other change is one Back step.
-  // A view change keeps the open item. It also drops the mark of the open: the entry below is no longer the page as it was.
+  // Every other change is one Back step. The page settings and the open item stay.
+  // A view change drops the mark of the open: the entry below is no longer the page as it was.
   const change = useCallback(
     (next: DataViewState, replace = false) =>
-      navigate({ to: '.', search: (prev) => ({ ...viewToSearch(next, narrow, prev), item: prev.item }), replace, state: () => ({}) }),
+      navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item }), replace, state: () => ({}) }),
     [navigate, narrow]
   );
-  const scopeTo = useCallback((scope: string) => change({ ...state, scope }, true), [change, state]);
+  // Switching the view is one Back step, with search, filters, sort, scope and the open item as they are. A setting replaces the
+  // entry: it is no step of the view to go back to.
+  const switchView = (view: ItemsView) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
+  const setSettings = (next: Partial<PageSettings>) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace: true });
 
-  // Opening from the closed state pushes an entry (marked); switching replaces it, so one Back closes however many items were read.
-  const openItem = (id: string) =>
-    navigate({ to: '.', search: (prev) => ({ ...prev, item: id }), ...(itemId ? { replace: true, state: true as const } : { state: OPENED_HERE }) });
-  // Close undoes the open: back one step when the open added the entry, else a replace. `back()` is asynchronous and `item`
-  // stays until it lands, so a second close before that must not go back again.
-  const closing = useRef(false);
-  const closeItem = () => {
-    if (!itemId || closing.current) return;
-    if (closeStep(history) === 'back') {
-      closing.current = true;
-      history.back();
-    } else navigate({ to: '.', search: (prev) => ({ ...prev, item: undefined }), replace: true, state: true });
+  const found = useFound(useMemo(() => toItemFilter(state), [state]));
+  const roadmap = page.view === 'roadmap';
+  // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
+  // the done work); until it has, or in List, the count is that of the search and filters.
+  const [counted, setCounted] = useState<RoadmapCount | null>(null);
+  const count = (roadmap && counted) || { rows: found.rows, total: all.size };
+  const blocked = useBlockedIds();
+  const blocking = useMemo(() => blockingIds([...all.values()], (status) => workflow.status(status).archive), [all, workflow]);
+  const columns = useMemo(() => findColumns(workflow, tagOptions(all.values()), { blocked, blocking }), [workflow, all, blocked, blocking]);
+  const scopes = useMemo(
+    () =>
+      [...scopableIds(all.values())]
+        .flatMap((id) => all.get(id) ?? [])
+        .map((row) => ({ value: row.id, label: row.title }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [all]
+  );
+  const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
+
+  // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button, or on `?` in the tree.
+  const [help, setHelp] = useState(false);
+  const [helpAsked, setHelpAsked] = useState(false);
+  const askHelp = () => {
+    setHelpAsked(true);
+    setHelp(true);
   };
-
-  // At close the focus returns to the row of the item that was open, looked up by the id in its title cell (the row is no longer
-  // selected, and a virtual list may have dropped the node). A row that is not rendered (scrolled away, filtered out, no such item)
-  // gives the focus to the grid's tab stop, else to the table, else (no grid) to the search box. A list hidden by the expanded drawer takes no focus: it waits for
-  // the end of the exit.
-  const openId = useRef<string | null>(null);
-  const left = useRef<string | null>(null);
-  const focusLater = useRef(false);
-  const returnFocus = () => {
-    const table = document.querySelector<HTMLElement>(TABLE);
-    const mark = left.current ? table?.querySelector(`[data-id="${CSS.escape(left.current)}"]`) : null;
-    let target = mark?.closest<HTMLElement>('tr') ?? table?.querySelector<HTMLElement>('tr[tabindex="0"]');
-    if (!target && table) {
-      table.tabIndex = -1; // a table takes the focus only by script
-      target = table;
-    }
-    // No grid is drawn when the search or a filter leaves no row: the search box is the way on.
-    target ??= document.querySelector<HTMLElement>('input[aria-label="Search items"]');
-    target?.focus();
-    focusLater.current = !!target && document.activeElement !== target;
-  };
-  useEffect(() => {
-    closing.current = false;
-    if (!itemId && openId.current) {
-      left.current = openId.current;
-      returnFocus();
-    }
-    openId.current = itemId;
-  }, [itemId]);
-  useEffect(() => {
-    if (!held && focusLater.current) returnFocus();
-  }, [held]);
-
-  const columns = useMemo(() => findColumns(workflow, tagOptions(all.values())), [workflow, all]);
-  const tableColumns = useMemo(() => itemsColumns(workflow), [workflow]);
-  const scopable = useMemo(() => {
-    const parents = new Set<string>();
-    for (const row of all.values()) if (row.parentId) parents.add(row.parentId);
-    return parents;
-  }, [all]);
-
-  const filtered = isFiltered(state);
-  const docked = desk && held;
   return (
-    <div className={docked ? cn('grid items-start', expanded ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_28rem] gap-4') : undefined}>
-      {/* Expanded, the list gives up its room but keeps its width and scroll; hidden, it leaves the tab order and the accessibility tree. */}
-      <div ref={setArea} className={cn('min-w-0', docked && expanded && 'invisible h-0 overflow-hidden')}>
-        <FindBar
-          state={state}
-          onChange={change}
-          columns={columns}
-          rows={found.rows}
-          total={all.size}
-          scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
-          error={found.error}
-          after={<DataTableColumnsMenu columns={tableColumns} view={toTableView(state)} onView={(view) => change({ ...state, hidden: view.hidden })} />}
-        />
-        <ItemsTable
-          rows={rows}
-          columns={tableColumns}
-          loading={!workflow.ready || (all.size === 0 && !live)}
-          filtered={filtered}
-          state={state}
-          onStateChange={change}
-          scopable={scopable}
-          onScope={(id) => change({ ...state, scope: id })}
-          empty={
-            filtered ? (
-              <FoundNothing state={state} onChange={change} />
-            ) : (
-              <p className="p-4 text-text-muted">
-                No items yet. Create one with <code className="font-mono">lif create</code>.
-              </p>
-            )
-          }
-          selected={itemId}
-          onOpen={openItem}
-        />
-      </div>
-      {docked && (
-        <aside ref={setDock} aria-label="Item" className="min-w-0" style={room ? ({ '--dock-h': room } as CSSProperties) : undefined} />
-      )}
-      {shown !== null && (
-        <Suspense fallback={null}>
-          <ItemDrawer
-            id={shown}
-            open={itemId !== null && (!desk || dock !== null)}
-            desk={desk}
-            dock={dock}
-            expanded={expanded}
-            onExpandedChange={setExpanded}
-            onScope={scopeTo}
-            onClose={closeItem}
-            onClosed={() => setHeld(false)}
+    <SplitView
+      docked={sheet.docked}
+      sideWidth={stackWidth(sheet.shown.length, sheets)}
+      expanded={sheet.expanded}
+      sideLabel="Item"
+      sideHeight={sheet.room}
+      mainRef={setArea}
+      sideRef={sheet.setDock}
+      main={
+        <Stack gap={3}>
+          <PageHeader title="Items" />
+          <ItemToolbar
+            state={state}
+            onChange={change}
+            columns={columns}
+            rows={count.rows}
+            total={count.total}
+            scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
+            scopes={scopes}
+            error={found.error}
+            views={<ViewSwitcher value={page.view} onValueChange={switchView} />}
+            settings={
+              <ViewSettingsMenu
+                columns={roadmap ? undefined : { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }}
+                options={
+                  roadmap
+                    ? [
+                        { label: 'Hide done', checked: page.hideDone, onChange: (on) => setSettings({ hideDone: on }) },
+                        { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) },
+                        { label: 'Progress', checked: page.progress, onChange: (on) => setSettings({ progress: on }) }
+                      ]
+                    : undefined
+                }
+              />
+            }
+            help={
+              <>
+                <Button
+                  icon={CircleQuestionMark}
+                  label={roadmap ? 'Help (?)' : 'Help'}
+                  aria-keyshortcuts={roadmap ? '?' : undefined}
+                  onFocus={loadHelp}
+                  onPointerEnter={loadHelp}
+                  onClick={askHelp}
+                />
+                {helpAsked && (
+                  <Suspense fallback={null}>
+                    <HelpDialog open={help} onOpenChange={setHelp} tree={roadmap} trigger={false} />
+                  </Suspense>
+                )}
+              </>
+            }
           />
-        </Suspense>
-      )}
-    </div>
+          {roadmap ? (
+            // Only the tree loads on demand; the header and the bar above stand at once.
+            <Suspense
+              fallback={
+                <Text variant="body" role="status">
+                  Loading
+                </Text>
+              }
+            >
+              <RoadmapView
+                state={state}
+                onChange={change}
+                found={found.rows}
+                settings={page}
+                onSettings={setSettings}
+                itemId={sheet.itemId}
+                onOpen={sheet.open}
+                onClose={sheet.close}
+                onHelp={askHelp}
+                onCount={setCounted}
+              />
+            </Suspense>
+          ) : (
+            <ItemsList state={state} onChange={change} found={found.rows} itemId={sheet.itemId} held={sheet.held} onOpen={sheet.open} />
+          )}
+        </Stack>
+      }
+      side={
+        sheet.shown.length > 0 && (
+          <Suspense fallback={null}>
+            <ItemDetails
+              path={sheet.shown}
+              sheets={sheets}
+              open={sheet.path.length > 0 && (!sheet.desk || sheet.dock !== null)}
+              docked={sheet.desk}
+              dock={sheet.dock}
+              expanded={sheet.expanded}
+              onExpandedChange={sheet.setExpanded}
+              onScope={(scope) => change({ ...state, scope }, true)}
+              onClose={sheet.close}
+              onKeep={sheet.keep}
+              onStep={sheet.openFrom}
+              onClosed={sheet.onClosed}
+            />
+          </Suspense>
+        )
+      }
+    />
   );
 }

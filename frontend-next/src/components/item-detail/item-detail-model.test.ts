@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import type { OrderConfig } from '@/lib/order';
-import { ancestors, blockers, children, extraEntries, linkedTo, relations, relativeStamp } from './item-detail-model';
+import { ancestors, blockers, children, extraEntries, linkedTo, formatStamp, relations, relativeStamp } from './item-detail-model';
 
 const row = (id: string, rest: Partial<Row> = {}): Row =>
   ({ id, title: id, status: 'todo', type: 'task', priority: 'normal', order: '', blockingIds: [], blockedByIds: [], parentId: null, ...rest }) as Row;
@@ -9,27 +9,26 @@ const store = (...rows: Row[]) => new Map(rows.map((r) => [r.id, r]));
 const config: OrderConfig = { statuses: ['todo', 'done'], priorities: ['high', 'normal'], types: ['task'], defaultPriority: 'normal' };
 
 describe('relations', () => {
-  const isArchive = (status: string) => status === 'done';
-  it('says where the link is written and marks an archive status as done', () => {
+  it('says where the link is written', () => {
     const refs = [
-      { id: 'a', title: 'A', status: 'todo' },
-      { id: 'b', title: 'B', status: 'done' }
+      { id: 'a', title: 'A', status: 'todo', type: 'task' },
+      { id: 'b', title: 'B', status: 'done', type: 'bug' }
     ];
-    expect(relations(refs, ['a'], store(), isArchive)).toEqual([
-      { id: 'a', title: 'A', status: 'todo', here: true, done: false },
-      { id: 'b', title: 'B', status: 'done', here: false, done: true }
+    expect(relations(refs, ['a'], store())).toEqual([
+      { id: 'a', title: 'A', status: 'todo', type: 'task', here: true },
+      { id: 'b', title: 'B', status: 'done', type: 'bug', here: false }
     ]);
   });
   it('prefers the live row over the answer of the server', () => {
-    const entries = relations([{ id: 'a', title: 'old', status: 'todo' }], [], store(row('a', { title: 'new', status: 'done' })), isArchive);
-    expect(entries[0]).toMatchObject({ title: 'new', status: 'done', done: true });
+    const entries = relations([{ id: 'a', title: 'old', status: 'todo', type: 'task' }], [], store(row('a', { title: 'new', status: 'done', type: 'bug' })));
+    expect(entries[0]).toMatchObject({ title: 'new', status: 'done', type: 'bug' });
   });
 });
 
 describe('blockers', () => {
   it('labels a blocker that blockedBy does not list as from a parent', () => {
-    const a = { id: 'a', title: 'A', status: 'todo' };
-    const p = { id: 'p', title: 'P', status: 'todo' };
+    const a = { id: 'a', title: 'A', status: 'todo', type: 'task' };
+    const p = { id: 'p', title: 'P', status: 'todo', type: 'task' };
     expect(blockers([a, p], [a], store()).map((b) => [b.id, b.fromParent])).toEqual([
       ['a', false],
       ['p', true]
@@ -102,5 +101,13 @@ describe('relativeStamp', () => {
     expect(relativeStamp('2026-12-17T11:00:00Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-1, 'hour'));
     expect(relativeStamp('2026-12-14T12:00:00Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-3, 'day'));
     expect(relativeStamp('2024-12-17T12:00:00Z', now)).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-2, 'year'));
+  });
+});
+
+describe('formatStamp', () => {
+  it('writes the local date and time to the minute, year first, 24 hour clock', () => {
+    const d = new Date(2026, 10, 14, 14, 2, 59); // local time, so the test holds in every zone
+    expect(formatStamp(d.toISOString())).toBe('2026-11-14 14:02');
+    expect(formatStamp(new Date(2026, 0, 5, 0, 7).toISOString())).toBe('2026-01-05 00:07');
   });
 });

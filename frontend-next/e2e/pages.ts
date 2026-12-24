@@ -11,20 +11,34 @@ export class ShellPage {
   /** Every href on the page. */
   hrefs = () => this.page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
 
-  /** The navigation that is on screen (the sidebar on the desk, the bottom bar on the phone), if any. */
+  /** The navigation of the window's width: the sidebar on a desktop (expanded) and a tablet (collapsed), the bottom bar on a phone. */
   navigation = () => this.page.getByRole('navigation', { name: 'Main' });
-  /** The sidebar and the bottom bar by position, to tell them apart when both exist in the DOM. */
-  sidebar = () => this.page.locator('aside');
-  bottomBar = () => this.page.locator('nav.fixed');
+  /** The expanded sidebar (glyphs with names) and the collapsed one (glyphs only): the same part, told apart by `data-collapsed`. */
+  sidebar = () => this.page.locator('[data-testid=sidebar][data-collapsed=false]');
+  collapsedSidebar = () => this.page.locator('[data-testid=sidebar][data-collapsed=true]');
+  bottomBar = () => this.page.getByTestId('bottom-navigation');
   navLinkNames = () => this.navigation().getByRole('link').allTextContents();
+  /** The toggle at the top of the navigation column: "Collapse navigation" in the expanded sidebar, "Expand navigation" in the collapsed one. */
+  collapse = () => this.page.getByRole('button', { name: 'Collapse navigation' });
+  expand = () => this.page.getByRole('button', { name: 'Expand navigation' });
 }
 
-/** The light, dark and system choice of the shell. */
+/** The light, dark and system choice of the shell, the first entry of the app settings menu. */
 export class ThemeControlPage {
   constructor(private page: Page) {}
 
-  group = () => this.page.getByRole('radiogroup', { name: 'Theme' });
-  choose = (name: 'Light' | 'Dark' | 'System') => this.group().getByText(name, { exact: true }).click();
+  /** The cog that opens the app settings. */
+  settings = () => this.page.getByRole('button', { name: 'App settings' });
+  group = () => this.page.getByRole('group', { name: 'Theme' });
+  /** One choice of the open menu: Light, Dark or System; `aria-checked` marks the active one. */
+  option = (name: 'Light' | 'Dark' | 'System') => this.group().getByRole('menuitemradio', { name });
+  /** Opens the app settings, picks the theme and closes the menu again. */
+  choose = async (name: 'Light' | 'Dark' | 'System') => {
+    await this.settings().click();
+    await this.option(name).click();
+    await this.page.keyboard.press('Escape');
+    await this.group().waitFor({ state: 'hidden' });
+  };
   /** The class `dark` on the root element, which the stylesheet reads. */
   isDark = () => this.page.locator('html').evaluate((el) => el.classList.contains('dark'));
   /** The page background as painted: 0 is black, 1 is white. A canvas turns any CSS colour (oklch included) into pixels. */
@@ -73,9 +87,37 @@ export class ItemsPage {
   drawer = () => this.page.getByRole('dialog');
   drawerTitle = (title: string) => this.drawer().getByText(title, { exact: true });
   closeButton = () => this.drawer().getByRole('button', { name: 'Close' });
+  /** One drawer of a stack, by the title of its item (a stack holds several dialogs). */
+  drawerOf = (title: string) => this.page.getByRole('dialog', { name: title, exact: true });
+  /** An earlier step of the stack: a spine beside the drawers (desk) or a line above the sheet (phone). */
+  spine = (title: string) => this.page.getByRole('button', { name: `Back to ${title}`, exact: true });
+  /** A step of the path above the title of the expanded drawer. */
+  pathStep = (title: string) => this.page.getByRole('navigation', { name: 'Path' }).getByRole('button', { name: title });
+  /** The link a relation row of a drawer holds: its title, with the address of the item. */
+  relation = (drawer: string, title: string) => this.drawerOf(drawer).getByRole('row', { name: new RegExp(title) }).getByRole('link', { name: title });
   /** The row of the open item. */
   selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
   details = (): Locator => this.page.getByTestId('details');
+  /** The view switch in the toolbar: one dropdown button named for the shown view ("View: List"). */
+  viewSwitch = () => this.page.getByRole('button', { name: /^View: / });
+  /** Opens the view switch and picks a view. */
+  async switchView(name: 'List' | 'Roadmap') {
+    await this.viewSwitch().click();
+    await this.page.getByRole('menuitemradio', { name }).click();
+  }
+}
+
+/** The Roadmap view of the items page (`/items?view=roadmap`): the tree of lines, the settings and the help. */
+export class RoadmapPage {
+  constructor(private page: Page) {}
+
+  grid = () => this.page.getByRole('treegrid', { name: 'Roadmap' });
+  /** The tree row whose title is `title` (an item, a group or a run). */
+  row = (title: string) => this.grid().getByRole('row').filter({ has: this.page.getByTitle(title, { exact: true }) });
+  settings = () => this.page.getByRole('button', { name: 'View settings', exact: true });
+  setting = (name: string) => this.page.getByRole('menuitemcheckbox', { name });
+  helpButton = () => this.page.getByRole('button', { name: 'Help (?)' });
+  help = () => this.page.getByRole('dialog', { name: 'Legend and keys' });
 }
 
 /** The app at `base`, with its page objects. */
@@ -83,6 +125,7 @@ export class App {
   readonly shell: ShellPage;
   readonly connection: ConnectionIndicator;
   readonly items: ItemsPage;
+  readonly roadmap: RoadmapPage;
   readonly theme: ThemeControlPage;
 
   constructor(
@@ -92,6 +135,7 @@ export class App {
     this.shell = new ShellPage(page);
     this.connection = new ConnectionIndicator(page);
     this.items = new ItemsPage(page);
+    this.roadmap = new RoadmapPage(page);
     this.theme = new ThemeControlPage(page);
   }
 
@@ -100,20 +144,26 @@ export class App {
 }
 
 /** The search, filter and sort bar of the items page (the FEK data-view toolbar and the lif switches next to it). */
-export class FindBarPage {
+export class ItemToolbarPage {
   constructor(private page: Page) {}
 
   search = () => this.page.getByRole('searchbox', { name: 'Search items' });
+  /** The search field of the compact bar is closed behind the magnifier until it is pressed (or a text is set): opens it and returns it. */
+  async openSearch() {
+    const box = this.search();
+    if (!(await box.isVisible())) await this.page.getByRole('button', { name: 'Search items' }).click();
+    return box;
+  }
   /** "N items", or "N of M" while something narrows the view. */
   count = () => this.page.locator('[data-slot="result"]');
   private group = () => this.page.getByRole('group', { name: 'Filter and sort' });
   filterButton = () => this.group().getByRole('button', { name: /^Filter/ });
   sortButton = () => this.group().getByRole('button', { name: /^Sort/ });
   private popup = (name: string) => this.page.getByRole('dialog', { name });
-  blocked = () => this.page.getByTestId('filter-blocked');
-  blocking = () => this.page.getByTestId('filter-blocking');
+  ready = () => this.page.getByTestId('filter-ready');
   scope = () => this.page.getByTestId('scope');
-  clearAll = () => this.page.getByRole('button', { name: 'Clear all' });
+  /** The reset of the toolbar (FoundNothing has one of the same name). */
+  clearAll = () => this.page.locator('[data-slot="data-view-toolbar"]').getByRole('button', { name: 'Clear all' });
   chips = () => this.page.locator('[data-slot="chip"]');
 
   /** Opens the Filter popover on the values of `field` (`Status`, `Type`, `Priority`, `Tags`). */
@@ -121,14 +171,16 @@ export class FindBarPage {
     await this.filterButton().click();
     await this.popup('Filter').getByRole('list', { name: 'Fields' }).getByRole('button', { name: new RegExp(`^${field}`) }).click();
   }
-  /** The Only or Not button of a value in the open popover. */
-  valueButton = (kind: 'Only' | 'Not', value: string) => this.page.getByRole('button', { name: `${kind} ${value}`, exact: true });
+  /** The checkbox of a value in the open popover: checked means the value shows. */
+  valueBox = (value: string) => this.page.getByRole('checkbox', { name: value, exact: true });
+  /** The All box above the values: it checks or unchecks every value of the field. */
+  allBox = () => this.page.getByRole('checkbox', { name: 'All', exact: true });
   /** The number shown beside a value in the open popover. */
   valueCount = (field: string, value: string) =>
     this.page
       .getByRole('list', { name: field, exact: true })
       .getByRole('listitem')
-      .filter({ has: this.valueButton('Only', value) })
+      .filter({ has: this.valueBox(value) })
       .locator(':scope > span[aria-hidden]');
   /** Closes the open popover and waits for it to go: Base UI gives the focus back to the trigger only after its exit animation. */
   async close() {

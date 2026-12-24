@@ -1,9 +1,10 @@
 import { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { PHONE_ONLY, TABLET_REM } from './breakpoints';
 
-/** A width of the items area below this is narrow: Tailwind's `md`, 48rem. */
-const NARROW_REM = 48;
-const PHONE = '(max-width: 47.999rem)';
+/** A width of the items area below this is narrow: the tablet breakpoint (Tailwind's `md`). */
+const NARROW_REM = TABLET_REM;
+const PHONE = PHONE_ONLY;
 
 /**
  * True while `area` is narrower than 48rem: a phone, or a desk window whose list shares the row with the docked drawer. Follows a resize
@@ -21,4 +22,18 @@ export function useNarrowArea(area: HTMLElement | null): boolean {
     return () => watch.disconnect();
   }, [area]);
   return narrow;
+}
+
+/** The width of `area` in rem, following a resize; 0 until `area` is drawn. */
+export function useWidthRem(area: HTMLElement | null): number {
+  const [rem, setRem] = useState(0);
+  useLayoutEffect(() => {
+    if (!area) return;
+    const fit = () => setRem(area.clientWidth / parseFloat(getComputedStyle(document.documentElement).fontSize));
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(area);
+    return () => watch.disconnect();
+  }, [area]);
+  return rem;
 }

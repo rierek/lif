@@ -1,0 +1,75 @@
+import { useMemo } from 'react';
+import { isFiltered } from '@/components/find/facet-state';
+import { FoundNothing } from '@/components/find/found-nothing';
+import { ItemTable } from '@/components/items-table/item-table';
+import type { DataViewState } from '@/components/data-view/data-view';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Text } from '@/components/ui/text';
+import { orderRows, type OrderConfig } from '@/lib/order';
+import type { Found } from '@/lib/use-find';
+import { scopableIds } from '@/lib/scope';
+import { useReturnFocus } from '@/lib/use-return-focus';
+import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import { useWorkflow } from '@/lib/workflow';
+
+interface ItemsListProps {
+  state: DataViewState;
+  onChange: (next: DataViewState, replace?: boolean) => void;
+  /** What the page found for the search and filters. */
+  found: Found['rows'];
+  /** The open item, whether its sheet is still held (for the focus return), and how a row opens it. */
+  itemId: string | null;
+  held: boolean;
+  onOpen: (id: string) => void;
+}
+
+/** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its View settings. */
+export default function ItemsList({ state, onChange, found, itemId, held, onOpen }: ItemsListProps) {
+  const { rows: all } = useSnapshot();
+  const workflow = useWorkflow();
+  const live = useConnectionState() === 'live';
+
+  const config = useMemo<OrderConfig>(
+    () => ({
+      statuses: workflow.statuses.map((e) => e.name),
+      priorities: workflow.priorities.map((e) => e.name),
+      types: workflow.types.map((e) => e.name),
+      defaultPriority: workflow.defaults.priority
+    }),
+    [workflow]
+  );
+  const searching = state.search.trim() !== '';
+  const rows = useMemo(() => orderRows(found, state.sort, searching, config), [found, state.sort, searching, config]);
+
+  useReturnFocus(itemId, held);
+
+  const scopable = useMemo(() => scopableIds(all.values()), [all]);
+
+  const filtered = isFiltered(state);
+  return (
+    <ItemTable
+      rows={rows}
+      loading={!workflow.ready || (all.size === 0 && !live)}
+      filtered={filtered}
+      state={state}
+      onStateChange={onChange}
+      scopable={scopable}
+      onScope={(id) => onChange({ ...state, scope: id })}
+      empty={
+        filtered ? (
+          <FoundNothing state={state} onChange={onChange} />
+        ) : (
+          <EmptyState
+            message={
+              <>
+                No items yet. Create one with <Text variant="code">lif create</Text>.
+              </>
+            }
+          />
+        )
+      }
+      selected={itemId}
+      onOpen={onOpen}
+    />
+  );
+}

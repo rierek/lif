@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSearch, searchToView, stringifySearch, viewToSearch } from './view-url';
+import { parseSearch, readPage, roadmapRedirect, searchToView, stringifySearch, viewToSearch, withPage } from './view-url';
 
 describe('view URL', () => {
   it('keeps repeated parameters through the router codec', () => {
@@ -17,42 +17,42 @@ describe('view URL', () => {
 
   it('starts narrow with only status and title and writes nothing for that', () => {
     const narrow = searchToView({}, true);
-    expect(narrow.hidden).toEqual(['type', 'priority', 'id', 'tags']);
+    expect(narrow.hidden).toEqual(['type', 'blocked', 'priority', 'id', 'tags']);
     expect(viewToSearch(narrow, true).view).toBeUndefined();
   });
 
   it('writes a column choice as the difference from the default of the width, so the choice survives a change of width', () => {
     const narrow = searchToView({}, true);
     // Narrow: ID shown. Only `show=id` is written; wide, the defaults of the wide view stay and ID is shown.
-    const written = viewToSearch({ ...narrow, hidden: ['type', 'priority', 'tags'] }, true);
+    const written = viewToSearch({ ...narrow, hidden: ['type', 'blocked', 'priority', 'tags'] }, true);
     expect(written.view).toBe('show=id');
-    expect(searchToView(written, true).hidden).toEqual(['type', 'priority', 'tags']);
+    expect(searchToView(written, true).hidden).toEqual(['type', 'blocked', 'priority', 'tags']);
     expect(searchToView(written, false).hidden).toEqual(['tags']);
     // Wide: Priority hidden. Only `hide=priority`; narrow it adds nothing new to the narrow default.
     const wide = viewToSearch({ ...searchToView({}), hidden: ['tags', 'priority'] });
     expect(wide.view).toBe('hide=priority');
     expect(searchToView(wide, false).hidden).toEqual(['tags', 'priority']);
-    expect(searchToView(wide, true).hidden).toEqual(['type', 'priority', 'id', 'tags']);
+    expect(searchToView(wide, true).hidden).toEqual(['type', 'blocked', 'priority', 'id', 'tags']);
   });
 
   it('writes nothing when a column is shown and hidden again, whatever the order of the hidden list', () => {
     const narrow = searchToView({}, true);
-    expect(viewToSearch({ ...narrow, hidden: ['type', 'id', 'tags', 'priority'] }, true).view).toBeUndefined();
+    expect(viewToSearch({ ...narrow, hidden: ['type', 'id', 'tags', 'blocked', 'priority'] }, true).view).toBeUndefined();
     expect(viewToSearch({ ...searchToView({}), hidden: ['tags'] }).view).toBeUndefined();
   });
 
   it('keeps a choice made at the other width through a change, until the person undoes it', () => {
     // Phone: ID shown (show=id). Widen and press Blocked: ID is a wide default, yet show=id stays.
-    const wide = { ...searchToView({ view: 'show=id' }, false), blocked: true };
-    expect(viewToSearch(wide, false, { view: 'show=id' }).view).toBe('blocked=1&show=id');
+    const wide = { ...searchToView({ view: 'show=id' }, false), ready: true };
+    expect(viewToSearch(wide, false, { view: 'show=id' }).view).toBe('ready=1&show=id');
     // Narrow again: ID is shown. Hiding it undoes the choice.
-    const narrow = searchToView({ view: 'blocked=1&show=id' }, true);
-    expect(narrow.hidden).toEqual(['type', 'priority', 'tags']);
-    expect(viewToSearch({ ...narrow, hidden: [...narrow.hidden, 'id'] }, true, { view: 'blocked=1&show=id' }).view).toBe('blocked=1');
+    const narrow = searchToView({ view: 'ready=1&show=id' }, true);
+    expect(narrow.hidden).toEqual(['type', 'blocked', 'priority', 'tags']);
+    expect(viewToSearch({ ...narrow, hidden: [...narrow.hidden, 'id'] }, true, { view: 'ready=1&show=id' }).view).toBe('ready=1');
     // Desk: Priority hidden (hide=priority). Narrow it is a default; a change keeps hide=priority, and showing it drops it.
-    const phone = { ...searchToView({ view: 'hide=priority' }, true), blocked: true };
-    expect(viewToSearch(phone, true, { view: 'hide=priority' }).view).toBe('blocked=1&hide=priority');
-    expect(viewToSearch({ ...phone, hidden: phone.hidden.filter((id) => id !== 'priority') }, true, { view: 'hide=priority' }).view).toBe('blocked=1&show=priority');
+    const phone = { ...searchToView({ view: 'hide=priority' }, true), ready: true };
+    expect(viewToSearch(phone, true, { view: 'hide=priority' }).view).toBe('ready=1&hide=priority');
+    expect(viewToSearch({ ...phone, hidden: phone.hidden.filter((id) => id !== 'priority') }, true, { view: 'hide=priority' }).view).toBe('ready=1&show=priority');
     const deskAgain = { ...searchToView({ view: 'hide=priority' }, false), hidden: ['tags'] };
     expect(viewToSearch(deskAgain, false, { view: 'hide=priority' }).view).toBeUndefined();
   });
@@ -72,8 +72,8 @@ describe('view URL', () => {
   });
 
   it('falls back to the default for a parameter it cannot read', () => {
-    const view = searchToView({ view: 'mode=nope&blocked=maybe&sort=-&scope=' });
-    expect(view).toMatchObject({ mode: 'table', blocked: false, sort: [], scope: null });
+    const view = searchToView({ view: 'mode=nope&ready=maybe&sort=-&scope=' });
+    expect(view).toMatchObject({ mode: 'table', ready: false, sort: [], scope: null });
   });
 
   it('drops the relevance key of the old sort control', () => {
@@ -88,18 +88,50 @@ describe('view URL', () => {
 
   it('carries the open item beside the view, whichever comes first', () => {
     const search = parseSearch('?item=beans-ab12&f.status=todo&q=a%20b');
-    expect(search).toEqual({ view: 'f.status=todo&q=a%20b', item: 'beans-ab12' });
+    expect(search).toEqual({ view: 'f.status=todo&q=a%20b', item: ['beans-ab12'] });
     expect(stringifySearch(search)).toBe('?f.status=todo&q=a%20b&item=beans-ab12');
     expect(parseSearch(stringifySearch(search))).toEqual(search);
     expect(searchToView(search).facets.status.include).toEqual(['todo']);
-    expect(stringifySearch({ item: 'x y' })).toBe('?item=x%20y');
+    expect(stringifySearch({ item: ['x y'] })).toBe('?item=x%20y');
+  });
+
+  it('holds the stack of drawers as repeated item parameters, the first step first', () => {
+    const search = parseSearch('?item=a1&q=x&item=b%202&item=&item=%E0%A4%A&item=c3');
+    expect(search).toEqual({ view: 'q=x', item: ['a1', 'b 2', 'c3'] });
+    expect(stringifySearch(search)).toBe('?q=x&item=a1&item=b%202&item=c3');
+    expect(stringifySearch({ item: [] })).toBe('');
   });
 
   it('writes a view change without touching the item, and the item without touching the view', () => {
     const state = searchToView({ view: 'f.status=todo' });
-    expect(stringifySearch({ ...viewToSearch(state), item: 'a1' })).toBe('?f.status=todo&item=a1');
+    expect(stringifySearch({ ...viewToSearch(state), item: ['a1'] })).toBe('?f.status=todo&item=a1');
     expect(stringifySearch({ view: 'f.status=todo', item: undefined })).toBe('?f.status=todo');
     expect(parseSearch('?item=').item).toBeUndefined();
     expect(parseSearch('?item=%E0%A4%A&q=a')).toEqual({ view: 'q=a' });
+  });
+
+  it('writes the page settings beside the data view and nothing for the defaults', () => {
+    const list = { view: 'q=a&f.status=todo' };
+    expect(withPage(list, readPage(list)).view).toBe('q=a&f.status=todo');
+    const roadmap = withPage(list, { view: 'roadmap', hideDone: true, fold: false, progress: false });
+    expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0&progress=0');
+    expect(readPage(roadmap)).toEqual({ view: 'roadmap', hideDone: true, fold: false, progress: false });
+    expect(searchToView(roadmap).search).toBe('a');
+    expect(readPage({ view: 'view=board' }).view).toBe('list');
+    expect(readPage({}).view).toBe('list');
+  });
+
+  it('turns an old /roadmap link into the items page with its keys; layout=list becomes the List view', () => {
+    expect(roadmapRedirect({ view: 'hidedone=1&q=a', item: ['x-1'] })).toEqual({ view: 'q=a&view=roadmap&hidedone=1', item: ['x-1'] });
+    expect(roadmapRedirect({})).toEqual({ view: 'view=roadmap' });
+    expect(roadmapRedirect({ view: 'layout=list&q=a' }).view).toBe('q=a');
+  });
+
+  it('reads the old blocked=1 and blocking=1 switches as the fields of that name set to Yes, and writes them as fields', () => {
+    const state = searchToView({ view: 'blocked=1&blocking=1&ready=1' });
+    expect(state.ready).toBe(true);
+    expect(state.facets.blocked).toEqual({ include: ['Yes'], exclude: [] });
+    expect(state.facets.blocking).toEqual({ include: ['Yes'], exclude: [] });
+    expect(viewToSearch(state).view).toBe('ready=1&f.blocked=Yes&f.blocking=Yes');
   });
 });

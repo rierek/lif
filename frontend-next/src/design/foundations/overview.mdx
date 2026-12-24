@@ -1,0 +1,28 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Foundations/Overview" />
+
+# Foundations
+
+## Purpose
+
+The Foundations pages show the design tokens of the web UI. They hold no value of their own: names come from the stylesheets in `src/styles/`, values from the browser, and every page follows the theme toolbar.
+
+## Content
+
+| Layer | File | Names |
+| --- | --- | --- |
+| 0 primitive | `src/styles/ctp-tones.css` | `--ctp-*` (Latte, Mocha): workflow tones only |
+| 1 role | `src/styles/fek-theme.css` | surfaces, overlays, text, border, brand, status, focus ring |
+| 1 role (lif) | `src/styles/lif-theme.css` | text colours, lines and washes, tone darkening |
+| 2 compat alias | `src/styles/fek-theme.css` | shadcn names (background, primary, muted, ...); FEK and shadcn parts only |
+| 3 Tailwind | `@theme inline` blocks | `--color-*`, `--font-*`, `--radius-*`, `--text-*` |
+| scales | `src/styles/lif-theme.css` | fonts, text roles, control and row heights, radius, motion; spacing is the Tailwind default |
+
+Pages: Colors, Typography, Spacing & Radius, Elevation & Z-Index, Iconography, Motion and Accessibility. The component register is its own area, Register.
+
+## Rules
+
+- Values live only in `src/styles/`; `pnpm lint` fails on a colour literal or a token declaration anywhere else.
+- `fek-theme.css` stays byte-equal to the FEK theme; lif adds its roles in `lif-theme.css`.
+- Parts use the semantic names (`bg-canvas`, `text-text-faint`); `--ctp-*` only through `colorValue()`.

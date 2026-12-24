@@ -1,0 +1,70 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './ready-toggle.stories';
+
+<Meta of={Stories} />
+
+# ReadyToggle
+
+## Purpose
+
+The one-click quick filter of the items page: Ready shows the items that can be worked on now. It stands in the toolbar after Search, Filter and Sort.
+
+Use it for a switch that narrows the view by one rule with a name of its own. It is not a field of the Filter menu: the Blocked and Blocking fields are, and a person who sets them reads them as chips.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ReadyToggle["ReadyToggle (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"label=Ready"| ReadyToggle
+  ItemToolbar["ItemToolbar (Organism)"]
+  ReadyToggle --> ItemToolbar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Ready is the rule of the CLI (`lif list --ready`, `lif next`) and nothing else: the page sends `ready: true` and the server runs `ApplyReadyFilter`, the function of the CLI (not blocked, an ancestor's blocker counts; no done ancestor; no in-progress, draft or archive status; no container type). The list, the roadmap and the count agree, and a store with another default status gets the same answer as the CLI.
+- The URL key is `ready=1`. Old links with `blocked=1` or `blocking=1` still read: each sets the field of that name to Yes.
+- Replaces the Blocked and Blocking switches of the bar (plan 21.4, beans-c7fv).
+
+## Variants
+
+None.
+
+## States
+
+### ReadyOn
+
+#### Purpose
+
+Ready is on: the button takes the brand tint and a ring, and says `aria-pressed="true"`.
+
+#### Preview
+
+<Canvas of={Stories.stateReadyOn} />
+
+#### Decisions & Information
+
+The ring is the cue that is not colour (WCAG 1.4.11).
+
+## Accessibility
+
+A button named Ready with `aria-pressed`. In a narrow toolbar (a phone) the word hides and the glyph stays, a square of the control height; the name stays for the tooltip and the screen reader.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

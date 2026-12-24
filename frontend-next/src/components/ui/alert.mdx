@@ -1,0 +1,64 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './alert.stories';
+
+<Meta of={Stories} />
+
+# Alert
+
+## Purpose
+
+A message about a failure: an icon and the text in the danger colour.
+
+Use it for an error the user can act on, such as a search the server cannot parse.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Alert["Alert (Molecule)"]:::self
+  Icon["Icon (Atom)"]
+  Icon --> Alert
+  Text["Text (Atom)"]
+  Text -->|"variant=body, tone=danger"| Alert
+  ItemContent["ItemContent (Organism)"]
+  Alert --> ItemContent
+  ItemToolbar["ItemToolbar (Organism)"]
+  Alert --> ItemToolbar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+None recorded.
+
+### Information
+
+It appears and disappears with the error.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+`role="alert"`: the message is announced as it appears. The icon is decoration; the text carries the meaning.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

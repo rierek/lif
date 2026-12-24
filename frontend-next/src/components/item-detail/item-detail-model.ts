@@ -6,13 +6,12 @@ export interface Ref {
   id: string;
   title: string;
   status: string;
+  type: string;
 }
 
 /** One entry of a relation list. `here`: the link is written in the open item; else on the other item. */
 export interface Relation extends Ref {
   here: boolean;
-  /** The workflow marks the status `archive`: the entry shows as done, not as active. */
-  done: boolean;
 }
 
 /**
@@ -20,16 +19,11 @@ export interface Relation extends Ref {
  * `blockingIds`); an entry outside it is listed on the other item. A row of the live store, when there is one,
  * wins over the answer of the server: a title or status that changes stays right while the drawer is open.
  */
-export function relations(
-  refs: readonly Ref[],
-  own: readonly string[],
-  rows: ReadonlyMap<string, Row>,
-  isArchive: (status: string) => boolean
-): Relation[] {
+export function relations(refs: readonly Ref[], own: readonly string[], rows: ReadonlyMap<string, Row>): Relation[] {
   const mine = new Set(own);
   return refs.map((ref) => {
-    const { id, title, status } = rows.get(ref.id) ?? ref;
-    return { id, title, status, here: mine.has(id), done: isArchive(status) };
+    const { id, title, status, type } = rows.get(ref.id) ?? ref;
+    return { id, title, status, type, here: mine.has(id) };
   });
 }
 
@@ -85,9 +79,10 @@ export function extraEntries(extra: unknown): { key: string; value: string }[] {
     .map(([key, value]) => ({ key, value: typeof value === 'string' ? value : JSON.stringify(value) }));
 }
 
-const stamp = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+// The Swedish locale writes the ISO-like order year-month-day with a 24 hour clock in every browser; the time zone stays the person's own.
+const stamp = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-/** Local date and time to the minute. */
+/** Local date and time to the minute, ISO-like: "2026-11-14 14:02". */
 export const formatStamp = (iso: string): string => stamp.format(new Date(iso));
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });

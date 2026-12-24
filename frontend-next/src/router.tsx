@@ -1,10 +1,10 @@
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { basepath } from '@/lib/paths';
-import { Shell } from '@/components/shell/shell';
+import { Root } from '@/routes/root';
 import { ItemsPage } from '@/routes/items';
-import { parseSearch, stringifySearch, type ViewSearch } from '@/lib/view-url';
+import { parseSearch, roadmapRedirect, stringifySearch, type ViewSearch } from '@/lib/view-url';
 
-const rootRoute = createRootRoute({ component: Shell });
+const rootRoute = createRootRoute({ component: Root });
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -13,19 +13,26 @@ const indexRoute = createRoute({
     throw redirect({ to: '/items' });
   }
 });
+const validateSearch = (search: Record<string, unknown>): ViewSearch => ({
+  view: typeof search.view === 'string' && search.view !== '' ? search.view : undefined,
+  item: Array.isArray(search.item) && search.item.length > 0 ? search.item.filter((id): id is string => typeof id === 'string' && id !== '') : undefined
+});
+
 // The view state of the items page is the query string as the data-view codec writes it, plus `item`, the open drawer; see `lib/view-url.ts`.
-const itemsRoute = createRoute({
+const itemsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'items', component: ItemsPage, validateSearch });
+
+// The Roadmap is a view of the items page; an old `/roadmap` link lands there with its search keys.
+const roadmapRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: 'items',
-  component: ItemsPage,
-  validateSearch: (search: Record<string, unknown>): ViewSearch => ({
-    view: typeof search.view === 'string' && search.view !== '' ? search.view : undefined,
-    item: typeof search.item === 'string' && search.item !== '' ? search.item : undefined
-  })
+  path: 'roadmap',
+  validateSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/items', search: roadmapRedirect(search), replace: true });
+  }
 });
 
 // Exported for the page stories, which build their own router on a memory history.
-export const routeTree = rootRoute.addChildren([indexRoute, itemsRoute]);
+export const routeTree = rootRoute.addChildren([indexRoute, itemsRoute, roadmapRoute]);
 
 // basepath comes from document.baseURI, which lif-serve sets per request.
 export const router = createRouter({ routeTree, basepath, parseSearch, stringifySearch });

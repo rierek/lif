@@ -1,0 +1,104 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './priority-label.stories';
+
+<Meta of={Stories} />
+
+# PriorityLabel
+
+## Purpose
+
+The priority of an item as its configured symbol and its name, no fill.
+
+Use it in the priority cell of an item table. A priority without a symbol shows its name only.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  PriorityLabel["PriorityLabel (Molecule)"]:::self
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| PriorityLabel
+  Text["Text (Atom)"]
+  Text -->|"variant=label, variant=meta"| PriorityLabel
+  HelpDialog["HelpDialog (Organism)"]
+  PriorityLabel -->|"symbolOnly=true"| HelpDialog
+  ItemMeta["ItemMeta (Molecule)"]
+  PriorityLabel -->|"salient=true"| ItemMeta
+  ItemTable["ItemTable (Organism)"]
+  PriorityLabel --> ItemTable
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- One cell for both item tables (beans-7icb, plan sec. 20.2): the Items table speaks the roadmap's language, drawn once here.
+
+### Information
+
+The symbol (‼ and ! from the configuration; the configured arrows ↓ and → drawn as the icons ArrowDown and ArrowDownToLine, so the two have one weight and deferred ends on a line, beans-5o7n; a custom symbol stays text) in the priority colour, the name in the meta role and the text colour. `symbolOnly` shows the symbol alone, for the legend of the help dialog.
+
+## Variants
+
+### All
+
+#### Purpose
+
+Every configured priority, then one the configuration lacks.
+
+#### Preview
+
+<Canvas of={Stories.varAll} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SymbolOnly
+
+#### Purpose
+
+The symbol alone, as the legend of the help dialog shows it (the name stands beside it there).
+
+#### Preview
+
+<Canvas of={Stories.varSymbolOnly} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Dim
+
+#### Purpose
+
+Done or context rows: it recedes by colour, never by opacity.
+
+#### Preview
+
+<Canvas of={Stories.stateDim} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The symbol is hidden from assistive technology; the name says the priority and keeps AA contrast on every surface.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

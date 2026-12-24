@@ -1,0 +1,62 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-link.stories';
+
+<Meta of={Stories} />
+
+# ItemLink
+
+## Purpose
+
+A link to an item: a plain click opens it in the host, a click with a modifier is the browser's (a new tab).
+
+The item drawer uses it for the parent of an item.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemLink["ItemLink (Molecule)"]:::self
+  ItemContent["ItemContent (Organism)"]
+  ItemLink --> ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Was the inline `ItemLink` of ItemContent (wave 6d), catalogue 67. `ItemNav` (where an item opens) moved here with it.
+
+### Information
+
+One look.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A link with the item address, so copy and open in a new tab work; two lines at most, the full title in the tooltip.
+
+A plain click opens the item in the host; it does not follow the address.
+
+<Canvas of={Stories.interactionOpen} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

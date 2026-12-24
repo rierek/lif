@@ -1,0 +1,72 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './navigation-column.stories';
+
+<Meta of={Stories} />
+
+# NavigationColumn
+
+## Purpose
+
+The column of the Sidebar: a brand slot, rows and a foot slot in one icon column, 56 px wide collapsed and 224 px expanded.
+
+Use it once, in the Sidebar. It holds no navigation data and no state.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  NavigationColumn["NavigationColumn (Layout)"]:::self
+  Sidebar["Sidebar (Organism)"]
+  NavigationColumn --> Sidebar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A Layout, because an Organism only composes (`pnpm lint`): the width, the padding and the transition belong here, the names and glyphs to the Molecules in the rows (plan sec. 20.6).
+- The same 6 px padding and a 44 px brand row in both states: the brand mark's centre is 28 px from the edge, as the centre of every glyph in the rows.
+- The width change is a short transition (`--motion-open`, `--ease-out-expo`); the global reduced-motion rule of `lif-theme.css` switches it off. The column clips what does not fit (`overflow-hidden`), so a fading name never shows outside.
+
+### Information
+
+Expanded or collapsed.
+
+## Variants
+
+None.
+
+## States
+
+### Collapsed
+
+#### Purpose
+
+56 px: the same padding and the same icon column.
+
+#### Preview
+
+<Canvas of={Stories.stateCollapsed} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+No landmark of its own: the AppShell wraps it in an `aside`, and the NavigationList inside is the `navigation` landmark. The column sets `data-collapsed` for tests and styling.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

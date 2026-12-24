@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Client } from 'urql';
 import { WorkflowDocument, type WorkflowQuery, type WorkflowValueFragment } from '@/graphql/generated';
+import { statusGlyph, typeGlyph, type Glyph } from './glyphs';
 
 /** One configured status, type or priority. `known` is false for a name the configuration lacks. */
 export interface Entry {
@@ -27,16 +28,21 @@ export interface Entry {
   known: boolean;
 }
 
+/** A status or a type: an entry with the glyph the Icon atom draws (src/lib/glyphs.ts). */
+export interface GlyphEntry extends Entry {
+  glyph: Glyph;
+}
+
 export interface Workflow {
   /** False until the first load; the lists are empty then and every name reads as unknown. */
   ready: boolean;
-  statuses: readonly Entry[];
-  types: readonly Entry[];
+  statuses: readonly GlyphEntry[];
+  types: readonly GlyphEntry[];
   priorities: readonly Entry[];
   /** What a create form starts with. */
   defaults: { status: string; type: string; priority: string };
-  status(name: string): Entry;
-  type(name: string): Entry;
+  status(name: string): GlyphEntry;
+  type(name: string): GlyphEntry;
   priority(name: string): Entry;
 }
 
@@ -75,15 +81,19 @@ function unknownEntry(name: string): Entry {
   };
 }
 
-function lookup(list: readonly Entry[]): (name: string) => Entry {
+function lookup<E extends Entry>(list: readonly E[], unknown: (name: string) => E): (name: string) => E {
   const byName = new Map(list.map((e) => [e.name, e]));
-  return (name) => byName.get(name) ?? unknownEntry(name);
+  return (name) => byName.get(name) ?? unknown(name);
 }
 
 export function buildWorkflow(data: WorkflowQuery | null): Workflow {
   const make = (values: readonly WorkflowValueFragment[] = []) => values.map(entry);
-  const statuses = make(data?.statuses);
-  const types = make(data?.types);
+  const configured = make(data?.statuses);
+  const statusShape = (name: string) => statusGlyph(name, configured);
+  const statuses = configured.map((e) => ({ ...e, glyph: statusShape(e.name) }));
+  const types = make(data?.types).map((e) => ({ ...e, glyph: typeGlyph(e.name) }));
+  const unknownStatus = (name: string): GlyphEntry => ({ ...unknownEntry(name), glyph: statusShape(name) });
+  const unknownType = (name: string): GlyphEntry => ({ ...unknownEntry(name), glyph: typeGlyph(name) });
   const priorities = make(data?.priorities);
   return {
     ready: data !== null,
@@ -91,15 +101,15 @@ export function buildWorkflow(data: WorkflowQuery | null): Workflow {
     types,
     priorities,
     defaults: data?.createDefaults ?? { status: '', type: '', priority: '' },
-    status: lookup(statuses),
-    type: lookup(types),
-    priority: lookup(priorities)
+    status: lookup(statuses, unknownStatus),
+    type: lookup(types, unknownType),
+    priority: lookup(priorities, unknownEntry)
   };
 }
 
 /** One section of a grouped item list: a status and its rows. */
 export interface Section<T> {
-  status: Entry;
+  status: GlyphEntry;
   rows: T[];
 }
 

@@ -1,0 +1,71 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './page-footer.stories';
+
+<Meta of={Stories} />
+
+# PageFooter
+
+## Purpose
+
+The foot of every page, below the main area: a frame with one slot.
+
+The root route passes it to the AppShell, empty until the owner names content (owner decided 2026-12-19).
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  PageFooter["PageFooter (Layout)"]:::self
+  Root["Root (Page)"]
+  PageFooter --> Root
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Without content it renders nothing: an empty `contentinfo` landmark would be announced with nothing in it.
+- The story text is story-only; the app passes none.
+
+### Information
+
+With content or empty.
+
+## Variants
+
+None.
+
+## States
+
+### Empty
+
+#### Purpose
+
+Without content, as in the app today: nothing renders, so no empty landmark is announced.
+
+#### Preview
+
+<Canvas of={Stories.stateEmpty} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `footer` (`contentinfo` landmark) when it has content; nothing otherwise.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

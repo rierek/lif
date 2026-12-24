@@ -34,15 +34,16 @@ test.describe('items table', () => {
     await expect(page.getByTestId('section').last()).toHaveAttribute('data-count', '1');
   });
 
-  test('the dot of a status takes the colour of the tone from the API', async ({ page, lif }) => {
+  test('the glyph of a status takes the colour of the tone from the API', async ({ page, lif }) => {
     await lif.create('Doing', { status: 'in-progress', type: 'task' });
     await page.goto(`${lif.baseURL}/items`);
     const configured = (await lif.graphql<{ statuses: { name: string; color: string }[] }>('{ statuses { name color } }')).statuses;
     const peach = configured.find((s) => s.name === 'in-progress')!.color;
     expect(peach).toBe('peach');
-    const dot = page.getByRole('row', { name: /Doing/ }).getByTestId('status').locator('span');
-    // Latte peach (light theme) is #fe640b.
-    await expect(dot).toHaveCSS('background-color', 'rgb(254, 100, 11)');
+    const glyph = page.getByRole('row', { name: /Doing/ }).getByTestId('status');
+    await expect(glyph).toHaveAttribute('data-color', 'peach');
+    // Latte peach (light theme), darkened on a light surface to keep 3:1 (src/lib/tone.ts).
+    await expect(glyph).toHaveCSS('color', 'color(srgb 0.796863 0.313726 0.0345098)');
   });
 
   test('a sort from a column header lists the items flat', async ({ page, lif }) => {
@@ -117,7 +118,7 @@ test.describe('items table', () => {
     const title = (await page.getByRole('row', { name: /Phone item/ }).getByText('Phone item').boundingBox())!;
     expect(title.x + title.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 
-    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('button', { name: 'View settings' }).click();
     for (const column of ['Type', 'Priority', 'ID']) await page.getByRole('menuitemcheckbox', { name: column }).click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
@@ -128,5 +129,31 @@ test.describe('items table', () => {
     // The choice is in the URL, so it holds on a reload.
     await page.reload();
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
+  });
+
+  test('a status section is a fold button: the items go, the count stays, keys h and l', async ({ page, lif }) => {
+    await lif.create('Fold alpha', { status: 'todo', type: 'task' });
+    await lif.create('Fold beta', { status: 'todo', type: 'task' });
+    await page.goto(`${lif.baseURL}/items`);
+    const head = page.locator('[data-testid=section][data-status=todo]');
+    const button = head.getByRole('button');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('row', { name: /Fold alpha/ })).toBeVisible();
+
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(head).toHaveAttribute('data-count', '2');
+    await expect(button).toContainText('2');
+    await expect(page.getByRole('row', { name: /Fold alpha/ })).toHaveCount(0);
+
+    // The row takes the keys: l unfolds, h folds again.
+    await head.locator('xpath=ancestor::tr').focus();
+    await page.keyboard.press('l');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('row', { name: /Fold beta/ })).toBeVisible();
+    await page.keyboard.press('h');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
   });
 });

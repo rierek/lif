@@ -7,7 +7,7 @@ import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
 import { startWorkflowStore } from '@/lib/workflow';
 import { router } from '@/router';
-import './index.css';
+import './app.css';
 
 startLiveStore();
 // The marker lets e2e tests tell "status unknown" from "workflow not loaded yet".

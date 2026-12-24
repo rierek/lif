@@ -1,11 +1,11 @@
 import type { ComponentProps } from 'react';
 import { TreeGrid } from '@/components/ui/tree-grid';
-import { ItemRow } from './item-row';
+import { ItemRow, type RowChip } from './item-row';
 
 /** One row of an ItemList: the item and the small labels after its title ("from a parent"). */
 export interface ItemListEntry {
   row: ComponentProps<typeof ItemRow>['row'];
-  chips?: readonly string[];
+  chips?: readonly RowChip[];
 }
 
 type ItemListProps = {

@@ -219,9 +219,12 @@ export function DataViewToolbar<T>({
     onChange(resetField(state, field))
   }
 
-  const first = state.sort[0]
-  const firstKey = first ? (columns.find((c) => c.id === first.id)?.title ?? first.id) : labels.sortDefault
-  const sortName = defaultOrder === undefined ? (first ? labels.sortSet(state.sort.length) : labels.sort) : first ? labels.sortOrderSet(firstKey, state.sort.length) : labels.sortOrder(firstKey)
+  // The name of the Sort button (accessible name and tooltip) says the order: every key, or the order that holds without one.
+  const keys = state.sort.length
+  const order = state.sort.map((key) => columns.find((c) => c.id === key.id)?.title ?? key.id).join(", ") || labels.sortDefault
+  const sortName = defaultOrder === undefined ? (keys ? labels.sortSet(keys) : labels.sort) : keys ? labels.sortOrderSet(order, keys) : labels.sortOrder(order)
+  // Clear all and the row below the bar need a chip: a search alone is cleared in its field. The row then only holds the result line of a phone.
+  const chipped = chips.length > 0 || Boolean(extraChips)
 
   const active = activeGiven ?? hasFilter(state, columns)
   const clearButton = (
@@ -278,8 +281,8 @@ export function DataViewToolbar<T>({
       </div>
       {cover}
       </div>
-      {(chips.length > 0 || active || extraChips) && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+      {(chipped || active) && (
+        <div className={cn("flex flex-wrap items-center gap-2 text-sm", !chipped && "@md:hidden")}>
           {/* The result line of the bar moves here on a phone, where the bar has no room for it. */}
           {active && (
             <span aria-hidden className="whitespace-nowrap text-text-muted @md:hidden">
@@ -312,7 +315,7 @@ export function DataViewToolbar<T>({
             )
           })}
           {extraChips}
-          {active && clearButton}
+          {chipped && active && clearButton}
         </div>
       )}
       {FilterPopover && (

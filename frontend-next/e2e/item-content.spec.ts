@@ -333,6 +333,9 @@ test.describe('item content', () => {
     // Listed on the other item: a label after the title; written here: none.
     await expect(entry('Own blocker')).not.toContainText('on the other item');
     await expect(entry('Blocks subject')).toContainText('on the other item');
+    // Narrow, the label is an icon with that name, so the title keeps room for about 20 characters.
+    await expect(entry('Blocks subject').getByRole('img', { name: 'on the other item' })).toBeVisible();
+    expect((await entry('Blocks subject').getByRole('gridcell', { name: 'Blocks subject' }).boundingBox())!.width).toBeGreaterThanOrEqual(140);
     await expect(entry('Done blocker').getByTestId('status')).toHaveAccessibleName('completed');
     await expect(entry('Own blocker').getByTestId('status')).toHaveAccessibleName('todo');
     const blocking = details.locator('section', { has: app.page.getByRole('heading', { name: 'Blocking', exact: true }) });

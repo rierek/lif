@@ -16,7 +16,7 @@ export function EmptyState({ title, message, actions, ...data }: EmptyStateProps
     <div {...data} className="flex flex-col items-start gap-3 p-6 text-sm text-text">
       <div className="grid gap-1">
         {title && (
-          <Text variant="title" render={<h2 />}>
+          <Text variant="heading" render={<h2 />}>
             {title}
           </Text>
         )}

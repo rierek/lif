@@ -218,7 +218,6 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
 
   let line: string | undefined;
   if (target.kind === 'none') line = NO_ITEM;
-  else if (target.kind === 'selection') line = target.ids.length === 1 ? '1 item is selected: change it in the bar above the list.' : `${target.ids.length} items are selected: change them in the bar above the list.`;
   else if (!item) line = 'This item is gone.';
 
   // Without a target the group is one line; its actions are still found by name, off with the reason.
@@ -311,10 +310,6 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         </Stack>
         {blocked && <Text variant="meta">{blocked}</Text>}
       </Stack>
-    ) : target.kind === 'selection' ? (
-      <Text variant="meta">
-        Acts on {target.ids.length} selected {target.ids.length === 1 ? 'item' : 'items'}
-      </Text>
     ) : undefined;
 
   const notice = refusal ? (

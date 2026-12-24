@@ -11,6 +11,7 @@ import { Text } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
 import { ToastRegion } from '@/components/ui/toast-region';
 import { useBreakpoint } from '@/lib/breakpoints';
+import { readSelection, useSelection } from '@/lib/bulk-selection';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { interaction, targetOf, type ActionTarget, type InteractionId } from '@/lib/interactions';
@@ -23,6 +24,7 @@ import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
 import type { ItemAsk } from './item-action-flow';
 import { usePaletteItem, type Entry, type ItemStep, type Said } from './palette-item';
+import { usePaletteSelection } from './palette-selection';
 
 // The dialogs of the item menus, the same as a row's.
 const ItemActionFlow = lazyPart(() => import('./item-action-flow').then((m) => m.default));
@@ -44,8 +46,7 @@ function targetAt(from: Element | null, open: readonly string[] | undefined, row
   const top = open?.at(-1) ?? null;
   const row = from?.closest('[role="grid"] tr, [role="treegrid"] [role="row"]');
   const at = row?.querySelector('[data-id]')?.getAttribute('data-id') ?? row?.getAttribute('data-key');
-  // ponytail: checked rows are read from the list; a list that drops rows from the DOM while scrolled would hide some.
-  const checked = new Set([...document.querySelectorAll('[role="grid"] tr[aria-selected="true"] [data-id]')].map((cell) => cell.getAttribute('data-id')!));
+  const checked = new Set(readSelection()?.rows.map((row) => row.id));
   return targetOf({
     drawerFocus: from?.closest('[data-swipe-direction]') ? top : null,
     checked,
@@ -182,12 +183,12 @@ export default function PaletteFlow({ ask, onClose, onHelp, onReady }: PaletteFl
     close();
     void Promise.resolve(to()).then(focus);
   };
-  const item = usePaletteItem({
+  const single = usePaletteItem({
     target,
     open: ask.open,
     text,
     setText,
-    step: themeStep ? null : step,
+    step: themeStep || target.kind === 'selection' ? null : step,
     setStep,
     focusMain,
     close,
@@ -198,6 +199,16 @@ export default function PaletteFlow({ ask, onClose, onHelp, onReady }: PaletteFl
     search,
     phone
   });
+  const selection = useSelection();
+  const many = usePaletteSelection({
+    selection: target.kind === 'selection' ? selection : null,
+    text,
+    step: target.kind === 'selection' && !themeStep ? step : null,
+    setStep,
+    close,
+    phone
+  });
+  const item = target.kind === 'selection' ? many : single;
   const openItem = (id: string) =>
     // Its drawer is open already: nothing to navigate, the focus goes into it.
     onItems && search.item?.at(-1) === id

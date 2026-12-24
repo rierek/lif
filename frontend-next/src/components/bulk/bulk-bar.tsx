@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { tagOptions } from '@/components/find/facet-state';
+import { shareSelection } from '@/lib/bulk-selection';
 import { WRITES_OFF } from '@/lib/connection';
 import { liveStore, type Row } from '@/lib/live-store';
 import { NoAnswerError } from '@/lib/mutate';
@@ -53,11 +54,14 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
     []
   );
   const tags = useMemo(() => tagOptions(live.values()), [live]);
-  if (hidden) return null;
-
   const reason = connection === 'live' ? null : WRITES_OFF[connection];
   const off = reason ?? (busy ? 'A bulk change is being written.' : null);
-  const set = (field: BulkField, value: string) => void run((current) => bulkChanges(current, field, value, workflow.defaults.priority));
+  const priority = workflow.defaults.priority;
+  const set = useCallback((field: BulkField, value: string) => void run((current) => bulkChanges(current, field, value, priority)), [run, priority]);
+  // The command palette acts on the same rows, through the same write.
+  useEffect(() => (rows.length > 0 ? shareSelection({ rows, off, write: set }) : undefined), [rows, off, set]);
+  if (hidden) return null;
+
   const link = (field: LinkField, id: string) => void run((current) => bulkChanges(current, field, id, '', linkIndex(liveStore.getSnapshot().rows.values())));
   const create = (title: string, type: string) =>
     void run(

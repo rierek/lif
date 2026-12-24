@@ -1,0 +1,98 @@
+import type { Page } from '@playwright/test';
+import { answerBatchOnce } from './bulk';
+import { expect, test } from './app';
+
+/** The actions of the command palette on checked rows (beans-8iuc). A phone has no checked rows. */
+
+const palette = (page: Page) => page.getByRole('dialog', { name: 'Find an item or action' });
+const field = (page: Page) => palette(page).getByRole('combobox');
+const option = (page: Page, name: string | RegExp) => palette(page).getByRole('option', { name });
+
+/** A second run half a second after the first, with the pointer at rest, is a double press and runs nothing (the kit). */
+async function pick(page: Page, name: string | RegExp) {
+  await expect(option(page, name)).toBeVisible();
+  await page.waitForTimeout(600);
+  await option(page, name).click();
+}
+
+test.describe('command palette: checked rows', () => {
+  test.skip(({ viewport }) => (viewport?.width ?? 0) < 700, 'a phone has no checked rows');
+
+  async function two(lif: { create: (title: string, more?: object) => Promise<string> }, app: any, page: Page) {
+    const a = await lif.create('Ana', { status: 'todo' });
+    const b = await lif.create('Ben', { status: 'draft' });
+    await app.goto('/items');
+    await app.bulk.box('Ana').check();
+    await app.bulk.box('Ben').check();
+    await expect(app.bulk.count()).toHaveText('2 selected');
+    await page.keyboard.press('Control+k');
+    await expect(field(page)).toBeFocused();
+    return [a, b];
+  }
+
+  const statuses = async (lif: { graphql: <T>(query: string) => Promise<T> }, ids: string[]) =>
+    Promise.all(ids.map(async (id) => (await lif.graphql<{ item: { status: string } }>(`{ item(id: "${id}") { status } }`)).item.status));
+
+  test('acts on all checked rows; a value is one write of the bulk bar with its Undo', async ({ page, lif, app }) => {
+    const ids = await two(lif, app, page);
+    await expect(palette(page)).toHaveAccessibleDescription(/Acts on 2 selected items/);
+    await expect(palette(page).getByRole('group', { name: 'Item' }).getByRole('option')).toHaveText([/^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/]);
+    await option(page, /^Set status/).click();
+    await expect(option(page, /^draft/)).toContainText('changes 1 · already 1');
+    await pick(page, /^in-progress/);
+    await expect(palette(page)).toHaveCount(0);
+    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect.poll(() => statuses(lif, ids)).toEqual(['in-progress', 'in-progress']);
+    await app.bulk.undo().click();
+    await expect.poll(() => statuses(lif, ids)).toEqual(['todo', 'draft']);
+  });
+
+  test('a refused write shows in the bar; a typed value that changes nothing is off', async ({ page, lif, app }) => {
+    const ids = await two(lif, app, page);
+    await field(page).fill('normal');
+    await expect(option(page, 'Set priority: normal')).toHaveAttribute('aria-disabled', 'true');
+    await answerBatchOnce(page, { code: 'VALIDATION_ERROR' }, 'a rule says no');
+    await field(page).fill('completed');
+    await expect(option(page, 'Set status: completed')).toHaveCount(0);
+    await field(page).fill('in-progress');
+    await option(page, 'Set status: in-progress').click();
+    await expect(palette(page)).toHaveCount(0);
+    await expect(app.bulk.problem()).toBeVisible();
+    expect(await statuses(lif, ids)).toEqual(['todo', 'draft']);
+  });
+
+  test('tags are added to the rows that lack them and removed from those that have them', async ({ page, lif, app }) => {
+    const [a, b] = await two(lif, app, page);
+    const tags = async (id: string) => (await lif.graphql<{ item: { tags: string[] } }>(`{ item(id: "${id}") { tags } }`)).item.tags;
+    await option(page, /^Edit tags/).click();
+    await field(page).fill('perf');
+    await pick(page, /^Add “perf” as a new tag/);
+    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    expect([await tags(a!), await tags(b!)]).toEqual([['perf'], ['perf']]);
+    await page.keyboard.press('Control+k');
+    await option(page, /^Edit tags/).click();
+    await expect(option(page, /^perf/)).toHaveAttribute('aria-disabled', 'true');
+    await pick(page, /^Remove “perf”/);
+    await expect.poll(async () => [await tags(a!), await tags(b!)]).toEqual([[], []]);
+  });
+
+  test('a parent is set for all checked rows', async ({ page, lif, app }) => {
+    const epic = await lif.create('Hardening', { type: 'epic' });
+    const [a, b] = await two(lif, app, page);
+    await option(page, /^Move to parent/).click();
+    await pick(page, /^Hardening/);
+    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    const parent = async (id: string) => (await lif.graphql<{ item: { parentId: string | null } }>(`{ item(id: "${id}") { parentId } }`)).item.parentId;
+    expect([await parent(a!), await parent(b!)]).toEqual([epic, epic]);
+  });
+
+  test('with the focus in the drawer it acts on the drawer item, not on the checked rows', async ({ page, lif, app }) => {
+    await lif.create('Ana', { status: 'todo' });
+    const c = await lif.create('Cem', { status: 'todo' });
+    await app.goto(`/items?item=${c}`);
+    await app.bulk.box('Ana').check();
+    await page.getByRole('dialog', { name: 'Cem' }).getByRole('heading', { name: 'Cem' }).focus();
+    await page.keyboard.press('Control+k');
+    await expect(palette(page)).toHaveAccessibleDescription(/Acts on.*Cem/);
+  });
+});

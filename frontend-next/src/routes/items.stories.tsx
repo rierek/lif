@@ -189,6 +189,19 @@ export const statePaletteStatus: Story = {
   }
 };
 
+/** The palette with checked rows: it names their number and offers what the bulk bar can do. */
+export const statePaletteSelection: Story = {
+  play: async ({ canvasElement }) => {
+    const boxes = await within(canvasElement).findAllByRole('checkbox', { name: /^Select (?!all)/ }, LAZY);
+    await userEvent.click(boxes[0]!);
+    await userEvent.click(boxes[1]!);
+    await within(canvasElement).findByTestId('bulk-count', undefined, LAZY);
+    await userEvent.keyboard('{Control>}k{/Control}');
+    const palette = await screen.findByRole('dialog', { name: 'Find an item or action' }, LAZY);
+    await within(palette).findByText('Acts on 2 selected items');
+  }
+};
+
 /** The view switch: Roadmap, then List again; the search stays. */
 export const interactionSwitchView: Story = {
   parameters: { app: { url: '/items?q=drawer' } },

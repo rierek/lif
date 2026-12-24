@@ -1,0 +1,149 @@
+import { Tag, Tags, Workflow } from 'lucide-react';
+import { useEffect } from 'react';
+import { bulkChanges, onItems, previewText, type BulkField } from '@/components/bulk/bulk-model';
+import { tagOptions } from '@/components/find/facet-state';
+import { typesOf } from '@/components/item-picker/model';
+import { Icon } from '@/components/ui/icon';
+import { Text } from '@/components/ui/text';
+import type { ItemFilter } from '@/graphql/writes/generated';
+import type { BulkSelection } from '@/lib/bulk-selection';
+import { interaction } from '@/lib/interactions';
+import { matches } from '@/lib/palette';
+import { searchKey, useItemSearch } from '@/lib/use-item-search';
+import { useSnapshot } from '@/lib/use-items';
+import { useWorkflow } from '@/lib/workflow';
+import type { Entry, ItemStep, PaletteItem } from './palette-item';
+
+const SHOWN_PARENTS = 50;
+
+type PaletteSelectionProps = {
+  /** The checked rows while the palette acts on them; `null` otherwise, and once none is checked. */
+  selection: BulkSelection | null;
+  text: string;
+  step: ItemStep | null;
+  setStep: (step: ItemStep | null) => void;
+  /** Close the palette; the focus goes back to where it was. */
+  close: () => void;
+  phone: boolean;
+};
+
+/**
+ * The group Item of the palette for checked rows: status, type, priority, parent and tags of all of them. A pick is one write of the
+ * bulk bar; the palette closes and the bar shows the result, the refusal and Undo.
+ */
+export function usePaletteSelection({ selection, text, step, setStep, close, phone }: PaletteSelectionProps): PaletteItem {
+  const workflow = useWorkflow();
+  const { rows: all } = useSnapshot();
+  const rows = selection?.rows ?? [];
+  const count = `${rows.length} selected ${rows.length === 1 ? 'item' : 'items'}`;
+
+  // With nothing checked any more the step ends.
+  const gone = step !== null && !selection;
+  useEffect(() => {
+    if (gone) setStep(null);
+  }, [gone, setStep]);
+
+  const ids = rows.map((row) => row.id);
+  const filter: ItemFilter | undefined = step === 'parent' && selection ? { eligibleParentFor: ids } : undefined;
+  const eligible = useItemSearch(filter);
+  const asked: ItemFilter | undefined = filter && text.trim() ? { ...filter, search: text.trim() } : undefined;
+  const named = useItemSearch(asked);
+
+  const changes = (field: BulkField, value: string) => bulkChanges(rows, field, value, workflow.defaults.priority).length;
+  const write = (field: BulkField, value: string) => {
+    close();
+    selection?.write(field, value);
+  };
+  /** A row that writes: off while nothing can be written (the reason stands once above) and when it would change nothing. */
+  const writes = (entry: Entry, field: BulkField, value: string): Entry => {
+    const n = changes(field, value);
+    return { ...entry, detail: previewText(n, rows.length), off: !!selection?.off || n === 0 || entry.off, onRun: () => write(field, value) };
+  };
+
+  const valuesOf = (field: 'status' | 'type' | 'priority') =>
+    (field === 'status' ? workflow.statuses.filter((entry) => !entry.archive) : field === 'type' ? workflow.types : workflow.priorities).map((entry) => entry.name);
+  const valueRow = (field: 'status' | 'type' | 'priority', value: string, name: string): Entry =>
+    writes(
+      {
+        id: `${field}:${value}`,
+        name,
+        other: interaction(`item.${field}`).other,
+        icon: <Icon glyph={field === 'status' ? workflow.status(value).glyph : field === 'type' ? workflow.type(value).glyph : Tag} />
+      },
+      field,
+      value
+    );
+
+  const actions: Entry[] = (['status', 'type', 'priority', 'parent', 'tags'] as const).map((next) => {
+    const entry = interaction(`item.${next}`);
+    return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={next === 'tags' ? Tags : Workflow} />, off: !!selection?.off, onRun: () => setStep(next) };
+  });
+
+  const findable = (query: string): Entry[] => [
+    ...actions,
+    ...(query.length < 2
+      ? []
+      : (['status', 'type', 'priority'] as const).flatMap((field) => valuesOf(field).map((value) => valueRow(field, value, `${interaction(`item.${field}`).label}: ${value}`))))
+  ];
+
+  let view: PaletteItem['view'];
+  if (step && selection) {
+    const label = interaction(`item.${step}`).label;
+    const fits = (name: string) => matches(text, name);
+    if (step === 'status' || step === 'type' || step === 'priority') {
+      const values = valuesOf(step).filter(fits).map((value) => valueRow(step, value, value));
+      view = { step: { id: step, label, placeholder: `Choose a ${step}` }, heading: label, rows: values, empty: values.length ? undefined : `No ${step} matches “${text}”.` };
+    } else if (step === 'tags') {
+      const known = tagOptions(all.values());
+      const present = tagOptions(rows);
+      const name = text.trim();
+      const add = (tag: string, title: string, id: string): Entry => writes({ id, name: title, icon: <Icon glyph={Tag} /> }, 'addTags', tag);
+      const added = [...new Set([...present, ...known])].filter(fits).map((tag) => add(tag, tag, `tag:${tag}`));
+      if (name && ![...present, ...known].some((tag) => tag.toLowerCase() === name.toLowerCase())) added.push(add(name, `Add “${name}” as a new tag`, `tag:${name}`));
+      const removed = present.filter(fits).map(
+        (tag): Entry => ({
+          id: `untag:${tag}`,
+          name: `Remove “${tag}”`,
+          icon: <Icon glyph={Tag} />,
+          detail: onItems(changes('removeTags', tag)),
+          off: !!selection.off,
+          onRun: () => write('removeTags', tag)
+        })
+      );
+      view = { step: { id: step, label, placeholder: 'Add or remove a tag' }, heading: label, rows: [...added, ...removed] };
+    } else {
+      const answer = asked ? named : eligible;
+      const fresh = answer.key === searchKey(asked ?? filter);
+      const found = answer.ids.flatMap((other) => all.get(other) ?? []);
+      const parents = found.slice(0, SHOWN_PARENTS).map((other) =>
+        writes(
+          { id: `parent:${other.id}`, name: other.title, icon: <Icon glyph={workflow.type(other.type).glyph} />, meta: phone ? undefined : <Text variant="meta">{other.id}</Text>, off: !fresh },
+          'parent',
+          other.id
+        )
+      );
+      if (!text.trim() && rows.some((row) => row.parentId)) parents.unshift(writes({ id: 'parent:', name: 'No parent' }, 'parent', ''));
+      const types = typesOf(eligible.ids, all, (name) => workflow.type(name).order);
+      view = {
+        step: { id: step, label, placeholder: 'Search a parent' },
+        heading: label,
+        rows: parents,
+        empty: answer.error ?? (fresh && !parents.length ? `Nothing matches “${text}”.` : undefined),
+        foot: !eligible.key ? undefined : `Shows: ${types.join(', ') || 'nothing'}.${found.length > SHOWN_PARENTS ? ` ${found.length - SHOWN_PARENTS} more, type to narrow.` : ''}`
+      };
+    }
+  }
+
+  return {
+    rows: selection ? actions : [{ id: 'item:none', name: 'Nothing is selected any more.', off: true }],
+    findable,
+    context: selection && (
+      <>
+        <Text variant="meta">Acts on {count}</Text>
+        {selection.off && <Text variant="meta">{selection.off}</Text>}
+      </>
+    ),
+    view,
+    reset: () => {}
+  };
+}

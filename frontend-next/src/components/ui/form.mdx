@@ -7,7 +7,7 @@ import * as Stories from './form.stories';
 
 ## Purpose
 
-A form: its fields in one column and an optional foot of buttons that stays at the bottom of the scroll box (the drawer). Not for a single control outside a form.
+A form: its fields in one column, an optional message above them and an optional foot with a state line and buttons that stays at the bottom of the scroll box (the drawer). Not for a single control outside a form.
 
 ## Preview
 
@@ -57,11 +57,23 @@ None recorded.
 
 ## States
 
-None.
+### WithStatus
+
+#### Purpose
+
+A message about the whole form and a line that says how it stands.
+
+#### Preview
+
+<Canvas of={Stories.stateWithStatus} />
+
+#### Decisions & Information
+
+The line is a live region (`role="status"`). The message takes the focus when the host counts `messageFocus` up.
 
 ## Accessibility
 
-A `form` landmark named by `label`. Enter in a one-line field submits.
+A `form` landmark named by `label`. Enter in a one-line field submits. With `onSaveKey`, Mod+S calls it from anywhere on the page.
 
 ## Properties
 

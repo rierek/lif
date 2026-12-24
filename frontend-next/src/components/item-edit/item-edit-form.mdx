@@ -7,7 +7,7 @@ import * as Stories from './item-edit-form.stories';
 
 ## Purpose
 
-The form of an item: title, type, priority, tags, parent and the place of the description, Save and Cancel at the foot. It holds no write: the host gives values and takes changes, so a New item form can use it.
+The form of an item: title, type, priority, tags, parent and the place of the description, and a foot with the state line, Cancel and Save. It holds no write: the host gives values and takes changes, so a New item form can use it.
 
 ## Preview
 
@@ -25,7 +25,9 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   ItemEditForm["ItemEditForm (Organism)"]:::self
   Button["Button (Atom)"]
-  Button -->|"type=submit, appearance=primary"| ItemEditForm
+  Button -->|"appearance=link, size=small, type=submit"| ItemEditForm
+  DetailGrid["DetailGrid (Layout)"]
+  DetailGrid --> ItemEditForm
   Form["Form (Layout)"]
   Form -->|"label=Edit item"| ItemEditForm
   FormField["FormField (Molecule)"]
@@ -34,10 +36,12 @@ flowchart LR
   ParentField --> ItemEditForm
   PriorityLabel["PriorityLabel (Molecule)"]
   PriorityLabel -->|"salient=true"| ItemEditForm
+  Stack["Stack (Layout)"]
+  Stack --> ItemEditForm
   TagPicker["TagPicker (Molecule)"]
   TagPicker --> ItemEditForm
   Text["Text (Atom)"]
-  Text -->|"variant=description"| ItemEditForm
+  Text -->|"variant=meta, variant=description"| ItemEditForm
   TextField["TextField (Atom)"]
   TextField -->|"autoFocus=true"| ItemEditForm
   TypeGlyph["TypeGlyph (Molecule)"]
@@ -54,14 +58,42 @@ flowchart LR
 ## Decisions & Information
 
 - Owner pick D of beans-o0w9 (2026-12-21), built in P3 and P4 of beans-d3bc.
-- Save is the one filled button and is off while the title is blank, while a save runs and while the fields are off.
+- Save is the one filled button. The state line and whether Save is off come from one table (`form-state.ts`, its vitest has one case per row); Save stays on while the server refuses writes, so a typed text can be saved after signing in again.
+- From 48rem of content width title and description stand left and the other fields right (`DetailGrid`), else all in one column.
+- Mod+S saves and keeps the form open; Save and Enter in the title close it.
 - The description editor comes with beans-rx6c; the row says so.
 
 ## Variants
 
-None.
+### TwoColumns
+
+#### Purpose
+
+A wide container: the drawer at the whole width.
+
+#### Preview
+
+<Canvas of={Stories.varTwoColumns} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## States
+
+### Refused
+
+#### Purpose
+
+The server refused the save.
+
+#### Preview
+
+<Canvas of={Stories.stateRefused} />
+
+#### Decisions & Information
+
+"Show message" brings the message into view and focuses it; the person's own save does that by itself.
 
 ### TitleBlank
 
@@ -94,7 +126,9 @@ None recorded.
 
 ## Accessibility
 
-A `form` landmark "Edit item"; the title field takes the focus with its text selected. Each field has its visible label.
+A `form` landmark "Edit item"; the title field takes the focus with its text selected. Each field has its visible label. The state line is a live region. Mod+S saves; the browser's save dialog does not open.
+
+<Canvas of={Stories.interactionSaveKey} />
 
 ## Properties
 

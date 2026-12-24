@@ -59,9 +59,12 @@ export function useItemSheet() {
     if (closeStep(history) === 'back') history.back();
     else void navigate({ ...set(path.slice(0, top)), replace: true, state: true });
   };
-  /** Keeps the first `count` steps. */
+  /** Keeps the first `count` steps. With all of them kept, a close that was held (Keep editing) is over. */
   const keep = (count: number) => {
-    if (count >= path.length) return;
+    if (count >= path.length) {
+      closing.current = false;
+      return;
+    }
     if (count === top) close();
     else void navigate({ ...set(path.slice(0, count)), state: () => ({}) });
   };

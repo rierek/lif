@@ -1,9 +1,8 @@
 import { Pencil } from 'lucide-react';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { tagOptions } from '@/components/find/facet-state';
 import { ConflictBanner } from '@/components/item-edit/conflict-banner';
 import { conflictBannerProps } from '@/components/item-edit/conflict-banner-model';
-import { ItemEditForm } from '@/components/item-edit/item-edit-form';
 import { WriteNotice } from '@/components/item-edit/write-notice';
 import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemMenu } from '@/components/item/item-menu';
@@ -18,21 +17,28 @@ import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { ValueMenu } from '@/components/ui/value-menu';
 import type { ItemAction } from '@/lib/item-actions';
-import { useItemEdit } from '@/lib/use-item-edit';
-import { DISABLED_TEXT } from '@/lib/use-item-write';
+import { lazyPart } from '@/lib/lazy-part';
+import type { ItemEdit } from '@/lib/use-item-edit';
+import { DISABLED_TEXT, useItemWrite } from '@/lib/use-item-write';
 import { useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { ItemMeta } from './item-meta';
+
+// The form loads with the first pencil, not with the drawer.
+const ItemEditForm = lazyPart(() => import('@/components/item-edit/item-edit-form').then((m) => m.ItemEditForm));
 
 export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'lead' | 'meta' | 'children'> & {
   /** The item the sheet shows; it stays while the sheet leaves. */
   id: string;
   /** The actions of the item (`itemActions`): the item menu stands right of the ID. No menu without actions. */
   actions?: readonly ItemAction[];
-  /** The edit form shows in place of the content (the pencil, or Edit in a row menu, opened it). */
-  editing?: boolean;
-  /** The pencil opens the form (`true`); Save, Discard or Cancel close it (`false`). Without it the sheet has no pencil. */
+  /** The pencil opens the form (`true`). Without it the sheet has no pencil. */
   onEditingChange?: (editing: boolean) => void;
+  /**
+   * The edit session of the item (`useItemEdit`) for the sheet that can hold a form, the top step: while it is editing, the form shows in
+   * place of the content. The host calls it, so the typed values outlive the sheet.
+   */
+  edit?: ItemEdit;
   /** The sheet tells why the item takes no Complete or Scrap now (its conflict, not in the list, its form with changes), `null` when it does; the host's menus read it. */
   onItemOff?: (id: string, off: string | null) => void;
   /** The content of the item (`ItemContent` with the navigation of the host). */
@@ -49,12 +55,15 @@ const FORM_FIRST = 'Save or cancel the changes of the form first.';
  * content, in the form above the fields. It holds no routing: the host sets `open` and answers `onClose`. An archived item is not in the
  * store: the sheet shows its ID, and the content shows the head itself.
  */
-export function ItemSideSheet({ id, actions = [], editing = false, onEditingChange, onItemOff, children, ...sheet }: ItemSideSheetProps) {
+export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemOff, children, ...sheet }: ItemSideSheetProps) {
   const workflow = useWorkflow();
   const loaded = useStoreLoaded();
   const { rows } = useSnapshot();
-  const edit = useItemEdit(id, editing, onEditingChange ?? (() => {}), () => sheet.onClose('button'));
-  const { write } = edit;
+  const write = useItemWrite(id);
+  const editing = edit?.editing ?? false;
+  const dirty = edit?.dirty ?? false;
+  // With a session the banner goes through it, so the form follows; without one, straight to the write.
+  const writes = edit ?? write;
   const item = write.row;
   const shown = write.shown;
   // The store holds no archived item, so a row that was never there says nothing: the content asks the server. An item that was
@@ -65,24 +74,24 @@ export function ItemSideSheet({ id, actions = [], editing = false, onEditingChan
   // The heading takes the focus again once a conflict is resolved: the banner button that had it is gone.
   const [resolved, setResolved] = useState(0);
   const reason = write.disabledReason && DISABLED_TEXT[write.disabledReason];
-  const itemOff = write.disabledReason === 'conflict' || write.disabledReason === 'not-live' ? DISABLED_TEXT[write.disabledReason] : edit.dirty ? FORM_FIRST : null;
+  const itemOff = write.disabledReason === 'conflict' || write.disabledReason === 'not-live' ? DISABLED_TEXT[write.disabledReason] : dirty ? FORM_FIRST : null;
   useEffect(() => {
     if (!onItemOff) return;
     onItemOff(id, itemOff);
     return () => onItemOff(id, null);
   }, [onItemOff, id, itemOff]);
   const banner = conflictBannerProps(write.view, {
-    keepMine: () => void edit.keepMine().then(() => setResolved((n) => n + 1)),
+    keepMine: () => void writes.keepMine().then(() => setResolved((n) => n + 1)),
     reload: () => {
-      edit.reload();
+      writes.reload();
       setResolved((n) => n + 1);
     }
   });
   const notices = (
     <>
       {banner && <ConflictBanner {...banner} />}
-      <WriteNotice view={write.view} onDismiss={edit.dismiss} />
-      {edit.error && <Alert>{edit.error}</Alert>}
+      <WriteNotice view={write.view} onDismiss={writes.dismiss} />
+      {edit?.error && <Alert>{edit.error}</Alert>}
     </>
   );
   const status = shown && (
@@ -90,7 +99,7 @@ export function ItemSideSheet({ id, actions = [], editing = false, onEditingChan
       field="Status"
       value={shown.status}
       choices={workflow.statuses.filter((entry) => !entry.archive).map((entry) => ({ value: entry.name, label: entry.name, glyph: entry.glyph }))}
-      disabled={reason ?? (edit.dirty ? FORM_FIRST : null)}
+      disabled={reason ?? (dirty ? FORM_FIRST : null)}
       onPick={(next) => void write.write({ status: next })}
     >
       <StatusLabel status={shown.status} />
@@ -107,7 +116,7 @@ export function ItemSideSheet({ id, actions = [], editing = false, onEditingChan
         {...sheet}
         autoFocus={(sheet.autoFocus ?? true) && !editing}
         focusKey={`${id}:${resolved}`}
-        onClose={(how) => (editing ? (how === 'button' ? edit.closeSheet() : edit.cancel()) : sheet.onClose(how))}
+        onClose={(how) => (edit?.editing ? (how === 'button' ? edit.closeSheet() : edit.cancel()) : sheet.onClose(how))}
         title={form ? 'Edit item' : (item?.title ?? (loaded ? id : 'Loading'))}
         lead={
           shown &&
@@ -142,21 +151,26 @@ export function ItemSideSheet({ id, actions = [], editing = false, onEditingChan
           ))
         }
       >
-        {form ? (
-          <ItemEditForm
-            values={shown}
-            parent={edit.newParent ? { title: edit.newParent.title, newType: edit.newParent.type } : shown.parentId ? { id: shown.parentId, title: rows.get(shown.parentId)?.title ?? shown.parentId } : null}
-            parentFor={{ items: id }}
-            tagOptions={tagOptions(rows.values())}
-            onChange={edit.change}
-            onCreateParent={edit.createParent}
-            banner={notices}
-            disabled={reason}
-            saving={edit.saving}
-            edge={sheet.docked ? 'docked' : 'edge'}
-            onSave={() => void edit.save()}
-            onCancel={edit.cancel}
-          />
+        {form && edit ? (
+          <Suspense fallback={<Text variant="body" role="status">Loading</Text>}>
+            <ItemEditForm
+              values={shown}
+              parent={edit.newParent ? { title: edit.newParent.title, newType: edit.newParent.type } : shown.parentId ? { id: shown.parentId, title: rows.get(shown.parentId)?.title ?? shown.parentId } : null}
+              parentFor={{ items: id }}
+              tagOptions={tagOptions(rows.values())}
+              onChange={edit.change}
+              onCreateParent={edit.createParent}
+              banner={notices}
+              bannerFocus={edit.attention}
+              facts={{ reason: write.disabledReason, saving: edit.saving || write.view.state === 'saving', refused: edit.error !== null, dirty, saved: edit.saved }}
+              onShowMessage={edit.showMessage}
+              onSaveStay={() => void edit.save(true)}
+              disabled={reason}
+              edge={sheet.docked ? 'docked' : 'edge'}
+              onSave={() => void edit.save()}
+              onCancel={edit.cancel}
+            />
+          </Suspense>
         ) : (
           <Stack gap={4}>
             {notices}
@@ -164,7 +178,7 @@ export function ItemSideSheet({ id, actions = [], editing = false, onEditingChan
           </Stack>
         )}
       </SideSheet>
-      {edit.asking && <DiscardChangesDialog open onKeep={edit.keep} onDiscard={edit.discard} />}
+      {edit?.asking && <DiscardChangesDialog open onKeep={edit.keep} onDiscard={edit.discard} />}
     </>
   );
 }

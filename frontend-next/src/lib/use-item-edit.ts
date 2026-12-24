@@ -1,6 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
-import { settledBy } from '@/lib/item-write';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ItemPatch } from '@/lib/live-store';
 import { mutator } from '@/lib/mutator';
 import { itemWriter, useItemWrite, type ItemWrite } from '@/lib/use-item-write';
@@ -12,6 +11,8 @@ export interface NewParent {
 }
 
 export interface ItemEdit {
+  /** The form of the item is open. */
+  editing: boolean;
   /** The write state of the item and its actions (the status menu writes through it at once). */
   write: ItemWrite;
   /** The form holds a change that is not saved. */
@@ -20,6 +21,10 @@ export interface ItemEdit {
   newParent: NewParent | null;
   /** A save runs. */
   saving: boolean;
+  /** A save that keeps the form open went through, and nothing changed since. */
+  saved: boolean;
+  /** Counts up when the message above the fields is to be seen and focused: the person's own save ended there, or they asked. */
+  attention: number;
   /** The server refused the save or the new parent: its message; the form stays with the person's changes (owner decision: a form keeps them, j5m4-5). */
   error: string | null;
   /** "Discard changes?" is asked, and what closes after Discard: the form, the form and the drawer, or the form and then the held navigation. */
@@ -28,8 +33,13 @@ export interface ItemEdit {
   change: (patch: ItemPatch) => void;
   /** Pick a new parent that Save creates. */
   createParent: (title: string, type: string) => void;
-  /** Writes every change as one patch with one `ifMatch`; the form closes unless the server refused it (the changes stay) or it conflicts. */
-  save: () => Promise<void>;
+  /**
+   * Writes every change as one patch with one `ifMatch`; the form closes unless the server refused it (the changes stay), it conflicts,
+   * something was typed while it ran, or `stay` keeps the form open.
+   */
+  save: (stay?: boolean) => Promise<void>;
+  /** "Show message" of the state line. */
+  showMessage: () => void;
   /** Cancel or Escape: with changes it asks first. */
   cancel: () => void;
   /** The drawer's Close while the form is open: with changes it asks first, then closes both. */
@@ -51,18 +61,35 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 const openItems = (search: string) => new URLSearchParams(search).getAll('item').join('\n');
 
 /**
- * The edit session of one item in its drawer (owner pick D). The form's changes go into the item writer's draft as the person makes them,
+ * The edit session of one item in its drawer (owner pick D). A host that stays mounted while the sheets mount anew (another layout) calls
+ * it, for the item of the top step; with another item it starts over. The form's changes go into the item writer's draft as the person makes them,
  * so a foreign change meanwhile shows the conflict banner; Save sends them as one write. A form that closes any other way than Save, Keep mine
  * or Discard (another item opens, the drawer goes) drops its change, so no later write carries it.
  */
-export function useItemEdit(id: string, editing: boolean, onEditingChange: (editing: boolean) => void, onCloseSheet: () => void): ItemEdit {
+export function useItemEdit(id: string, editing: boolean, onEditingChange: (editing: boolean) => void, drawer: { close: () => void; stayed: () => void }): ItemEdit {
   const write = useItemWrite(id);
   const [newParent, setNewParent] = useState<NewParent | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<'form' | 'sheet' | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [attention, setAttention] = useState(0);
+  const [owner, setOwner] = useState(id);
+  if (owner !== id) {
+    setOwner(id);
+    setNewParent(null);
+    setSaving(false);
+    setError(null);
+    setAsking(null);
+    setSaved(false);
+  }
+  const item = useRef(id);
+  item.current = id;
+  // The person's changes, counted: a save that returns knows whether something came after it.
+  const changes = useRef(0);
   const kept = useRef(false);
-  const dirty = editing && (newParent !== null || (write.row !== undefined && !settledBy(write.row, write.pending)));
+  const unsaved = useSyncExternalStore(itemWriter.subscribe, () => itemWriter.unsaved(id));
+  const dirty = editing && (newParent !== null || (write.row !== undefined && unsaved));
   // A navigation inside the app that changes the open items (Back, another item, a close from the list) waits for the same question;
   // closing the tab asks the browser's own. `holding` reads the last render: a Discard or Save lets the next navigation through.
   const holding = useRef(false);
@@ -102,27 +129,43 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     setNewParent(null);
     setError(null);
     setAsking(null);
+    setSaved(false);
     onEditingChange(false);
+  };
+  const touch = () => {
+    changes.current += 1;
+    setSaved(false);
   };
   // After a write the view says whether it went through: a conflict or a refusal keeps the form.
   const landed = () => !['conflict', 'failed'].includes(itemWriter.view(id).state);
 
   return {
+    editing,
     write,
     dirty,
     newParent,
     saving,
+    saved,
+    attention,
     error,
     asking: asking ?? (answer ? 'navigation' : null),
     change(patch) {
+      touch();
       if (patch.parent !== undefined) setNewParent(null);
       write.edit(patch);
     },
-    createParent: (title, type) => setNewParent({ title, type }),
-    async save() {
-      if (saving) return;
+    createParent(title, type) {
+      touch();
+      setNewParent({ title, type });
+    },
+    showMessage: () => setAttention((n) => n + 1),
+    async save(stay = false) {
+      // Nothing to write and the form stays: nothing to do, and nothing to call saved.
+      if (saving || (stay && !dirty)) return;
       setSaving(true);
+      setSaved(false);
       setError(null);
+      const sent = changes.current;
       let created: string | undefined;
       try {
         const title = write.pending.title?.trim();
@@ -138,11 +181,20 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
         }
         kept.current = true;
         await write.save({ keepOnRefusal: true });
-        if (landed()) leave(true);
-        else kept.current = false;
+        // Another item took the session meanwhile (Discard, then the navigation): this answer is not its.
+        if (item.current !== id) return;
+        if (!landed()) {
+          kept.current = false;
+          setAttention((n) => n + 1);
+        } else if (stay || changes.current !== sent) {
+          kept.current = false;
+          setSaved(changes.current === sent);
+        } else leave(true);
       } catch (failure) {
+        if (item.current !== id) return;
         kept.current = false;
         setError((created ?? '') + messageOf(failure));
+        setAttention((n) => n + 1);
       } finally {
         setSaving(false);
       }
@@ -152,18 +204,20 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       if (dirty) setAsking('sheet');
       else {
         leave(false);
-        onCloseSheet();
+        drawer.close();
       }
     },
     discard() {
       const sheet = asking === 'sheet';
       leave(false);
-      if (sheet) onCloseSheet();
+      if (sheet) drawer.close();
       else answer?.(true);
     },
     keep() {
       setAsking(null);
-      answer?.(false);
+      if (!answer) return;
+      answer(false);
+      drawer.stayed();
     },
     async keepMine() {
       kept.current = true;

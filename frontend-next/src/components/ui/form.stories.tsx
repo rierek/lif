@@ -54,3 +54,11 @@ export const varWithoutFoot: Story = {
     await expect(within(canvasElement).queryByRole('button')).toBeNull();
   }
 };
+
+/** A message above the fields and a state line at the left of the foot. */
+export const stateWithStatus: Story = {
+  args: { message: <p className="text-sm text-text">A message about the form.</p>, status: <span className="text-sm text-text-muted">Not saved</span> },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Not saved');
+  }
+};

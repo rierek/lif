@@ -188,6 +188,8 @@ test.describe('edit form', () => {
     await open(lif, app, 'Edited item');
     await app.edit.pencil().click();
     await app.edit.title().fill('Pending text');
+    // The form stands at the whole width: the list comes back with Collapse.
+    await app.items.drawer().getByRole('button', { name: 'Collapse' }).click();
     await app.items.domRow('Other item').click({ force: true });
     await expect(app.edit.discardDialog()).toBeVisible();
     await app.edit.discardDialog().getByRole('button', { name: 'Keep editing' }).click();

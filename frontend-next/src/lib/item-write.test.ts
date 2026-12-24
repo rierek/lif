@@ -120,6 +120,20 @@ describe('writer', () => {
     expect(t.writer.pending('x-1')).toEqual({});
   });
 
+  it('calls a change unsaved until the server holds it, also while the row has not caught up', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { title: 'typed' });
+    expect(t.writer.unsaved('x-1')).toBe(true);
+    const done = t.writer.save('x-1');
+    expect(t.writer.unsaved('x-1')).toBe(true);
+    t.answer();
+    await done;
+    expect(t.writer.unsaved('x-1')).toBe(false);
+    // Back to the old title before the live event: that is a change against what the server holds now.
+    t.writer.edit('x-1', { title: 't' });
+    expect(t.writer.unsaved('x-1')).toBe(true);
+  });
+
   it('sends a second change before the live event of the first on the etag the first returned', async () => {
     const t = setup();
     const first = t.writer.write('x-1', { priority: '' });

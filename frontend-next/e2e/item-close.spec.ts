@@ -127,6 +127,8 @@ test.describe('complete and scrap', () => {
     await app.goto(`/items?item=${id}`);
     await app.edit.pencil().click();
     await app.edit.title().fill('Form open, changed');
+    // The form stands at the whole width: the list comes back with Collapse.
+    await app.items.drawer().getByRole('button', { name: 'Collapse' }).click();
     await app.items.rowMenu('Form open').click();
     for (const name of ['Complete', 'Scrap']) {
       const entry = app.items.menuEntry(name);

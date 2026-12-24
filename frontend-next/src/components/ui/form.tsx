@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 // The foot reaches the edges of the scroll box it sits in: the docked side sheet pads its content by 1rem, the edge sheet by 1.5rem.
 const FOOT = {
@@ -19,12 +19,42 @@ type FormProps = {
   onEscape?: () => void;
   /** The buttons at the foot (Save, Cancel). They stay in view at the bottom of the scroll box while the fields scroll. */
   actions?: ReactNode;
+  /** A line at the left of the foot, read out when it changes; the buttons wrap under it when both do not fit. */
+  status?: ReactNode;
+  /** What stands above the fields: a conflict banner, the message of a refused save. */
+  message?: ReactNode;
+  /** A new number brings the message into view and focuses it. */
+  messageFocus?: number;
+  /** Mod+S anywhere on the page while the form is there: the host saves. The save dialog of the browser never opens. */
+  onSaveKey?: () => void;
   /** The scroll box the form sits in: the docked side sheet, or a sheet at the edge of the screen (a phone); sets how far the foot reaches out. */
   edge?: keyof typeof FOOT;
 };
 
 /** A form: its fields in one column with a fixed gap, and an optional foot of buttons that stays at the bottom of the scroll box. */
-export function Form({ label, id, onSubmit, onEscape, children, actions, edge = 'docked' }: FormProps) {
+export function Form({ label, id, onSubmit, onEscape, children, actions, status, message, messageFocus, onSaveKey, edge = 'docked' }: FormProps) {
+  const above = useRef<HTMLDivElement>(null);
+  const focused = useRef(messageFocus);
+  useEffect(() => {
+    if (focused.current === messageFocus) return;
+    focused.current = messageFocus;
+    above.current?.scrollIntoView({ block: 'center' });
+    above.current?.focus({ preventScroll: true });
+  }, [messageFocus]);
+  const saveKey = useRef(onSaveKey);
+  saveKey.current = onSaveKey;
+  const takesSaveKey = onSaveKey !== undefined;
+  useEffect(() => {
+    if (!takesSaveKey) return;
+    // On the window: also from the head of the drawer and from a portalled menu of the form.
+    const key = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 's' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      if (!event.repeat) saveKey.current?.();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [takesSaveKey]);
   return (
     <form
       id={id}
@@ -41,8 +71,22 @@ export function Form({ label, id, onSubmit, onEscape, children, actions, edge = 
         onEscape();
       }}
     >
+      {message && (
+        <div ref={above} tabIndex={-1} className="grid gap-4 rounded-md empty:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+          {message}
+        </div>
+      )}
       {children}
-      {actions && <div className={`sticky z-10 flex justify-end gap-2 border-t border-border bg-drawer py-3 ${FOOT[edge]}`}>{actions}</div>}
+      {actions && (
+        <div className={`sticky z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-drawer py-3 ${FOOT[edge]}`}>
+          {status && (
+            <div role="status" className="mr-auto flex items-center gap-2">
+              {status}
+            </div>
+          )}
+          <div className="flex gap-2">{actions}</div>
+        </div>
+      )}
     </form>
   );
 }

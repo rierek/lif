@@ -53,7 +53,7 @@ flowchart LR
   TagList["TagList (Molecule)"]
   TagList --> ItemSideSheet
   Text["Text (Atom)"]
-  Text -->|"variant=description"| ItemSideSheet
+  Text -->|"variant=description, variant=body, role=status"| ItemSideSheet
   ValueMenu["ValueMenu (Molecule)"]
   ValueMenu -->|"field=Status"| ItemSideSheet
   WriteNotice["WriteNotice (Molecule)"]

@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/text';
 import { client, connection } from '@/lib/client';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
+import { useItemEdit } from '@/lib/use-item-edit';
 import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
 import { ItemContent } from './item-content';
@@ -21,6 +22,7 @@ function Host({ id: first, docked, editing: startEditing = false }: { id: string
   const [open, setOpen] = useState(docked);
   const [expanded, setExpanded] = useState(false);
   const [dock, setDock] = useState<HTMLElement | null>(null);
+  const edit = useItemEdit(id, editing, setEditing, { close: () => setOpen(false), stayed: () => {} });
   const sheet = (
     <ItemSideSheet
       id={id}
@@ -31,7 +33,7 @@ function Host({ id: first, docked, editing: startEditing = false }: { id: string
       onExpandedChange={setExpanded}
       onClose={() => setOpen(false)}
       onClosed={() => {}}
-      editing={editing}
+      edit={edit}
       onEditingChange={setEditing}
     >
       <ItemContent key={id} id={id} nav={nav} />

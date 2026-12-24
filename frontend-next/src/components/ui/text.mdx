@@ -57,7 +57,7 @@ flowchart LR
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]
   Text -->|"variant=body, role=status"| ItemDeleteDialog
   ItemEditForm["ItemEditForm (Organism)"]
-  Text -->|"variant=description"| ItemEditForm
+  Text -->|"variant=meta, variant=description"| ItemEditForm
   ItemMeta["ItemMeta (Molecule)"]
   Text -->|"variant=meta, aria-hidden=true, variant=heading"| ItemMeta
   ItemPicker["ItemPicker (Molecule)"]
@@ -69,7 +69,7 @@ flowchart LR
   Items["Items (Page)"]
   Text -->|"variant=body, role=status"| Items
   ItemSideSheet["ItemSideSheet (Organism)"]
-  Text -->|"variant=description"| ItemSideSheet
+  Text -->|"variant=description, variant=body, role=status"| ItemSideSheet
   ItemsList["ItemsList (Page)"]
   Text -->|"variant=code"| ItemsList
   ItemTable["ItemTable (Organism)"]

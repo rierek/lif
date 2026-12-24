@@ -118,6 +118,8 @@ export interface ItemWriter {
   view(id: string): WriteView;
   /** The change the screen shows on top of the row: what the server holds but the row lacks, and the draft. */
   pending(id: string): ItemPatch;
+  /** True while the draft holds a change the server does not have. A write that landed counts as held, also before its live event. */
+  unsaved(id: string): boolean;
   subscribe(fn: () => void): () => void;
   /** Merges `patch` into the item's draft; nothing is sent. */
   edit(id: string, patch: ItemPatch): void;
@@ -232,6 +234,13 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
         s.shown = { inputs: [landed, draft], value: mergePatch(landed?.patch ?? NO_PATCH, draft?.patch ?? NO_PATCH) };
       }
       return s.shown.value;
+    },
+    unsaved(id) {
+      const s = slots.get(id);
+      const draft = drafts.get(id);
+      const r = row(id);
+      if (!draft || isEmpty(draft.patch)) return false;
+      return !r || !settledBy(applyPatch(r, (s && landedOf(id, s)?.patch) ?? NO_PATCH), draft.patch);
     },
     subscribe(fn) {
       listeners.add(fn);

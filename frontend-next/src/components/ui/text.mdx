@@ -31,7 +31,7 @@ flowchart LR
   BulkLinkMenu["BulkLinkMenu (Molecule)"]
   Text -->|"variant=meta, variant=id, tone=dim"| BulkLinkMenu
   BulkPanel["BulkPanel (Molecule)"]
-  Text -->|"variant=body, role=status, truncate=true"| BulkPanel
+  Text -->|"variant=body, role=status, variant=description"| BulkPanel
   BulkTagMenu["BulkTagMenu (Molecule)"]
   Text -->|"variant=meta"| BulkTagMenu
   ConflictBanner["ConflictBanner (Molecule)"]
@@ -45,7 +45,7 @@ flowchart LR
   DropdownMenu["DropdownMenu (Molecule)"]
   Text -->|"variant=body, variant=meta"| DropdownMenu
   EmptyState["EmptyState (Molecule)"]
-  Text -->|"variant=title"| EmptyState
+  Text -->|"variant=heading"| EmptyState
   EmptyTrashDialog["EmptyTrashDialog (Organism)"]
   Text -->|"variant=body"| EmptyTrashDialog
   ExtraKeysField["ExtraKeysField (Molecule)"]

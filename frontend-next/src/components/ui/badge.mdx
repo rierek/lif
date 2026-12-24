@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Badge["Badge (Molecule)"]:::self
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| Badge
   StatusIndicator["StatusIndicator (Atom)"]
   StatusIndicator --> Badge
   ItemRow["ItemRow (Organism)"]
@@ -42,6 +44,7 @@ flowchart LR
 ## Decisions & Information
 
 - Replaces `src/lib/workflow-badge.tsx` (register).
+- With `icon` a text label shrinks to that glyph in a container below 32rem (a container query, no measuring); the text stays its accessible name and tooltip. An item list in the drawer uses it, so the title keeps its room.
 
 ### Information
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
-import { BatchError } from '@/lib/mutate';
+import { BatchError, NoAnswerError } from '@/lib/mutate';
 import { bulkChanges, checkedRows, failureText, linkedTo, linkIndex, outcomeOf, previewText, sharedFailure, undoOutcome } from './bulk-model';
 
 const row = (id: string, rest: Partial<Row> = {}) => ({ id, etag: `e-${id}`, status: 'todo', type: 'task', priority: '', tags: [], blockingIds: [], blockedByIds: [], ...rest }) as Row;
@@ -157,6 +157,12 @@ describe('outcomeOf', () => {
 
   it('a failed first write writes nothing, so it is a refusal', () => {
     expect(outcomeOf(new BatchError('x', 'FILE_ERROR', [failure('a', 'FILE_ERROR')], [], ['b']))).toMatchObject({ kind: 'refused' });
+  });
+
+  it('a change without an answer may have been written, so it does not say that nothing changed', () => {
+    const lost = { kind: 'error', message: 'No answer from the server. The items may have changed already.' };
+    expect(outcomeOf(new NoAnswerError())).toEqual(lost);
+    expect(undoOutcome(new NoAnswerError())).toEqual(lost);
   });
 
   it('any other error is a message', () => {

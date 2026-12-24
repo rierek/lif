@@ -96,6 +96,11 @@ export function useItemSheet() {
     close,
     keep,
     /** The panels have left: the side column may go. */
-    onClosed: () => setHeld(false)
+    onClosed: () => setHeld(false),
+    /** The sheets go at once, without leaving: they never arrived. */
+    drop: () => {
+      setHeld(false);
+      setShown(NONE);
+    }
   };
 }

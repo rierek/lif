@@ -1,3 +1,4 @@
+import { CornerLeftUp, CornerUpRight } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
@@ -25,7 +26,8 @@ import { ItemMeta } from './item-meta';
 const DescriptionModal = lazyPart(() => import('./description-modal').then((m) => m.DescriptionModal));
 
 /** The label of a link the other item lists, so a person knows where to change it. */
-const OTHER_SIDE = 'on the other item';
+const OTHER_SIDE = { label: 'on the other item', icon: CornerUpRight };
+const FROM_PARENT = { label: 'from a parent', icon: CornerLeftUp };
 
 type ItemContentProps = {
   /** The open item. The host mounts the content anew for another item (`key={id}`), so no state of one item leaks into the next. */
@@ -66,7 +68,7 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
         ...relations(item.blockedBy, row?.blockedByIds ?? [], rows).map((r) => ({ row: r, chips: r.here ? undefined : [OTHER_SIDE] })),
         ...blockers(item.activeBlockers, item.blockedBy, rows)
           .filter((b) => b.fromParent)
-          .map((b) => ({ row: b, chips: ['from a parent'] }))
+          .map((b) => ({ row: b, chips: [FROM_PARENT] }))
       ]
     : [];
   const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows).map((r) => ({ row: r, chips: r.here ? undefined : [OTHER_SIDE] })) : [];

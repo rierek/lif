@@ -144,6 +144,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
     >
       <DataView
         label="Items"
+        actionsOnHover
         rows={lines}
         columns={columns}
         rowKey={lineKey}

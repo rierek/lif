@@ -7,6 +7,7 @@ import { Sidebar } from '@/components/shell/sidebar';
 import { THEME } from '@/components/shell/theme';
 import { TopNavigation } from '@/components/shell/top-navigation';
 import { useApplyTheme } from '@/components/theme-control/theme-store';
+import { LoadFailedNotice } from '@/components/ui/load-failed';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 
@@ -24,7 +25,12 @@ export function Root() {
       variant={variant}
       navigation={<Sidebar collapsed={navigation.collapsed} onToggle={navigation.toggle} />}
       topNavigation={<TopNavigation standalone={variant === 'phone'} />}
-      main={<Outlet />}
+      main={
+        <>
+          <Outlet />
+          <LoadFailedNotice />
+        </>
+      }
       footer={<PageFooter />}
       bottomNavigation={DESTINATIONS.length > 1 && <BottomNavigation />}
     />

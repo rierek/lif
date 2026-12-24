@@ -50,6 +50,19 @@ test.describe('the width of the drawer', () => {
     await expect(toggle(page, 'Expand')).toBeVisible();
   });
 
+  test('a window of 1024 px shows two columns, and only the text and the fields beside it scroll', async ({ page, lif, app }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await edit(lif, app, 'Narrow desk');
+    expect(await left(app.edit.menuButton('Type'))).toBeGreaterThan((await left(app.edit.title())) + 300);
+    await expect(app.edit.form().locator('.cm-content')).toBeInViewport();
+    const spare = await app.edit.form().evaluate((form) => {
+      const panel = form.closest('[role=dialog]')!;
+      const fields = form.firstElementChild!;
+      return [panel.scrollHeight - panel.clientHeight, fields.scrollHeight - fields.clientHeight];
+    });
+    expect(spare).toEqual([0, 0]);
+  });
+
   test('a width the person chose while the form was open stays after it closes', async ({ page, lif, app }) => {
     await edit(lif, app, 'Chosen width');
     await toggle(page, 'Collapse').click();

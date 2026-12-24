@@ -86,7 +86,7 @@ export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, 
         <>
           <Text variant="meta">{state.line}</Text>
           {state.message && (
-            <Button appearance="link" size="small" onClick={onShowMessage}>
+            <Button appearance="link" onClick={onShowMessage}>
               Show message
             </Button>
           )}

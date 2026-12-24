@@ -41,7 +41,9 @@ flowchart LR
   DescriptionField["DescriptionField (Molecule)"]
   Text -->|"variant=label, variant=meta"| DescriptionField
   DifferenceList["DifferenceList (Molecule)"]
-  Text -->|"variant=label, variant=code, aria-hidden=true"| DifferenceList
+  Text -->|"variant=label, variant=meta, variant=code"| DifferenceList
+  DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
+  Text -->|"variant=body"| DiscardChangesDialog
   DropdownMenu["DropdownMenu (Molecule)"]
   Text -->|"variant=body, variant=meta"| DropdownMenu
   EmptyState["EmptyState (Molecule)"]

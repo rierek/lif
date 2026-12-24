@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   TaskNote["TaskNote (Molecule)"]:::self
   Alert["Alert (Molecule)"]
-  Alert --> TaskNote
+  Alert -->|"appearance=banner"| TaskNote
   Text["Text (Atom)"]
   Text -->|"variant=description"| TaskNote
   ItemContent["ItemContent (Organism)"]

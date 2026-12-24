@@ -62,12 +62,8 @@ test('the editor loads with the form, not before, and the read view has no edit 
   const before = scripts.length;
   await openForm(app);
   expect(scripts.filter((url) => EDITOR_CHUNK.test(url))).toHaveLength(1);
-  // The toolbar scrolls by itself: the sheet never does sideways, also on a phone.
-  const overflow = await app.edit.form().evaluate((form) => {
-    let box = form.parentElement!;
-    while (!/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement!;
-    return box.scrollWidth - box.clientWidth;
-  });
+  // The toolbar scrolls by itself: the box of the fields never does sideways, also on a phone.
+  const overflow = await app.edit.form().evaluate((form) => form.firstElementChild!.scrollWidth - form.firstElementChild!.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   console.log('scripts of the form:', scripts.slice(before).map((url) => url.split('/').pop()).join(' '));
   await expect(app.edit.form()).toContainText('Markdown · 2 tasks, 1 done');
@@ -114,6 +110,45 @@ test('a text that was not changed is not sent; CRLF, the trailing line and the e
   expect(sent[1]!.body).toBe(stored.replace('line one', 'line one more'));
   await expect.poll(bodyOf(lif, id)).toBe(stored.replace('line one', 'line one more'));
   expect(lif.run(['show', id])).toContain('custom: kept');
+});
+
+// The foot lies over nothing: the box the fields scroll in ends above it, so the editor keeps its caret in sight.
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 390, height: 544 },
+  { width: 1024, height: 768 }
+]) {
+  test(`typed text never lies under the foot at ${size.width}x${size.height}`, async ({ page, lif, app }) => {
+    await page.setViewportSize(size);
+    await openItem(lif, app, 'Typed near the foot');
+    await openForm(app);
+    await editor(app).click();
+    const foot = app.edit.form().locator(':scope > div').last();
+    for (let line = 0; line < 30; line++) {
+      await page.keyboard.type(`Line ${line}`);
+      await expect
+        .poll(async () => {
+          const caret = await editor(app).evaluate((element) => {
+            const { cmTile } = element as unknown as Content;
+            const view = (cmTile.view ?? cmTile.root.view) as unknown as { state: { selection: { main: { head: number } } }; coordsAtPos(at: number): { bottom: number } | null };
+            return view.coordsAtPos(view.state.selection.main.head)?.bottom ?? Infinity;
+          });
+          return caret - (await foot.boundingBox())!.y;
+        })
+        .toBeLessThanOrEqual(0);
+      await page.keyboard.press('Enter');
+    }
+  });
+}
+
+test('Escape, then Tab leaves the text past its task boxes', async ({ page, lif, app }) => {
+  await openItem(lif, app, 'Boxes', { body: '- [x] one\n- [ ] two\n\nafter' });
+  await openForm(app);
+  await typeAtEnd(page, app, '');
+  await expect(app.edit.form().locator('.cm-content input[type=checkbox]')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(app.edit.cancel()).toBeFocused();
 });
 
 test('a text of 200 KB can be edited and saved', async ({ page, lif, app }) => {

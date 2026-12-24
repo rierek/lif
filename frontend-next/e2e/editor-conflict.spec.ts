@@ -181,10 +181,7 @@ test('a deleted item keeps the typed text to copy, Save off; when it comes back 
   await expect(app.edit.title()).toHaveAttribute('aria-disabled', 'true');
   expect(await editorText(app)).toBe(`${SEED} my draft`);
   // `force`: the box says it is off, and the text in it must still be there to select.
-  const line = editor(app).locator('.cm-line').first();
-  // To the middle: the foot lies over the lower edge of the sheet.
-  await line.evaluate((element) => element.scrollIntoView({ block: 'center' }));
-  await line.click({ clickCount: 3, force: true });
+  await editor(app).locator('.cm-line').first().click({ clickCount: 3, force: true });
   expect(await page.evaluate(() => window.getSelection()?.toString())).toContain(`${SEED} my draft`);
   lif.run(['trash', 'restore', id]);
   await expect(gone).toHaveCount(0);
@@ -192,6 +189,22 @@ test('a deleted item keeps the typed text to copy, Save off; when it comes back 
   await app.edit.save().click();
   await expect(app.edit.form()).toHaveCount(0);
   await expect.poll(async () => (await serverItem(lif, id))?.body).toBe(`${SEED} my draft`);
+});
+
+test('while the item of a form in conflict is gone, only that shows; the conflict returns with the item', async ({ page, lif, app }) => {
+  const id = await openForm(lif, app, 'Gone in conflict');
+  await typeAtEnd(page, app, ' my draft');
+  await writeOutside(lif, id, 'from outside');
+  await expect(app.edit.banner()).toContainText('Reload drops your changes and shows the version on disk.');
+  await app.edit.banner().getByRole('button', { name: 'Show differences' }).click();
+  await expect(app.edit.banner()).toContainText('− On disk + Yours');
+  lif.run(['delete', '-f', id]);
+  await expect(page.getByTestId('gone-banner')).toBeVisible();
+  await expect(app.edit.banner()).toHaveCount(0);
+  await expect(app.edit.form().getByRole('alert')).toHaveCount(1);
+  lif.run(['trash', 'restore', id]);
+  await expect(app.edit.banner()).toBeVisible();
+  await expect(page.getByTestId('gone-banner')).toHaveCount(0);
 });
 
 test('a form without changes closes when its item is deleted', async ({ lif, app }) => {

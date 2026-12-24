@@ -15,7 +15,7 @@ export function TaskNote({ error, off, ground }: TaskNoteProps) {
   if (!error && !off) return null;
   return (
     <div className={`sticky bottom-0 py-1 ${ground}`}>
-      {error && <Alert>{error}</Alert>}
+      {error && <Alert appearance="banner">{error}</Alert>}
       {off && (
         <Text variant="description" data-testid="tasks-off">
           {off}

@@ -46,8 +46,11 @@ export const CONFLICT_TEXTS: ConflictBannerTexts = {
   loading: 'Loading the differences'
 };
 
-/** The banner over the edit form: there a Keep mine writes over what the person changed only. */
-export const FORM_CONFLICT_TEXTS: ConflictBannerTexts = { ...CONFLICT_TEXTS, detail: 'Your changes are not saved yet. Keep mine overwrites only what you changed.' };
+/** The banner over the edit form: whose text each button keeps. */
+export const FORM_CONFLICT_TEXTS: ConflictBannerTexts = {
+  ...CONFLICT_TEXTS,
+  detail: 'Reload drops your changes and shows the version on disk. Keep mine saves yours over the fields you changed; a changed description replaces the whole text.'
+};
 
 /** The labels of the fields the writer names; a field the table lacks shows under its own name. */
 export const FIELD_LABELS: Record<string, string> = {

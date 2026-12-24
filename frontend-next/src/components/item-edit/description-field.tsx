@@ -13,12 +13,16 @@ const loadEditor = () => import('./description-editor').then((module) => (editor
 // The box: beside the fields it fills the height the form leaves (`--main-h`), at least 16rem; in one column it grows with its text from
 // 8rem to half the screen, then scrolls inside. CodeMirror's own styles are in no CSS layer, so these rules are important.
 const EDITOR_BOX = [
-  'flex min-h-0 min-w-0 flex-col [&>div]:min-w-0 @3xl:min-h-64 @3xl:flex-1 [&>div:last-of-type]:min-h-0 [&>div:last-of-type]:flex-1',
-  '[&_.cm-editor]:max-h-[50dvh]! [&_.cm-editor]:min-h-32! @3xl:[&_.cm-editor]:h-full! @3xl:[&_.cm-editor]:max-h-none!',
+  'flex min-h-0 min-w-0 flex-col [&>div]:min-w-0 @columns:min-h-64 @columns:flex-1 [&>div:last-of-type]:min-h-0 [&>div:last-of-type]:flex-1',
+  '[&_.cm-editor]:max-h-[50dvh]! [&_.cm-editor]:min-h-32! @columns:[&_.cm-editor]:h-full! @columns:[&_.cm-editor]:max-h-none!',
   '[&_.cm-scroller]:overflow-auto!',
   // On a phone the toolbar is one row that scrolls sideways, with buttons a finger can hit.
   'max-md:[&_[role=toolbar]]:flex-nowrap max-md:[&_[role=toolbar]]:overflow-x-auto [&_[role=toolbar]>*]:shrink-0',
-  'pointer-coarse:[&_[role=toolbar]_button]:min-h-11 pointer-coarse:[&_[role=toolbar]_button]:min-w-11'
+  // Its right edge fades, so a row that goes on never looks complete; the room at its end lets the last button clear the fade.
+  'max-md:[&_[role=toolbar]]:pr-16 max-md:[&_[role=toolbar]]:scroll-pr-16 max-md:[&_[role=toolbar]]:[mask-image:linear-gradient(to_left,transparent,var(--text)_4rem)]',
+  'pointer-coarse:[&_[role=toolbar]_button]:min-h-11 pointer-coarse:[&_[role=toolbar]_button]:min-w-11',
+  // The ID and status under a title of the `[[` list never break inside a word.
+  '[&_.cm-completionDetail]:whitespace-nowrap'
 ].join(' ');
 const TASK = /^\s*(?:[-*+]|\d+[.)])\s+\[( |x|X)\]/gm;
 

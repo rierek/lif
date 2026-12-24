@@ -149,24 +149,24 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
       : undefined,
     editing ? { conflict: text?.conflict ?? false, keepMineOff: textDiffers && edit!.stale } : undefined
   );
-  const notices = (
-    <>
-      {banner && <ConflictBanner {...banner} />}
-      {gone && dirty ? (
-        <Alert
-          appearance="banner"
-          heading="This item left the list (deleted or archived on disk). Your changes were not saved."
-          actions={text && <CopyButton text={text.draft} what="the description" label="Copy the description" />}
-          data-testid="gone-banner"
-        >
-          Copy what you need before you close the form. If the item comes back, you can go on here.
-        </Alert>
-      ) : (
+  // While the item of a changed form is gone, that alone is true: a conflict and a refused save wait until it is back.
+  const notices =
+    gone && dirty ? (
+      <Alert
+        appearance="banner"
+        heading="This item left the list (deleted or archived on disk). Your changes were not saved."
+        actions={text && <CopyButton text={text.draft} what="the description" label="Copy the description" />}
+        data-testid="gone-banner"
+      >
+        Copy what you need before you close the form. If the item comes back, you can go on here.
+      </Alert>
+    ) : (
+      <>
+        {banner && <ConflictBanner {...banner} />}
         <WriteNotice view={write.view} onDismiss={writes.dismiss} />
-      )}
-      {edit?.error && <Alert>{edit.error}</Alert>}
-    </>
-  );
+        {edit?.error && <Alert>{edit.error}</Alert>}
+      </>
+    );
   const status = shown && (
     <ValueMenu
       field="Status"
@@ -186,6 +186,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
     <>
       <SideSheet
         {...sheet}
+        fill={Boolean(form)}
         autoFocus={(sheet.autoFocus ?? true) && !editing}
         focusKey={`${id}:${resolved}`}
         // Escape takes the form back; a press outside or a swipe (the phone sheet) closes like Close.
@@ -280,7 +281,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
           </Stack>
         )}
       </SideSheet>
-      {edit?.asking && <DiscardChangesDialog open unanswered={edit.asking === 'unanswered'} onKeep={edit.keep} onDiscard={edit.discard} />}
+      {edit?.asking && <DiscardChangesDialog open title={item?.title ?? lastRow.current?.title ?? id} unanswered={edit.asking === 'unanswered'} onKeep={edit.keep} onDiscard={edit.discard} />}
     </>
   );
 }

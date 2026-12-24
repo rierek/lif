@@ -29,6 +29,7 @@ describe('the keys "Add key" offers', () => {
     expect(keyProblem('a b', [])).toBe('Letters, digits, "_" and "-" are allowed.');
     expect(keyProblem('ä', [])).toBe('Letters, digits, "_" and "-" are allowed.');
     expect(keyProblem('goal', ['goal'])).toBe('This item already has the key goal.');
+    expect(keyProblem('status', [])).toBe('status is a field of the item; pick another name.');
   });
 });
 

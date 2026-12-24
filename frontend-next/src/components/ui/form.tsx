@@ -1,9 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
-// The foot reaches the edges of the scroll box it sits in: the docked side sheet pads its content by 1rem, the edge sheet by 1.5rem.
-const FOOT = {
-  docked: '-bottom-4 -mx-(--drawer-px,1rem) -mb-4 px-(--drawer-px,1rem)',
-  edge: '-bottom-6 -mx-(--drawer-px,1.5rem) -mb-6 px-(--drawer-px,1.5rem)'
+// With a foot, the fields scroll in a box that ends above it, and both reach the edges of the sheet around them: the docked side sheet
+// pads its content by 1rem, the edge sheet by 1.5rem.
+const BLEED = {
+  docked: { side: '-mx-(--drawer-px,1rem) px-(--drawer-px,1rem)', bottom: '-mb-4' },
+  edge: { side: '-mx-(--drawer-px,1.5rem) px-(--drawer-px,1.5rem)', bottom: '-mb-6' }
 } as const;
 
 type FormProps = {
@@ -17,7 +18,10 @@ type FormProps = {
   children: ReactNode;
   /** Escape inside the form (also in a text field, where the drawer does not take it): the host cancels. A popup of the form handles its own. */
   onEscape?: () => void;
-  /** The buttons at the foot (Save, Cancel). They stay in view at the bottom of the scroll box while the fields scroll. */
+  /**
+   * The buttons at the foot (Save, Cancel). With them the fields scroll in a box of their own that ends above the foot, so nothing typed
+   * lies under it. The parent is a column that gives the form its height (`SideSheet` with `fill`); without that the form is as tall as its fields.
+   */
   actions?: ReactNode;
   /** A line at the left of the foot, read out when it changes; the buttons wrap under it when both do not fit. */
   status?: ReactNode;
@@ -27,11 +31,11 @@ type FormProps = {
   messageFocus?: number;
   /** Mod+S anywhere on the page while the form is there: the host saves. The save dialog of the browser never opens. */
   onSaveKey?: () => void;
-  /** The scroll box the form sits in: the docked side sheet, or a sheet at the edge of the screen (a phone); sets how far the foot reaches out. */
-  edge?: keyof typeof FOOT;
+  /** The sheet the form sits in: the docked side sheet, or a sheet at the edge of the screen (a phone); sets how far the fields and the foot reach out. */
+  edge?: keyof typeof BLEED;
 };
 
-/** A form: its fields in one column with a fixed gap, and an optional foot of buttons that stays at the bottom of the scroll box. */
+/** A form: its fields in one column with a fixed gap, and an optional foot of buttons under the box the fields scroll in. */
 export function Form({ label, id, onSubmit, onEscape, children, actions, status, message, messageFocus, onSaveKey, edge = 'docked' }: FormProps) {
   const above = useRef<HTMLDivElement>(null);
   const focused = useRef(messageFocus);
@@ -55,11 +59,21 @@ export function Form({ label, id, onSubmit, onEscape, children, actions, status,
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [takesSaveKey]);
+  const fields = (
+    <>
+      {message && (
+        <div ref={above} tabIndex={-1} className="grid gap-4 rounded-md empty:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
+          {message}
+        </div>
+      )}
+      {children}
+    </>
+  );
   return (
     <form
       id={id}
       aria-label={label}
-      className="grid gap-4"
+      className={actions ? 'flex min-h-0 flex-1 flex-col' : 'grid gap-4'}
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
@@ -71,21 +85,23 @@ export function Form({ label, id, onSubmit, onEscape, children, actions, status,
         onEscape();
       }}
     >
-      {message && (
-        <div ref={above} tabIndex={-1} className="grid gap-4 rounded-md empty:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
-          {message}
-        </div>
-      )}
-      {children}
-      {actions && (
-        <div className={`sticky z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-drawer py-3 ${FOOT[edge]}`}>
-          {status && (
-            <div role="status" className="mr-auto flex items-center gap-2">
-              {status}
-            </div>
-          )}
-          <div className="flex gap-2">{actions}</div>
-        </div>
+      {actions ? (
+        <>
+          {/* The box reaches into the padding of the sheet, so the focus rings of the fields stay whole. */}
+          <div className={`-mt-4 min-h-32 flex-1 overflow-y-auto py-4 ${BLEED[edge].side}`}>
+            <div className="grid gap-4">{fields}</div>
+          </div>
+          <div className={`flex flex-wrap items-center justify-end gap-2 border-t border-border py-3 ${BLEED[edge].side} ${BLEED[edge].bottom}`}>
+            {status && (
+              <div role="status" className="mr-auto flex items-center gap-2">
+                {status}
+              </div>
+            )}
+            <div className="flex gap-2">{actions}</div>
+          </div>
+        </>
+      ) : (
+        fields
       )}
     </form>
   );

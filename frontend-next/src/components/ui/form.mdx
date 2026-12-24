@@ -7,7 +7,7 @@ import * as Stories from './form.stories';
 
 ## Purpose
 
-A form: its fields in one column, an optional message above them and an optional foot with a state line and buttons that stays at the bottom of the scroll box (the drawer). Not for a single control outside a form.
+A form: its fields in one column, an optional message above them and an optional foot with a state line and buttons under the box the fields scroll in (the drawer). Not for a single control outside a form.
 
 ## Preview
 
@@ -36,7 +36,8 @@ flowchart LR
 ## Decisions & Information
 
 - Owner pick D of beans-o0w9 (2026-12-21), built in P3 and P4 of beans-d3bc.
-- The foot reaches the edges of the docked or edge sheet (`edge`), so the buttons stay in view while the fields scroll.
+- With a foot the fields scroll in a box of their own that ends above it (`SideSheet` with `fill`), so the buttons stay in view and no caret lies under them.
+- The box and the foot reach the edges of the docked or edge sheet (`edge`).
 
 ## Variants
 

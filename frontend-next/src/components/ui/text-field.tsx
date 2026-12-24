@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 
 const BOX =
-  'w-full min-w-0 rounded-md border border-border-strong bg-canvas px-3 text-sm text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:text-text-dim';
+  'w-full min-w-0 rounded-md border border-border-strong bg-canvas px-3 text-sm text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:bg-inset aria-disabled:text-text-dim';
 
 export type TextFieldProps = {
   /** The text in the box. */
@@ -58,7 +58,7 @@ export function TextField({ value, onValueChange, rows, grow = false, fill = fal
         BOX,
         'py-2',
         grow && 'field-sizing-content max-h-48 min-h-(--control-height) resize-y',
-        fill && 'field-sizing-content max-h-[50dvh] min-h-32 @3xl:max-h-none @3xl:min-h-64 @3xl:flex-1'
+        fill && 'field-sizing-content max-h-[50dvh] min-h-32 @columns:max-h-none @columns:min-h-64 @columns:flex-1'
       )}
     />
   ) : (

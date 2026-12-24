@@ -100,9 +100,13 @@ export function keysToOffer<T extends { name: string }>(uses: readonly T[], carr
   return lookalike && keyProblem(typed, carried) === null ? [...offered, { name: typed, create: true }] : offered;
 }
 
+// The front matter fields of an item (`reservedKeyFlags` in pkg/item): the server takes none of them as an extra key.
+const FIELDS = ['title', 'status', 'type', 'priority', 'tags', 'created_at', 'updated_at', 'order', 'parent', 'blocking', 'blocked_by'];
+
 /** Why the typed text is no new key of this item, or `null` when it may be created. */
 export function keyProblem(text: string, carried: readonly string[]): string | null {
   if (carried.includes(text)) return `This item already has the key ${text}.`;
+  if (FIELDS.includes(text)) return `${text} is a field of the item; pick another name.`;
   return /^[A-Za-z0-9_-]+$/.test(text) ? null : 'Letters, digits, "_" and "-" are allowed.';
 }
 

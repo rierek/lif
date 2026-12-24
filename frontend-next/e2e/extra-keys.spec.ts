@@ -84,6 +84,8 @@ test.describe('extra keys', () => {
     await box(app, 'goal').press('End');
     await box(app, 'goal').press('Enter'); // a line break, not a Save
     await box(app, 'goal').pressSequentially('and small');
+    await box(app, 'goal').press('Tab'); // the value first, then its ✕
+    await expect(remove(app, 'goal')).toBeFocused();
     await box(app, 'done').fill('true');
     await expect(row(app, 'done')).toContainText('Saved as text.');
     await remove(app, 'owner').click();
@@ -170,13 +172,15 @@ test.describe('extra keys', () => {
     const id = await seed(lif, 'Refused name');
     await open(app, id);
     await box(app, 'goal').fill('typed');
+    // The list takes it, the server does not: one byte over its limit.
+    const long = 'k'.repeat(257);
     await addKey(app).click();
-    await keyName(page).fill('status');
-    await app.edit.option('Create key status').click();
-    await box(app, 'status').fill('mine');
+    await keyName(page).fill(long);
+    await app.edit.option(`Create key ${long}`).click();
+    await box(app, long).fill('mine');
     await app.edit.save().click();
-    await expect(form(app).getByRole('alert')).toContainText('invalid extra key "status": it is a reserved front matter field');
-    await expect(box(app, 'status')).toHaveValue('mine');
+    await expect(form(app).getByRole('alert')).toContainText('257 bytes exceeds the limit of 256');
+    await expect(box(app, long)).toHaveValue('mine');
     await expect(box(app, 'goal')).toHaveValue('typed');
     expect(stored(lif, id).goal).toBe('fast');
   });

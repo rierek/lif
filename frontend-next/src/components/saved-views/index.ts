@@ -2,4 +2,5 @@
 // wrapper and compress alone.
 export { SavedViewHeader } from './saved-view-header';
 export { SavedViewSection } from './saved-view-section';
+export { SavedViewMessage } from './saved-view-message';
 export { homeSearch } from './store';

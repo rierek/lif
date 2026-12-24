@@ -309,6 +309,31 @@ test.describe('desk', () => {
     expect(order(lif.lifPath)).toEqual(['one', 'two', 'three']);
   });
 
+  test('F2 and the arrows are the entry\'s alone, also for the first press', async ({ page, app }) => {
+    await app.goto('/items');
+    await page.evaluate(() => window.addEventListener('keydown', (event) => event.defaultPrevented && document.body.setAttribute('data-prevented', `${document.body.dataset.prevented ?? ''}${event.key} `)));
+    await entry(page, 'Two').focus();
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(names(page)).toHaveText([/^Two(,|$)/, /^One(,|$)/, /^Three(,|$)/]);
+    await page.keyboard.press('F2');
+    await expect(box(page, 'Two')).toBeFocused();
+    await expect(page.locator('body')).toHaveAttribute('data-prevented', 'ArrowUp F2 ');
+  });
+
+  test('the same name of a view deleted elsewhere writes nothing', async ({ page, lif, app }) => {
+    await app.goto('/items');
+    const sent = writes(page);
+    await run(page, 'Two', 'Rename');
+    writeViews(lif.lifPath, [ONE, THREE]);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(names(page)).toHaveCount(2);
+    await expect(box(page, 'Two')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(box(page, 'Two')).toBeHidden();
+    expect(sent).toHaveLength(0);
+    expect(order(lif.lifPath)).toEqual(['one', 'three']);
+  });
+
   test('without a connection every entry of the menu is off with the reason, and the keys say it', async ({ page, lif, app }) => {
     await app.goto('/items');
     await dots(page, 'Two').hover();
@@ -329,6 +354,22 @@ test.describe('desk', () => {
 test.describe('phone', () => {
   test.beforeEach(({}, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone only');
+  });
+
+  test('the message of a delete stands on every page, and its ten seconds run on there', async ({ page, app }) => {
+    await page.clock.install();
+    await app.goto('/items');
+    await page.getByRole('main').getByRole('button', { name: 'Views' }).click();
+    await run(page, 'Two', 'Delete');
+    await expect(message(page)).toContainText('Deleted “Two”.');
+    await page.getByRole('link', { name: 'Trash' }).click();
+    await expect(page).toHaveURL(/\/trash$/);
+    await expect(message(page)).toContainText('Deleted “Two”.');
+    await page.clock.fastForward(12_000);
+    await expect(message(page)).toBeEmpty();
+    await page.getByRole('link', { name: 'Items' }).click();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Views' })).toBeVisible();
+    await expect(message(page)).toBeEmpty();
   });
 
   test('the sheet has the same menu above it: Rename and Move keep it open, Delete closes it and offers Undo', async ({ page, lif, app }) => {

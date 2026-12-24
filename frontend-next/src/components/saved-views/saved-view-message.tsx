@@ -4,10 +4,7 @@ import { say, tell, useViews } from './store';
 
 const Toast = lazyPart(() => import('@/components/ui/toast').then((m) => m.Toast));
 
-/**
- * The messages of the views: saved, deleted, the new home page, changed elsewhere. The part that always shows views renders them: the
- * sidebar section, on a phone (which has none) the title line.
- */
+/** The messages of the views: saved, deleted, the new home page, changed elsewhere. The frame of the app renders them once, on every page. */
 export function SavedViewMessage() {
   const { message, notice } = useViews();
   // One Undo per message: the message goes with the press.

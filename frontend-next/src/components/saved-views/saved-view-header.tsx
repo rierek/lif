@@ -8,7 +8,6 @@ import { lazyPart } from '@/lib/lazy-part';
 import { queryOf, sameList, withoutGone } from '@/lib/saved-views';
 import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
-import { SavedViewMessage } from './saved-view-message';
 import { currentViews, tell, useOpenView, useViewKeys } from './store';
 
 // Saving and the sheet of the phone load with their first use.
@@ -26,7 +25,7 @@ export interface SavedViewHeaderProps {
  */
 export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
   const phone = useBreakpoint() === 'phone';
-  const { views, fresh, elsewhere, search, savedId, view, changed } = useOpenView();
+  const { views, elsewhere, search, savedId, view, changed } = useOpenView();
   const workflow = useWorkflow();
   const navigate = useNavigate();
   useViewKeys();
@@ -50,8 +49,8 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
 
   // An address that names no view (deleted, or never there) is the plain list with these filters.
   useEffect(() => {
-    if (fresh && views && savedId !== null && !view) void navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), saved: null }), replace: true });
-  }, [fresh, views, savedId, view]);
+    if (views && savedId !== null && !view) void navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), saved: null }), replace: true });
+  }, [views, savedId, view]);
 
   // A status, type or priority the project no longer has leaves the list; the view then shows as changed, and Save repairs it.
   useEffect(() => {
@@ -90,8 +89,6 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
           </>
         }
       />
-      {/* A phone has no sidebar, which renders the messages elsewhere. */}
-      {phone && <SavedViewMessage />}
       {sheetAsked && (
         <Suspense fallback={null}>
           <SavedViewsSheet open={sheet} onOpenChange={setSheet} />

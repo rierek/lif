@@ -26,7 +26,7 @@ export function SavedViewRename({ id, stacked }: SavedViewRenameProps) {
   };
   const submit = async (name: string): Promise<string | undefined> => {
     // The same name writes nothing.
-    if (name === view.name && find(id)) {
+    if (name === view.name) {
       done();
       return;
     }

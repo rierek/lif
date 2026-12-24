@@ -15,6 +15,7 @@ import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 
 // The saved views load after the first paint, with their request.
 const SavedViewSection = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewSection));
+const SavedViewMessage = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewMessage));
 
 /**
  * The root route: the app shell for the width of the window, the current page in its main area. On a desktop and a tablet the
@@ -44,6 +45,10 @@ export function Root() {
         <>
           <Outlet />
           <LoadFailedNotice />
+          {/* Here, not beside the list: its ten seconds run on whatever page is open. */}
+          <Suspense fallback={null}>
+            <SavedViewMessage />
+          </Suspense>
         </>
       }
       footer={<PageFooter />}

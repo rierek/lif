@@ -33,8 +33,6 @@ export interface ViewsState {
   error: string | null;
   /** Counts the loads that found another version than the one held: a change made elsewhere. */
   elsewhere: number;
-  /** Read since the first part showed views again: only then is a view the address names and the list lacks really gone. */
-  fresh: boolean;
   /** What an action of the person did. */
   message: Message | null;
   /** What happened elsewhere; it waits for a message with Undo to end. */
@@ -45,7 +43,7 @@ export interface ViewsState {
   renaming: { view: SavedView; at: number; fromMenu: boolean } | null;
 }
 
-let state: ViewsState = { views: null, home: null, version: '', error: null, elsewhere: 0, fresh: false, message: null, notice: null, moved: '', renaming: null };
+let state: ViewsState = { views: null, home: null, version: '', error: null, elsewhere: 0, message: null, notice: null, moved: '', renaming: null };
 /** Writes started and answered: a load that overlaps one may hold the older set and is dropped. */
 let writes = 0;
 const listeners = new Set<() => void>();
@@ -64,7 +62,7 @@ export async function loadViews(quiet = false): Promise<void> {
   if (data) {
     const { views, home, version } = data.views;
     const changed = !quiet && state.views !== null && version !== state.version;
-    publish({ views, home, version, error: null, fresh: true, elsewhere: state.elsewhere + (changed ? 1 : 0) });
+    publish({ views, home, version, error: null, elsewhere: state.elsewhere + (changed ? 1 : 0) });
   } else if (error && (error.graphQLErrors.length > 0 || state.views === null)) {
     // A file the server cannot read is said; a server that is away keeps the last views.
     publish({ views: null, error: error.graphQLErrors[0]?.message ?? error.message });
@@ -118,10 +116,7 @@ function subscribe(listener: () => void): () => void {
   if (listeners.size === 1) stop = start();
   return () => {
     listeners.delete(listener);
-    if (listeners.size > 0) return;
-    stop();
-    // Held for the next one to show, so the title does not flash; it may be old by then.
-    state = { ...state, fresh: false };
+    if (listeners.size === 0) stop();
   };
 }
 

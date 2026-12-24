@@ -6,6 +6,7 @@ import { startWorkflowStore } from '@/lib/workflow';
 import { resetViews } from '@/testing/fake-client';
 import { SavedViewMessage } from './saved-view-message';
 import { SavedViewHeader } from './saved-view-header';
+import { publish } from './store';
 // Loaded with the story file, so a part that loads on demand is there at once: a test must not wait for the transform.
 import '@/components/ui/toast';
 import './saved-view-actions';
@@ -22,6 +23,8 @@ const meta = {
   component: SavedViewHeader,
   parameters: { layout: 'padded', router: at('f.status=in-progress') },
   beforeEach: async () => {
+    // The store outlives a story (in the app the frame holds it); the views of the story before are not the ones of this one.
+    publish({ views: null });
     resetViews();
     await startWorkflowStore(client);
     // Without the live feed the connection is stale and every save is off.

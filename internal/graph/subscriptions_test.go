@@ -13,6 +13,7 @@ import (
 
 	"github.com/rierek/lif/internal/agent"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/views"
 )
 
 // recvWithin returns the next value from ch, or fails the test.
@@ -357,5 +358,25 @@ func TestItemCountsChanged(t *testing.T) {
 	got, _ = recvWithin(t, ch, time.Second, "the numbers after a matching create")
 	if text(got) != "2 2 - 2" {
 		t.Fatalf("numbers after create = %q, want %q", text(got), "2 2 - 2")
+	}
+}
+
+// TestItemCountsChangedTooManyFiltersIsError: the subscription takes one filter
+// per view a project can hold, and says so above that.
+func TestItemCountsChangedTooManyFiltersIsError(t *testing.T) {
+	resolver, _ := setupTestResolver(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	filters := make([]*model.ItemFilter, views.MaxViews+1)
+	for i := range filters {
+		filters[i] = &model.ItemFilter{}
+	}
+	_, err := resolver.Subscription().ItemCountsChanged(ctx, filters)
+	if err == nil || !strings.Contains(err.Error(), "exceed the limit of 200") {
+		t.Fatalf("error = %v, want one naming the limit", err)
+	}
+	if _, err := resolver.Subscription().ItemCountsChanged(ctx, filters[:views.MaxViews]); err != nil {
+		t.Fatalf("ItemCountsChanged(%d filters) error = %v", views.MaxViews, err)
 	}
 }

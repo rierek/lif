@@ -53,30 +53,11 @@ func (r *CoreResolver) ItemIDs(ctx context.Context, filter *model.ItemFilter) ([
 }
 
 // ItemCounts returns for each filter the number of items ItemIDs would list,
-// in the order of filters; nil for a filter that cannot be answered. The items
-// are read, and each search text is searched, once for all filters, so many
-// filters cost little more than one.
+// in the order of filters; nil for a filter that cannot be answered. Filters
+// are counted search text by search text, so the items are read and each text
+// is searched once, and only one list of them is held at a time.
 func (r *CoreResolver) ItemCounts(filters []*model.ItemFilter) []*int {
-	var all []*item.Item
-	searches := map[string][]*item.Item{}
-	// ApplyFilter only reads the items, so one copy serves every filter.
-	candidates := func(search string) ([]*item.Item, error) {
-		if search == "" {
-			if all == nil {
-				all = r.Core.All()
-			}
-			return all, nil
-		}
-		if found, ok := searches[search]; ok {
-			return found, nil
-		}
-		found, err := r.Core.Search(search)
-		if err == nil {
-			searches[search] = found
-		}
-		return found, err
-	}
-	counts := make([]*int, len(filters))
+	bySearch := map[string][]int{}
 	for i, filter := range filters {
 		if r.checkFilterIDs(filter) != nil {
 			continue
@@ -85,12 +66,25 @@ func (r *CoreResolver) ItemCounts(filters []*model.ItemFilter) []*int {
 		if filter.Search != nil {
 			search = *filter.Search
 		}
-		items, err := candidates(search)
-		if err != nil {
-			continue
+		bySearch[search] = append(bySearch[search], i)
+	}
+	counts := make([]*int, len(filters))
+	for search, of := range bySearch {
+		var items []*item.Item
+		if search == "" {
+			items = r.Core.All()
+		} else {
+			found, err := r.Core.Search(search)
+			if err != nil {
+				continue
+			}
+			items = found
 		}
-		n := len(ApplyFilter(items, filter, r.Core))
-		counts[i] = &n
+		// ApplyFilter only reads the items, so one list serves every filter.
+		for _, i := range of {
+			n := len(ApplyFilter(items, filters[i], r.Core))
+			counts[i] = &n
+		}
 	}
 	return counts
 }

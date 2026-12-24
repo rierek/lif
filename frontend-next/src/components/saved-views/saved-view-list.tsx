@@ -57,6 +57,8 @@ export function SavedViewList({ views, home, currentId, error, onRetry, withItem
   const handOver = manage && {
     onKeyDown: (event: KeyboardEvent) => {
       const native = event.nativeEvent;
+      // Before the part is there: these two are the entry's, the browser does nothing beside them. In the name box they are text.
+      if ((event.key === 'F2' || (event.altKey && /Up|Down/.test(event.key))) && (event.target as Element).tagName !== 'INPUT') event.preventDefault();
       void loadManage().then((m) => m.onEntryKey(router, native, onDeleted));
     },
     onPointerEnter: (event: PointerEvent<HTMLElement>) => {

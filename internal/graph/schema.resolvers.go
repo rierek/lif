@@ -1565,6 +1565,10 @@ func (r *subscriptionResolver) ItemIdsChanged(ctx context.Context, filter *model
 
 // ItemCountsChanged is the resolver for the itemCountsChanged field.
 func (r *subscriptionResolver) ItemCountsChanged(ctx context.Context, filters []*model.ItemFilter) (<-chan []*int, error) {
+	// One filter per view at most: every change is paid for each of them.
+	if len(filters) > views.MaxViews {
+		return nil, fmt.Errorf("itemCountsChanged: %d filters exceed the limit of %d, the most views a project holds", len(filters), views.MaxViews)
+	}
 	// Subscribe before the first read so no change between the two is lost.
 	eventCh, unsubscribe := r.Core.Subscribe()
 	last := r.CoreResolver.ItemCounts(filters)

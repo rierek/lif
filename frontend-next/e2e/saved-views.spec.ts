@@ -543,13 +543,8 @@ test.describe('desk', () => {
     await expect(changed(page)).toBeVisible();
     await expect(button(page, 'Save')).toBeVisible();
     expect(await top(row)).toBe(before);
-    // Naming keeps the list, and the checked rows; the bar stays in the toolbar's place.
-    await button(page, 'Save as new view').click();
-    await nameBox(page).fill('Mine');
-    await nameBox(page).press('Enter');
-    await expect(title(page)).toHaveText('Mine');
-    await expect(app.bulk.box('Sv Beta')).toBeChecked();
-    // Opening another view starts with no row checked, although the row is in it too.
+    // Opening another view starts with no row checked, although the row is in it too; the bar gives the toolbar back.
+    await entry(page, 'Ready').click();
     await entry(page, 'In progress').click();
     await expect(title(page)).toHaveText('In progress');
     await expect(app.bulk.box('Sv Beta')).not.toBeChecked();

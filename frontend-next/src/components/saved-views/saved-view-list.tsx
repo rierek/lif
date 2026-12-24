@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/text';
 import { lazyPart } from '@/lib/lazy-part';
 import { openSearch, placed, viewKind, type SavedView } from '@/lib/saved-views';
 import { useWorkflow } from '@/lib/workflow';
+import { useViewCounts } from './counts';
 import { SavedViewMenu } from './saved-view-menu';
 import { SavedViewRow } from './saved-view-row';
 import { useViews } from './store';
@@ -51,6 +52,7 @@ export function SavedViewList({ views, home, currentId, error, onRetry, withItem
   };
   // A view renamed here and deleted elsewhere keeps its box, with the name typed into it.
   const shown = renaming && views && !views.some((v) => v.id === renaming.view.id) ? placed(views, renaming.view, renaming.at) : views;
+  const counts = useViewCounts(shown);
   // The keys and the drag of the entries are wholly in the managing part: the list only hands over, so it loads with the first use.
   const handOver = manage && {
     onKeyDown: (event: KeyboardEvent) => {
@@ -84,8 +86,8 @@ export function SavedViewList({ views, home, currentId, error, onRetry, withItem
           <Text variant="meta">No views yet. Filter the list and choose “Save view”.</Text>
         </li>
       ) : (
-        shown?.map((view) => {
-          const row = <SavedViewRow search={openSearch(view)} name={view.name} {...look(view)} home={view.id === home} current={view.id === currentId} onOpen={onOpen} managed={manage} />;
+        shown?.map((view, i) => {
+          const row = <SavedViewRow search={openSearch(view)} name={view.name} {...look(view)} home={view.id === home} current={view.id === currentId} onOpen={onOpen} managed={manage} count={counts[i]} />;
           if (!manage) return <li key={view.id}>{row}</li>;
           return (
             <li key={view.id} data-view={view.id} className="group relative">

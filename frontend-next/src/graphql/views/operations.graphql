@@ -5,3 +5,9 @@ query Views {
     ...SavedViewsAll
   }
 }
+
+# The numbers beside the views: one subscription for all of them. It answers under the name of the ID set subscription, so the same
+# store (`createIdSetStore`) holds it.
+subscription ItemCountsChanged($filters: [ItemFilter!]!) {
+  itemIdsChanged: itemCountsChanged(filters: $filters)
+}

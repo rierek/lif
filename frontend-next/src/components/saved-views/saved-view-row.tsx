@@ -22,10 +22,12 @@ export interface SavedViewRowProps {
   onOpen?: () => void;
   /** Three dots stand over its end: the name leaves them their room. */
   managed?: boolean;
+  /** The number of items the view finds: `null` while not known, left out for a view that shows none. */
+  count?: number | null;
 }
 
 /** One saved view as a link: middle click and the browser menu work. Lower than a place of the navigation, full height on touch. */
-export function SavedViewRow({ search, name, glyph, tone, home = false, current, onOpen, managed = false }: SavedViewRowProps) {
+export function SavedViewRow({ search, name, glyph, tone, home = false, current, onOpen, managed = false, count }: SavedViewRowProps) {
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     if (current) link.current?.scrollIntoView({ block: 'nearest' });
@@ -37,11 +39,13 @@ export function SavedViewRow({ search, name, glyph, tone, home = false, current,
       search={search === null ? {} : { view: search }}
       activeOptions={{ exact: true }}
       aria-current={current ? 'page' : undefined}
+      // "<name>, <n> items". Not by hidden text: a part taken out of the flow reads with a space before the comma.
+      aria-label={typeof count === 'number' ? `${name}, ${count} item${count === 1 ? '' : 's'}${home ? ' Home page' : ''}` : undefined}
       onClick={onOpen}
       className={cn(
         'flex min-h-(--row-height) items-center gap-3 rounded-md px-3.5 text-text hover:bg-accent aria-[current=page]:bg-brand-soft aria-[current=page]:font-medium',
-        // With a pointer the dots show over the row only while it is meant; on touch they stand.
-        managed && 'group-focus-within:bg-accent group-hover:bg-accent pointer-fine:group-focus-within:pr-9 pointer-fine:group-hover:pr-9 pointer-coarse:pr-12'
+        // With a pointer the dots take the place of the number while the row is meant; on touch both stand.
+        managed && 'group-focus-within:bg-accent group-hover:bg-accent pointer-coarse:pr-12'
       )}
     >
       <Icon glyph={glyph} tone={tone} />
@@ -49,6 +53,20 @@ export function SavedViewRow({ search, name, glyph, tone, home = false, current,
         {name}
       </span>
       {home && <Icon glyph={House} size="small" dim label="Home page" />}
+      {/* Its room is there before the number, so nothing moves when it comes. */}
+      {(managed || count !== undefined) && (
+        <span
+          aria-hidden
+          className={cn(
+            'ml-auto min-w-7 shrink-0 text-right text-meta tabular-nums',
+            count === 0 ? 'text-text-dim' : 'text-text-muted',
+            managed && 'group-has-data-popup-open:invisible pointer-fine:group-focus-within:invisible pointer-fine:group-hover:invisible'
+          )}
+        >
+          {/* The space keeps the number a word of its own in the text of the link, as in its name. */}
+          {typeof count === 'number' && ` ${count}`}
+        </span>
+      )}
     </Link>
   );
 }

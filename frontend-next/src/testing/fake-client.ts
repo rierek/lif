@@ -230,6 +230,8 @@ export const wsClient = {
       send = () => sink.next({ data: { itemChanged: { type: ChangeType.InitialSnapshot, itemId: '', item: null, items: rows } } });
     } else if (name === 'ItemIdsChanged') {
       send = () => sink.next({ data: { itemIdsChanged: matching(payload.variables?.filter as ItemFilter | undefined) } });
+    } else if (name === 'ItemCountsChanged') {
+      send = () => sink.next({ data: { itemIdsChanged: (payload.variables?.filters as ItemFilter[]).map((filter) => matching(filter).length) } });
     } else throw fail('subscription', name);
     let live = true;
     const push = () => live && send();

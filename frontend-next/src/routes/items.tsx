@@ -112,6 +112,13 @@ export function ItemsPage() {
   const [checked, setChecked] = useState(NONE);
   // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
   const [keepBar, setKeepBar] = useState(false);
+  // Opening another view starts with no row checked. Naming or deleting the open one changes its ID only: the list and they stay.
+  const list = withPage(search, { ...page, saved: null }).view;
+  const [opened, setOpened] = useState([page.saved, list]);
+  if (opened[0] !== page.saved || opened[1] !== list) {
+    setOpened([page.saved, list]);
+    if (opened[0] !== page.saved && opened[1] !== list) setChecked(NONE);
+  }
 
   // Complete, Scrap and Delete: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog, and after a delete offers Undo.
   const [ask, setAsk] = useState<ItemAsk | null>(null);

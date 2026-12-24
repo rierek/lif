@@ -12,37 +12,54 @@ export type HostState = {
   deleted: boolean;
   /** A server body replaced draft and the editor has not shown it yet. */
   unseen: boolean;
+  /** Bodies of own saves that may still come back as a `server` version. */
+  own: string[];
 };
 
 export type HostAction =
   | { type: 'typed'; text: string }
   /** `item` is the loaded item, `rowEtag` the newest etag the live list knows for it. */
   | { type: 'server'; item: Version; rowEtag: string }
-  /** The editor shows the current draft. */
-  | { type: 'shown' }
+  /** The editor shows `value`. */
+  | { type: 'shown'; value: string }
+  /** A save starts; `sent` as in `saved`. */
+  | { type: 'saving'; sent: Version }
   /** `sent` is the body of the save and the etag it was sent against (`ifMatch`). */
   | { type: 'saved'; item: Version; sent: Version }
+  /** The save was refused with CONFLICT: nothing was written. */
   | { type: 'conflict' }
+  /** The save failed otherwise: the write may have landed. */
+  | { type: 'failed' }
   | { type: 'reload' }
   | { type: 'deleted' }
   /** A deleted item exists again. */
   | { type: 'found' };
 
-const GONE: HostState = { base: { body: '', etag: '' }, draft: '', conflict: false, deleted: true, unseen: false };
+const GONE: HostState = { base: { body: '', etag: '' }, draft: '', conflict: false, deleted: true, unseen: false, own: [] };
+
+// The editor works with LF only, so a CRLF body would never become clean again.
+const lf = (v: Version): Version => ({ ...v, body: v.body.replace(/\r\n?/g, '\n') });
+
+// The store drops one trailing newline of a body.
+const sameText = (a: string, b: string) => a.replace(/\n$/, '') === b.replace(/\n$/, '');
 
 function receive(state: HostState, item: Version): HostState {
   if (item.etag === state.base.etag) return state;
-  if (item.body === state.draft) return { ...state, base: item, conflict: false };
-  if (state.draft === state.base.body) return { ...state, base: item, draft: item.body, conflict: false, unseen: true };
-  return { ...state, base: item, conflict: true };
+  // The echo of an own save moves base only: draft may hold newer typing.
+  if (state.own.some((body) => sameText(body, item.body))) return { ...state, base: item, conflict: false };
+  // Any other version is newer than the own saves: they were overwritten or will be refused.
+  const next = { ...state, base: item, own: [] };
+  if (item.body === state.draft) return { ...next, conflict: false };
+  if (state.draft === state.base.body) return { ...next, draft: item.body, conflict: false, unseen: true };
+  return { ...next, conflict: true };
 }
 
 /** `null` until the item is loaded. */
 export function reduce(state: HostState | null, action: HostAction): HostState | null {
   if (action.type === 'server') {
-    const { item } = action;
-    if (item.etag !== action.rowEtag) return state;
-    if (!state) return { base: item, draft: item.body, conflict: false, deleted: false, unseen: false };
+    if (action.item.etag !== action.rowEtag) return state;
+    const item = lf(action.item);
+    if (!state) return { base: item, draft: item.body, conflict: false, deleted: false, unseen: false, own: [] };
     // The item exists, also when the version is the one `base` already has.
     return receive(state.deleted ? { ...state, deleted: false } : state, item);
   }
@@ -53,17 +70,25 @@ export function reduce(state: HostState | null, action: HostAction): HostState |
       // Text typed into an editor that does not show the new body yet is based on the old one.
       return { ...state, draft: action.text, conflict: state.conflict || state.unseen, unseen: false };
     case 'shown':
-      return state.unseen ? { ...state, unseen: false } : state;
+      return state.unseen && action.value === state.draft ? { ...state, unseen: false } : state;
+    case 'saving':
+      return { ...state, own: [...state.own, action.sent.body] };
+    case 'failed':
+      // The body stays in own: if the write landed, its echo is still to come.
+      return state;
     case 'saved': {
-      const { item, sent } = action;
+      const { sent } = action;
+      const item = lf(action.item);
+      // This save and the ones before it are answered.
+      const own = state.own.slice(state.own.indexOf(sent.body) + 1);
       // Any other etag is a version newer than this save: keep it and its conflict.
-      if (state.base.etag !== sent.etag && state.base.etag !== item.etag) return state;
+      if (state.base.etag !== sent.etag && state.base.etag !== item.etag) return { ...state, own };
       // The server may store the body normalised: a draft not edited since the save takes it over.
       const draft = state.draft === sent.body ? item.body : state.draft;
-      return { ...state, base: item, draft, conflict: false };
+      return { ...state, base: item, draft, conflict: false, own };
     }
     case 'conflict':
-      return { ...state, conflict: true };
+      return { ...state, conflict: true, own: state.own.slice(0, -1) };
     case 'reload':
       return { ...state, draft: state.base.body, conflict: false, unseen: false };
     case 'found':

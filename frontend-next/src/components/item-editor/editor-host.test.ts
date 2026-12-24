@@ -4,6 +4,9 @@ import { canSave, editorValue, keepMineEtag, reduce, type HostAction, type HostS
 const v = (body: string, etag: string): Version => ({ body, etag });
 const server = (body: string, etag: string): HostAction => ({ type: 'server', item: v(body, etag), rowEtag: etag });
 const typed = (text: string): HostAction => ({ type: 'typed', text });
+const shown = (value: string): HostAction => ({ type: 'shown', value });
+const saving = (body: string, etag: string): HostAction => ({ type: 'saving', sent: v(body, etag) });
+const saved = (body: string, etag: string, sent: Version): HostAction => ({ type: 'saved', item: v(body, etag), sent });
 const run = (...actions: HostAction[]) => actions.reduce<HostState | null>(reduce, null) as HostState;
 const loaded = server('one', 'e1');
 
@@ -35,7 +38,7 @@ describe('body editor host', () => {
   it('sets a conflict when typing overtakes the new body (server then typed, no shown)', () => {
     const state = run(loaded, server('two', 'e2'), typed('one!'));
     expect(state).toMatchObject({ base: v('two', 'e2'), draft: 'one!', conflict: true });
-    expect(run(loaded, server('two', 'e2'), { type: 'shown' }, typed('two!')).conflict).toBe(false);
+    expect(run(loaded, server('two', 'e2'), shown('two'), typed('two!')).conflict).toBe(false);
   });
 
   it('discards the draft on reload', () => {
@@ -75,5 +78,162 @@ describe('body editor host', () => {
     expect(run(...gone, loaded)).toMatchObject({ draft: 'mine', deleted: false });
     expect(run(...gone, { type: 'found' })).toMatchObject({ draft: 'mine', deleted: false });
     expect(run({ type: 'deleted' }, { type: 'found' })).toBeNull();
+  });
+
+  it('keeps a conflict while the user goes on typing', () => {
+    expect(run(loaded, typed('mine'), server('two', 'e2'), typed('mine!')).conflict).toBe(true);
+  });
+
+  it('keeps text typed during a save', () => {
+    const state = run(loaded, typed('mine'), typed('mine more'), saved('mine', 'e2', v('mine', 'e1')));
+    expect(state.draft).toBe('mine more');
+  });
+
+  it('shows a conflict for a refused save', () => {
+    expect(canSave(run(loaded, typed('mine'), { type: 'conflict' }))).toBe(false);
+  });
+
+  it('takes the own echo as base and leaves newer typing alone', () => {
+    const start = [loaded, typed('one X'), saving('one X', 'e1')];
+    expect(run(...start, typed('one'), server('one X', 'e2'))).toMatchObject({ base: v('one X', 'e2'), draft: 'one', conflict: false });
+    expect(run(...start, typed('one XY'), server('one X', 'e2'))).toMatchObject({ draft: 'one XY', conflict: false });
+    // The store drops a trailing newline.
+    expect(run(loaded, typed('a\n'), saving('a\n', 'e1'), typed('a\nb'), server('a', 'e2')).conflict).toBe(false);
+  });
+
+  it('raises a conflict for a foreign body while a save runs', () => {
+    const state = run(loaded, typed('mine'), saving('mine', 'e1'), server('theirs', 'e2'));
+    expect(state).toMatchObject({ draft: 'mine', conflict: true, own: [] });
+  });
+
+  it('knows the echo of a failed save that did land, also after a refused retry', () => {
+    const lost = [loaded, typed('mine'), saving('mine', 'e1'), { type: 'failed' } as const, typed('mine!')];
+    expect(run(...lost, server('mine', 'e2'))).toMatchObject({ base: v('mine', 'e2'), draft: 'mine!', conflict: false });
+    expect(run(...lost, saving('mine!', 'e1'), { type: 'conflict' }, server('mine', 'e2')).conflict).toBe(false);
+    expect(run(...lost, saving('mine!', 'e1'), { type: 'conflict' }).own).toEqual(['mine']);
+  });
+
+  it('keeps a later save known when an earlier one is answered', () => {
+    const state = run(loaded, saving('a', 'e1'), saving('b', 'e1'), saved('a', 'e2', v('a', 'e1')));
+    expect(state.own).toEqual(['b']);
+  });
+
+  it('clears unseen only for the body the editor shows', () => {
+    const two = [loaded, server('two', 'e2'), server('three', 'e3')];
+    expect(run(...two, shown('two'), typed('two!')).conflict).toBe(true);
+    expect(run(...two, shown('three'), typed('three!')).conflict).toBe(false);
+  });
+
+  it('is no longer unseen after typing or reload', () => {
+    expect(run(loaded, server('two', 'e2'), typed('one!')).unseen).toBe(false);
+    expect(run(loaded, server('two', 'e2'), { type: 'reload' }, typed('two!')).conflict).toBe(false);
+  });
+
+  it('ends a conflict when it adopts a server body', () => {
+    expect(run(loaded, typed('mine'), server('two', 'e2'), server('mine', 'e3')).conflict).toBe(false);
+    expect(run(loaded, { type: 'conflict' }, server('two', 'e2')).conflict).toBe(false);
+  });
+
+  it('works with LF line endings', () => {
+    expect(run(server('a\r\nb\rc', 'e1')).draft).toBe('a\nb\nc');
+    expect(run(loaded, typed('a\nb'), saved('a\r\nb', 'e2', v('a\nb', 'e1'))).base.body).toBe('a\nb');
+  });
+
+  it('knows an item deleted before its first load', () => {
+    expect(run({ type: 'deleted' })).toMatchObject({ deleted: true, draft: '' });
+  });
+});
+
+// A random view, user, server and second writer. Every body is unique text, so
+// membership in `seen` means the user had exactly that version in the editor.
+describe('body editor host, random runs', () => {
+  it('loses no typed text and saves over no unseen foreign body', () => {
+    for (let seed = 1; seed <= 3000; seed++) {
+      let rnd = seed;
+      const pick = (n: number) => (rnd = (rnd * 48271) % 2147483647) % n;
+      let tick = 0;
+      let current = { body: 's', etag: 'e0', foreign: true };
+      let state = run(server(current.body, current.etag));
+      let editor = current.body;
+      const seen = new Set([editor]);
+      const renders: string[] = [];
+      let request = null as { sent: Version; keepMine: boolean; result?: 'written' | 'refused' } | null;
+      const log: string[] = [];
+      const fail = (what: string) => expect.fail(`seed ${seed}: ${what}\n${log.join('\n')}`);
+      const send = (action: HostAction, foreign = false) => {
+        log.push(JSON.stringify(action));
+        const prev = state;
+        state = reduce(state, action) as HostState;
+        if (state.draft === prev.draft || action.type === 'typed' || action.type === 'reload') return;
+        if (!(foreign && prev.draft === prev.base.body)) fail(`typed text '${prev.draft}' replaced`);
+      };
+      const render = () => {
+        editor = state.draft;
+        seen.add(editor);
+        renders.push(editor);
+      };
+      const type = (text: string) => {
+        editor = text;
+        seen.add(text);
+        send(typed(text));
+      };
+      const save = (keepMine: boolean) => {
+        request = { sent: v(state.draft, keepMine ? keepMineEtag(state) : state.base.etag), keepMine };
+        send({ type: 'saving', sent: request.sent });
+      };
+
+      for (let step = 0; step < 60; step++) {
+        switch (pick(11)) {
+          case 0:
+            type(`${editor}.${++tick}`);
+            break;
+          case 1:
+            if (editor.includes('.')) type(editor.slice(0, editor.lastIndexOf('.')));
+            break;
+          case 2:
+            current = { body: `f${++tick}`, etag: `e${tick}`, foreign: true };
+            break;
+          case 3:
+            send(server(current.body, current.etag), current.foreign);
+            break;
+          case 4:
+            if (editor !== state.draft) render();
+            break;
+          case 5:
+            if (renders.length) send(shown(renders.shift() as string));
+            break;
+          case 6:
+            if (!request && canSave(state) && state.draft !== state.base.body) save(false);
+            break;
+          case 7:
+            if (request && !request.result) {
+              if (request.sent.etag !== current.etag) request.result = 'refused';
+              else {
+                if (current.foreign && !request.keepMine && !seen.has(current.body)) fail(`saved over unseen '${current.body}'`);
+                current = { body: request.sent.body, etag: `e${++tick}`, foreign: false };
+                request.result = 'written';
+              }
+            }
+            break;
+          case 8:
+            if (!request) break;
+            // The reply may get lost, also before the server has seen the request.
+            if (pick(4) === 0 || !request.result) send({ type: 'failed' });
+            else if (request.result === 'refused') send({ type: 'conflict' });
+            else send({ type: 'saved', item: v(request.sent.body, current.foreign ? `w${tick}` : current.etag), sent: request.sent });
+            request = null;
+            break;
+          case 9:
+            if (state.conflict) {
+              send({ type: 'reload' });
+              render();
+            }
+            break;
+          case 10:
+            if (!request && state.conflict) save(true);
+            break;
+        }
+      }
+    }
   });
 });

@@ -288,3 +288,30 @@ test.describe('a stale list', () => {
     expect((await reason.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   });
 });
+
+test.describe('the bar beside a drawer on the narrowest desk', () => {
+  test.use({ viewport: { width: 768, height: 900 } });
+
+  test('nothing of the bar leaves the room of the toolbar it replaces', async ({ lif, app }) => {
+    await lif.create('Nd A', { status: 'todo' });
+    await lif.create('Nd epic', { type: 'epic', status: 'draft' });
+    await app.goto('/items');
+    await app.items.row('Nd epic').click();
+    await expect(app.items.drawerTitle('Nd epic')).toBeVisible();
+    await app.bulk.box('Nd A').check();
+    const inside = async () => {
+      const bar = (await app.bulk.bar().boundingBox())!;
+      for (const control of [app.bulk.count(), app.bulk.clear(), app.bulk.more()]) {
+        const box = (await control.boundingBox())!;
+        expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width);
+        expect(box.y + box.height).toBeLessThanOrEqual(bar.y + bar.height);
+      }
+    };
+    await inside();
+    await app.bulk.more().click();
+    await app.page.getByRole('button', { name: 'Priority', exact: true }).click();
+    await app.bulk.choice('high').click();
+    await expect(app.bulk.undo()).toBeFocused();
+    await inside();
+  });
+});

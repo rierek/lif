@@ -56,6 +56,10 @@ function headline(outcome: Exclude<BulkOutcome, { kind: 'done' | 'undone' }>): s
   }
 }
 
+/** Something of the bar stands outside it. `scrollHeight` cannot tell: it counts the buttons' hit areas. */
+const overflows = (el: HTMLElement) =>
+  el.scrollWidth > el.clientWidth || [...el.children].some((child) => (child as HTMLElement).offsetTop + (child as HTMLElement).offsetHeight > el.clientHeight + 1);
+
 /** A row of the list that lies whole under `over`: the report gives way to it. */
 function coveredRow(over: HTMLElement): boolean {
   const row = document.activeElement?.closest('[role="grid"] tbody tr');
@@ -97,24 +101,25 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
         : `The new item ${made(outcome.created)} was kept.`
       : null;
 
-  // How many menus stand in the row. A new width starts with all of them; each pass that overflows folds one. The number of checked
-  // rows is no part of the key: unfolding would close a picker that is open in "More". `tight`: not even the line fits.
-  const [width, setWidth] = useState(0);
+  // How many menus stand in the bar. A new size starts with all of them; each pass that overflows folds one. The number of checked
+  // rows is no part of the key: unfolding would close a picker that is open in "More". `tight`: not even the line fits. The bar wraps
+  // only where the toolbar it covers is taller than one line.
+  const [size, setSize] = useState('');
   useLayoutEffect(() => {
     const el = row.current!;
-    const measure = () => setWidth(el.clientWidth);
+    const measure = () => setSize(`${el.clientWidth}x${el.clientHeight}`);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
   const shown = count > 0 ? menus.length : 0;
-  const key = `${width}|${shown}`;
+  const key = `${size}|${shown}`;
   const [fit, setFit] = useState({ key, inline: shown, tight: false });
   if (fit.key !== key) setFit({ key, inline: shown, tight: false });
   useLayoutEffect(() => {
     const el = row.current!;
-    if (fit.key !== key || el.scrollWidth <= el.clientWidth) return;
+    if (fit.key !== key || !overflows(el)) return;
     if (fit.inline > 0) setFit({ ...fit, inline: fit.inline - 1 });
     else if (!fit.tight) setFit({ ...fit, tight: true });
   });
@@ -170,7 +175,7 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
       }}
       className="absolute inset-0 rounded-md bg-inset text-sm text-text outline-1 -outline-offset-1 outline-border outline-solid"
     >
-      <div ref={row} className="flex h-full items-center gap-2 px-2">
+      <div ref={row} className="flex h-full flex-wrap items-center gap-x-2 gap-y-[calc(var(--row-height)-1.5rem)] px-2 [align-content:safe_center]">
         {count > 0 && (
           <span data-bar="count" data-testid="bulk-count" tabIndex={-1} className="shrink-0 rounded-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus-ring">
             {count} selected

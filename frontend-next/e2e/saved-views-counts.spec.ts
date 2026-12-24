@@ -116,6 +116,10 @@ test.describe('phone', () => {
     const shown = (await both.locator(':scope > span[aria-hidden]').boundingBox())!;
     const dots = (await sheet.getByRole('button', { name: 'Actions for Both' }).boundingBox())!;
     expect(shown.x + shown.width).toBeLessThanOrEqual(dots.x + 2);
+    // On touch the number stands also while the menu of its entry is open.
+    await sheet.getByRole('button', { name: 'Actions for Both' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+    await expect(sheet.locator('[data-view=both] a > span[aria-hidden]')).toBeVisible();
     expect(sent).toHaveLength(1);
   });
 });

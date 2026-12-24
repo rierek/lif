@@ -60,7 +60,7 @@ export function SavedViewRow({ search, name, glyph, tone, home = false, current,
           className={cn(
             'ml-auto min-w-7 shrink-0 text-right text-meta tabular-nums',
             count === 0 ? 'text-text-dim' : 'text-text-muted',
-            managed && 'group-has-data-popup-open:invisible pointer-fine:group-focus-within:invisible pointer-fine:group-hover:invisible'
+            managed && 'pointer-fine:group-has-data-popup-open:invisible pointer-fine:group-focus-within:invisible pointer-fine:group-hover:invisible'
           )}
         >
           {/* The space keeps the number a word of its own in the text of the link, as in its name. */}

@@ -8,6 +8,7 @@ import { THEME } from '@/components/shell/theme';
 import { useThemeChoice, writeThemeChoice } from '@/components/theme-control/theme-store';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { ToastRegion } from '@/components/ui/toast-region';
 import { useBreakpoint } from '@/lib/breakpoints';
 import type { Glyph } from '@/lib/glyphs';
 import { interaction, type InteractionId } from '@/lib/interactions';
@@ -19,6 +20,8 @@ import { useItemSearch } from '@/lib/use-item-search';
 import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
 
 const SHOWN = 8;
+/** How long the typing rests before the result is said. */
+const SAY_AFTER_MS = 500;
 const THEMES = [
   ['light', 'Light'],
   ['dark', 'Dark'],
@@ -53,6 +56,18 @@ function focusSearch() {
     else document.querySelector<HTMLElement>(`button[aria-label="${name}"]`)?.click();
   });
 }
+
+/** `text`, once it has stood for a moment: a screen reader hears the result, not every key. */
+function useAfterPause(text: string): string {
+  const [said, setSaid] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSaid(text), text ? SAY_AFTER_MS : 0);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return said;
+}
+
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 type PaletteFlowProps = {
   /** A new object per opening: whether it is open and the text it starts with. */
@@ -142,6 +157,8 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
 
   let groups: CommandPaletteGroup[];
   let empty: string | undefined;
+  // What the screen reader is told about a text; "Nothing matches" is announced by the palette itself.
+  let result = '';
   if (themeStep) {
     const values = THEMES.filter(([, label]) => matches(text, label)).map((value) => themeRow(value, value[1]));
     groups = values.length ? [{ id: 'theme', heading: interaction('app.theme').label, rows: values }] : [];
@@ -189,7 +206,10 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       ...(items.length || !fresh || found.error !== undefined ? [{ id: 'items', heading, rows: items }] : [])
     ];
     if (!groups.length) empty = `Nothing matches “${query}”.`;
+    if (!fresh) result = 'Searching';
+    else if (!empty) result = `${count(actions.length, 'action')}, ${count(hits.length, 'item')}`;
   }
+  const said = useAfterPause(ask.open ? result : '');
 
   useEffect(() => {
     if (!waiting.current || found.text !== query) return;
@@ -202,6 +222,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   }, [found]); // eslint-disable-line react-hooks/exhaustive-deps -- on each answer
 
   return (
+    <>
+    {/* Mounted with the palette and empty at first, so that what arrives in it is announced. */}
+    <ToastRegion announce={said} />
     <CommandPalette
       open={ask.open}
       onOpenChange={(open) => !open && close()}
@@ -219,5 +242,6 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       finalFocus={() => !moved.current}
       labels={{ name: interaction('app.palette').label, placeholder: interaction('app.palette').label }}
     />
+    </>
   );
 }

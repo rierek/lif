@@ -15,7 +15,8 @@ type ToastRegionProps = {
  */
 export function ToastRegion({ children, announce }: ToastRegionProps) {
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-3 bottom-20 z-50 md:inset-x-auto md:bottom-4">
+    // `aria-live` also keeps the region heard while a dialog hides the rest of the page.
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-20 z-50 md:inset-x-auto md:bottom-4">
       {announce && <span className="sr-only">{announce}</span>}
       {children}
     </div>

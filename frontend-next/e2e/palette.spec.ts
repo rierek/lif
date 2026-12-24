@@ -249,4 +249,38 @@ test.describe('command palette', () => {
     await open(page);
     expect(loaded.filter((url) => url.includes('palette-flow')).length).toBeGreaterThan(0);
   });
+
+  test('says the result after a pause in typing', async ({ page, lif, app }) => {
+    await lif.create('Theme of the header');
+    await app.goto('/items');
+    await open(page);
+    // A live region outside the dialog: the role query leaves out what the dialog hides from a screen reader.
+    const said = (text: string) => page.getByRole('status').filter({ hasText: text });
+    await field(page).fill('theme');
+    await expect(said('4 actions, 1 item')).toHaveCount(1);
+    await field(page).fill('zzzz');
+    await expect(said('Nothing matches “zzzz”.')).toHaveCount(1);
+    await page.route(
+      (url) => itemIdsSearch(url, null) === 'slow',
+      () => {}
+    );
+    await field(page).fill('slow');
+    await expect(said('Searching')).toHaveCount(1);
+  });
+
+  test('a search without an answer runs again when the connection is back', async ({ page, lif, app }) => {
+    await lif.create('Alpha');
+    await app.goto('/items');
+    await expect(app.items.row('Alpha')).toBeVisible();
+    // The palette code comes from the server too: it is here before the server goes.
+    await open(page);
+    await page.keyboard.press('Escape');
+    await lif.stopServer();
+    await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'stale');
+    await open(page);
+    await field(page).fill('alpha');
+    await expect(palette(page)).toContainText('The server did not answer. The search runs again when the connection is back.');
+    await lif.startServer();
+    await expect(option(page, /Alpha/)).toBeEnabled({ timeout: 15_000 });
+  });
 });

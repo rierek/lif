@@ -208,7 +208,7 @@ test.describe('item content', () => {
     });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
-    const placeholders = details.getByRole('link', { name: 'Load image from media.example.test' });
+    const placeholders = details.getByRole('button', { name: 'Load image from media.example.test' });
     await expect(placeholders).toHaveCount(2);
     await expect(details.locator('img')).toHaveCount(0);
     await app.page.waitForLoadState('networkidle');
@@ -504,5 +504,62 @@ test.describe('item content', () => {
     await app.page.keyboard.press('Escape');
     await expect(app.items.details()).toHaveCount(0);
     expect(posts).toEqual([]);
+  });
+
+  test('remote media of the next item wait for their own click', async ({ app, lif }) => {
+    const requested: string[] = [];
+    await app.page.route('http://media.example.test/**', (route) => {
+      requested.push(route.request().url());
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+      return route.fulfill({ contentType: 'image/png', body: png });
+    });
+    // The same place in both texts, so a view that is reused for the next item meets another address there.
+    const second = await lif.create('Second', { body: 'Intro\n\n![b](http://media.example.test/b.png)' });
+    const first = await lif.create('First', { body: `Intro\n\n![a](http://media.example.test/a.png)\n\nNext: ${second}` });
+    await app.goto(`/items?item=${first}`);
+    const details = app.items.details();
+    const placeholder = app.page.getByRole('button', { name: 'Load image from media.example.test' });
+    await placeholder.click();
+    await expect(details.locator('img')).toHaveCount(1);
+    await details.getByRole('link', { name: second }).click();
+    await expect(app.page.getByRole('heading', { name: 'Second', level: 2 })).toBeVisible();
+    await expect(placeholder.last()).toBeVisible();
+    await app.page.waitForLoadState('networkidle');
+    expect(requested).toEqual(['http://media.example.test/a.png']);
+  });
+
+  test('an item ID in the description opens that item on top; other tokens stay text', async ({ app, lif }) => {
+    const target = await lif.create('Target item');
+    const id = await lif.create('Source', { body: `See ${target}, \`${target}\`, lif-nothing and x${target}.` });
+    await app.goto(`/items?item=${id}`);
+    const description = app.items.details().locator('section', { has: app.page.getByRole('heading', { name: 'Description' }) });
+    const links = description.getByRole('link');
+    await expect(links).toHaveText([target, target]);
+    await expect(links.first()).toHaveAttribute('title', 'Target item');
+    // A modifier click is the browser's: this page keeps its one item.
+    const [tab] = await Promise.all([app.page.context().waitForEvent('page'), links.first().click({ modifiers: ['ControlOrMeta'] })]);
+    await tab.close();
+    expect(new URL(app.page.url()).searchParams.toString()).not.toContain(target);
+    await links.first().click();
+    await expect(app.page.getByRole('heading', { name: 'Target item', level: 2 })).toBeVisible();
+    // The next step of the stack: the source item is still in the address before it.
+    const items = new URL(app.page.url()).search;
+    expect(items.indexOf(id)).toBeGreaterThan(-1);
+    expect(items.indexOf(target)).toBeGreaterThan(items.indexOf(id));
+  });
+
+  test('an item link in the description dialog closes the dialog, then opens the item', async ({ app, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'the dialog opens from the clipped preview of a narrow sheet');
+    const target = await lif.create('Target item');
+    const long = Array.from({ length: 40 }, (_, n) => `Line ${n + 1}.`).join('\n\n');
+    const id = await lif.create('Long source', { body: `First: ${target}\n\n${long}` });
+    await app.goto(`/items?item=${id}`);
+    await app.page.getByRole('button', { name: 'Read full description' }).click();
+    const dialog = app.page.getByRole('dialog', { name: 'Long source: description' });
+    await dialog.getByRole('link', { name: target }).click();
+    await expect(dialog).toHaveCount(0);
+    const heading = app.page.getByRole('heading', { name: 'Target item', level: 2 });
+    await expect(heading).toBeVisible();
+    await expect(heading).toBeFocused();
   });
 });

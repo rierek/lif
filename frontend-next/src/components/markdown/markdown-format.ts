@@ -381,7 +381,8 @@ export function obsidianParser(profile: MarkdownProfile = "document"): MarkdownP
 
 /** Tailwind classes per construct. The view uses them as `className`; the editor will use the same ones as decoration classes. */
 export const markdownClasses = {
-  root: "text-sm text-text [&>:first-child]:mt-0 [&>:last-child]:mb-0",
+  // A word without a break point (an address, a key) breaks instead of widening the host.
+  root: "min-w-0 text-sm text-text wrap-anywhere [&>:first-child]:mt-0 [&>:last-child]:mb-0",
   heading: {
     1: "mt-6 mb-2 text-2xl font-semibold",
     2: "mt-5 mb-2 text-xl font-semibold",
@@ -400,7 +401,9 @@ export const markdownClasses = {
   task: "list-none ps-0",
   taskLabel: "flex items-baseline gap-2",
   rule: "my-4 border-border-strong",
-  table: "my-3 w-full border-collapse text-start",
+  // A table wider than its host scrolls in this box, not the host.
+  tableScroll: "my-3 overflow-x-auto outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring",
+  table: "w-full border-collapse text-start",
   tableHead: "border border-border-strong bg-inset px-2 py-1 font-semibold wrap-anywhere",
   tableCell: "border border-border px-2 py-1 wrap-anywhere",
   link: "font-medium text-brand underline underline-offset-2 wrap-anywhere",
@@ -950,4 +953,3 @@ export function autolinkHref(text: string): string {
   if (/^[\w.+-]+@/.test(text) && !/^[a-z][a-z0-9+.-]*:/i.test(text)) return `mailto:${text}`
   return text
 }
-

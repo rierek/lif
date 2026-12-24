@@ -93,6 +93,8 @@ export function ItemContent({ id, nav }: ItemContentProps) {
       ]
     : [];
   const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows).map((r) => ({ row: r, chips: r.here ? undefined : [OTHER_SIDE] })) : [];
+  // IDs of the description that are items open like the rows above.
+  const itemLinks = { rows, selfId: id, nav };
   // The embeds a person loaded, shared by the preview and the dialog; the dialog returns the focus to its button.
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
   const load = useCallback((key: string) => setLoaded((prev) => new Set(prev).add(key)), []);
@@ -190,11 +192,11 @@ export function ItemContent({ id, nav }: ItemContentProps) {
             ) : (
               <>
                 <Disclosure form="preview" openLabel="Read full description" onOpen={() => setReading(true)} openRef={readAll}>
-                  <GatedMarkdown source={item.body} loaded={loaded} onLoad={load} />
+                  <GatedMarkdown source={item.body} loaded={loaded} onLoad={load} itemLinks={itemLinks} />
                 </Disclosure>
                 {reading && (
                   <Suspense fallback={null}>
-                    <DescriptionModal title={row?.title ?? item.title} source={item.body} loaded={loaded} onLoad={load} onClose={() => setReading(false)} returnTo={readAll} />
+                    <DescriptionModal title={row?.title ?? item.title} source={item.body} loaded={loaded} onLoad={load} itemLinks={itemLinks} onClose={() => setReading(false)} returnTo={readAll} />
                   </Suspense>
                 )}
               </>

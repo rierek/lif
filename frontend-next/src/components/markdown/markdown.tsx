@@ -104,6 +104,8 @@ type MarkdownViewLabels = {
   copied: string
   /** The title of a table of contents whose block has no `title` option. */
   tocTitle: string
+  /** The name of an enabled task box whose task has no text (`onTaskToggle`). Default "Task". */
+  task?: string
   /** Shown in place of a Mermaid diagram while it loads and draws. */
   diagramLoading: string
   /** The heading above the message and the source of a Mermaid diagram that failed. */
@@ -124,7 +126,18 @@ type MarkdownViewProps = Omit<React.ComponentProps<"div">, "children"> & {
    * some input. Default `DEFAULT_MAX_LENGTH`.
    */
   maxLength?: number
+  /** Draws a medium in place of the default, for example a placeholder that loads it on a click. Keep it stable (`useCallback`): a new function draws the view again. */
+  renderMedia?: MarkdownMediaRenderer
+  /** Links matches of a pattern in the text, for example ticket keys. Keep the object stable (`useMemo`): a new one draws the view again. */
+  autoLink?: MarkdownAutoLink
+  /**
+   * With it the task boxes are enabled and report a click or Space: `from` is the offset of the `[` of the task marker in `value`,
+   * `checked` the new state. The view stays controlled: a box changes when `value` changes.
+   */
+  onTaskToggle?: (task: MarkdownTaskToggle) => void
 }
+
+type MarkdownTaskToggle = { from: number; checked: boolean }
 
 type Context = {
   source: string
@@ -150,11 +163,22 @@ type Context = {
   headings: MarkdownHeading[]
   /** The links the render is inside of: an image in a link stays an image, because a figure holds a button and a link may not hold one. */
   links: number
+  renderMedia?: MarkdownMediaRenderer
+  /** `autoLink` of the view; its pattern is a copy with the `g` flag. */
+  autoLink?: MarkdownAutoLink
+  /** `onTaskToggle` of the view; `from` is the offset in `source`. */
+  onTaskToggle?: (task: MarkdownTaskToggle) => void
   /** `MarkdownInline`: a link to a medium is a plain link, without the preview. */
   noMedia?: boolean
   /** `MarkdownInline`: a further rule a link target must pass besides `isAllowedHref`; a target it rejects shows as its source. */
   allowHref?: (href: string) => boolean
 }
+
+/**
+ * The host's own references. Each match of `pattern` in running text, and an inline code span that is one match as a whole, becomes a
+ * link where `link` returns one with an allowed target (`isAllowedHref`). Never in code blocks, links, addresses or raw HTML.
+ */
+export type MarkdownAutoLink = { pattern: RegExp; link(match: string): { href: string; title?: string } | undefined }
 
 // ---- Media --------------------------------------------------------------------------------------------------------------------
 
@@ -181,7 +205,15 @@ export type MarkdownMedia = {
   alt: string
   /** The visible caption: the title attribute of the node, on one line. Empty without one. */
   caption: string
+  /** An image inside a link, set for `renderMedia` alone: what it returns stands inside an `a`, so it must hold no control. */
+  linked?: boolean
 }
+
+/**
+ * What a host draws for a medium that passed `isAllowedSrc`, or `undefined` for the default. `block` is true for a medium that is alone
+ * in its paragraph: the result then stands between blocks, else inside a line of text. A medium the host replaces is not loaded.
+ */
+export type MarkdownMediaRenderer = (media: MarkdownMedia, block: boolean) => ReactNode | undefined
 
 /** The last part of the path of an address, decoded, or the address when it has none. */
 function fileName(src: string): string {
@@ -287,7 +319,7 @@ export function MarkdownMediaLink({ media, children }: { media: MarkdownMedia; c
  * Text with its line breaks. A soft break in a paragraph is a `<br>`, as in Obsidian with "Strict line breaks" off. White space around
  * a break is dropped, so the indent of a list item or the marker of a quote never shows.
  */
-function text(value: string, key: number): ReactNode[] {
+function text(value: string, key: number | string): ReactNode[] {
   const lines = value.split(/[ \t]*\r?\n[ \t]*/)
   return lines.flatMap((line, i) => (i === 0 ? [line] : [<br key={`${key}:${i}`} />, line]))
 }
@@ -314,7 +346,7 @@ function inlineContent(node: SyntaxNode, ctx: Context, from: number, to: number,
   let pending = ""
   let pendingFrom = from
   const flush = () => {
-    if (pending) out.push(...text(pending, pendingFrom))
+    if (pending) out.push(...(ctx.autoLink && !ctx.links ? autoLinked(pending, pendingFrom, ctx) : text(pending, pendingFrom)))
     pending = ""
   }
   let pos = from
@@ -354,13 +386,34 @@ function trimmed(nodes: ReactNode[]): ReactNode[] {
 
 const slice = (node: SyntaxNode, ctx: Pick<Context, "source">) => ctx.source.slice(node.from, node.to)
 
-function anchor(href: string, title: string | undefined, children: ReactNode, key: number, ctx: Context) {
+/** `text` with the matches of `autoLink` as links. */
+function autoLinked(value: string, key: number, ctx: Context): ReactNode[] {
+  const out: ReactNode[] = []
+  let done = 0
+  for (const found of value.matchAll(ctx.autoLink!.pattern)) {
+    const match = found[0]
+    const link = match ? autoAnchor(match, match, `${key}@${found.index}`, ctx) : undefined
+    if (!link) continue
+    out.push(...text(value.slice(done, found.index), `${key}+${done}`), link)
+    done = found.index + match.length
+  }
+  out.push(...text(value.slice(done), `${key}+${done}`))
+  return out
+}
+
+/** The link the host gives for `match`, around `children`, or `undefined` when it gives none or one that is not allowed. */
+function autoAnchor(match: string, children: ReactNode, key: number | string, ctx: Context): ReactNode | undefined {
+  const found = ctx.autoLink!.link(match)
+  return found && linkAllowed(found.href, ctx) ? anchor(found.href, found.title, children, key, ctx, true) : undefined
+}
+
+function anchor(href: string, title: string | undefined, children: ReactNode, key: number | string, ctx: Context, auto?: boolean) {
   const slug = href.startsWith("#") ? decodeFragment(href.slice(1)) : undefined
   // A fragment that names a heading of this view points at the prefixed id of that heading.
   const target = slug !== undefined && ctx.slugSet.has(slug) ? `#${ctx.prefix}-${slug}` : href
   // `noreferrer` matters for a link to another site only; a path and a fragment stay on this site.
   return (
-    <a key={key} href={target} title={title} rel={/^https?:/i.test(href) ? "noopener noreferrer" : undefined} className={markdownClasses.link}>
+    <a key={key} href={target} title={title} data-autolink={auto ? "" : undefined} rel={/^https?:/i.test(href) ? "noopener noreferrer" : undefined} className={markdownClasses.link}>
       {children}
     </a>
   )
@@ -394,11 +447,14 @@ function inlineNode(node: SyntaxNode, ctx: Context): ReactNode[] {
       const body = ctx.source.slice(marks[0]?.to ?? node.from, marks[marks.length - 1]?.from ?? node.to).replace(/\r?\n/g, " ")
       // One space on each side belongs to the delimiter, unless the code is all space.
       const code = /^ .*[^ ].* $/.test(body) ? body.slice(1, -1) : body
-      return [
+      const span = (
         <code key={key} className={markdownClasses.code}>
           {code}
-        </code>,
-      ]
+        </code>
+      )
+      // A code span that is one match as a whole is a reference written as code: the link goes around it.
+      const whole = !!ctx.autoLink && !ctx.links && !!code && code.matchAll(ctx.autoLink.pattern).next().value?.[0] === code
+      return [(whole && autoAnchor(code, span, key, ctx)) || span]
     }
     case "HardBreak":
       return [<br key={key} />]
@@ -415,6 +471,10 @@ function inlineNode(node: SyntaxNode, ctx: Context): ReactNode[] {
       // A reference without a definition reads as the source: bracket, text and label.
       if (!target) return inline(node, ctx, { literal: true })
       if (!linkAllowed(target.href, ctx)) return [verbatim]
+      // A link to a medium opens the preview (not in `MarkdownInline`); any other link is a link.
+      const media = ctx.noMedia ? undefined : mediaOf(node, ctx.source, target)
+      const own = media && replaced(ctx, media, false, key)
+      if (own !== undefined) return [own]
       const marks = node.getChildren("LinkMark")
       ctx.links++
       let label: ReactNode[]
@@ -423,8 +483,6 @@ function inlineNode(node: SyntaxNode, ctx: Context): ReactNode[] {
       } finally {
         ctx.links--
       }
-      // A link to a medium opens the preview (not in `MarkdownInline`); any other link is a link.
-      const media = ctx.noMedia ? undefined : mediaOf(node, ctx.source, target)
       // A link with no text has the file name for its text: a link needs a name.
       return [media ? <MarkdownMediaLink key={key} media={media}>{media.alt.trim() ? label : media.title}</MarkdownMediaLink> : anchor(target.href, target.title, label, key, ctx)]
     }
@@ -435,6 +493,8 @@ function inlineNode(node: SyntaxNode, ctx: Context): ReactNode[] {
       if (!media) return [slice(node, ctx)]
       // Inside a link the image stays an image: the link is the click.
       if (ctx.links > 0 && media.kind !== "image") return [media.alt || media.title]
+      const own = replaced(ctx, ctx.links > 0 ? { ...media, linked: true } : media, false, key)
+      if (own !== undefined) return [own]
       if (ctx.links > 0) return [<img key={key} src={media.src} alt={media.alt} title={target.title} loading="lazy" referrerPolicy="no-referrer" className={markdownClasses.image} />]
       return [<MarkdownFigure key={key} media={media} block={false} />]
     }
@@ -448,6 +508,13 @@ function inlineNode(node: SyntaxNode, ctx: Context): ReactNode[] {
       if (RAW.has(node.name)) return [slice(node, ctx)]
       return inline(node, ctx)
   }
+}
+
+/** The host's drawing of a medium, or `undefined` for the default. */
+function replaced(ctx: Context, media: MarkdownMedia, block: boolean, key: number): ReactNode | undefined {
+  const own = ctx.renderMedia?.(media, block)
+  // Keyed by address as well: a host that remembers "load this one" must not carry that over to another address at the same place.
+  return own === undefined ? undefined : <Fragment key={`${key}:${media.src}`}>{own}</Fragment>
 }
 
 function bareLink(url: SyntaxNode, ctx: Context): ReactNode[] {
@@ -539,6 +606,18 @@ function tableCellCount(node: SyntaxNode, ctx: Pick<Context, "source">): number 
   return columnsOf(node, alignments(node.getChild("TableDelimiter"), ctx)) * (node.getChildren("TableRow").length + 1)
 }
 
+/** Whether the scroll box of a table is a tab stop. The editor says no: Tab leaves its text for the next control, and the caret reaches a table as source. */
+export const TableTabStop = createContext(true)
+
+/** The box a wide table scrolls in, with a tab stop so the keyboard scrolls it (as it does a long code line). */
+function TableScroll({ children }: { children: ReactNode }) {
+  return (
+    <div tabIndex={useContext(TableTabStop) ? 0 : -1} className={markdownClasses.tableScroll}>
+      {children}
+    </div>
+  )
+}
+
 /** A table as GFM draws it: every row has as many cells as the header, a short row is padded and the cells beyond the header are dropped. */
 function table(node: SyntaxNode, ctx: Context): ReactNode {
   const align = alignments(node.getChild("TableDelimiter"), ctx)
@@ -579,10 +658,12 @@ function table(node: SyntaxNode, ctx: Context): ReactNode {
     )
   }
   return (
-    <table key={node.from} className={markdownClasses.table}>
-      {head && <thead>{row(head, true)}</thead>}
-      <tbody>{node.getChildren("TableRow").map((r) => row(r, false))}</tbody>
-    </table>
+    <TableScroll key={node.from}>
+      <table className={markdownClasses.table}>
+        {head && <thead>{row(head, true)}</thead>}
+        <tbody>{node.getChildren("TableRow").map((r) => row(r, false))}</tbody>
+      </table>
+    </TableScroll>
   )
 }
 
@@ -611,10 +692,19 @@ function listItem(item: SyntaxNode, ctx: Context, tight: boolean): ReactNode {
       {blocks(item, ctx, tight, (child) => {
         const marker = child.name === "Task" ? child.getChild("TaskMarker") : null
         if (!marker) return undefined
+        const toggle = ctx.onTaskToggle
+        const content = trimmed(inline(child, ctx, { from: marker.to }))
         return (
           <label key={child.from} className={markdownClasses.taskLabel}>
-            <input type="checkbox" checked={/[xX]/.test(slice(marker, ctx))} disabled className="accent-brand" />
-            <span>{trimmed(inline(child, ctx, { from: marker.to }))}</span>
+            <input
+              type="checkbox"
+              checked={/[xX]/.test(slice(marker, ctx))}
+              disabled={!toggle}
+              onChange={toggle && ((event) => toggle({ from: marker.from, checked: event.target.checked }))}
+              aria-label={toggle && !content.length ? (ctx.labels.task ?? "Task") : undefined}
+              className="accent-brand"
+            />
+            <span>{content}</span>
           </label>
         )
       })}
@@ -751,7 +841,10 @@ function block(node: SyntaxNode, ctx: Context, tight: boolean): ReactNode {
       const image = soleImage(node, ctx.source)
       const target = image && linkOf(image, ctx.source, () => ctx.definitions)
       const media = image && target ? mediaOf(image, ctx.source, target) : undefined
-      if (media) return <MarkdownFigure key={node.from} media={media} block />
+      if (media) {
+        const own = replaced(ctx, media, true, node.from)
+        return own !== undefined ? own : <MarkdownFigure key={node.from} media={media} block />
+      }
       const content = inline(node, ctx)
       return tight ? (
         <Fragment key={node.from}>{content}</Fragment>
@@ -828,12 +921,19 @@ function blocks(parent: SyntaxNode, ctx: Context, tight: boolean, special?: (chi
   }
 }
 
+/** The offset in `value` of the offset `at` of its form with LF line breaks, which the view parses. */
+function offsetInValue(value: string, at: number): number {
+  let offset = 0
+  for (let pos = 0; pos < at; pos++, offset++) if (value[offset] === "\r" && value[offset + 1] === "\n") offset++
+  return offset
+}
+
 /**
  * Obsidian Markdown as semantic HTML. React draws every node, so raw HTML shows as text and nothing sets `innerHTML`. A link needs an
  * allowed target (`isAllowedHref`) and an image an allowed source (`isAllowedSrc`); any other shows its source as text.
  * Wikilinks, embeds, footnotes, math and `%%comment%%` are not part of the dialect and stay text.
  */
-function MarkdownView({ value, labels, profile = "document", headingOffset = 0, maxLength = DEFAULT_MAX_LENGTH, className, ...props }: MarkdownViewProps) {
+function MarkdownView({ value, labels, profile = "document", headingOffset = 0, maxLength = DEFAULT_MAX_LENGTH, renderMedia, autoLink, onTaskToggle, className, ...props }: MarkdownViewProps) {
   const prefix = useId()
   const tooLong = value.length > maxLength
   // Only the text and the profile cost a parse; `labels` is usually a new object on every render of the host.
@@ -846,6 +946,7 @@ function MarkdownView({ value, labels, profile = "document", headingOffset = 0, 
       return {
         tree,
         source,
+        value,
         slugs: new Map(headings.map((h) => [h.node.from, h.slug])),
         slugSet: new Set(headings.map((h) => h.slug)),
         headings,
@@ -859,11 +960,21 @@ function MarkdownView({ value, labels, profile = "document", headingOffset = 0, 
   }, [value, profile, tooLong])
   // The element tree is made once too: a host that renders again with the same text pays neither the parse nor the walk. The labels
   // enter by their texts, because `labels` is usually a new object on every render of the host.
-  const { copyCode, copied, tocTitle, diagramLoading, diagramError } = labels
-  const content = useMemo(
-    () => parsed && blocks(parsed.tree.topNode, { ...parsed, profile, labels: { copyCode, copied, tocTitle, diagramLoading, diagramError }, headingOffset, prefix, depth: 0, cells: 0, tocWork: 0, diagrams: 0, links: 0 }, false),
-    [parsed, profile, headingOffset, prefix, copyCode, copied, tocTitle, diagramLoading, diagramError],
-  )
+  const { copyCode, copied, tocTitle, diagramLoading, diagramError, task } = labels
+  // A host usually passes a new function on every render: it is read at the click, and only its presence draws the view again.
+  const toggle = useRef(onTaskToggle)
+  toggle.current = onTaskToggle
+  const toggles = !!onTaskToggle
+  const content = useMemo(() => {
+    if (!parsed) return null
+    const report = ({ from, checked }: MarkdownTaskToggle) => toggle.current?.({ from: offsetInValue(parsed.value, from), checked })
+    // A copy of the pattern with the `g` flag: the `lastIndex` of the host's pattern stays untouched.
+    const auto: MarkdownAutoLink | undefined = autoLink && {
+      pattern: new RegExp(autoLink.pattern, `${autoLink.pattern.flags.replace(/[gy]/g, "")}g`),
+      link: (match) => autoLink.link(match),
+    }
+    return blocks(parsed.tree.topNode, { ...parsed, profile, labels: { copyCode, copied, tocTitle, diagramLoading, diagramError, task }, headingOffset, prefix, renderMedia, autoLink: auto, onTaskToggle: toggles ? report : undefined, depth: 0, cells: 0, tocWork: 0, diagrams: 0, links: 0 }, false)
+  }, [parsed, profile, headingOffset, prefix, renderMedia, autoLink, toggles, copyCode, copied, tocTitle, diagramLoading, diagramError, task])
   return (
     <div className={cn(markdownClasses.root, className)} {...props}>
       <MarkdownMediaHost labels={labels.media}>{content ?? <p className={markdownClasses.plain}>{value}</p>}</MarkdownMediaHost>
@@ -938,4 +1049,3 @@ function isFootnoteDefinition(node: SyntaxNode, ctx: Pick<Context, "source">): b
 
 export { MarkdownInline, MarkdownView, tableCellCount, TocBlock }
 export type { MarkdownViewLabels, MarkdownViewProps }
-

@@ -283,8 +283,52 @@ describe('writer', () => {
     void t.writer.write('x-1', { status: 'done' });
     t.updateItem.mockRejectedValueOnce(new WriteError('no such status'));
     t.answer();
-    await expect(tick).resolves.toBeUndefined();
-    expect(t.writer.view('x-1')).toEqual({ state: 'failed', message: 'no such status' });
+    await expect(tick).resolves.toBe('e2');
+    await vi.waitFor(() => expect(t.writer.view('x-1')).toEqual({ state: 'failed', message: 'no such status' }));
+  });
+
+  it('drops only its own change when refused: a status clicked meanwhile is still sent, a typed title stays typed', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { body: 'ticked' });
+    const tick = t.writer.save('x-1', { dropOnFailure: true });
+    void t.writer.write('x-1', { status: 'done' });
+    t.writer.edit('x-1', { title: 'typed' });
+    t.refuse();
+    await expect(tick).rejects.toThrow('refused');
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e1', { status: 'done' });
+    t.refuse(); // the status too: the typed title is not taken with it
+    await vi.waitFor(() => expect(t.writer.view('x-1')).toEqual({ state: 'failed', message: 'refused' }));
+    expect(t.drafts.get('x-1')?.patch).toEqual({ title: 'typed' });
+  });
+
+  it('sends a click behind a taken tick alone and keeps what was typed', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { body: 'ticked' });
+    const tick = t.writer.save('x-1', { dropOnFailure: true });
+    void t.writer.write('x-1', { status: 'done' });
+    t.writer.edit('x-1', { title: 'typed' });
+    t.answer();
+    await expect(tick).resolves.toBe('e2');
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e2', { status: 'done' });
+    t.answer();
+    await vi.waitFor(() => expect(t.drafts.get('x-1')).toMatchObject({ baseEtag: 'e3', patch: { title: 'typed' } }));
+  });
+
+  it('counts a running tick as nothing unsaved, and dismiss leaves it running', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { body: 'ticked' });
+    const tick = t.writer.save('x-1', { dropOnFailure: true });
+    expect(t.writer.unsaved('x-1')).toBe(false);
+    void t.writer.write('x-1', { status: 'done' });
+    expect(t.writer.unsaved('x-1')).toBe(false);
+    t.writer.edit('x-1', { title: 'typed' });
+    expect(t.writer.unsaved('x-1')).toBe(true);
+    t.writer.dismiss('x-1');
+    expect(t.writer.unsaved('x-1')).toBe(false);
+    expect(t.writer.pending('x-1')).toEqual({ body: 'ticked', status: 'done' });
+    t.answer();
+    await tick;
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e2', { status: 'done' });
   });
 
   it('drops the draft on another error and says why until the next edit or dismiss', async () => {

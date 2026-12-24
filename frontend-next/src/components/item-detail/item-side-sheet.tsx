@@ -26,6 +26,7 @@ import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
 import { useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { ItemMeta } from './item-meta';
+import { useTaskError } from './task-error';
 import { useItemDetail, type ItemDetail } from './use-item-detail';
 
 // The form loads with the first pencil, not with the drawer.
@@ -78,6 +79,8 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
   const shown = gone ? applyPatch(lastRow.current!, write.pending) : write.shown;
   const detail = useItemDetail(id, editing);
   const form = editing && shown;
+  // A tick refused while the form is open is told here; the read view tells it under the description.
+  const tickError = useTaskError(id);
   // The description starts from the text of the item and follows it: with its newest version, so no older answer gets in. A ticked
   // box that is still on its way is waited for, so the draft starts on the text after it.
   // While a write runs, its version is not known as ours yet: what is loaded stays. A first load waits only for a write of the text.
@@ -165,6 +168,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
         {banner && <ConflictBanner {...banner} />}
         <WriteNotice view={write.view} onDismiss={writes.dismiss} />
         {edit?.error && <Alert>{edit.error}</Alert>}
+        {form && tickError && <Alert>{tickError}</Alert>}
       </>
     );
   const status = shown && (

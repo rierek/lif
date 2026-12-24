@@ -5,6 +5,9 @@ import { mergePatch, without, withoutExtraKey, type ListKey } from '@/lib/patch-
 
 const isEmpty = (patch: ItemPatch) => Object.values(patch).every((v) => v === undefined);
 
+/** `patch` without the keys `taken` holds. */
+const rest = (patch: ItemPatch, taken: ItemPatch): ItemPatch => Object.fromEntries(Object.entries(patch).filter(([key]) => !(key in taken)));
+
 const unique = (list: readonly string[]) => [...new Set(list)];
 
 /** A row field a patch key changes. `body` and `bodyMod` are not row fields. */
@@ -96,7 +99,8 @@ export interface SaveOptions {
   keepOnRefusal?: boolean;
   /**
    * `true` drops this write's change on any failure, a conflict included, and rejects with the error: the caller takes back what it
-   * showed and says why (a ticked task box). No conflict stands afterwards.
+   * showed and says why (a ticked task box). No conflict stands afterwards. While it runs, its change is no unsaved one; what a
+   * click asked to write meanwhile follows it as a write of its own, and what was only edited stays.
    */
   dropOnFailure?: boolean;
 }
@@ -125,6 +129,10 @@ interface Slot {
   extra?: { patch: ItemPatch; before: readonly string[]; etag: string; reached: boolean };
   /** The patch of the write in flight. */
   sent?: ItemPatch;
+  /** The write in flight drops its change when it fails (`dropOnFailure`). */
+  dropping?: boolean;
+  /** What `write` was asked for while such a write was in flight: it goes after it, without the edits of an open form. */
+  clicked?: ItemPatch;
   /** The person left the write in flight without its answer. */
   left?: boolean;
   /** A save of the form runs, its parent being created included. */
@@ -221,14 +229,17 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     notify();
   }
 
-  async function send(id: string, draft: Draft, { keepOnRefusal, dropOnFailure }: SaveOptions): Promise<string | undefined> {
+  /** `held`: edits of the draft this write does not carry. */
+  async function send(id: string, draft: Draft, { keepOnRefusal, dropOnFailure }: SaveOptions, held = NO_PATCH): Promise<string | undefined> {
     const s = slot(id);
     const sentOn = row(id)?.etag;
     s.inflight = true;
     s.again = false;
-    s.waiting = NO_PATCH;
+    s.waiting = held;
     s.failure = undefined;
     s.sent = draft.patch;
+    s.dropping = dropOnFailure;
+    s.clicked = undefined;
     if (!s.busy) s.left = false;
     notify();
     let refused: { error: unknown } | undefined;
@@ -255,7 +266,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       const next = drafts.get(id);
       s.waiting = NO_PATCH;
       // The waiting edit is a save of its own: its failure is not handed to the caller of this one.
-      if (s.again && next && !isEmpty(next.patch)) return send(id, next, { keepOnRefusal });
+      if (!dropOnFailure && s.again && next && !isEmpty(next.patch)) return send(id, next, { keepOnRefusal });
     } catch (error) {
       s.inflight = false;
       const behind = s.waiting;
@@ -266,13 +277,16 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
         if (dropOnFailure) refused = { error };
         else s.failure = error instanceof Error ? error : new Error(String(error));
         // What was changed meanwhile and nobody asked to send is an open form's: only this write's change goes.
-        if (!s.again && !isEmpty(behind)) drafts.setPatch(id, behind);
+        if ((dropOnFailure || !s.again) && !isEmpty(behind)) drafts.setPatch(id, behind);
         else drafts.discard(id);
       }
     }
     s.again = false;
     s.idle?.splice(0).forEach((resume) => resume());
     notify();
+    const left = drafts.get(id);
+    // After a write that drops: what was clicked behind it goes now, whether that write was taken or not.
+    if (dropOnFailure && s.clicked && left) void send(id, { ...left, patch: s.clicked }, {}, rest(left.patch, s.clicked));
     if (refused) throw refused.error;
     return written;
   }
@@ -315,8 +329,10 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       const s = slots.get(id);
       const draft = drafts.get(id);
       const r = row(id);
-      if (!draft || isEmpty(draft.patch)) return false;
-      return !r || !settledBy(applyPatch(r, (s && landedOf(id, s)?.patch) ?? NO_PATCH), draft.patch);
+      // The change of a click on its way (a ticked box and what was clicked behind it) is nobody's to save.
+      const patch = draft && (s?.inflight && s.dropping ? rest(s.waiting, s.clicked ?? NO_PATCH) : draft.patch);
+      if (!patch || isEmpty(patch)) return false;
+      return !r || !settledBy(applyPatch(r, (s && landedOf(id, s)?.patch) ?? NO_PATCH), patch);
     },
     subscribe(fn) {
       listeners.add(fn);
@@ -357,6 +373,8 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       return send(id, draft, options);
     },
     write(id, patch) {
+      const s = slot(id);
+      if (s.inflight && s.dropping) s.clicked = mergePatch(s.clicked ?? NO_PATCH, patch);
       writer.edit(id, patch);
       return writer.save(id);
     },
@@ -416,8 +434,11 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       s.conflicted = false;
       s.failure = undefined;
       s.again = false;
-      s.waiting = NO_PATCH;
-      drafts.discard(id);
+      // A click on its way is not dropped: the ticked box stays on screen, and what was clicked behind it still follows.
+      const click = s.inflight && s.dropping;
+      s.waiting = (click && s.clicked) || NO_PATCH;
+      if (click) drafts.setPatch(id, mergePatch(s.sent!, s.waiting));
+      else drafts.discard(id);
       notify();
     }
   };

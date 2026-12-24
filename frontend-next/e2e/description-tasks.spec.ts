@@ -108,6 +108,74 @@ test('a refused tick is taken back and says what the server said', async ({ page
   expect(await bodyOf(lif, id)()).toBe('- [ ] one');
 });
 
+/** The first write waits for the returned function and is then refused; later ones reach the server. */
+async function holdThenRefuse(page: Page, message: string) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let first = true;
+  await answerWrites(page, 'UpdateItem', async (route) => {
+    if (!first) return route.fallback();
+    first = false;
+    await held;
+    await refusal(message)(route);
+  });
+  return release;
+}
+
+test('a status picked while a tick runs is written although the tick is refused', async ({ page, lif, app }) => {
+  const id = await openItem(lif, app, 'Picked meanwhile', '- [ ] one');
+  const release = await holdThenRefuse(page, 'the body is locked');
+  await box(app, 'one').click();
+  await app.edit.pick('Status', 'in-progress');
+  release();
+  await expect(details(app).getByRole('alert')).toHaveText('the body is locked');
+  await expect(box(app, 'one')).not.toBeChecked();
+  await expect.poll(async () => (await lif.graphql<{ item: { status: string } }>(`{ item(id: "${id}") { status } }`))!.item.status).toBe('in-progress');
+  expect(await bodyOf(lif, id)()).toBe('- [ ] one');
+});
+
+test('a refused tick is told in the form opened meanwhile, and again under the description', async ({ page, lif, app }) => {
+  await openItem(lif, app, 'Told in the form', '- [ ] one');
+  const release = await holdThenRefuse(page, 'the body is locked');
+  await box(app, 'one').click();
+  await app.edit.pencil().click();
+  await expect(app.edit.form()).toBeVisible();
+  release();
+  await expect(app.edit.form().getByRole('alert')).toHaveText('the body is locked');
+  await app.edit.cancel().click();
+  await expect(details(app).getByRole('alert')).toHaveText('the body is locked');
+});
+
+test('a refused tick is told when the person comes back from another item', async ({ page, lif, app }, info) => {
+  test.skip(info.project.name !== 'desk', 'the sheet of a phone covers the list');
+  await lif.create('The other one');
+  await openItem(lif, app, 'Left behind', '- [ ] one');
+  const release = await holdThenRefuse(page, 'the body is locked');
+  await box(app, 'one').click();
+  await app.items.select('The other one');
+  await expect(app.items.drawerTitle('The other one')).toBeVisible();
+  const refused = page.waitForResponse((response) => !!response.request().postData()?.includes('mutation UpdateItem('));
+  release();
+  await refused;
+  await app.items.select('Left behind');
+  await expect(details(app).getByRole('alert')).toHaveText('the body is locked');
+});
+
+test('a running tick is no unsaved form: Status stays usable and Cancel asks nothing', async ({ page, lif, app }) => {
+  const id = await openItem(lif, app, 'Running tick', '- [ ] one');
+  const release = await holdWrites(page);
+  await box(app, 'one').click();
+  await app.edit.pencil().click();
+  await expect(app.edit.form()).toBeVisible();
+  await expect(app.edit.menuButton('Status')).not.toHaveAttribute('aria-disabled', 'true');
+  await app.edit.cancel().click();
+  await expect(app.edit.form()).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Discard changes?' })).toHaveCount(0);
+  await expect(box(app, 'one')).toBeChecked();
+  release();
+  await expect.poll(bodyOf(lif, id)).toBe('- [x] one');
+});
+
 test('a tick without an answer says that it may have been saved and is not sent again', async ({ page, lif, app }) => {
   await openItem(lif, app, 'Unanswered', '- [ ] one');
   await answerWrites(page, 'UpdateItem', (route) => route.abort());

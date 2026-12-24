@@ -23,6 +23,7 @@ import { GatedMarkdown } from './gated-markdown';
 import type { ItemDetail } from './use-item-detail';
 import { ItemLink, type ItemNav } from './item-link';
 import { ItemMeta } from './item-meta';
+import { setTaskError, useTaskError } from './task-error';
 import { TaskNote } from './task-note';
 import { toggleTask } from './task-toggle';
 
@@ -44,7 +45,7 @@ type Ticked = { on: string; body: string; etag?: string };
 function useTaskBoxes(id: string, item: { body: string; etag: string } | undefined, refetch: () => void) {
   const write = useItemWrite(id);
   const [ticked, setTicked] = useState<Ticked>();
-  const [error, setError] = useState<string>();
+  const error = useTaskError(id);
   const mine = item && ticked?.on === item.etag ? ticked : undefined;
   const body = write.pending.body ?? mine?.body ?? item?.body ?? '';
   const running = write.view.state === 'saving' || (mine !== undefined && mine.etag === undefined);
@@ -55,14 +56,14 @@ function useTaskBoxes(id: string, item: { body: string; etag: string } | undefin
   const toggle = (from: number) => {
     if (running || !item) return;
     const tick = { on: item.etag, body: toggleTask(body, from) };
-    setError(undefined);
+    setTaskError(id);
     setTicked(tick);
     write.edit({ body: tick.body });
     write.save({ dropOnFailure: true }).then(
       (etag) => setTicked(etag ? { ...tick, etag } : undefined),
       (failure: Error) => {
         setTicked(undefined);
-        setError(failure instanceof ConflictError ? CHANGED : failure.message);
+        setTaskError(id, failure instanceof ConflictError ? CHANGED : failure.message);
         refetch();
       }
     );

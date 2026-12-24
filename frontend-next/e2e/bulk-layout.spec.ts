@@ -202,6 +202,19 @@ test.describe('the bar in a narrow list', () => {
     await expect(app.bulk.count()).toHaveText('2 selected');
   });
 
+  test('a result line that lies over the column header can be dismissed', async ({ app }) => {
+    await app.page.setViewportSize({ width: 1024, height: 800 });
+    await app.bulk.more().click();
+    await app.page.getByRole('button', { name: 'Priority', exact: true }).click();
+    await app.bulk.choice('high').click();
+    const line = app.bulk.bar().locator('[aria-hidden]', { hasText: 'Changed 2 items' });
+    await expect(line).toBeVisible();
+    await app.bulk.dismiss().click();
+    await expect(line).toHaveCount(0);
+    await app.bulk.headerBox().click();
+    await expect(app.bulk.count()).toHaveText('3 selected');
+  });
+
   test('no menu moves when a result appears, and a pick from "More" leaves the focus on Undo', async ({ app }) => {
     const status = app.bulk.action('Status');
     const more = app.bulk.more();

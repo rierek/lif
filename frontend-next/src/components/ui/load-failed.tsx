@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from './button';
 
 const FAILED = 'lif:load-failed';
+const LOADED = 'lif:loaded';
 
 /** For a load with no place of its own to say that it failed (a menu that opens on demand): `LoadFailedNotice` shows it. */
 export function reportLoadFailed(error: unknown) {
@@ -9,13 +10,21 @@ export function reportLoadFailed(error: unknown) {
   dispatchEvent(new Event(FAILED));
 }
 
-/** Stands once in the page: nothing until a `reportLoadFailed`, then `LoadFailed`. */
+/** Such a load has arrived: files can be fetched again, so the notice goes. */
+export const reportLoaded = () => dispatchEvent(new Event(LOADED));
+
+/** Stands once in the page: nothing until a `reportLoadFailed`, then `LoadFailed` until a `reportLoaded`. */
 export function LoadFailedNotice() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const show = () => setFailed(true);
+    const hide = () => setFailed(false);
     addEventListener(FAILED, show);
-    return () => removeEventListener(FAILED, show);
+    addEventListener(LOADED, hide);
+    return () => {
+      removeEventListener(FAILED, show);
+      removeEventListener(LOADED, hide);
+    };
   }, []);
   return failed && <LoadFailed />;
 }

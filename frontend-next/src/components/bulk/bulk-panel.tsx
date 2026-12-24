@@ -143,7 +143,9 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
     };
   }, [problem]);
 
-  const close = problem ? onDismiss : created ? () => setSeen(outcome) : null;
+  // Not even the line fits the bar: it lies over the column header, so it can be put away like the other notes.
+  const tightLine = fit.tight && done !== '' && !problem && outcome !== seen;
+  const close = problem ? onDismiss : created || tightLine ? () => setSeen(outcome) : null;
   useEffect(() => {
     if (!close) return;
     // Before the list hears it: the first Escape closes what lies over the list, the next one unchecks. Open menus take their own.
@@ -161,7 +163,6 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
   const off = reason ?? (busy ? BUSY : null);
   const failures = !problem || problem.kind === 'error' ? [] : problem.kind === 'partial' ? [problem.stoppedAt] : problem.failures;
   const shared = sharedFailure(failures);
-  const tightLine = fit.tight && done !== '';
 
   return (
     <section
@@ -221,16 +222,20 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
       </div>
       {(problem || created || reason !== null || tightLine) && (
         <div ref={over} className={cn('absolute inset-x-0 top-full z-20 mt-1 grid gap-1 wrap-anywhere', MENU_SURFACE, problem && !folded ? 'gap-2 p-3' : 'px-2')}>
-          {tightLine && !problem && (
-            <span aria-hidden>
-              <Text variant="body">{done}</Text>
-            </span>
-          )}
-          {created && (
+          {(tightLine || created) && (
             <div className="flex items-center justify-between gap-3">
-              <Text variant="description" data-testid="bulk-created">
-                {created}
-              </Text>
+              <div className="grid min-w-0 gap-1">
+                {tightLine && (
+                  <span aria-hidden>
+                    <Text variant="body">{done}</Text>
+                  </span>
+                )}
+                {created && (
+                  <Text variant="description" data-testid="bulk-created">
+                    {created}
+                  </Text>
+                )}
+              </div>
               <Button size="small" onClick={() => setSeen(outcome)}>
                 Dismiss
               </Button>

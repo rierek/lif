@@ -199,6 +199,36 @@ test.describe('a new parent from the bar', () => {
     expect(metaOf(lif, b)()).not.toContain('parent:');
   });
 
+  test('a lost answer says the parent may exist, keeps the checks and sends nothing again', async ({ page, lif, app }) => {
+    const a = await lif.create('Np M', { status: 'todo' });
+    await lif.create('Np epic', { type: 'epic', status: 'draft' });
+    await app.goto('/items');
+    let sent = 0;
+    await page.route(
+      (url) => url.pathname.endsWith('/api/graphql'),
+      async (route) => {
+        if (!/CreateItem/.test(route.request().postData() ?? '')) return route.fallback();
+        sent += 1;
+        // The server makes the item, the answer never arrives.
+        await route.fetch();
+        await route.abort();
+      }
+    );
+    await app.bulk.box('Np M').check();
+    await app.bulk.action('Parent').click();
+    await app.bulk.parentField().fill('Lost parent');
+    await app.bulk.option(/Create “Lost parent”/).click();
+    await expect(app.bulk.problem()).toContainText('The answer was lost. “Lost parent” may exist already.');
+    await expect(app.bulk.problem()).not.toContainText('Network');
+    await expect(app.bulk.count()).toHaveText('1 selected');
+    await app.bulk.action('Parent').click();
+    await app.bulk.parentField().fill('Lost parent');
+    await expect(app.bulk.option(/Lost parent/)).toHaveCount(1);
+    await expect(app.bulk.option(/Create/)).toHaveCount(0);
+    expect(sent).toBe(1);
+    expect(metaOf(lif, a)()).not.toContain('parent:');
+  });
+
   test('a double click on "Create" does not reach the row under the list', async ({ lif, app }) => {
     const titles = ['Np C', 'Np D', 'Np E', 'Np F', 'Np G', 'Np H', 'Np I', 'Np J', 'Np K', 'Np L'];
     const ids: string[] = [];

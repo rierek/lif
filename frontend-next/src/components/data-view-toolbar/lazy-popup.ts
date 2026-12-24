@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { reportLoadFailed } from "@/components/ui/load-failed"
+import { reportLoaded, reportLoadFailed } from "@/components/ui/load-failed"
 
 /** A popup module by its loader: loaded once, and a failed load can be tried again. */
 const modules = new WeakMap<() => Promise<unknown>, { value?: unknown; promise?: Promise<unknown> }>()
@@ -11,7 +11,10 @@ function moduleOf<M>(load: () => Promise<M>) {
     value: e.value as M | undefined,
     fetch: () =>
       ((e.promise ??= load().then(
-        (m) => (e.value = m),
+        (m) => {
+          reportLoaded()
+          return (e.value = m)
+        },
         (err) => {
           e.promise = undefined
           throw err
@@ -29,25 +32,28 @@ export function usePopupTrigger<M>(load: () => Promise<M>) {
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [mod, setMod] = useState(() => moduleOf(load).value)
-  const fetchMod = () => {
+  /** `asked`: the person opens it. A hover or a focus only fetches ahead, and fails without a word. */
+  const fetchMod = (asked: boolean) => {
     if (!mod)
       moduleOf(load)
         .fetch()
         .then(setMod, (error) => {
+          if (!asked) return
           setOpen(false)
           reportLoadFailed(error)
         })
   }
+  const prefetch = () => fetchMod(false)
   const props = {
     ref,
     type: "button" as const,
     "aria-haspopup": "dialog" as const,
     "aria-expanded": open,
     "data-popup-open": open ? "" : undefined,
-    onPointerEnter: fetchMod,
-    onFocus: fetchMod,
+    onPointerEnter: prefetch,
+    onFocus: prefetch,
     onClick: () => {
-      fetchMod()
+      fetchMod(true)
       setOpen((o) => !o)
     },
   }

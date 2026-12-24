@@ -42,7 +42,7 @@ flowchart LR
 ## Decisions & Information
 
 - It takes the place of the toolbar row, in the room of that row: the list never moves (beans-702v, UX review).
-- Count and result line are never cut. Undo and the line keep their room before there is a result, so no menu moves when one appears; menus that do not fit go into "More", as menu rows. The bar wraps only where the toolbar it covers is taller than one line (a narrow list beside the drawer). In a list too narrow even for the line, it stands over the list too.
+- Count and result line are never cut. Undo and the line keep their room before there is a result, so no menu moves when one appears; menus that do not fit go into "More", as menu rows. The bar wraps only where the toolbar it covers is taller than one line (a narrow list beside the drawer). In a list too narrow even for the line, it stands over the list too, with "Dismiss" (it covers the column header there).
 - What needs more than the line lies over the list: a refusal or a stop (an alert that names each item with its reason; a reason all items share is said once), the parent a change created (with "Dismiss"), and why changes are off.
 - Escape closes the report or the note first, the next Escape unchecks. While the focus is on a row the report would hide, the report folds to its first line with "Show".
 - A pick hands the focus to Undo.

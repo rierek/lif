@@ -35,6 +35,14 @@ export class WriteError extends Error {
   }
 }
 
+/** No answer came back (the connection broke, or something on the way failed): the server may have done the write. */
+export class LostAnswerError extends WriteError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LostAnswerError';
+  }
+}
+
 /** One refused or failed change of `updateItems`: `id` is the ID as sent. */
 export interface BatchFailure {
   id: string;
@@ -97,6 +105,8 @@ export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | un
   const status: number | undefined = error ? error.response?.status : 200;
   if (status !== undefined) link.wrote(status);
   if (!error) return;
+  // A 4xx is a plain refusal; any other failure without a GraphQL answer leaves open what the server did.
+  if (error.networkError && !(status !== undefined && status >= 400 && status < 500)) throw new LostAnswerError(error.message);
   const first = error.graphQLErrors[0];
   const code = first?.extensions?.code;
   const batch = batchOf(first?.extensions);

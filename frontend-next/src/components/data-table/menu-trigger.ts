@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
-import { reportLoadFailed } from "@/components/ui/load-failed"
+import { reportLoaded, reportLoadFailed } from "@/components/ui/load-failed"
 
 /** Where the focus goes when a keyboard opens the menu: the first item, or the last one for ArrowUp. A mouse or touch open has none. */
 export type Highlight = "first" | "last" | null
@@ -17,7 +17,10 @@ function moduleOf<M>(load: () => Promise<M>) {
     value: e.value as M | undefined,
     fetch: () =>
       ((e.promise ??= load().then(
-        (m) => (e.value = m),
+        (m) => {
+          reportLoaded()
+          return (e.value = m)
+        },
         (err) => {
           e.promise = undefined
           throw err
@@ -48,17 +51,20 @@ export function useMenuTrigger<M>(load: () => Promise<M>) {
     if (!open) gesture.current?.abort()
   }, [open])
   useEffect(() => () => gesture.current?.abort(), [])
-  const fetchMod = () => {
+  /** `asked`: the person opens it. A hover or a focus only fetches ahead, and fails without a word. */
+  const fetchMod = (asked: boolean) => {
     if (!mod)
       moduleOf(load)
         .fetch()
         .then(setMod, (error) => {
+          if (!asked) return
           setOpen(false)
           reportLoadFailed(error)
         })
   }
+  const prefetch = () => fetchMod(false)
   const toggle = (next: Highlight) => {
-    fetchMod()
+    fetchMod(true)
     setHighlight(next)
     setOpen((o) => !o)
   }
@@ -69,8 +75,8 @@ export function useMenuTrigger<M>(load: () => Promise<M>) {
     "aria-haspopup": "menu" as const,
     "aria-expanded": open,
     "data-popup-open": open ? "" : undefined,
-    onPointerEnter: fetchMod,
-    onFocus: fetchMod,
+    onPointerEnter: prefetch,
+    onFocus: prefetch,
     onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
       pressed.current = e.pointerType === "mouse" && e.button === 0
       if (!pressed.current) return
@@ -107,7 +113,7 @@ export function useMenuTrigger<M>(load: () => Promise<M>) {
     onKeyDown: (e: KeyboardEvent<HTMLButtonElement>) => {
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
       e.preventDefault()
-      fetchMod()
+      fetchMod(true)
       setHighlight(e.key === "ArrowUp" ? "last" : "first")
       setOpen(true)
     },

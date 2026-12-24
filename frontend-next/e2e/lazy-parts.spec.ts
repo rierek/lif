@@ -33,23 +33,59 @@ test.describe('a part that cannot be loaded', () => {
     });
   }
 
-  for (const { menu, chunk, open } of [
-    { menu: 'the row menu', chunk: 'data-table-menus', open: (page: Page) => page.getByRole('button', { name: /^Row actions/ }).first().click() },
-    { menu: 'the filter', chunk: 'data-view-toolbar-popovers', open: (page: Page) => page.getByRole('button', { name: 'Filter' }).click() }
+  for (const { menu, chunk, trigger, popup } of [
+    { menu: 'the row menu', chunk: 'data-table-menus', trigger: (page: Page) => page.getByRole('button', { name: /^Row actions/ }).first(), popup: 'menu' as const },
+    { menu: 'the filter', chunk: 'data-view-toolbar-popovers', trigger: (page: Page) => page.getByRole('button', { name: 'Filter' }), popup: 'dialog' as const }
   ]) {
-    test(`${menu}: a menu that cannot be loaded says so`, async ({ page, app }, testInfo) => {
+    test(`${menu}: a hover stays quiet, opening it says that it cannot be loaded, a later load takes that back`, async ({ page, app }, testInfo) => {
       test.skip(testInfo.project.name === 'phone', 'desk only');
       await lose(page, chunk);
       const logged: string[] = [];
       page.on('console', (message) => message.type() === 'error' && logged.push(message.text()));
       await app.goto('/items');
       await expect(app.items.row('Lz Alpha')).toBeVisible();
-      await open(page);
-      await expect(page.getByRole('alert').filter({ hasText: 'A part of the page could not be loaded.' })).toBeVisible();
+      const notice = page.getByRole('alert').filter({ hasText: 'A part of the page could not be loaded.' });
+      const answered = page.waitForResponse((response) => response.url().includes(`/assets/${chunk}-`));
+      await trigger(page).hover();
+      await answered;
+      // Time for a failure to show itself, were it reported.
+      await page.waitForTimeout(300);
+      await expect(notice).toHaveCount(0);
+      await trigger(page).click();
+      await expect(notice).toBeVisible();
       // The error itself is not swallowed.
       expect(logged.join('\n')).toContain(chunk);
+      await page.unrouteAll();
+      await trigger(page).click();
+      await expect(page.getByRole(popup)).toBeVisible();
+      await expect(notice).toHaveCount(0);
     });
   }
+
+  test('a drawer closed before its load fails does not leave the list narrow', async ({ page, app }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'desk only');
+    let fail = () => {};
+    const failing = new Promise<void>((resolve) => (fail = resolve));
+    await page.route(
+      (url) => url.pathname.includes('/assets/item-details-'),
+      async (route) => {
+        await failing;
+        await route.fulfill({ status: 404 });
+      }
+    );
+    await app.goto('/items');
+    const grid = page.getByRole('grid');
+    await expect(app.items.row('Lz Alpha')).toBeVisible();
+    const width = (await grid.boundingBox())!.width;
+    const narrowed = async () => (await grid.boundingBox())!.width;
+    await app.items.row('Lz Alpha').click();
+    await expect.poll(narrowed).toBeLessThan(width);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/item=/);
+    fail();
+    await expect.poll(narrowed).toBe(width);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
 
   test('a drawer that cannot be loaded gives the list its width back when closed, and opening loads it again', async ({ page, app }, testInfo) => {
     test.skip(testInfo.project.name === 'phone', 'desk only');

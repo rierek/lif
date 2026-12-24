@@ -7,6 +7,7 @@ import { LoadFailed } from '@/components/ui/load-failed';
  */
 export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>) {
   let failed = false;
+  const listeners = new Set<() => void>();
   const make = () =>
     lazy(() =>
       load().then(
@@ -14,6 +15,7 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
         (error: unknown) => {
           console.error(error);
           failed = true;
+          listeners.forEach((listener) => listener());
           return { default: LoadFailed as ComponentType<P> };
         }
       )
@@ -26,6 +28,11 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
     failed = false;
     Part = make();
     return true;
+  };
+  /** Calls `listener` when a load fails; the return value takes it off. */
+  LazyPart.onFail = (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
   };
   return LazyPart;
 }

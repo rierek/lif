@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   EmptyState["EmptyState (Molecule)"]:::self
   Text["Text (Atom)"]
-  Text -->|"variant=title"| EmptyState
+  Text -->|"variant=heading"| EmptyState
   FoundNothing["FoundNothing (Molecule)"]
   EmptyState -->|"title=No items found"| FoundNothing
   ItemsList["ItemsList (Page)"]

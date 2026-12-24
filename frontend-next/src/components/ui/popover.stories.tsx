@@ -54,6 +54,46 @@ export const stateOff: Story = {
   }
 };
 
+/** Many rows with long names: the list scrolls and no row lies over the next. */
+export const stateLongList: Story = {
+  args: {
+    children: () => (
+      <PopoverList>
+        {Array.from({ length: 14 }, (_, at) => (
+          <PopoverRow key={at} detail="on 2 items" onClick={() => picked(at)}>
+            {`store-${at} A title long enough to take a second line in the panel, as many item titles do`}
+          </PopoverRow>
+        ))}
+      </PopoverList>
+    )
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Tags' }));
+    const rows = await screen.findAllByRole('button', { name: /store-/ });
+    const boxes = rows.map((row) => row.getBoundingClientRect());
+    for (const [at, box] of boxes.slice(1).entries()) await expect(box.top).toBeGreaterThanOrEqual(boxes[at]!.bottom - 0.5);
+    await expect(rows[0]!.scrollHeight).toBeLessThanOrEqual(rows[0]!.clientHeight + 1);
+  }
+};
+
+/** A panel of rows, each opening its own panel beside it: how a menu reads that holds other menus. */
+export const stateRows: Story = {
+  args: {
+    label: 'More',
+    rows: true,
+    children: () => (
+      <Popover label="Parent">{() => <PopoverRow onClick={() => picked('none')}>No parent</PopoverRow>}</Popover>
+    )
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'More' }));
+    const row = await screen.findByRole('button', { name: 'Parent' });
+    await expect(row.getBoundingClientRect().width).toBeGreaterThan(150);
+    await userEvent.click(row);
+    await expect(await screen.findByRole('button', { name: 'No parent' })).toBeVisible();
+  }
+};
+
 /** The host turns the button off while the panel is open; on again, the panel stays closed. */
 function Reconnecting(args: Parameters<typeof Popover>[0]) {
   const [off, setOff] = useState<string | null>(null);
@@ -94,45 +134,5 @@ export const interactionKeyboard: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(button).toHaveFocus());
-  }
-};
-
-/** Many rows with long names: the list scrolls and no row lies over the next. */
-export const stateLongList: Story = {
-  args: {
-    children: () => (
-      <PopoverList>
-        {Array.from({ length: 14 }, (_, at) => (
-          <PopoverRow key={at} detail="on 2 items" onClick={() => picked(at)}>
-            {`store-${at} A title long enough to take a second line in the panel, as many item titles do`}
-          </PopoverRow>
-        ))}
-      </PopoverList>
-    )
-  },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Tags' }));
-    const rows = await screen.findAllByRole('button', { name: /store-/ });
-    const boxes = rows.map((row) => row.getBoundingClientRect());
-    for (const [at, box] of boxes.slice(1).entries()) await expect(box.top).toBeGreaterThanOrEqual(boxes[at]!.bottom - 0.5);
-    await expect(rows[0]!.scrollHeight).toBeLessThanOrEqual(rows[0]!.clientHeight + 1);
-  }
-};
-
-/** A panel of rows, each opening its own panel beside it: how a menu reads that holds other menus. */
-export const stateRows: Story = {
-  args: {
-    label: 'More',
-    rows: true,
-    children: () => (
-      <Popover label="Parent">{() => <PopoverRow onClick={() => picked('none')}>No parent</PopoverRow>}</Popover>
-    )
-  },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'More' }));
-    const row = await screen.findByRole('button', { name: 'Parent' });
-    await expect(row.getBoundingClientRect().width).toBeGreaterThan(150);
-    await userEvent.click(row);
-    await expect(await screen.findByRole('button', { name: 'No parent' })).toBeVisible();
   }
 };

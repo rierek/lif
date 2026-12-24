@@ -322,6 +322,15 @@ type Subscription {
   most). A change that leaves the set as it was emits nothing.
   """
   itemIdsChanged(filter: ItemFilter): [ID!]!
+
+  """
+  Subscribe to the number of items each of filters selects, in their order:
+  how many IDs itemIdsChanged would list for it. Emits the numbers first, then
+  new ones whenever a change alters one of them (once per change batch at
+  most). null stands for a filter that cannot be answered, such as a
+  descendantsOf root that does not exist.
+  """
+  itemCountsChanged(filters: [ItemFilter!]!): [Int]!
 }
 
 """

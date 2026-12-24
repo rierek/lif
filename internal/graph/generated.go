@@ -295,6 +295,7 @@ type ComplexityRoot struct {
 		ActiveAgentStatuses func(childComplexity int) int
 		AgentSessionChanged func(childComplexity int, itemID string) int
 		ItemChanged         func(childComplexity int, includeInitial *bool, includeArchived *bool) int
+		ItemCountsChanged   func(childComplexity int, filters []*model.ItemFilter) int
 		ItemIdsChanged      func(childComplexity int, filter *model.ItemFilter) int
 		WorkspaceStatuses   func(childComplexity int) int
 		WorktreesChanged    func(childComplexity int) int
@@ -422,6 +423,7 @@ type SubscriptionResolver interface {
 	ActiveAgentStatuses(ctx context.Context) (<-chan []*model.ActiveAgentStatus, error)
 	WorkspaceStatuses(ctx context.Context) (<-chan []*model.WorkspaceStatus, error)
 	ItemIdsChanged(ctx context.Context, filter *model.ItemFilter) (<-chan []string, error)
+	ItemCountsChanged(ctx context.Context, filters []*model.ItemFilter) (<-chan []*int, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
@@ -1785,6 +1787,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Subscription.ItemChanged(childComplexity, args["includeInitial"].(*bool), args["includeArchived"].(*bool)), true
+	case "Subscription.itemCountsChanged":
+		if e.ComplexityRoot.Subscription.ItemCountsChanged == nil {
+			break
+		}
+
+		args, err := ec.field_Subscription_itemCountsChanged_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Subscription.ItemCountsChanged(childComplexity, args["filters"].([]*model.ItemFilter)), true
 	case "Subscription.itemIdsChanged":
 		if e.ComplexityRoot.Subscription.ItemIdsChanged == nil {
 			break
@@ -3613,6 +3626,20 @@ func (ec *executionContext) field_Subscription_itemChanged_args(ctx context.Cont
 		return nil, err
 	}
 	args["includeArchived"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Subscription_itemCountsChanged_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filters",
+		func(ctx context.Context, v any) ([]*model.ItemFilter, error) {
+			return ec.unmarshalNItemFilter2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐItemFilterᚄ(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filters"] = arg0
 	return args, nil
 }
 
@@ -9239,6 +9266,50 @@ func (ec *executionContext) fieldContext_Subscription_itemIdsChanged(ctx context
 	return fc, nil
 }
 
+func (ec *executionContext) _Subscription_itemCountsChanged(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
+	return graphql.ResolveFieldStream(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Subscription_itemCountsChanged(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Subscription().ItemCountsChanged(ctx, fc.Args["filters"].([]*model.ItemFilter))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕᚖint(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Subscription_itemCountsChanged(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Subscription",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Subscription_itemCountsChanged_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _TrashedItem_id(ctx context.Context, field graphql.CollectedField, obj *itemcore.TrashEntry) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -13277,6 +13348,8 @@ func (ec *executionContext) _Subscription(ctx context.Context, sel ast.Selection
 		return ec._Subscription_workspaceStatuses(ctx, fields[0])
 	case "itemIdsChanged":
 		return ec._Subscription_itemIdsChanged(ctx, fields[0])
+	case "itemCountsChanged":
+		return ec._Subscription_itemCountsChanged(ctx, fields[0])
 	default:
 		panic("unknown field " + strconv.Quote(fields[0].Name))
 	}
@@ -14192,6 +14265,29 @@ func (ec *executionContext) marshalNInt2int(ctx context.Context, sel ast.Selecti
 	return res
 }
 
+func (ec *executionContext) unmarshalNInt2ᚕᚖint(ctx context.Context, v any) ([]*int, error) {
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]*int, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalOInt2ᚖint(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalNInt2ᚕᚖint(ctx context.Context, sel ast.SelectionSet, v []*int) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	for i := range v {
+		ret[i] = ec.marshalOInt2ᚖint(ctx, sel, v[i])
+	}
+
+	return ret
+}
+
 func (ec *executionContext) unmarshalNInteractionType2githubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐInteractionType(ctx context.Context, v any) (model.InteractionType, error) {
 	var res model.InteractionType
 	err := res.UnmarshalGQL(v)
@@ -14250,6 +14346,25 @@ func (ec *executionContext) unmarshalNItemChangeInput2ᚕᚖgithubᚗcomᚋriere
 
 func (ec *executionContext) unmarshalNItemChangeInput2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐItemChangeInput(ctx context.Context, v any) (*model.ItemChangeInput, error) {
 	res, err := ec.unmarshalInputItemChangeInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNItemFilter2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐItemFilterᚄ(ctx context.Context, v any) ([]*model.ItemFilter, error) {
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]*model.ItemFilter, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNItemFilter2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐItemFilter(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) unmarshalNItemFilter2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐItemFilter(ctx context.Context, v any) (*model.ItemFilter, error) {
+	res, err := ec.unmarshalInputItemFilter(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 

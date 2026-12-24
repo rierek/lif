@@ -94,6 +94,7 @@ var rootFieldClasses = map[string]fieldClass{
 
 	"Subscription.itemChanged":         itemField,
 	"Subscription.itemIdsChanged":      itemField,
+	"Subscription.itemCountsChanged":   itemField,
 	"Subscription.worktreesChanged":    hubField,
 	"Subscription.agentSessionChanged": hubField,
 	"Subscription.activeAgentStatuses": hubField,

@@ -1563,6 +1563,57 @@ func (r *subscriptionResolver) ItemIdsChanged(ctx context.Context, filter *model
 	return out, nil
 }
 
+// ItemCountsChanged is the resolver for the itemCountsChanged field.
+func (r *subscriptionResolver) ItemCountsChanged(ctx context.Context, filters []*model.ItemFilter) (<-chan []*int, error) {
+	// Subscribe before the first read so no change between the two is lost.
+	eventCh, unsubscribe := r.Core.Subscribe()
+	last := r.CoreResolver.ItemCounts(filters)
+
+	out := make(chan []*int, 4)
+	go func() {
+		defer unsubscribe()
+		defer close(out)
+
+		for counts := last; ; {
+			select {
+			case out <- counts:
+			case <-ctx.Done():
+				return
+			}
+			// Wait for a change that alters a number. Batches that are already
+			// waiting are answered by one read.
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case _, ok := <-eventCh:
+					if !ok {
+						return
+					}
+				}
+				for len(eventCh) > 0 {
+					<-eventCh
+				}
+				counts = r.CoreResolver.ItemCounts(filters)
+				if !slices.EqualFunc(counts, last, equalCount) {
+					break
+				}
+			}
+			last = counts
+		}
+	}()
+
+	return out, nil
+}
+
+// equalCount compares two counts; nil is a filter that cannot be answered.
+func equalCount(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
 // Item returns ItemResolver implementation.
 func (r *Resolver) Item() ItemResolver { return &itemResolver{r} }
 

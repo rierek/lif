@@ -53,11 +53,18 @@ export function sameList(a: string, b: string): boolean {
   return a === b || (canonical(a, false) === canonical(b, false) && canonical(a, true) === canonical(b, true));
 }
 
-/** What the icon of a view says it filters: one status, the Ready filter, the Roadmap, or nothing of the three. */
-export function viewKind(query: string): { status: string } | 'ready' | 'roadmap' | 'list' {
+/**
+ * What the icon of a view says it filters: one status, the Ready filter, the Roadmap, or nothing of the three. The status is the only
+ * one of the configured `statuses` the choice lets through: a pick in the Filter is written as the unchecked values, a link may name
+ * the checked one.
+ */
+export function viewKind(query: string, statuses: readonly { name: string }[]): { status: string } | 'ready' | 'roadmap' | 'list' {
   const state = searchToView({ view: query });
-  const statuses = state.facets.status?.include ?? [];
-  if (statuses.length === 1) return { status: statuses[0]! };
+  const choice = state.facets.status;
+  if (choice) {
+    const shown = statuses.filter(({ name }) => (choice.include.length === 0 || choice.include.includes(name)) && !choice.exclude.includes(name));
+    if (shown.length === 1) return { status: shown[0]!.name };
+  }
   if (state.ready) return 'ready';
   return readPage({ view: query }).view === 'roadmap' ? 'roadmap' : 'list';
 }

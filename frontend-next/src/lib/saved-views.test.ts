@@ -54,11 +54,20 @@ describe('sameList', () => {
 });
 
 it('says what a view filters: one status, Ready, the Roadmap, else the list', () => {
-  expect(viewKind('f.status=todo&ready=1')).toEqual({ status: 'todo' });
-  expect(viewKind('f.status=todo&f.status=in-progress')).toBe('list');
-  expect(viewKind('ready=1&view=roadmap')).toBe('ready');
-  expect(viewKind('view=roadmap')).toBe('roadmap');
-  expect(viewKind('q=a')).toBe('list');
+  const statuses = [{ name: 'in-progress' }, { name: 'todo' }, { name: 'completed' }];
+  const kind = (query: string) => viewKind(query, statuses);
+  expect(kind('f.status=todo&ready=1')).toEqual({ status: 'todo' });
+  // What the Filter writes for one checked status: the others, unchecked (also one the project does not configure).
+  expect(kind('x.status=completed&x.status=in-progress&x.status=on-hold')).toEqual({ status: 'todo' });
+  expect(kind('x.status=completed')).toBe('list');
+  expect(kind('f.status=todo&f.status=in-progress')).toBe('list');
+  expect(kind('f.status=on-hold')).toBe('list');
+  expect(kind('x.type=bug')).toBe('list');
+  expect(kind('ready=1&view=roadmap')).toBe('ready');
+  expect(kind('view=roadmap')).toBe('roadmap');
+  expect(kind('q=a')).toBe('list');
+  // Without a status choice a view filters none, also where the project has only one.
+  expect(viewKind('q=a', [{ name: 'todo' }])).toBe('list');
 });
 
 describe('values the project no longer has', () => {

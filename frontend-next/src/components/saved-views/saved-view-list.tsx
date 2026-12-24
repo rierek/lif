@@ -46,7 +46,7 @@ export function SavedViewList({ views, home, currentId, error, onRetry, withItem
   const router = useRouter();
   const { renaming, moved } = useViews();
   const look = (view: SavedView) => {
-    const kind = viewKind(view.query);
+    const kind = viewKind(view.query, workflow.statuses);
     if (typeof kind === 'string') return { glyph: GLYPHS[kind] };
     const status = workflow.status(kind.status);
     return { glyph: status.glyph, tone: status.color };

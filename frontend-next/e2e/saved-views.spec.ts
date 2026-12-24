@@ -97,6 +97,39 @@ test.describe('desk', () => {
     await expect(places(page).getByRole('link', { name: 'Items' })).toBeInViewport();
   });
 
+  test('a link that names a view never names the plain list while the views load', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await page.route(/graphql.*Views|graphql$/, async (route) => {
+      if (/Views/.test(route.request().url() + (route.request().postData() ?? ''))) await new Promise((r) => setTimeout(r, 600));
+      await route.continue();
+    });
+    await page.addInitScript(() => {
+      const seen = ((window as unknown as { titles: string[] }).titles = [] as string[]);
+      new MutationObserver(() => {
+        const now = document.querySelector('h1')?.textContent;
+        if (now) seen.push(now);
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await expect(title(page)).toHaveText('In progress');
+    expect(await page.evaluate(() => (window as unknown as { titles: string[] }).titles)).not.toContain('Items');
+  });
+
+  test('a view saved after one status is checked by hand takes the icon of that status', async ({ page, app }) => {
+    await app.goto('/items');
+    const filter = toolbar(page);
+    await filter.openField('Status');
+    await filter.allBox().click();
+    await filter.valueBox('in-progress').click();
+    await expect(app.items.row('Sv Alpha')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await button(page, 'Save view').click();
+    await nameBox(page).fill('Mine');
+    await page.keyboard.press('Enter');
+    await expect(entry(page, 'Mine')).toBeVisible();
+    await expect(entry(page, 'Mine').locator('svg').first()).toHaveAttribute('data-glyph', 'StatusHalf');
+  });
+
   test('digits open the view at that place, not while typing; a closed sidebar lists the views behind one button', async ({ page, lif, app }) => {
     writeViews(lif.lifPath, [DOING, TODO], 'todo');
     await app.goto('/items');

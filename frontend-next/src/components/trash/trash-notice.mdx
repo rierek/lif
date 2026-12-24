@@ -42,7 +42,7 @@ flowchart LR
 
 ### Information
 
-It composes Toast. The host passes a stable `onClose`; the timer starts again when the message changes.
+It composes Toast, which holds the ten seconds. A failed Undo of a notice that another message has replaced goes to the host (`onFailed`).
 
 ## Variants
 

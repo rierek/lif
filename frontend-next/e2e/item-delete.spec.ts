@@ -5,13 +5,13 @@ import { test, expect } from './app';
 // and moves the item into the trash; the message that follows offers Undo (beans-sig8, beans-1ddf).
 
 /** Counts the requests that ask what a delete changes, and optionally holds each answer back for `holdMs`. */
-function watchInfo(page: Page, holdMs = 0) {
+function watchInfo(page: Page, hold?: Promise<void>) {
   const seen = { count: 0 };
   void page.route(/\/api\/graphql/, async (route) => {
     const request = route.request();
     if (/operationName=ItemDeleteInfo/.test(request.url()) || /"operationName":"ItemDeleteInfo"/.test(request.postData() ?? '')) {
       seen.count++;
-      if (holdMs) await new Promise((r) => setTimeout(r, holdMs));
+      await hold;
     }
     await route.continue();
   });
@@ -41,13 +41,16 @@ test.describe('delete', () => {
     const child = await lif.create('Child of the epic', { parent: epic });
     const blocker = await lif.create('Blocks the epic', { type: 'epic', blocking: epic });
     const waiter = await lif.create('Waits for the epic', { type: 'epic', blockedBy: epic });
-    const info = watchInfo(app.page, 400);
+    // The answer waits until the loading state was seen: the dialog may show later than any fixed delay.
+    let answer = () => {};
+    const info = watchInfo(app.page, new Promise<void>((resolve) => (answer = resolve)));
     await app.goto('/items');
     await app.items.rowMenu('Epic to delete').click();
     await app.items.menuEntry('Delete').click();
     const dialog = app.items.deleteDialog();
     await expect(dialog.getByTestId('delete-loading')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Move to trash' })).toBeDisabled();
+    answer();
     await expect(dialog.getByTestId('delete-loading')).toBeHidden();
     expect(info.count).toBe(1);
 

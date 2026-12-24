@@ -121,6 +121,20 @@ describe('view URL', () => {
     expect(readPage({}).view).toBe('list');
   });
 
+  // The queries of the starter views the server answers without a views.yml (pkg/views Starter, whose test pins the same strings).
+  it('reads each starter view query and writes it back as it stands, at both widths', () => {
+    for (const query of ['ready=1', 'f.status=in-progress', 'f.status=to-review', 'view=roadmap']) {
+      for (const narrow of [false, true]) {
+        const search = { view: query };
+        // As the items page writes a change: the data view, then the page settings.
+        expect(withPage(viewToSearch(searchToView(search, narrow), narrow, search), readPage(search)).view).toBe(query);
+      }
+    }
+    expect(searchToView({ view: 'ready=1' }).ready).toBe(true);
+    expect(searchToView({ view: 'f.status=to-review' }).facets.status).toEqual({ include: ['to-review'], exclude: [] });
+    expect(readPage({ view: 'view=roadmap' }).view).toBe('roadmap');
+  });
+
   it('turns an old /roadmap link into the items page with its keys; layout=list becomes the List view', () => {
     expect(roadmapRedirect({ view: 'hidedone=1&q=a', item: ['x-1'] })).toEqual({ view: 'q=a&view=roadmap&hidedone=1', item: ['x-1'] });
     expect(roadmapRedirect({})).toEqual({ view: 'view=roadmap' });

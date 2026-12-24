@@ -78,16 +78,21 @@ type file struct {
 	Views []View `yaml:"views"`
 }
 
-// Starter is the views a project without a views file has: In progress (a
-// built-in status no config removes), To review when that status is
-// configured, and Blocked (the blocked toggle, not a status). Their IDs are
-// stable, so a link to a starter view keeps working after the first write.
+// Starter is the views a project without a views file has: Ready (the quick
+// filter), In progress and To review, each when that status is configured, and
+// Roadmap. Their IDs are stable, so a link to a starter view keeps working
+// after the first write.
 func Starter(cfg *config.Config) []View {
-	out := []View{{ID: "in-progress", Name: "In progress", Query: "f.status=in-progress"}}
-	if cfg.IsValidStatus("to-review") {
-		out = append(out, View{ID: "to-review", Name: "To review", Query: "f.status=to-review"})
+	out := []View{{ID: "ready", Name: "Ready", Query: "ready=1"}}
+	for _, v := range []View{
+		{ID: "in-progress", Name: "In progress", Query: "f.status=in-progress"},
+		{ID: "to-review", Name: "To review", Query: "f.status=to-review"},
+	} {
+		if cfg.IsValidStatus(v.ID) {
+			out = append(out, v)
+		}
 	}
-	return append(out, View{ID: "blocked", Name: "Blocked", Query: "blocked=1"})
+	return append(out, View{ID: "roadmap", Name: "Roadmap", Query: "view=roadmap"})
 }
 
 // Read returns the views of the store directory dir: the file's, or the

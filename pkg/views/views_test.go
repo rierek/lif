@@ -40,8 +40,8 @@ func TestReadWithoutFileAnswersStarterViews(t *testing.T) {
 		cfg  *config.Config
 		want []string
 	}{
-		{"built-in statuses", config.Default(), []string{"in-progress", "blocked"}},
-		{"to-review configured", withReview, []string{"in-progress", "to-review", "blocked"}},
+		{"built-in statuses", config.Default(), []string{"ready", "in-progress", "roadmap"}},
+		{"to-review configured", withReview, []string{"ready", "in-progress", "to-review", "roadmap"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			set, err := views.Read(t.TempDir(), tc.cfg)
@@ -58,13 +58,15 @@ func TestReadWithoutFileAnswersStarterViews(t *testing.T) {
 	}
 }
 
+// The web codec test (frontend-next view-url.test.ts) reads the same strings.
 func TestStarterQueriesUseTheWebCodecShape(t *testing.T) {
 	cfg := config.Default()
 	cfg.Statuses = []config.StatusOverride{{Name: "to-review"}}
 	want := []views.View{
+		{ID: "ready", Name: "Ready", Query: "ready=1"},
 		{ID: "in-progress", Name: "In progress", Query: "f.status=in-progress"},
 		{ID: "to-review", Name: "To review", Query: "f.status=to-review"},
-		{ID: "blocked", Name: "Blocked", Query: "blocked=1"},
+		{ID: "roadmap", Name: "Roadmap", Query: "view=roadmap"},
 	}
 	if got := views.Starter(cfg); !reflect.DeepEqual(got, want) {
 		t.Errorf("Starter() = %v, want %v", got, want)

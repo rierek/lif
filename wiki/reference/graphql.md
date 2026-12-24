@@ -65,7 +65,7 @@ Main fields of `Item`:
 - `items(filter: ItemFilter)`: all matching items, in the default sort order of `lif list`.
 - `trashedItems`: the deleted items that wait in the trash, newest first: `id`, `title`, `type`, `deletedAt`.
 - `projectName`, `mainBranch`: project data.
-- `views`: the saved views of the web UI from `views.yml` in the store directory, as `{ views { id name query } home version }`. Without the file: the starter views "In progress", "To review" (when that status is configured) and "Blocked". See [Item file format](../item-file-format/#where-files-live).
+- `views`: the saved views of the web UI from `views.yml` in the store directory, as `{ views { id name query } home version }`. Without the file: the starter views "Ready", "In progress", "To review" (the two status views when their status is configured) and "Roadmap". See [Item file format](../item-file-format/#where-files-live).
 - `statuses`, `types`, `priorities`: the configured names in config order. Each entry has `name` and `color`: a tone name such as `green`, a lowercase `#rrggbb` or `#rgb` code, or an empty string when the config sets no valid color. The web UI reads them.
 
 `ItemFilter` fields:

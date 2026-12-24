@@ -28,8 +28,8 @@ func TestQueryViewsStarterSet(t *testing.T) {
 		statuses []config.StatusOverride
 		want     []string
 	}{
-		{"without to-review", nil, []string{"in-progress", "blocked"}},
-		{"with to-review", []config.StatusOverride{{Name: "to-review"}}, []string{"in-progress", "to-review", "blocked"}},
+		{"without to-review", nil, []string{"ready", "in-progress", "roadmap"}},
+		{"with to-review", []config.StatusOverride{{Name: "to-review"}}, []string{"ready", "in-progress", "to-review", "roadmap"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			resolver, core := setupTestResolver(t)

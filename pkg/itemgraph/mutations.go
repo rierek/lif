@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -312,7 +313,7 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 	prev, b, reslug := p.prev, p.b, p.reslug
 
 	// All input is applied and nothing is written yet: the gate point.
-	opts, err = r.beforeUpdate(prev, b, input.IfMatch, opts)
+	opts, err = r.beforeUpdate(prev, b, input.IfMatch, withInputExtras(input, opts))
 	if err != nil {
 		return nil, err
 	}
@@ -345,6 +346,20 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 	}
 
 	return r.refreshed(b, ran), nil
+}
+
+// withInputExtras appends the setExtra and unsetExtra of input to opts as
+// itemcore.WithExtraOps, so Core writes them with the other fields. The
+// caller's opts stay untouched.
+func withInputExtras(input model.UpdateItemInput, opts []itemcore.UpdateOption) []itemcore.UpdateOption {
+	if len(input.SetExtra) == 0 && len(input.UnsetExtra) == 0 {
+		return opts
+	}
+	set := make(map[string]any, len(input.SetExtra))
+	for _, e := range input.SetExtra {
+		set[e.Key] = e.Value
+	}
+	return append(slices.Clip(opts), itemcore.WithExtraOps(set, input.UnsetExtra))
 }
 
 // renameToTitleSlug moves the file of b, which Core.Update has written under

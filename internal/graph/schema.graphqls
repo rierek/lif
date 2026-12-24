@@ -10,6 +10,12 @@ type Query {
   trashedItems: [TrashedItem!]!
 
   """
+  Every extra front matter key that at least one item carries, archived items
+  included, ordered by count descending, then name ascending
+  """
+  extraKeys: [ExtraKeyUse!]!
+
+  """
   Get a single item by ID. Accepts either the full ID or the short ID without prefix (e.g., "abc1").
   """
   item(id: ID!): Item
@@ -558,6 +564,23 @@ input ItemChangeInput {
 }
 
 """
+An extra front matter key to write, with its string value
+"""
+input ExtraKeyInput {
+  key: String!
+  "At most 65536 bytes"
+  value: String!
+}
+
+"""
+An extra front matter key in use and the number of items carrying it
+"""
+type ExtraKeyUse {
+  name: String!
+  count: Int!
+}
+
+"""
 Input for updating an existing item
 """
 input UpdateItemInput {
@@ -593,6 +616,10 @@ input UpdateItemInput {
   
   "Fractional index for manual ordering (used by board drag-and-drop)"
   order: String
+  "Extra keys to write; reserved front matter fields are refused"
+  setExtra: [ExtraKeyInput!]
+  "Extra keys to remove; a key the item lacks is ignored. A key must not be in setExtra too"
+  unsetExtra: [String!]
   "ETag for optimistic concurrency control (optional)"
   ifMatch: String
 }

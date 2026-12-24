@@ -121,6 +121,11 @@ type ComplexityRoot struct {
 		Type     func(childComplexity int) int
 	}
 
+	ExtraKeyUse struct {
+		Count func(childComplexity int) int
+		Name  func(childComplexity int) int
+	}
+
 	FileChange struct {
 		Additions func(childComplexity int) int
 		Deletions func(childComplexity int) int
@@ -236,6 +241,7 @@ type ComplexityRoot struct {
 		AllFileDiff           func(childComplexity int, filePath string, path *string) int
 		BranchStatus          func(childComplexity int, path *string) int
 		CreateDefaults        func(childComplexity int) int
+		ExtraKeys             func(childComplexity int) int
 		FileChanges           func(childComplexity int, path *string) int
 		FileDiff              func(childComplexity int, filePath string, staged bool, path *string) int
 		HasDirtyItems         func(childComplexity int) int
@@ -371,6 +377,7 @@ type MutationResolver interface {
 }
 type QueryResolver interface {
 	TrashedItems(ctx context.Context) ([]*itemcore.TrashEntry, error)
+	ExtraKeys(ctx context.Context) ([]*model.ExtraKeyUse, error)
 	Item(ctx context.Context, id string) (*item.Item, error)
 	Items(ctx context.Context, filter *model.ItemFilter) ([]*item.Item, error)
 	ItemIds(ctx context.Context, filter *model.ItemFilter) ([]string, error)
@@ -722,6 +729,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.CreateDefaults.Type(childComplexity), true
+
+	case "ExtraKeyUse.count":
+		if e.ComplexityRoot.ExtraKeyUse.Count == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExtraKeyUse.Count(childComplexity), true
+	case "ExtraKeyUse.name":
+		if e.ComplexityRoot.ExtraKeyUse.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ExtraKeyUse.Name(childComplexity), true
 
 	case "FileChange.additions":
 		if e.ComplexityRoot.FileChange.Additions == nil {
@@ -1466,6 +1486,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.CreateDefaults(childComplexity), true
+	case "Query.extraKeys":
+		if e.ComplexityRoot.Query.ExtraKeys == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.ExtraKeys(childComplexity), true
 	case "Query.fileChanges":
 		if e.ComplexityRoot.Query.FileChanges == nil {
 			break
@@ -1871,6 +1897,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		return graphql.NewInputUnmarshalerIndex(
 			graphql.NewInputUnmarshaler("BodyModification", ec.unmarshalInputBodyModification),
 			graphql.NewInputUnmarshaler("CreateItemInput", ec.unmarshalInputCreateItemInput),
+			graphql.NewInputUnmarshaler("ExtraKeyInput", ec.unmarshalInputExtraKeyInput),
 			graphql.NewInputUnmarshaler("FileAttachmentInput", ec.unmarshalInputFileAttachmentInput),
 			graphql.NewInputUnmarshaler("ImageInput", ec.unmarshalInputImageInput),
 			graphql.NewInputUnmarshaler("ItemChangeInput", ec.unmarshalInputItemChangeInput),
@@ -2143,6 +2170,16 @@ func (ec *executionContext) childFields_CreateDefaults(ctx context.Context, fiel
 		return ec.fieldContext_CreateDefaults_priority(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type CreateDefaults", field.Name)
+}
+
+func (ec *executionContext) childFields_ExtraKeyUse(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "name":
+		return ec.fieldContext_ExtraKeyUse_name(ctx, field)
+	case "count":
+		return ec.fieldContext_ExtraKeyUse_count(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ExtraKeyUse", field.Name)
 }
 
 func (ec *executionContext) childFields_FileChange(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -4724,6 +4761,52 @@ func (ec *executionContext) _CreateDefaults_priority(ctx context.Context, field 
 }
 func (ec *executionContext) fieldContext_CreateDefaults_priority(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("CreateDefaults", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExtraKeyUse_name(ctx context.Context, field graphql.CollectedField, obj *model.ExtraKeyUse) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExtraKeyUse_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExtraKeyUse_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExtraKeyUse", field, false, false, "String")
+}
+
+func (ec *executionContext) _ExtraKeyUse_count(ctx context.Context, field graphql.CollectedField, obj *model.ExtraKeyUse) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ExtraKeyUse_count(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Count, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ExtraKeyUse_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ExtraKeyUse", field, false, false, "Int")
 }
 
 func (ec *executionContext) _FileChange_path(ctx context.Context, field graphql.CollectedField, obj *model.FileChange) (ret graphql.Marshaler) {
@@ -7439,6 +7522,38 @@ func (ec *executionContext) fieldContext_Query_trashedItems(_ context.Context, f
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_TrashedItem(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_extraKeys(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_extraKeys(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().ExtraKeys(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.ExtraKeyUse) graphql.Marshaler {
+			return ec.marshalNExtraKeyUse2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐExtraKeyUseᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_extraKeys(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ExtraKeyUse(ctx, field)
 		},
 	}
 	return fc, nil
@@ -10594,6 +10709,55 @@ func UnmarshalCreateItemInput(ctx context.Context, raw any) (model.CreateItemInp
 	return out, err
 }
 
+func (ec *executionContext) unmarshalInputExtraKeyInput(ctx context.Context, obj any) (model.ExtraKeyInput, error) {
+	var it model.ExtraKeyInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"key", "value"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "key":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("key"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Key = data
+		case "value":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("value"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Value = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalExtraKeyInput unmarshals raw into the ExtraKeyInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalExtraKeyInput(ctx context.Context, raw any) (model.ExtraKeyInput, error) {
+	var out model.ExtraKeyInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "ExtraKeyInput", raw, &out)
+	return out, err
+}
+
 func (ec *executionContext) unmarshalInputFileAttachmentInput(ctx context.Context, obj any) (model.FileAttachmentInput, error) {
 	var it model.FileAttachmentInput
 	if obj == nil {
@@ -11018,7 +11182,7 @@ func (ec *executionContext) unmarshalInputUpdateItemInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"title", "status", "type", "priority", "tags", "addTags", "removeTags", "body", "bodyMod", "parent", "addBlocking", "removeBlocking", "addBlockedBy", "removeBlockedBy", "order", "ifMatch"}
+	fieldsInOrder := [...]string{"title", "status", "type", "priority", "tags", "addTags", "removeTags", "body", "bodyMod", "parent", "addBlocking", "removeBlocking", "addBlockedBy", "removeBlockedBy", "order", "setExtra", "unsetExtra", "ifMatch"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -11130,6 +11294,20 @@ func (ec *executionContext) unmarshalInputUpdateItemInput(ctx context.Context, o
 				return it, err
 			}
 			it.Order = data
+		case "setExtra":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("setExtra"))
+			data, err := ec.unmarshalOExtraKeyInput2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐExtraKeyInputᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.SetExtra = data
+		case "unsetExtra":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("unsetExtra"))
+			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.UnsetExtra = data
 		case "ifMatch":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("ifMatch"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
@@ -11662,6 +11840,44 @@ func (ec *executionContext) _CreateDefaults(ctx context.Context, sel ast.Selecti
 			}
 		case "priority":
 			out.Values[i] = ec._CreateDefaults_priority(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var extraKeyUseImplementors = []string{"ExtraKeyUse"}
+
+func (ec *executionContext) _ExtraKeyUse(ctx context.Context, sel ast.SelectionSet, obj *model.ExtraKeyUse) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, extraKeyUseImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExtraKeyUse")
+		case "name":
+			out.Values[i] = ec._ExtraKeyUse_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "count":
+			out.Values[i] = ec._ExtraKeyUse_count(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -12430,6 +12646,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_trashedItems(ctx, field)
+				})
+		case "extraKeys":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_extraKeys(ctx, field)
 				})
 		case "item":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -13548,6 +13770,35 @@ func (ec *executionContext) unmarshalNCreateItemInput2githubᚗcomᚋrierekᚋli
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) unmarshalNExtraKeyInput2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐExtraKeyInput(ctx context.Context, v any) (*model.ExtraKeyInput, error) {
+	res, err := ec.unmarshalInputExtraKeyInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNExtraKeyUse2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐExtraKeyUseᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ExtraKeyUse) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNExtraKeyUse2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐExtraKeyUse(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNExtraKeyUse2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐExtraKeyUse(ctx context.Context, sel ast.SelectionSet, v *model.ExtraKeyUse) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ExtraKeyUse!")
+		return graphql.Null
+	}
+	return ec._ExtraKeyUse(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNFileAttachmentInput2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐFileAttachmentInput(ctx context.Context, v any) (*model.FileAttachmentInput, error) {
 	res, err := ec.unmarshalInputFileAttachmentInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
@@ -14170,6 +14421,23 @@ func (ec *executionContext) marshalOBoolean2ᚖbool(ctx context.Context, sel ast
 	_ = ctx
 	res := graphql.MarshalBoolean(*v)
 	return res
+}
+
+func (ec *executionContext) unmarshalOExtraKeyInput2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐExtraKeyInputᚄ(ctx context.Context, v any) ([]*model.ExtraKeyInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]*model.ExtraKeyInput, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNExtraKeyInput2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐExtraKeyInput(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
 }
 
 func (ec *executionContext) unmarshalOFileAttachmentInput2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐFileAttachmentInputᚄ(ctx context.Context, v any) ([]*model.FileAttachmentInput, error) {

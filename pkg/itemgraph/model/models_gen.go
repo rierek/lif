@@ -189,6 +189,19 @@ type CreateItemInput struct {
 	Prefix *string `json:"prefix,omitempty"`
 }
 
+// An extra front matter key to write, with its string value
+type ExtraKeyInput struct {
+	Key string `json:"key"`
+	// At most 65536 bytes
+	Value string `json:"value"`
+}
+
+// An extra front matter key in use and the number of items carrying it
+type ExtraKeyUse struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
 // Input for attaching a file or directory as context to an agent message.
 type FileAttachmentInput struct {
 	// Relative file or directory path
@@ -406,6 +419,10 @@ type UpdateItemInput struct {
 	RemoveBlockedBy []string `json:"removeBlockedBy,omitempty"`
 	// Fractional index for manual ordering (used by board drag-and-drop)
 	Order *string `json:"order,omitempty"`
+	// Extra keys to write; reserved front matter fields are refused
+	SetExtra []*ExtraKeyInput `json:"setExtra,omitempty"`
+	// Extra keys to remove; a key the item lacks is ignored. A key must not be in setExtra too
+	UnsetExtra []string `json:"unsetExtra,omitempty"`
 	// ETag for optimistic concurrency control (optional)
 	IfMatch *string `json:"ifMatch,omitempty"`
 }

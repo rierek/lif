@@ -1,9 +1,12 @@
 package itemgraph
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/rierek/lif/internal/gitutil"
 	"github.com/rierek/lif/pkg/item"
@@ -22,6 +25,25 @@ func (r *CoreResolver) Item(ctx context.Context, id string) (*item.Item, error) 
 		return nil, nil
 	}
 	return b, err
+}
+
+// ExtraKeys lists every extra key name carried by at least one item, archived
+// items included, ordered by the number of items carrying it, then by name.
+func (r *CoreResolver) ExtraKeys(ctx context.Context) ([]*model.ExtraKeyUse, error) {
+	counts := map[string]int{}
+	for _, b := range r.Core.All() {
+		for name := range b.Extra {
+			counts[name]++
+		}
+	}
+	uses := make([]*model.ExtraKeyUse, 0, len(counts))
+	for name, count := range counts {
+		uses = append(uses, &model.ExtraKeyUse{Name: name, Count: count})
+	}
+	slices.SortFunc(uses, func(a, b *model.ExtraKeyUse) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), strings.Compare(a.Name, b.Name))
+	})
+	return uses, nil
 }
 
 // Items returns a filtered, sorted list of items.

@@ -46,6 +46,13 @@ export type CreateItemInput = {
   type?: string | null | undefined;
 };
 
+/** An extra front matter key to write, with its string value */
+export type ExtraKeyInput = {
+  key: string;
+  /** At most 65536 bytes */
+  value: string;
+};
+
 /**
  * One change of updateItems: the item and its update. The update's ifMatch is
  * checked against this item.
@@ -166,6 +173,8 @@ export type UpdateItemInput = {
   removeBlocking?: Array<string> | null | undefined;
   /** Remove tags from existing list */
   removeTags?: Array<string> | null | undefined;
+  /** Extra keys to write; reserved front matter fields are refused */
+  setExtra?: Array<ExtraKeyInput> | null | undefined;
   /** New status */
   status?: string | null | undefined;
   /** Replace all tags (nil preserves existing, mutually exclusive with addTags/removeTags) */
@@ -174,6 +183,8 @@ export type UpdateItemInput = {
   title?: string | null | undefined;
   /** New type */
   type?: string | null | undefined;
+  /** Extra keys to remove; a key the item lacks is ignored. A key must not be in setExtra too */
+  unsetExtra?: Array<string> | null | undefined;
 };
 
 export type ItemRowFragment = { id: string, slug: string | null, title: string, status: string, type: string, priority: string, tags: Array<string>, createdAt: string, updatedAt: string, order: string, etag: string, parentId: string | null, blockingIds: Array<string>, blockedByIds: Array<string> };

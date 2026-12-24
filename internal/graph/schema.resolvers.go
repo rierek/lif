@@ -585,6 +585,11 @@ func (r *queryResolver) TrashedItems(ctx context.Context) ([]*itemcore.TrashEntr
 	return r.CoreResolver.TrashedItems(ctx)
 }
 
+// ExtraKeys is the resolver for the extraKeys field.
+func (r *queryResolver) ExtraKeys(ctx context.Context) ([]*model.ExtraKeyUse, error) {
+	return r.CoreResolver.ExtraKeys(ctx)
+}
+
 // Item is the resolver for the item field.
 func (r *queryResolver) Item(ctx context.Context, id string) (*item.Item, error) {
 	return r.CoreResolver.Item(ctx, id)

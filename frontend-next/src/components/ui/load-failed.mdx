@@ -26,6 +26,8 @@ flowchart LR
   LoadFailed["LoadFailed (Molecule)"]:::self
   Button["Button (Atom)"]
   Button -->|"appearance=outline"| LoadFailed
+  Root["Root (Page)"]
+  LoadFailed --> Root
   classDef self stroke-width:3px
 ```
 

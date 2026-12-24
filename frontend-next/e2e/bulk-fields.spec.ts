@@ -171,3 +171,76 @@ test.describe('bulk field actions', () => {
     await expect(app.bulk.clear()).toBeEnabled();
   });
 });
+
+test.describe('a new parent from the bar', () => {
+  test('moves what was checked at the pick, also when the checks change while it is made', async ({ page, lif, app }) => {
+    const a = await lif.create('Np A', { status: 'todo' });
+    const b = await lif.create('Np B', { status: 'todo' });
+    await lif.create('Np epic', { type: 'epic', status: 'draft' });
+    await app.goto('/items');
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(
+      (url) => url.pathname.endsWith('/api/graphql'),
+      async (route) => {
+        if (/CreateItem/.test(route.request().postData() ?? '')) await answered;
+        await route.fallback();
+      }
+    );
+    await app.bulk.box('Np A').check();
+    await app.bulk.action('Parent').click();
+    await app.bulk.parentField().fill('Fresh one');
+    await app.bulk.option(/Create “Fresh one”/).click();
+    await app.bulk.box('Np A').uncheck();
+    await app.bulk.box('Np B').check();
+    answer();
+    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    expect(metaOf(lif, a)()).toContain('parent:');
+    expect(metaOf(lif, b)()).not.toContain('parent:');
+  });
+
+  test('a lost answer says the parent may exist, keeps the checks and sends nothing again', async ({ page, lif, app }) => {
+    const a = await lif.create('Np M', { status: 'todo' });
+    await lif.create('Np epic', { type: 'epic', status: 'draft' });
+    await app.goto('/items');
+    let sent = 0;
+    await page.route(
+      (url) => url.pathname.endsWith('/api/graphql'),
+      async (route) => {
+        if (!/CreateItem/.test(route.request().postData() ?? '')) return route.fallback();
+        sent += 1;
+        // The server makes the item, the answer never arrives.
+        await route.fetch();
+        await route.abort();
+      }
+    );
+    await app.bulk.box('Np M').check();
+    await app.bulk.action('Parent').click();
+    await app.bulk.parentField().fill('Lost parent');
+    await app.bulk.option(/Create “Lost parent”/).click();
+    await expect(app.bulk.problem()).toContainText('No answer from the server. “Lost parent” may exist already.');
+    await expect(app.bulk.problem()).not.toContainText('Network');
+    await expect(app.bulk.count()).toHaveText('1 selected');
+    await app.bulk.action('Parent').click();
+    await app.bulk.parentField().fill('Lost parent');
+    await expect(app.bulk.option(/Lost parent/)).toHaveCount(1);
+    await expect(app.bulk.option(/Create/)).toHaveCount(0);
+    expect(sent).toBe(1);
+    expect(metaOf(lif, a)()).not.toContain('parent:');
+  });
+
+  test('a double click on "Create" does not reach the row under the list', async ({ lif, app }) => {
+    const titles = ['Np C', 'Np D', 'Np E', 'Np F', 'Np G', 'Np H', 'Np I', 'Np J', 'Np K', 'Np L'];
+    const ids: string[] = [];
+    for (const title of titles) ids.push(await lif.create(title, { status: 'todo' }));
+    await lif.create('Np epic', { type: 'epic', status: 'draft' });
+    await app.goto('/items');
+    await app.bulk.box('Np C').check();
+    await app.bulk.action('Parent').click();
+    await app.bulk.parentField().fill('Fresh two');
+    await app.bulk.option(/Create “Fresh two”/).dblclick();
+    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.count()).toHaveText('1 selected');
+    expect(ids.filter((id) => metaOf(lif, id)().includes('parent:'))).toEqual([ids[0]]);
+  });
+});

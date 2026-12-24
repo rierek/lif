@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { isDirty, keepMineEtag, reduce, type HostAction, type HostState, type Version } from '@/components/item-editor/editor-host';
 import type { ItemPatch } from '@/lib/live-store';
 import { NoAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
@@ -50,7 +51,7 @@ export interface ItemEdit {
    * "Discard changes?" is asked, and what closes after Discard: the form, the form and the drawer, or the form and then the held
    * navigation. `unanswered`: "Leave without the answer?" about a write that runs.
    */
-  asking: 'form' | 'sheet' | 'navigation' | 'unanswered' | null;
+  asking: 'form' | 'sheet' | 'navigation' | 'reload' | 'unanswered' | null;
   /** One change of a field: it goes into the draft of the item, nothing is sent. */
   change: (patch: ItemPatch) => void;
   /** Pick a new parent that Save creates. */
@@ -60,6 +61,17 @@ export interface ItemEdit {
    * something was typed while it ran, or `stay` keeps the form open.
    */
   save: (stay?: boolean) => Promise<void>;
+  /** The description as the form holds it; `null` until the text of the item has loaded. */
+  text: HostState | null;
+  /** The text on disk is newer than the one the draft is based on, and not loaded yet. */
+  stale: boolean;
+  /** The loaded text of the item and the version its row has now. */
+  loadText: (item: Version, rowEtag: string) => void;
+  typeText: (text: string) => void;
+  /** The editor shows this text. */
+  shownText: (value: string) => void;
+  /** The item left the list while the form is open. */
+  gone: () => void;
   /** "Show message" of the state line. */
   showMessage: () => void;
   /** Cancel or Escape: with changes it asks first. */
@@ -80,6 +92,8 @@ export interface ItemEdit {
 
 /** A way out waits this long for the answer of a write before it asks. */
 const ANSWER_MS = 10_000;
+/** The reducer of the description, which also forgets it when the form closes. */
+const textOfForm = (state: HostState | null, action: HostAction | { type: 'closed' }) => (action.type === 'closed' ? null : reduce(state, action));
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 /** The open items of a location (`?item=`), as one text to compare. */
 const openItems = (search: string) => new URLSearchParams(search).getAll('item').join('\n');
@@ -101,7 +115,10 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   // Where the person wants to go once the write that runs has landed.
   const [wanted, setWanted] = useState<'form' | 'sheet' | null>(null);
   const [late, setLate] = useState<string | null>(null);
-  const [asking, setAsking] = useState<'form' | 'sheet' | null>(null);
+  const [asking, setAsking] = useState<'form' | 'sheet' | 'reload' | null>(null);
+  const [text, dispatch] = useReducer(textOfForm, null);
+  // The stored text has CRLF line ends: the editor works with LF, so they are put back when the text is sent.
+  const crlf = useRef(false);
   const [saved, setSaved] = useState(false);
   const [attention, setAttention] = useState(0);
   const [added, setAdded] = useState<readonly string[]>([]);
@@ -121,6 +138,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     setSaved(false);
     setAdded([]);
     removed.current = new Map();
+    dispatch({ type: 'closed' });
   }
   const item = useRef(id);
   // A write of the form that runs; it answers whether nothing is left to write. Every way out waits for it, since what is on
@@ -142,7 +160,9 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   const kept = useRef(false);
   const unsaved = useSyncExternalStore(itemWriter.subscribe, () => itemWriter.unsaved(id));
   // `unsaved` also holds for an item that left the list: the typed text is still in the draft, so leaving still asks.
-  const dirty = editing && (newParent !== null || unsaved);
+  const textDirty = text !== null && isDirty(text);
+  const dirty = editing && (newParent !== null || unsaved || textDirty);
+  const stale = editing && text !== null && write.row !== undefined && text.base.etag !== itemWriter.newest(id);
   // A navigation inside the app that changes the open items (Back, another item, a close from the list) waits for the same question;
   // closing the tab asks the browser's own. `holding` reads the last render: a Discard or Save lets the next navigation through.
   const holding = useRef(false);
@@ -182,6 +202,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     kept.current = false;
     return () => {
       if (!kept.current) itemWriter.dismiss(id);
+      dispatch({ type: 'closed' });
     };
   }, [editing, id]);
 
@@ -196,6 +217,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     setSaved(false);
     setAdded([]);
     removed.current.clear();
+    dispatch({ type: 'closed' });
     onEditingChange(false);
   };
   const touch = () => {
@@ -230,8 +252,6 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       else write.forgetExtra(key);
     }
   };
-  // After a write the view says whether it went through: a conflict or a refusal keeps the form.
-  const landed = () => !['conflict', 'failed'].includes(itemWriter.view(id).state);
   /** Closes the form, and the drawer when that was asked for. */
   const out = (way: 'form' | 'sheet') => {
     leave(true);
@@ -252,16 +272,18 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     if (done && way) out(way);
   };
   /** A write the person left was refused: no form holds its change any more, so it goes and is said. A form open again keeps it. */
-  const lateRefusal = (title: string) => {
-    const view = itemWriter.view(id);
+  const lateRefusal = (title: string, view = itemWriter.view(id)) => {
     const why = view.state === 'conflict' ? 'This item changed on disk; your change was not saved.' : view.state === 'failed' ? view.message : null;
     if (why === null) return;
     if (!(open.current && item.current === id)) itemWriter.dismiss(id);
     setLate(`“${title}”: ${why}`);
   };
-  /** The one write of the form; it answers whether nothing is left to write. */
-  const send = async (stay: boolean): Promise<boolean> => {
-    const mine = session.current;
+  /**
+   * The one write of the form, "Keep mine" included (`mine`: it goes on top of the version on disk); it answers whether nothing is
+   * left to write. The description goes with it only when it differs from the text it is based on.
+   */
+  const send = async (stay: boolean, mine = false): Promise<boolean> => {
+    const started = session.current;
     const name = write.row?.title ?? id;
     setSaving(true);
     setSaved(false);
@@ -269,6 +291,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     setUnanswered(false);
     const sent = changes.current;
     let created: string | undefined;
+    // From here until the end, the parent's creation included, a "Leave" holds the item.
+    const release = itemWriter.job(id);
     try {
       const title = write.pending.title?.trim();
       if (title !== undefined) {
@@ -286,16 +310,39 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
         setNewParent(null);
         write.edit({ parent: made.id });
       }
+      const body = text !== null && isDirty(text) ? text.draft : null;
+      if (body === null) write.drop(['body']);
+      else write.edit({ body: crlf.current ? body.replace(/\n/g, '\r\n') : body });
+      // The version the file has after this write, for the description: it knows its own text when the server sends it back.
+      const version = text !== null && itemWriter.unsaved(id) ? { body: body ?? text.base.body, etag: keepMineEtag(text) } : null;
+      if (version) dispatch({ type: 'saving', sent: version });
+      // Keep mine of a text that is back to the one it was based on: nothing to overwrite, the disk version stands.
+      else if (mine && text !== null) dispatch({ type: 'reload' });
       const keys = write.pending.setExtra?.map((entry) => entry.key) ?? [];
       kept.current = true;
-      await write.save({ keepOnRefusal: true });
-      if (session.current !== mine) {
-        lateRefusal(name);
+      let etag: string | undefined;
+      let view = itemWriter.view(id);
+      try {
+        const over = mine && view.state === 'conflict';
+        etag = await (over ? write.keepMine : write.save)({ keepOnRefusal: true });
+        view = itemWriter.view(id);
+      } catch (failure) {
+        if (version) dispatch({ type: 'failed' });
+        throw failure;
+      } finally {
+        // The description stays in the form, not in the draft of the fields.
+        const conflicted = itemWriter.view(id);
+        write.drop(['body']);
+        view = conflicted;
+      }
+      if (version) dispatch(view.state === 'conflict' ? { type: 'conflict' } : etag ? { type: 'saved', item: { body: version.body, etag }, sent: version } : { type: 'failed' });
+      if (session.current !== started) {
+        lateRefusal(name, view);
         return false;
       }
       // Another item took the session meanwhile (Discard, then the navigation): this answer is not its.
       if (item.current !== id) return false;
-      if (!landed()) {
+      if (view.state === 'conflict' || view.state === 'failed') {
         kept.current = false;
         setAttention((n) => n + 1);
         return false;
@@ -307,7 +354,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       } else leave(true);
       return changes.current === sent;
     } catch (failure) {
-      if (session.current !== mine) {
+      if (session.current !== started) {
         if (!(open.current && item.current === id)) itemWriter.dismiss(id);
         setLate(`“${name}”: ${messageOf(failure)}`);
         return false;
@@ -317,11 +364,12 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       // Without an answer to the save it may have landed: then nothing says that the change was not saved.
       const unknown = failure instanceof NoAnswerError;
       setError((created ? `${created}${unknown ? '. ' : ', but the change was not saved: '}` : '') + messageOf(failure));
-      setUnanswered(failure instanceof NoAnswerError);
+      setUnanswered(unknown);
       setAttention((n) => n + 1);
       return false;
     } finally {
-      if (session.current === mine) setSaving(false);
+      release();
+      if (session.current === started) setSaving(false);
     }
   };
 
@@ -338,6 +386,18 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     late,
     dismissLate: () => setLate(null),
     unanswered,
+    text,
+    stale,
+    loadText(loaded, rowEtag) {
+      crlf.current = loaded.body.includes('\r\n');
+      dispatch({ type: 'server', item: { body: loaded.body, etag: loaded.etag }, rowEtag });
+    },
+    typeText(value) {
+      touch();
+      dispatch({ type: 'typed', text: value });
+    },
+    shownText: (value) => dispatch({ type: 'shown', value }),
+    gone: () => dispatch({ type: 'deleted' }),
     saved,
     attention,
     error,
@@ -353,8 +413,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     },
     showMessage: () => setAttention((n) => n + 1),
     async save(stay = false) {
-      // A question stands, a write runs, or there is nothing to write and the form stays: nothing to do, nothing to call saved.
-      if (saving || running.current || asking || answer || (stay && !dirty)) return;
+      // A question stands, a write runs, the text is in conflict, or there is nothing to write and the form stays: nothing to do.
+      if (saving || running.current || asking || answer || text?.conflict || (stay && !dirty)) return;
       await track(send(stay));
     },
     cancel() {
@@ -388,7 +448,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       const sheet = asking === 'sheet';
       leave(false);
       if (sheet) drawer.close();
-      else answer?.(true);
+      else if (asking !== 'reload') answer?.(true);
     },
     keep() {
       setAsking(null);
@@ -399,26 +459,13 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     },
     async keepMine() {
       if (running.current) return;
-      const mine = session.current;
-      const name = write.row?.title ?? id;
-      await track(
-        (async () => {
-          kept.current = true;
-          await write.keepMine();
-          if (session.current !== mine) {
-            lateRefusal(name);
-            return false;
-          }
-          if (!landed()) {
-            kept.current = false;
-            return false;
-          }
-          if (editing) leave(true);
-          return true;
-        })()
-      );
+      if (editing) return track(send(false, true));
+      // From the read view: the fields only.
+      await write.keepMine();
     },
     reload() {
+      // The banner's Reload drops every change and closes the form; a typed description is asked about first.
+      if (editing && textDirty) return setAsking('reload');
       write.reload();
       if (editing) leave(false);
     },

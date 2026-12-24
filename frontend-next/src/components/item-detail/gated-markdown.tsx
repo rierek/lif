@@ -61,6 +61,14 @@ const renderMedia: MarkdownMediaRenderer = (media, block) => {
   return host === null ? undefined : <RemoteMedium media={media} block={block} host={host} />;
 };
 
+/** The same gate for the editor, which draws each medium in a React root of its own: what was loaded comes with the drawing. */
+export const remoteRenderer =
+  (loaded: ReadonlySet<string>, onLoad: (key: string) => void): MarkdownMediaRenderer =>
+  (media, block) => {
+    const drawn = renderMedia(media, block);
+    return drawn === undefined ? undefined : <Gate value={{ loaded, onLoad }}>{drawn}</Gate>;
+  };
+
 /** What makes item IDs of the text links: the rows of the store, the open item and the navigation of the host. */
 export interface ItemLinks {
   rows: ReadonlyMap<string, Pick<Row, 'title'>>;

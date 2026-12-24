@@ -26,20 +26,20 @@ export function createItemBodyLoader(client: Pick<Client, 'query'>, id: string, 
 }
 
 /**
- * The body and the other single-item fields of one item: a query at mount (or once `enabled`), `refetch` asks again. Not urql's `useQuery`: that hook ships
- * in the first load next to `Provider`, which the entry needs; this one needs only the client of the context.
+ * The body and the other single-item fields of one item: a query at mount, `refetch` asks again, and so does a new `epoch`, which
+ * also drops the old answer. Not urql's `useQuery`: that hook ships in the first load next to `Provider`, which the entry needs; this
+ * one needs only the client of the context.
  */
-export function useItemBody(id: string, enabled = true) {
+export function useItemBody(id: string, epoch = '') {
   const client = useClient();
   const [body, setBody] = useState<ItemBody>({});
   const loader = useRef<ReturnType<typeof createItemBodyLoader>>(undefined);
   useEffect(() => {
-    if (!enabled) return;
-    setBody({}); // no values of an earlier opening
+    setBody({});
     loader.current = createItemBodyLoader(client, id, setBody);
     loader.current.refetch();
     return () => loader.current?.dispose();
-  }, [client, id, enabled]);
+  }, [client, id, epoch]);
   const refetch = useCallback(() => loader.current?.refetch(), []);
   return [body, refetch] as const;
 }

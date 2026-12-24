@@ -36,7 +36,7 @@ function Host({ id: first, docked, editing: startEditing = false }: { id: string
       edit={edit}
       onEditingChange={setEditing}
     >
-      <ItemContent key={id} id={id} nav={nav} />
+      {(detail) => <ItemContent key={id} id={id} nav={nav} detail={detail} />}
     </ItemSideSheet>
   );
   return (

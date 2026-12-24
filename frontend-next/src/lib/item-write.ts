@@ -63,8 +63,8 @@ export function differences(row: Row & { body?: string }, patch: ItemPatch): Dif
   const after: Record<string, unknown> = { ...applyPatch(row, patch), ...(patch.body === undefined ? {} : { body: patch.body }) };
   const fields = new Set<string>();
   for (const key of Object.keys(patch) as (keyof ItemPatch)[]) {
-    // The extra keys are not in the row: who shows them compares them with what it has read.
-    if (patch[key] === undefined || key === 'setExtra' || key === 'unsetExtra') continue;
+    // The extra keys and the body are not in the row: who shows them compares them with what it has read.
+    if (patch[key] === undefined || key === 'setExtra' || key === 'unsetExtra' || (key === 'body' && row.body === undefined)) continue;
     if (key === 'addTags' || key === 'removeTags' || key === 'tags') fields.add('tags');
     else if (key === 'addBlocking' || key === 'removeBlocking') fields.add('blockingIds');
     else if (key === 'addBlockedBy' || key === 'removeBlockedBy') fields.add('blockedByIds');
@@ -120,6 +120,10 @@ interface Slot {
   sent?: ItemPatch;
   /** The person left the write in flight without its answer. */
   left?: boolean;
+  /** A save of the form runs, its parent being created included. */
+  busy?: boolean;
+  /** Saves of the form that wait for the write in flight. */
+  idle?: (() => void)[];
   view?: { inputs: unknown[]; value: WriteView };
   shown?: { inputs: unknown[]; value: ItemPatch };
 }
@@ -134,20 +138,24 @@ export interface ItemWriter {
   subscribe(fn: () => void): () => void;
   /** Merges `patch` into the item's draft; nothing is sent. */
   edit(id: string, patch: ItemPatch): void;
-  /** Sends the draft, or queues it behind the write in flight. */
-  save(id: string, options?: SaveOptions): Promise<void>;
+  /** Sends the draft, or queues it behind the write in flight. Answers the version the file has after it, when it was written. */
+  save(id: string, options?: SaveOptions): Promise<string | undefined>;
   /** `edit`, then `save`. */
-  write(id: string, patch: ItemPatch): Promise<void>;
+  write(id: string, patch: ItemPatch): Promise<string | undefined>;
   /** Drops the draft: the person takes what is stored. */
   reload(id: string): void;
   /** Sends the draft on top of the stored row, overwriting the foreign change. */
-  keepMine(id: string): Promise<void>;
+  keepMine(id: string, options?: SaveOptions): Promise<string | undefined>;
+  /** The newest version this writer knows of the item: the file's after its own write, while the row lags behind; else the row's. */
+  newest(id: string): string | undefined;
   /** Takes `keys` out of the draft and out of what waits for the write in flight; the rest of the change stays. */
   drop(id: string, keys: readonly (keyof ItemPatch)[]): void;
   /** Takes the change of one extra key back: the stored value stays, or the one a write in flight holds. */
   forgetExtra(id: string, key: string): void;
   /** The person left the write in flight without its answer: until it is answered the item takes no other write. */
   abandon(id: string): void;
+  /** A save of the form starts, which may create a parent before it writes; `release` when it has ended. A left one holds the item until then. */
+  job(id: string): () => void;
   /** The value of an extra key in the write in flight: what the person's next value is compared with. */
   sendingExtra(id: string, key: string): string | undefined;
   /** The extra keys of our own writes that data read at version `etag` lacks: the row moves before that data is asked again. */
@@ -175,7 +183,8 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
   const moved = (id: string, s: Slot, r: Row, draft: Draft) => s.conflicted || (r.etag !== draft.baseEtag && !landedOf(id, s));
 
   function derive(id: string, s: Slot): WriteView {
-    if (s.inflight) return s.left ? LEFT : SAVING;
+    if (s.left && (s.inflight || s.busy)) return LEFT;
+    if (s.inflight) return SAVING;
     const draft = drafts.get(id);
     const r = row(id);
     if (draft && !r) return { state: 'gone', patch: draft.patch };
@@ -203,7 +212,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     notify();
   }
 
-  async function send(id: string, draft: Draft, keepOnRefusal: boolean): Promise<void> {
+  async function send(id: string, draft: Draft, keepOnRefusal: boolean): Promise<string | undefined> {
     const s = slot(id);
     const sentOn = row(id)?.etag;
     s.inflight = true;
@@ -211,12 +220,14 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     s.waiting = NO_PATCH;
     s.failure = undefined;
     s.sent = draft.patch;
-    s.left = false;
+    if (!s.busy) s.left = false;
     notify();
     let refused: { error: unknown } | undefined;
+    let written: string | undefined;
     try {
       const saved = await mutator.updateItem(id, draft.baseEtag, draft.patch);
       s.inflight = false;
+      written = saved.etag;
       const now = row(id);
       // Only a row on the etag the write started on, or on the one it was based on (the live event of our earlier write), waits for the live event of this write; any other etag is a foreign change.
       const ours = now && (now.etag === sentOn || now.etag === draft.baseEtag);
@@ -236,17 +247,22 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       if (s.again && next && !isEmpty(next.patch)) return send(id, next, keepOnRefusal);
     } catch (error) {
       s.inflight = false;
+      const behind = s.waiting;
       s.waiting = NO_PATCH; // the draft holds every edit
       if (error instanceof ConflictError) s.conflicted = true;
       else if (keepOnRefusal) refused = { error };
       else {
         s.failure = error instanceof Error ? error : new Error(String(error));
-        drafts.discard(id);
+        // What was changed meanwhile and nobody asked to send is an open form's: only this write's change goes.
+        if (!s.again && !isEmpty(behind)) drafts.setPatch(id, behind);
+        else drafts.discard(id);
       }
     }
     s.again = false;
+    s.idle?.splice(0).forEach((resume) => resume());
     notify();
     if (refused) throw refused.error;
+    return written;
   }
 
   /** Takes a part out of the draft and out of what waits for the write in flight. */
@@ -269,7 +285,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     view(id) {
       const s = slots.get(id);
       if (!s) return IDLE;
-      const inputs = [drafts.get(id), row(id), s.inflight, s.failure, s.conflicted, landedOf(id, s), s.left];
+      const inputs = [drafts.get(id), row(id), s.inflight, s.failure, s.conflicted, landedOf(id, s), s.left, s.busy];
       if (!s.view || s.view.inputs.some((v, i) => v !== inputs[i])) s.view = { inputs, value: derive(id, s) };
       return s.view.value;
     },
@@ -315,12 +331,17 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     async save(id, { keepOnRefusal = false } = {}) {
       const s = slot(id);
       if (s.inflight) {
+        // The form's save answers for its own change: it goes after the write in flight, and not at all when that one was not taken.
+        if (keepOnRefusal) {
+          await new Promise<void>((resume) => (s.idle ??= []).push(resume));
+          return s.failure || s.conflicted ? undefined : writer.save(id, { keepOnRefusal });
+        }
         s.again = true;
         return;
       }
       const draft = drafts.get(id);
       if (s.conflicted || !draft || isEmpty(draft.patch)) return;
-      await send(id, draft, keepOnRefusal);
+      return send(id, draft, keepOnRefusal);
     },
     write(id, patch) {
       writer.edit(id, patch);
@@ -330,9 +351,18 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     drop: (id, keys) => prune(id, (patch) => Object.fromEntries(Object.entries(patch).filter(([key]) => !keys.includes(key as keyof ItemPatch)))),
     abandon(id) {
       const s = slots.get(id);
-      if (!s?.inflight) return;
+      if (!s?.inflight && !s?.busy) return;
       s.left = true;
       notify();
+    },
+    job(id) {
+      const s = slot(id);
+      s.busy = true;
+      return () => {
+        s.busy = false;
+        if (!s.inflight) s.left = false;
+        notify();
+      };
     },
     sendingExtra(id, key) {
       const s = slots.get(id);
@@ -355,13 +385,17 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       if (!extra?.before.includes(etag) || now === undefined) return NO_PATCH;
       return now === extra.etag || (!extra.reached && extra.before.includes(now)) ? extra.patch : NO_PATCH;
     },
-    async keepMine(id) {
+    async keepMine(id, options) {
       const s = slot(id);
       const r = row(id);
       if (!r || !drafts.get(id)) return;
       s.conflicted = false;
       drafts.rebase(id, r.etag); // notifies
-      await writer.save(id);
+      return writer.save(id, options);
+    },
+    newest(id) {
+      const s = slots.get(id);
+      return (s && landedOf(id, s)?.etag) ?? row(id)?.etag;
     },
     dismiss(id) {
       const s = slot(id);

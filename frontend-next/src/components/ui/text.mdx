@@ -38,6 +38,8 @@ flowchart LR
   Text -->|"variant=meta, role=status"| ConflictBanner
   DeleteImpact["DeleteImpact (Molecule)"]
   Text -->|"variant=label, variant=id, tone=dim"| DeleteImpact
+  DescriptionField["DescriptionField (Molecule)"]
+  Text -->|"variant=label, variant=meta"| DescriptionField
   DifferenceList["DifferenceList (Molecule)"]
   Text -->|"variant=label, variant=code, aria-hidden=true"| DifferenceList
   DropdownMenu["DropdownMenu (Molecule)"]
@@ -59,7 +61,7 @@ flowchart LR
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]
   Text -->|"variant=body, role=status"| ItemDeleteDialog
   ItemEditForm["ItemEditForm (Organism)"]
-  Text -->|"variant=meta, variant=description"| ItemEditForm
+  Text -->|"variant=meta"| ItemEditForm
   ItemMeta["ItemMeta (Molecule)"]
   Text -->|"variant=meta, aria-hidden=true, variant=heading"| ItemMeta
   ItemPicker["ItemPicker (Molecule)"]

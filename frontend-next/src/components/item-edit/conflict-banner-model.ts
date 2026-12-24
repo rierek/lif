@@ -29,6 +29,8 @@ export interface ConflictBannerProps {
   onReload: () => void;
   onShowDifferences: () => void;
   onKeepMine: () => void;
+  /** Keep mine is off: the text on disk it would overwrite is not loaded yet. */
+  keepMineOff?: boolean;
 }
 
 export const CONFLICT_TEXTS: ConflictBannerTexts = {
@@ -43,6 +45,9 @@ export const CONFLICT_TEXTS: ConflictBannerTexts = {
   cut: 'The text is cut here; the rest is not compared.',
   loading: 'Loading the differences'
 };
+
+/** The banner over the edit form: there a Keep mine writes over what the person changed only. */
+export const FORM_CONFLICT_TEXTS: ConflictBannerTexts = { ...CONFLICT_TEXTS, detail: 'Your changes are not saved yet. Keep mine overwrites only what you changed.' };
 
 /** The labels of the fields the writer names; a field the table lacks shows under its own name. */
 export const FIELD_LABELS: Record<string, string> = {
@@ -63,13 +68,16 @@ const toDifference = ({ field, disk, pending }: Difference) => ({ key: field, la
 export function conflictBannerProps(
   view: WriteView,
   actions: { keepMine: () => void; reload: () => void },
-  /** The changes the writer cannot list: the extra keys. */
-  more: readonly ConflictDifference[] = []
+  /** The changes the writer cannot list: the extra keys and the description. */
+  more: readonly ConflictDifference[] = [],
+  /** The edit form: whether its description is in conflict, and Keep mine while the text on disk loads. */
+  form?: { conflict: boolean; keepMineOff: boolean }
 ): ConflictBannerProps | null {
-  if (view.state !== 'conflict') return null;
+  if (view.state !== 'conflict' && !form?.conflict) return null;
   return {
-    texts: CONFLICT_TEXTS,
-    differences: [...view.differences.map(toDifference), ...more],
+    texts: form ? FORM_CONFLICT_TEXTS : CONFLICT_TEXTS,
+    keepMineOff: form?.keepMineOff,
+    differences: [...(view.state === 'conflict' ? view.differences.map(toDifference) : []), ...more],
     onReload: actions.reload,
     onShowDifferences: () => undefined,
     onKeepMine: actions.keepMine

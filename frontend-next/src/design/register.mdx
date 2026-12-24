@@ -117,6 +117,8 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.conflict-banner`      | `item-edit/conflict-banner.tsx`  | `Molecules/ConflictBanner`      | 80   | active    |
 | `lif.molecule.difference-list`      | `item-edit/difference-list.tsx`  | `Molecules/DifferenceList`      | none | active    |
 | `lif.molecule.write-notice`         | `item-edit/write-notice.tsx`     | `Molecules/WriteNotice`         | 80   | active    |
+| `lif.molecule.description-field`    | `item-edit/description-field.tsx` | `Molecules/DescriptionField`   | none | active    |
+| `lif.molecule.description-editor`   | `item-edit/description-editor.tsx` | `Molecules/DescriptionEditor` | none | active    |
 | `lif.molecule.item-picker`          | `item-picker/item-picker.tsx`    | `Molecules/ItemPicker`          | none | active    |
 | `lif.molecule.parent-picker`        | `item-picker/parent-picker.tsx`  | `Molecules/ParentPicker`        | none | active    |
 | `lif.molecule.popover`              | `ui/popover.tsx`                 | `Molecules/Popover`             | 51   | active     |
@@ -165,7 +167,7 @@ LoadFailed stands where a part of the page that loads on demand could not be loa
 
 BulkBar changes the checked rows of ItemTable together (desktop and tablet; a phone has no boxes and no bar; owner picks beans-o0w9: boxes when needed, the bar above the list, the menus and the report proposals). Popover is the panel under a button for a search and its rows. BulkPanel is the frame of the bar: the count, Clear, Undo, the menus and the report of the last change. BulkValueMenu sets Status, Type or Priority; BulkTagMenu adds and removes tags; BulkParentMenu sets, creates or removes the parent; BulkLinkMenu adds and removes "Blocked by" or "Blocking" links.
 
-ItemEditForm is the form of the item drawer (owner pick D): title, type, priority, tags, parent and a place for the description, Save and Cancel at its foot; it holds values and emits changes, so a New item form can use it later. ItemSideSheet binds it to the item writer (`src/lib/use-item-edit.ts`) and keeps the status as a one-click menu in the head. ItemCloseDialog is Complete (summary, commit) or Scrap (reason) of one item on the FEK Dialog; the server writes the status and the section text.
+ItemEditForm is the form of the item drawer (owner pick D): title, type, priority, tags, parent and the description, Save and Cancel at its foot; it holds values and emits changes, so a New item form can use it later. ItemSideSheet binds it to the item writer (`src/lib/use-item-edit.ts`) and keeps the status as a one-click menu in the head. ItemCloseDialog is Complete (summary, commit) or Scrap (reason) of one item on the FEK Dialog; the server writes the status and the section text.
 
 ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed lines, as a TreeGrid of ItemRow and group rows (GroupLabel); the grouping comes from `src/lib/roadmap.ts`. HelpDialog shows the legend of statuses and types and the keys of the tree from `src/lib/use-tree-keys.ts`. Sidebar is one Organism with `collapsed` (56 px, glyphs only, or 224 px with names); it composes NavigationColumn, NavigationToggle, NavigationList and AppSettingsMenu, and keeps the glyphs of both states in the same place (wave 8, plan sec. 20.6). NavigationRail is retired: the Sidebar replaces it.
 

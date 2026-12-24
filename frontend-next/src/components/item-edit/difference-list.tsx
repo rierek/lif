@@ -2,8 +2,8 @@ import { Text } from '@/components/ui/text';
 import type { ConflictBannerTexts, ConflictDifference } from './conflict-banner-model';
 import { lineDiff, type LineOp } from './line-diff';
 
-const MARK: Record<LineOp['kind'], string> = { same: ' ', removed: '−', added: '+' };
-const TONE: Record<LineOp['kind'], string> = { same: '', removed: 'bg-status-danger-soft', added: 'bg-status-success-soft' };
+const MARK: Record<LineOp['kind'], string> = { same: ' ', removed: '−', added: '+', fold: '⋯' };
+const TONE: Record<LineOp['kind'], string> = { same: '', removed: 'bg-status-danger-soft', added: 'bg-status-success-soft', fold: 'text-text-muted' };
 
 type DifferenceListProps = {
   /** The changed fields: a label, the value on disk and the value the person wants. */

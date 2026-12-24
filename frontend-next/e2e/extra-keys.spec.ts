@@ -201,13 +201,16 @@ test.describe('extra keys', () => {
     expect(stored(lif, id)).not.toHaveProperty('retries');
   });
 
-  test('an item deleted under typed keys: the notice shows each key by name with its value, a removed one as removed', async ({ lif, app }) => {
+  test('an item deleted under typed keys: the form keeps each key with its value, a removed one as removed', async ({ page, lif, app }) => {
     const id = await seed(lif, 'Deleted under keys');
     await open(app, id);
     await box(app, 'goal').fill('words to copy');
     await remove(app, 'owner').click();
     lif.run(['delete', '-f', id]);
-    await expect(app.items.drawer().getByTestId('gone-change')).toHaveText(['goal: words to copy', 'owner: removed']);
+    await expect(page.getByTestId('gone-banner')).toBeVisible();
+    await expect(box(app, 'goal')).toHaveValue('words to copy');
+    await expect(box(app, 'goal')).toHaveAttribute('aria-disabled', 'true');
+    await expect(form(app)).toContainText('Removed when you save.');
   });
 
   test('after the file is put back to an earlier version the form shows what the file holds', async ({ lif, app }) => {

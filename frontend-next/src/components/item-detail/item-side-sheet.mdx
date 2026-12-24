@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   ItemSideSheet["ItemSideSheet (Organism)"]:::self
   Alert["Alert (Molecule)"]
-  Alert --> ItemSideSheet
+  Alert -->|"appearance=banner, heading=This item left the list (deleted or archived on disk). Your changes were not saved."| ItemSideSheet
   BlockedGlyph["BlockedGlyph (Molecule)"]
   BlockedGlyph --> ItemSideSheet
   Button["Button (Atom)"]
@@ -35,7 +35,9 @@ flowchart LR
   ConflictBanner["ConflictBanner (Molecule)"]
   ConflictBanner --> ItemSideSheet
   CopyButton["CopyButton (Molecule)"]
-  CopyButton -->|"what=the id"| ItemSideSheet
+  CopyButton -->|"what=the description, what=the id"| ItemSideSheet
+  DescriptionField["DescriptionField (Molecule)"]
+  DescriptionField --> ItemSideSheet
   DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
   DiscardChangesDialog -->|"open=true"| ItemSideSheet
   ExtraKeysField["ExtraKeysField (Molecule)"]

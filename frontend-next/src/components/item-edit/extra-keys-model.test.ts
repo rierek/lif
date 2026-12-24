@@ -70,6 +70,10 @@ it('lists a changed key with its value on disk and the person’s, by name', () 
   expect(applyExtra(stored, ops)).toEqual({ a: 'mine', same: 'x', new: 'n' });
 });
 
+it('says which is which when the file holds a number and the person typed the same as text', () => {
+  expect(extraDifferences({ retries: 4 }, { setExtra: [{ key: 'retries', value: '4' }] })).toEqual([{ key: 'extra:retries', label: 'retries', disk: '4 (number)', pending: '4 (text)' }]);
+});
+
 it('knows the changes the stored values already hold', () => {
   const stored = { goal: 'same', retries: 4, keep: 'x' };
   expect(settledExtra(stored, { setExtra: [{ key: 'goal', value: 'same' }, { key: 'retries', value: '4' }, { key: 'keep', value: 'y' }], unsetExtra: ['gone', 'keep2'] })).toEqual(['goal', 'gone', 'keep2']);

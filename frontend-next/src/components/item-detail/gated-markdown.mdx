@@ -28,6 +28,8 @@ flowchart LR
   GatedMarkdown["GatedMarkdown (Molecule)"]:::self
   Button["Button (Atom)"]
   Button -->|"appearance=outline, size=small"| GatedMarkdown
+  DescriptionEditor["DescriptionEditor (Molecule)"]
+  GatedMarkdown --> DescriptionEditor
   DescriptionModal["DescriptionModal (Organism)"]
   GatedMarkdown -->|"readingWidth=true"| DescriptionModal
   ItemContent["ItemContent (Organism)"]

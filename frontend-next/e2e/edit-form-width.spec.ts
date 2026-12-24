@@ -204,12 +204,11 @@ test.describe('ways out of a changed form', () => {
     const id = await edit(lif, app, 'Deleted meanwhile');
     await app.edit.title().fill('Words nobody saved');
     lif.run(['delete', '-f', id]);
-    const kept = app.items.drawer().getByText('Words nobody saved');
-    await expect(app.edit.form()).toBeHidden();
-    await expect(kept).toBeVisible();
+    await expect(page.getByTestId('gone-banner')).toBeVisible();
+    await expect(app.edit.title()).toHaveValue('Words nobody saved');
     await app.items.closeButton().click();
     await question(page).getByRole('button', { name: 'Keep editing' }).click();
-    await expect(kept).toBeVisible();
+    await expect(app.edit.title()).toHaveValue('Words nobody saved');
   });
 
   test('Edit of another row, then Keep editing: a later click on that row opens the read view', async ({ page, lif, app }, info) => {
@@ -316,6 +315,62 @@ test.describe('ways out of a changed form', () => {
     await go('Left behind');
     await app.edit.pencil().click();
     await expect(app.edit.title()).toHaveValue('Left behind');
+  });
+
+  test('a status pick without an answer: Save waits for it, and its failure leaves the typed form as it was', async ({ page, lif, app }) => {
+    const id = await lif.create('Pick then save', { status: 'todo', body: 'Old text' });
+    let drop!: () => void;
+    const dropped = new Promise<void>((resolve) => (drop = resolve));
+    let writes = 0;
+    await answerWrites(page, 'UpdateItem', async (route) => {
+      if (writes++ > 0) return route.fallback();
+      await dropped;
+      await route.abort();
+    });
+    await app.goto(`/items?item=${id}`);
+    await app.edit.pick('Status', 'in-progress');
+    await app.edit.pencil().click();
+    await app.edit.title().fill('Typed title');
+    const text = app.edit.form().locator('.cm-content');
+    await text.click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' typed');
+    await expect(app.edit.save()).toBeDisabled();
+    drop();
+    await expect(app.edit.save()).toBeEnabled();
+    await expect(app.edit.title()).toHaveValue('Typed title');
+    await expect(text).toContainText('Old text typed');
+    await app.edit.save().click();
+    await expect(app.edit.form()).toHaveCount(0);
+    await expect.poll(async () => (await lif.graphql<{ item: { title: string; body: string; status: string } }>(`{ item(id: "${id}") { title body status } }`))?.item).toEqual({ title: 'Typed title', body: 'Old text typed', status: 'todo' });
+  });
+
+  test('Leave while the new parent is still being created: the item takes no change until the whole save has ended', async ({ page, lif, app }) => {
+    let create!: () => void;
+    const created = new Promise<void>((resolve) => (create = resolve));
+    await answerWrites(page, 'CreateItem', async (route) => {
+      await created;
+      await route.fallback();
+    });
+    await lif.create('An older epic', { type: 'epic' });
+    const id = await edit(lif, app, 'Parent on its way');
+    await app.edit.changeParent().click();
+    await app.edit.parentInput().fill('A brand new epic');
+    await app.edit.option(/Create/).first().click();
+    await app.edit.save().click();
+    await app.items.closeButton().click();
+    // The question comes after the 10 s a way out waits for the answer.
+    await leaving(page).getByRole('button', { name: 'Leave' }).click({ timeout: 15_000 });
+    // Without its sheet, the row menu keeps Complete and Scrap off.
+    await app.items.rowMenu('Parent on its way').click();
+    for (const entry of ['Complete', 'Scrap']) await expect(app.items.menuEntry(entry)).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Escape');
+    await app.items.select('Parent on its way');
+    await expect(app.edit.menuButton('Status')).toHaveAttribute('aria-disabled', 'true');
+    await expect(app.edit.pencil()).toBeDisabled();
+    create();
+    await expect.poll(metaOf(lif, id)).toContain('parent:');
+    await expect(app.edit.pencil()).toBeEnabled();
   });
 
   test('Back with no answer for 10 s: Leave goes back, and the late success is only the live update', async ({ page, lif, app }) => {

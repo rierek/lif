@@ -97,7 +97,7 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
       trail={trail}
       onClose={(how) => (how === 'button' ? onKeep(index) : onClose())}
     >
-      <ItemContent key={path[index]} id={path[index]} nav={nav(index)} />
+      {(detail) => <ItemContent key={path[index]} id={path[index]} nav={nav(index)} detail={detail} />}
     </ItemSideSheet>
   );
   const back = (index: number) => () => onKeep(index + 1);

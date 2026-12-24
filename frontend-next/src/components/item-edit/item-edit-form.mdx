@@ -7,7 +7,7 @@ import * as Stories from './item-edit-form.stories';
 
 ## Purpose
 
-The form of an item: title, type, priority, tags, parent and the place of the description, and a foot with the state line, Cancel and Save. It holds no write: the host gives values and takes changes, so a New item form can use it.
+The form of an item: title, type, priority, tags, parent and the description, and a foot with the state line, Cancel and Save. It holds no write: the host gives values and takes changes, so a New item form can use it.
 
 ## Preview
 
@@ -27,7 +27,7 @@ flowchart LR
   Button["Button (Atom)"]
   Button -->|"appearance=link, size=small, type=submit"| ItemEditForm
   DetailGrid["DetailGrid (Layout)"]
-  DetailGrid --> ItemEditForm
+  DetailGrid -->|"fill=true"| ItemEditForm
   Form["Form (Layout)"]
   Form -->|"label=Edit item"| ItemEditForm
   FormField["FormField (Molecule)"]
@@ -41,7 +41,7 @@ flowchart LR
   TagPicker["TagPicker (Molecule)"]
   TagPicker --> ItemEditForm
   Text["Text (Atom)"]
-  Text -->|"variant=meta, variant=description"| ItemEditForm
+  Text -->|"variant=meta"| ItemEditForm
   TextField["TextField (Atom)"]
   TextField -->|"autoFocus=true"| ItemEditForm
   TypeGlyph["TypeGlyph (Molecule)"]
@@ -61,7 +61,7 @@ flowchart LR
 - Save is the one filled button. The state line and whether Save is off come from one table (`form-state.ts`, its vitest has one case per row); Save stays on while the server refuses writes, so a typed text can be saved after signing in again.
 - From 48rem of content width title and description stand left and the other fields right (`DetailGrid`), else all in one column.
 - Mod+S saves and keeps the form open; Save and Enter in the title close it.
-- The description editor comes with beans-rx6c; the row says so.
+- The description is a slot (`DescriptionField`); wide, it fills the height above the foot and the fields scroll by themselves (`DetailGrid` `fill`).
 
 ## Variants
 
@@ -123,6 +123,33 @@ A conflict: the banner above the fields, the fields and Save off.
 
 None recorded.
 
+### ConflictInDescription
+
+#### Purpose
+
+The description changed on disk and in the form: the banner names it, the fields are off, the text stays writable.
+
+#### Preview
+
+<Canvas of={Stories.stateConflictInDescription} />
+
+#### Decisions & Information
+
+None recorded.
+
+### ItemGone
+
+#### Purpose
+
+The item left the list (deleted or archived): all is off, what was typed stays to be copied.
+
+#### Preview
+
+<Canvas of={Stories.stateItemGone} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## Accessibility
 

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ComponentProps } from 'react';
 import { Provider } from 'urql';
 import { expect, fn, within } from 'storybook/test';
 import { client } from '@/lib/client';
@@ -7,10 +8,16 @@ import { startLiveStore } from '@/lib/live';
 import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
 import { ItemContent } from './item-content';
+import { useItemDetail } from './use-item-detail';
+
+/** The content with the answer its host asks for. */
+function Content(props: Omit<ComponentProps<typeof ItemContent>, 'detail'>) {
+  return <ItemContent {...props} detail={useItemDetail(props.id)} />;
+}
 
 const meta = {
   title: 'Organisms/ItemContent',
-  component: ItemContent,
+  component: Content,
   parameters: { layout: 'padded' },
   args: { id: 'demo-f004', nav: { href: (id: string) => `#${id}`, open: fn(), scope: fn() } },
   // The content asks the fake server for the body; the side sheet frames it 28rem wide.
@@ -26,7 +33,7 @@ const meta = {
     const stops = [startLiveStore(), startBlockedStore(client)];
     return () => stops.forEach((stop) => stop());
   }
-} satisfies Meta<typeof ItemContent>;
+} satisfies Meta<typeof Content>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;

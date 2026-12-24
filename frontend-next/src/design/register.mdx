@@ -119,6 +119,7 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.item-picker`          | `item-picker/item-picker.tsx`    | `Molecules/ItemPicker`          | none | active    |
 | `lif.molecule.parent-picker`        | `item-picker/parent-picker.tsx`  | `Molecules/ParentPicker`        | none | active    |
 | `lif.molecule.popover`              | `ui/popover.tsx`                 | `Molecules/Popover`             | 51   | active     |
+| `lif.molecule.load-failed`          | `ui/load-failed.tsx`             | `Molecules/LoadFailed`          | 80   | draft      |
 | `lif.molecule.bulk-panel`           | `bulk/bulk-panel.tsx`            | `Molecules/BulkPanel`           | 5    | active     |
 | `lif.molecule.bulk-value-menu`      | `bulk/bulk-value-menu.tsx`       | `Molecules/BulkValueMenu`       | 19   | active     |
 | `lif.molecule.bulk-tag-menu`        | `bulk/bulk-tag-menu.tsx`         | `Molecules/BulkTagMenu`         | 51   | active     |
@@ -158,6 +159,8 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.organism.item-edit-form`    | `item-edit/item-edit-form.tsx`      | `Organisms/ItemEditForm`     | none | active  |
 | `lif.organism.item-close-dialog` | `item-detail/item-close-dialog.tsx` | `Organisms/ItemCloseDialog`  | 46   | active  |
 | `lif.organism.bulk-bar`          | `bulk/bulk-bar.tsx`                 | `Organisms/BulkBar`          | 5    | active   |
+
+LoadFailed stands where a part of the page that loads on demand could not be loaded (a deploy removed the old files): one line and "Reload", at the foot of the window. `lazyPart` (`src/lib/lazy-part.ts`) puts it in place of such a part.
 
 BulkBar changes the checked rows of ItemTable together (desktop and tablet; a phone has no boxes and no bar; owner picks beans-o0w9: boxes when needed, the bar above the list, the menus and the report proposals). Popover is the panel under a button for a search and its rows. BulkPanel is the frame of the bar: the count, Clear, Undo, the menus and the report of the last change. BulkValueMenu sets Status, Type or Priority; BulkTagMenu adds and removes tags; BulkParentMenu sets, creates or removes the parent; BulkLinkMenu adds and removes "Blocked by" or "Blocking" links.
 

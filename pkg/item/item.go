@@ -430,21 +430,44 @@ func recordedID(data []byte) string {
 	return id
 }
 
-// yamlString is a string written so that it survives the front matter: one
-// with a line break is double-quoted. A block scalar is not safe there, because
-// an indented "---" line ends the front matter for the reader, and yaml.v3 fails
-// on or loses some of them (a leading tab, only line breaks). "<<" is quoted
-// because yaml.v3 writes it as the merge key.
+// yamlString is a string written so that it survives the front matter. It keeps
+// the style yaml.v3 picks, so a hand-written block stays one, unless a block
+// cannot carry it (see needsQuotes). "<<" is quoted because yaml.v3 writes it as
+// the merge key.
 type yamlString string
 
 // MarshalYAML implements yaml.Marshaler.
 func (s yamlString) MarshalYAML() (any, error) {
-	// Invalid UTF-8 is left to yaml.v3, which writes it as !!binary and fails on
-	// a !!str node.
-	if !utf8.ValidString(string(s)) || s != "<<" && !strings.ContainsAny(string(s), "\n\r\u0085\u2028\u2029") {
+	if !needsQuotes(string(s)) {
 		return string(s), nil
 	}
 	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Style: yaml.DoubleQuotedStyle, Value: string(s)}, nil
+}
+
+func needsQuotes(s string) bool {
+	// Invalid UTF-8 is left to yaml.v3, which writes it as !!binary and fails
+	// on a !!str node.
+	if !utf8.ValidString(s) {
+		return false
+	}
+	if s == "<<" || strings.ContainsAny(s, "\r\u0085\u2028\u2029") {
+		return true
+	}
+	if !strings.Contains(s, "\n") {
+		return false
+	}
+	// yaml.v3 fails on or loses a block that starts with white space.
+	if strings.IndexByte(" \t\n", s[0]) >= 0 {
+		return true
+	}
+	// The front matter reader ends at any line that trims to "---", also an
+	// indented one inside a block.
+	for line := range strings.SplitSeq(s, "\n") {
+		if strings.TrimSpace(line) == "---" {
+			return true
+		}
+	}
+	return false
 }
 
 func yamlStrings(in []string) []yamlString {

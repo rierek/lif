@@ -26,7 +26,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Blocked by' }));
-    const linked = await screen.findByRole('button', { name: /demo-t010\s*2$/ }, { timeout: 10000 });
+    const linked = await screen.findByRole('button', { name: /demo-t010\s*on 2 items$/ }, { timeout: 10000 });
     await userEvent.click(linked);
     await expect(args.onRemove).toHaveBeenCalledWith('demo-t010');
   }

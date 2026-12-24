@@ -25,7 +25,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   BulkParentMenu["BulkParentMenu (Molecule)"]:::self
   ParentPicker["ParentPicker (Molecule)"]
-  ParentPicker -->|"label=Parent of the checked items, autoFocus=true"| BulkParentMenu
+  ParentPicker -->|"label=Parent of the checked items, autoFocus=true, noteAtOnce=true"| BulkParentMenu
   Popover["Popover (Molecule)"]
   Popover --> BulkParentMenu
   BulkBar["BulkBar (Organism)"]

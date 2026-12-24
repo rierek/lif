@@ -90,6 +90,8 @@ export interface ScopeOption {
 }
 
 export interface DataViewToolbarProps<T> {
+  /** lif only: laid over the bar row (a selection bar). The row keeps its room and hides while this holds a `[data-slot=row-cover]` element. */
+  cover?: ReactNode
   /** The view's state; the toolbar reads search, include and exclude values and sort keys. */
   state: DataViewState
   /** Gets the whole next state. */
@@ -188,6 +190,7 @@ export function DataViewToolbar<T>({
   extraChips,
   clear = clearAll,
   active: activeGiven,
+  cover,
 }: DataViewToolbarProps<T>) {
   const labels = useMemo(() => ({ ...DEFAULT_LABELS, ...given }), [given])
   const root = useRef<HTMLDivElement>(null)
@@ -241,7 +244,8 @@ export function DataViewToolbar<T>({
   )
 
   return (
-    <div ref={root} className={cn("@container flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
+    <div ref={root} className={cn("@container relative z-20 flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
+      <div className="relative has-data-[slot=row-cover]:*:first:invisible">
       <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 max-[28rem]:gap-x-1">
         {before}
         <div className="text-sm">{result}</div>
@@ -271,6 +275,8 @@ export function DataViewToolbar<T>({
             </Fragment>
           ))}
         {after}
+      </div>
+      {cover}
       </div>
       {(chips.length > 0 || active || extraChips) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">

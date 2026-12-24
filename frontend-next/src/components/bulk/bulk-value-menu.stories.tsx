@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { BulkValueMenu } from './bulk-value-menu';
 
@@ -39,6 +40,35 @@ export const stateOff: Story = {
     const button = within(canvasElement).getByRole('button', { name: 'Size' });
     await expect(button).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(button);
+    await expect(screen.queryByRole('menu')).toBeNull();
+  }
+};
+
+/** The host turns the field off while the list is open; on again, the list stays closed. */
+function Reconnecting(args: Parameters<typeof BulkValueMenu>[0]) {
+  const [off, setOff] = useState<string | null>(null);
+  return (
+    <>
+      <BulkValueMenu {...args} disabled={off} />
+      <button type="button" onClick={() => setOff(off === null ? 'The server refuses changes.' : null)}>
+        Toggle writes
+      </button>
+    </>
+  );
+}
+
+/** Off closes an open list for good: it does not come back by itself when the field is on again. */
+export const interactionOffWhileOpen: Story = {
+  render: Reconnecting,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Size' }));
+    await screen.findByRole('menu');
+    const toggle = canvas.getByText('Toggle writes');
+    toggle.click();
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    toggle.click();
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Size' })).not.toHaveAttribute('aria-disabled'));
     await expect(screen.queryByRole('menu')).toBeNull();
   }
 };

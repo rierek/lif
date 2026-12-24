@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { ParentPicker } from '@/components/item-picker/parent-picker';
 import { MENU_FOOTER } from '@/components/ui/menu-surface';
 import { Popover, PopoverRow } from '@/components/ui/popover';
@@ -49,14 +49,16 @@ export function BulkParentMenu({ rows, disabled = null, onPick, onClear, onCreat
 // Its own component, so the set of checked IDs is stable while the panel is open (the picker asks the server for it).
 function ParentPanel({ rows, onPick, onClear, onCreate, fetchIds }: Omit<BulkParentMenuProps, 'disabled'>) {
   const parentFor = useMemo(() => ({ items: rows.map((row) => row.id) }), [rows]);
+  // The list opens below the whole panel: "No parent" at its foot stays in reach.
+  const panel = useRef<HTMLDivElement>(null);
   return (
-    <>
+    <div ref={panel} className="grid gap-1">
       <div className="p-1">
-        <ParentPicker parentFor={parentFor} label="Parent of the checked items" autoFocus fetchIds={fetchIds} onPick={onPick} onCreate={onCreate} />
+        <ParentPicker parentFor={parentFor} label="Parent of the checked items" autoFocus noteAtOnce popupAnchor={panel} fetchIds={fetchIds} onPick={onPick} onCreate={onCreate} />
       </div>
       <span className={MENU_FOOTER}>
         <PopoverRow onClick={onClear}>No parent</PopoverRow>
       </span>
-    </>
+    </div>
   );
 }

@@ -1,13 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import { BatchError } from '@/lib/mutate';
-import { bulkChanges, checkedRows, linkedTo, linkIndex, outcomeOf } from './bulk-model';
+import { bulkChanges, checkedRows, failureText, linkedTo, linkIndex, outcomeOf, previewText, sharedFailure, undoOutcome } from './bulk-model';
 
 const row = (id: string, rest: Partial<Row> = {}) => ({ id, etag: `e-${id}`, status: 'todo', type: 'task', priority: '', tags: [], blockingIds: [], blockedByIds: [], ...rest }) as Row;
 
 describe('checkedRows', () => {
   it('keeps only the checked rows the list shows, in the order of the list', () => {
     expect(checkedRows(new Set(['b', 'a', 'gone']), [row('a'), row('b'), row('c')]).map((r) => r.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('report texts', () => {
+  const failure = (id: string, code: string, message: string) => ({ id, code, message });
+
+  it('a conflict reads as on the conflict banner, without the etags of the server', () => {
+    expect(failureText(failure('a', 'CONFLICT', 'etag mismatch: provided x, current is y'))).toBe('This item changed on disk since you opened it.');
+    expect(failureText(failure('a', 'VALIDATION_ERROR', 'no such tag'))).toBe('no such tag');
+  });
+
+  it('says a text once only when several items share it', () => {
+    expect(sharedFailure([failure('a', 'CONFLICT', 'one'), failure('b', 'CONFLICT', 'two')])).toBe('This item changed on disk since you opened it.');
+    expect(sharedFailure([failure('a', 'X', 'one'), failure('b', 'X', 'two')])).toBeNull();
+    expect(sharedFailure([failure('a', 'X', 'one')])).toBeNull();
+  });
+
+  it('an Undo that stopped midway is marked as one, a refused Undo undid nothing', () => {
+    const stopped = new BatchError('write failed', 'FILE_ERROR', [failure('b', 'FILE_ERROR', 'disk full')], [{ id: 'a', etag: 'n' }], []);
+    expect(undoOutcome(stopped)).toMatchObject({ kind: 'partial', undo: true, changed: 1, notChanged: 1 });
+    expect(undoOutcome(new BatchError('no', 'CONFLICT', [failure('a', 'CONFLICT', 'etag')], [], [])).kind).toBe('undo-refused');
+  });
+
+  it('leaves out "already 0"', () => {
+    expect(previewText(3, 3)).toBe('changes 3');
+    expect(previewText(1, 3)).toBe('changes 1 · already 2');
   });
 });
 

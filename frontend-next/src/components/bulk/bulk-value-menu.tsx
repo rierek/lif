@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Icon } from '@/components/ui/icon';
 import type { Glyph } from '@/lib/glyphs';
+import { previewText } from './bulk-model';
 
 type BulkValueMenuProps = {
   /** The name of the field ("Status"): the button and the list. */
@@ -24,8 +25,10 @@ type BulkValueMenuProps = {
 export function BulkValueMenu({ label, choices, total, changes, disabled = null, onPick }: BulkValueMenuProps) {
   const [open, setOpen] = useState(false);
   const off = disabled !== null;
+  // Off closes the list for good: it must not come back by itself when the writes are on again.
+  if (open && off) setOpen(false);
   return (
-    <DropdownMenu open={open && !off} onOpenChange={(next) => setOpen(next && !off)}>
+    <DropdownMenu open={open} onOpenChange={(next) => setOpen(next && !off)}>
       <DropdownMenuTrigger
         render={
           <Button appearance="outline" size="small" title={disabled ?? undefined} aria-disabled={off || undefined}>
@@ -39,7 +42,7 @@ export function BulkValueMenu({ label, choices, total, changes, disabled = null,
           choices.map(({ value, glyph }) => {
             const count = changes(value);
             return (
-              <DropdownMenuItem key={value} glyph={glyph} detail={`changes ${count} · already ${total - count}`} disabled={count === 0 || undefined} onClick={() => onPick(value)}>
+              <DropdownMenuItem key={value} glyph={glyph} detail={previewText(count, total)} disabled={count === 0 || undefined} onClick={() => onPick(value)}>
                 {value}
               </DropdownMenuItem>
             );

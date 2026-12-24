@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Popover, PopoverHeading, PopoverRow } from './popover';
 
@@ -49,6 +50,35 @@ export const stateOff: Story = {
     await expect(button).toHaveAttribute('aria-disabled', 'true');
     await expect(button).toHaveAccessibleDescription('The server refuses changes.');
     await userEvent.click(button);
+    await expect(screen.queryByRole('dialog')).toBeNull();
+  }
+};
+
+/** The host turns the button off while the panel is open; on again, the panel stays closed. */
+function Reconnecting(args: Parameters<typeof Popover>[0]) {
+  const [off, setOff] = useState<string | null>(null);
+  return (
+    <>
+      <Popover {...args} disabled={off} />
+      <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => setOff(off === null ? 'The server refuses changes.' : null)}>
+        Toggle writes
+      </button>
+    </>
+  );
+}
+
+/** Off closes an open panel for good: it does not come back by itself when the button is on again. */
+export const interactionOffWhileOpen: Story = {
+  render: Reconnecting,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Tags' }));
+    await screen.findByRole('dialog');
+    const toggle = canvas.getByText('Toggle writes');
+    toggle.click();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    toggle.click();
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Tags' })).not.toHaveAttribute('aria-disabled'));
     await expect(screen.queryByRole('dialog')).toBeNull();
   }
 };

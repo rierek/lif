@@ -19,7 +19,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Tags' }));
-    await userEvent.click(await screen.findByRole('button', { name: /^a11y\s*1$/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^a11y\s*on 1 item$/ }));
     await expect(args.onRemove).toHaveBeenCalledWith('a11y');
   }
 };
@@ -39,7 +39,7 @@ export const interactionAddTag: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Tags' }));
     const field = await screen.findByRole('combobox', { name: 'Add a tag to the checked items' });
     await userEvent.type(field, 'fresh');
-    await userEvent.click(await screen.findByRole('option', { name: /Add “fresh” as a new tag · changes 2 · already 0/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Add “fresh” as a new tag · changes 2$/ }));
     await expect(args.onAdd).toHaveBeenCalledWith('fresh');
   }
 };

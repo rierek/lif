@@ -20,7 +20,7 @@ test.describe('bulk field actions', () => {
     await expect(app.bulk.menu('Status').getByRole('menuitem')).toHaveText([
       'in-progresschanges 2 · already 1',
       'todochanges 1 · already 2',
-      'draftchanges 3 · already 0'
+      'draftchanges 3'
     ]);
     await app.bulk.choice('in-progress').click();
     await expect(app.bulk.done()).toHaveText('Changed 2 items');
@@ -62,13 +62,58 @@ test.describe('bulk field actions', () => {
     await expect(app.bulk.failures()).toHaveCount(1);
     await expect(app.bulk.failures()).toContainText(b);
     await expect(app.bulk.failures()).toContainText('Fld R2');
-    await expect(app.bulk.failures()).toContainText('etag mismatch');
+    // A conflict reads as on the conflict banner of the drawer, with no etag of the server.
+    await expect(app.bulk.failures()).toContainText('This item changed on disk since you opened it.');
+    await expect(app.bulk.problem()).not.toContainText('etag');
     expect(metaOf(lif, a)()).toContain('status: todo');
     await app.bulk.again().click();
     await expect(app.bulk.done()).toHaveText('Changed 2 items');
     await expect(app.bulk.problem()).toBeHidden();
     await expect.poll(metaOf(lif, a)).toContain('status: in-progress');
     await expect.poll(metaOf(lif, b)).toContain('status: in-progress');
+  });
+
+  test('the menus and Clear wait until the write is answered', async ({ page, lif, app }) => {
+    await lif.create('Fld W1', { status: 'todo' });
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(
+      (url) => url.pathname.endsWith('/api/graphql'),
+      async (route) => {
+        if (/UpdateItems/.test(route.request().postData() ?? '')) await answered;
+        await route.fallback();
+      }
+    );
+    await app.goto('/items');
+    await app.bulk.box('Fld W1').check();
+    await app.bulk.action('Status').click();
+    await app.bulk.choice('in-progress').click();
+    for (const name of ['Status', 'Type', 'Priority', 'Tags', 'Parent', 'Blocked by', 'Blocking']) await expect(app.bulk.action(name)).toHaveAttribute('aria-disabled', 'true');
+    await expect(app.bulk.clear()).toHaveAttribute('aria-disabled', 'true');
+    await app.bulk.clear().click({ force: true });
+    await expect(app.bulk.count()).toHaveText('1 selected');
+    answer();
+    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.action('Status')).not.toHaveAttribute('aria-disabled');
+    await expect(app.bulk.clear()).not.toHaveAttribute('aria-disabled');
+  });
+
+  test('a row menu acts on its own row while others are checked', async ({ lif, app }) => {
+    const a = await lif.create('Fld M1', { status: 'todo' });
+    const b = await lif.create('Fld M2', { status: 'todo' });
+    const c = await lif.create('Fld M3', { status: 'todo' });
+    await app.goto('/items');
+    await app.bulk.box('Fld M1').check();
+    await app.bulk.box('Fld M2').check();
+    await app.items.rowMenu('Fld M3').click();
+    await app.items.menuEntry('Delete').click();
+    await app.items.deleteDialog().getByRole('button', { name: 'Move to trash' }).click();
+    await expect(app.items.notice()).toContainText('Moved “Fld M3” to the trash.');
+    await expect(app.items.row('Fld M3')).toHaveCount(0);
+    await expect(app.bulk.count()).toHaveText('2 selected');
+    expect(metaOf(lif, a)()).toContain('status: todo');
+    expect(metaOf(lif, b)()).toContain('status: todo');
+    expect(() => lif.run(['show', c])).toThrow();
   });
 
   test('a refusal that is not a conflict offers no Apply again', async ({ page, lif, app }) => {

@@ -77,9 +77,14 @@ function DropdownMenuItem({
     >
       {glyph && <Icon glyph={glyph} size="small" />}
       <span className="grid">
-        <Text variant="body" tone={appearance}>
-          {children}
-        </Text>
+        {/* Off, the label takes the faint colour of the row (`MENU_ROW`), so it is told apart from one that can be picked. */}
+        {disabled === undefined ? (
+          <Text variant="body" tone={appearance}>
+            {children}
+          </Text>
+        ) : (
+          <span className="text-body">{children}</span>
+        )}
         {reason !== undefined && (
           <Text variant="meta" id={id}>
             {reason}
@@ -88,7 +93,7 @@ function DropdownMenuItem({
       </span>
       {detail !== undefined && (
         <span className="ml-auto pl-4">
-          <Text variant="meta">{detail}</Text>
+          {disabled === undefined ? <Text variant="meta">{detail}</Text> : <span className="text-meta">{detail}</span>}
         </span>
       )}
     </Menu.Item>

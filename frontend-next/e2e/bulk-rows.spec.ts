@@ -80,19 +80,20 @@ test.describe('checked rows', () => {
     await expect(app.bulk.count()).toHaveText('44 selected');
   });
 
-  test('a checked row that leaves the view is unchecked and stays so when it returns', async ({ app }, testInfo) => {
+  test('a checked row that leaves the view is unchecked and stays so when it returns', async ({ lif, app }, testInfo) => {
     test.skip(testInfo.project.name === 'phone', 'desk only');
-    await app.bulk.box('Bulk Alpha').check();
+    const id = await lif.create('Bulk Echo', { status: 'todo' });
+    await app.goto('/items?f.status=todo');
+    await app.bulk.box('Bulk Echo').check();
     await app.bulk.box('Bulk Bravo').check();
     await expect(app.bulk.count()).toHaveText('2 selected');
-    await app.page.getByRole('button', { name: 'Search items' }).click();
-    await app.page.getByRole('searchbox').fill('Bravo');
-    await expect(app.items.row('Bulk Alpha')).toBeHidden();
+    lif.run(['update', id, '--status', 'draft']);
+    await expect(app.items.row('Bulk Echo')).toBeHidden();
     await expect(app.bulk.count()).toHaveText('1 selected');
-    await app.page.getByRole('searchbox').fill('');
-    await expect(app.items.row('Bulk Alpha')).toBeVisible();
+    lif.run(['update', id, '--status', 'todo']);
+    await expect(app.items.row('Bulk Echo')).toBeVisible();
     await expect(app.bulk.count()).toHaveText('1 selected');
-    await expect(app.bulk.box('Bulk Alpha')).not.toBeChecked();
+    await expect(app.bulk.box('Bulk Echo')).not.toBeChecked();
     await expect(app.bulk.box('Bulk Bravo')).toBeChecked();
   });
 
@@ -127,14 +128,44 @@ test.describe('checked rows', () => {
     await expect(app.items.drawerTitle('Bulk Delta')).toBeVisible();
   });
 
-  test('the Roadmap view has no box and no bar; the checks are gone when the list returns', async ({ app }, testInfo) => {
+  test('the Roadmap view has no box and no bar; the checks are gone when the list returns', async ({ page, app }, testInfo) => {
     test.skip(testInfo.project.name === 'phone', 'desk only');
-    await app.bulk.box('Bulk Alpha').check();
     await app.items.switchView('Roadmap');
+    await app.items.switchView('List');
+    await app.bulk.box('Bulk Alpha').check();
+    await expect(app.bulk.count()).toHaveText('1 selected');
+    // The bar takes the toolbar's row: the Roadmap is one step back in the history.
+    await page.goBack();
     await expect(app.roadmap.grid()).toBeVisible();
     await expect(app.page.getByRole('checkbox')).toHaveCount(0);
     await expect(app.bulk.bar()).toBeHidden();
-    await app.items.switchView('List');
+    await page.goForward();
     await expect(app.bulk.box('Bulk Alpha')).not.toBeChecked();
+  });
+
+  test('a Shift range takes item rows only, never a heading with its folded or other rows', async ({ lif, app }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'desk only');
+    for (const title of ['Draft one', 'Draft two', 'Draft three']) await lif.create(title, { status: 'draft' });
+    await expect(app.items.row('Draft three')).toBeVisible();
+    const drafts = await app.page.getByRole('checkbox', { name: /^Select Draft/ }).evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label')!.slice(7)));
+    await app.bulk.box(drafts[0]!).check();
+    await app.bulk.box('Bulk Delta').check();
+    await app.bulk.box(drafts[0]!).click({ modifiers: ['Shift'] });
+    // The range between them holds the draft heading and nothing else: the other drafts stay unchecked.
+    const rows = await app.page.getByRole('checkbox', { name: /^Select (Bulk|Draft)/ }).evaluateAll((boxes) => boxes.filter((box) => (box as HTMLInputElement).checked).length);
+    expect(rows).toBe(2);
+    await expect(app.bulk.count()).toHaveText('2 selected');
+  });
+
+  test('screen readers hear the checked rows as selected and their number', async ({ app }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'desk only');
+    await app.items.row('Bulk Delta').click();
+    await app.bulk.box('Bulk Alpha').check();
+    await expect(app.items.table()).toHaveAttribute('aria-multiselectable', 'true');
+    await expect(app.items.row('Bulk Alpha')).toHaveAttribute('aria-selected', 'true');
+    await expect(app.items.domRow('Bulk Bravo')).toHaveAttribute('aria-selected', 'false');
+    await expect(app.items.domRow('Bulk Delta')).toHaveAttribute('aria-selected', 'false');
+    await expect(app.items.selectedRow()).toContainText('Bulk Delta');
+    await expect(app.page.locator('[role=status]', { hasText: '1 selected' })).toHaveCount(1);
   });
 });

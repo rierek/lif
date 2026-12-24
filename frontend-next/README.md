@@ -45,7 +45,7 @@ for i in surface drawer; do diff -B "$FEK/$i/$i.tsx" "src/components/ui/$i.tsx";
 diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 ```
 
-`data-view-toolbar` differs by design: compact mode, `--control-height`, the texts that only the popups show in `POPOVER_LABELS` (they load with the popups), and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37. The Sort naming follows the FEK API of `f2c1764` (`feat/items-screen-polish`): the optional `defaultOrder` phrase and the labels `sortOrder`, `sortOrderSet`, `sortDefault`, `sortNote`; the compact button reads "Sort: Default", then "Sort: Title, 2 keys" (beans-td3t). lif sets `sortDefault` and `sortNote` while a search is on ("Relevance").
+`data-view-toolbar` differs by design: the `cover` slot over the bar row (the bulk bar takes its place without moving the list), compact mode, `--control-height`, the texts that only the popups show in `POPOVER_LABELS` (they load with the popups), and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37. The Sort naming follows the FEK API of `f2c1764` (`feat/items-screen-polish`): the optional `defaultOrder` phrase and the labels `sortOrder`, `sortOrderSet`, `sortDefault`, `sortNote`; the compact button reads "Sort: Default", then "Sort: Title, 2 keys" (beans-td3t). lif sets `sortDefault` and `sortNote` while a search is on ("Relevance").
 
 `data-table` has these lif-only edits; a re-vendor keeps them:
 
@@ -53,6 +53,9 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 - `data-table-model.ts`: `Column.glyph` and `Column.flag`, which the lif filter menus read.
 - `data-table.tsx`: `checkMixed`, the mixed state of a box that stands for several rows (the status headings of the items table); upstream proposal.
 - `data-table.tsx`: the row actions button stays `size-8` under a coarse pointer. The FEK `pointer-coarse:size-11` does not fit the 40 px actions column and makes a phone list scroll sideways; upstream bug.
+- `data-table.tsx`, checked rows (upstream proposals): a grid with boxes is `aria-multiselectable` and `aria-selected` marks the checked rows, the open row has `aria-current`; `checkInRange` keeps a Shift range off group boxes; the head box is mixed while a group box is; a hovered row with boxes is on `group`, a checked one on `inset`; the checkbox column is 44 px and each box a 44 px target under a coarse pointer.
+
+`combobox` has one lif-only prop: `popupAnchor`, the element the list opens below, so a panel's last row stays in reach.
 
 The toolbar's popup texts (`POPOVER_LABELS`) sit in `data-view-toolbar-popovers.tsx`, not in the default labels of the entry file, so they stay out of the first load.
 

@@ -32,6 +32,8 @@ flowchart LR
   Text -->|"variant=meta"| Popover
   BulkLinkMenu["BulkLinkMenu (Molecule)"]
   Popover --> BulkLinkMenu
+  BulkPanel["BulkPanel (Molecule)"]
+  Popover -->|"label=More"| BulkPanel
   BulkParentMenu["BulkParentMenu (Molecule)"]
   Popover --> BulkParentMenu
   BulkTagMenu["BulkTagMenu (Molecule)"]
@@ -71,6 +73,8 @@ None recorded.
 Enter, Space or a click open the panel and the focus goes to its first control. Escape closes it and returns the focus. A disabled button keeps the focus and names the reason.
 
 <Canvas of={Stories.interactionKeyboard} />
+
+<Canvas of={Stories.interactionOffWhileOpen} />
 
 ## Properties
 

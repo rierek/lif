@@ -23,8 +23,9 @@ export function typesOf(ids: readonly string[], rows: ReadonlyMap<string, Row>, 
   return [...types].sort((a, b) => position(a) - position(b) || a.localeCompare(b));
 }
 
-/** The line about what the list leaves out: the live items that are not in the eligible set. */
-export function leftOut(live: number, eligible: number): string {
+/** The line about what the list leaves out: the live items that are not in the eligible set of the `held` items. */
+export function leftOut(live: number, eligible: number, held = 1): string {
   const count = Math.max(0, live - eligible);
-  return `Not shown: ${count} ${count === 1 ? 'item' : 'items'} that cannot hold this item (type rules, own descendants, finished items)`;
+  const these = held === 1 ? 'this item' : `these ${held} items`;
+  return `Not shown: ${count} ${count === 1 ? 'item' : 'items'} that cannot hold ${these} (type rules, own descendants, finished items)`;
 }

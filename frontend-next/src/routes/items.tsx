@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark } from 'lucide-react';
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useMemo, useState } from 'react';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
@@ -20,6 +20,7 @@ import { Stack } from '@/components/ui/stack';
 import { ToastRegion } from '@/components/ui/toast-region';
 import { Text } from '@/components/ui/text';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
+import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useSnapshot } from '@/lib/use-items';
@@ -31,12 +32,12 @@ import { useWorkflow } from '@/lib/workflow';
 
 // The side sheet and its content, the help dialog, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
 // Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
-const BulkBar = lazy(() => import('@/components/bulk/bulk-bar').then((m) => ({ default: m.BulkBar })));
-const ItemActionFlow = lazy(() => import('@/routes/item-action-flow'));
+const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => m.BulkBar));
+const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
 const loadHelp = () => import('@/components/shell/help-dialog');
-const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })));
-const ItemDetails = lazy(() => import('@/routes/item-details'));
-const RoadmapView = lazy(() => import('@/routes/roadmap-view'));
+const HelpDialog = lazyPart(() => loadHelp().then((m) => m.HelpDialog));
+const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
+const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -157,6 +158,14 @@ export function ItemsPage() {
         <Stack gap={3}>
           <PageHeader title="Items" />
           <ItemToolbar
+            cover={
+              (checked.size > 0 || keepBar) &&
+              sheet.desk && (
+                <Suspense fallback={null}>
+                  <BulkBar checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap} onKeep={setKeepBar} />
+                </Suspense>
+              )
+            }
             state={state}
             onChange={change}
             columns={columns}
@@ -200,11 +209,6 @@ export function ItemsPage() {
               </>
             }
           />
-          {(checked.size > 0 || keepBar) && sheet.desk && (
-            <Suspense fallback={null}>
-              <BulkBar checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap} onKeep={setKeepBar} />
-            </Suspense>
-          )}
           {roadmap ? (
             // Only the tree loads on demand; the header and the bar above stand at once.
             <Suspense
@@ -241,7 +245,7 @@ export function ItemsPage() {
             />
           )}
           {/* Always there, empty: a live region announces only text that arrives after it. The message of a delete is rendered into it. */}
-          <ToastRegion>
+          <ToastRegion announce={checked.size > 0 ? `${checked.size} selected` : undefined}>
             {ask && (
               <Suspense fallback={null}>
                 <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} />

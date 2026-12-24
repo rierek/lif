@@ -27,9 +27,11 @@ flowchart LR
   Alert["Alert (Molecule)"]
   Alert --> BulkPanel
   Button["Button (Atom)"]
-  Button -->|"appearance=link, size=small"| BulkPanel
+  Button -->|"size=small, appearance=outline"| BulkPanel
+  Popover["Popover (Molecule)"]
+  Popover -->|"label=More"| BulkPanel
   Text["Text (Atom)"]
-  Text -->|"variant=id, tone=dim, variant=meta"| BulkPanel
+  Text -->|"variant=body, role=status, truncate=true"| BulkPanel
   BulkBar["BulkBar (Organism)"]
   BulkPanel --> BulkBar
   classDef self stroke-width:3px
@@ -39,7 +41,10 @@ flowchart LR
 
 ## Decisions & Information
 
-- A success is a polite status; a refusal or a stop is an alert that names each item with its reason.
+- It takes the place of the toolbar row, in the room of that row: the list never moves (beans-702v, UX review).
+- A success is one polite status line in the row; a refusal or a stop is an alert over the list that names each item with its reason. A reason all items share is said once.
+- A conflict reads as on the conflict banner of the drawer (`CONFLICT_TEXTS`).
+- Menus that do not fit the row go into "More".
 
 ## Variants
 
@@ -103,9 +108,79 @@ Writes are off.
 
 None recorded.
 
+### RefusedAlike
+
+#### Purpose
+
+A refusal that all items share is said once.
+
+#### Preview
+
+<Canvas of={Stories.stateRefusedAlike} />
+
+#### Decisions & Information
+
+None recorded.
+
+### PartialUndo
+
+#### Purpose
+
+An Undo that stopped midway.
+
+#### Preview
+
+<Canvas of={Stories.statePartialUndo} />
+
+#### Decisions & Information
+
+None recorded.
+
+### NothingChecked
+
+#### Purpose
+
+Only the result, with "Close".
+
+#### Preview
+
+<Canvas of={Stories.stateNothingChecked} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Busy
+
+#### Purpose
+
+A write is running.
+
+#### Preview
+
+<Canvas of={Stories.stateBusy} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Narrow
+
+#### Purpose
+
+The row is too narrow for all menus.
+
+#### Preview
+
+<Canvas of={Stories.stateNarrow} />
+
+#### Decisions & Information
+
+None recorded.
+
 ## Accessibility
 
-The bar is a region named "Bulk changes". A button that goes away with its press hands the focus to the count.
+The bar is a region named "Bulk changes". A control that goes away (a button that did its job, the menus with the last checked row) hands the focus to Undo, else to the count, else to "Close". The number of checked rows is said by the page's live region.
 
 <Canvas of={Stories.interactionUndo} />
 

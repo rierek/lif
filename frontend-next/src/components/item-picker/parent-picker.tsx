@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { Text } from '@/components/ui/text';
 import type { ItemFilter } from '@/graphql/writes/generated';
 import { fetchItemIds, type FetchIds } from '@/lib/item-ids';
@@ -30,6 +30,10 @@ export type ParentPickerProps = {
   fetchIds?: FetchIds;
   /** Focuses the input when the picker mounts, for one opened on request. */
   autoFocus?: boolean;
+  /** Asks for the eligible set on mount and says what is left out at once, not only while the list is open: nothing moves on typing. */
+  noteAtOnce?: boolean;
+  /** The list opens below this element instead of the input, so it covers nothing between them. */
+  popupAnchor?: RefObject<HTMLElement | null>;
 };
 
 const filterOf = (parentFor: ParentFor): ItemFilter =>
@@ -41,7 +45,7 @@ const filterOf = (parentFor: ParentFor): ItemFilter =>
  * that answer also serves the list while no text is typed. The note is the description of the input, so a screen reader hears it while
  * the list hides the rest of the page.
  */
-export function ParentPicker({ parentFor, label, exclude, onPick, onCreate, onOpenChange, fetchIds = fetchItemIds, autoFocus }: ParentPickerProps) {
+export function ParentPicker({ parentFor, label, exclude, onPick, onCreate, onOpenChange, fetchIds = fetchItemIds, autoFocus, noteAtOnce = false, popupAnchor }: ParentPickerProps) {
   const workflow = useWorkflow();
   const filter = useMemo(() => filterOf(parentFor), [parentFor]);
   const [eligible, setEligible] = useState<readonly string[] | undefined>();
@@ -49,10 +53,7 @@ export function ParentPicker({ parentFor, label, exclude, onPick, onCreate, onOp
   const noteId = useId();
   const whole = useRef<Promise<readonly string[]> | undefined>(undefined);
 
-  const openChange = (next: boolean) => {
-    setOpen(next);
-    onOpenChange?.(next);
-    if (!next) return;
+  const ask = () => {
     const set = fetchIds(filter);
     whole.current = set;
     set.then(
@@ -60,17 +61,30 @@ export function ParentPicker({ parentFor, label, exclude, onPick, onCreate, onOp
       () => whole.current === set && setEligible(undefined)
     );
   };
+  useEffect(() => {
+    if (noteAtOnce) ask();
+  }, [noteAtOnce, filter]);
+  const openChange = (next: boolean) => {
+    setOpen(next);
+    onOpenChange?.(next);
+    if (next) ask();
+  };
   const share: FetchIds = (asked, signal) => (asked.search || !whole.current ? fetchIds(asked, signal) : whole.current);
 
   const rows = liveStore.getSnapshot().rows;
   const types = eligible && typesOf(eligible, rows, (type) => workflow.type(type).order);
   const made = types?.[0];
+  const held = 'items' in parentFor && typeof parentFor.items !== 'string' ? parentFor.items.length : 1;
+  const noted = noteAtOnce || open;
   return (
     <div className="grid w-full gap-2">
-      {open && (
-        <Text variant="meta" id={noteId} data-testid="picker-scope">
-          {types ? `Shows: ${types.join(', ') || 'nothing'}. ${leftOut(rows.size, eligible!.length)}.` : 'Checking which items can hold this.'}
-        </Text>
+      {noted && (
+        // With the note at once it keeps the room of its full text, so the field under it stays where it is when the answer arrives.
+        <div className={noteAtOnce ? 'min-h-12' : undefined}>
+          <Text variant="meta" id={noteId} data-testid="picker-scope">
+            {types ? `Shows: ${types.join(', ') || 'nothing'}. ${leftOut(rows.size, eligible!.length, held)}.` : 'Checking which items can hold this.'}
+          </Text>
+        </div>
       )}
       <ItemPicker
         filter={filter}
@@ -82,7 +96,8 @@ export function ParentPicker({ parentFor, label, exclude, onPick, onCreate, onOp
         fetchIds={share}
         onOpenChange={openChange}
         autoFocus={autoFocus}
-        describedBy={open ? noteId : undefined}
+        describedBy={noted ? noteId : undefined}
+        popupAnchor={popupAnchor}
       />
     </div>
   );

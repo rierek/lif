@@ -1,4 +1,5 @@
 import { test, expect } from './app';
+import { answerBatchOnce } from './bulk';
 
 // Undo of the last bulk change (desk only).
 
@@ -103,7 +104,7 @@ test.describe('bulk undo', () => {
     await expect.poll(etagOf).not.toBe(etag);
     await app.bulk.undo().click();
     await expect(app.bulk.problem()).toContainText('Nothing was undone.');
-    await expect(app.bulk.problem()).toContainText('changed since');
+    await expect(app.bulk.problem()).toContainText('This item changed on disk since you opened it.');
     await expect(app.bulk.failures()).toHaveCount(1);
     await expect(app.bulk.failures()).toContainText('Uf B');
     expect(metaOf(lif, a)()).toContain('status: in-progress');
@@ -123,20 +124,21 @@ test.describe('bulk undo', () => {
     await app.bulk.choice('in-progress').click();
     await expect(app.bulk.box('Um A')).toHaveCount(0);
     await expect(app.bulk.done()).toHaveText('Changed 2 items');
-    await expect(app.bulk.count()).toHaveText('0 selected');
+    // With nothing checked the bar reads as the result only.
+    await expect(app.bulk.count()).toHaveCount(0);
     await expect(app.bulk.undo()).toBeVisible();
     await expect(app.bulk.action('Status')).toHaveCount(0);
     await app.bulk.undo().click();
     // Undo removes itself: the focus goes to the bar, not to the page.
-    await expect(app.bulk.count()).toBeFocused();
+    await expect(app.bulk.close()).toBeFocused();
     await expect(app.bulk.done()).toHaveText('Undone 2 items');
     await expect(app.bulk.box('Um A')).toBeVisible();
     await expect(app.bulk.box('Um B')).toBeVisible();
     await expect.poll(metaOf(lif, a)).toContain('status: todo');
     expect(metaOf(lif, b)()).toContain('status: todo');
     await expect(app.bulk.undo()).toHaveCount(0);
-    // Clear closes the bar, and the button went with it: the focus goes to the list.
-    await app.bulk.clear().click();
+    // Close takes the bar away, and the button went with it: the focus goes to the list.
+    await app.bulk.close().click();
     await expect(app.bulk.bar()).toHaveCount(0);
     await expect(page.locator(`${GRID} :focus, ${GRID}:focus`)).toHaveCount(1);
   });
@@ -178,5 +180,37 @@ test.describe('bulk undo', () => {
     await expect(app.bulk.created()).toContainText('was kept');
     await expect.poll(metaOf(lif, a)).not.toContain('parent:');
     expect(lif.run(['list', '--search', 'Uk fresh epic', '--json'])).toContain('Uk fresh epic');
+  });
+
+  test('an Undo that stops midway says how many were undone', async ({ page, lif, app }) => {
+    const ids = [await lif.create('Us A', { status: 'todo' }), await lif.create('Us B', { status: 'todo' })];
+    await app.goto('/items');
+    for (const title of ['Us A', 'Us B']) await app.bulk.box(title).check();
+    await app.bulk.action('Status').click();
+    await app.bulk.choice('in-progress').click();
+    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await answerBatchOnce(page, { code: 'FILE_ERROR', failures: [{ id: ids[1], code: 'FILE_ERROR', message: 'disk full' }], written: [{ id: ids[0], etag: 'n1' }], skipped: [] }, 'write failed');
+    await app.bulk.undo().click();
+    await expect(app.bulk.problem()).toContainText('Undone 1 item, then stopped. 1 item not undone.');
+    await expect(app.bulk.failures()).toContainText(`${ids[1]} Us B: disk full`);
+  });
+
+  test('Undo survives a switch to the Roadmap and back', async ({ page, lif, app }) => {
+    const a = await lif.create('Ur A', { status: 'todo' });
+    await app.goto('/items?view=roadmap');
+    await app.items.switchView('List');
+    await app.bulk.box('Ur A').check();
+    await app.bulk.action('Status').click();
+    await app.bulk.choice('in-progress').click();
+    await expect(app.bulk.undo()).toBeVisible();
+    // The bar takes the toolbar's row, so the view switch is reached through the history.
+    await page.goBack();
+    await expect(app.roadmap.grid()).toBeVisible();
+    await expect(app.bulk.bar()).toHaveCount(0);
+    await expect(app.items.viewSwitch()).toBeVisible();
+    await page.goForward();
+    await app.bulk.undo().click();
+    await expect(app.bulk.done()).toHaveText('Undone 1 item');
+    await expect.poll(metaOf(lif, a)).toContain('status: todo');
   });
 });

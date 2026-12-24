@@ -23,8 +23,10 @@ type PopoverProps = {
 export function Popover({ label, disabled = null, children }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const off = disabled !== null;
+  // Off closes the panel for good: it must not come back by itself when the button is on again.
+  if (open && off) setOpen(false);
   return (
-    <Primitive.Root open={open && !off} onOpenChange={(next) => setOpen(next && !off)}>
+    <Primitive.Root open={open} onOpenChange={(next) => setOpen(next && !off)}>
       <Primitive.Trigger
         render={
           <Button appearance="outline" size="small" title={disabled ?? undefined} aria-disabled={off || undefined}>
@@ -47,6 +49,11 @@ export function Popover({ label, disabled = null, children }: PopoverProps) {
 /** The name of a group of controls or rows in a panel. */
 export function PopoverHeading({ children }: { children: string }) {
   return <span className={MENU_HEADING}>{children}</span>;
+}
+
+/** Rows that may be many: about eight show, the others scroll. */
+export function PopoverList({ children }: { children: ReactNode }) {
+  return <div className="grid max-h-[calc(8*var(--control-height))] overflow-y-auto">{children}</div>;
 }
 
 /** One action of a panel, on the look of a menu row: its name and, at the end, a short note. */

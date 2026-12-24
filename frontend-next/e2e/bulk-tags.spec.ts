@@ -20,7 +20,7 @@ test.describe('bulk tags', () => {
     await app.bulk.tagField().click();
     // "beta" is on a row that is not checked; the counts are of the checked rows.
     await expect(app.bulk.tagOption('alpha')).toContainText('changes 1 · already 1');
-    await expect(app.bulk.tagOption('beta')).toContainText('changes 2 · already 0');
+    await expect(app.bulk.tagOption('beta')).toHaveText(/^beta\s*changes 2$/);
     await app.bulk.tagOption('beta').click();
     await expect(app.bulk.done()).toHaveText('Changed 2 items');
     await expect.poll(metaOf(lif, a)).toMatch(/beta/);
@@ -39,7 +39,7 @@ test.describe('bulk tags', () => {
     await app.bulk.tagField().fill('fresh');
     await expect(app.bulk.tagOption('fresh')).toContainText('changes 1 · already 1');
     await app.bulk.tagField().fill('brand-new');
-    await app.bulk.option(/^Add “brand-new” as a new tag · changes 2 · already 0/).click();
+    await app.bulk.option(/^Add “brand-new” as a new tag · changes 2$/).click();
     await expect(app.bulk.done()).toHaveText('Changed 2 items');
     await expect.poll(metaOf(lif, a)).toMatch(/brand-new/);
     await expect.poll(metaOf(lif, b)).toMatch(/brand-new/);
@@ -55,8 +55,8 @@ test.describe('bulk tags', () => {
     await app.bulk.action('Tags').click();
     await expect(app.bulk.removeTag('three')).toHaveCount(0);
     // The number is how many checked items have the tag.
-    await expect(app.bulk.removeTag('one')).toHaveText(/one\s*1/);
-    await expect(app.bulk.removeTag('two')).toHaveText(/two\s*2/);
+    await expect(app.bulk.removeTag('one')).toHaveText(/one\s*on 1 item/);
+    await expect(app.bulk.removeTag('two')).toHaveText(/two\s*on 2 items/);
     await app.bulk.removeTag('two').click();
     await expect(app.bulk.done()).toHaveText('Changed 2 items');
     await expect.poll(metaOf(lif, a)).not.toMatch(/two/);
@@ -75,7 +75,8 @@ test.describe('bulk tags', () => {
     await app.bulk.tagField().fill('UPPER');
     await app.bulk.option(/^Add “UPPER” as a new tag/).click();
     await expect(app.bulk.problem()).toContainText('Nothing was changed.');
-    await expect(app.bulk.failures().first()).toContainText(/tag/i);
+    // Both are refused for the same reason: it is said once.
+    await expect(app.bulk.shared()).toContainText(/Refused for these 2 items: .*tag/i);
     expect(metaOf(lif, a)()).not.toMatch(/UPPER/i);
   });
 

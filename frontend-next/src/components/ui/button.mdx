@@ -33,7 +33,7 @@ flowchart LR
   Breadcrumb["Breadcrumb (Molecule)"]
   Button -->|"appearance=link, size=small"| Breadcrumb
   BulkPanel["BulkPanel (Molecule)"]
-  Button -->|"appearance=link, size=small"| BulkPanel
+  Button -->|"size=small, appearance=outline"| BulkPanel
   BulkValueMenu["BulkValueMenu (Molecule)"]
   Button -->|"appearance=outline, size=small"| BulkValueMenu
   Chip["Chip (Molecule)"]
@@ -68,6 +68,8 @@ flowchart LR
   Button --> Items
   ItemSideSheet["ItemSideSheet (Organism)"]
   Button -->|"size=small, label=Edit item"| ItemSideSheet
+  LoadFailed["LoadFailed (Molecule)"]
+  Button -->|"appearance=outline"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
   ParentField["ParentField (Molecule)"]

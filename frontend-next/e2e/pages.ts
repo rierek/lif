@@ -96,7 +96,7 @@ export class ItemsPage {
   /** The link a relation row of a drawer holds: its title, with the address of the item. */
   relation = (drawer: string, title: string) => this.drawerOf(drawer).getByRole('row', { name: new RegExp(title) }).getByRole('link', { name: title });
   /** The row of the open item. */
-  selectedRow = () => this.page.locator('tbody tr[aria-selected="true"]');
+  selectedRow = () => this.page.locator('tbody tr[aria-current="true"]');
   details = (): Locator => this.page.getByTestId('details');
   /** The menu button of a row of the table (the DOM table: the modal drawer hides the list from the accessibility tree). */
   rowMenu = (title: string) => this.domRow(title).getByRole('button', { name: /Row actions/ });
@@ -134,6 +134,10 @@ export class BulkBarPage {
   bar = () => this.page.getByRole('region', { name: 'Bulk changes' });
   count = () => this.page.getByTestId('bulk-count');
   clear = () => this.bar().getByRole('button', { name: 'Clear' });
+  /** The same button once nothing is checked. */
+  close = () => this.bar().getByRole('button', { name: 'Close' });
+  /** The menus that do not fit the row are in "More". */
+  more = () => this.bar().getByRole('button', { name: 'More' });
   /** The button of one menu of the bar: Status, Type, Priority, Tags, Parent, Blocked by, Blocking. */
   action = (name: string) => this.bar().getByRole('button', { name, exact: true });
   menu = (name: string) => this.page.getByRole('menu', { name });
@@ -147,7 +151,7 @@ export class BulkBarPage {
   tagField = () => this.panel('Tags').getByRole('combobox', { name: 'Add a tag to the checked items' });
   tagOption = (tag: string) => this.option(new RegExp(`^${tag}\\s*changes`));
   /** A row "Remove a tag" of the Tags panel: the tag and how many checked items have it. */
-  removeTag = (tag: string) => this.panel('Tags').getByRole('button', { name: new RegExp(`^${tag}\\s*\\d+$`) });
+  removeTag = (tag: string) => this.panel('Tags').getByRole('button', { name: new RegExp(`^${tag}\\s*on \\d+ items?$`) });
 
   parentField = () => this.panel('Parent').getByRole('combobox', { name: 'Parent of the checked items' });
   parentScope = () => this.page.getByTestId('picker-scope');
@@ -161,6 +165,8 @@ export class BulkBarPage {
   created = () => this.page.getByTestId('bulk-created');
   problem = () => this.page.getByTestId('bulk-problem');
   failures = () => this.page.getByTestId('bulk-failure');
+  /** The one text of refusals that are all alike. */
+  shared = () => this.page.getByTestId('bulk-shared');
   again = () => this.bar().getByRole('button', { name: 'Apply again' });
   dismiss = () => this.bar().getByRole('button', { name: 'Dismiss' });
   undo = () => this.page.getByTestId('bulk-undo');

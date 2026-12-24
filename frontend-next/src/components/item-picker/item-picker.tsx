@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type RefObject } from 'react';
 import { Combobox } from '@/components/combobox/combobox';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
@@ -33,6 +33,8 @@ export type ItemPickerProps = {
   autoFocus?: boolean;
   /** The id of a note that describes the field; it is read with the field while the list is open. */
   describedBy?: string;
+  /** The list opens below this element instead of the input, so it covers nothing between them. */
+  popupAnchor?: RefObject<HTMLElement | null>;
 };
 
 /**
@@ -40,7 +42,7 @@ export type ItemPickerProps = {
  * come from the live store, so a title that changed shows at once. Each option shows the status, the title, the type and the ID; the list
  * shows the first 50 and says how many more there are.
  */
-export function ItemPicker({ filter, label, exclude, onPick, onCreate, labels, fetchIds = fetchItemIds, onOpenChange, autoFocus, describedBy }: ItemPickerProps) {
+export function ItemPicker({ filter, label, exclude, onPick, onCreate, labels, fetchIds = fetchItemIds, onOpenChange, autoFocus, describedBy, popupAnchor }: ItemPickerProps) {
   const labelId = useId();
   const workflow = useWorkflow();
   const loadItems = async (query: string, signal: AbortSignal): Promise<readonly Row[]> => {
@@ -58,6 +60,7 @@ export function ItemPicker({ filter, label, exclude, onPick, onCreate, labels, f
         aria-labelledby={labelId}
         aria-describedby={describedBy}
         autoFocus={autoFocus}
+        popupAnchor={popupAnchor}
         loadItems={loadItems}
         value={null}
         onValueChange={(row) => row && onPick(row.id)}

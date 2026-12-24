@@ -52,7 +52,7 @@ test.describe('bulk links', () => {
     await app.bulk.action('Blocked by').click();
     // One linked item, with the number of checked items linked to it.
     await expect(app.bulk.removeLinks('Blocked by')).toHaveCount(1);
-    await expect(app.bulk.removeLinks('Blocked by')).toHaveText(new RegExp(`Lr X ${x}\\s*2`));
+    await expect(app.bulk.removeLinks('Blocked by')).toHaveText(new RegExp(`Lr X ${x}\\s*on 2 items`));
     await app.bulk.removeLinks('Blocked by').click();
     await expect(app.bulk.done()).toHaveText('Changed 2 items');
     await expect.poll(metaOf(lif, a)).not.toContain(x);

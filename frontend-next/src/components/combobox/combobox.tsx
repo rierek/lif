@@ -68,6 +68,8 @@ export type ComboboxProps<T> = Source<T> & Choice<T> & Name & {
   /** Focuses the input when the combobox mounts, for one opened on request. */
   autoFocus?: boolean
   className?: string
+  /** lif only: the list opens below this element (default the input), for a field with actions under it that the list must not cover. */
+  popupAnchor?: React.RefObject<HTMLElement | null>
 }
 
 /** The option that stands for "create the typed text" in the list; it is never a value. */
@@ -219,7 +221,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
         input
       )}
       <ComboboxPrimitive.Portal>
-        <ComboboxPrimitive.Positioner sideOffset={4} anchor={multiple ? anchor : undefined} className="z-50">
+        <ComboboxPrimitive.Positioner sideOffset={4} anchor={multiple ? anchor : props.popupAnchor} className="z-50">
           <ComboboxPrimitive.Popup className={popupClass}>
             <ComboboxPrimitive.Status className="sr-only">{listed ? null : labels.results(shown.length + more)}</ComboboxPrimitive.Status>
             <ComboboxPrimitive.Empty className={noteClass}>{note}</ComboboxPrimitive.Empty>

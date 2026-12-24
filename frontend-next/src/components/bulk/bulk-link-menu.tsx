@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import { ItemPicker } from '@/components/item-picker/item-picker';
 import { rowsOf } from '@/components/item-picker/model';
-import { Popover, PopoverHeading, PopoverRow } from '@/components/ui/popover';
+import { Popover, PopoverHeading, PopoverList, PopoverRow } from '@/components/ui/popover';
 import { Text } from '@/components/ui/text';
 import type { FetchIds } from '@/lib/item-ids';
 import type { Row } from '@/lib/live-store';
 import { useSnapshot } from '@/lib/use-items';
-import { linkedTo, linkIndex } from './bulk-model';
+import { linkedTo, linkIndex, onItems } from './bulk-model';
 
 type BulkLinkMenuProps = {
   /** The link direction of the checked items. */
@@ -65,14 +65,16 @@ function LinkPanel({ direction, rows, onAdd, onRemove, fetchIds }: Omit<BulkLink
       </div>
       <PopoverHeading>{`Remove ${name}`}</PopoverHeading>
       {removable.length === 0 && <Text variant="meta">No links to remove.</Text>}
-      {removable.map((row) => (
-        <PopoverRow key={row.id} detail={linked.get(row.id)} onClick={() => onRemove(row.id)}>
-          {row.title}{' '}
-          <Text variant="id" tone="dim">
-            {row.id}
-          </Text>
-        </PopoverRow>
-      ))}
+      <PopoverList>
+        {removable.map((row) => (
+          <PopoverRow key={row.id} detail={onItems(linked.get(row.id)!)} onClick={() => onRemove(row.id)}>
+            {row.title}{' '}
+            <Text variant="id" tone="dim">
+              {row.id}
+            </Text>
+          </PopoverRow>
+        ))}
+      </PopoverList>
     </>
   );
 }

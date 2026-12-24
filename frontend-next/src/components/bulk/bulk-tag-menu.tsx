@@ -1,9 +1,9 @@
 import { Combobox } from '@/components/combobox/combobox';
-import { Popover, PopoverHeading, PopoverRow } from '@/components/ui/popover';
+import { Popover, PopoverHeading, PopoverList, PopoverRow } from '@/components/ui/popover';
 import { Text } from '@/components/ui/text';
 import { tagOptions } from '@/components/find/facet-state';
 import type { Row } from '@/lib/live-store';
-import { bulkChanges } from './bulk-model';
+import { bulkChanges, onItems, previewText } from './bulk-model';
 
 type BulkTagMenuProps = {
   /** The checked items. */
@@ -47,10 +47,7 @@ export function BulkTagMenu({ rows, options, disabled = null, onAdd, onRemove }:
 
 // Its own component, so the counts are worked out only while the panel is open.
 function TagPanel({ rows, options, onAdd, onRemove }: Omit<BulkTagMenuProps, 'disabled'>) {
-  const preview = (tag: string) => {
-    const count = bulkChanges(rows, 'addTags', tag).length;
-    return `changes ${count} · already ${rows.length - count}`;
-  };
+  const preview = (tag: string) => previewText(bulkChanges(rows, 'addTags', tag).length, rows.length);
   const present = tagOptions(rows);
   return (
     <>
@@ -74,11 +71,13 @@ function TagPanel({ rows, options, onAdd, onRemove }: Omit<BulkTagMenuProps, 'di
       />
       <PopoverHeading>Remove a tag</PopoverHeading>
       {present.length === 0 && <Text variant="meta">No tags on the checked items.</Text>}
-      {present.map((tag) => (
-        <PopoverRow key={tag} detail={bulkChanges(rows, 'removeTags', tag).length} onClick={() => onRemove(tag)}>
-          {tag}
-        </PopoverRow>
-      ))}
+      <PopoverList>
+        {present.map((tag) => (
+          <PopoverRow key={tag} detail={onItems(bulkChanges(rows, 'removeTags', tag).length)} onClick={() => onRemove(tag)}>
+            {tag}
+          </PopoverRow>
+        ))}
+      </PopoverList>
     </>
   );
 }

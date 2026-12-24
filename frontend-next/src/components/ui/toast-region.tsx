@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 type ToastRegionProps = {
   /** The messages (`Toast`) of the page; none most of the time. */
   children?: ReactNode;
+  /** A state the screen shows elsewhere, said here without being seen (the number of checked rows). */
+  announce?: string;
 };
 
 /**
@@ -11,9 +13,10 @@ type ToastRegionProps = {
  * and no clicks itself. On a desktop it keeps the left edge it has in the page, whatever the width of the navigation; on a phone it
  * spans the width above the bottom bar.
  */
-export function ToastRegion({ children }: ToastRegionProps) {
+export function ToastRegion({ children, announce }: ToastRegionProps) {
   return (
     <div role="status" className="pointer-events-none fixed inset-x-3 bottom-20 z-50 md:inset-x-auto md:bottom-4">
+      {announce && <span className="sr-only">{announce}</span>}
       {children}
     </div>
   );

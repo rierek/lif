@@ -37,8 +37,10 @@ export function ValueMenu({ field, value, choices, children, appearance = 'ghost
   const [open, setOpen] = useState(false);
   const name = choices.find((choice) => choice.value === value)?.label ?? value;
   const off = disabled !== null;
+  // Off closes the list for good: it must not come back by itself when the field is on again.
+  if (open && off) setOpen(false);
   return (
-    <DropdownMenu open={open && !off} onOpenChange={(next) => setOpen(next && !off)}>
+    <DropdownMenu open={open} onOpenChange={(next) => setOpen(next && !off)}>
       <DropdownMenuTrigger
         render={
           <Button

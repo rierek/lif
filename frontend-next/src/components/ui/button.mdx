@@ -32,6 +32,10 @@ flowchart LR
   Button -->|"label=App settings"| AppSettingsMenu
   Breadcrumb["Breadcrumb (Molecule)"]
   Button -->|"appearance=link, size=small"| Breadcrumb
+  BulkPanel["BulkPanel (Molecule)"]
+  Button -->|"size=small, appearance=outline"| BulkPanel
+  BulkValueMenu["BulkValueMenu (Molecule)"]
+  Button -->|"appearance=outline, size=small"| BulkValueMenu
   Chip["Chip (Molecule)"]
   Button -->|"size=small"| Chip
   ConflictBanner["ConflictBanner (Molecule)"]
@@ -64,10 +68,14 @@ flowchart LR
   Button --> Items
   ItemSideSheet["ItemSideSheet (Organism)"]
   Button -->|"size=small, label=Edit item"| ItemSideSheet
+  LoadFailed["LoadFailed (Molecule)"]
+  Button -->|"appearance=outline"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
   ParentField["ParentField (Molecule)"]
   Button -->|"appearance=link, size=small, label=Remove parent"| ParentField
+  Popover["Popover (Molecule)"]
+  Button -->|"appearance=outline, size=small, appearance=ghost"| Popover
   ReadyToggle["ReadyToggle (Molecule)"]
   Button -->|"label=Ready"| ReadyToggle
   RoadmapView["RoadmapView (Page)"]

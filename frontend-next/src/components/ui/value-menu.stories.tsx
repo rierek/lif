@@ -96,3 +96,32 @@ export const interactionKeyboard: Story = {
     await expect(args.onPick).toHaveBeenCalledWith('small');
   }
 };
+
+/** The host turns the field off while the list is open; on again, the list stays closed. */
+function Reconnecting(args: Parameters<typeof ValueMenu>[0]) {
+  const [off, setOff] = useState<string | null>(null);
+  return (
+    <>
+      <ValueMenu {...args} disabled={off} />
+      <button type="button" onClick={() => setOff(off === null ? 'The server refuses changes.' : null)}>
+        Toggle writes
+      </button>
+    </>
+  );
+}
+
+/** Off closes an open list for good: it does not come back by itself when the field is on again. */
+export const interactionOffWhileOpen: Story = {
+  render: Reconnecting,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Size: medium' }));
+    await screen.findByRole('menu');
+    const toggle = canvas.getByText('Toggle writes');
+    toggle.click();
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    toggle.click();
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Size: medium' })).not.toHaveAttribute('aria-disabled'));
+    await expect(screen.queryByRole('menu')).toBeNull();
+  }
+};

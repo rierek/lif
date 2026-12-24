@@ -32,6 +32,7 @@ export interface ItemWrite {
   write: (patch: ItemPatch) => Promise<void>;
   reload: () => void;
   drop: (keys: readonly (keyof ItemPatch)[]) => void;
+  forgetExtra: (key: string) => void;
   keepMine: () => Promise<void>;
   dismiss: () => void;
 }
@@ -51,6 +52,7 @@ export function useItemWrite(id: string): ItemWrite {
       write: (patch: ItemPatch) => itemWriter.write(id, patch),
       reload: () => itemWriter.reload(id),
       drop: (keys: readonly (keyof ItemPatch)[]) => itemWriter.drop(id, keys),
+      forgetExtra: (key: string) => itemWriter.forgetExtra(id, key),
       keepMine: () => itemWriter.keepMine(id),
       dismiss: () => itemWriter.dismiss(id)
     }),

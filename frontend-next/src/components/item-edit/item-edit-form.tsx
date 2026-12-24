@@ -30,6 +30,8 @@ export type ItemEditFormProps = {
   onChange: (patch: ItemPatch) => void;
   /** A new parent, created on Save, of the first eligible type. */
   onCreateParent: (title: string, type: string) => void;
+  /** The extra keys (`ExtraKeysField`), under Parent. */
+  extraKeys?: ReactNode;
   /** What stands above the fields: the conflict banner, the message of a refused write. */
   banner?: ReactNode;
   /** A new number brings the banner into view and focuses it. */
@@ -60,7 +62,7 @@ const CALM: Omit<FormFacts, 'titleEmpty'> = { reason: null, saving: false, refus
  * line that says how the form stands, Cancel and Save (the filled button). It holds no write: the host gives the values, takes each change
  * and saves all of them as one write, so a New item form can use it too.
  */
-export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, onCreateParent, banner, bannerFocus, facts = CALM, onShowMessage, onSaveStay, disabled = null, edge, onSave, onCancel, fetchIds }: ItemEditFormProps) {
+export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, onCreateParent, extraKeys, banner, bannerFocus, facts = CALM, onShowMessage, onSaveStay, disabled = null, edge, onSave, onCancel, fetchIds }: ItemEditFormProps) {
   const workflow = useWorkflow();
   const type = workflow.type(values.type);
   const state = formState({ ...facts, titleEmpty: values.title.trim() === '' });
@@ -144,6 +146,7 @@ export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, 
                 onCreate={onCreateParent}
               />
             </FormField>
+            {extraKeys}
           </Stack>
         }
         main={

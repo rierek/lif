@@ -20,6 +20,15 @@ export interface ItemEdit {
   dirty: boolean;
   /** The parent the form creates on Save, or `null`. */
   newParent: NewParent | null;
+  /** The extra keys added to this form, in order; one without a value is only here, not in the draft. */
+  added: readonly string[];
+  /** The extra keys: a new one, a typed value (`stored` is the text on disk, `undefined` for a new key), ✕ and its Undo. */
+  extra: {
+    add: (key: string) => void;
+    set: (key: string, value: string, stored: string | undefined) => void;
+    remove: (key: string, stored: boolean) => void;
+    keep: (key: string, stored: string | undefined) => void;
+  };
   /** A save runs. */
   saving: boolean;
   /** A way out waits for the write that runs. */
@@ -81,6 +90,9 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   const [asking, setAsking] = useState<'form' | 'sheet' | null>(null);
   const [saved, setSaved] = useState(false);
   const [attention, setAttention] = useState(0);
+  const [added, setAdded] = useState<readonly string[]>([]);
+  // The typed values of removed keys, for their Undo.
+  const removed = useRef(new Map<string, string>());
   const [owner, setOwner] = useState(id);
   if (owner !== id) {
     setOwner(id);
@@ -91,6 +103,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     setLeaving(false);
     setAsking(null);
     setSaved(false);
+    setAdded([]);
+    removed.current = new Map();
   }
   const item = useRef(id);
   // A write of the form that runs; it answers whether nothing is left to write. Every way out waits for it, since what is on
@@ -155,11 +169,45 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     setUnanswered(false);
     setAsking(null);
     setSaved(false);
+    setAdded([]);
+    removed.current.clear();
     onEditingChange(false);
   };
   const touch = () => {
     changes.current += 1;
     setSaved(false);
+  };
+  // Takes the change of an extra key out. While a write runs, which may hold another value, the stored one is written back instead.
+  const unchange = (key: string, stored: string | undefined) => {
+    if (stored !== undefined && itemWriter.view(id).state === 'saving') write.edit({ setExtra: [{ key, value: stored }] });
+    else write.forgetExtra(key);
+  };
+  const extra: ItemEdit['extra'] = {
+    add(key) {
+      touch();
+      setAdded((keys) => (keys.includes(key) ? keys : [...keys, key]));
+    },
+    set(key, value, stored) {
+      touch();
+      // Back to what is stored, or a new key emptied: nothing to write.
+      if (value === stored || (stored === undefined && value === '')) unchange(key, stored);
+      else write.edit({ setExtra: [{ key, value }] });
+    },
+    remove(key, stored) {
+      touch();
+      setAdded((keys) => keys.filter((other) => other !== key));
+      if (!stored) return write.forgetExtra(key);
+      const typed = write.pending.setExtra?.find((entry) => entry.key === key)?.value;
+      if (typed !== undefined) removed.current.set(key, typed);
+      write.edit({ unsetExtra: [key] });
+    },
+    keep(key, stored) {
+      touch();
+      const typed = removed.current.get(key);
+      removed.current.delete(key);
+      if (typed !== undefined && typed !== stored) write.edit({ setExtra: [{ key, value: typed }] });
+      else unchange(key, stored);
+    }
   };
   // After a write the view says whether it went through: a conflict or a refusal keeps the form.
   const landed = () => !['conflict', 'failed'].includes(itemWriter.view(id).state);
@@ -199,6 +247,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
         setNewParent(null);
         write.edit({ parent: made.id });
       }
+      const keys = write.pending.setExtra?.map((entry) => entry.key) ?? [];
       kept.current = true;
       await write.save({ keepOnRefusal: true });
       // Another item took the session meanwhile (Discard, then the navigation): this answer is not its.
@@ -208,6 +257,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
         setAttention((n) => n + 1);
         return false;
       }
+      setAdded((all) => all.filter((key) => !keys.includes(key))); // stored keys now
       if (stay || changes.current !== sent) {
         kept.current = false;
         setSaved(changes.current === sent);
@@ -230,6 +280,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     write,
     dirty,
     newParent,
+    added,
+    extra,
     saving,
     leaving,
     unanswered,

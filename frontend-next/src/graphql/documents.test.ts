@@ -13,7 +13,7 @@ const files = (dir: string): string[] =>
  * made on purpose.
  */
 const ALLOWED = {
-  query: ['item', 'items', 'itemIds', 'statuses', 'types', 'priorities', 'createDefaults', 'trashedItems'],
+  query: ['item', 'items', 'itemIds', 'statuses', 'types', 'priorities', 'createDefaults', 'trashedItems', 'extraKeys'],
   /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `updateItems` takes one `input` with it per change (the `changes` argument). `createItem` takes none. `deleteItem` takes it as an argument. The two trash verbs take none: a restore names an ID in the trash (no file to compare) and emptying is global. */
   mutation: {
     updateItem: 'input',

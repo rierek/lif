@@ -62,12 +62,14 @@ const toDifference = ({ field, disk, pending }: Difference) => ({ key: field, la
 /** The banner of a writer view, or `null` when the view is no conflict. `Show differences` needs no action of the writer. */
 export function conflictBannerProps(
   view: WriteView,
-  actions: { keepMine: () => void; reload: () => void }
+  actions: { keepMine: () => void; reload: () => void },
+  /** The changes the writer cannot list: the extra keys. */
+  more: readonly ConflictDifference[] = []
 ): ConflictBannerProps | null {
   if (view.state !== 'conflict') return null;
   return {
     texts: CONFLICT_TEXTS,
-    differences: view.differences.map(toDifference),
+    differences: [...view.differences.map(toDifference), ...more],
     onReload: actions.reload,
     onShowDifferences: () => undefined,
     onKeepMine: actions.keepMine

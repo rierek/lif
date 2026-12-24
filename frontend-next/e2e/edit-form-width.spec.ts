@@ -289,6 +289,35 @@ test.describe('ways out of a changed form', () => {
     await expect(page.getByText('“Silent server”: not allowed now')).toBeVisible();
   });
 
+  test('while a save the person left still runs, the item takes no other write; a late refusal does not come back in its form', async ({ page, lif, app }) => {
+    await page.clock.install();
+    const answer = await heldSave(page, refusal('not allowed now'));
+    await lif.create('The other one');
+    await edit(lif, app, 'Left behind');
+    await app.edit.title().fill('A refused title');
+    await app.edit.save().click();
+    await app.edit.cancel().click();
+    await page.clock.fastForward(10_000);
+    await leaving(page).getByRole('button', { name: 'Leave' }).click();
+    await expect(app.edit.form()).toBeHidden();
+    await expect(app.edit.menuButton('Status')).toBeDisabled();
+    await expect(app.edit.menuButton('Status')).toHaveAttribute('title', 'Still waiting for the server.');
+    await expect(app.edit.pencil()).toBeDisabled();
+    // Another item's form is open when the refusal comes. The sheet of a phone covers the list: it closes first.
+    const go = async (title: string) => {
+      if ((page.viewportSize()?.width ?? 0) < SIZES.tablet.width) await app.items.closeButton().click();
+      await app.items.select(title);
+    };
+    await go('The other one');
+    await app.edit.pencil().click();
+    answer();
+    await expect(page.getByText('“Left behind”: not allowed now')).toBeVisible();
+    await app.edit.cancel().click();
+    await go('Left behind');
+    await app.edit.pencil().click();
+    await expect(app.edit.title()).toHaveValue('Left behind');
+  });
+
   test('Back with no answer for 10 s: Leave goes back, and the late success is only the live update', async ({ page, lif, app }) => {
     await page.clock.install();
     const answer = await heldSave(page);

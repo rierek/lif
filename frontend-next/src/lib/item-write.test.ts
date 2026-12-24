@@ -85,8 +85,8 @@ function setup() {
     call.resolve(current);
   }
   /** The server's file changes outside the UI; its live event reaches the store. */
-  function foreign(over: Partial<ItemRowFragment>): void {
-    current = { ...current, ...over, etag: `e${++version}` };
+  function foreign(over: Partial<ItemRowFragment>, etag = `e${++version}`): void {
+    current = { ...current, ...over, etag };
     store.push({ type: ChangeType.Updated, itemId: 'x-1', item: current });
     flush();
   }
@@ -380,6 +380,33 @@ describe('writer', () => {
     expect(t.writer.missingExtra('x-1', 'e1')).toEqual(both);
     expect(t.writer.missingExtra('x-1', 'e2')).toEqual(both);
     expect(t.writer.missingExtra('x-1', 'e3')).toEqual({});
+  });
+
+  it('adds no extra key of its own writes to data of a version the file was put back to', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { setExtra: [{ key: 'goal', value: 'beta' }] });
+    const write = t.writer.save('x-1');
+    t.answer();
+    await write;
+    // The row has not caught up: the data of the old version lacks the write.
+    expect(t.writer.missingExtra('x-1', 'e1')).toEqual({ setExtra: [{ key: 'goal', value: 'beta' }] });
+    t.live();
+    t.foreign({ etag: 'e1' }, 'e1'); // git checkout: the earlier bytes, the earlier version
+    expect(t.writer.missingExtra('x-1', 'e1')).toEqual({});
+  });
+
+  it('keeps the value a write in flight holds when the person takes the key back', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { setExtra: [{ key: 'goal', value: 'sent' }] });
+    const write = t.writer.save('x-1');
+    expect(t.writer.sendingExtra('x-1', 'goal')).toBe('sent');
+    t.writer.edit('x-1', { setExtra: [{ key: 'goal', value: 'sent, more' }] });
+    t.writer.forgetExtra('x-1', 'goal');
+    expect(t.drafts.get('x-1')?.patch).toEqual({ setExtra: [{ key: 'goal', value: 'sent' }] });
+    t.answer();
+    await write;
+    expect(t.drafts.get('x-1')).toBeUndefined();
+    expect(t.updateItem).toHaveBeenCalledTimes(1);
   });
 
   it('returns the same view object while nothing changed', () => {

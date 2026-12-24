@@ -80,13 +80,14 @@ export function differences(row: Row & { body?: string }, patch: ItemPatch): Dif
 /** What the writer says about one item. */
 export type WriteView =
   | { state: 'idle' }
-  | { state: 'saving' }
+  | { state: 'saving'; left?: true }
   | { state: 'conflict'; differences: Difference[] }
   | { state: 'failed'; message: string; unanswered?: true }
   | { state: 'gone'; patch: ItemPatch };
 
 const IDLE: WriteView = { state: 'idle' };
 const SAVING: WriteView = { state: 'saving' };
+const LEFT: WriteView = { state: 'saving', left: true };
 const NO_PATCH: ItemPatch = {};
 
 /** How a save meets a refusal of the server (not a conflict). */
@@ -110,8 +111,15 @@ interface Slot {
    * has not come. Until it does, the patch stays on screen, the row's old etag is no foreign change, and a new edit starts from `etag`.
    */
   landed?: { patch: ItemPatch; stale: string; etag: string };
-  /** The extra keys our own writes changed: from any of the versions `before`, the file is now at `etag`. */
-  extra?: { patch: ItemPatch; before: readonly string[]; etag: string };
+  /**
+   * The extra keys our own writes changed: from any of the versions `before`, the file is now at `etag`. `reached`: the row has
+   * left `before`, so a version of `before` that shows up later is the file put back, not a row that lags behind.
+   */
+  extra?: { patch: ItemPatch; before: readonly string[]; etag: string; reached: boolean };
+  /** The patch of the write in flight. */
+  sent?: ItemPatch;
+  /** The person left the write in flight without its answer. */
+  left?: boolean;
   view?: { inputs: unknown[]; value: WriteView };
   shown?: { inputs: unknown[]; value: ItemPatch };
 }
@@ -136,8 +144,12 @@ export interface ItemWriter {
   keepMine(id: string): Promise<void>;
   /** Takes `keys` out of the draft and out of what waits for the write in flight; the rest of the change stays. */
   drop(id: string, keys: readonly (keyof ItemPatch)[]): void;
-  /** Takes the change of one extra key out of the draft and out of what waits: the stored value stays. */
+  /** Takes the change of one extra key back: the stored value stays, or the one a write in flight holds. */
   forgetExtra(id: string, key: string): void;
+  /** The person left the write in flight without its answer: until it is answered the item takes no other write. */
+  abandon(id: string): void;
+  /** The value of an extra key in the write in flight: what the person's next value is compared with. */
+  sendingExtra(id: string, key: string): string | undefined;
   /** The extra keys of our own writes that data read at version `etag` lacks: the row moves before that data is asked again. */
   missingExtra(id: string, etag: string): ItemPatch;
   /** Drops the draft and the message of a failure or of an item that is gone. */
@@ -148,6 +160,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
   const slots = new Map<string, Slot>();
   const listeners = new Set<() => void>();
   let detach: (() => void) | undefined;
+  let watch: (() => void) | undefined;
 
   const slot = (id: string): Slot => {
     let s = slots.get(id);
@@ -162,7 +175,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
   const moved = (id: string, s: Slot, r: Row, draft: Draft) => s.conflicted || (r.etag !== draft.baseEtag && !landedOf(id, s));
 
   function derive(id: string, s: Slot): WriteView {
-    if (s.inflight) return SAVING;
+    if (s.inflight) return s.left ? LEFT : SAVING;
     const draft = drafts.get(id);
     const r = row(id);
     if (draft && !r) return { state: 'gone', patch: draft.patch };
@@ -177,6 +190,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     for (const [id, s] of slots) {
       const r = row(id);
       if (!landedOf(id, s)) s.landed = undefined;
+      if (s.extra && r && !s.extra.before.includes(r.etag)) s.extra.reached = true;
       const draft = drafts.get(id);
       if (!draft || !r || s.inflight || !moved(id, s, r, draft) || !settledBy(r, draft.patch)) continue;
       s.conflicted = false;
@@ -196,6 +210,8 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     s.again = false;
     s.waiting = NO_PATCH;
     s.failure = undefined;
+    s.sent = draft.patch;
+    s.left = false;
     notify();
     let refused: { error: unknown } | undefined;
     try {
@@ -209,7 +225,10 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       const chain = s.extra?.etag === draft.baseEtag ? s.extra : undefined;
       const { setExtra, unsetExtra } = draft.patch;
       if (chain || setExtra || unsetExtra) {
-        s.extra = { patch: mergePatch(chain?.patch ?? NO_PATCH, { setExtra, unsetExtra }), before: [...(chain?.before ?? []), draft.baseEtag], etag: saved.etag };
+        const before = [...(chain?.before ?? []), draft.baseEtag];
+        s.extra = { patch: mergePatch(chain?.patch ?? NO_PATCH, { setExtra, unsetExtra }), before, etag: saved.etag, reached: now !== undefined && !before.includes(now.etag) };
+        // The row must be watched from now on, also while no screen reads this writer.
+        watch ??= writer.subscribe(() => {});
       }
       drafts.settle(id, draft, saved.etag, s.waiting); // notifies
       const next = drafts.get(id);
@@ -250,7 +269,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     view(id) {
       const s = slots.get(id);
       if (!s) return IDLE;
-      const inputs = [drafts.get(id), row(id), s.inflight, s.failure, s.conflicted, landedOf(id, s)];
+      const inputs = [drafts.get(id), row(id), s.inflight, s.failure, s.conflicted, landedOf(id, s), s.left];
       if (!s.view || s.view.inputs.some((v, i) => v !== inputs[i])) s.view = { inputs, value: derive(id, s) };
       return s.view.value;
     },
@@ -309,10 +328,32 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     },
     reload: (id) => writer.dismiss(id),
     drop: (id, keys) => prune(id, (patch) => Object.fromEntries(Object.entries(patch).filter(([key]) => !keys.includes(key as keyof ItemPatch)))),
-    forgetExtra: (id, key) => prune(id, (patch) => withoutExtraKey(patch, key)),
+    abandon(id) {
+      const s = slots.get(id);
+      if (!s?.inflight) return;
+      s.left = true;
+      notify();
+    },
+    sendingExtra(id, key) {
+      const s = slots.get(id);
+      return s?.inflight ? s.sent?.setExtra?.find((entry) => entry.key === key)?.value : undefined;
+    },
+    forgetExtra(id, key) {
+      const value = writer.sendingExtra(id, key);
+      const draft = drafts.get(id);
+      if (value === undefined || !draft) return prune(id, (patch) => withoutExtraKey(patch, key));
+      const s = slot(id);
+      // The write holds this value: the draft shows it, and nothing more waits.
+      s.waiting = withoutExtraKey(s.waiting, key);
+      drafts.setPatch(id, mergePatch(draft.patch, { setExtra: [{ key, value }] }));
+      notify();
+    },
     missingExtra(id, etag) {
       const extra = slots.get(id)?.extra;
-      return extra?.before.includes(etag) ? extra.patch : NO_PATCH;
+      const now = row(id)?.etag;
+      // Only while the row has not caught up with our write, or still holds it.
+      if (!extra?.before.includes(etag) || now === undefined) return NO_PATCH;
+      return now === extra.etag || (!extra.reached && extra.before.includes(now)) ? extra.patch : NO_PATCH;
     },
     async keepMine(id) {
       const s = slot(id);

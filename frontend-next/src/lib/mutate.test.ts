@@ -175,6 +175,7 @@ describe('a write without an answer', () => {
 
   it('says that it may have been saved: a broken connection, or a gateway that gave up', () => {
     expect(answered(new CombinedError({ networkError: new TypeError('Failed to fetch') }))).toThrow(NoAnswerError);
+    expect(answered(new CombinedError({ networkError: new TypeError('network error'), response: { status: 200 } }))).toThrow(NoAnswerError);
     expect(answered(new CombinedError({ networkError: new Error('Bad Gateway'), response: { status: 502 } }))).toThrow('No answer from the server. The change may have been saved.');
   });
 

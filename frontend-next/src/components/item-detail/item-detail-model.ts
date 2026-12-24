@@ -125,5 +125,6 @@ export function nextAsk(last: Asked | null, now: Asked & { ready: boolean; answe
   // A later answer brings its own active blockers: they move the key, they are no reason to ask again.
   if (now.answer !== last.answer && now.outer === last.outer && !stale) return { ask: false, last: noted };
   const changed = last.outer !== now.outer || last.active !== now.active || (stale && last.etag !== now.etag);
-  return changed ? { ask: true, last: noted } : { ask: false, last };
+  // A version the answer already holds is noted too: the file may go back to an earlier one, which is then a change.
+  return changed ? { ask: true, last: noted } : { ask: false, last: stale ? last : noted };
 }

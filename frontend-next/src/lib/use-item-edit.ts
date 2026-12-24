@@ -202,11 +202,6 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     changes.current += 1;
     setSaved(false);
   };
-  // Takes the change of an extra key out. While a write runs, which may hold another value, the stored one is written back instead.
-  const unchange = (key: string, stored: string | undefined) => {
-    if (stored !== undefined && itemWriter.view(id).state === 'saving') write.edit({ setExtra: [{ key, value: stored }] });
-    else write.forgetExtra(key);
-  };
   const extra: ItemEdit['extra'] = {
     add(key) {
       touch();
@@ -214,8 +209,9 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     },
     set(key, value, stored) {
       touch();
-      // Back to what is stored, or a new key emptied: nothing to write.
-      if (value === stored || (stored === undefined && value === '')) unchange(key, stored);
+      // Back to what is stored (or to what the write in flight stores), or a new key emptied: nothing more to write.
+      const base = itemWriter.sendingExtra(id, key) ?? stored;
+      if (value === base || (base === undefined && value === '')) write.forgetExtra(key);
       else write.edit({ setExtra: [{ key, value }] });
     },
     remove(key, stored) {
@@ -231,7 +227,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       const typed = removed.current.get(key);
       removed.current.delete(key);
       if (typed !== undefined && typed !== stored) write.edit({ setExtra: [{ key, value: typed }] });
-      else unchange(key, stored);
+      else write.forgetExtra(key);
     }
   };
   // After a write the view says whether it went through: a conflict or a refusal keeps the form.
@@ -260,7 +256,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     const view = itemWriter.view(id);
     const why = view.state === 'conflict' ? 'This item changed on disk; your change was not saved.' : view.state === 'failed' ? view.message : null;
     if (why === null) return;
-    if (!open.current) itemWriter.dismiss(id);
+    if (!(open.current && item.current === id)) itemWriter.dismiss(id);
     setLate(`“${title}”: ${why}`);
   };
   /** The one write of the form; it answers whether nothing is left to write. */
@@ -312,7 +308,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       return changes.current === sent;
     } catch (failure) {
       if (session.current !== mine) {
-        if (!open.current) itemWriter.dismiss(id);
+        if (!(open.current && item.current === id)) itemWriter.dismiss(id);
         setLate(`“${name}”: ${messageOf(failure)}`);
         return false;
       }
@@ -378,6 +374,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       if (running.current) {
         // Leave: the write goes on without this form.
         session.current += 1;
+        itemWriter.abandon(id);
         running.current = null;
         setInFlight(false);
         setSlow(false);

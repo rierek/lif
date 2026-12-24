@@ -8,8 +8,7 @@ const LISTS = [
 ] as const;
 
 export type ListKey = (typeof LISTS)[number][number];
-// The extra keys are merged by key, not as a list.
-const LIST_KEYS = new Set<string>([...LISTS.flat(), 'setExtra', 'unsetExtra']);
+const LIST_KEYS = new Set<string>(LISTS.flat());
 
 export const without = (list: readonly string[] | null | undefined, drop: readonly string[] | null | undefined) =>
   (list ?? []).filter((v) => !(drop ?? []).includes(v));

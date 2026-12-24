@@ -131,11 +131,16 @@ export function ItemsPage() {
     setEditNext(null);
   }
   const edit = (id: string) => {
-    if (id === top) setEditing(id);
-    else {
-      setEditNext(id);
-      sheet.open(id);
-    }
+    if (id === top) return setEditing(id);
+    setEditNext(id);
+    const at = sheet.path.lastIndexOf(id);
+    if (at >= 0) sheet.keep(at + 1);
+    else sheet.open(id);
+  };
+  // With every step kept, a navigation was held and the person went on editing: what waited for it is over.
+  const keep = (count: number) => {
+    if (count >= sheet.path.length) setEditNext(null);
+    sheet.keep(count);
   };
 
   // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button, or on `?` in the tree.
@@ -268,9 +273,9 @@ export function ItemsPage() {
               onScope={(scope) => change({ ...state, scope }, true)}
               verbs={verbs}
               editing={editing}
-              onEditingChange={setEditing}
+              onEditingChange={(id) => (id === null ? setEditing(null) : edit(id))}
               onClose={sheet.close}
-              onKeep={sheet.keep}
+              onKeep={keep}
               onStep={sheet.openFrom}
               onClosed={sheet.onClosed}
               onItemOff={reportOff}

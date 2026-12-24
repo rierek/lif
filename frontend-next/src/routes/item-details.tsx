@@ -82,11 +82,8 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
       id={path[index]}
       actions={itemActions(path[index], { ...verbs, archived: workflow.status(rows.get(path[index])?.status ?? '').archive, connection })}
       edit={index === top ? edit : undefined}
-      // The pencil of an older sheet makes it the newest first: only the top step holds a form.
-      onEditingChange={(open) => {
-        if (open && index < top) onKeep(index + 1);
-        onEditingChange(open ? path[index] : null);
-      }}
+      // The host makes the sheet of an older step the newest first: only the top step holds a form.
+      onEditingChange={(open) => onEditingChange(open ? path[index] : null)}
       dock={dock}
       autoFocus={index === top}
       // Expanding an older sheet makes it the newest first: the expanded view shows the newest step.

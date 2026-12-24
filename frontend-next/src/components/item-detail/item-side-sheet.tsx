@@ -116,7 +116,8 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
         {...sheet}
         autoFocus={(sheet.autoFocus ?? true) && !editing}
         focusKey={`${id}:${resolved}`}
-        onClose={(how) => (edit?.editing ? (how === 'button' ? edit.closeSheet() : edit.cancel()) : sheet.onClose(how))}
+        // Escape takes the form back; a press outside or a swipe (the phone sheet) closes like Close.
+        onClose={(how) => (edit?.editing ? (how === 'escape' ? edit.cancel() : edit.closeSheet()) : sheet.onClose(how))}
         title={form ? 'Edit item' : (item?.title ?? (loaded ? id : 'Loading'))}
         lead={
           shown &&

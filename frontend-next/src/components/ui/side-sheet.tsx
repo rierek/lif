@@ -14,8 +14,8 @@ export interface SideSheetProps {
   expanded: boolean;
   /** Called by the Expand and Collapse buttons, and with `false` when the sheet closes. */
   onExpandedChange: (expanded: boolean) => void;
-  /** Every user close asks through here (`button`: the Close button; `dismiss`: Escape, outside press, swipe); the host sets `open`. */
-  onClose: (how: 'button' | 'dismiss') => void;
+  /** Every user close asks through here (`button`: the Close button; `escape`; `dismiss`: outside press, swipe); the host sets `open`. */
+  onClose: (how: 'button' | 'escape' | 'dismiss') => void;
   /** The sheet has left, after its exit animation. */
   onClosed: () => void;
   /** The heading; it takes the focus when the sheet opens (see `autoFocus`). */
@@ -59,7 +59,7 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
       expanded={expanded}
       onExpandedChange={onExpandedChange}
       disablePointerDismissal={docked}
-      onOpenChange={(next, details) => !next && onClose(details.reason === 'close-press' ? 'button' : 'dismiss')}
+      onOpenChange={(next, details) => !next && onClose(details.reason === 'close-press' ? 'button' : details.reason === 'escape-key' ? 'escape' : 'dismiss')}
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
       <DrawerContent container={dock ?? undefined} className={dock ? DOCKED : PHONE} initialFocus={autoFocus ? heading : false} finalFocus={false}>

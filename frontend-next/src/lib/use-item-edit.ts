@@ -84,12 +84,19 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     setSaved(false);
   }
   const item = useRef(id);
+  // A write of the form that runs; it answers whether nothing is left to write. Every way out waits for it, since what is on
+  // its way cannot be discarded: after a success the way goes on, after a refusal the form stays with the message.
+  const running = useRef<Promise<boolean> | null>(null);
+  if (item.current !== id) running.current = null;
   item.current = id;
+  const host = useRef(drawer);
+  host.current = drawer;
   // The person's changes, counted: a save that returns knows whether something came after it.
   const changes = useRef(0);
   const kept = useRef(false);
   const unsaved = useSyncExternalStore(itemWriter.subscribe, () => itemWriter.unsaved(id));
-  const dirty = editing && (newParent !== null || (write.row !== undefined && unsaved));
+  // `unsaved` also holds for an item that left the list: the typed text is still in the draft, so leaving still asks.
+  const dirty = editing && (newParent !== null || unsaved);
   // A navigation inside the app that changes the open items (Back, another item, a close from the list) waits for the same question;
   // closing the tab asks the browser's own. `holding` reads the last render: a Discard or Save lets the next navigation through.
   const holding = useRef(false);
@@ -100,15 +107,21 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   useEffect(
     () =>
       history.block({
-        blockerFn: ({ currentLocation, nextLocation }) =>
-          holding.current && openItems(currentLocation.search) !== openItems(nextLocation.search)
-            ? new Promise<boolean>((resolve) =>
-                setAnswer(() => (go: boolean) => {
-                  setAnswer(null);
-                  resolve(!go); // true holds the navigation
-                })
-              )
-            : false,
+        blockerFn: ({ currentLocation, nextLocation }) => {
+          if (!holding.current || openItems(currentLocation.search) === openItems(nextLocation.search)) return false;
+          // `true` holds the navigation.
+          if (running.current)
+            return running.current.then((done) => {
+              if (!done) host.current.stayed();
+              return !done;
+            });
+          return new Promise<boolean>((resolve) =>
+            setAnswer(() => (go: boolean) => {
+              setAnswer(null);
+              resolve(!go);
+            })
+          );
+        },
         enableBeforeUnload: () => holding.current
       }),
     [history]
@@ -138,6 +151,61 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   };
   // After a write the view says whether it went through: a conflict or a refusal keeps the form.
   const landed = () => !['conflict', 'failed'].includes(itemWriter.view(id).state);
+  const track = async (job: Promise<boolean>) => {
+    running.current = job;
+    await job;
+    if (running.current === job) running.current = null;
+  };
+  /** With a write running, `then` waits for it and happens when nothing is left to write; says whether one runs. */
+  const afterWrite = (then: () => void) => {
+    void running.current?.then((done) => {
+      if (done && item.current === id) then();
+    });
+    return running.current !== null;
+  };
+  /** The one write of the form; it answers whether nothing is left to write. */
+  const send = async (stay: boolean): Promise<boolean> => {
+    setSaving(true);
+    setSaved(false);
+    setError(null);
+    const sent = changes.current;
+    let created: string | undefined;
+    try {
+      const title = write.pending.title?.trim();
+      if (title !== undefined) {
+        if (title === write.row?.title) write.drop(['title']);
+        else write.edit({ title });
+      }
+      if (newParent) {
+        const made = await mutator.createItem(newParent);
+        created = `The new parent “${newParent.title}” (${made.id}) was created, but the change was not saved: `;
+        setNewParent(null);
+        write.edit({ parent: made.id });
+      }
+      kept.current = true;
+      await write.save({ keepOnRefusal: true });
+      // Another item took the session meanwhile (Discard, then the navigation): this answer is not its.
+      if (item.current !== id) return false;
+      if (!landed()) {
+        kept.current = false;
+        setAttention((n) => n + 1);
+        return false;
+      }
+      if (stay || changes.current !== sent) {
+        kept.current = false;
+        setSaved(changes.current === sent);
+      } else leave(true);
+      return changes.current === sent;
+    } catch (failure) {
+      if (item.current !== id) return false;
+      kept.current = false;
+      setError((created ?? '') + messageOf(failure));
+      setAttention((n) => n + 1);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return {
     editing,
@@ -160,47 +228,21 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     },
     showMessage: () => setAttention((n) => n + 1),
     async save(stay = false) {
-      // Nothing to write and the form stays: nothing to do, and nothing to call saved.
-      if (saving || (stay && !dirty)) return;
-      setSaving(true);
-      setSaved(false);
-      setError(null);
-      const sent = changes.current;
-      let created: string | undefined;
-      try {
-        const title = write.pending.title?.trim();
-        if (title !== undefined) {
-          if (title === write.row?.title) write.drop(['title']);
-          else write.edit({ title });
-        }
-        if (newParent) {
-          const made = await mutator.createItem(newParent);
-          created = `The new parent “${newParent.title}” (${made.id}) was created, but the change was not saved: `;
-          setNewParent(null);
-          write.edit({ parent: made.id });
-        }
-        kept.current = true;
-        await write.save({ keepOnRefusal: true });
-        // Another item took the session meanwhile (Discard, then the navigation): this answer is not its.
-        if (item.current !== id) return;
-        if (!landed()) {
-          kept.current = false;
-          setAttention((n) => n + 1);
-        } else if (stay || changes.current !== sent) {
-          kept.current = false;
-          setSaved(changes.current === sent);
-        } else leave(true);
-      } catch (failure) {
-        if (item.current !== id) return;
-        kept.current = false;
-        setError((created ?? '') + messageOf(failure));
-        setAttention((n) => n + 1);
-      } finally {
-        setSaving(false);
-      }
+      // A question stands, a write runs, or there is nothing to write and the form stays: nothing to do, nothing to call saved.
+      if (saving || running.current || asking || answer || (stay && !dirty)) return;
+      await track(send(stay));
     },
-    cancel: () => (dirty ? setAsking('form') : leave(false)),
+    cancel() {
+      if (afterWrite(() => leave(true))) return;
+      if (dirty) setAsking('form');
+      else leave(false);
+    },
     closeSheet() {
+      const both = () => {
+        leave(true);
+        drawer.close();
+      };
+      if (afterWrite(both)) return;
       if (dirty) setAsking('sheet');
       else {
         leave(false);
@@ -220,10 +262,19 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       drawer.stayed();
     },
     async keepMine() {
-      kept.current = true;
-      await write.keepMine();
-      if (!landed()) kept.current = false;
-      else if (editing) leave(true);
+      if (running.current) return;
+      await track(
+        (async () => {
+          kept.current = true;
+          await write.keepMine();
+          if (!landed()) {
+            kept.current = false;
+            return false;
+          }
+          if (editing) leave(true);
+          return true;
+        })()
+      );
     },
     reload() {
       write.reload();

@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { SIZES } from '../src/lib/breakpoints';
 import { answerWrites, holdFeed, metaOf, refusal, type App } from './pages';
 import { test, expect } from './app';
@@ -100,6 +100,9 @@ test.describe('typed text stays', () => {
     await page.mouse.click(20, 20); // the strip of page above the sheet
     await question(page).getByRole('button', { name: 'Keep editing' }).click();
     await expect(app.edit.title()).toHaveValue('Typed, then a press outside');
+    await page.mouse.click(20, 20);
+    await question(page).getByRole('button', { name: 'Discard' }).click();
+    await expect(app.items.drawer()).toHaveCount(0);
   });
 
   test('on Back: Keep editing keeps the address and the text', async ({ page, lif, app }) => {
@@ -169,6 +172,113 @@ test.describe('typed text stays', () => {
     await expect(app.edit.title()).toHaveValue('Refused words');
     await expect(stateLine(app)).toContainText('Not saved.');
     await expect(app.edit.save()).toBeEnabled();
+  });
+});
+
+test.describe('ways out of a changed form', () => {
+  for (const how of ['address', 'clicks'] as const) {
+    test(`the pencil of an older sheet (stack from the ${how}): it asks; Keep editing keeps the form, Discard opens the older one`, async ({ page, lif, app }, info) => {
+      test.skip(info.project.name !== 'desk', 'two full sheets need a wide screen');
+      await page.setViewportSize({ width: 1700, height: 900 });
+      const parent = await lif.create('Older sheet', { type: 'epic' });
+      const child = await lif.create('Newer sheet', { parent });
+      if (how === 'address') await app.goto(`/items?item=${parent}&item=${child}`);
+      else {
+        await app.goto(`/items?item=${parent}`);
+        await app.items.relation('Older sheet', 'Newer sheet').click();
+      }
+      await app.items.drawerOf('Newer sheet').getByRole('button', { name: 'Edit item' }).click();
+      await app.edit.title().fill('Typed on the newer one');
+      await toggle(page, 'Collapse').click();
+      const older = app.items.drawerOf('Older sheet').getByRole('button', { name: 'Edit item' });
+      await older.click();
+      await question(page).getByRole('button', { name: 'Keep editing' }).click();
+      await expect(app.edit.title()).toHaveValue('Typed on the newer one');
+      await older.click();
+      await question(page).getByRole('button', { name: 'Discard' }).click();
+      await expect(app.edit.title()).toHaveValue('Older sheet');
+    });
+  }
+
+  test('a deleted item with a typed change still asks before it goes', async ({ page, lif, app }) => {
+    const id = await edit(lif, app, 'Deleted meanwhile');
+    await app.edit.title().fill('Words nobody saved');
+    lif.run(['delete', '-f', id]);
+    const kept = app.items.drawer().getByText('Words nobody saved');
+    await expect(app.edit.form()).toBeHidden();
+    await expect(kept).toBeVisible();
+    await app.items.closeButton().click();
+    await question(page).getByRole('button', { name: 'Keep editing' }).click();
+    await expect(kept).toBeVisible();
+  });
+
+  test('Edit of another row, then Keep editing: a later click on that row opens the read view', async ({ page, lif, app }, info) => {
+    test.skip(info.project.name !== 'desk', 'the sheet of a phone covers the list');
+    await edit(lif, app, 'Form on this one');
+    await lif.create('Edit asked of this one');
+    await app.edit.title().fill('Changed first');
+    await toggle(page, 'Collapse').click();
+    await app.items.rowMenu('Edit asked of this one').click();
+    await app.items.menuEntry('Edit').click();
+    await question(page).getByRole('button', { name: 'Keep editing' }).click();
+    await app.edit.save().click();
+    await expect(app.edit.form()).toBeHidden();
+    await app.items.select('Edit asked of this one');
+    await expect(app.items.drawerOf('Edit asked of this one')).toBeVisible();
+    await expect(app.edit.form()).toBeHidden();
+  });
+
+  /** Holds the write of a save until `answer` is called; `then` says how the server answers. */
+  async function heldSave(page: Page, then?: (route: Route) => Promise<void>) {
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await answerWrites(page, 'UpdateItem', async (route) => {
+      await held;
+      await (then ? then(route) : route.continue());
+    });
+    return answer;
+  }
+
+  test('Cancel while a save runs waits for the answer and closes, with no question', async ({ page, lif, app }) => {
+    const answer = await heldSave(page);
+    await edit(lif, app, 'On its way');
+    await app.edit.title().fill('Sent words');
+    await app.edit.save().click();
+    await expect(stateLine(app)).toHaveText('Saving');
+    await app.edit.cancel().click();
+    await expect(app.edit.title()).toHaveValue('Sent words');
+    answer();
+    await expect(app.edit.form()).toBeHidden();
+    await expect(question(page)).toHaveCount(0);
+    await expect(app.items.drawerOf('Sent words')).toBeVisible();
+  });
+
+  test('Close while a save runs that is refused: the form stays with the message, with no question', async ({ page, lif, app }) => {
+    const answer = await heldSave(page, refusal('not allowed now'));
+    await edit(lif, app, 'Refused on its way');
+    await app.edit.title().fill('Refused words');
+    await app.edit.save().click();
+    await expect(stateLine(app)).toHaveText('Saving');
+    await app.items.closeButton().click();
+    answer();
+    await expect(app.edit.form().getByRole('alert')).toContainText('not allowed now');
+    await expect(question(page)).toHaveCount(0);
+    await expect(app.edit.title()).toHaveValue('Refused words');
+  });
+
+  test('Back while a save runs waits for the answer and then goes back', async ({ page, lif, app }) => {
+    const answer = await heldSave(page);
+    await lif.create('Back while saving');
+    await app.goto('/items');
+    await app.items.select('Back while saving');
+    await app.edit.pencil().click();
+    await app.edit.title().fill('Saved on the way back');
+    await app.edit.save().click();
+    await expect(stateLine(app)).toHaveText('Saving');
+    await page.goBack();
+    answer();
+    await expect(app.items.drawer()).toHaveCount(0);
+    await expect(app.items.row('Saved on the way back')).toBeVisible();
   });
 });
 

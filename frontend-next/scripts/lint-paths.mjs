@@ -65,6 +65,9 @@ export function designFiles(appDir) {
   return [join(root, 'DESIGN.md'), join(root, 'PRODUCT.md'), ...css].filter((f) => existsSync(f));
 }
 
+/** FEK files whose strings are Markdown or CSS. */
+const fekNames = ['markdown-format.ts', 'markdown-commands.ts', 'markdown-slash.ts'];
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const src = resolve(import.meta.dirname, '../src');
   let bad = 0;
@@ -87,9 +90,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.error(`${file}:${line}: root-absolute /api or /assets path (use apiUrl() from @/lib/paths): ${text}`);
       bad++;
     }
-    // The FEK markdown items name callout and list kinds (`todo`, `bug`, `task`) and CSS values (`normal`): no workflow.
+    // These FEK files name callout and list kinds (`todo`, `bug`, `task`) and CSS values (`normal`): no workflow.
     // The sample data of the stories is a workflow of its own, written out in full.
-    if (file.endsWith('markdown-format.ts') || inSrc.startsWith(join('components', 'markdown-editor') + sep) || inSrc.startsWith(`testing${sep}`)) continue;
+    if (fekNames.some((name) => file.endsWith(name)) || inSrc.startsWith(`testing${sep}`)) continue;
     const hits = file.endsWith('.css') ? cssNameLines(code) : hardCodedNameLines(code);
     for (const { line, text } of hits) {
       console.error(`${file}:${line}: hard-coded status, type or priority name (read it from useWorkflow() in @/lib/workflow): ${text}`);

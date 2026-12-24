@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from './live-store';
-import { refLink, refPattern, searchItems } from './item-refs';
+import { refLink, refPattern, refTokens, searchItems } from './item-refs';
 
 const row = (id: string, title: string, updatedAt = '2026-01-01T00:00:00Z'): Row => ({
   id,
@@ -31,6 +31,14 @@ describe('refLink', () => {
 
   it('leaves an unknown ID, a word like an ID, a longer token and the open item as text', () => {
     expect(linked('beans-zzzz beans-fork xbeans-q9hn beans-q9hn-next beans-self')).toEqual([]);
+  });
+});
+
+describe('refTokens', () => {
+  it('holds an ID that stands in emphasis, also when it stands nowhere else', () => {
+    expect(refTokens('_beans-q9hn_')).toContain('beans-q9hn');
+    expect(refTokens('__beans-q9hn__')).toContain('beans-q9hn');
+    expect(refTokens('beans-q9hn beans-q9hn')).toEqual(['beans-q9hn']);
   });
 });
 

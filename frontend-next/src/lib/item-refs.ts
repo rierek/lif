@@ -5,6 +5,9 @@ import type { Row } from '@/lib/live-store';
 /** A token that may be an item ID: word parts joined by hyphens. Only a token that is a row of the store becomes a link (D91). */
 export const refPattern = /\b[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)+\b/g;
 
+/** The distinct tokens of a text that may be item IDs, each also without the `_` around it: `_ID_` and `__ID__` are the ID in emphasis. */
+export const refTokens = (source: string): string[] => [...new Set((source.match(refPattern) ?? []).flatMap((token) => [token, token.replace(/^_+|_+$/g, '')]))];
+
 /** The link of a token: the address of the item it is the ID of, with the item's title; `undefined` for any other token and for the open item. */
 export function refLink(rows: ReadonlyMap<string, Pick<Row, 'title'>>, nav: { href: (id: string) => string }, selfId: string): MarkdownAutoLink['link'] {
   return (token) => {

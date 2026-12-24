@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { items } from '@/testing/items';
 import { GatedMarkdown, type ItemLinks } from './gated-markdown';
 
@@ -39,13 +39,13 @@ const open = fn();
 export const varItemLinks: Story = {
   render: () => (
     <Stateful
-      source="Blocked by demo-t007 and `demo-t013`. This is demo-t006; demo-zzzz is no item."
+      source="Blocked by demo-t007 and `demo-t013`, part of __demo-f004__ and _demo-e002_. This is demo-t006; demo-zzzz is no item."
       itemLinks={{ rows: new Map(items.map((row) => [row.id, row])), selfId: 'demo-t006', nav: { href: (id) => `#${id}`, open } }}
     />
   ),
   play: async ({ canvasElement }) => {
     const links = within(canvasElement).getAllByRole('link');
-    await expect(links.map((link) => link.textContent)).toEqual(['demo-t007', 'demo-t013']);
+    await expect(links.map((link) => link.textContent)).toEqual(['demo-t007', 'demo-t013', 'demo-f004', 'demo-e002']);
     await expect(links[0]).toHaveAttribute('title', items.find((row) => row.id === 'demo-t007')!.title);
     await userEvent.click(links[0]!);
     await expect(open).toHaveBeenCalledWith('demo-t007');
@@ -57,6 +57,17 @@ export const interactionLoad: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /Load image/ }));
     await expect(canvasElement.querySelector('img')).not.toBeNull();
+  }
+};
+
+/** A link to a remote medium around a remote image: the first click loads the image alone, not the preview of the link's target. */
+export const interactionLoadInMediaLink: Story = {
+  render: () => <Stateful source="[![Pump](https://example.org/thumb.png)](https://example.org/big.png)" />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('link', { name: 'Load image from example.org' }));
+    await waitFor(() => expect(canvasElement.querySelector('img[src$="thumb.png"]')).not.toBeNull());
+    await expect(within(document.body).queryByRole('dialog')).toBeNull();
+    await expect(document.body.querySelector('img[src$="big.png"]')).toBeNull();
   }
 };
 

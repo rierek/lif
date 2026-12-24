@@ -3,7 +3,7 @@ import { MarkdownFigure, MarkdownView, type MarkdownAutoLink, type MarkdownMedia
 import { markdownClasses } from '@/components/markdown/markdown-format';
 import type { MediaKind } from '@/components/media/media-kind';
 import { Button } from '@/components/ui/button';
-import { refLink, refPattern } from '@/lib/item-refs';
+import { refLink, refPattern, refTokens } from '@/lib/item-refs';
 import type { Row } from '@/lib/live-store';
 import type { ItemNav } from './item-link';
 import { remoteHost } from './remote-media';
@@ -87,7 +87,7 @@ type GatedMarkdownProps = {
 };
 
 export function GatedMarkdown({ source, loaded, onLoad, itemLinks, readingWidth = false }: GatedMarkdownProps) {
-  const tokens = useMemo(() => (source.length > BODY_MAX ? [] : [...new Set(source.match(refPattern))]), [source]);
+  const tokens = useMemo(() => (source.length > BODY_MAX ? [] : refTokens(source)), [source]);
   // What the links of this text depend on: the linked IDs with their titles, and the address form of the host (it carries the view state).
   // A live event that changes none of them leaves the view as it is.
   let known = '';

@@ -28,7 +28,8 @@ export function Disclosure({ children, form = 'lines', onOpen, openLabel = 'Show
   useLayoutEffect(() => {
     const outer = box.current;
     if (!outer || more) return;
-    const measure = () => setCut(outer.scrollHeight > outer.clientHeight + 1);
+    // The preview measures the layout height of its content: the hit area a small button adds below itself is no content.
+    const measure = () => setCut((inner.current?.offsetHeight ?? outer.scrollHeight) > outer.clientHeight + 1);
     const watch = new ResizeObserver(measure);
     watch.observe(outer);
     if (inner.current) watch.observe(inner.current);

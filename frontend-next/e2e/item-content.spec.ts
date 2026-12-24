@@ -195,6 +195,13 @@ test.describe('item content', () => {
     await expect(button).toBeFocused();
   });
 
+  test('a short description that ends with the button of remote media is not cut', async ({ app, lif }) => {
+    const id = await lif.create('Ends with a picture', { body: 'The answer is here.\n\n![shot](http://media.example.test/a.png)' });
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.details().getByRole('button', { name: 'Load image from media.example.test' })).toBeVisible();
+    await expect(app.items.details().getByRole('button', { name: 'Read full description' })).toHaveCount(0);
+  });
+
   test('remote media waits for a click: no request before it, the one embed after it', async ({ app, lif }) => {
     const requested: string[] = [];
     await app.page.route('http://media.example.test/**', (route) => {

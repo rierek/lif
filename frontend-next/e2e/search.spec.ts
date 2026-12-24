@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { ItemToolbarPage } from './pages';
+import { ItemToolbarPage, refuseSearch } from './pages';
 import { instrument } from './perf';
 
 const row = (page: Page, title: string | RegExp) => page.getByRole('row', { name: title });
@@ -77,14 +77,15 @@ test.describe('search', () => {
     await expect(find(page).search()).toHaveValue('');
   });
 
-  test('shows the server error for a text it cannot parse and keeps the last result', async ({ page, lif }) => {
+  test('shows the server error for a search it refuses and keeps the last result', async ({ page, lif }) => {
+    await refuseSearch(page, 'refused', 'invalid search query');
     await lif.create('Needle one');
     await lif.create('Hay');
     await page.goto(`${lif.baseURL}/items`);
     await (await find(page).openSearch()).fill('needle');
     await expect(row(page, /Hay/)).toHaveCount(0);
 
-    await (await find(page).openSearch()).fill('"unclosed');
+    await (await find(page).openSearch()).fill('refused');
     await expect(page.getByTestId('search-error')).toContainText('invalid search query');
     await expect(row(page, /Needle one/)).toBeVisible();
     await expect(row(page, /Hay/)).toHaveCount(0);

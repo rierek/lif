@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
+import { refuseSearch } from './pages';
 
 // A part that loads on demand and does not arrive (an old tab after a deploy asks for files that are gone): the page stays and says so.
 
@@ -11,14 +12,15 @@ test.describe('a part that cannot be loaded', () => {
     await lif.create('Lz Alpha', { status: 'todo' });
   });
 
-  for (const { part, chunk, ask } of [
+  for (const { part, chunk, ask, refuse } of [
     { part: 'the empty result of a search', chunk: 'found-nothing', ask: (page: Page) => page.goto(`${page.url()}?q=zzzzqq`) },
-    { part: 'the error of a search', chunk: 'alert', ask: (page: Page) => page.goto(`${page.url()}?q=%22unclosed`) },
+    { part: 'the error of a search', chunk: 'alert', refuse: 'refused', ask: (page: Page) => page.goto(`${page.url()}?q=refused`) },
     { part: 'the item drawer', chunk: 'item-details', ask: (page: Page) => page.getByRole('row', { name: /Lz Alpha/ }).click() },
     { part: 'the Trash page', chunk: 'trash', ask: (page: Page) => page.getByRole('navigation').getByRole('link', { name: 'Trash' }).click() }
   ]) {
     test(`${part}: the page stays and offers Reload`, async ({ page, app }) => {
       await lose(page, chunk);
+      if (refuse) await refuseSearch(page, refuse, 'invalid search query');
       await app.goto('/items');
       await expect(app.items.row('Lz Alpha')).toBeVisible();
       await ask(page);

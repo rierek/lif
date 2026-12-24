@@ -254,6 +254,26 @@ export const answerWrites = (page: Page, operation: string, respond: (route: Rou
 export const refusal = (message: string) => (route: Route) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: null, errors: [{ message, extensions: { code: 'VALIDATION_ERROR' } }] }) });
 
+/**
+ * Answers a search for a text that holds `text` with an error frame, everything else goes to the server. No text
+ * makes the real server refuse a search (half-typed input finds its words, a text without words finds nothing),
+ * so this is the only way to the error a search can still meet, such as an index that does not build.
+ */
+export async function refuseSearch(page: Page, text: string, message: string) {
+  await page.routeWebSocket(
+    () => true,
+    (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((raw) => {
+        const sent = JSON.parse(String(raw)) as { id?: string; type: string; payload?: { variables?: { filter?: { search?: string } } } };
+        if (sent.type === 'subscribe' && sent.payload?.variables?.filter?.search?.includes(text)) ws.send(JSON.stringify({ id: sent.id, type: 'error', payload: [{ message }] }));
+        else server.send(raw);
+      });
+      server.onMessage((raw) => ws.send(raw));
+    }
+  );
+}
+
 /** Holds the live events of the server back until `release`: a foreign write reaches the file, the page does not see it yet. */
 export async function holdFeed(page: Page) {
   let held = false;

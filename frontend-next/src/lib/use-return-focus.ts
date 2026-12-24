@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 const TABLE = '[role="grid"][aria-label="Items"]';
-const SEARCH = 'input[aria-label="Search items"]';
+const SEARCH = 'input[aria-label="Search this list"]';
 
 /**
  * Puts the focus on the row of item `id` in the list, else on the grid's tab stop, else on the table, else on the search box, and

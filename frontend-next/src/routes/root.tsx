@@ -17,6 +17,10 @@ import { dialogOpen, useShortcuts } from '@/lib/use-shortcuts';
 // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of a Help button, or on `?`.
 const loadHelp = () => import('@/components/shell/help-dialog');
 const HelpDialog = lazyPart(() => loadHelp().then((m) => m.HelpDialog));
+// The command palette, its search and the rest of the interaction map load on the first focus, hover, key or press.
+const loadPalette = () => import('@/routes/palette-flow');
+const PaletteFlow = lazyPart(() => loadPalette().then((m) => m.default));
+const preloadPalette = () => void loadPalette();
 
 /**
  * The root route: the app shell for the width of the window, the current page in its main area. On a desktop and a tablet the
@@ -27,15 +31,27 @@ export function Root() {
   useApplyTheme(THEME);
   const variant = useBreakpoint();
   const navigation = useNavigationCollapsed(variant);
-  // `asked` keeps the dialog mounted after the first opening, so that it can animate out and give the focus back.
-  const [help, setHelp] = useState<'no' | 'open' | 'closed'>('no');
-  const overlays = useMemo<AppOverlays>(() => ({ openHelp: () => setHelp('open'), preloadHelp: () => void loadHelp() }), []);
-  useShortcuts({ 'app.help': () => !dialogOpen() && overlays.openHelp() });
+  // Once opened (`false` then, not `undefined`), the dialog stays mounted: it animates out and gives the focus back.
+  const [help, setHelp] = useState<boolean>();
+  const overlays = useMemo<AppOverlays>(() => ({ openHelp: () => setHelp(true), preloadHelp: () => void loadHelp() }), []);
+  // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
+  const [palette, setPalette] = useState<{ open: boolean; text: string } | null>(null);
+  const find = (text: string) => setPalette((last) => ({ open: true, text: last?.open ? last.text + text : text }));
+  const closePalette = () => setPalette({ open: false, text: '' });
+  useShortcuts({
+    'app.help': () => !dialogOpen() && overlays.openHelp(),
+    // Pressed again it closes; `:` only opens. While another dialog asks something, nothing happens, in the browser neither.
+    'app.palette': (event) => {
+      if (palette?.open) {
+        if (event.key !== ':') closePalette();
+      } else if (!dialogOpen()) find('');
+    }
+  });
   return (
     <AppShell
       variant={variant}
       navigation={<Sidebar collapsed={navigation.collapsed} onToggle={navigation.toggle} />}
-      topNavigation={<TopNavigation standalone={variant === 'phone'} />}
+      topNavigation={<TopNavigation standalone={variant === 'phone'} onFind={find} onPreload={preloadPalette} />}
       main={
         <AppOverlaysContext value={overlays}>
           <Outlet />
@@ -44,11 +60,10 @@ export function Root() {
       footer={<PageFooter />}
       bottomNavigation={DESTINATIONS.length > 1 && <BottomNavigation />}
       overlays={
-        help !== 'no' && (
-          <Suspense fallback={null}>
-            <HelpDialog open={help === 'open'} onOpenChange={(open) => setHelp(open ? 'open' : 'closed')} trigger={false} />
-          </Suspense>
-        )
+        <Suspense fallback={null}>
+          {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} />}
+          {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} />}
+        </Suspense>
       }
     />
   );

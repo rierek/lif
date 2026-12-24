@@ -39,7 +39,7 @@ test.describe('a part that cannot be loaded', () => {
     await app.bulk.box('Lz Alpha').check();
     const notice = page.getByRole('alert').filter({ hasText: 'A part of the page could not be loaded.' });
     await expect(notice).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Search items' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Search this list' })).toBeVisible();
     await expect(app.items.row('Lz Alpha')).toBeVisible();
     await page.unrouteAll();
     await notice.getByRole('button', { name: 'Reload' }).click();

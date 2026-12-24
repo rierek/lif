@@ -14,6 +14,17 @@ function stepInto(path: readonly string[], id: string, from: number): readonly s
 }
 
 /**
+ * How a list opens item `id` over the stack `path`: it becomes the only step. With one item open it takes its place and keeps the
+ * history entry.
+ */
+export function openStep(path: readonly string[], id: string) {
+  const search = (prev: object) => ({ ...prev, item: [id] });
+  if (path.length === 0) return { search, state: OPENED_HERE };
+  if (path.length === 1) return { search, replace: true, state: true as const };
+  return { search, state: () => ({}) };
+}
+
+/**
  * The item side sheets of a page: a stack of items at `?item=<id>&item=<id>`, the first step first and the open one last. One more
  * step pushes a history entry (marked) and a close undoes it, so Back closes the top sheet and a reload restores the stack. Opening
  * from the list while one item is open replaces it; any other change (a click on an older step, a row of the list over a deeper stack)
@@ -37,12 +48,8 @@ export function useItemSheet() {
   if (path.length > 0 && !held) setHeld(true);
 
   const set = (next: readonly string[]) => ({ to: '.', search: (prev: object) => ({ ...prev, item: next.length > 0 ? next : undefined }) }) as const;
-  /** The list opens an item: it is the only step. With one item open it takes its place and keeps the entry. */
-  const open = (id: string) => {
-    if (path.length === 0) void navigate({ ...set([id]), state: OPENED_HERE });
-    else if (path.length === 1) void navigate({ ...set([id]), replace: true, state: true as const });
-    else void navigate({ ...set([id]), state: () => ({}) });
-  };
+  /** The list opens an item (`openStep`). */
+  const open = (id: string) => void navigate({ to: '.', ...openStep(path, id) });
   /** A relation of step `from` opens: what stands right of it goes, then the item is the next step. */
   const openFrom = (id: string, from: number) => {
     const next = stepInto(path, id, from);

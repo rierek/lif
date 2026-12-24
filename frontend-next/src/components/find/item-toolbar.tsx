@@ -41,7 +41,7 @@ export interface ItemToolbarProps {
 }
 
 const labelsFor = (filtered: boolean, relevance: boolean): Partial<DataViewToolbarLabels> => ({
-  search: 'Search items',
+  search: 'Search this list',
   ...(relevance && { sortDefault: 'Relevance', sortNote: () => 'Best match first.' }),
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });

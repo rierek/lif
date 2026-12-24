@@ -345,11 +345,11 @@ export class App {
 export class ItemToolbarPage {
   constructor(private page: Page) {}
 
-  search = () => this.page.getByRole('searchbox', { name: 'Search items' });
+  search = () => this.page.getByRole('searchbox', { name: 'Search this list' });
   /** The search field of the compact bar is closed behind the magnifier until it is pressed (or a text is set): opens it and returns it. */
   async openSearch() {
     const box = this.search();
-    if (!(await box.isVisible())) await this.page.getByRole('button', { name: 'Search items' }).click();
+    if (!(await box.isVisible())) await this.page.getByRole('button', { name: 'Search this list' }).click();
     return box;
   }
   /** "N items", or "N of M" while something narrows the view. */

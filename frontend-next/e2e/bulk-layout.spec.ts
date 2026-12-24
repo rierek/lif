@@ -25,7 +25,7 @@ test.describe('the bar and the list', () => {
     for (const title of ['Ly B', 'Ly C', 'Ly D']) await lif.create(title, { status: 'todo' });
     await app.goto('/items');
     const row = app.items.row('Ly C');
-    const search = page.getByRole('button', { name: 'Search items' });
+    const search = page.getByRole('button', { name: 'Search this list' });
     await expect(row).toBeVisible();
     const before = await top(row);
     await app.bulk.box('Ly A').check();
@@ -58,7 +58,7 @@ test.describe('the bar and the list', () => {
     // The docked drawer takes its room from the list.
     await app.items.row('Nw A').click();
     await expect(app.items.drawerTitle('Nw A')).toBeVisible();
-    const toolbar = (await app.page.getByRole('button', { name: 'Search items' }).boundingBox())!;
+    const toolbar = (await app.page.getByRole('button', { name: 'Search this list' }).boundingBox())!;
     await app.bulk.box('Nw A').check();
     await expect(app.bulk.more()).toBeVisible();
     const bar = (await app.bulk.bar().boundingBox())!;

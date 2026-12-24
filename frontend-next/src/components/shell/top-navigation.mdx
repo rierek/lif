@@ -30,8 +30,10 @@ flowchart LR
   AppSettingsMenu --> TopNavigation
   ConnectionIndicator["ConnectionIndicator (Molecule)"]
   ConnectionIndicator --> TopNavigation
+  SearchBox["SearchBox (Molecule)"]
+  SearchBox --> TopNavigation
   Stack["Stack (Layout)"]
-  Stack -->|"direction=row, align=center"| TopNavigation
+  Stack -->|"direction=row, align=center, justify=between"| TopNavigation
   Text["Text (Atom)"]
   Text -->|"variant=heading, tone=brand"| TopNavigation
   Root["Root (Page)"]

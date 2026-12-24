@@ -231,11 +231,53 @@ A search that finds nothing in the List: the headline "No items found", one sent
 
 None recorded.
 
+### Palette
+
+#### Purpose
+
+The command palette opened from the search box, with no text.
+
+#### Preview
+
+<Canvas of={Stories.statePalette} />
+
+#### Decisions & Information
+
+Actions stand before items; a row exists only when its action is built (D123).
+
+### PaletteSearch
+
+#### Purpose
+
+A text in the palette: matching actions, then items.
+
+#### Preview
+
+<Canvas of={Stories.statePaletteSearch} />
+
+#### Decisions & Information
+
+Items come from the server search 200 ms after the last key; an ID match stands first; at most eight, then "Show all".
+
+### PaletteTheme
+
+#### Purpose
+
+The step that chooses the theme.
+
+#### Preview
+
+<Canvas of={Stories.statePaletteTheme} />
+
+#### Decisions & Information
+
+None recorded.
+
 ## Accessibility
 
-Landmarks from the AppShell (`aside`, `banner`, `main`); one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. A relation opened from the sheet gives the focus to the title of the new drawer; closing it gives the focus to the title of the drawer below. A spine is a button named "Back to" and the title of the step, and in the expanded view the steps of the path are buttons in a navigation named Path. On a phone the side sheet is a modal bottom sheet over the list.
+Landmarks from the AppShell (`aside`, `banner`, `main`); the search box "Find an item or action" is the first stop of the top bar, `Mod+K` (and `:` outside a text field) opens the command palette from anywhere, `?` the legend and keys; one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. A relation opened from the sheet gives the focus to the title of the new drawer; closing it gives the focus to the title of the drawer below. A spine is a button named "Back to" and the title of the step, and in the expanded view the steps of the path are buttons in a navigation named Path. On a phone the side sheet is a modal bottom sheet over the list.
 
-In Roadmap the tree is a `treegrid` named Roadmap with one tab stop: j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item or folds a group, Escape clears the search or closes the item, `?` opens the help with these keys. The side sheet takes the focus at its title and returns it to the row.
+In Roadmap the tree is a `treegrid` named Roadmap with one tab stop: j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item or folds a group, Escape clears the search or closes the item, the help lists these keys. The side sheet takes the focus at its title and returns it to the row.
 
 ### Interactions
 

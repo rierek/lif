@@ -7,7 +7,7 @@ test.describe('the bar and the table', () => {
     await page.goto(`${lif.baseURL}/items`);
     await expect(page.getByRole('grid')).toBeVisible();
 
-    const search = (await page.getByRole('button', { name: 'Search items' }).boundingBox())!;
+    const search = (await page.getByRole('button', { name: 'Search this list' }).boundingBox())!;
     const cog = (await page.getByRole('button', { name: 'View settings' }).boundingBox())!;
     const help = (await page.getByRole('button', { name: 'Help' }).boundingBox())!;
     const head = (await page.getByRole('columnheader').first().boundingBox())!;
@@ -38,7 +38,7 @@ test.describe('the bar and the table', () => {
       return Math.round(box.y + box.height / 2);
     };
     const ready = await middle(page.getByTestId('filter-ready'));
-    for (const name of ['Search items', 'Filter', 'Sort', /^View: /, 'View settings', 'Help']) expect(Math.abs((await middle(page.getByRole('button', { name }))) - ready)).toBeLessThan(6);
+    for (const name of ['Search this list', 'Filter', 'Sort', /^View: /, 'View settings', 'Help']) expect(Math.abs((await middle(page.getByRole('button', { name }))) - ready)).toBeLessThan(6);
     // Under the bar the page does not scroll sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
@@ -76,7 +76,7 @@ test.describe('the bar and the table', () => {
       await expect(page.getByRole('columnheader', { name: column })).toBeVisible();
 
     // A change at this width keeps the choice made on the phone, and the phone shows it again.
-    await page.getByRole('button', { name: 'Search items' }).click();
+    await page.getByRole('button', { name: 'Search this list' }).click();
     await page.getByRole('searchbox').fill('Alpha');
     await expect(page).toHaveURL(/show=id/);
     await expect(page).toHaveURL(/q=Alpha/);

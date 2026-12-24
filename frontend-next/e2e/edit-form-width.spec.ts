@@ -310,8 +310,8 @@ test.describe('the foot and Mod+S', () => {
     await edit(lif, app, 'Search behind');
     await app.edit.title().fill('Kept while searching');
     await toggle(page, 'Collapse').click();
-    const box = page.getByRole('searchbox', { name: 'Search items' });
-    if (!(await box.isVisible())) await page.getByRole('button', { name: 'Search items' }).click();
+    const box = page.getByRole('searchbox', { name: 'Search this list' });
+    if (!(await box.isVisible())) await page.getByRole('button', { name: 'Search this list' }).click();
     await box.fill('Search');
     await expect.poll(() => new URL(page.url()).search).toContain('q=');
     await expect(question(page)).toBeHidden();

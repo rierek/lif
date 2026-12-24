@@ -131,6 +131,38 @@ export const stateNoMatches: Story = {
   }
 };
 
+const openPalette = async (canvasElement: HTMLElement) => {
+  await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Find an item or action' }, LAZY));
+  return screen.findByRole('dialog', { name: 'Find an item or action' }, LAZY);
+};
+
+/** The command palette, opened by the search box: the pages, the other form of the Items page, Theme and Show keys. */
+export const statePalette: Story = {
+  play: async ({ canvasElement }) => {
+    const palette = await openPalette(canvasElement);
+    await within(palette).findByRole('option', { name: 'Show as roadmap' });
+  }
+};
+
+/** The palette with a text: actions first, then the items the server search finds, the match marked. */
+export const statePaletteSearch: Story = {
+  play: async ({ canvasElement }) => {
+    const palette = await openPalette(canvasElement);
+    await userEvent.keyboard('th');
+    await within(palette).findByRole('group', { name: 'Actions' });
+    await waitFor(() => expect(within(palette).getByRole('group', { name: 'Items' })).toBeVisible(), LAZY);
+  }
+};
+
+/** The one step of the palette so far: choosing the theme, the present one marked "now". */
+export const statePaletteTheme: Story = {
+  play: async ({ canvasElement }) => {
+    const palette = await openPalette(canvasElement);
+    await userEvent.click(await within(palette).findByRole('option', { name: 'Theme…' }));
+    await within(palette).findByRole('option', { name: /^System/ });
+  }
+};
+
 /** The view switch: Roadmap, then List again; the search stays. */
 export const interactionSwitchView: Story = {
   parameters: { app: { url: '/items?q=drawer' } },

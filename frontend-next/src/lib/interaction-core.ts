@@ -20,6 +20,7 @@ export interface Interaction {
 }
 
 export const CORE_INTERACTIONS = [
+  { id: 'app.palette', label: 'Find an item or action', group: 'App', scope: 'app', keys: ['Mod+k', ':'] },
   { id: 'app.help', label: 'Show keys', group: 'App', scope: 'app', keys: ['?'] },
   { id: 'item.open', label: 'Open', group: 'Item', scope: 'item', keys: ['Enter'] },
   { id: 'item.scope', label: 'Scope to this item', group: 'Item', scope: 'item' },
@@ -29,7 +30,9 @@ export const CORE_INTERACTIONS = [
   { id: 'item.delete', label: 'Delete', group: 'Item', scope: 'item' }
 ] as const satisfies readonly Interaction[];
 
-type CoreId = (typeof CORE_INTERACTIONS)[number]['id'];
+export type CoreId = (typeof CORE_INTERACTIONS)[number]['id'];
+
+export const interactionLabel = (id: CoreId) => CORE_INTERACTIONS.find((entry) => entry.id === id)!.label;
 
 /** What the rules need to know of the item an action is asked for. */
 export interface ItemFacts {
@@ -60,7 +63,7 @@ export interface ItemAction {
 }
 
 /** The actions of the item menu. */
-export type ItemActionId = Exclude<CoreId, 'app.help'>;
+export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette'>;
 
 /** A verb that opens a dialog: `trigger` is the menu button, where the focus returns on Cancel. */
 type Ask = (id: string, trigger: HTMLElement | null) => void;
@@ -100,7 +103,7 @@ export function itemActions(id: string, { open, edit, scope, complete, scrap, re
   const actions: ItemAction[] = [];
   const add = (action: ItemActionId, run: ((trigger: HTMLElement | null) => void) | undefined, disabled?: string) => {
     if (!run || allowed(action, facts) !== true) return;
-    actions.push({ id: action, label: CORE_INTERACTIONS.find((entry) => entry.id === action)!.label, appearance: action === 'item.delete' ? 'danger' : undefined, disabled, run });
+    actions.push({ id: action, label: interactionLabel(action), appearance: action === 'item.delete' ? 'danger' : undefined, disabled, run });
   };
   add('item.open', open && (() => open(id)));
   add('item.edit', edit && (() => edit(id)), off);

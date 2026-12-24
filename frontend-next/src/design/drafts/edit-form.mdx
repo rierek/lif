@@ -1,0 +1,90 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './edit-form.stories';
+
+<Meta of={Stories} />
+
+# The edit form with description and extra keys
+
+## Purpose
+
+Three questions for the owner's pick (feature `beans-rx6c`; build items `beans-b63d`, `beans-lnif`, `beans-n292`). The pencil opens one form with one Save. Every Canvas is one item of a small list. Press the pencil, change something, press Save, or Cancel to drop it. Nothing is written anywhere.
+
+The text box with its row of buttons is a stand-in for the real editor, which is not built yet: the buttons do nothing, and the text stays plain. "Add key" adds a row with a made-up name; the real form will ask for the name. The drafts are deleted after the pick. Use the theme toggle of Storybook for light and dark.
+
+## 1. What happens to the list when you press the pencil?
+
+Start in each Canvas with the pencil beside the ID. The button with the two arrows at the top widens or narrows the drawer by hand. Recommendation: **A**, because the form looks the same each time and everything stands where it stands when you read.
+
+### Today: beside the list, without a description
+
+The form opens in the narrow drawer beside the list and cannot change the description.
+
+<Canvas of={Stories.ListToday} />
+
+### A: full width at once (recommended)
+
+The pencil gives the item the whole width, the text at the left and the fields at the right, and after Save or Cancel the list is back as before.
+
+<Canvas of={Stories.ListA} />
+
+### B: wide when you write
+
+The form opens beside the list and takes the whole width when you click into the description.
+
+<Canvas of={Stories.ListB} />
+
+### C: stay beside the list
+
+The form stays narrow beside the list, and you widen it yourself with the button at the top.
+
+<Canvas of={Stories.ListC} />
+
+## 2. Where do the extra keys stand in the form?
+
+Recommendation: **A**, because the keys are visible at once and most items have only two of them.
+
+### Today: not in the form
+
+The form has no extra keys; they are changed in the file.
+
+<Canvas of={Stories.KeysToday} />
+
+### A: with the fields (recommended)
+
+The extra keys stand in the right column under Parent, and on a phone above the description.
+
+<Canvas of={Stories.KeysA} />
+
+### B: under the text
+
+The extra keys stand below the description with more width for long values, and you scroll down to reach them.
+
+<Canvas of={Stories.KeysB} />
+
+### C: folded
+
+One line "Extra keys (4)" stands under Parent, and you open it to see them.
+
+<Canvas of={Stories.KeysC} />
+
+## 3. How do you write the description on the phone?
+
+Each Canvas is a phone of 390 px width. Scroll inside the sheet to reach the description. Recommendation: **A**, because it works the same way as on a computer and has no extra step before Save.
+
+### Today: not on the phone
+
+The form on the phone cannot change the description.
+
+<Canvas of={Stories.PhoneToday} />
+
+### A: in the form (recommended)
+
+The text box stands at the end of the form, with the format buttons in one row that you push sideways.
+
+<Canvas of={Stories.PhoneA} />
+
+### B: its own page
+
+The form shows the first lines, a tap on "Open the text" shows the text over the whole screen, and Done brings you back to the form.
+
+<Canvas of={Stories.PhoneB} />

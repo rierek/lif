@@ -49,8 +49,6 @@ export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'lead' | 'meta' 
   children: ReactNode;
 };
 
-/** The status menu is off while the form holds changes: a status pick would send them with it. */
-
 /**
  * The side sheet of one item (owner pick D). Above its title the type, the priority and the ID (ItemMeta) with the pencil and the item
  * menu; under it the status as a one-click menu, which saves at once, and the tags; then the content the host passes. The pencil opens the

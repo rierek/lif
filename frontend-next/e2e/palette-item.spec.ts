@@ -241,3 +241,94 @@ test.describe('command palette: one item', () => {
     await lif.startServer();
   });
 });
+
+test.describe('command palette: one item, after the fact', () => {
+  const read = async (lif: { graphql: <T>(query: string) => Promise<T> }, id: string) =>
+    (await lif.graphql<{ item: { title: string; status: string } }>(`{ item(id: "${id}") { title status } }`)).item;
+
+  test('Undo does not send what the form holds unsaved', async ({ page, lif, app }) => {
+    const id = await lif.create('Alpha', { status: 'todo' });
+    await app.goto('/items');
+    await openOnRow(page, 'Alpha');
+    await option(page, /^Set status/).click();
+    await pick(page, /^draft/);
+    await expect(toast(page, 'Set status of “Alpha” to draft.')).toBeVisible();
+    await openOnRow(page, 'Alpha');
+    await pick(page, /^Edit$/);
+    await app.edit.title().fill('Alpha typed');
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(toast(page, 'Nothing was changed. Save or cancel the changes of the form first.')).toBeVisible();
+    await expect(app.edit.title()).toHaveValue('Alpha typed');
+    expect(await read(lif, id)).toEqual({ title: 'Alpha', status: 'draft' });
+  });
+
+  test('a write that lands late leaves a palette opened since alone', async ({ page, lif, app }) => {
+    await lif.create('Alpha', { status: 'todo' });
+    await app.goto('/items');
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      (url) => url.pathname.endsWith('/graphql'),
+      async (route) => {
+        if (route.request().postData()?.includes('mutation UpdateItem(')) await held;
+        await route.fallback();
+      }
+    );
+    await openOnRow(page, 'Alpha');
+    await option(page, /^Set status/).click();
+    await pick(page, /^draft/);
+    await page.keyboard.press('Escape');
+    await escape(page);
+    await page.keyboard.press('Control+k');
+    await field(page).fill('tra');
+    release();
+    await expect(toast(page, 'Set status of “Alpha” to draft.')).toBeVisible();
+    await expect(field(page)).toHaveValue('tra');
+  });
+
+  test('an item that goes during a step ends the step', async ({ page, lif, app }) => {
+    const id = await lif.create('Alpha', { status: 'todo' });
+    await app.goto('/items');
+    await openOnRow(page, 'Alpha');
+    await option(page, /^Set status/).click();
+    await expect(option(page, /^draft/)).toBeVisible();
+    lif.run(['delete', id, '--force']);
+    await expect(palette(page)).toContainText('This item is gone.');
+    await expect(field(page)).toHaveAccessibleName('Find an item or action');
+    await field(page).fill('trash');
+    await expect(option(page, /^Trash/)).toBeVisible();
+    await expect(option(page, /^Theme/)).toHaveCount(0);
+  });
+
+  test('after a tag is added, its row is the active one', async ({ page, lif, app }) => {
+    const id = await lif.create('Alpha', { status: 'todo' });
+    lif.run(['update', id, '--tag', 'api']);
+    await app.goto('/items');
+    await openOnRow(page, 'Alpha');
+    await option(page, /^Edit tags/).click();
+    await field(page).fill('perf');
+    await page.keyboard.press('Enter');
+    await expect(palette(page)).toContainText('Added “perf”.');
+    await expect(field(page)).toHaveValue('');
+    await expect(option(page, /^perf/)).toHaveAttribute('data-highlighted');
+  });
+
+  test('Scope narrows the list and leaves the focus in it; Copy ID copies', async ({ page, lif, app, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const epic = await lif.create('Hardening', { type: 'epic' });
+    const child = await lif.create('Inside', { status: 'todo' });
+    lif.run(['update', child, '--parent', epic]);
+    await lif.create('Outside', { status: 'todo' });
+    await app.goto('/items');
+    await openOnRow(page, 'Hardening');
+    await pick(page, /^Copy ID/);
+    await expect(toast(page, `Copied ${epic}.`)).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(epic);
+
+    await openOnRow(page, 'Hardening');
+    await pick(page, /^Scope to this item/);
+    await expect(page).toHaveURL(new RegExp(`scope=${epic}`));
+    await expect(page.getByRole('row', { name: /Outside/ })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="grid"]'))).toBe(true);
+  });
+});

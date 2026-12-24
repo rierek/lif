@@ -54,14 +54,27 @@ function targetAt(from: Element | null, open: readonly string[] | undefined, row
   });
 }
 
+/** A narrower list drops rows a moment after the navigation: if the focused one goes, the next cursor row takes over. */
+function stay(row: HTMLElement, tries: number, frames = 10) {
+  requestAnimationFrame(() => {
+    if (!row.isConnected) return focusMain(tries - 1);
+    if (frames > 0) stay(row, tries, frames - 1);
+  });
+}
+
 /**
  * The focus goes to the cursor row of the list or tree of the page that opened, once it is there; after half a second to what stands
  * in its place: an empty list, the search field, else the page title.
  */
 function focusMain(tries = 30) {
   requestAnimationFrame(() => {
+    // While the palette is still there it keeps the focus to itself.
+    if (dialogOpen() && tries > 0) return focusMain(tries - 1);
     const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"]');
-    if (row) return row.focus();
+    if (row) {
+      row.focus();
+      return stay(row, tries);
+    }
     if (tries > 0) return focusMain(tries - 1);
     if (focusList(null)) return;
     const title = document.querySelector<HTMLElement>('main h1');
@@ -176,6 +189,7 @@ export default function PaletteFlow({ ask, onClose, onHelp, onReady }: PaletteFl
     setText,
     step: themeStep ? null : step,
     setStep,
+    focusMain,
     close,
     leave: go,
     ask: (kind, id) => setAsked({ kind, id, opener: ask.from as HTMLElement | null }),

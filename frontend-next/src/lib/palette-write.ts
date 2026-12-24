@@ -1,4 +1,5 @@
 import { inverseChanges } from '@/components/bulk/undo';
+import { FORM_FIRST } from './item-off';
 import { applyPatch, type ItemWriter } from './item-write';
 import type { ItemPatch, Row } from './live-store';
 import { NoAnswerError } from './mutate';
@@ -26,6 +27,8 @@ export async function writeItem(writer: ItemWriter, before: Row, patch: ItemPatc
   const state = writer.view(id).state;
   if (state === 'saving') return { message: 'Nothing was changed. A change of this item is still on its way.', again: true };
   if (state === 'conflict') return { message: 'Nothing was changed. This item changed on disk. Choose Reload or Keep mine first.', again: false };
+  // The draft holds what a form has typed and not saved: a save of this change would send that with it.
+  if (writer.unsaved(id)) return { message: `Nothing was changed. ${FORM_FIRST}`, again: false };
   const shown = applyPatch(before, writer.pending(id));
   writer.edit(id, patch);
   try {

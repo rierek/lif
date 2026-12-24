@@ -47,7 +47,9 @@ type PaletteItemProps = {
   text: string;
   setText: (text: string) => void;
   step: ItemStep | null;
-  setStep: (step: ItemStep) => void;
+  setStep: (step: ItemStep | null) => void;
+  /** The focus goes to the list or tree of the page that opens. */
+  focusMain: () => void;
   /** Close the palette; the focus goes back to where it was. */
   close: () => void;
   /** Close the palette because `to` takes the person elsewhere; `focus` runs once it is there. */
@@ -75,7 +77,7 @@ export interface PaletteItem {
 }
 
 /** The group Item of the palette: what can be done with the one item in front of the person. */
-export function usePaletteItem({ target, open, text, setText, step, setStep, close, leave, ask, say, onItems, search, phone }: PaletteItemProps): PaletteItem {
+export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, say, onItems, search, phone }: PaletteItemProps): PaletteItem {
   const navigate = useNavigate();
   const workflow = useWorkflow();
   const connection = useConnectionState();
@@ -86,26 +88,31 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
   const [saving, setSaving] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<{ message: string; again?: () => void } | null>(null);
   const [note, setNote] = useState<string>();
+  // A write that lands after its opening closed (or another one began) leaves the palette alone.
   const isOpen = useRef(open);
+  const opening = useRef(0);
   useEffect(() => {
     isOpen.current = open;
+    if (open) opening.current++;
   }, [open]);
 
   const filter: ItemFilter | undefined = step === 'parent' && item ? { eligibleParentFor: [id] } : undefined;
   const eligible = useItemSearch(filter);
   const named = useItemSearch(filter && text.trim() ? { ...filter, search: text.trim() } : undefined);
 
-  const commit = async (row: string, patch: ItemPatch, done: (written: Exclude<Awaited<ReturnType<typeof writeItem>>, { message: string }>) => void) => {
+  const commit = async (row: string, patch: ItemPatch, done: (written: Exclude<Awaited<ReturnType<typeof writeItem>>, { message: string }>, left: boolean) => void) => {
     const now = itemRow();
     if (!now) return;
     setSaving(row);
     setRefusal(null);
     setNote(undefined);
+    const mine = opening.current;
     const written = await writeItem(itemWriter, now, patch);
-    setSaving(null);
-    if ('version' in written) return done(written);
+    const left = !isOpen.current || opening.current !== mine;
+    if (opening.current === mine) setSaving(null);
+    if ('version' in written) return done(written, left);
     // The person left while the write ran: the refusal is said as a message.
-    if (!isOpen.current) return say({ message: `“${now.title}”: ${written.message}` });
+    if (left) return say({ message: `“${now.title}”: ${written.message}` });
     setRefusal({ message: written.message, again: written.again ? () => void commit(row, patch, done) : undefined });
   };
   // The newest row: a write started from a banner button runs after renders.
@@ -115,8 +122,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
 
   /** Close, and offer the way back. */
   const change = (row: string, patch: ItemPatch, message: string) =>
-    void commit(row, patch, (written) => {
-      close();
+    void commit(row, patch, (written, left) => {
+      if (!left) close();
       say({
         message,
         undo: () => void undoWrite(itemWriter, written, itemWriter.version(id) === undefined ? undefined : latest.current.get(id)).then((result) => say({ message: result }))
@@ -171,6 +178,12 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
     });
   };
 
+  // The item of a step went away: the step ends and the list filters again.
+  const gone = step !== null && !item;
+  useEffect(() => {
+    if (gone) setStep(null);
+  }, [gone, setStep]);
+
   const copy = () => {
     close();
     void navigator.clipboard?.writeText(id).then(
@@ -179,7 +192,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
     );
   };
   const scope = () =>
-    leave(() => navigate({ to: '/items', search: (prev) => ({ ...viewToSearch({ ...searchToView(onItems ? search : {}, phone), scope: id }, phone, onItems ? prev : {}), item: onItems ? search.item : undefined }) }));
+    leave(() => navigate({ to: '/items', search: (prev) => ({ ...viewToSearch({ ...searchToView(onItems ? search : {}, phone), scope: id }, phone, onItems ? prev : {}), item: onItems ? search.item : undefined }) }), focusMain);
   const edit = () => {
     requestEdit(id);
     // With the form of this item open, the focus goes back into it.
@@ -205,7 +218,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
 
   let line: string | undefined;
   if (target.kind === 'none') line = NO_ITEM;
-  else if (target.kind === 'selection') line = `${target.ids.length} items are selected: change them in the bar above the list.`;
+  else if (target.kind === 'selection') line = target.ids.length === 1 ? '1 item is selected: change it in the bar above the list.' : `${target.ids.length} items are selected: change them in the bar above the list.`;
   else if (!item) line = 'This item is gone.';
 
   // Without a target the group is one line; its actions are still found by name, off with the reason.
@@ -237,7 +250,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
     } else if (step === 'tags') {
       const toggle = (tag: string) => {
         const has = itemRow()?.tags.some((have) => same(have, tag));
-        void commit(`tag:${tag}`, has ? { removeTags: [tag] } : { addTags: [tag] }, () => {
+        void commit(`tag:${tag}`, has ? { removeTags: [tag] } : { addTags: [tag] }, (_, left) => {
+          if (left) return;
           setNote(`${has ? 'Removed' : 'Added'} “${tag}”.`);
           setText('');
         });
@@ -249,7 +263,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
       const known = [...new Set([...item.tags, ...tagOptions(all.values())])];
       const rows = known.filter(fits).map(tagRow);
       const name = text.trim();
-      if (name && !known.some((tag) => same(tag, name))) rows.push(writes({ id: 'tag:new', name: `Add “${name}” as a new tag`, icon: <Icon glyph={Check} />, onRun: () => toggle(name) }));
+      if (name && !known.some((tag) => same(tag, name))) rows.push(writes({ id: `tag:${name}`, name: `Add “${name}” as a new tag`, icon: <Icon glyph={Check} />, onRun: () => toggle(name) }));
       view = { step: { id: step, label, placeholder: 'Add or remove a tag' }, heading: label, rows, foot: note };
     } else {
       const asked = text.trim() ? named : eligible;
@@ -298,7 +312,9 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
         {blocked && <Text variant="meta">{blocked}</Text>}
       </Stack>
     ) : target.kind === 'selection' ? (
-      <Text variant="meta">Acts on {target.ids.length} selected items</Text>
+      <Text variant="meta">
+        Acts on {target.ids.length} selected {target.ids.length === 1 ? 'item' : 'items'}
+      </Text>
     ) : undefined;
 
   const notice = refusal ? (
@@ -323,6 +339,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
     notice,
     view,
     reset: () => {
+      setSaving(null);
       setRefusal(null);
       setNote(undefined);
     }

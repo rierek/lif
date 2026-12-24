@@ -13,7 +13,8 @@ function writer(save: () => Promise<void> = async () => {}, states: string[] = [
     edit: vi.fn(),
     save: vi.fn(save),
     dismiss: vi.fn(),
-    version: vi.fn(() => 'v2')
+    version: vi.fn(() => 'v2'),
+    unsaved: vi.fn(() => false)
   };
   return fake as unknown as ItemWriter & typeof fake;
 }
@@ -39,6 +40,14 @@ describe('palette write', () => {
     });
     await expect(writeItem(w, row, { status: 'draft' })).resolves.toEqual({ message: 'No answer from the server. The change may have been saved.', again: false });
     expect(w.save).toHaveBeenCalledOnce();
+  });
+
+  it('writes nothing over the unsaved changes of a form', async () => {
+    const w = writer();
+    w.unsaved.mockReturnValue(true);
+    await expect(writeItem(w, row, { status: 'draft' })).resolves.toEqual({ message: 'Nothing was changed. Save or cancel the changes of the form first.', again: false });
+    expect(w.edit).not.toHaveBeenCalled();
+    expect(w.save).not.toHaveBeenCalled();
   });
 
   it('offers to apply again after a conflict', async () => {

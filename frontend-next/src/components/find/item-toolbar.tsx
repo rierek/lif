@@ -1,10 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
 import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels, type ScopeOption } from '@/components/data-view-toolbar/data-view-toolbar';
 import { ReadyToggle } from '@/components/find/ready-toggle';
-import { Alert } from '@/components/ui/alert';
 import { Chip } from '@/components/ui/chip';
 import { Stack } from '@/components/ui/stack';
 import type { Row } from '@/lib/live-store';
@@ -52,6 +52,8 @@ const labelsFor = (filtered: boolean, relevance: boolean): Partial<DataViewToolb
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
+const Alert = lazy(() => import('@/components/ui/alert').then((m) => ({ default: m.Alert })));
+
 export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, views, settings, help }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
@@ -106,7 +108,11 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
           </>
         ]}
       />
-      {error !== undefined && <Alert data-testid="search-error">{error}</Alert>}
+      {error !== undefined && (
+        <Suspense fallback={null}>
+          <Alert data-testid="search-error">{error}</Alert>
+        </Suspense>
+      )}
     </Stack>
   );
 }

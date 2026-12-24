@@ -1,4 +1,5 @@
 import { CONFLICT_TEXTS } from '@/components/item-edit/conflict-banner-model';
+import { shortTitle } from '@/lib/palette';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { BatchError, NoAnswerError, type BatchFailure, type ItemChange } from '@/lib/mutate';
 
@@ -85,6 +86,25 @@ function patchOf(row: Row, field: BulkField, value: string, defaultPriority: str
   }
 }
 
+/** What a bulk change did, in one sentence with the field and the value; `undefined` for links, which the bar only counts. */
+export function doneSentence(field: BulkField, value: string, count: number, titleOf: (id: string) => string): string | undefined {
+  const items = `${count} item${count === 1 ? '' : 's'}`;
+  switch (field) {
+    case 'status':
+    case 'type':
+    case 'priority':
+      return `Set ${field} of ${items} to ${value}.`;
+    case 'parent':
+      return value ? `Moved ${items} to “${shortTitle(titleOf(value))}”.` : `Removed the parent of ${items}.`;
+    case 'addTags':
+      return `Added “${value}” to ${items}.`;
+    case 'removeTags':
+      return `Removed “${value}” from ${items}.`;
+    default:
+      return undefined;
+  }
+}
+
 /**
  * The changes that set `field` to `value` on the rows: one per row that lacks it, each based on the etag of its live row.
  * A row without a priority has the default one. `addTags` adds the tag to the rows without it, `removeTags` removes it from the
@@ -108,7 +128,8 @@ export interface Created {
 export type BulkOutcome = Result & { created?: Created };
 
 type Result =
-  | { kind: 'done'; count: number }
+  /** `said` names what the change did; without it the bar counts. */
+  | { kind: 'done'; count: number; said?: string }
   /** Undo wrote the rows back. */
   | { kind: 'undone'; count: number }
   /** The server refused the undo (an item changed since) and wrote nothing. */

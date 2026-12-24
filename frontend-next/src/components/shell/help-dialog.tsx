@@ -24,6 +24,7 @@ const KEY_SECTIONS: readonly [InteractionScope, string][] = [
   ['app', 'Keys everywhere'],
   ['item', 'Keys of an item in a list'],
   ['form', 'Keys of the edit form'],
+  ['palette', 'Keys of the palette'],
   ['list', 'Keys of the list'],
   ['roadmap', 'Keys of the Roadmap tree']
 ];

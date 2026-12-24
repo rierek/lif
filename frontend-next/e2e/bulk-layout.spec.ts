@@ -38,7 +38,7 @@ test.describe('the bar and the list', () => {
     expect(await background(app.items.domRow('Ly B'))).not.toBe(await background(app.items.domRow('Ly A')));
     await app.bulk.action('Priority').click();
     await app.bulk.choice('high').click();
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     expect(await top(row)).toBe(before);
     await answerBatchOnce(page, { code: 'VALIDATION_ERROR', failures: [{ id: a, code: 'VALIDATION_ERROR', message: 'status not allowed' }] }, 'refused');
     await app.bulk.action('Status').click();
@@ -76,7 +76,7 @@ test.describe('the bar and the list', () => {
     await app.bulk.more().click();
     await app.page.getByRole('button', { name: 'Priority', exact: true }).click();
     await app.bulk.choice('high').click();
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     await expect.poll(() => lif.run(['show', id, '--meta'])).toContain('priority: high');
   });
 
@@ -87,7 +87,7 @@ test.describe('the bar and the list', () => {
     await app.bulk.action('Status').focus();
     await app.page.keyboard.press('Enter');
     await app.bulk.choice('todo').press('Enter');
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     await expect(app.bulk.action('Status')).toHaveCount(0);
     await expect(app.bulk.undo()).toBeFocused();
     expect(await outline(app.bulk.undo())).toBe('solid');
@@ -148,7 +148,7 @@ test.describe('touch on a tablet', () => {
     await app.bulk.box('Tc A').tap();
     await app.bulk.action('Priority').tap();
     await app.bulk.choice('high').tap();
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     for (const control of [app.bulk.clear(), app.bulk.undo(), app.bulk.action('Status'), app.bulk.more()]) expect(await target44(control)).toBe(true);
     // Stacked in "More", one target must not cover the next.
     await app.bulk.more().tap();
@@ -183,7 +183,7 @@ test.describe('the bar in a narrow list', () => {
     await app.page.getByRole('button', { name: 'Parent', exact: true }).click();
     await app.bulk.parentField().fill(title);
     await app.bulk.option(/^Create “A new parent/).click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     expect(await whole(app.bulk.count())).toBe(true);
     await expect(app.bulk.created()).toContainText(title);
     expect(await whole(app.bulk.created())).toBe(true);
@@ -207,7 +207,7 @@ test.describe('the bar in a narrow list', () => {
     await app.bulk.more().click();
     await app.page.getByRole('button', { name: 'Priority', exact: true }).click();
     await app.bulk.choice('high').click();
-    const line = app.bulk.bar().locator('[aria-hidden]', { hasText: 'Changed 2 items' });
+    const line = app.bulk.bar().locator('[aria-hidden]', { hasText: 'Set priority of 2 items to high.' });
     await expect(line).toBeVisible();
     await app.bulk.dismiss().click();
     await expect(line).toHaveCount(0);
@@ -222,7 +222,7 @@ test.describe('the bar in a narrow list', () => {
     await more.click();
     await app.page.getByRole('button', { name: 'Priority', exact: true }).click();
     await app.bulk.choice('high').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect(app.bulk.undo()).toBeFocused();
     expect([(await status.boundingBox())!.x, (await more.boundingBox())!.x]).toEqual(before);
   });

@@ -22,7 +22,7 @@ test.describe('bulk tags', () => {
     await expect(app.bulk.tagOption('alpha')).toContainText('changes 1 · already 1');
     await expect(app.bulk.tagOption('beta')).toHaveText(/^beta\s*changes 2$/);
     await app.bulk.tagOption('beta').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, a)).toMatch(/beta/);
     await expect.poll(metaOf(lif, c)).toMatch(/beta/);
     expect(metaOf(lif, b)()).toMatch(/beta/);
@@ -40,7 +40,7 @@ test.describe('bulk tags', () => {
     await expect(app.bulk.tagOption('fresh')).toContainText('changes 1 · already 1');
     await app.bulk.tagField().fill('brand-new');
     await app.bulk.option(/^Add “brand-new” as a new tag · changes 2$/).click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, a)).toMatch(/brand-new/);
     await expect.poll(metaOf(lif, b)).toMatch(/brand-new/);
   });
@@ -58,7 +58,7 @@ test.describe('bulk tags', () => {
     await expect(app.bulk.removeTag('one')).toHaveText(/one\s*on 1 item/);
     await expect(app.bulk.removeTag('two')).toHaveText(/two\s*on 2 items/);
     await app.bulk.removeTag('two').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, a)).not.toMatch(/two/);
     await expect.poll(metaOf(lif, b)).not.toMatch(/two/);
     expect(metaOf(lif, a)()).toMatch(/one/);

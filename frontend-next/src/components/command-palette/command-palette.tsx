@@ -20,6 +20,10 @@ export type CommandPaletteRow = {
    * read as the description of the row. `true` switches a row off without a reason.
    */
   off?: string | boolean
+  /** The row is the answer to an earlier text and its successor is on the way: off, dim and never drawn as the active one. */
+  waiting?: boolean
+  /** A row that is off takes the active place all the same when it is the first that could: Enter then runs nothing, also no later row. */
+  hold?: boolean
   /** Marks the value that holds now with a check mark. */
   current?: boolean
   /** Called for Enter, click and tap, never for a row that is off. The palette stays open; the host closes it. */
@@ -29,6 +33,8 @@ export type CommandPaletteRow = {
 export type CommandPaletteGroup = {
   id: string
   heading: ReactNode
+  /** A sentence under the heading, in normal case, for example why there are no rows. */
+  note?: ReactNode
   rows: readonly CommandPaletteRow[]
 }
 
@@ -86,6 +92,8 @@ export type CommandPaletteProps = {
   empty?: ReactNode
   /** A line under the list, announced politely, for example what the last run did. */
   foot?: ReactNode
+  /** Said to a screen reader and not shown, for example how many rows the text found. */
+  announce?: ReactNode
   /**
    * Enter in the field ran nothing because no row can run: there is none, or all are off and the person did not move to one.
    * A host that waits for a late answer notes this and drops the note on the next `onTextChange`.
@@ -103,7 +111,7 @@ export type CommandPaletteProps = {
 const DOUBLE_PRESS_MS = 500
 
 const ringClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-const buttonClass = cn("shrink-0 rounded-md px-2 py-1 text-text-muted hover:text-text", ringClass)
+const buttonClass = cn("shrink-0 rounded-md px-2 py-1 text-text-muted hover:text-text max-sm:min-h-11 max-sm:min-w-11", ringClass)
 
 /** The words of `text` marked by weight in `name`. */
 function marked(name: string, text: string): ReactNode {
@@ -115,7 +123,9 @@ function marked(name: string, text: string): ReactNode {
 
 function Row({ row, text, currentLabel, onRun, register }: { row: CommandPaletteRow; text: string; currentLabel: string; onRun: (row: CommandPaletteRow) => void; register: (id: string, element: HTMLElement | null) => void }) {
   const reasonId = useId()
-  const off = row.off !== undefined && row.off !== false
+  const off = row.waiting || (row.off !== undefined && row.off !== false)
+  /** Everything of a row that is off recedes; its reason stays readable. */
+  const dim = off && "opacity-50"
   const reason = typeof row.off === "string" ? row.off : null
   return (
     <Autocomplete.Item
@@ -125,14 +135,14 @@ function Row({ row, text, currentLabel, onRun, register }: { row: CommandPalette
       aria-describedby={reason ? reasonId : undefined}
       aria-keyshortcuts={off ? undefined : row.keyHint}
       onClick={() => onRun(row)}
-      className="flex min-h-9 cursor-default items-center gap-2 rounded-sm border-l-4 border-transparent py-1 pr-2 pl-1 outline-none select-none max-sm:min-h-11 max-sm:flex-wrap max-sm:gap-y-0 data-highlighted:border-brand data-highlighted:bg-brand-soft"
+      className={cn("flex min-h-9 cursor-default items-center gap-2 rounded-sm border-l-4 border-transparent py-1 pr-2 pl-1 outline-none select-none max-sm:min-h-11 max-sm:flex-wrap max-sm:gap-y-0", !row.waiting && "data-highlighted:border-brand data-highlighted:bg-brand-soft")}
     >
-      <span aria-hidden className="flex size-4 shrink-0 items-center justify-center text-text-muted">
+      <span aria-hidden className={cn("flex size-4 shrink-0 items-center justify-center text-text-muted", dim)}>
         {row.icon}
       </span>
-      <span className={cn("line-clamp-2 min-w-0 flex-1", off && "text-text-muted")}>{marked(row.name, text)}</span>
-      {row.detail && <span className="max-w-[40%] truncate text-text-muted">{row.detail}</span>}
-      {row.meta && <span className="flex shrink-0 items-center gap-2 text-text-muted">{row.meta}</span>}
+      <span className={cn("line-clamp-2 min-w-0 flex-1", off && "text-text-muted", dim)}>{marked(row.name, text)}</span>
+      {row.detail && <span className={cn("max-w-[40%] truncate text-text-muted", dim)}>{row.detail}</span>}
+      {row.meta && <span className={cn("flex shrink-0 items-center gap-2 text-text-muted", dim)}>{row.meta}</span>}
       {row.current && (
         <span className="flex shrink-0">
           <svg aria-hidden viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -154,7 +164,7 @@ function Row({ row, text, currentLabel, onRun, register }: { row: CommandPalette
 }
 
 /** The open palette. It mounts with the dialog, so every opening starts fresh. */
-function Palette({ onOpenChange, text, onTextChange, groups, step, onStepBack, context, notice, empty, foot, onEnterWithoutRow, onRowMove, labels, inputRef }: CommandPaletteProps & { labels: CommandPaletteLabels; inputRef: React.RefObject<HTMLInputElement | null> }) {
+function Palette({ onOpenChange, text, onTextChange, groups, step, onStepBack, context, notice, empty, foot, announce, onEnterWithoutRow, onRowMove, labels, inputRef }: CommandPaletteProps & { labels: CommandPaletteLabels; inputRef: React.RefObject<HTMLInputElement | null> }) {
   const elements = useRef(new Map<string, HTMLElement>())
   /** The row the person moved to; null lets the palette choose. */
   const chosen = useRef<string | null>(step?.activeRowId ?? null)
@@ -185,7 +195,7 @@ function Palette({ onOpenChange, text, onTextChange, groups, step, onStepBack, c
   // Base UI activates the first row, also one that is off, and has no prop for the active row. A pointer move on a row is
   // its own way to activate it, so the palette sends one to the row that shall be active.
   useLayoutEffect(() => {
-    const target = rows.find((row) => row.id === chosen.current) ?? rows.find((row) => !row.off) ?? rows[0]
+    const target = rows.find((row) => row.id === chosen.current) ?? rows.find((row) => (!row.off && !row.waiting) || row.hold) ?? rows[0]
     const element = target && elements.current.get(target.id)
     if (!element || (active.current === target.id && element.hasAttribute("data-highlighted"))) return
     pointing.current = true
@@ -202,7 +212,7 @@ function Palette({ onOpenChange, text, onTextChange, groups, step, onStepBack, c
   const doubled = (now: number) => recent.current !== 0 && now - recent.current < DOUBLE_PRESS_MS
 
   const run = (row: CommandPaletteRow) => {
-    if (row.off || !row.onRun) return
+    if (row.off || row.waiting || !row.onRun) return
     const now = performance.now()
     if (doubled(now)) return
     recent.current = now
@@ -226,7 +236,7 @@ function Palette({ onOpenChange, text, onTextChange, groups, step, onStepBack, c
       onRowMove?.()
     }
     // The second Enter of a double press must not start a wait in a step whose rows are still on the way.
-    if (event.key === "Enter" && event.target === inputRef.current && !doubled(performance.now()) && rows.every((row) => row.off && row.id !== chosen.current)) onEnterWithoutRow?.()
+    if (event.key === "Enter" && event.target === inputRef.current && !doubled(performance.now()) && rows.every((row) => (row.off || row.waiting) && !row.hold && row.id !== chosen.current)) onEnterWithoutRow?.()
     if (event.key === "Escape" || (event.key === "Backspace" && step && text === "" && event.target === inputRef.current)) {
       // Nothing behind the palette sees the key: it does not clear a search or close a drawer.
       event.preventDefault()
@@ -300,7 +310,11 @@ function Palette({ onOpenChange, text, onTextChange, groups, step, onStepBack, c
         <Autocomplete.List aria-label={labels.results} className="min-h-0 overflow-y-auto overscroll-contain p-1 empty:p-0">
           {groups.map((group) => (
             <Autocomplete.Group key={group.id}>
-              <Autocomplete.GroupLabel className="px-2 pt-2 pb-1 text-xs font-semibold text-text-muted uppercase">{group.heading}</Autocomplete.GroupLabel>
+              {/* The note is part of the label: a group may hold no option, and then may hold nothing else either. */}
+              <Autocomplete.GroupLabel className="px-2 pt-2 pb-1 text-xs font-semibold text-text-muted uppercase">
+                {group.heading}
+                {group.note && <span className="mt-1 block text-sm font-normal normal-case">{group.note}</span>}
+              </Autocomplete.GroupLabel>
               {group.rows.map((row) => (
                 <Row key={row.id} row={row} text={step ? "" : text} currentLabel={labels.current} onRun={run} register={register} />
               ))}
@@ -309,6 +323,9 @@ function Palette({ onOpenChange, text, onTextChange, groups, step, onStepBack, c
         </Autocomplete.List>
         <div role="status" className="shrink-0 px-3 py-2 text-text-muted not-empty:border-t not-empty:border-border empty:p-0">
           {foot}
+        </div>
+        <div role="status" className="sr-only">
+          {announce}
         </div>
       </Autocomplete.Root>
     </div>

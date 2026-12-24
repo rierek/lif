@@ -24,7 +24,7 @@ export function Toast({ message, onUndo, undoing = false, onDismiss }: ToastProp
     <div className={cn(MENU_SURFACE, 'pointer-events-auto flex max-w-md items-center gap-3 p-3')}>
       <Text variant="body">{message}</Text>
       {onUndo && (
-        <Button appearance="link" size="small" icon={Undo2} disabled={undoing} onClick={onUndo}>
+        <Button appearance="link" size="small" icon={Undo2} disabled={undoing} className="pointer-coarse:min-h-11" onClick={onUndo}>
           Undo
         </Button>
       )}

@@ -6,14 +6,14 @@ import { WRITES_OFF, type ConnectionState } from './connection';
  */
 
 /** Where an action holds: everywhere, on one item (or the checked ones), in the item form, on the Trash page, in the list, in the Roadmap tree. */
-export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'list' | 'roadmap';
+export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'list' | 'roadmap' | 'palette';
 
 export interface Interaction {
   id: string;
   label: string;
   /** Other names, found by typing and never shown. */
   other?: string;
-  group: 'App' | 'Go to' | 'Item' | 'Trash' | 'List' | 'Tree';
+  group: 'App' | 'Go to' | 'Item' | 'Trash' | 'List' | 'Tree' | 'Palette';
   scope: InteractionScope;
   /** `KeyboardEvent.key` values, or `Mod+key` (Cmd on a Mac, Ctrl elsewhere). Only keys that are built. */
   keys?: readonly string[];

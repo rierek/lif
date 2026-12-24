@@ -24,6 +24,9 @@ export type Build = (rows: readonly Row[], created?: Created) => ItemChange[];
 /** Makes the item an action needs before it writes the rows; it throws the server's refusal. */
 export type Create = () => Promise<Created>;
 
+/** The sentence about a change that wrote `count` items. */
+export type Said = (count: number) => string | undefined;
+
 /** What takes the last bulk change back: the changes that set the written rows to their state before, and the parent the change created. */
 interface Undoable {
   changes: ItemChange[];
@@ -39,13 +42,13 @@ export function useBulkRun(rows: readonly Row[]) {
   useEffect(() => {
     latest.current = rows;
   }, [rows]);
-  const last = useRef<{ build: Build; created?: Created } | null>(null);
+  const last = useRef<{ build: Build; created?: Created; said?: Said } | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
   const [undoable, setUndoable] = useState<Undoable | null>(null);
 
-  const write = useCallback(async (build: Build, before: readonly Row[], created?: Created) => {
-    last.current = { build, created };
+  const write = useCallback(async (build: Build, before: readonly Row[], created?: Created, said?: Said) => {
+    last.current = { build, created, said };
     const changes = build(before, created);
     const was = withLinks(before, linkIndex(liveStore.getSnapshot().rows.values()));
     const rowOf = new Map(was.map((row) => [row.id, row]));
@@ -65,7 +68,7 @@ export function useBulkRun(rows: readonly Row[]) {
     try {
       const wrote = await mutator.updateItems(changes);
       remember(wrote);
-      setOutcome({ kind: 'done', count: wrote.length, created });
+      setOutcome({ kind: 'done', count: wrote.length, said: said?.(wrote.length), created });
     } catch (error) {
       if (error instanceof BatchError && error.written.length > 0) remember(error.written);
       setOutcome({ ...outcomeOf(error), created });
@@ -74,7 +77,7 @@ export function useBulkRun(rows: readonly Row[]) {
 
   /** Runs the action; with `create` the item is made first, once (also for "Apply again"), and `build` gets it. */
   const run = useCallback(
-    async (build: Build, create?: Create) => {
+    async (build: Build, create?: Create, said?: Said) => {
       // The action is on what is checked now, not on what will be checked once the new item is there.
       let picked = latest.current;
       dropSecondClick();
@@ -92,7 +95,7 @@ export function useBulkRun(rows: readonly Row[]) {
           const now = liveStore.getSnapshot().rows;
           picked = picked.flatMap((row) => now.get(row.id) ?? []);
         }
-        await write(build, picked, created);
+        await write(build, picked, created, said);
       } finally {
         setBusy(false);
       }
@@ -105,7 +108,7 @@ export function useBulkRun(rows: readonly Row[]) {
     setBusy(true);
     setOutcome(null);
     try {
-      await write(last.current.build, latest.current, last.current.created);
+      await write(last.current.build, latest.current, last.current.created, last.current.said);
     } finally {
       setBusy(false);
     }

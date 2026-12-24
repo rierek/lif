@@ -23,7 +23,7 @@ test.describe('bulk field actions', () => {
       'draftchanges 3'
     ]);
     await app.bulk.choice('in-progress').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, a)).toContain('status: in-progress');
     await expect.poll(metaOf(lif, b)).toContain('status: in-progress');
     await expect(app.bulk.count()).toHaveText('3 selected');
@@ -41,12 +41,12 @@ test.describe('bulk field actions', () => {
     const colour = (value: string) => app.bulk.choice(value).getByText(value, { exact: true }).evaluate((el) => getComputedStyle(el).color);
     expect(await colour('task'), 'a value that cannot be picked looks off').not.toBe(await colour('bug'));
     await app.bulk.choice('bug').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, a)).toContain('type: bug');
     await expect.poll(metaOf(lif, b)).toContain('type: bug');
     await app.bulk.action('Priority').click();
     await app.bulk.choice('high').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, a)).toContain('priority: high');
     await expect.poll(metaOf(lif, b)).toContain('priority: high');
   });
@@ -69,7 +69,7 @@ test.describe('bulk field actions', () => {
     await expect(app.bulk.problem()).not.toContainText('etag');
     expect(metaOf(lif, a)()).toContain('status: todo');
     await app.bulk.again().click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect(app.bulk.problem()).toBeHidden();
     await expect.poll(metaOf(lif, a)).toContain('status: in-progress');
     await expect.poll(metaOf(lif, b)).toContain('status: in-progress');
@@ -95,7 +95,7 @@ test.describe('bulk field actions', () => {
     await app.bulk.clear().click({ force: true });
     await expect(app.bulk.count()).toHaveText('1 selected');
     answer();
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     await expect(app.bulk.action('Status')).not.toHaveAttribute('aria-disabled');
     await expect(app.bulk.clear()).not.toHaveAttribute('aria-disabled');
   });
@@ -194,7 +194,7 @@ test.describe('a new parent from the bar', () => {
     await app.bulk.box('Np A').uncheck();
     await app.bulk.box('Np B').check();
     answer();
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     expect(metaOf(lif, a)()).toContain('parent:');
     expect(metaOf(lif, b)()).not.toContain('parent:');
   });
@@ -239,7 +239,7 @@ test.describe('a new parent from the bar', () => {
     await app.bulk.action('Parent').click();
     await app.bulk.parentField().fill('Fresh two');
     await app.bulk.option(/Create “Fresh two”/).dblclick();
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     await expect(app.bulk.count()).toHaveText('1 selected');
     expect(ids.filter((id) => metaOf(lif, id)().includes('parent:'))).toEqual([ids[0]]);
   });

@@ -1,9 +1,10 @@
-import { Tag, Tags, Workflow } from 'lucide-react';
+import { Tag } from 'lucide-react';
 import { useEffect } from 'react';
 import { bulkChanges, onItems, previewText, type BulkField } from '@/components/bulk/bulk-model';
 import { tagOptions } from '@/components/find/facet-state';
 import { typesOf } from '@/components/item-picker/model';
 import { Icon } from '@/components/ui/icon';
+import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import type { ItemFilter } from '@/graphql/writes/generated';
 import type { BulkSelection } from '@/lib/bulk-selection';
@@ -12,9 +13,10 @@ import { matches } from '@/lib/palette';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
-import type { Entry, ItemStep, PaletteItem } from './palette-item';
+import { FIELD_GLYPH, type Entry, type ItemStep, type PaletteItem } from './palette-item';
 
 const SHOWN_PARENTS = 50;
+const ONE_AT_A_TIME = 'Other actions work on one item at a time.';
 
 type PaletteSelectionProps = {
   /** The checked rows while the palette acts on them; `null` otherwise, and once none is checked. */
@@ -81,11 +83,18 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
 
   const actions: Entry[] = (['status', 'type', 'priority', 'parent', 'tags'] as const).map((next) => {
     const entry = interaction(`item.${next}`);
-    return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={next === 'tags' ? Tags : Workflow} />, off, onRun: () => setStep(next) };
+    return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={FIELD_GLYPH[next]} />, off, onRun: () => setStep(next) };
+  });
+
+  /** The actions of one item, found by name so that typing one says why it is not here. */
+  const single: Entry[] = (['item.delete', 'item.complete', 'item.scrap', 'item.edit', 'copy.id'] as const).map((id) => {
+    const entry = interaction(id);
+    return { id, name: entry.label, other: entry.other, off: ONE_AT_A_TIME, hold: true };
   });
 
   const findable = (query: string): Entry[] => [
     ...actions,
+    ...single,
     ...(query.length < 2
       ? []
       : (['status', 'type', 'priority'] as const).flatMap((field) => valuesOf(field).map((value) => valueRow(field, value, `${interaction(`item.${field}`).label}: ${value}`))))
@@ -122,7 +131,7 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
       const found = answer.ids.flatMap((other) => all.get(other) ?? []);
       const parents = found.slice(0, SHOWN_PARENTS).map((other) =>
         writes(
-          { id: `parent:${other.id}`, name: other.title, icon: <Icon glyph={workflow.type(other.type).glyph} />, meta: phone ? undefined : <Text variant="meta">{other.id}</Text>, off: !fresh },
+          { id: `parent:${other.id}`, name: other.title, icon: <Icon glyph={workflow.type(other.type).glyph} />, meta: phone ? undefined : <Text variant="meta">{other.id}</Text>, waiting: !fresh },
           'parent',
           other.id
         )
@@ -134,7 +143,7 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
         heading: label,
         rows: parents,
         empty: answer.error ?? (fresh && !parents.length ? (text.trim() ? `Nothing matches “${text}”.` : 'No item can hold all checked items.') : undefined),
-        foot: !eligible.key ? undefined : `Shows: ${types.join(', ') || 'nothing'}.${found.length > SHOWN_PARENTS ? ` ${found.length - SHOWN_PARENTS} more, type to narrow.` : ''}`
+        foot: !eligible.key || !types.length ? undefined : `Shows: ${types.join(', ') || 'nothing'}.${found.length > SHOWN_PARENTS ? ` ${found.length - SHOWN_PARENTS} more, type to narrow.` : ''}`
       };
     }
   }
@@ -142,9 +151,15 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
   return {
     rows: selection ? actions : [{ id: 'item:none', name: NONE_LEFT, off: true }],
     findable,
+    foot: selection ? ONE_AT_A_TIME : undefined,
     context: selection && (
       <>
-        <Text variant="meta">Acts on {count}</Text>
+        <Stack direction="row" gap={2} align="center">
+          <Text variant="meta" nowrap>
+            Acts on
+          </Text>
+          <Text variant="label">{count}</Text>
+        </Stack>
         {selection.off && <Text variant="meta">{selection.off}</Text>}
       </>
     ),

@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Check, CircleCheckBig, CircleX, Copy, Focus, Pencil, Tag, Tags, Trash2, Workflow, type LucideIcon } from 'lucide-react';
+import { Check, CircleCheckBig, CircleDashed, CircleX, Copy, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Workflow, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CommandPaletteRow, CommandPaletteStep } from '@/components/command-palette/command-palette';
 import { tagOptions } from '@/components/find/facet-state';
@@ -16,7 +16,7 @@ import { requestEdit } from '@/lib/edit-request';
 import { FORM_FIRST, itemOffs } from '@/lib/item-off';
 import { allowed, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
-import { matches } from '@/lib/palette';
+import { matches, shortTitle } from '@/lib/palette';
 import { undoWrite, writeItem } from '@/lib/palette-write';
 import { scopableIds } from '@/lib/scope';
 import { itemWriter } from '@/lib/use-item-write';
@@ -35,8 +35,13 @@ export type ItemStep = 'status' | 'type' | 'priority' | 'parent' | 'tags';
 export type Said = { message: string; undo?: () => void };
 
 const SHOWN_PARENTS = 50;
-const NO_ITEM = 'Open an item or put the focus on a row to act on it.';
-const NO_ITEM_TYPED = 'Open an item or put the focus on a row first.';
+/** One icon per field, the same for one item and for checked rows. */
+export const FIELD_GLYPH = { status: CircleDashed, type: Shapes, priority: SignalHigh, parent: Workflow, tags: Tags } satisfies Record<ItemStep, LucideIcon>;
+/** Why there is nothing to act on; a touch screen has no focus to speak of. */
+const noItem = (typed: boolean) => {
+  if (window.matchMedia('(pointer: coarse)').matches) return `Open an item or check rows ${typed ? 'first' : 'to act on them'}.`;
+  return `Open an item or put the focus on a row ${typed ? 'first' : 'to act on it'}.`;
+};
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -72,6 +77,8 @@ export interface PaletteItem {
   notice?: ReactNode;
   /** The step, its rows and what stands around them. */
   view?: { step: CommandPaletteStep; heading: string; rows: Entry[]; empty?: string; foot?: string };
+  /** A line under the list outside a step. */
+  foot?: string;
   /** Forget what the last opening or step said. */
   reset: () => void;
 }
@@ -84,8 +91,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const { rows: all } = useSnapshot();
   const id = target.kind === 'item' ? target.id : '';
   const item: Row | undefined = all.get(id);
-  /** The row whose write is on its way; a second press does nothing. */
-  const [saving, setSaving] = useState<string | null>(null);
+  /** The write of the palette that is on its way, also after it was closed: its row says so and no other one writes. */
+  const [sent, setSent] = useState<{ id: string; row: string } | null>(null);
   const [refusal, setRefusal] = useState<{ message: string; again?: () => void } | null>(null);
   const [note, setNote] = useState<string>();
   // A write that lands after its opening closed (or another one began) leaves the palette alone.
@@ -103,13 +110,14 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const commit = async (row: string, patch: ItemPatch, done: (written: Exclude<Awaited<ReturnType<typeof writeItem>>, { message: string }>, left: boolean) => void) => {
     const now = itemRow();
     if (!now) return;
-    setSaving(row);
+    const mineSent = { id: now.id, row };
+    setSent(mineSent);
     setRefusal(null);
     setNote(undefined);
     const mine = opening.current;
     const written = await writeItem(itemWriter, now, patch);
     const left = !isOpen.current || opening.current !== mine;
-    if (opening.current === mine) setSaving(null);
+    setSent((current) => (current === mineSent ? null : current));
     if ('version' in written) return done(written, left);
     // The person left while the write ran: the refusal is said as a message.
     if (left) return say({ message: `“${now.title}”: ${written.message}` });
@@ -130,14 +138,17 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       });
     });
 
-  const blocked = connection !== 'live' ? WRITES_OFF[connection] : itemOffs.get(id) ?? (id && itemWriter.unsaved(id) ? FORM_FIRST : undefined);
+  const saving = sent?.id === id ? sent.row : null;
+  // While the palette's own write is out the writer holds an unsaved change: that is no form of the person.
+  const unsaved = saving ? undefined : (itemOffs.get(id) ?? (id && itemWriter.unsaved(id) ? FORM_FIRST : undefined));
+  const blocked = connection !== 'live' ? WRITES_OFF[connection] : unsaved;
   const archived = item ? workflow.status(item.status).archive : false;
   const facts: ItemFacts = { status: item?.status ?? '', archived, container: scopableIds(all.values()).has(id) };
 
   /** A row that writes: off while nothing can be written (the reason stands once above), and while a write runs. */
   const writes = (entry: Entry): Entry => {
-    if (blocked) return { ...entry, off: true };
     if (saving === entry.id) return { ...entry, off: true, detail: 'Saving…' };
+    if (blocked) return { ...entry, off: true };
     return saving ? { ...entry, off: true } : entry;
   };
   const row = (action: InteractionId, glyph: LucideIcon, onRun: () => void, more?: Partial<Entry>): Entry => {
@@ -160,7 +171,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const setValue = (field: 'status' | 'type' | 'priority', value: string, rowId: string) => {
     if (!item) return;
     if (item[field] === value) return close();
-    change(rowId, { [field]: value }, `Set ${field} of “${item.title}” to ${value}.`);
+    change(rowId, { [field]: value }, `Set ${field} of “${shortTitle(item.title)}” to ${value}.`);
   };
   const valuesOf = (field: 'status' | 'type' | 'priority') =>
     (field === 'status' ? workflow.statuses.filter((entry) => !entry.archive) : field === 'type' ? workflow.types : workflow.priorities).map((entry) => entry.name);
@@ -173,7 +184,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       other: interaction(`item.${field}`).other,
       icon: <Icon glyph={field === 'status' ? workflow.status(value).glyph : field === 'type' ? workflow.type(value).glyph : Tag} />,
       current: present,
-      detail: present ? 'now' : undefined,
+      // A value found by typing names the present one: there is no list of values beside it.
+      detail: present ? 'now' : name !== value && item?.[field] ? `now: ${item[field]}` : undefined,
       onRun: () => setValue(field, value, rowId)
     });
   };
@@ -203,11 +215,11 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const actions: Entry[] = item
     ? [
         row('item.scope', Focus, scope, refused('item.scope')),
-        writes(row('item.status', Workflow, toStep('status'), { detail: item.status })),
-        writes(row('item.type', Workflow, toStep('type'), { detail: item.type })),
-        writes(row('item.priority', Workflow, toStep('priority'), { detail: item.priority ?? '' })),
-        writes(row('item.parent', Workflow, toStep('parent'), noParent ? { off: noParent } : { detail: parent?.title })),
-        writes(row('item.tags', Tags, toStep('tags'), { detail: item.tags.join(', ') })),
+        writes(row('item.status', FIELD_GLYPH.status, toStep('status'), { detail: item.status })),
+        writes(row('item.type', FIELD_GLYPH.type, toStep('type'), { detail: item.type })),
+        writes(row('item.priority', FIELD_GLYPH.priority, toStep('priority'), { detail: item.priority ?? '' })),
+        writes(row('item.parent', FIELD_GLYPH.parent, toStep('parent'), noParent ? { off: noParent } : { detail: parent?.title })),
+        writes(row('item.tags', FIELD_GLYPH.tags, toStep('tags'), { detail: item.tags.join(', ') })),
         writes(row('item.edit', Pencil, edit)),
         writes(row('item.complete', CircleCheckBig, () => leave(() => ask('complete', id)), refused('item.complete'))),
         writes(row('item.scrap', CircleX, () => leave(() => ask('scrap', id)), refused('item.scrap'))),
@@ -217,13 +229,15 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     : [];
 
   let line: string | undefined;
-  if (target.kind === 'none') line = NO_ITEM;
+  if (target.kind === 'none') line = noItem(false);
   else if (!item) line = 'This item is gone.';
 
   // Without a target the group is one line; its actions are still found by name, off with the reason.
   const listed: InteractionId[] = ['item.scope', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'copy.id', 'item.delete'];
-  const typedReason = target.kind === 'none' ? NO_ITEM_TYPED : line;
-  const absent: Entry[] = line ? listed.map((action) => row(action, Workflow, () => {}, { off: typedReason })) : [];
+  const typedReason = target.kind === 'none' ? noItem(true) : line;
+  // Off and found by its name, an action holds the active place: Enter must not run a lesser match in its stead.
+  const held = (entry: Entry): Entry => (entry.off ? { ...entry, hold: true } : entry);
+  const absent: Entry[] = line ? listed.map((action) => held(row(action, Workflow, () => {}, { off: typedReason }))) : [];
 
   const findable = (query: string): Entry[] => {
     if (line) return absent;
@@ -231,7 +245,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       query.length < 2
         ? []
         : (['status', 'type', 'priority'] as const).flatMap((field) => valuesOf(field).map((value) => valueRow(field, value, `${interaction(`item.${field}`).label}: ${value}`)));
-    return [...actions, ...values];
+    return [...actions.map(held), ...values];
   };
 
   let view: PaletteItem['view'];
@@ -270,7 +284,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       const found = asked.ids.flatMap((other) => all.get(other) ?? []);
       const move = (to: Row | null) => {
         if ((to?.id ?? null) === (item.parentId ?? null)) return close();
-        change(`parent:${to?.id ?? ''}`, { parent: to?.id ?? '' }, to ? `Moved “${item.title}” to “${to.title}”.` : `Removed the parent of “${item.title}”.`);
+        change(`parent:${to?.id ?? ''}`, { parent: to?.id ?? '' }, to ? `Moved “${shortTitle(item.title)}” to “${shortTitle(to.title)}”.` : `Removed the parent of “${shortTitle(item.title)}”.`);
       };
       const rows = found.slice(0, SHOWN_PARENTS).map((other) =>
         writes({
@@ -280,7 +294,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
           meta: phone ? undefined : <Text variant="meta">{other.id}</Text>,
           current: other.id === item.parentId,
           detail: other.id === item.parentId ? 'now' : undefined,
-          off: !fresh,
+          waiting: !fresh,
           onRun: () => move(other)
         })
       );
@@ -301,13 +315,19 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     target.kind === 'item' && item ? (
       <Stack gap={1}>
         <Stack direction="row" gap={2} align="center">
-          <Text variant="meta">Acts on</Text>
-          <StatusLabel status={item.status} />
-          <Text variant="label" truncate title={item.title}>
+          <Text variant="meta" nowrap>
+            Acts on
+          </Text>
+          <StatusLabel status={item.status} decorative />
+          <Text variant="label" clamp title={item.title}>
             {item.title}
           </Text>
           {/* A phone has no room for the ID beside the title, as in the search hits. */}
-          {!phone && <Text variant="meta">{item.id}</Text>}
+          {!phone && (
+            <Text variant="meta" nowrap>
+              {item.id}
+            </Text>
+          )}
         </Stack>
         {blocked && <Text variant="meta">{blocked}</Text>}
       </Stack>
@@ -335,7 +355,6 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     notice,
     view,
     reset: () => {
-      setSaving(null);
       setRefusal(null);
       setNote(undefined);
     }

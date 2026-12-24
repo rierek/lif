@@ -41,7 +41,7 @@ test.describe('command palette: checked rows', () => {
     await expect(option(page, /^draft/)).toContainText('changes 1 · already 1');
     await pick(page, /^in-progress/);
     await expect(palette(page)).toHaveCount(0);
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText('Set status of 2 items to in-progress.');
     await expect.poll(() => statuses(lif, ids)).toEqual(['in-progress', 'in-progress']);
     await app.bulk.undo().click();
     await expect.poll(() => statuses(lif, ids)).toEqual(['todo', 'draft']);
@@ -67,7 +67,7 @@ test.describe('command palette: checked rows', () => {
     await option(page, /^Edit tags/).click();
     await field(page).fill('perf');
     await pick(page, /^Add “perf” as a new tag/);
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     expect([await tags(a!), await tags(b!)]).toEqual([['perf'], ['perf']]);
     await page.keyboard.press('Control+k');
     await option(page, /^Edit tags/).click();
@@ -81,7 +81,7 @@ test.describe('command palette: checked rows', () => {
     const [a, b] = await two(lif, app, page);
     await option(page, /^Move to parent/).click();
     await pick(page, /^Hardening/);
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     const parent = async (id: string) => (await lif.graphql<{ item: { parentId: string | null } }>(`{ item(id: "${id}") { parentId } }`)).item.parentId;
     expect([await parent(a!), await parent(b!)]).toEqual([epic, epic]);
   });
@@ -106,7 +106,7 @@ test.describe('command palette: checked rows', () => {
     await page.keyboard.press('Control+k');
     await option(page, /^Set status/).click();
     await pick(page, /^draft/);
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect(app.bulk.box('Ana')).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="grid"]'))).toBe(true);
   });
@@ -124,5 +124,17 @@ test.describe('command palette: checked rows', () => {
     await expect(option(page, /^Nothing is selected any more/)).toBeVisible();
     await field(page).fill('status');
     await expect(option(page, /^Set status$/)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('says that other actions work on one item; typing one never leads elsewhere on Enter', async ({ page, lif, app }) => {
+    await two(lif, app, page);
+    await expect(palette(page)).toContainText('Other actions work on one item at a time.');
+    for (const name of ['delete', 'complete', 'scrap', 'copy']) {
+      await field(page).fill(name);
+      await expect(palette(page).getByRole('option', { name: new RegExp(`^${name}`, 'i') })).toHaveAccessibleDescription('Other actions work on one item at a time.');
+      await page.keyboard.press('Enter');
+      await expect(palette(page)).toBeVisible();
+      await expect(page).toHaveURL(/\/items/);
+    }
   });
 });

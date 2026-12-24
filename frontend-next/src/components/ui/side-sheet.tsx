@@ -42,6 +42,20 @@ const PHONE = 'h-[calc(100dvh-3rem)]';
 // The heading takes the focus by script; it shows the ring only for keyboard focus.
 const HEADING = 'not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 
+/**
+ * The modal sheet lies over the header of a phone, and a press there would only close it. A control marked `data-over-sheet` under the
+ * point takes the press instead, so that it can be used on what the sheet shows.
+ */
+function pressUnder(event: Event): boolean {
+  const { clientX, clientY } = 'changedTouches' in event ? (event as TouchEvent).changedTouches[0]! : (event as MouseEvent);
+  const under = [...document.querySelectorAll<HTMLElement>('[data-over-sheet]')].find((element) => {
+    const box = element.getBoundingClientRect();
+    return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
+  });
+  under?.click();
+  return under !== undefined;
+}
+
 /** A panel of details at the side of the page: docked in a column beside the list (desk) or modal at the edge (phone). It can expand to the whole width. */
 export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onClose, onClosed, title, autoFocus = true, focusKey, trail, lead, meta, children }: SideSheetProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -59,7 +73,11 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
       expanded={expanded}
       onExpandedChange={onExpandedChange}
       disablePointerDismissal={docked}
-      onOpenChange={(next, details) => !next && onClose(details.reason === 'close-press' ? 'button' : details.reason === 'escape-key' ? 'escape' : 'dismiss')}
+      onOpenChange={(next, details) => {
+        if (next) return;
+        if (details.reason === 'outside-press' && pressUnder(details.event)) return details.cancel();
+        onClose(details.reason === 'close-press' ? 'button' : details.reason === 'escape-key' ? 'escape' : 'dismiss');
+      }}
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
       <DrawerContent container={dock ?? undefined} className={dock ? DOCKED : PHONE} initialFocus={autoFocus ? heading : false} finalFocus={false}>

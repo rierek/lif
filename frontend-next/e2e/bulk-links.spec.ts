@@ -21,7 +21,7 @@ test.describe('bulk links', () => {
     await app.bulk.linkField('Blocked by').fill('Target X');
     await page.getByRole('option', { name: /Lk Target X/ }).click();
     // C is linked on X's file and "B linked" on its own file: only A and B change.
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, a)).toContain(`- ${x}`);
     await expect.poll(metaOf(lif, b)).toContain(`- ${x}`);
     expect(metaOf(lif, bLinked)()).toContain(x);
@@ -36,7 +36,7 @@ test.describe('bulk links', () => {
     await app.bulk.action('Blocking').click();
     await app.bulk.linkField('Blocking').fill('Lb Target X');
     await page.getByRole('option', { name: /Lb Target X/ }).click();
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     await expect.poll(metaOf(lif, a)).toContain(`- ${x}`);
     expect(metaOf(lif, x)()).not.toContain('blocking');
   });
@@ -54,7 +54,7 @@ test.describe('bulk links', () => {
     await expect(app.bulk.removeLinks('Blocked by')).toHaveCount(1);
     await expect(app.bulk.removeLinks('Blocked by')).toHaveText(new RegExp(`Lr X ${x}\\s*on 2 items`));
     await app.bulk.removeLinks('Blocked by').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, a)).not.toContain(x);
     await expect.poll(metaOf(lif, x)).not.toContain(c);
     expect(metaOf(lif, c)()).not.toContain(x);
@@ -98,7 +98,7 @@ test.describe('bulk links', () => {
     await page.keyboard.type('zebra blocker');
     await expect(page.getByRole('option', { name: /Lw Zebra blocker/ })).toBeVisible();
     await page.keyboard.press('Enter');
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     await expect.poll(metaOf(lif, a)).toContain(x);
   });
 });

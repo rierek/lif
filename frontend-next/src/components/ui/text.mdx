@@ -31,7 +31,7 @@ flowchart LR
   BulkLinkMenu["BulkLinkMenu (Molecule)"]
   Text -->|"variant=meta, variant=id, tone=dim"| BulkLinkMenu
   BulkPanel["BulkPanel (Molecule)"]
-  Text -->|"variant=body, role=status, variant=description"| BulkPanel
+  Text -->|"variant=meta, clamp=true, role=status"| BulkPanel
   BulkTagMenu["BulkTagMenu (Molecule)"]
   Text -->|"variant=meta"| BulkTagMenu
   ConflictBanner["ConflictBanner (Molecule)"]
@@ -79,9 +79,9 @@ flowchart LR
   PaletteFlow["PaletteFlow (Page)"]
   Text -->|"variant=meta"| PaletteFlow
   PaletteItem["PaletteItem (Page)"]
-  Text -->|"variant=meta, variant=label, truncate=true"| PaletteItem
+  Text -->|"variant=meta, nowrap=true, variant=label"| PaletteItem
   PaletteSelection["PaletteSelection (Page)"]
-  Text -->|"variant=meta"| PaletteSelection
+  Text -->|"variant=meta, nowrap=true, variant=label"| PaletteSelection
   ParentField["ParentField (Molecule)"]
   Text -->|"variant=body, variant=id, variant=description"| ParentField
   ParentPicker["ParentPicker (Molecule)"]

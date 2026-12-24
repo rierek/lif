@@ -20,13 +20,13 @@ test.describe('bulk undo', () => {
     for (const title of ['Un A', 'Un B']) await app.bulk.box(title).check();
     await app.bulk.action('Status').click();
     await app.bulk.choice('in-progress').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     // The next change needs the etags the list push brings: wait until the rows show the first one.
     await expect(app.items.row('Un A')).toContainText('in-progress');
     await expect(app.items.row('Un B')).toContainText('in-progress');
     await app.bulk.action('Priority').click();
     await app.bulk.choice('high').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, a)).toContain('priority: high');
     await app.bulk.undo().click();
     await expect(app.bulk.done()).toHaveText('Undone 2 items');
@@ -64,7 +64,7 @@ test.describe('bulk undo', () => {
     await app.bulk.action('Parent').click();
     await app.bulk.parentField().fill('Epic two');
     await page.getByRole('option', { name: /Up Epic two/ }).click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, b)).toContain(`parent: ${e2}`);
     expect(orderOf(metaOf(lif, b)())).toBe('');
     await app.bulk.undo().click();
@@ -81,7 +81,7 @@ test.describe('bulk undo', () => {
     await app.bulk.box('Ul A').check();
     await app.bulk.action('Blocked by').click();
     await app.bulk.removeLinks('Blocked by').filter({ hasText: 'Ul Blocker X' }).click();
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     await expect.poll(metaOf(lif, x)).not.toContain(a);
     await app.bulk.undo().click();
     await expect(app.bulk.done()).toHaveText('Undone 1 item');
@@ -95,7 +95,7 @@ test.describe('bulk undo', () => {
     for (const title of ['Uf A', 'Uf B']) await app.bulk.box(title).check();
     await app.bulk.action('Status').click();
     await app.bulk.choice('in-progress').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, b)).toContain('status: in-progress');
     // The server judges the etag against the item it has read; wait until it has read the edit.
     const etagOf = async () => (await lif.graphql<{ item: { etag: string } }>(`{ item(id: "${b}") { etag } }`)).item.etag;
@@ -123,7 +123,7 @@ test.describe('bulk undo', () => {
     await app.bulk.action('Status').click();
     await app.bulk.choice('in-progress').click();
     await expect(app.bulk.box('Um A')).toHaveCount(0);
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     // With nothing checked the bar reads as the result only.
     await expect(app.bulk.count()).toHaveCount(0);
     await expect(app.bulk.undo()).toBeVisible();
@@ -161,7 +161,7 @@ test.describe('bulk undo', () => {
     await app.bulk.choice('in-progress').click();
     await expect(app.bulk.box('Ud A')).toHaveCount(0);
     await expect(app.bulk.bar()).toBeVisible();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items', { timeout: 10_000 });
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/, { timeout: 10_000 });
     await expect(app.bulk.undo()).toBeVisible();
   });
 
@@ -173,7 +173,7 @@ test.describe('bulk undo', () => {
     await app.bulk.action('Parent').click();
     await app.bulk.parentField().fill('Uk fresh epic');
     await page.getByRole('option', { name: /Create .Uk fresh epic. as epic/ }).click();
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     await expect.poll(metaOf(lif, a)).toContain('parent:');
     await app.bulk.undo().click();
     await expect(app.bulk.done()).toHaveText('Undone 1 item');
@@ -188,7 +188,7 @@ test.describe('bulk undo', () => {
     for (const title of ['Us A', 'Us B']) await app.bulk.box(title).check();
     await app.bulk.action('Status').click();
     await app.bulk.choice('in-progress').click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await answerBatchOnce(page, { code: 'FILE_ERROR', failures: [{ id: ids[1], code: 'FILE_ERROR', message: 'disk full' }], written: [{ id: ids[0], etag: 'n1' }], skipped: [] }, 'write failed');
     await app.bulk.undo().click();
     await expect(app.bulk.problem()).toContainText('Undone 1 item, then stopped. 1 item not undone.');

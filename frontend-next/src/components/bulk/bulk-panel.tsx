@@ -37,7 +37,7 @@ const BUSY = 'A bulk change is being written.';
 
 /** The one line of a change that was written, in the row of the bar; a change that failed reports over the list. */
 function doneLine(outcome: BulkOutcome | null): string {
-  if (outcome?.kind === 'done') return outcome.count === 0 ? 'Nothing to change' : `Changed ${items(outcome.count)}`;
+  if (outcome?.kind === 'done') return outcome.count === 0 ? 'Nothing to change' : (outcome.said ?? `Changed ${items(outcome.count)}`);
   return outcome?.kind === 'undone' ? `Undone ${items(outcome.count)}` : '';
 }
 
@@ -143,8 +143,11 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
     };
   }, [problem]);
 
-  // Not even the line fits the bar: it lies over the column header, so it can be put away like the other notes.
-  const tightLine = fit.tight && done !== '' && !problem && outcome !== seen;
+  const line = useRef<HTMLSpanElement>(null);
+  const [clipped, setClipped] = useState(false);
+  useLayoutEffect(() => setClipped(!!line.current && line.current.scrollHeight > line.current.clientHeight + 1), [done, fit]);
+  // Not even the line fits the bar, or not whole: it lies over the column header, so it can be put away like the other notes.
+  const tightLine = (fit.tight || clipped) && done !== '' && !problem && outcome !== seen;
   const close = problem ? onDismiss : created || tightLine ? () => setSeen(outcome) : null;
   useEffect(() => {
     if (!close) return;
@@ -199,18 +202,17 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
             Undo
           </Button>
         )}
-        {/* Always there, so its text is announced when it arrives; with rows checked it holds the room of a short line. */}
-        <div className={cn('grid shrink-0 whitespace-nowrap *:col-start-1 *:row-start-1', fit.tight && 'sr-only')}>
-          {count > 0 && (
-            <span aria-hidden className="invisible">
-              <Text variant="body">Nothing to change</Text>
-            </span>
-          )}
-          <Text variant="body" role="status" data-testid="bulk-done">
-            {done}
-          </Text>
+        {/* Always there, so its text is announced when it arrives. It takes the room left over, at least that of a short line, in up to two
+            lines: no menu moves whatever it says. What does not fit is shown whole over the list. */}
+        <div className={cn('relative flex-1 self-stretch', count > 0 && 'min-w-28', fit.tight && 'sr-only')}>
+          {/* Out of the flow: the height of its two lines folds no menu. */}
+          <div className="absolute inset-0 flex items-center leading-tight">
+            <Text ref={line} variant="meta" clamp role="status" data-testid="bulk-done">
+              {done}
+            </Text>
+          </div>
         </div>
-        <div className="flex-1" />
+        {fit.tight && <div className="flex-1" />}
         <div className="flex items-center gap-0.5">
           {menus.slice(0, fit.inline)}
           {fit.inline < shown && (

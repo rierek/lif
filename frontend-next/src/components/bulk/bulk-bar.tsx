@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { tagOptions } from '@/components/find/facet-state';
 import { shareSelection } from '@/lib/bulk-selection';
+import { shortTitle } from '@/lib/palette';
 import { WRITES_OFF } from '@/lib/connection';
 import { liveStore, type Row } from '@/lib/live-store';
 import { NoAnswerError } from '@/lib/mutate';
@@ -8,7 +9,7 @@ import { mutator } from '@/lib/mutator';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { BulkLinkMenu } from './bulk-link-menu';
-import { bulkChanges, checkedRows, linkIndex, type BulkField, type LinkField } from './bulk-model';
+import { bulkChanges, checkedRows, doneSentence, linkIndex, type BulkField, type LinkField } from './bulk-model';
 import { BulkPanel } from './bulk-panel';
 import { BulkParentMenu } from './bulk-parent-menu';
 import { BulkTagMenu } from './bulk-tag-menu';
@@ -57,7 +58,10 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
   const reason = connection === 'live' ? null : WRITES_OFF[connection];
   const off = reason ?? (busy ? 'A bulk change is being written.' : null);
   const priority = workflow.defaults.priority;
-  const set = useCallback((field: BulkField, value: string) => run((current) => bulkChanges(current, field, value, priority)), [run, priority]);
+  const set = useCallback(
+    (field: BulkField, value: string) => run((current) => bulkChanges(current, field, value, priority), undefined, (count) => doneSentence(field, value, count, (id) => liveStore.getSnapshot().rows.get(id)?.title ?? id)),
+    [run, priority]
+  );
   // The command palette acts on the same rows, through the same write.
   useEffect(() => (rows.length > 0 ? shareSelection({ rows, off, write: set }) : undefined), [rows, off, set]);
   if (hidden) return null;
@@ -75,7 +79,8 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
           if (error instanceof NoAnswerError) throw new Error(`No answer from the server. “${title}” may exist already.`);
           throw error;
         }
-      }
+      },
+      (count) => `Moved ${count} ${count === 1 ? 'item' : 'items'} to “${shortTitle(title)}”.`
     );
   const changes = (field: BulkField) => (value: string) => bulkChanges(rows, field, value, workflow.defaults.priority).length;
 

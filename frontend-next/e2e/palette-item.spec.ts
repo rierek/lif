@@ -60,9 +60,9 @@ test.describe('command palette: one item', () => {
     await app.goto('/items');
     await expect(app.items.row('Alpha')).toBeVisible();
     await page.keyboard.press('Control+k');
-    await expect(group(page).getByRole('option')).toHaveText(['Open an item or put the focus on a row to act on it.']);
+    await expect(group(page).getByRole('option')).toHaveText([info.project.name === 'phone' ? 'Open an item or check rows to act on them.' : 'Open an item or put the focus on a row to act on it.']);
     await field(page).fill('delete');
-    await expect(option(page, /^Delete/)).toHaveAccessibleDescription('Open an item or put the focus on a row first.');
+    await expect(option(page, /^Delete/)).toHaveAccessibleDescription(info.project.name === 'phone' ? 'Open an item or check rows first.' : 'Open an item or put the focus on a row first.');
     await escape(page);
 
     await openOnRow(page, 'Alpha');
@@ -359,5 +359,52 @@ test.describe('command palette: keys and focus of one item', () => {
     await pick(page, /^Scope to this item/);
     await expect(page).toHaveURL(new RegExp(`scope=${epic}`));
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-swipe-direction]'))).toBe(true);
+  });
+});
+
+test.describe('command palette: what the person sees', () => {
+  test('the own write is "Saving…" on its row, never a form to save first', async ({ page, lif, app }) => {
+    await lif.create('Alpha', { status: 'todo' });
+    await app.goto('/items');
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      (url) => url.pathname.endsWith('/graphql'),
+      async (route) => {
+        if (route.request().postData()?.includes('mutation UpdateItem(')) await held;
+        await route.fallback();
+      }
+    );
+    await openOnRow(page, 'Alpha');
+    await option(page, /^Set status/).click();
+    await pick(page, /^draft/);
+    await expect(option(page, /^draft/)).toContainText('Saving…');
+    await expect(palette(page)).not.toContainText('Save or cancel the changes of the form first.');
+    release();
+    await expect(toast(page, 'Set status of “Alpha” to draft.')).toBeVisible();
+  });
+
+  test('a value found by typing names the present one; an action off by its name keeps Enter from a lesser match', async ({ page, lif, app }) => {
+    await lif.create('Alpha', { status: 'completed' });
+    await app.goto('/items');
+    await openOnRow(page, 'Alpha');
+    await field(page).fill('bug');
+    await expect(option(page, /^Set type: bug/)).toContainText('now: task');
+    await field(page).fill('scrap');
+    await expect(option(page, /^Scrap/)).toHaveAttribute('data-highlighted');
+  });
+
+  test('on a phone the header box opens the palette over the open item', async ({ page, lif, app }, info) => {
+    test.skip(info.project.name !== 'phone', 'only there the sheet lies over the header');
+    await lif.create('Alpha', { status: 'todo' });
+    await app.goto('/items');
+    await page.getByRole('row', { name: /Alpha/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Alpha' });
+    await expect(sheet).toBeVisible();
+    const box = (await page.locator('[data-over-sheet]').boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(palette(page)).toHaveAccessibleDescription(/Acts on.*Alpha/);
+    await escape(page);
+    await expect(sheet).toBeVisible();
   });
 });

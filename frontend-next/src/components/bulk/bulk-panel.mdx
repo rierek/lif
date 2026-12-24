@@ -31,7 +31,7 @@ flowchart LR
   Popover["Popover (Molecule)"]
   Popover -->|"label=More, rows=true"| BulkPanel
   Text["Text (Atom)"]
-  Text -->|"variant=body, role=status, variant=description"| BulkPanel
+  Text -->|"variant=meta, clamp=true, role=status"| BulkPanel
   BulkBar["BulkBar (Organism)"]
   BulkPanel --> BulkBar
   classDef self stroke-width:3px

@@ -18,10 +18,13 @@ import { dialogOpen, useShortcuts } from '@/lib/use-shortcuts';
 // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of a Help button, or on `?`.
 const loadHelp = () => import('@/components/shell/help-dialog');
 const HelpDialog = lazyPart(() => loadHelp().then((m) => m.HelpDialog));
-// The command palette, its search and the rest of the interaction map load on the first focus, hover, key or press.
+// The command palette, its search and the rest of the interaction map load on the first focus, hover, key or press, at the latest
+// a moment after the page: it must open also when the server has gone meanwhile.
 const loadPalette = () => import('@/routes/palette-flow');
 const PaletteFlow = lazyPart(() => loadPalette().then((m) => m.default));
-const preloadPalette = () => void loadPalette();
+const preloadPalette = () => void loadPalette().catch(() => {});
+/** Well after the first load, so that it neither counts into it nor slows it. */
+const PRELOAD_AFTER_MS = 3000;
 
 /**
  * The root route: the app shell for the width of the window, the current page in its main area. On a desktop and a tablet the
@@ -50,6 +53,10 @@ export function Root() {
     if (tries === 30) document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     if (tries > 0) requestAnimationFrame(() => openPalette(tries - 1));
   };
+  useEffect(() => {
+    const timer = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(preloadPalette), PRELOAD_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
   // Without its code there is no palette to open: it closes, and `LoadFailed` in its place says it.
   useEffect(() => PaletteFlow.onFail(closePalette), []);
   // An open palette has the keyboard also before the focus is in it (its code on the way, or the dialog just mounting): typed text

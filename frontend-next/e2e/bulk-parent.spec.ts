@@ -28,7 +28,7 @@ test.describe('bulk parent', () => {
     await app.bulk.parentField().fill(alpha.slice(-4));
     await expect(options.filter({ hasText: 'Beta group epic' })).toHaveCount(0);
     await options.filter({ hasText: 'Alpha group epic' }).click();
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     await expect.poll(metaOf(lif, a)).toContain(`parent: ${alpha}`);
     expect(metaOf(lif, b)()).toContain(`parent: ${alpha}`);
     expect(beta).toBeTruthy();
@@ -49,7 +49,7 @@ test.describe('bulk parent', () => {
     await expect(page.getByRole('option', { name: /Zebra keyboard epic/ })).toBeVisible();
     // The first option is highlighted as the list narrows; Enter picks it.
     await page.keyboard.press('Enter');
-    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.done()).toHaveText(/\b1 item\b/);
     await expect.poll(metaOf(lif, a)).toContain(`parent: ${epic}`);
     await expect(app.bulk.panel('Parent')).toBeHidden();
   });
@@ -63,7 +63,7 @@ test.describe('bulk parent', () => {
     for (const title of ['Pc A', 'Pc B', 'Pc C']) await app.bulk.box(title).check();
     await app.bulk.action('Parent').click();
     await app.bulk.noParent().click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect.poll(metaOf(lif, a)).not.toContain('parent:');
     await expect.poll(metaOf(lif, b)).not.toContain('parent:');
     expect(metaOf(lif, c)()).not.toContain('parent:');
@@ -96,7 +96,7 @@ test.describe('bulk parent', () => {
     const create = app.page.getByRole('option', { name: /^Create “Brand new parent” as epic$/ });
     await expect(create).toBeVisible();
     await create.click();
-    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.done()).toHaveText(/\b2 items\b/);
     await expect(app.bulk.created()).toContainText('Brand new parent');
     const parent = lif.run(['list', '--search', 'Brand new parent', '--json']);
     const id = (JSON.parse(parent) as { id: string; type: string }[])[0]!;

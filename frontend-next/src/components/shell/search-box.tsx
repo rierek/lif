@@ -31,7 +31,10 @@ export function SearchBox({ onFind, onPreload }: SearchBoxProps) {
       aria-keyshortcuts="Control+K Meta+K :"
       // On a phone it takes the room between the word mark and the connection state.
       className="min-w-0 shrink justify-start max-md:flex-1 md:w-80"
-      onClick={() => onFind('', before.current)}
+      // A press on it passes a modal side sheet lying over the page (`SideSheet`).
+      data-over-sheet
+      // Pressed for the person by the sheet it has no focus, and what had it before is what has it now.
+      onClick={(event) => onFind('', document.activeElement === event.currentTarget ? before.current : undefined)}
       onKeyDown={onKeyDown}
       onFocus={(event) => {
         before.current = event.relatedTarget ?? undefined;

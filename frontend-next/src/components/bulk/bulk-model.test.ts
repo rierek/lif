@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import { BatchError, NoAnswerError } from '@/lib/mutate';
-import { bulkChanges, checkedRows, failureText, linkedTo, linkIndex, outcomeOf, previewText, sharedFailure, undoOutcome } from './bulk-model';
+import { bulkChanges, checkedRows, failureText, linkedTo, linkIndex, outcomeOf, previewText, sharedFailure, undoOutcome, doneSentence } from './bulk-model';
 
 const row = (id: string, rest: Partial<Row> = {}) => ({ id, etag: `e-${id}`, status: 'todo', type: 'task', priority: '', tags: [], blockingIds: [], blockedByIds: [], ...rest }) as Row;
 
@@ -167,5 +167,24 @@ describe('outcomeOf', () => {
 
   it('any other error is a message', () => {
     expect(outcomeOf(new Error('offline'))).toEqual({ kind: 'error', message: 'offline' });
+  });
+});
+
+describe('doneSentence', () => {
+  it('names the field and the value; links are only counted', () => {
+    const title = () => 'A title that is far too long to stand in one sentence of the bar';
+    expect([
+      doneSentence('status', 'draft', 40, title),
+      doneSentence('parent', 'x', 1, title),
+      doneSentence('parent', '', 2, title),
+      doneSentence('removeTags', 'api', 2, title),
+      doneSentence('addBlocking', 'x', 2, title)
+    ]).toEqual([
+      'Set status of 40 items to draft.',
+      'Moved 1 item to “A title that is far too long to stand i…”.',
+      'Removed the parent of 2 items.',
+      'Removed “api” from 2 items.',
+      undefined
+    ]);
   });
 });

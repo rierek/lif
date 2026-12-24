@@ -27,3 +27,6 @@ export function orderHits(hits: readonly Row[], text: string): Row[] {
   const rank = ({ id, title }: Row) => (id.toLowerCase() === typed || id.toLowerCase().endsWith(`-${typed}`) ? 0 : matches(text, title) ? 1 : 2);
   return [...hits].sort((a, b) => rank(a) - rank(b));
 }
+
+/** A title short enough to stand in a sentence of a message. */
+export const shortTitle = (title: string) => (title.length > 40 ? `${title.slice(0, 39).trimEnd()}…` : title);

@@ -47,6 +47,11 @@ export const INTERACTIONS = [
   { id: 'list.check-range', label: 'Check the rows up to this one', group: 'List', scope: 'list', keys: ['Shift+ '] },
   { id: 'list.check-all', label: 'Check all rows', group: 'List', scope: 'list', keys: ['Mod+a'] },
   { id: 'list.escape', label: 'Uncheck all rows; with none checked, close the item', group: 'List', scope: 'list', keys: ['Escape'] },
+  // The palette's own keys (the kit part handles them).
+  { id: 'palette.move', label: 'Move to a row', group: 'Palette', scope: 'palette', keys: ['ArrowUp', 'ArrowDown'] },
+  { id: 'palette.run', label: 'Run the row', group: 'Palette', scope: 'palette', keys: ['Enter'] },
+  { id: 'palette.close', label: 'Close; in a step, go back', group: 'Palette', scope: 'palette', keys: ['Escape'] },
+  { id: 'palette.back', label: 'In a step with an empty field, go back', group: 'Palette', scope: 'palette', keys: ['Backspace'] },
   { id: 'tree.escape', label: 'Clear the search, else close the item', group: 'Tree', scope: 'roadmap', keys: ['Escape'] },
   { id: 'tree.down', label: 'Move down', group: 'Tree', scope: 'roadmap', keys: ['j', 'ArrowDown'] },
   { id: 'tree.up', label: 'Move up', group: 'Tree', scope: 'roadmap', keys: ['k', 'ArrowUp'] },

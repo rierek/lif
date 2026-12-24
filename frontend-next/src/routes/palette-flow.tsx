@@ -292,23 +292,23 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
         </>
       ),
       // Hits of the text before stay in sight until the answer is there, and cannot be opened.
-      off: !fresh,
+      waiting: !fresh,
       onRun: () => openItem(hit.id)
     }));
     if (hits.length > SHOWN) {
-      items.push({ id: 'all', name: `Show all ${hits.length} in the list`, off: !fresh, onRun: () => go(() => navigate({ to: '/items', search: viewToSearch({ ...searchToView({}, phone), search: found.text }, phone, {}) }), focusMain) });
+      items.push({ id: 'all', name: `Show all ${hits.length} in the list`, waiting: !fresh, onRun: () => go(() => navigate({ to: '/items', search: viewToSearch({ ...searchToView({}, phone), search: found.text }, phone, {}) }), focusMain) });
     }
-    let heading = 'Items';
-    if (!fresh) heading = 'Items · Searching…';
-    else if (found.error !== undefined) heading = `Items · ${found.error}`;
+    const heading = fresh ? 'Items' : 'Items · Searching…';
+    const note = fresh ? found.error : undefined;
     if (fresh && found.retry) items.push({ id: 'retry', name: 'Try again', onRun: found.retry });
     groups = [
       ...(actions.length ? [{ id: 'actions', heading: 'Actions', rows: actions }] : []),
-      ...(items.length || !fresh || found.error !== undefined ? [{ id: 'items', heading, rows: items }] : [])
+      ...(items.length || !fresh || found.error !== undefined ? [{ id: 'items', heading, note, rows: items }] : [])
     ];
     if (!groups.length) empty = `Nothing matches “${query}”.`;
     if (!fresh) result = 'Searching';
-    else if (!empty) result = `${count(actions.length, 'action')}, ${count(hits.length, 'item')}`;
+    else if (note !== undefined) result = note;
+    else if (!empty) result = count(actions.length + hits.length, 'result');
   }
   const said = useAfterPause(ask.open ? result : '');
 
@@ -325,7 +325,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   return (
     <>
     {/* The messages of the palette, in this one place. Mounted with it and empty at first, so that what arrives is announced. */}
-    <ToastRegion announce={said}>
+    <ToastRegion>
       {asked && (
         <Suspense fallback={null}>
           <ItemActionFlow ask={asked} path={search.item ?? []} onKeep={(keep) => void navigate({ to: '.', search: (prev) => ({ ...prev, item: keep > 0 ? search.item!.slice(0, keep) : undefined }) })} />
@@ -363,7 +363,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       }}
       context={themeStep ? undefined : item.context}
       notice={item.notice}
-      foot={item.view?.foot}
+      foot={item.view ? item.view.foot : !query && !themeStep ? item.foot : undefined}
+      // Inside the dialog: a screen reader does not hear what stands behind it.
+      announce={said}
       empty={empty}
       // Only while the answer is still out: later answers (a new connection) open nothing.
       onEnterWithoutRow={() => (waiting.current = query !== '' && found.key !== searchKey({ search: query }))}

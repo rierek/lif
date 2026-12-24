@@ -198,7 +198,7 @@ export const statePaletteSelection: Story = {
     await within(canvasElement).findByTestId('bulk-count', undefined, LAZY);
     await userEvent.keyboard('{Control>}k{/Control}');
     const palette = await screen.findByRole('dialog', { name: 'Find an item or action' }, LAZY);
-    await within(palette).findByText('Acts on 2 selected items');
+    await within(palette).findByText('2 selected items');
   }
 };
 

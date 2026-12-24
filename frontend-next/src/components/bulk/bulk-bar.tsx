@@ -57,7 +57,7 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
   const reason = connection === 'live' ? null : WRITES_OFF[connection];
   const off = reason ?? (busy ? 'A bulk change is being written.' : null);
   const priority = workflow.defaults.priority;
-  const set = useCallback((field: BulkField, value: string) => void run((current) => bulkChanges(current, field, value, priority)), [run, priority]);
+  const set = useCallback((field: BulkField, value: string) => run((current) => bulkChanges(current, field, value, priority)), [run, priority]);
   // The command palette acts on the same rows, through the same write.
   useEffect(() => (rows.length > 0 ? shareSelection({ rows, off, write: set }) : undefined), [rows, off, set]);
   if (hidden) return null;
@@ -101,7 +101,7 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
           total={rows.length}
           changes={changes('status')}
           disabled={off}
-          onPick={(value) => set('status', value)}
+          onPick={(value) => void set('status', value)}
         />,
         <BulkValueMenu
           key="type"
@@ -110,7 +110,7 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
           total={rows.length}
           changes={changes('type')}
           disabled={off}
-          onPick={(value) => set('type', value)}
+          onPick={(value) => void set('type', value)}
         />,
         <BulkValueMenu
           key="priority"
@@ -119,10 +119,10 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
           total={rows.length}
           changes={changes('priority')}
           disabled={off}
-          onPick={(value) => set('priority', value)}
+          onPick={(value) => void set('priority', value)}
         />,
-        <BulkTagMenu key="tags" rows={rows} options={tags} disabled={off} onAdd={(tag) => set('addTags', tag)} onRemove={(tag) => set('removeTags', tag)} />,
-        <BulkParentMenu key="parent" rows={rows} disabled={off} onPick={(id) => set('parent', id)} onClear={() => set('parent', '')} onCreate={create} />,
+        <BulkTagMenu key="tags" rows={rows} options={tags} disabled={off} onAdd={(tag) => void set('addTags', tag)} onRemove={(tag) => void set('removeTags', tag)} />,
+        <BulkParentMenu key="parent" rows={rows} disabled={off} onPick={(id) => void set('parent', id)} onClear={() => void set('parent', '')} onCreate={create} />,
         <BulkLinkMenu key="blockedBy" direction="blockedBy" rows={rows} disabled={off} onAdd={(id) => link('addBlockedBy', id)} onRemove={(id) => link('removeBlockedBy', id)} />,
         <BulkLinkMenu key="blocking" direction="blocking" rows={rows} disabled={off} onAdd={(id) => link('addBlocking', id)} onRemove={(id) => link('removeBlocking', id)} />
       ]}

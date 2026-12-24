@@ -67,7 +67,7 @@ test.describe('command palette: one item', () => {
 
     await openOnRow(page, 'Alpha');
     const acts = palette(page);
-    await expect(acts).toHaveAccessibleDescription(new RegExp(`Acts on.*todo.*Alpha.*${id}`));
+    await expect(acts).toHaveAccessibleDescription(new RegExp(info.project.name === 'phone' ? 'Acts on.*todo.*Alpha' : `Acts on.*todo.*Alpha.*${id}`));
     await expect(group(page).getByRole('option')).toHaveText([
       /^Scope to this item/, /^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/, /^Edit$/, /^Complete/, /^Scrap/, /^Copy ID/, /^Delete/
     ]);

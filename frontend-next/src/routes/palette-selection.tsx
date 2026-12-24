@@ -24,6 +24,8 @@ type PaletteSelectionProps = {
   setStep: (step: ItemStep | null) => void;
   /** Close the palette; the focus goes back to where it was. */
   close: () => void;
+  /** After a write: the focus goes to the list if what had it left the view. */
+  keepFocus: () => void;
   phone: boolean;
 };
 
@@ -31,7 +33,7 @@ type PaletteSelectionProps = {
  * The group Item of the palette for checked rows: status, type, priority, parent and tags of all of them. A pick is one write of the
  * bulk bar; the palette closes and the bar shows the result, the refusal and Undo.
  */
-export function usePaletteSelection({ selection, text, step, setStep, close, phone }: PaletteSelectionProps): PaletteItem {
+export function usePaletteSelection({ selection, text, step, setStep, close, keepFocus, phone }: PaletteSelectionProps): PaletteItem {
   const workflow = useWorkflow();
   const { rows: all } = useSnapshot();
   const rows = selection?.rows ?? [];
@@ -52,12 +54,15 @@ export function usePaletteSelection({ selection, text, step, setStep, close, pho
   const changes = (field: BulkField, value: string) => bulkChanges(rows, field, value, workflow.defaults.priority).length;
   const write = (field: BulkField, value: string) => {
     close();
-    selection?.write(field, value);
+    void selection?.write(field, value).then(keepFocus);
   };
+  // With nothing checked any more there is nothing to write, and the rows say so.
+  const NONE_LEFT = 'Nothing is selected any more.';
+  const off = selection ? !!selection.off : NONE_LEFT;
   /** A row that writes: off while nothing can be written (the reason stands once above) and when it would change nothing. */
   const writes = (entry: Entry, field: BulkField, value: string): Entry => {
     const n = changes(field, value);
-    return { ...entry, detail: previewText(n, rows.length), off: !!selection?.off || n === 0 || entry.off, onRun: () => write(field, value) };
+    return { ...entry, detail: previewText(n, rows.length), off: off || n === 0 || entry.off, onRun: () => write(field, value) };
   };
 
   const valuesOf = (field: 'status' | 'type' | 'priority') =>
@@ -76,7 +81,7 @@ export function usePaletteSelection({ selection, text, step, setStep, close, pho
 
   const actions: Entry[] = (['status', 'type', 'priority', 'parent', 'tags'] as const).map((next) => {
     const entry = interaction(`item.${next}`);
-    return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={next === 'tags' ? Tags : Workflow} />, off: !!selection?.off, onRun: () => setStep(next) };
+    return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={next === 'tags' ? Tags : Workflow} />, off, onRun: () => setStep(next) };
   });
 
   const findable = (query: string): Entry[] => [
@@ -128,14 +133,14 @@ export function usePaletteSelection({ selection, text, step, setStep, close, pho
         step: { id: step, label, placeholder: 'Search a parent' },
         heading: label,
         rows: parents,
-        empty: answer.error ?? (fresh && !parents.length ? `Nothing matches “${text}”.` : undefined),
+        empty: answer.error ?? (fresh && !parents.length ? (text.trim() ? `Nothing matches “${text}”.` : 'No item can hold all checked items.') : undefined),
         foot: !eligible.key ? undefined : `Shows: ${types.join(', ') || 'nothing'}.${found.length > SHOWN_PARENTS ? ` ${found.length - SHOWN_PARENTS} more, type to narrow.` : ''}`
       };
     }
   }
 
   return {
-    rows: selection ? actions : [{ id: 'item:none', name: 'Nothing is selected any more.', off: true }],
+    rows: selection ? actions : [{ id: 'item:none', name: NONE_LEFT, off: true }],
     findable,
     context: selection && (
       <>

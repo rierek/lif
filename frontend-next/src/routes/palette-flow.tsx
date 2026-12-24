@@ -84,6 +84,14 @@ function focusMain(tries = 30) {
   });
 }
 
+/** Watches for half a second whether the focused row leaves the view, and then puts the focus on the list. */
+function recoverFocus(frames = 30) {
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body) return focusMain();
+    if (frames > 0) recoverFocus(frames - 1);
+  });
+}
+
 /** The focus goes into the open item's drawer, once the palette has let go of it. */
 function focusDrawer(tries = 60) {
   requestAnimationFrame(() => {
@@ -204,6 +212,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     step: target.kind === 'selection' && !themeStep ? step : null,
     setStep,
     close,
+    keepFocus: () => recoverFocus(),
     phone
   });
   const item = target.kind === 'selection' ? many : single;

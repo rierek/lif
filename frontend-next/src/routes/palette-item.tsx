@@ -306,7 +306,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
           <Text variant="label" truncate title={item.title}>
             {item.title}
           </Text>
-          <Text variant="meta">{item.id}</Text>
+          {/* A phone has no room for the ID beside the title, as in the search hits. */}
+          {!phone && <Text variant="meta">{item.id}</Text>}
         </Stack>
         {blocked && <Text variant="meta">{blocked}</Text>}
       </Stack>

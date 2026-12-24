@@ -9,7 +9,7 @@ export interface BulkSelection {
   /** Why nothing can be written now. */
   off: string | null;
   /** One write of the bar for all rows: the bar shows what it did and offers Undo. */
-  write: (field: BulkField, value: string) => void;
+  write: (field: BulkField, value: string) => Promise<void>;
 }
 
 let current: BulkSelection | null = null;

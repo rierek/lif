@@ -95,4 +95,34 @@ test.describe('command palette: checked rows', () => {
     await page.keyboard.press('Control+k');
     await expect(palette(page)).toHaveAccessibleDescription(/Acts on.*Cem/);
   });
+
+  test('when the changed rows leave the view, the focus stays in the list', async ({ page, lif, app }) => {
+    await lif.create('Cem', { status: 'todo' });
+    await lif.create('Ana', { status: 'todo' });
+    await lif.create('Ben', { status: 'todo' });
+    await app.goto('/items?f.status=todo');
+    await app.bulk.box('Ana').check();
+    await app.bulk.box('Ben').check();
+    await page.keyboard.press('Control+k');
+    await option(page, /^Set status/).click();
+    await pick(page, /^draft/);
+    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.box('Ana')).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="grid"]'))).toBe(true);
+  });
+
+  test('once the checked rows are gone its actions are off; no common parent is said as such', async ({ page, lif, app }) => {
+    const ids = [await lif.create('Saga', { type: 'milestone' }), await lif.create('Line', { type: 'milestone' })];
+    await app.goto('/items');
+    await app.bulk.box('Saga').check();
+    await app.bulk.box('Line').check();
+    await page.keyboard.press('Control+k');
+    await option(page, /^Move to parent/).click();
+    await expect(palette(page)).toContainText('No item can hold all checked items.');
+    await page.keyboard.press('Escape');
+    for (const id of ids) lif.run(['delete', id, '--force']);
+    await expect(option(page, /^Nothing is selected any more/)).toBeVisible();
+    await field(page).fill('status');
+    await expect(option(page, /^Set status$/)).toHaveAttribute('aria-disabled', 'true');
+  });
 });

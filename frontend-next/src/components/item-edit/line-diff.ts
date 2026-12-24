@@ -21,7 +21,8 @@ function folded(ops: LineOp[]): LineOp[] {
     if (to === from) out.push(ops[from++]);
     else {
       const run = ops.slice(from, to);
-      out.push(...(run.length > FOLD_OVER ? [...run.slice(0, KEPT), { kind: 'fold', text: `${run.length - 2 * KEPT} unchanged lines` } as const, ...run.slice(-KEPT)] : run));
+      const folded = run.length - 2 * KEPT;
+      out.push(...(run.length > FOLD_OVER ? [...run.slice(0, KEPT), { kind: 'fold', text: `${folded} unchanged ${folded === 1 ? 'line' : 'lines'}` } as const, ...run.slice(-KEPT)] : run));
       from = to;
     }
   }

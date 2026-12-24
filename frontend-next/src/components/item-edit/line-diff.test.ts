@@ -17,6 +17,11 @@ describe('lineDiff', () => {
   it('finds the longest common run in the middle', () => {
     expect(show('s\n1\n2\n3\ne', 's\n2\n9\n3\ne')).toEqual([' s', '-1', ' 2', '+9', ' 3', ' e']);
   });
+  it('counts one folded line in the singular', () => {
+    const seven = ['1', '2', '3', '4', '5', '6', '7'].join('\n');
+    expect(show(`a\n${seven}\nz`, `b\n${seven}\ny`)).toContain('…1 unchanged line');
+  });
+
   it('folds a run of more than 6 unchanged lines to a count, with 3 lines on each side', () => {
     const six = ['1', '2', '3', '4', '5', '6'].join('\n');
     expect(show(`a\n${six}`, `b\n${six}`)).toEqual(['-a', '+b', ' 1', ' 2', ' 3', ' 4', ' 5', ' 6']);

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { tagOptions } from '@/components/find/facet-state';
 import { WRITES_OFF } from '@/lib/connection';
 import { liveStore, type Row } from '@/lib/live-store';
+import { LostAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
@@ -62,8 +63,14 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
     void run(
       (current, created) => (created ? bulkChanges(current, 'parent', created.id) : []),
       async () => {
-        const item = await mutator.createItem({ title, type });
-        return { id: item.id, title: item.title };
+        try {
+          const item = await mutator.createItem({ title, type });
+          return { id: item.id, title: item.title };
+        } catch (error) {
+          // Never sent again by itself: the item may be there, and the picker finds it then.
+          if (error instanceof LostAnswerError) throw new Error(`The answer was lost. “${title}” may exist already.`);
+          throw error;
+        }
       }
     );
   const changes = (field: BulkField) => (value: string) => bulkChanges(rows, field, value, workflow.defaults.priority).length;

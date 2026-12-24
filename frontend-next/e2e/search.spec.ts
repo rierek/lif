@@ -42,6 +42,8 @@ test.describe('search', () => {
     await expect(empty.getByRole('heading', { level: 2, name: 'No items found' })).toBeVisible();
     await expect(empty).toContainText('Nothing in 2 items matches zzzqqq.');
     await expect(empty.getByRole('button')).toHaveCount(1);
+    // A search alone is cleared in its field: no chip, so no Clear all row beside the one action.
+    await expect(find(page).clearAll()).toHaveCount(0);
     await expect(page.getByTestId('clear-search')).toHaveText('Clear search');
     await page.getByTestId('clear-search').click();
     await expect(row(page, /Something/)).toBeVisible();
@@ -57,6 +59,8 @@ test.describe('search', () => {
     await find(page).close();
     await (await find(page).openSearch()).fill('zzzqqq');
     await expect(page.getByTestId('found-nothing')).toBeVisible();
+    await expect(find(page).clearAll()).toBeVisible();
+    await expect(page.getByTestId('found-nothing').getByRole('button')).toHaveText(['Clear search']);
 
     await page.getByTestId('clear-search').click();
     await expect(find(page).search()).toHaveValue('');
@@ -108,7 +112,7 @@ test.describe('search', () => {
     // Adding the sort key and choosing its field are two steps.
     await page.goBack();
     await page.goBack();
-    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Default');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: default order');
   });
 
   test('editing in the middle of the text keeps the cursor where it is', async ({ page, lif }) => {

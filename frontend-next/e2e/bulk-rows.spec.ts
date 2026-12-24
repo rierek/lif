@@ -176,3 +176,43 @@ test.describe('checked rows', () => {
     await expect(app.page.locator('[role=status]', { hasText: '1 selected' })).toHaveCount(1);
   });
 });
+
+test.describe('the menu button of a row', () => {
+  test.beforeEach(async ({ lif }) => {
+    await lif.create('Rm Alpha', { status: 'todo' });
+    await lif.create('Rm Beta', { status: 'todo' });
+  });
+
+  test('shows on the desk only on the hovered, focused or open row', async ({ app }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'desk only');
+    await app.goto('/items');
+    const alpha = app.items.rowMenu('Rm Alpha');
+    const beta = app.items.rowMenu('Rm Beta');
+    await expect(app.items.row('Rm Alpha')).toBeVisible();
+    await expect(alpha).toHaveCSS('opacity', '0');
+    await app.items.row('Rm Alpha').hover();
+    await expect(alpha).toHaveCSS('opacity', '1');
+    await expect(beta).toHaveCSS('opacity', '0');
+    await app.page.mouse.move(0, 0);
+    await expect(alpha).toHaveCSS('opacity', '0');
+    await app.items.row('Rm Beta').focus();
+    await expect(beta).toHaveCSS('opacity', '1');
+    await app.page.keyboard.press('Enter');
+    await expect(app.items.drawerTitle('Rm Beta')).toBeVisible();
+    // The focus is in the drawer now; the row of the open item keeps its button.
+    await app.items.drawer().getByRole('button', { name: 'Close' }).focus();
+    await expect(beta).toHaveCSS('opacity', '1');
+    await expect(alpha).toHaveCSS('opacity', '0');
+  });
+
+  test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true, viewport: { width: 820, height: 900 } });
+
+    test('always shows', async ({ app }) => {
+      await app.goto('/items');
+      await expect(app.items.row('Rm Alpha')).toBeVisible();
+      expect(await app.page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+      await expect(app.items.rowMenu('Rm Alpha')).toHaveCSS('opacity', '1');
+    });
+  });
+});

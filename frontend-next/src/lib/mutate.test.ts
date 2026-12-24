@@ -2,7 +2,7 @@ import { CombinedError, type Client } from 'urql';
 import { describe, expect, it, vi } from 'vitest';
 import type { ItemRowFragment } from '@/graphql/generated';
 import { StaleError } from '@/lib/connection';
-import { BatchError, ConflictError, WriteError, createMutator, type Mutator } from '@/lib/mutate';
+import { BatchError, ConflictError, LostAnswerError, WriteError, createMutator, type Mutator } from '@/lib/mutate';
 
 const row = (title: string, etag: string): ItemRowFragment => ({
   id: 'x-1',
@@ -97,12 +97,14 @@ describe('answers', () => {
   it.each([401, 403])('reports a refusal with HTTP %i to the connection', async (status) => {
     const { link, mutator } = setup({ error: new CombinedError({ networkError: new Error('no'), response: { status } }) });
     await expect(mutator.updateItem('x-1', 'e1', {})).rejects.toBeInstanceOf(WriteError);
+    await expect(mutator.updateItem('x-1', 'e1', {})).rejects.not.toBeInstanceOf(LostAnswerError);
     expect(link.wrote).toHaveBeenCalledWith(status);
   });
 
   it('reports nothing when no response came', async () => {
     const { link, mutator } = setup({ error: new CombinedError({ networkError: new Error('offline') }) });
-    await expect(mutator.updateItem('x-1', 'e1', {})).rejects.toBeInstanceOf(WriteError);
+    // The server may have done the write.
+    await expect(mutator.updateItem('x-1', 'e1', {})).rejects.toBeInstanceOf(LostAnswerError);
     expect(link.wrote).not.toHaveBeenCalled();
   });
 });

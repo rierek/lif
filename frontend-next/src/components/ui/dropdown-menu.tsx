@@ -27,10 +27,10 @@ function DropdownMenuTrigger({ render }: { render: ReactElement }) {
 }
 
 /** The popup of the items, on the menu surface; it aligns to the end of the trigger by default. */
-function DropdownMenuContent({ children, align = 'end' }: { children: ReactNode; align?: 'start' | 'center' | 'end' }) {
+function DropdownMenuContent({ children, align = 'end', side }: { children: ReactNode; align?: 'start' | 'center' | 'end'; side?: 'bottom' | 'left' }) {
   return (
     <Menu.Portal>
-      <Menu.Positioner align={align} sideOffset={4} className="z-50 outline-none">
+      <Menu.Positioner side={side} align={align} sideOffset={4} className="z-50 outline-none">
         <Menu.Popup
           data-slot="dropdown-menu-content"
           className={cn('max-h-(--available-height) min-w-40 overflow-y-auto', MENU_SURFACE)}

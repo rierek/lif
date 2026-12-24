@@ -54,14 +54,14 @@ test.describe('sort and the URL', () => {
     await page.goto(`${lif.baseURL}/items`);
     await (await find(page).openSearch()).fill('alpha');
     await expect(find(page).count()).toHaveText('1 of 3');
-    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Relevance');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: relevance');
     expect(new URL(page.url()).searchParams.getAll('sort')).toEqual([]);
   });
 
   test('the Sort button names the order and the Sort menu says the default order (beans-td3t)', async ({ page, lif }) => {
     await seed(lif);
     await page.goto(`${lif.baseURL}/items`);
-    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Default');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: default order');
     await find(page).sortButton().click();
     const note = page.getByRole('dialog', { name: 'Sort' }).locator('[data-slot="sort-note"]');
     await expect(note).toHaveText('Default order: status, manual order, priority, type, title');
@@ -72,7 +72,7 @@ test.describe('sort and the URL', () => {
     await find(page).sortBy('Title');
     await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Title, 1 key');
     await find(page).sortBy('Title', 'Updated');
-    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Title, 2 keys');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Title, Updated, 2 keys');
   });
 
   test('a new tab opens the same view: same rows, same order', async ({ page, lif, context }) => {
@@ -110,7 +110,7 @@ test.describe('sort and the URL', () => {
     // Adding the sort key and choosing its field are two steps.
     await page.goBack();
     await page.goBack();
-    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Default');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: default order');
     await expect(page.getByTestId('section').first()).toBeVisible();
   });
 

@@ -25,7 +25,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   Popover["Popover (Molecule)"]:::self
   Button["Button (Atom)"]
-  Button -->|"appearance=outline, size=small, appearance=ghost"| Popover
+  Button -->|"appearance=ghost"| Popover
   Icon["Icon (Atom)"]
   Icon -->|"size=small"| Popover
   Text["Text (Atom)"]
@@ -33,11 +33,13 @@ flowchart LR
   BulkLinkMenu["BulkLinkMenu (Molecule)"]
   Popover --> BulkLinkMenu
   BulkPanel["BulkPanel (Molecule)"]
-  Popover -->|"label=More"| BulkPanel
+  Popover -->|"label=More, rows=true"| BulkPanel
   BulkParentMenu["BulkParentMenu (Molecule)"]
   Popover --> BulkParentMenu
   BulkTagMenu["BulkTagMenu (Molecule)"]
   Popover --> BulkTagMenu
+  BulkValueMenu["BulkValueMenu (Molecule)"]
+  Popover --> BulkValueMenu
   classDef self stroke-width:3px
 ```
 
@@ -46,7 +48,8 @@ flowchart LR
 ## Decisions & Information
 
 - A menu (DropdownMenu) takes no text field, so this is a Base UI popover on the menu surface.
-- `PopoverHeading` and `PopoverRow` are its parts.
+- `PopoverHeading`, `PopoverList` and `PopoverRow` are its parts.
+- `FieldTrigger` is the button that opens a field's menu or panel: a quiet button, or a menu row inside a panel with `rows` (the bulk bar's "More").
 
 ## Variants
 
@@ -63,6 +66,34 @@ Off with a reason: nothing opens.
 #### Preview
 
 <Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Long list
+
+#### Purpose
+
+`PopoverList`: about eight rows show, the others scroll, and each keeps its own height.
+
+#### Preview
+
+<Canvas of={Stories.stateLongList} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Rows
+
+#### Purpose
+
+A panel whose rows open panels of their own.
+
+#### Preview
+
+<Canvas of={Stories.stateRows} />
 
 #### Decisions & Information
 

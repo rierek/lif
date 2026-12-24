@@ -441,7 +441,23 @@ func (s yamlString) MarshalYAML() (any, error) {
 	if !needsQuotes(string(s)) {
 		return string(s), nil
 	}
-	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Style: yaml.DoubleQuotedStyle, Value: string(s)}, nil
+	return quoted(string(s)), nil
+}
+
+// yamlListString is a yamlString inside a list. There yaml.v3 also fails on a
+// block whose first line starts with a space.
+type yamlListString string
+
+// MarshalYAML implements yaml.Marshaler.
+func (s yamlListString) MarshalYAML() (any, error) {
+	if strings.HasPrefix(string(s), " ") && strings.Contains(string(s), "\n") && utf8.ValidString(string(s)) {
+		return quoted(string(s)), nil
+	}
+	return yamlString(s).MarshalYAML()
+}
+
+func quoted(s string) *yaml.Node {
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Style: yaml.DoubleQuotedStyle, Value: s}
 }
 
 func needsQuotes(s string) bool {
@@ -457,7 +473,7 @@ func needsQuotes(s string) bool {
 		return false
 	}
 	// yaml.v3 fails on or loses a block that starts with white space.
-	if strings.IndexByte(" \t\n", s[0]) >= 0 {
+	if strings.IndexByte("\t\n", s[0]) >= 0 {
 		return true
 	}
 	// The front matter reader ends at any line that trims to "---", also an
@@ -470,38 +486,44 @@ func needsQuotes(s string) bool {
 	return false
 }
 
-func yamlStrings(in []string) []yamlString {
-	out := make([]yamlString, len(in))
+func yamlStrings(in []string) []yamlListString {
+	out := make([]yamlListString, len(in))
 	for i, s := range in {
-		out[i] = yamlString(s)
+		out[i] = yamlListString(s)
 	}
 	return out
 }
 
 // yamlValue returns a copy of v with every string in it, map keys included, as
-// a yamlString.
-func yamlValue(v any) any {
+// a yamlString, or as a yamlListString below a list.
+func yamlValue(v any, inList bool) any {
+	str := func(s string) any {
+		if inList {
+			return yamlListString(s)
+		}
+		return yamlString(s)
+	}
 	switch typed := v.(type) {
 	case string:
-		return yamlString(typed)
+		return str(typed)
 	case []string:
 		return yamlStrings(typed)
 	case []any:
 		out := make([]any, len(typed))
 		for i, e := range typed {
-			out[i] = yamlValue(e)
+			out[i] = yamlValue(e, true)
 		}
 		return out
 	case []map[string]any:
 		out := make([]any, len(typed))
 		for i, e := range typed {
-			out[i] = yamlValue(e)
+			out[i] = yamlValue(e, true)
 		}
 		return out
 	case map[string]any:
 		out := make(map[any]any, len(typed))
 		for k, e := range typed {
-			out[yamlString(k)] = yamlValue(e)
+			out[str(k)] = yamlValue(e, inList)
 		}
 		return out
 	}
@@ -510,17 +532,17 @@ func yamlValue(v any) any {
 
 // renderFrontMatter is used for YAML output with yaml.v3 (supports custom marshalers).
 type renderFrontMatter struct {
-	Title     yamlString   `yaml:"title"`
-	Status    yamlString   `yaml:"status"`
-	Type      yamlString   `yaml:"type,omitempty"`
-	Priority  yamlString   `yaml:"priority,omitempty"`
-	Tags      []yamlString `yaml:"tags,omitempty"`
-	CreatedAt *time.Time   `yaml:"created_at,omitempty"`
-	UpdatedAt *time.Time   `yaml:"updated_at,omitempty"`
-	Order     yamlString   `yaml:"order,omitempty"`
-	Parent    yamlString   `yaml:"parent,omitempty"`
-	Blocking  []yamlString `yaml:"blocking,omitempty"`
-	BlockedBy []yamlString `yaml:"blocked_by,omitempty"`
+	Title     yamlString       `yaml:"title"`
+	Status    yamlString       `yaml:"status"`
+	Type      yamlString       `yaml:"type,omitempty"`
+	Priority  yamlString       `yaml:"priority,omitempty"`
+	Tags      []yamlListString `yaml:"tags,omitempty"`
+	CreatedAt *time.Time       `yaml:"created_at,omitempty"`
+	UpdatedAt *time.Time       `yaml:"updated_at,omitempty"`
+	Order     yamlString       `yaml:"order,omitempty"`
+	Parent    yamlString       `yaml:"parent,omitempty"`
+	Blocking  []yamlListString `yaml:"blocking,omitempty"`
+	BlockedBy []yamlListString `yaml:"blocked_by,omitempty"`
 }
 
 // Render serializes the item back to markdown with YAML front matter.
@@ -555,7 +577,7 @@ func (b *Item) Render() ([]byte, error) {
 			if err := keyNode.Encode(yamlString(k)); err != nil {
 				return nil, fmt.Errorf("encoding extra key %q: %w", k, err)
 			}
-			if err := valueNode.Encode(yamlValue(b.Extra[k])); err != nil {
+			if err := valueNode.Encode(yamlValue(b.Extra[k], false)); err != nil {
 				return nil, fmt.Errorf("encoding extra value for key %q: %w", k, err)
 			}
 			node.Content = append(node.Content, &keyNode, &valueNode)

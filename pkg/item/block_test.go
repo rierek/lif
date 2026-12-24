@@ -22,6 +22,9 @@ notes: |
 
     - a point -- with --- dashes
       indented
+spaced: |4
+      indented
+    next
 ---
 
 Body.

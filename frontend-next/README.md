@@ -1,9 +1,9 @@
 # frontend-next
 
-The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and ten FEK items (table below). The old UI in `../frontend` is untouched. The design idea and its rules are in `../DESIGN.md`.
+The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and eleven FEK items (table below). The old UI in `../frontend` is untouched. The design idea and its rules are in `../DESIGN.md`.
 
 - `pnpm dev` | `build` | `typecheck` | `lint` | `test` | `codegen`. `lint` fails on a root-absolute `/api` or `/assets` path in `src/` (the path gate), on a colour literal, a Tailwind palette class or a custom property declaration outside `src/styles/` (the colour gate; it also scans `../DESIGN.md`, a root `PRODUCT.md` and `.storybook/*.css`), and on a built-in status, type or priority name as a string literal (the name gate).
-- `pnpm codegen` regenerates `src/graphql/generated.ts` from `../internal/graph/schema.graphqls` (the server has introspection off).
+- `pnpm codegen` regenerates `src/graphql/generated.ts` and `src/graphql/writes/generated.ts` from `../internal/graph/schema.graphqls` (the server has introspection off). Writes and the documents of on-demand views go into `src/graphql/writes/operations.graphql`; only lazy code imports their module (and `src/lib/mutator.ts`), so they stay out of the first load.
 - Serve a build: `lif-serve --ui-dir frontend-next/dist`. lif-serve injects `<base href>` per request (`internal/web/embed.go`); `src/lib/paths.ts` derives the router basepath and the API URL from `document.baseURI`. The build uses `base: './'` and writes no Vite manifest (it would land in `dist/`, the served folder).
 - `pnpm test:e2e` (`bash e2e/run.sh --project=desk --project=phone`) builds the app and both binaries; each spec starts `lif-serve --ui-dir dist` behind a proxy that mounts it under `/lif` and strips the prefix. `lif.create` in `e2e/fixtures.ts` waits until `item(id)` returns the item.
 - `pnpm test:timing` (`bash e2e/run.sh --project=perf --no-deps`) runs the specs tagged `@timing` (time and frame limits) alone, one at a time; `pnpm test:e2e` skips them. Two runs of either in one worktree do not clash: each has its own build folder, binaries, ports and Vite cache.
@@ -22,8 +22,9 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | ------------------- | --------------------------------------------- | ---------- |
 | `theme`             | `src/styles/fek-theme.css`                    | `67f6bee`  |
 | `surface`           | `src/components/ui/surface.tsx`               | `67f6bee`  |
-| `drawer`            | `src/components/ui/drawer.tsx`                | `67f6bee`  |
-| `dialog`            | `src/components/dialog/`                      | `67f6bee`  |
+| `drawer`            | `src/components/ui/drawer.tsx`                | `250b1b9`  |
+| `dialog`            | `src/components/dialog/`                      | `250b1b9`  |
+| `combobox`          | `src/components/combobox/`                    | `250b1b9`  |
 | `markdown`          | `src/components/markdown/`                    | `67f6bee`  |
 | `media`             | `src/components/media/`                       | `67f6bee`  |
 | `data-table`        | `src/components/data-table/`                  | `67f6bee`  |
@@ -37,14 +38,18 @@ Check drift, from this folder. `FEK` is the kit checkout. A line of output is a 
 
 ```sh
 FEK=<kit checkout>/registry/fek
-for i in dialog markdown media data-table data-view data-view-toolbar theme-control; do
+for i in dialog combobox markdown media data-table data-view data-view-toolbar theme-control; do
   diff -rqB "$FEK/$i" "src/components/$i" | grep -v "^Only in $FEK/$i:"
 done
 for i in surface drawer; do diff -B "$FEK/$i/$i.tsx" "src/components/ui/$i.tsx"; done
 diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 ```
 
-`data-view-toolbar` differs by design: compact mode, `--control-height`, and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37.
+`data-view-toolbar` differs by design: compact mode, `--control-height`, the texts that only the popups show in `POPOVER_LABELS` (they load with the popups), and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37. The Sort naming follows the FEK API of `f2c1764` (`feat/items-screen-polish`): the optional `defaultOrder` phrase and the labels `sortOrder`, `sortOrderSet`, `sortDefault`, `sortNote`; the compact button reads "Sort: Default", then "Sort: Title, 2 keys" (beans-td3t). lif sets `sortDefault` and `sortNote` while a search is on ("Relevance").
+
+`data-table` also has lif-only fields on `RowAction` (`data-table-model.ts`, shown by `data-table-menus.tsx`): `appearance: "danger"` (Delete), `reason` (shown under the label of an entry that is off, and its description) and a second argument of `run`, the trigger button of the menu, so a dialog that the action opens can give the focus back to it. A re-vendor of `data-table` keeps them (beans-saaw).
+
+`data-table` has one lif-only split: `data-table-view-edits.ts` holds `withFacet`, `withHidden`, `withSortOnly` and `withSortThen`, which only the lazy menus use, so they stay out of the first load (in the FEK file they sit in `data-table-model.ts`). The drift loop reports `data-table-model.ts` and the extra file. Likewise the labels only the header menus show (`MENU_LABELS`) sit in `data-table-menus.tsx`, and the toolbar's popup texts (`POPOVER_LABELS`) in `data-view-toolbar-popovers.tsx`, not in the default labels of the entry file. P7 takes `data-table` again from FEK `e49bf72` (multi-select) and takes these splits upstream into FEK then.
 
 `theme-control`: lif keeps only `theme-store.ts`; the lif `AppSettingsMenu` (a theme radio group in a DropdownMenu) replaces the kit's `ThemeControl`, so the drift loop reports nothing for the missing `theme-control.tsx` (an `Only in` line of the kit). Upstream proposal: ThemeControl as a menu radio group.
 

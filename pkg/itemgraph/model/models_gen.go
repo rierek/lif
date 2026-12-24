@@ -236,6 +236,13 @@ type ItemChangeEvent struct {
 	ItemID string `json:"itemId"`
 }
 
+// One change of updateItems: the item and its update. The update's ifMatch is
+// checked against this item.
+type ItemChangeInput struct {
+	ID    string           `json:"id"`
+	Input *UpdateItemInput `json:"input"`
+}
+
 // Filter options for querying items
 type ItemFilter struct {
 	// Full-text search across slug, title, and body using Bleve query syntax.
@@ -301,6 +308,12 @@ type ItemFilter struct {
 	// blocker counts), not in progress, draft or in an archive status, no scrapped or completed ancestor, and not a container
 	// type. It is added to the other fields of the filter; with `isBlocked: true` nothing can match.
 	Ready *bool `json:"ready,omitempty"`
+	// Include only the items that may become the parent of all of these items: valid parent type, not one of them, not a descendant of one of them, not in an archive status. An unknown ID is an error.
+	EligibleParentFor []string `json:"eligibleParentFor,omitempty"`
+	// Include only the items that may become the parent of a new item of this type (the type rule and the archive rule of eligibleParentFor, nothing to exclude). An unknown type counts as the lowest rank, as everywhere else.
+	EligibleParentForType *string `json:"eligibleParentForType,omitempty"`
+	// Include only the items that may be a blocking or blocked-by target of this item: not the item, not its descendants, not its ancestors. An unknown ID is an error.
+	EligibleLinkFor *string `json:"eligibleLinkFor,omitempty"`
 }
 
 type Mutation struct {

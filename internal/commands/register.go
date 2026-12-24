@@ -106,6 +106,7 @@ func RegisterCoreCommands(root *cobra.Command) {
 	RegisterPromoteCmd(root)
 	RegisterRenameCmd(root)
 	RegisterRoadmapCmd(root)
+	RegisterTrashCmd(root)
 	RegisterRunCmd(root)
 	markBootstrapSkip(runCmd)
 	RegisterScrapCmd(root)

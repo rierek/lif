@@ -1,11 +1,12 @@
 import { Menu } from "@base-ui/react/menu"
-import { useRef, type ReactNode, type RefObject } from "react"
+import { useId, useMemo, useRef, type ReactNode, type RefObject } from "react"
 
 import { MENU_HEADING, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
 import { cn } from "@/lib/utils"
 
-import { withFacet, withHidden, withSortOnly, withSortThen, MAX_SORT, type Column, type Facet, type RowAction, type TableView } from "./data-table-model"
-import type { DataTableLabels } from "./data-table"
+import { MAX_SORT, type Column, type Facet, type RowAction, type TableView } from "./data-table-model"
+import { withFacet, withHidden, withSortOnly, withSortThen } from "./data-table-view-edits"
+import type { DataTableLabels, MenuLabelKey, TableLabels } from "./data-table"
 import type { Highlight } from "./menu-trigger"
 
 // The popups of the table's menus. `data-table.tsx` imports this file on the first press or focus of a trigger,
@@ -65,6 +66,18 @@ export function MenuPopup({ open, onOpenChange, trigger, highlight, align, child
   )
 }
 
+/** The texts only the header menus show; the table's own are `DEFAULT_LABELS` there. */
+const MENU_LABELS: Pick<DataTableLabels, MenuLabelKey> = {
+  sort: "Sort",
+  sortAscending: "Ascending",
+  sortDescending: "Descending",
+  sortThen: "Then sort by this column",
+  sortClear: "Remove sort",
+  filter: (title) => `Filter ${title}`,
+  noValue: "No value",
+  hideColumn: "Hide column",
+}
+
 /** The popup of one column header: sort, the facet filter with counts, hide. A pick of a filter value keeps the menu open. */
 export function HeaderPopup<T>({
   popup,
@@ -73,7 +86,7 @@ export function HeaderPopup<T>({
   chosen,
   sort,
   canHide,
-  labels,
+  labels: given,
   onView,
   view,
 }: {
@@ -83,10 +96,11 @@ export function HeaderPopup<T>({
   chosen: readonly string[]
   sort: { rank: number | null; desc: boolean | null }
   canHide: boolean
-  labels: DataTableLabels
+  labels: TableLabels
   view: TableView
   onView: (view: TableView) => void
 }) {
+  const labels = useMemo<DataTableLabels>(() => ({ ...MENU_LABELS, ...given }) as DataTableLabels, [given])
   // The radio shows a direction only when this column is the sole key; as one of several keys it has none, so a pick always applies.
   const direction = view.sort.length === 1 && sort.desc !== null ? (sort.desc ? "desc" : "asc") : ""
   return (
@@ -178,13 +192,31 @@ export function ColumnsPopup<T>({
   )
 }
 
-/** The actions popup of one row. */
+/** The actions popup of one row. An action that is off shows its reason under the label (a touch screen has no tooltip); the reason is its description. */
 export function RowActionsPopup<T>({ popup, actions, data }: { popup: Omit<PopupProps, "children" | "align">; actions: readonly RowAction<T>[]; data: T }) {
+  const reasonId = useId()
   return (
     <MenuPopup {...popup} align="end">
       {actions.map((a) => (
-        <Menu.Item key={a.id} className={ITEM} disabled={a.disabled?.(data)} onClick={() => a.run(data)}>
-          {a.label}
+        <Menu.Item
+          key={a.id}
+          className={cn(ITEM, a.appearance === "danger" && "text-status-danger", a.reason !== undefined && "py-1")}
+          data-appearance={a.appearance}
+          aria-label={a.reason === undefined ? undefined : a.label}
+          aria-describedby={a.reason === undefined ? undefined : `${reasonId}-${a.id}`}
+          disabled={a.disabled?.(data) || a.reason !== undefined}
+          onClick={() => a.run(data, popup.trigger.current)}
+        >
+          {a.reason === undefined ? (
+            a.label
+          ) : (
+            <span className="grid">
+              {a.label}
+              <span id={`${reasonId}-${a.id}`} className="text-xs text-text-muted">
+                {a.reason}
+              </span>
+            </span>
+          )}
         </Menu.Item>
       ))}
     </MenuPopup>

@@ -169,6 +169,41 @@ func TestSettersRoundtrip(t *testing.T) {
 	}
 }
 
+// The parent picker (SetParent) and the whole-item editor (UpdateWhole) move an
+// item to a new parent without the order key of the old siblings (D96).
+func TestNewParentClearsOrder(t *testing.T) {
+	s := openStore(t, newTestRepo(t))
+	epic2 := mk(t, s, "Epic 2", "epic")
+	epic3 := mk(t, s, "Epic 3", "epic")
+	setOrder := func() {
+		t.Helper()
+		b := get(t, s, "tt-task")
+		b.Order = "V"
+		if err := s.Core.Update(b, nil); err != nil {
+			t.Fatal(err)
+		}
+		if got := get(t, s, "tt-task").Order; got != "V" {
+			t.Fatalf("setup: order = %q, want V", got)
+		}
+	}
+
+	setOrder()
+	if err := s.SetParent("tt-task", epic2, get(t, s, "tt-task").ETag()); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, s, "tt-task"); got.Parent != epic2 || got.Order != "" {
+		t.Errorf("SetParent: parent = %q, order = %q, want %q and none", got.Parent, got.Order, epic2)
+	}
+
+	setOrder()
+	if err := s.UpdateWhole("tt-task", WholeEditDiff{ParentChanged: true, Parent: epic3}, get(t, s, "tt-task").ETag()); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, s, "tt-task"); got.Parent != epic3 || got.Order != "" {
+		t.Errorf("UpdateWhole: parent = %q, order = %q, want %q and none", got.Parent, got.Order, epic3)
+	}
+}
+
 func TestCreateReturnsNewItem(t *testing.T) {
 	s := openStore(t, newTestRepo(t))
 	created, err := s.Create(CreateOpts{Title: "--fix login", Type: "task", Parent: "tt-epic", Tags: []string{"x"}, Body: "hello"})
@@ -274,7 +309,7 @@ func TestUpdateWholeAppliesOnlyChangedFields(t *testing.T) {
 
 func TestDeleteClearsReferences(t *testing.T) {
 	s := openStore(t, newTestRepo(t))
-	if err := s.Delete("tt-epic"); err != nil {
+	if err := s.Delete("tt-epic", ""); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
 	if _, err := s.Core.Get("tt-epic"); err == nil {
@@ -283,7 +318,7 @@ func TestDeleteClearsReferences(t *testing.T) {
 	if p := get(t, s, "tt-task").Parent; p != "" {
 		t.Errorf("former child Parent = %q, want cleared", p)
 	}
-	if err := s.Delete("tt-mlst"); err != nil {
+	if err := s.Delete("tt-mlst", ""); err != nil {
 		t.Fatal(err)
 	}
 	if bb := get(t, s, "tt-task").BlockedBy; len(bb) != 0 {

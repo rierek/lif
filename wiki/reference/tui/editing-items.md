@@ -51,7 +51,7 @@ CLI equivalent: [`lif create`](../../commands/lif-create/).
 
 ![The delete confirmation](../../screenshots/tui-delete-confirm.png)
 
-`d` opens `Delete <type>` with the title. The dialog counts direct children (`N children lose their parent — become their own roots`) and items that link to it, and says `Irreversible.` `enter` deletes permanently; `esc` or `n` cancels. Children are not deleted. Incoming `parent`, `blocking` and `blocked_by` references are removed from other items, like `lif delete`.
+`d` opens `Delete <type>` with the title. The dialog counts direct children (`N children lose their parent — become their own roots`) and items that link to it, and says `Moves to the trash.` with the command that brings the item back (`lif trash restore <id>`). `enter` moves the item to the trash; it fails with a conflict note when the item changed on disk since the dialog opened. `esc` or `n` cancels. Children are not deleted. Incoming `parent`, `blocking` and `blocked_by` references are removed from other items, like `lif delete`.
 
 ## Tag management
 

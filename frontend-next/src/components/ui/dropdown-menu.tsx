@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu';
 import { Check } from 'lucide-react';
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import type { Glyph } from '@/lib/glyphs';
 import { cn } from '@/lib/utils';
 import { CHECKBOX_BOX, CHECKBOX_BOX_ON } from './checkbox';
@@ -42,29 +42,43 @@ function DropdownMenuContent({ children, align = 'end' }: { children: ReactNode;
   );
 }
 
-/** One action: a glyph and its label in one row. `danger` sets both in the danger colour. */
+/** One action: a glyph and its label in one row. `danger` sets both in the danger colour. An action that is off shows its reason under the label. */
 function DropdownMenuItem({
   glyph,
   children,
   appearance,
+  disabled,
   onClick
 }: {
   glyph?: Glyph;
   children: string;
   appearance?: 'danger';
+  /** Why the action is off: the entry takes no click and shows the reason under its label (a touch screen has no tooltip); the reason is its description. */
+  disabled?: string;
   onClick: () => void;
 }) {
+  const reason = useId();
   return (
     <Menu.Item
       data-slot="dropdown-menu-item"
       data-appearance={appearance}
+      disabled={disabled !== undefined}
+      aria-label={disabled === undefined ? undefined : children}
+      aria-describedby={disabled === undefined ? undefined : reason}
       onClick={onClick}
-      className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger')}
+      className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger', disabled !== undefined && 'py-1')}
     >
       {glyph && <Icon glyph={glyph} size="small" />}
-      <Text variant="body" tone={appearance}>
-        {children}
-      </Text>
+      <span className="grid">
+        <Text variant="body" tone={appearance}>
+          {children}
+        </Text>
+        {disabled !== undefined && (
+          <Text variant="meta" id={reason}>
+            {disabled}
+          </Text>
+        )}
+      </span>
     </Menu.Item>
   );
 }

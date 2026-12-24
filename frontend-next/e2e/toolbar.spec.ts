@@ -12,7 +12,7 @@ const controls = (page: Page) =>
     .locator('button')
     .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent ?? ''));
 
-const COMMON = ['Search items', 'Filter', 'Sort', 'Ready'];
+const COMMON = ['Search items', 'Filter', 'Sort: Default', 'Ready'];
 
 test.describe('the toolbar convention', () => {
   test('List: Search, Filter, Sort, Ready, the view switch, the view settings cog, Help', async ({ page, lif, app }) => {

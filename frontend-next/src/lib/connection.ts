@@ -1,6 +1,9 @@
 /** What the person sees: rows are current (`live`), rows may be old (`stale`), or the server refuses writes (`read-only`). */
 export type ConnectionState = 'live' | 'stale' | 'read-only';
 
+/** What a state that turns writes off means, in one sentence: the tooltip of the indicator and the reason of a write control that is off. */
+export const WRITES_OFF = { stale: 'The list may be out of date. Changes are paused.', 'read-only': 'The server refuses changes.' } as const;
+
 /** The part of the graphql-ws client the connection needs. `client.ts` adapts the real client to it. */
 export interface Socket {
   on(event: 'connecting' | 'message' | 'connected' | 'closed' | 'error', listener: () => void): () => void;

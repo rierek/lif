@@ -1,0 +1,77 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './delete-impact.stories';
+
+<Meta of={Stories} />
+
+# DeleteImpact
+
+## Purpose
+
+What a delete changes, in words: the item (title, ID, file), the items that link to it and its attachments, each as an open list.
+
+Use it in the body of the delete dialog. A list that would be empty does not show.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DeleteImpact["DeleteImpact (Molecule)"]:::self
+  List["List (Molecule)"]
+  List -->|"label=Items that link to it, label=Attachments"| DeleteImpact
+  Text["Text (Atom)"]
+  Text -->|"variant=label, variant=id, tone=dim"| DeleteImpact
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> DeleteImpact
+  ItemDeleteDialog["ItemDeleteDialog (Organism)"]
+  DeleteImpact --> ItemDeleteDialog
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick (beans-o0w9, `Drafts/ItemDialogs`, Delete A): the linking items and the attachments are shown as open lists, not as counts behind a toggle.
+- Each linking item shows its type glyph, title, ID and how it links in words: `child`, `blocks this`, `blocked by this` (beans-acxn). The sentence under the list says that the links are removed, that children lose their parent and that the links come back on restore.
+
+### Information
+
+A Molecule: it knows the words of the link kinds, no server. The dialog (`ItemDeleteDialog`) reads the data.
+
+## Variants
+
+### Alone
+
+#### Purpose
+
+Nothing links to the item and it has no attachments: neither list shows.
+
+#### Preview
+
+<Canvas of={Stories.varAlone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+Each list is a `list` named for what it holds ("Items that link to it", "Attachments") under an `h3` with the count.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

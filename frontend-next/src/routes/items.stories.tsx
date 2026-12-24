@@ -120,6 +120,17 @@ export const stateRoadmapNoMatches: Story = {
   }
 };
 
+/** A search that finds nothing in the List: the headline, the search text with the number of items searched, and one action. */
+export const stateNoMatches: Story = {
+  parameters: { app: { url: '/items?q=zzz-nothing' } },
+  play: async ({ canvas }) => {
+    const empty = await canvas.findByTestId('found-nothing');
+    await expect(within(empty).getByRole('heading', { level: 2, name: 'No items found' })).toBeVisible();
+    await expect(empty).toHaveTextContent(`Nothing in ${items.length} items matches zzz-nothing.`);
+    await expect(within(empty).getAllByRole('button')).toHaveLength(1);
+  }
+};
+
 /** The view switch: Roadmap, then List again; the search stays. */
 export const interactionSwitchView: Story = {
   parameters: { app: { url: '/items?q=drawer' } },
@@ -147,6 +158,40 @@ export const interactionRoadmapOpen: Story = {
     await userEvent.click(within(grid).getByRole('button', { name: `Expand ${feature.title}` }));
     await userEvent.click(await within(grid).findByTitle(leaf.title));
     await screen.findByRole('dialog', { name: leaf.title }, LAZY);
+  }
+};
+
+/** Delete from the menu of a row: the dialog names the links, Move to trash takes the row out of the list and the message offers Undo, which brings it back. */
+export const interactionDeleteRow: Story = {
+  parameters: { app: { url: '/items' } },
+  play: async ({ canvas }) => {
+    const gone = items.find((r) => r.id === 'demo-f004')!;
+    const row = await canvas.findByRole('row', { name: new RegExp(gone.title) });
+    await userEvent.click(within(row).getByRole('button', { name: /Row actions/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    // One wait for the lazy flow; the answers of the fake server and the page's updates follow within the default waits.
+    const dialog = await screen.findByRole('dialog', { name: 'Delete item' }, LAZY);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Move to trash' })).toBeEnabled());
+    await expect(within(dialog).getByTestId('delete-links')).toHaveTextContent('child');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Move to trash' }));
+    const notice = (await canvas.findByText(`Moved “${gone.title}” to the trash.`)).closest('[role="status"]') as HTMLElement;
+    await waitFor(() => expect(canvas.queryByRole('row', { name: new RegExp(gone.title) })).toBeNull());
+    await userEvent.click(within(notice).getByRole('button', { name: 'Undo' }));
+    await expect(await canvas.findByRole('row', { name: new RegExp(gone.title) })).toBeVisible();
+  }
+};
+
+/** Delete from the item menu of the drawer: the dialog opens, and Cancel closes it with the drawer still open. */
+export const interactionDeleteFromDrawer: Story = {
+  parameters: { app: { url: '/items?item=demo-t013' } },
+  play: async () => {
+    const drawer = await screen.findByRole('dialog', { name: 'Group the facets by what they narrow' }, LAZY);
+    await userEvent.click(within(drawer).getByRole('button', { name: /^Actions for / }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete item' }, LAZY);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete item' })).toBeNull());
+    await expect(screen.getByRole('dialog', { name: 'Group the facets by what they narrow' })).toBeVisible();
   }
 };
 

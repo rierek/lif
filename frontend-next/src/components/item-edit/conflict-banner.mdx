@@ -1,0 +1,63 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './conflict-banner.stories';
+
+<Meta of={Stories} />
+
+# ConflictBanner
+
+## Purpose
+
+A foreign change met a pending one: what happened, that the change is not saved, and Reload, Show differences and Keep mine. It knows no draft, no etag and no field; `conflictBannerProps` maps the writer view to its props.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ConflictBanner["ConflictBanner (Molecule)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert -->|"appearance=banner, tone=warning"| ConflictBanner
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| ConflictBanner
+  DifferenceList["DifferenceList (Molecule)"]
+  DifferenceList --> ConflictBanner
+  Text["Text (Atom)"]
+  Text -->|"variant=meta, role=status"| ConflictBanner
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  ConflictBanner --> ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick conflict A (beans-o0w9): the differences open in place under the buttons, the disk above the person's value.
+- Built on the Alert banner (`tone="warning"`). DifferenceList loads on the first Show differences.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+`role="alert"`. Show differences carries `aria-expanded` and `aria-controls`.
+
+<Canvas of={Stories.interactionShowDifferences} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -40,6 +40,10 @@ Geist Variable for text, the system monospace for code, decided by owner pick on
 
 Details open beside the list, as an overlay at phone width. An item opened from the details opens as a further drawer: older steps fold to spines beside the list, the expanded view shows the path above the title, and a phone shows a bottom sheet with the older steps above it (owner picks of 2026-12-21, `Conventions/Open an item from a list`). Density is compact on a fine pointer, decided by owner pick on 2026-12-19: controls and rows take the compact sizes of `--control-height` and `--row-height`. Under a coarse pointer they are 44 px.
 
+Dialogs: the main action is the one filled Button (`appearance="primary"`, the brand colour); a destructive action uses the danger style (framed in the danger colour), Cancel is quiet and has the focus first. A result the person can take back (a delete) shows as a small message in the bottom corner for a few seconds with Undo; it does not move the page. The Trash is a place of its own in the navigation (owner picks of 2026-12-21, `Drafts/ItemDialogs` and `Drafts/Trash`, beans-o0w9).
+
+Editing an item: the drawer head is read only except a one-click status menu that saves at once. A pencil in the head, or Edit first in the row menu, opens one form in the drawer; Save writes every change as one write, and a form with changes asks "Discard changes?" before it closes or the person leaves the item. A conflict shows a banner at the top of the form (owner pick D, `Drafts/DrawerEdit`, beans-o0w9).
+
 ## Motion
 
 Standard Tailwind transitions, decided by owner pick on 2026-12-19, with the exponential ease-out curve and the hover and open durations as tokens (`lif-theme.css`). Reduced motion turns animation and transition off.

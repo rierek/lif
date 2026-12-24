@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
-import { itemActions } from '@/lib/item-actions';
+import type { ItemAction } from '@/lib/item-actions';
 import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
 import { GroupLabel } from '@/components/ui/group-label';
@@ -33,10 +33,8 @@ export interface ItemTableProps {
   state: DataViewState;
   /** A change of the view in the table (a column sort or hide). */
   onStateChange: (state: DataViewState) => void;
-  /** The IDs a person can scope the view to (items with children). */
-  scopable: ReadonlySet<string>;
-  /** "Scope to this item" in the menu of a row. */
-  onScope: (id: string) => void;
+  /** The actions of the menu of an item row (`itemActions`): Edit, Scope, Complete, Scrap, Delete; `trigger` of `run` is the menu button. */
+  actions: (row: Row) => readonly ItemAction[];
   /** What the table shows for no row. */
   empty: ReactNode;
   /** The ID of the open item: its row is marked selected, whether or not the rows include it. */
@@ -50,13 +48,14 @@ export interface ItemTableProps {
  * click, Enter or Space on its row, and h or ArrowLeft folds it, l or ArrowRight unfolds it, like the Roadmap tree.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemTableProps) {
+export function ItemTable({ rows, loading, filtered, state, onStateChange, actions, empty, selected, onOpen }: ItemTableProps) {
   const workflow = useWorkflow();
   // The Blocked column sorts by the server's set: a new set gives new columns, so a sort by it follows.
   const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
   // A narrow list hides the Blocked column: the status cell then carries the glyph, so a phone keeps the mark.
   const blockedHidden = state.hidden.includes('blocked');
-  const stale = useConnectionState() === 'stale';
+  const connection = useConnectionState();
+  const stale = connection === 'stale';
   const root = useRef<HTMLDivElement>(null);
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
   const columns = useMemo(() => {
@@ -131,7 +130,11 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
         toolbarRow={false}
         virtual={{ rowHeight: ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
-        rowActions={(line) => (line.kind === 'item' && scopable.has(line.row.id) ? itemActions(line.row.id, { scope: onScope }) : [])}
+        rowActions={(line) =>
+          line.kind === 'item'
+            ? actions(line.row).map(({ disabled, run, ...action }) => ({ ...action, reason: disabled, run: (_row: Line, trigger: HTMLElement | null) => run(trigger) }))
+            : []
+        }
         selected={selected}
         onSelect={(line) => (line.kind === 'item' ? onOpen(line.row.id) : setFolded(line.status.name, line.open))}
         empty={empty}

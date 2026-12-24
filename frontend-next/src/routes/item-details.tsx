@@ -7,16 +7,24 @@ import { TypeGlyph } from '@/components/item/type-glyph';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DrawerSpine } from '@/components/ui/drawer-spine';
 import { SheetStack } from '@/components/ui/sheet-stack';
+import { itemActions, type ItemActionVerbs } from '@/lib/item-actions';
 import { layoutSteps } from '@/lib/sheet-stack';
-import { useSnapshot } from '@/lib/use-items';
+import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import { useWorkflow } from '@/lib/workflow';
 
-export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'onClose' | 'children'> & {
+export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'editing' | 'onEditingChange' | 'onClose' | 'children'> & {
   /** The stack of items, the first step first and the open one last. */
   path: readonly string[];
   /** How many full sheets stand side by side beside the list (1 or 2, by the room of the page); the older steps fold to spines. */
   sheets: 1 | 2;
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
+  /** What the item menu of a sheet asks of the page: Complete, Scrap, Delete (the page opens their dialogs). */
+  verbs: Pick<ItemActionVerbs, 'complete' | 'scrap' | 'remove'>;
+  /** The item whose edit form is open, or `null`; only the top step shows a form. */
+  editing: string | null;
+  /** The pencil of a sheet opens its form (`id`); Save, Discard or Cancel close it (`null`). */
+  onEditingChange: (id: string | null) => void;
   /** The top step closes (Escape, outside press, swipe). */
   onClose: () => void;
   /** Keep the first `count` steps; the rest go. */
@@ -34,9 +42,11 @@ const clip = (title: string) => (title.length > 30 ? `${title.slice(0, 29)}…` 
  * with the path above its title; on a phone the stack is one bottom sheet with the older steps above it. Choosing an older step drops every
  * step to its right. The items page loads it on the first open and keeps it mounted after it.
  */
-export default function ItemDetails({ path, sheets: fullSheets, onScope, onClose, onKeep, onStep, ...sheet }: ItemDetailsProps) {
+export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, editing, onEditingChange, onClose, onKeep, onStep, ...sheet }: ItemDetailsProps) {
   const router = useRouter();
   const { rows } = useSnapshot();
+  const connection = useConnectionState();
+  const workflow = useWorkflow();
   const top = path.length - 1;
   const title = (id: string) => rows.get(id)?.title ?? id;
   const nav = (from: number): ItemNav => ({
@@ -48,6 +58,13 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, onClose
     <ItemSideSheet
       {...sheet}
       id={path[index]}
+      actions={itemActions(path[index], { ...verbs, archived: workflow.status(rows.get(path[index])?.status ?? '').archive, connection })}
+      editing={index === top && editing === path[index]}
+      // The pencil of an older sheet makes it the newest first: only the top step holds a form.
+      onEditingChange={(open) => {
+        if (open && index < top) onKeep(index + 1);
+        onEditingChange(open ? path[index] : null);
+      }}
       dock={dock}
       autoFocus={index === top}
       // Expanding an older sheet makes it the newest first: the expanded view shows the newest step.

@@ -30,6 +30,19 @@ models:
     model: github.com/rierek/lif/pkg/views.View
   SavedViewInput:
     model: github.com/rierek/lif/pkg/views.View
+  RestoreResult:
+    model: github.com/rierek/lif/pkg/itemgraph.RestoreResult
+  TrashedItem:
+    model: github.com/rierek/lif/pkg/itemcore.TrashEntry
+  RemovedLink:
+    model: github.com/rierek/lif/pkg/itemcore.RemovedLink
+  IncomingLink:
+    model: github.com/rierek/lif/pkg/itemcore.IncomingLink
+    fields:
+      kind:
+        fieldName: LinkType
+      item:
+        fieldName: FromItem
   # Map the custom Map scalar to gqlgen's built-in map type
   Map:
     model: github.com/99designs/gqlgen/graphql.Map

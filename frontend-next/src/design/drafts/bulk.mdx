@@ -1,0 +1,64 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './bulk.stories';
+
+<Meta of={Stories} />
+
+# Changing many items at once
+
+## Purpose
+
+Four questions for the owner's pick (build item `beans-d3bc`, package D). Bulk change is for the desktop only; a phone has no boxes. Every Canvas is the same list of eleven items grouped by status, with the real rows and group lines. Check some items, open a menu of the bar and pick a value: the result line shows what a real change would say, and Undo takes it back. Nothing is written. The drafts are deleted after the pick. Use the theme toggle of Storybook for light and dark.
+
+## 1. The boxes
+
+A person picks items with a box on each row. A box on a group line picks the group; "Select all" picks every item of the list.
+
+### Today: no boxes
+
+There is no way to pick several items.
+
+<Canvas of={Stories.BoxesToday} />
+
+### A: boxes always there
+
+Every row has a box at its left, every group line has one, and "Select all" stands above the list. A person sees at once that items can be picked. Every row gets a little more drawing, also for people who never pick.
+
+<Canvas of={Stories.BoxesAlways} />
+
+### B: boxes when needed
+
+A box shows when the pointer or the keyboard reaches a row (the space at the left of each row stays free), and all boxes show once one item is checked. The list stays calm; a person has to know that the space at the left of a row holds a box. Move the pointer over a row to see it.
+
+<Canvas of={Stories.BoxesHover} />
+
+## 2. The bar
+
+While items are checked, a bar shows the count, Clear, Undo of the last change and the menus.
+
+### A: above the list
+
+The bar stands above the list, in the look of a quiet panel. The list moves down while it stands.
+
+<Canvas of={Stories.BarAbove} />
+
+### B: floating at the foot
+
+The bar floats at the foot of the list, in the look of a menu, and covers no row at the top. The list does not move. The bar covers the last rows until a person scrolls.
+
+<Canvas of={Stories.BarFloating} />
+
+## 3. The menus of the bar
+
+One proposal. Status, Type and Priority open a list of values; Status offers the open statuses only. Tags opens a field to add a tag (a new name can be created) and a list of the tags on the checked items with how many have each; a click on one takes it away from all. Parent opens a search of the items that may hold all checked items, with "Create ... as feature" for a new parent and "No parent" at the foot. Blocked by and Blocking add an item from a search and list the items to take away.
+
+<Canvas of={Stories.MenusProposal} />
+
+## 4. The result and Undo
+
+One proposal. After a change the bar says "Changed 2 items" and offers Undo; Undo says "Undone 2 items". When the server refuses, the bar says that nothing was changed, names each item with its reason and offers "Apply again" and "Dismiss". When a change stops half way, it says how many changed, which item stopped it and how many were not changed.
+
+<Canvas of={Stories.ReportDone} />
+
+<Canvas of={Stories.ReportRefused} />
+
+<Canvas of={Stories.ReportPartial} />

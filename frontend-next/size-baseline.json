@@ -4,6 +4,8 @@
   "budgetBytes": 200000,
   "forbiddenModules": [
     "/src/(?:.*/)?(?:editor|graph)(?:[/.-]|$)",
+    "/src/graphql/writes/",
+    "/src/lib/mutat(?:e|or)\\.ts",
     "/node_modules/(?:@codemirror|codemirror|@tiptap|prosemirror-[^/]+|@xyflow|reactflow|d3-[^/]+|cytoscape|@dagrejs|dagre|elkjs)/"
   ]
 }

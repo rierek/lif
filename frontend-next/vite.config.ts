@@ -60,6 +60,8 @@ const noGraphqlParser = (): Plugin => ({
 export default defineConfig({
   // Relative asset URLs: lif-serve injects <base href> per request (internal/web/embed.go).
   base: './',
+  // The polyfill (0.2 KB of the first load) serves browsers without <link rel=modulepreload>; they only lose a loading hint.
+  build: { modulePreload: { polyfill: false } },
   // A run of the e2e suite gives its dev servers their own optimizer cache (run.sh), so two runs at once do not share one.
   cacheDir: process.env.LIF_VITE_CACHE || undefined,
   plugins: [devBase(), react(), tailwindcss(), noGraphqlParser(), firstLoadGuard(), shippedModuleGuard()],

@@ -35,7 +35,7 @@ Lif writes the fields in this order.
 | `priority` | string | none written | A name from the priority table. Empty counts as `normal`. |
 | `tags` | list | empty | Each tag lower case, trimmed, pattern `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`. |
 | `created_at`, `updated_at` | RFC 3339, UTC, seconds | now | If missing on load: the other field, else the file modification time. |
-| `order` | string | none | Fractional index in base62, last digit never `0`. Written by `lif order`, `lif create --order`, GraphQL `updateItem(order)`. |
+| `order` | string | none | Fractional index in base62, last digit never `0`. Written by `lif order`, `lif create --order`, GraphQL `updateItem(order)`. An update that gives the item a new parent writes it without `order`, unless that update sets one: the key belonged to the old siblings. |
 | `parent` | ID | none | At most one. |
 | `blocking`, `blocked_by` | list of IDs | empty | See [Relationships](#relationships). |
 
@@ -53,7 +53,7 @@ Defaults: status `todo`, type `task`, no priority written. Custom entries and th
 
 - `parent`: a single parent. On write, the parent rule (`parents` list or rank rule) applies ([Configuration](../configuration/types-and-statuses/#types-ranks-and-hierarchy-rules)).
 - `blocking` and `blocked_by`: two separate lists. A link is stored only in the file of the item you changed; the other side is not written. On read, Lif merges both directions. `lif check` does not report a difference between the two sides.
-- `lif delete` removes incoming references (`parent`, `blocking`, `blocked_by`) from other files.
+- `lif delete` moves the item to the trash and removes incoming references (`parent`, `blocking`, `blocked_by`) from other files. `lif trash restore` re-adds them as far as the linking item still exists.
 
 Meaning of blocked and ready: [Dependencies](../../features/dependencies/). Commands: [`lif next`](../commands/lif-next/), [`lif list`](../commands/lif-list/), [`lif graph`](../commands/lif-graph/).
 

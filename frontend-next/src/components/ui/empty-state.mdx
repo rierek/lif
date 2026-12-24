@@ -7,7 +7,7 @@ import * as Stories from './empty-state.stories';
 
 ## Purpose
 
-What a view shows when it has nothing to show: a message and the ways out.
+What a view shows when it has nothing to show: an optional headline, a message and the ways out.
 
 Use it for an empty list or a search that found nothing.
 
@@ -26,8 +26,10 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   EmptyState["EmptyState (Molecule)"]:::self
+  Text["Text (Atom)"]
+  Text -->|"variant=title"| EmptyState
   FoundNothing["FoundNothing (Molecule)"]
-  EmptyState --> FoundNothing
+  EmptyState -->|"title=No items found"| FoundNothing
   ItemsList["ItemsList (Page)"]
   EmptyState --> ItemsList
   RoadmapView["RoadmapView (Page)"]
@@ -43,7 +45,7 @@ flowchart LR
 
 ### Information
 
-With or without actions.
+With or without actions, with or without a headline. The headline is an `h2` and makes the message a muted sentence under it.
 
 ## Variants
 
@@ -56,6 +58,20 @@ The message and the ways out.
 #### Preview
 
 <Canvas of={Stories.varActions} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Headline
+
+#### Purpose
+
+A headline names what is empty; the message under it says why.
+
+#### Preview
+
+<Canvas of={Stories.varTitle} />
 
 #### Decisions & Information
 

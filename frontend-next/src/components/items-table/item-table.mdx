@@ -168,7 +168,9 @@ A grid named Items. A section heading is a button with `aria-expanded` (no tab s
 
 <Canvas of={Stories.interactionSectionFold} />
 
-A row opens with a click or Enter; the selected row has `aria-selected`. The row actions are a named menu button.
+A row opens with a click or Enter; the selected row has `aria-selected`. The row actions are a named menu button: Edit first (it opens the item with its form), then Scope, Complete, Scrap and Delete last; the host builds them (`actions`, `itemActions`). An entry that is off shows its reason under its label.
+
+<Canvas of={Stories.interactionRowMenu} />
 
 ## Properties
 

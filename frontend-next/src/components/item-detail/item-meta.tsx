@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Row } from '@/lib/live-store';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Text } from '@/components/ui/text';
@@ -13,13 +14,15 @@ type ItemMetaProps = {
   row: Pick<Row, 'type' | 'priority' | 'tags'> | undefined;
   /** The title as an `h2` under the line, then the tags, where no header names the item (an archived item). */
   title?: string;
+  /** The item menu (`ItemMenu`): it stands right of the ID. */
+  menu?: ReactNode;
 };
 
 /**
  * The line above an item's title: the type (glyph in its colour and name) and the priority, salient in its colour, on the left; the ID with
  * its copy button on the right. With `title` it is the whole head: the line, the title, the tags.
  */
-export function ItemMeta({ id, row, title }: ItemMetaProps) {
+export function ItemMeta({ id, row, title, menu }: ItemMetaProps) {
   const type = useWorkflow().type(row?.type ?? '');
   const line = (
     <div data-testid="item-meta" className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -33,8 +36,9 @@ export function ItemMeta({ id, row, title }: ItemMetaProps) {
         </span>
       )}
       {row?.priority && <PriorityLabel priority={row.priority} salient />}
-      <span className="ml-auto">
+      <span className="ml-auto flex items-center gap-1">
         <CopyButton text={id} what="the id" />
+        {menu}
       </span>
     </div>
   );

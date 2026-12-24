@@ -50,6 +50,7 @@ const meta = {
     rows: items,
     total: items.length,
     scopeLabel: undefined,
+    defaultOrder: 'status, manual order, priority, type, title',
     error: undefined,
     settings: TableSettings,
     help: <Help />
@@ -63,7 +64,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort', 'Ready', 'View settings', 'Help']);
+    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort: Default', 'Ready', 'View settings', 'Help']);
     await expect(canvas.getByRole('button', { name: 'Ready' })).toHaveAttribute('aria-pressed', 'false');
     expect(canvas.queryByRole('button', { name: 'Blocked' })).toBeNull();
     await expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`${items.length} items`);
@@ -78,7 +79,7 @@ export const Default: Story = {
 export const varRoadmap: Story = {
   args: { views: <Views />, settings: <ViewSettingsMenu options={[{ label: 'Hide done', checked: false, onChange: () => {} }]} /> },
   play: async ({ canvasElement }) => {
-    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort', 'Ready', 'View: Roadmap', 'View settings', 'Help']);
+    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort: Default', 'Ready', 'View: Roadmap', 'View settings', 'Help']);
   }
 };
 
@@ -137,6 +138,20 @@ export const interactionCheckValues: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="chip"]')).toHaveTextContent(`Status:0 of ${count}`));
     await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-slot="chip"] button')!);
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="chip"]')).toBeNull());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+};
+
+/** The Sort button names the order of the list, and the Sort menu says the default order in one muted line above Add sort key (beans-td3t). */
+export const interactionSortOrder: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Sort: Default' }));
+    const note = await screen.findByText('Default order: status, manual order, priority, type, title', undefined, { timeout: 10000 });
+    await expect(note).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add sort key' }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: /^Sort: .*, 1 key$/ })).toBeInTheDocument());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }

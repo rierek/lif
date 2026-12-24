@@ -1,0 +1,76 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-close-dialog.stories';
+
+<Meta of={Stories} />
+
+# ItemCloseDialog
+
+## Purpose
+
+Complete (optional summary and commit) or Scrap (a required reason) of one item. The server writes the status and the section text.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemCloseDialog["ItemCloseDialog (Organism)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert --> ItemCloseDialog
+  Button["Button (Atom)"]
+  Button -->|"type=submit, appearance=primary"| ItemCloseDialog
+  Form["Form (Layout)"]
+  Form --> ItemCloseDialog
+  FormField["FormField (Molecule)"]
+  FormField -->|"label=Summary, hint=Added to the end of the description., label=Commit"| ItemCloseDialog
+  TextField["TextField (Atom)"]
+  TextField --> ItemCloseDialog
+  ItemActionFlow["ItemActionFlow (Page)"]
+  ItemCloseDialog --> ItemActionFlow
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick: the main button is filled (`primary`, beans-o0w9, ItemDialogs B).
+- A refusal keeps the text and shows the message; a conflict says "This item changed on disk since you opened it." and relabels the button "… anyway", which sends with the newest etag.
+
+## Variants
+
+### Scrap
+
+#### Purpose
+
+Scrap: the button stays off until the reason has text.
+
+#### Preview
+
+<Canvas of={Stories.varScrap} />
+
+#### Decisions & Information
+
+None recorded.
+
+
+## States
+
+None.
+
+## Accessibility
+
+A modal dialog named "Complete item" or "Scrap item"; Cancel has the focus first; each field is labelled and described by its hint.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

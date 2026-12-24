@@ -150,6 +150,7 @@ type Core struct {
 	items         map[string]*item.Item // ID -> Item
 	dirty         map[string]bool       // IDs of items modified in runtime but not yet persisted to disk
 	worktreeLinks map[string]string     // item ID -> worktree path (items linked to a worktree)
+	vanished      []string              // IDs dropped by dropVanishedLocked, not yet published as DELETED
 
 	// incoming is the reverse link index: target item ID -> the links pointing
 	// at it. Derived state, rebuilt lazily from items — every mutation of items
@@ -979,13 +980,15 @@ func (c *Core) newIDLocked(prefix string) (string, error) {
 }
 
 // suffixTakenLocked reports whether prefix+suffix, or suffix under any other
-// allowed prefix, is already used, so a short ID stays unambiguous.
+// allowed prefix, is already used by an item, a file of the store or an item
+// in the trash, so a short ID stays unambiguous and a trashed item can be
+// restored under its own ID.
 func (c *Core) suffixTakenLocked(prefix, suffix string) bool {
-	if c.idInUseLocked(prefix + suffix) {
+	if c.idInUseLocked(prefix+suffix) || c.inTrash(prefix+suffix) {
 		return true
 	}
 	for _, p := range c.config.AllowedPrefixes() {
-		if p != prefix && c.idInUseLocked(p+suffix) {
+		if p != prefix && (c.idInUseLocked(p+suffix) || c.inTrash(p+suffix)) {
 			return true
 		}
 	}
@@ -998,6 +1001,12 @@ func (c *Core) idInUseLocked(id string) bool {
 	if _, ok := c.items[id]; ok {
 		return true
 	}
+	return c.idFileOnDisk(id)
+}
+
+// idFileOnDisk reports whether a file of the store (top level or one directory
+// down) carries id, whatever the core holds in memory.
+func (c *Core) idFileOnDisk(id string) bool {
 	prefix := id + "--"
 	var subdirs []string
 	entries, _ := os.ReadDir(c.root)
@@ -1241,6 +1250,13 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		}
 	}
 
+	// After the etag, lock and policy checks, so a failed update leaves b alone: a new parent ends the order among the old siblings (D96): the item lands
+	// in its natural place among the new ones. An order set in the same update
+	// stays.
+	if b.Parent != storedItem.Parent && b.Order == storedItem.Order {
+		b.Order = ""
+	}
+
 	// Update timestamp
 	now := time.Now().UTC().Truncate(time.Second)
 	b.UpdatedAt = &now
@@ -1334,30 +1350,54 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	return nil
 }
 
-// Delete removes an item by ID. A short ID resolves under any allowed prefix
-// (lif.prefix or lif.extra_prefixes).
-func (c *Core) Delete(id string) error {
+// Delete moves an item into the trash (see trash.go) and removes the links
+// that point at it. A short ID resolves under any allowed prefix
+// (lif.prefix or lif.extra_prefixes). Only EmptyTrash removes files for good.
+//
+// A non-empty ifMatch is checked against the etag of the item file before any
+// file changes, under the same lock on that file that Update takes, so a
+// delete of an item that another process changed since the caller read it
+// fails with an ETagMismatchError and leaves the item, its attachments and
+// the linking items alone. A nil or empty ifMatch deletes without a check.
+//
+// The files move first and the links go second. The trash record names every
+// link before the move, so a failure while the links go leaves a delete that
+// Restore repairs.
+func (c *Core) Delete(id string, ifMatch *string) error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	targetID, err := c.deleteLocked(id, ifMatch)
+	events := c.takeVanishedLocked()
+	c.mu.Unlock()
+	// targetID is set once the item has left the store, also when removing the
+	// links failed afterwards.
+	if targetID != "" {
+		events = append(events, ItemEvent{Type: EventDeleted, ItemID: targetID})
+	}
+	c.fanOut(events)
+	return err
+}
 
+func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 	targetID, err := c.resolveIDLocked(id)
 	if err != nil {
-		return err
+		return "", err
 	}
 	targetItem := c.items[targetID]
-
-	// Remove from disk
 	path := filepath.Join(c.root, targetItem.Path)
-	if err := os.Remove(path); err != nil {
-		return err
+
+	if ifMatch != nil && *ifMatch != "" {
+		if err := c.checkDeleteETag(targetID, path, *ifMatch); err != nil {
+			return "", err
+		}
 	}
 
-	// The attachment directory goes with the item. Leaving it behind makes
-	// every deletion a `lif check` orphan finding, and under the current
-	// sink that directory carries the container's design documents rather
-	// than a review JSON. Git holds the history for whoever needs it.
-	if err := os.RemoveAll(filepath.Join(c.root, AttachmentsDir, targetID)); err != nil {
-		return err
+	trashed, err := c.prepareTrashLocked(targetItem)
+	if err != nil {
+		return "", err
+	}
+	if err := trashed.moveIn(path, filepath.Join(c.root, AttachmentsDir, targetID)); err != nil {
+		trashed.discard()
+		return "", err
 	}
 
 	// Remove from in-memory map
@@ -1371,6 +1411,42 @@ func (c *Core) Delete(id string) error {
 		}
 	}
 
+	if _, err := c.removeLinksToLocked(targetID); err != nil {
+		return targetID, fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)
+	}
+	return targetID, nil
+}
+
+// checkDeleteETag compares ifMatch with the etag of the item file under the
+// lock on that file, as Update does.
+//
+// ponytail: the lock ends before the files move, because Windows cannot rename
+// a file that is open. Another process can write the file between this check
+// and the move, and that write travels into the trash; c.mu still holds back
+// every writer of this process. Close the gap with a verify after the move if
+// two processes ever delete and edit the same item.
+func (c *Core) checkDeleteETag(id, path, ifMatch string) error {
+	lock, err := filelock.Acquire(path, itemLockTimeout)
+	switch {
+	case err == nil:
+	case os.IsNotExist(err):
+		return &ETagMismatchError{Provided: ifMatch}
+	case errors.Is(err, filelock.ErrTimeout):
+		return fmt.Errorf("item %s is locked by another process (waited %s): %w", id, itemLockTimeout, err)
+	default:
+		return fmt.Errorf("locking item %s: %w", id, err)
+	}
+	defer lock.Release()
+	content, err := lock.ReadFile(path)
+	if os.IsNotExist(err) || errors.Is(err, filelock.ErrReplaced) {
+		return &ETagMismatchError{Provided: ifMatch}
+	}
+	if err != nil {
+		return fmt.Errorf("reading item %s: %w", id, err)
+	}
+	if current := item.ETagOf(content); current != ifMatch {
+		return &ETagMismatchError{Provided: ifMatch, Current: current}
+	}
 	return nil
 }
 

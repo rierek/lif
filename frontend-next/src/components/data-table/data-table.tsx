@@ -59,20 +59,17 @@ export interface DataTableLabels {
   noResults: string
 }
 
-const DEFAULT_LABELS: DataTableLabels = {
+/** The texts of the table itself. The header menus have the rest (`MENU_LABELS`), so they load with the menus. */
+export type MenuLabelKey = "sort" | "sortAscending" | "sortDescending" | "sortThen" | "sortClear" | "filter" | "noValue" | "hideColumn"
+/** The labels passed on to the menus: the table's own texts and what the host changed. */
+export type TableLabels = Omit<DataTableLabels, MenuLabelKey> & Partial<DataTableLabels>
+
+const DEFAULT_LABELS: Omit<DataTableLabels, MenuLabelKey> = {
   search: "Search",
   hits: (count) => `${count} ${count === 1 ? "row" : "rows"}`,
   columns: "Columns",
   columnMenu: (title, filtered, sort) =>
     `${title}, column menu${sort ? `, sorted ${sort.desc ? "descending" : "ascending"}${sort.rank === null ? "" : `, key ${sort.rank}`}` : ""}${filtered ? ", filtered" : ""}`,
-  sort: "Sort",
-  sortAscending: "Ascending",
-  sortDescending: "Descending",
-  sortThen: "Then sort by this column",
-  sortClear: "Remove sort",
-  filter: (title) => `Filter ${title}`,
-  noValue: "No value",
-  hideColumn: "Hide column",
   reset: "Reset filters",
   rowActions: "Row actions",
   loading: "Loading",
@@ -181,7 +178,7 @@ function HeaderMenu<T>({
   chosen: readonly string[]
   sort: { rank: number | null; desc: boolean | null }
   canHide: boolean
-  labels: DataTableLabels
+  labels: TableLabels
   view: TableView
   onView: (view: TableView) => void
 }) {
@@ -267,7 +264,7 @@ function BodyRow<T>({
   selected: boolean
   tabIndex: 0 | -1
   actions: RowAction<T>[] | undefined
-  labels: DataTableLabels
+  labels: TableLabels
   /** The fixed row height of a virtual table; the cells then keep to one line. */
   height: number | undefined
   /** Scroll the page to the row when it becomes the selected one. A virtual table scrolls its own window instead. */
@@ -356,7 +353,7 @@ export function DataTable<T>({
   virtual,
   narrowed,
 }: DataTableProps<T>) {
-  const labels = useMemo<DataTableLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
+  const labels = useMemo<TableLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const byId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns])
   const visible = useMemo(() => columns.filter((c) => !view.hidden.includes(c.id)), [columns, view.hidden])

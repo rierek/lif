@@ -8,6 +8,8 @@ package tui
 // oldPos fallback, no new cursor logic).
 
 import (
+	"errors"
+	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/pkg/item"
 	"strings"
 	"testing"
@@ -187,8 +189,8 @@ func TestDeleteBoxWarnsChildrenLoseParentBecomeRoots(t *testing.T) {
 	if !strings.Contains(box, "Epic One") {
 		t.Fatalf("deleteBox() = %q, want the bean's title rendered", box)
 	}
-	if !strings.Contains(box, "Irreversible") {
-		t.Fatalf("deleteBox() = %q, want the Irreversible warning", box)
+	if !strings.Contains(box, "Moves to the trash") {
+		t.Fatalf("deleteBox() = %q, want the trash note", box)
 	}
 }
 
@@ -299,7 +301,7 @@ func TestDeleteBoxOmitsLinkedWarningWhenZero(t *testing.T) {
 
 // TestDeleteConfirmEnterFiresDeleteAndCloses guards enter: closes the
 // overlay and returns a Cmd whose resolved mutationDoneMsg carries no error
-// and whose item is gone from the store on disk (Store.Delete takes no etag).
+// and whose item is gone from the store on disk (the etag of the open dialog matches the file on disk).
 func TestDeleteConfirmEnterFiresDeleteAndCloses(t *testing.T) {
 	m := fixtureModel(t, fixtureBeans())
 	store := fixtureStore(t)
@@ -516,4 +518,30 @@ func TestDeleteLastBeanInRepoClearsCursorGracefully(t *testing.T) {
 	}
 	// Rendering the view on a fully empty index must not panic.
 	_ = nm.View()
+}
+
+// TestDeleteConfirmStaleETagFailsAndKeepsItem: the delete sends the etag of
+// the item as the dialog opened on it, so an item rewritten on disk since the
+// model loaded it is not deleted and the failure is the conflict error.
+func TestDeleteConfirmStaleETagFailsAndKeepsItem(t *testing.T) {
+	m := fixtureModel(t, fixtureBeans())
+	store := conflictingStore(t)
+	m.store = store
+	m = focusBean(m, "tk-1")
+	m = step(t, m, runeMsg('d'))
+
+	_, cmd := m.Update(keyMsg(tea.KeyEnter))
+	if cmd == nil {
+		t.Fatal("enter must return the delete mutateCmd")
+	}
+	mdm, ok := cmd().(mutationDoneMsg)
+	if !ok {
+		t.Fatalf("cmd() is not a mutationDoneMsg")
+	}
+	if !errors.Is(mdm.err, data.ErrConflict) {
+		t.Fatalf("delete of a stale item: err = %v, want ErrConflict", mdm.err)
+	}
+	if _, err := store.Core.Get("tk-1"); err != nil {
+		t.Errorf("tk-1 gone after a refused delete: %v", err)
+	}
 }

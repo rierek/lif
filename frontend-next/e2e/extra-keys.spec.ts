@@ -72,6 +72,27 @@ test.describe('extra keys', () => {
     else expect(description.y).toBeGreaterThan(first.y);
   });
 
+  test('with "Add key" open in two columns every ✕ and value box stays inside the side column', async ({ page, lif, app, viewport }) => {
+    test.skip(viewport!.width < SIZES.tablet.width, 'one column on a phone');
+    const id = await seed(lif, 'Narrow column');
+    await open(app, id);
+    await addKey(app).click();
+    await expect(keyName(page)).toBeVisible();
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 768 });
+      const outside = await form(app).evaluate((element) =>
+        [...element.querySelectorAll('button[aria-label^="Remove key"], button[aria-label="Cancel adding a key"], [data-testid="extra-row"] textarea')]
+          .filter((part) => {
+            let column = part.parentElement!;
+            while (!/auto|scroll/.test(getComputedStyle(column).overflowY)) column = column.parentElement!;
+            return part.getBoundingClientRect().right > column.getBoundingClientRect().right;
+          })
+          .map((part) => part.getAttribute('aria-label') ?? part.id)
+      );
+      expect(outside).toEqual([]);
+    }
+  });
+
   test('one Save writes two changed keys, a removed one and the title in one write; the others stay, a number still a number', async ({ page, lif, app }) => {
     const id = await seed(lif, 'One write');
     const writes: string[] = [];

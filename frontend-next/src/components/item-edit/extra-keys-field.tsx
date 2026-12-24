@@ -95,7 +95,8 @@ export function ExtraKeysField({ rows, error, disabled = false, busy = false, on
 
   return (
     <FormField label="Extra keys">
-      <div ref={box} className="grid w-full gap-3">
+      {/* One column that never grows past the field: a wide child would push every ✕ out of the side column. */}
+      <div ref={box} className="grid w-full grid-cols-[minmax(0,1fr)] gap-3">
         {rows === null && <Text variant="meta">{error ? `Could not load: ${error}` : 'Loading'}</Text>}
         {rows?.map((row, at) => {
           const boxId = `${id}-${at}`;
@@ -166,7 +167,7 @@ export function ExtraKeysField({ rows, error, disabled = false, busy = false, on
         {rows !== null &&
           (adding && !disabled && !busy ? (
             <div className="flex items-center gap-1" onKeyDown={onKeyDown}>
-              <div className="w-80 max-w-full">
+              <div className="min-w-0 flex-1">
                 <Combobox<KeyOffer<ExtraKeyUse>>
                   aria-label="Add a key"
                   autoFocus

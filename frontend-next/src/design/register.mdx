@@ -118,6 +118,12 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.write-notice`         | `item-edit/write-notice.tsx`     | `Molecules/WriteNotice`         | 80   | active    |
 | `lif.molecule.item-picker`          | `item-picker/item-picker.tsx`    | `Molecules/ItemPicker`          | none | active    |
 | `lif.molecule.parent-picker`        | `item-picker/parent-picker.tsx`  | `Molecules/ParentPicker`        | none | active    |
+| `lif.molecule.popover`              | `ui/popover.tsx`                 | `Molecules/Popover`             | 51   | draft     |
+| `lif.molecule.bulk-panel`           | `bulk/bulk-panel.tsx`            | `Molecules/BulkPanel`           | 5    | draft     |
+| `lif.molecule.bulk-value-menu`      | `bulk/bulk-value-menu.tsx`       | `Molecules/BulkValueMenu`       | 19   | draft     |
+| `lif.molecule.bulk-tag-menu`        | `bulk/bulk-tag-menu.tsx`         | `Molecules/BulkTagMenu`         | 51   | draft     |
+| `lif.molecule.bulk-parent-menu`     | `bulk/bulk-parent-menu.tsx`      | `Molecules/BulkParentMenu`      | 51   | draft     |
+| `lif.molecule.bulk-link-menu`       | `bulk/bulk-link-menu.tsx`        | `Molecules/BulkLinkMenu`        | 51   | draft     |
 
 Safe writes (beans-d3bc, packages P3 and P4, owner pick D of beans-o0w9): TextField is the one text box of the app, a native `<input>` or, with `rows`, a `<textarea>` (the FEK `form-field` binds TanStack Form, the markdown editor and Callout, more than a dialog field needs). FormField puts a label above one control (with `htmlFor`) or names a group of controls, with an optional hint the control is described by. ValueMenu is one value of a field as a button that opens the list of its values (DropdownMenu radio group): the status in the drawer head, type and priority in the edit form. TagPicker shows the tags as pills with a remove button and "Add tag", which turns into the FEK combobox over the tags of the store with "Create" for a new one; it emits only the difference. ItemPicker finds one item among thousands by typing (`itemIds`, rows from the live store); ParentPicker narrows it to the eligible parents and says what it leaves out; ParentField is the Parent row of the form with Change (the picker, with create-new) and Remove. ConflictBanner and WriteNotice are banners on the Alert molecule (its `banner` appearance); DifferenceList, the field-by-field and line-by-line view of a conflict, loads with the first "Show differences". DiscardChangesDialog asks before a form with changes closes.
 
@@ -151,6 +157,9 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.organism.trash-notice`      | `trash/trash-notice.tsx`            | `Organisms/TrashNotice`      | none | active |
 | `lif.organism.item-edit-form`    | `item-edit/item-edit-form.tsx`      | `Organisms/ItemEditForm`     | none | active  |
 | `lif.organism.item-close-dialog` | `item-detail/item-close-dialog.tsx` | `Organisms/ItemCloseDialog`  | 46   | active  |
+| `lif.organism.bulk-bar`          | `bulk/bulk-bar.tsx`                 | `Organisms/BulkBar`          | 5    | draft   |
+
+BulkBar changes the checked rows of ItemTable together (desktop and tablet; a phone has no boxes and no bar; owner picks beans-o0w9: boxes when needed, the bar above the list, the menus and the report proposals). Popover is the panel under a button for a search and its rows. BulkPanel is the frame of the bar: the count, Clear, Undo, the menus and the report of the last change. BulkValueMenu sets Status, Type or Priority; BulkTagMenu adds and removes tags; BulkParentMenu sets, creates or removes the parent; BulkLinkMenu adds and removes "Blocked by" or "Blocking" links.
 
 ItemEditForm is the form of the item drawer (owner pick D): title, type, priority, tags, parent and a place for the description, Save and Cancel at its foot; it holds values and emits changes, so a New item form can use it later. ItemSideSheet binds it to the item writer (`src/lib/use-item-edit.ts`) and keeps the status as a one-click menu in the head. ItemCloseDialog is Complete (summary, commit) or Scrap (reason) of one item on the FEK Dialog; the server writes the status and the section text.
 

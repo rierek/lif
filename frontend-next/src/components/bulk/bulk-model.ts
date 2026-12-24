@@ -1,6 +1,6 @@
 import { CONFLICT_TEXTS } from '@/components/item-edit/conflict-banner-model';
 import type { ItemPatch, Row } from '@/lib/live-store';
-import { BatchError, type BatchFailure, type ItemChange } from '@/lib/mutate';
+import { BatchError, NoAnswerError, type BatchFailure, type ItemChange } from '@/lib/mutate';
 
 /** The checked rows the list shows, in the order of the list. The table keeps the keys of rows that left the view; the bar counts and changes only these. */
 export function checkedRows(checked: ReadonlySet<string>, rows: readonly Row[]): Row[] {
@@ -121,6 +121,8 @@ type Result =
   | { kind: 'error'; message: string };
 
 export function outcomeOf(error: unknown): BulkOutcome {
+  // Without an answer the write may have landed, so nothing says that nothing was changed.
+  if (error instanceof NoAnswerError) return { kind: 'error', message: 'No answer from the server. The items may have changed already.' };
   if (!(error instanceof BatchError)) return { kind: 'error', message: error instanceof Error ? error.message : String(error) };
   if (error.written.length > 0) {
     const stoppedAt = error.failures[0] ?? { id: error.skipped[0] ?? '', code: error.code ?? '', message: error.message };

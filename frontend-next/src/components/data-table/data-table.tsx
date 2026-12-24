@@ -120,7 +120,7 @@ export interface DataTableProps<T> {
    * The column keeps its room, so nothing moves.
    */
   checkVisibility?: "always" | "when-needed"
-  /** Show a row's actions button only while the row is hovered or has focus inside it, or its menu is open; on a touch screen it always shows. */
+  /** Show a row's actions button only while the row is hovered, has focus inside it or is the open one, or its menu is open; on a touch screen it always shows. */
   actionsOnHover?: boolean
   /** Extra controls at the end of the toolbar, before the columns menu. */
   toolbar?: ReactNode
@@ -305,8 +305,8 @@ function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data, qui
         tabIndex={tabIndex}
         className={cn(
           "grid size-8 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset",
-          // Quiet: only on a hovered row, a row with focus inside, or while its menu is open. Where nothing hovers (touch) it stays.
-          quiet && "[@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 data-popup-open:opacity-100",
+          // Quiet: only on a hovered row, a row with focus inside, the open row, or while its menu is open. Where nothing hovers (touch) it stays.
+          quiet && "[@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-aria-[current=true]/row:opacity-100 data-popup-open:opacity-100",
           FOCUS
         )}
       >

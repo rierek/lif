@@ -1,5 +1,6 @@
 import type { Ref } from 'react';
 import type { ItemRowFragment } from '@/graphql/generated';
+import type { Glyph } from '@/lib/glyphs';
 import type { ItemAction } from '@/lib/interaction-core';
 import { useWorkflow } from '@/lib/workflow';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +11,9 @@ import { BlockedGlyph } from './blocked-glyph';
 import { ItemMenu } from './item-menu';
 import { StatusLabel } from './status-label';
 import { TypeGlyph } from './type-glyph';
+
+/** A small label after the title. One with an `icon` shrinks to it in a narrow grid, so the title keeps its room. */
+export type RowChip = string | { label: string; icon: Glyph };
 
 interface ItemRowProps {
   /** The item to show: its ID, title, type and status. */
@@ -26,7 +30,7 @@ interface ItemRowProps {
   /** A container that holds no work yet: its count shows a dash instead of a bar. */
   empty?: boolean;
   /** Small labels after the title ("all done"). */
-  chips?: readonly string[];
+  chips?: readonly RowChip[];
   /** Whether the children show. Meaningful with `onToggle`. */
   expanded?: boolean;
   /** Tree rows: adds the expand toggle. Leave it out for a leaf: the row then reserves the toggle space and shows nothing in it. */
@@ -91,11 +95,14 @@ export function ItemRow({ row, level, progress, showProgress = true, empty, chip
       </GridCell>
       {chips.length > 0 && (
         <GridCell width="chips">
-          {chips.map((chip) => (
-            <Badge key={chip} appearance="outline">
-              {chip}
-            </Badge>
-          ))}
+          {chips.map((chip) => {
+            const { label, icon } = typeof chip === 'string' ? { label: chip, icon: undefined } : chip;
+            return (
+              <Badge key={label} appearance="outline" icon={icon}>
+                {label}
+              </Badge>
+            );
+          })}
         </GridCell>
       )}
       <GridCell width="id" title={row.id}>

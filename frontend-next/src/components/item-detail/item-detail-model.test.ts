@@ -138,6 +138,14 @@ describe('nextAsk', () => {
     expect(first.ask).toBe(false);
   });
 
+  it('asks when the file goes back to the version it had before a change the answer already held', () => {
+    let last = nextAsk(null, now()).last;
+    last = nextAsk(last, now({ active: '', answer: answer2, answerEtag: 'e2' })).last; // the answer is ahead of the row
+    const caughtUp = nextAsk(last, now({ etag: 'e2', active: '', answer: answer2, answerEtag: 'e2' }));
+    expect(caughtUp.ask).toBe(false);
+    expect(nextAsk(caughtUp.last, now({ etag: 'e1', active: '', answer: answer2, answerEtag: 'e2' })).ask).toBe(true);
+  });
+
   it('takes the active blockers of a later answer into its key without asking again', () => {
     let last = nextAsk(null, now()).last;
     last = nextAsk(last, now({ active: 'g:todo', answer: answer1, answerEtag: 'e1' })).last;

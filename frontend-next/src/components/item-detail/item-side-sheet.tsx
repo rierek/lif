@@ -3,7 +3,7 @@ import { Fragment, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { tagOptions } from '@/components/find/facet-state';
 import { ConflictBanner } from '@/components/item-edit/conflict-banner';
 import { conflictBannerProps } from '@/components/item-edit/conflict-banner-model';
-import { applyExtra, extraDifferences, extraRows } from '@/components/item-edit/extra-keys-model';
+import { applyExtra, extraDifferences, extraRows, settledExtra } from '@/components/item-edit/extra-keys-model';
 import { WriteNotice } from '@/components/item-edit/write-notice';
 import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemMenu } from '@/components/item/item-menu';
@@ -74,6 +74,11 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
     if (editing && answered && item && answered.etag !== item.etag) refetch();
   }, [editing, item?.etag, answered?.etag]); // eslint-disable-line react-hooks/exhaustive-deps -- the two versions decide
   const storedExtra = answered ? applyExtra(answered.extra ?? {}, itemWriter.missingExtra(id, answered.etag)) : null;
+  // A change on disk that wrote what the person typed is no conflict: once its values are read, those keys leave the draft.
+  const conflictRead = write.view.state === 'conflict' && answered != null && answered.etag === item?.etag;
+  useEffect(() => {
+    if (conflictRead && storedExtra) for (const key of settledExtra(storedExtra, write.pending)) write.forgetExtra(key);
+  }, [conflictRead, answered?.etag]); // eslint-disable-line react-hooks/exhaustive-deps -- once per version read
   // The store holds no archived item, so a row that was never there says nothing: the content asks the server. An item that was
   // in the store and left it (deleted, archived) remounts the content, which asks again and shows what the server says now.
   const [seen, setSeen] = useState<string | null>(null);
@@ -82,7 +87,8 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
   // The heading takes the focus again once a conflict is resolved: the banner button that had it is gone.
   const [resolved, setResolved] = useState(0);
   const reason = write.disabledReason && DISABLED_TEXT[write.disabledReason];
-  const itemOff = write.disabledReason === 'conflict' || write.disabledReason === 'not-live' ? DISABLED_TEXT[write.disabledReason] : dirty ? FORM_FIRST : null;
+  const blocked = write.disabledReason === 'conflict' || write.disabledReason === 'not-live' || write.disabledReason === 'waiting';
+  const itemOff = blocked ? DISABLED_TEXT[write.disabledReason!] : dirty ? FORM_FIRST : null;
   useEffect(() => {
     // The command palette reads it too.
     if (itemOff) itemOffs.set(id, itemOff);
@@ -183,6 +189,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
                     rows={storedExtra && extraRows(storedExtra, write.pending, edit.added)}
                     error={body.error?.message}
                     disabled={reason !== null}
+                    busy={edit.saving || write.view.state === 'saving'}
                     onAdd={edit.extra.add}
                     onChange={edit.extra.set}
                     onRemove={edit.extra.remove}

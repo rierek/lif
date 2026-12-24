@@ -28,10 +28,10 @@ flowchart LR
   Icon["Icon (Atom)"]:::self
   Alert["Alert (Molecule)"]
   Icon --> Alert
+  Badge["Badge (Molecule)"]
+  Icon -->|"size=small"| Badge
   BlockedGlyph["BlockedGlyph (Molecule)"]
   Icon -->|"label=Blocked"| BlockedGlyph
-  BulkValueMenu["BulkValueMenu (Molecule)"]
-  Icon -->|"size=small"| BulkValueMenu
   Button["Button (Atom)"]
   Icon --> Button
   Checkbox["Checkbox (Atom)"]

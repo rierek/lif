@@ -83,16 +83,35 @@ export function applyExtra(stored: Extra, ops: ExtraOps): Extra {
   return out;
 }
 
-/** The keys "Add key" lists: those in use that the item does not carry and that hold the typed text, in the server's order. */
-export function keysToOffer<T extends { name: string }>(uses: readonly T[], carried: readonly string[], query: string): T[] {
-  const needle = query.trim().toLowerCase();
-  return uses.filter(({ name }) => !carried.includes(name) && name.toLowerCase().includes(needle));
+/** An entry of the "Add key" list: a key in use, or the offer to create the typed name. */
+export type KeyOffer<T> = T | { name: string; create: true };
+
+const folded = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/**
+ * The keys "Add key" lists: those in use that the item does not carry and that hold the typed text, in the server's order. The list
+ * itself offers to create a name no listed key has, ignoring case; a name that differs only in case or accents is offered here.
+ */
+export function keysToOffer<T extends { name: string }>(uses: readonly T[], carried: readonly string[], query: string): KeyOffer<T>[] {
+  const typed = query.trim();
+  const needle = typed.toLowerCase();
+  const offered = uses.filter(({ name }) => !carried.includes(name) && name.toLowerCase().includes(needle));
+  const lookalike = offered.some(({ name }) => folded(name) === folded(typed)) && !offered.some(({ name }) => name === typed);
+  return lookalike && keyProblem(typed, carried) === null ? [...offered, { name: typed, create: true }] : offered;
 }
 
 /** Why the typed text is no new key of this item, or `null` when it may be created. */
 export function keyProblem(text: string, carried: readonly string[]): string | null {
   if (carried.includes(text)) return `This item already has the key ${text}.`;
   return /^[A-Za-z0-9_-]+$/.test(text) ? null : 'Letters, digits, "_" and "-" are allowed.';
+}
+
+/** The keys whose change the stored values already hold: both sides wrote the same. */
+export function settledExtra(stored: Extra, ops: ExtraOps): string[] {
+  return [
+    ...(ops.setExtra ?? []).filter(({ key, value }) => typeof stored[key] === 'string' && extraText(stored[key]) === value).map(({ key }) => key),
+    ...(ops.unsetExtra ?? []).filter((key) => !Object.hasOwn(stored, key))
+  ];
 }
 
 /** The changed extra keys for the conflict banner, by name: the value on disk and the person's. */

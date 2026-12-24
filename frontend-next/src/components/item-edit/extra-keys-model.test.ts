@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyExtra, extraDifferences, extraRows, keyProblem, keysToOffer, nestedLines } from './extra-keys-model';
+import { applyExtra, extraDifferences, extraRows, keyProblem, keysToOffer, nestedLines, settledExtra } from './extra-keys-model';
 
 const uses = [
   { name: 'goal', count: 9 },
@@ -11,6 +11,12 @@ describe('the keys "Add key" offers', () => {
   it('leaves out the keys of the item and matches a part of the name, in the order given', () => {
     expect(keysToOffer(uses, ['owner'], '')).toEqual([uses[0], uses[1]]);
     expect(keysToOffer(uses, [], 'OAL')).toEqual([uses[0], uses[1]]);
+  });
+
+  it('offers to create a name that differs from a listed one only in case, and not the listed one itself', () => {
+    expect(keysToOffer([{ name: 'Owner' }], [], 'owner')).toEqual([{ name: 'Owner' }, { name: 'owner', create: true }]);
+    expect(keysToOffer([{ name: 'Owner' }], [], 'Owner')).toEqual([{ name: 'Owner' }]);
+    expect(keysToOffer([{ name: 'Owner' }], ['owner'], 'owner')).toEqual([{ name: 'Owner' }]);
   });
 
   it('never hides the key the person typed in full', () => {
@@ -62,4 +68,9 @@ it('lists a changed key with its value on disk and the person’s, by name', () 
     { key: 'extra:new', label: 'new', disk: 'Not set', pending: 'n' }
   ]);
   expect(applyExtra(stored, ops)).toEqual({ a: 'mine', same: 'x', new: 'n' });
+});
+
+it('knows the changes the stored values already hold', () => {
+  const stored = { goal: 'same', retries: 4, keep: 'x' };
+  expect(settledExtra(stored, { setExtra: [{ key: 'goal', value: 'same' }, { key: 'retries', value: '4' }, { key: 'keep', value: 'y' }], unsetExtra: ['gone', 'keep2'] })).toEqual(['goal', 'gone', 'keep2']);
 });

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { SIZES } from '../src/lib/breakpoints';
-import { holdFeed, type App } from './pages';
+import { answerWrites, holdFeed, type App } from './pages';
 import { test, expect } from './app';
 
 // Extra keys in the drawer (beans-lnif): the read view shows them, the edit form sets, adds and removes them as drafts, and the one Save
@@ -199,6 +199,89 @@ test.describe('extra keys', () => {
     expect(stored(lif, id)).toMatchObject({ goal: 'mine' });
     expect(stored(lif, id)).not.toHaveProperty('owner');
     expect(stored(lif, id)).not.toHaveProperty('retries');
+  });
+
+  test('an item deleted under typed keys: the notice shows each key by name with its value, a removed one as removed', async ({ lif, app }) => {
+    const id = await seed(lif, 'Deleted under keys');
+    await open(app, id);
+    await box(app, 'goal').fill('words to copy');
+    await remove(app, 'owner').click();
+    lif.run(['delete', '-f', id]);
+    await expect(app.items.drawer().getByTestId('gone-change')).toHaveText(['goal: words to copy', 'owner: removed']);
+  });
+
+  test('after the file is put back to an earlier version the form shows what the file holds', async ({ lif, app }) => {
+    const id = await seed(lif, 'Put back');
+    const file = join(lif.lifPath, readdirSync(lif.lifPath).find((name) => name.startsWith(`${id}--`))!);
+    const before = readFileSync(file);
+    await open(app, id);
+    await box(app, 'goal').fill('beta');
+    await app.edit.title().fill('Put back, saved');
+    await app.edit.save().click();
+    await expect(app.items.drawer().getByRole('heading', { name: 'Put back, saved' })).toBeVisible(); // the live event is in
+    await expect(app.items.drawer().getByTestId('extra').filter({ hasText: 'beta' })).toBeVisible();
+    writeFileSync(file, before);
+    await expect(app.items.drawer().getByTestId('extra').filter({ hasText: 'fast' })).toBeVisible();
+    await app.edit.pencil().click();
+    await expect(box(app, 'goal')).toHaveValue('fast');
+  });
+
+  test('while a save runs keys cannot be removed, brought back or added, and a number set back stays a number', async ({ page, lif, app }) => {
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await answerWrites(page, 'UpdateItem', async (route) => {
+      await held;
+      await route.continue();
+    });
+    const id = await seed(lif, 'Busy keys');
+    await open(app, id);
+    await app.edit.title().fill('Busy keys, renamed');
+    await remove(app, 'owner').click();
+    await app.edit.save().click();
+    await expect(form(app).getByRole('button', { name: 'Keep key owner' })).toBeDisabled();
+    await expect(remove(app, 'goal')).toBeDisabled();
+    await expect(addKey(app)).toBeDisabled();
+    await box(app, 'retries').fill('5');
+    await box(app, 'retries').fill('3');
+    answer();
+    await expect(addKey(app)).toBeEnabled();
+    await expect(stateLine(app)).toHaveText('No changes');
+    await app.edit.save().click();
+    await expect(form(app)).toBeHidden();
+    expect(stored(lif, id).retries).toBe(3);
+  });
+
+  test('a name that differs only in case from a key in use can be created', async ({ lif, app, page }) => {
+    await lif.create('Capital one', { extra: { Reviewer: 'x' } });
+    const id = await seed(lif, 'Lowercase too');
+    await open(app, id);
+    await addKey(app).click();
+    await keyName(page).fill('reviewer');
+    await expect(app.edit.option(/./)).toHaveText(['Reviewerused on 1 item', 'Create key reviewer']);
+    await app.edit.option('Create key reviewer').click();
+    await expect(box(app, 'reviewer')).toBeFocused();
+  });
+
+  test('a change on disk that wrote what you typed is no conflict', async ({ lif, app }) => {
+    const id = await seed(lif, 'Both the same');
+    await open(app, id);
+    await box(app, 'goal').fill('agreed');
+    await remove(app, 'owner').click();
+    lif.run(['update', id, '--set', 'goal=agreed', '--unset', 'owner']);
+    await expect(stateLine(app)).toHaveText('No changes');
+    await expect(app.edit.banner()).toHaveCount(0);
+    await expect(box(app, 'goal')).toHaveValue('agreed');
+  });
+
+  test('a long list scrolls in its own box', async ({ lif, app }) => {
+    const id = await seed(lif, 'Long list');
+    const file = join(lif.lifPath, readdirSync(lif.lifPath).find((name) => name.startsWith(`${id}--`))!);
+    writeFileSync(file, readFileSync(file, 'utf-8').replace('\n---\n', `\nmany:\n${Array.from({ length: 100 }, (_, i) => `  - entry ${i}`).join('\n')}\n---\n`));
+    await open(app, id);
+    const list = form(app).getByRole('region', { name: 'Value of many' });
+    await expect(list).toBeVisible();
+    expect((await list.boundingBox())!.height).toBeLessThanOrEqual(481);
+    await expect(list).toContainText('entry 99');
   });
 
   test('while the connection is not live the keys are off and keep what was typed', async ({ page, lif, app }) => {

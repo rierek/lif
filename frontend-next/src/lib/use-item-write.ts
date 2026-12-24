@@ -9,13 +9,14 @@ import { useConnectionState, useItem } from '@/lib/use-items';
 export const itemWriter = createItemWriter({ store: liveStore, mutator });
 
 /** Why the edit controls are off, or `null`. */
-export type DisabledReason = 'read-only' | 'stale' | 'not-live' | 'conflict' | null;
+export type DisabledReason = 'read-only' | 'stale' | 'not-live' | 'conflict' | 'waiting' | null;
 
 /** The one text per reason: the tooltip and description of a control that is off. The connection texts are those of the indicator. */
 export const DISABLED_TEXT: Record<Exclude<DisabledReason, null>, string> = {
   ...WRITES_OFF,
   'not-live': 'This item is not in the list, so it cannot be changed here.',
-  conflict: 'This item changed on disk. Choose Reload or Keep mine first.'
+  conflict: 'This item changed on disk. Choose Reload or Keep mine first.',
+  waiting: 'Still waiting for the server.'
 };
 
 export interface ItemWrite {
@@ -44,7 +45,15 @@ export function useItemWrite(id: string): ItemWrite {
   const row = useItem(id);
   const connection = useConnectionState();
   const shown = useMemo(() => row && applyPatch(row, pending), [row, pending]);
-  const disabledReason: DisabledReason = !row ? 'not-live' : connection !== 'live' ? connection : view.state === 'conflict' ? 'conflict' : null;
+  const disabledReason: DisabledReason = !row
+    ? 'not-live'
+    : connection !== 'live'
+      ? connection
+      : view.state === 'conflict'
+        ? 'conflict'
+        : view.state === 'saving' && view.left
+          ? 'waiting'
+          : null;
   const actions = useMemo(
     () => ({
       edit: (patch: ItemPatch) => itemWriter.edit(id, patch),

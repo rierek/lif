@@ -5,7 +5,20 @@ import { mutator } from '@/lib/mutator';
 import { linkIndex, outcomeOf, undoOutcome, type BulkOutcome, type Created } from './bulk-model';
 import { afterPatch, inverseChanges, withLinks } from './undo';
 
-/** Builds the changes of one action from the checked rows as they are when it runs; "Apply again" builds them anew. `created` is the item the action made first. */
+/** A pick closes its list, so the second click of a double click would land on the row that was under it. */
+function dropSecondClick() {
+  const stop = (event: MouseEvent) => {
+    if (event.detail < 2) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const end = new AbortController();
+  for (const type of ['mousedown', 'mouseup', 'click', 'dblclick'] as const) document.addEventListener(type, stop, { capture: true, signal: end.signal });
+  // The longest gap a system takes for a double click.
+  setTimeout(() => end.abort(), 500);
+}
+
+/** Builds the changes of one action from the rows that were checked when it started; "Apply again" builds them anew. `created` is the item the action made first. */
 export type Build = (rows: readonly Row[], created?: Created) => ItemChange[];
 
 /** Makes the item an action needs before it writes the rows; it throws the server's refusal. */
@@ -31,9 +44,8 @@ export function useBulkRun(rows: readonly Row[]) {
   const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
   const [undoable, setUndoable] = useState<Undoable | null>(null);
 
-  const write = useCallback(async (build: Build, created?: Created) => {
+  const write = useCallback(async (build: Build, before: readonly Row[], created?: Created) => {
     last.current = { build, created };
-    const before = latest.current;
     const changes = build(before, created);
     const was = withLinks(before, linkIndex(liveStore.getSnapshot().rows.values()));
     const rowOf = new Map(was.map((row) => [row.id, row]));
@@ -63,6 +75,9 @@ export function useBulkRun(rows: readonly Row[]) {
   /** Runs the action; with `create` the item is made first, once (also for "Apply again"), and `build` gets it. */
   const run = useCallback(
     async (build: Build, create?: Create) => {
+      // The action is on what is checked now, not on what will be checked once the new item is there.
+      let picked = latest.current;
+      dropSecondClick();
       setBusy(true);
       setOutcome(null);
       try {
@@ -73,8 +88,11 @@ export function useBulkRun(rows: readonly Row[]) {
           } catch (error) {
             return setOutcome(outcomeOf(error));
           }
+          // The same items as they are now: one deleted meanwhile is left out.
+          const now = liveStore.getSnapshot().rows;
+          picked = picked.flatMap((row) => now.get(row.id) ?? []);
         }
-        await write(build, created);
+        await write(build, picked, created);
       } finally {
         setBusy(false);
       }
@@ -87,7 +105,7 @@ export function useBulkRun(rows: readonly Row[]) {
     setBusy(true);
     setOutcome(null);
     try {
-      await write(last.current.build, last.current.created);
+      await write(last.current.build, latest.current, last.current.created);
     } finally {
       setBusy(false);
     }

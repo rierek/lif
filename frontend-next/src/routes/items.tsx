@@ -54,6 +54,17 @@ export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: '/items' });
   const sheet = useItemSheet();
+  // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
+  const closed = sheet.path.length === 0;
+  useEffect(() => {
+    if (!closed) return;
+    const giveBack = () => {
+      if (ItemDetails.retry()) sheet.drop();
+    };
+    giveBack();
+    // Closed while it was still loading: the failure comes later.
+    return ItemDetails.onFail(giveBack);
+  }, [closed]);
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.

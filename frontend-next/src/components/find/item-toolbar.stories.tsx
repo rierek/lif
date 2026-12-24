@@ -64,7 +64,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: Default', 'Ready', 'View settings', 'Help (?)']);
+    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: default order', 'Ready', 'View settings', 'Help (?)']);
     await expect(canvas.getByRole('button', { name: 'Ready' })).toHaveAttribute('aria-pressed', 'false');
     expect(canvas.queryByRole('button', { name: 'Blocked' })).toBeNull();
     await expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`${items.length} items`);
@@ -79,7 +79,7 @@ export const Default: Story = {
 export const varRoadmap: Story = {
   args: { views: <Views />, settings: <ViewSettingsMenu options={[{ label: 'Hide done', checked: false, onChange: () => {} }]} /> },
   play: async ({ canvasElement }) => {
-    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: Default', 'Ready', 'View: Roadmap', 'View settings', 'Help (?)']);
+    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: default order', 'Ready', 'View: Roadmap', 'View settings', 'Help (?)']);
   }
 };
 
@@ -147,11 +147,11 @@ export const interactionCheckValues: Story = {
 export const interactionSortOrder: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Sort: Default' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Sort: default order' }));
     const note = await screen.findByText('Default order: status, manual order, priority, type, title', undefined, { timeout: 10000 });
     await expect(note).toBeVisible();
     await userEvent.click(await screen.findByRole('button', { name: 'Add sort key' }));
-    await waitFor(() => expect(canvas.getByRole('button', { name: /^Sort: .*, 1 key$/ })).toBeInTheDocument());
+    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Sort: default order' })).toBeNull());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }

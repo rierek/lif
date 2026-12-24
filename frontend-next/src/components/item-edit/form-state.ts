@@ -41,6 +41,7 @@ export function formState({ reason, saving, leaving = false, slow = false, unans
   if (reason === 'read-only') return state('The server refuses changes. Save tries again.');
   if (reason === 'stale') return state('The list may be out of date. Changes are paused.', true);
   if (saving && slow) return state('No answer from the server yet.', true);
+  if (reason === 'waiting') return state('Still waiting for the server.', true);
   if (saving) return state(leaving ? 'Saving. The form closes after the answer.' : 'Saving', true);
   if (reason === 'conflict') return state('Changed on disk, not saved.', true, true);
   if (unanswered) return state('No answer from the server.', false, true);

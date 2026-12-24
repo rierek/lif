@@ -28,7 +28,7 @@ export interface ItemToolbarProps {
   scopes?: readonly ScopeOption[];
   /** How the shown view is ordered while no sort key is set, as a phrase: the Sort button names it and the Sort menu says it (beans-td3t). */
   defaultOrder: string;
-  /** A search without a sort key orders by relevance: the button then reads "Sort: Relevance" and the menu says the best match comes first. */
+  /** A search without a sort key orders by relevance: the button is then named "Sort: relevance" and the menu says the best match comes first. */
   relevance?: boolean;
   /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after Ready. */
   views?: ReactNode;
@@ -42,7 +42,9 @@ export interface ItemToolbarProps {
 
 const labelsFor = (filtered: boolean, relevance: boolean): Partial<DataViewToolbarLabels> => ({
   search: 'Search this list',
-  ...(relevance && { sortDefault: 'Relevance', sortNote: () => 'Best match first.' }),
+  // The icon button's tooltip and name: "Sort: default order", with keys "Sort: Priority, Title, 2 keys" (the count badge is visible text of the button).
+  sortDefault: relevance ? 'relevance' : 'default order',
+  ...(relevance && { sortNote: () => 'Best match first.' }),
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
 

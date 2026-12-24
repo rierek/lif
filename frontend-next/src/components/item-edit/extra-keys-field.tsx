@@ -7,7 +7,7 @@ import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { ExtraKeysDocument, type ExtraKeysQuery } from '@/graphql/writes/generated';
 import { client } from '@/lib/client';
-import { EXTRA_HINTS, keyProblem, keysToOffer, type ExtraRow } from './extra-keys-model';
+import { EXTRA_HINTS, keyProblem, keysToOffer, type ExtraRow, type KeyOffer } from './extra-keys-model';
 
 export type ExtraKeyUse = ExtraKeysQuery['extraKeys'][number];
 
@@ -18,6 +18,21 @@ export async function fetchExtraKeys(): Promise<readonly ExtraKeyUse[]> {
   return data?.extraKeys ?? [];
 }
 
+/** From this many lines a list or a map scrolls in its own box, so the form stays short. */
+const LONG = 20;
+
+function NestedValue({ name, lines }: { name: string; lines: string }) {
+  const long = lines.split('\n').length > LONG;
+  return (
+    <div
+      className={`whitespace-pre-wrap wrap-anywhere ${long ? 'max-h-[30rem] overflow-y-auto rounded-md border border-border p-2' : ''}`}
+      {...(long && { tabIndex: 0, role: 'region', 'aria-label': `Value of ${name}` })}
+    >
+      <Text variant="body">{lines}</Text>
+    </div>
+  );
+}
+
 export type ExtraKeysFieldProps = {
   /** The rows (`extraRows`); `null` while the stored values load. */
   rows: readonly ExtraRow[] | null;
@@ -25,6 +40,8 @@ export type ExtraKeysFieldProps = {
   error?: string;
   /** The keys cannot change now: the boxes keep their text, the buttons are off. */
   disabled?: boolean;
+  /** A save runs: the boxes take text, the keys cannot be removed, brought back or added until it is answered. */
+  busy?: boolean;
   /** A value was typed. `stored` is the text on disk, `undefined` for a new key. */
   onChange: (key: string, value: string, stored: string | undefined) => void;
   /** ✕ of a row; `stored` says whether the item carries the key. */
@@ -41,7 +58,7 @@ export type ExtraKeysFieldProps = {
  * The extra keys of the edit form: one row per key with its value in a box that grows, a list or a map as read-only lines, ✕ with an Undo
  * until Save, and "Add key", which turns into a field over the key names in use. It holds no write and knows no draft.
  */
-export function ExtraKeysField({ rows, error, disabled = false, onChange, onRemove, onKeep, onAdd, loadKeys = fetchExtraKeys }: ExtraKeysFieldProps) {
+export function ExtraKeysField({ rows, error, disabled = false, busy = false, onChange, onRemove, onKeep, onAdd, loadKeys = fetchExtraKeys }: ExtraKeysFieldProps) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [adding, setAdding] = useState(false);
@@ -101,7 +118,7 @@ export function ExtraKeysField({ rows, error, disabled = false, onChange, onRemo
                     icon={X}
                     size="small"
                     label={`Remove key ${row.key}`}
-                    disabled={disabled}
+                    disabled={disabled || busy}
                     onClick={() => {
                       wanted.current = stored ? row.key : null;
                       onRemove(row.key, stored);
@@ -112,11 +129,7 @@ export function ExtraKeysField({ rows, error, disabled = false, onChange, onRemo
               {row.kind === 'value' && (
                 <TextField id={boxId} grow value={row.value} disabled={disabled} aria-describedby={hint ? `${boxId}-hint` : undefined} onValueChange={(value) => onChange(row.key, value, row.stored)} />
               )}
-              {row.kind === 'nested' && (
-                <div className="whitespace-pre-wrap wrap-anywhere">
-                  <Text variant="body">{row.lines}</Text>
-                </div>
-              )}
+              {row.kind === 'nested' && <NestedValue name={row.key} lines={row.lines} />}
               {row.kind === 'removed' && (
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <Text variant="meta">{EXTRA_HINTS.removed}</Text>
@@ -124,7 +137,7 @@ export function ExtraKeysField({ rows, error, disabled = false, onChange, onRemo
                     appearance="link"
                     size="small"
                     label={`Keep key ${row.key}`}
-                    disabled={disabled}
+                    disabled={disabled || busy}
                     onClick={() => {
                       wanted.current = row.key;
                       onKeep(row.key, row.stored);
@@ -143,10 +156,10 @@ export function ExtraKeysField({ rows, error, disabled = false, onChange, onRemo
           );
         })}
         {rows !== null &&
-          (adding && !disabled ? (
+          (adding && !disabled && !busy ? (
             <div className="flex items-center gap-1" onKeyDown={onKeyDown}>
               <div className="w-56 max-w-full">
-                <Combobox<ExtraKeyUse>
+                <Combobox<KeyOffer<ExtraKeyUse>>
                   aria-label="Add a key"
                   autoFocus
                   defaultOpen
@@ -155,9 +168,9 @@ export function ExtraKeysField({ rows, error, disabled = false, onChange, onRemo
                   debounceMs={0}
                   value={null}
                   onValueChange={(use) => use && add(use.name)}
-                  itemLabel={(use) => use.name}
-                  itemKey={(use) => use.name}
-                  itemDetail={(use) => `used on ${use.count} ${use.count === 1 ? 'item' : 'items'}`}
+                  itemLabel={(use) => ('create' in use ? `Create key ${use.name}` : use.name)}
+                  itemKey={(use) => ('create' in use ? `create:${use.name}` : use.name)}
+                  itemDetail={(use) => ('create' in use ? undefined : `used on ${use.count} ${use.count === 1 ? 'item' : 'items'}`)}
                   onCreate={add}
                   validateCreate={(text) => keyProblem(text, carried)}
                   onOpenChange={setListOpen}
@@ -173,7 +186,7 @@ export function ExtraKeysField({ rows, error, disabled = false, onChange, onRemo
                 icon={Plus}
                 size="small"
                 appearance="outline"
-                disabled={disabled}
+                disabled={disabled || busy}
                 onClick={() => {
                   uses.current = loadKeys();
                   uses.current.catch(() => {}); // the list says why it did not load

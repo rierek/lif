@@ -8,6 +8,7 @@ import { Sidebar } from '@/components/shell/sidebar';
 import { THEME } from '@/components/shell/theme';
 import { TopNavigation } from '@/components/shell/top-navigation';
 import { useApplyTheme } from '@/components/theme-control/theme-store';
+import { LoadFailedNotice } from '@/components/ui/load-failed';
 import { AppOverlaysContext, type AppOverlays } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { lazyPart } from '@/lib/lazy-part';
@@ -77,6 +78,7 @@ export function Root() {
       main={
         <AppOverlaysContext value={overlays}>
           <Outlet />
+          <LoadFailedNotice />
         </AppOverlaysContext>
       }
       footer={<PageFooter />}

@@ -104,8 +104,8 @@ export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | un
   const status: number | undefined = error ? error.response?.status : 200;
   if (status !== undefined) link.wrote(status);
   if (!error) return;
-  // The connection broke, or a gateway gave up: the server may have written.
-  if (error.networkError && (status === undefined || status >= 500)) throw new NoAnswerError();
+  // The connection broke (before an answer or inside it), or a gateway gave up: the server may have written. Only a 3xx or 4xx says no.
+  if (error.networkError && (status === undefined || status < 300 || status >= 500)) throw new NoAnswerError();
   const first = error.graphQLErrors[0];
   const code = first?.extensions?.code;
   const batch = batchOf(first?.extensions);

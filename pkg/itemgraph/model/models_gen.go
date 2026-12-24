@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/views"
 )
 
 // Lightweight status for tracking which items have running agents
@@ -370,6 +371,16 @@ type ReplaceOperation struct {
 	Old string `json:"old"`
 	// Replacement text (can be empty to delete the matched text)
 	New string `json:"new"`
+}
+
+// The saved views of the project as one versioned whole.
+type SavedViews struct {
+	// In sidebar order
+	Views []*views.View `json:"views"`
+	// The view `/` opens; null for none
+	Home *string `json:"home,omitempty"`
+	// Hash of the file content; setViews takes it as ifMatch
+	Version string `json:"version"`
 }
 
 // Tracks real-time activity of a running subagent (Agent tool invocation)

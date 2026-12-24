@@ -14,10 +14,10 @@ import { toTableView } from '@/components/data-view/data-view';
 import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { PageHeader } from '@/components/shell/page-header';
+import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
-import { ToastRegion } from '@/components/ui/toast-region';
 import { Text } from '@/components/ui/text';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { lazyPart } from '@/lib/lazy-part';
@@ -36,6 +36,7 @@ const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => 
 const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
 const loadHelp = () => import('@/components/shell/help-dialog');
 const HelpDialog = lazyPart(() => loadHelp().then((m) => m.HelpDialog));
+const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewHeader));
 const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 
@@ -111,6 +112,12 @@ export function ItemsPage() {
   const [checked, setChecked] = useState(NONE);
   // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
   const [keepBar, setKeepBar] = useState(false);
+  // Opening another view starts with no row checked.
+  const [opened, setOpened] = useState(page.saved);
+  if (opened !== page.saved) {
+    setOpened(page.saved);
+    setChecked(NONE);
+  }
 
   // Complete, Scrap and Delete: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog, and after a delete offers Undo.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
@@ -172,13 +179,16 @@ export function ItemsPage() {
       sideRef={sheet.setDock}
       main={
         <Stack gap={3}>
-          <PageHeader title="Items" />
+          {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
+          <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle />}>
+            <SavedViewHeader narrow={narrow} />
+          </Suspense>
           <ItemToolbar
             cover={
               (checked.size > 0 || keepBar) &&
               sheet.desk && (
                 <Suspense fallback={null}>
-                  <BulkBar checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap} onKeep={setKeepBar} />
+                  <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap} onKeep={setKeepBar} />
                 </Suspense>
               )
             }
@@ -260,14 +270,12 @@ export function ItemsPage() {
               onCheckedChange={sheet.desk ? setChecked : undefined}
             />
           )}
-          {/* Always there, empty: a live region announces only text that arrives after it. The message of a delete is rendered into it. */}
-          <ToastRegion announce={checked.size > 0 ? `${checked.size} selected` : undefined}>
-            {ask && (
-              <Suspense fallback={null}>
-                <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} />
-              </Suspense>
-            )}
-          </ToastRegion>
+          <Announce>{checked.size > 0 && `${checked.size} selected`}</Announce>
+          {ask && (
+            <Suspense fallback={null}>
+              <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} />
+            </Suspense>
+          )}
         </Stack>
       }
       side={

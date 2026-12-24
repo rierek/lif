@@ -26,6 +26,7 @@ import (
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/views"
 )
 
 // IsDirty is the resolver for the isDirty field.
@@ -580,6 +581,11 @@ func (r *mutationResolver) OpenInEditor(ctx context.Context, workspaceID string)
 	return true, nil
 }
 
+// SetViews is the resolver for the setViews field.
+func (r *mutationResolver) SetViews(ctx context.Context, views []*views.View, home *string, ifMatch string) (*model.SavedViews, error) {
+	return r.setViews(views, home, ifMatch)
+}
+
 // TrashedItems is the resolver for the trashedItems field.
 func (r *queryResolver) TrashedItems(ctx context.Context) ([]*itemcore.TrashEntry, error) {
 	return r.CoreResolver.TrashedItems(ctx)
@@ -1080,6 +1086,15 @@ func (r *queryResolver) ListFiles(ctx context.Context, workspaceID *string, pref
 	return results, nil
 }
 
+// Views is the resolver for the views field.
+func (r *queryResolver) Views(ctx context.Context) (*model.SavedViews, error) {
+	set, err := views.Read(r.Core.Root(), r.Core.Config())
+	if err != nil {
+		return nil, err
+	}
+	return savedViewsModel(set), nil
+}
+
 // ItemChanged is the resolver for the itemChanged field.
 func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error) {
 	// Subscribe to item events from itemcore
@@ -1551,6 +1566,61 @@ func (r *subscriptionResolver) ItemIdsChanged(ctx context.Context, filter *model
 	}()
 
 	return out, nil
+}
+
+// ItemCountsChanged is the resolver for the itemCountsChanged field.
+func (r *subscriptionResolver) ItemCountsChanged(ctx context.Context, filters []*model.ItemFilter) (<-chan []*int, error) {
+	// One filter per view at most: every change is paid for each of them.
+	if len(filters) > views.MaxViews {
+		return nil, fmt.Errorf("itemCountsChanged: %d filters exceed the limit of %d, the most views a project holds", len(filters), views.MaxViews)
+	}
+	// Subscribe before the first read so no change between the two is lost.
+	eventCh, unsubscribe := r.Core.Subscribe()
+	last := r.CoreResolver.ItemCounts(filters)
+
+	out := make(chan []*int, 4)
+	go func() {
+		defer unsubscribe()
+		defer close(out)
+
+		for counts := last; ; {
+			select {
+			case out <- counts:
+			case <-ctx.Done():
+				return
+			}
+			// Wait for a change that alters a number. Batches that are already
+			// waiting are answered by one read.
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case _, ok := <-eventCh:
+					if !ok {
+						return
+					}
+				}
+				for len(eventCh) > 0 {
+					<-eventCh
+				}
+				counts = r.CoreResolver.ItemCounts(filters)
+				if !slices.EqualFunc(counts, last, equalCount) {
+					break
+				}
+			}
+			last = counts
+		}
+	}()
+
+	return out, nil
+}
+
+// equalCount compares two counts; nil is a filter that cannot be answered.
+func equalCount(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 // Item returns ItemResolver implementation.

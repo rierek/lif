@@ -1,0 +1,61 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-menu-items.stories';
+
+<Meta of={Stories} />
+
+# SavedViewMenuItems
+
+## Purpose
+
+The entries of the menu of one saved view.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewMenuItems["SavedViewMenuItems (Molecule)"]:::self
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> SavedViewMenuItems
+  SavedViewMenu["SavedViewMenu (Molecule)"]
+  SavedViewMenuItems --> SavedViewMenu
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Order: Rename, Move up, Move down, Set or Remove as home page, then Delete apart in the danger colour (view sheet).
+- They load with the first use of a menu.
+
+### Information
+
+It stands inside a menu (`SavedViewMenu`).
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+Menu entries. With no connection or a server that refuses writes each is off and says the reason as its description.
+
+<Canvas of={Stories.interactionHome} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -23,12 +23,13 @@ export const Default: Story = {
 /** A message in the region: the Toast stands in the bottom corner, inside the live region. */
 export const varWithToast: Story = {
   render: () => (
-    <ToastRegion>
+    <>
+      <ToastRegion />
       <Toast message="Moved “Item drawer” to the trash." onUndo={fn()} onDismiss={fn()} />
-    </ToastRegion>
+    </>
   ),
   play: async ({ canvasElement }) => {
     const region = within(canvasElement).getByRole('status');
-    await expect(within(region).getByText('Moved “Item drawer” to the trash.')).toBeVisible();
+    await expect(await within(region).findByText('Moved “Item drawer” to the trash.')).toBeVisible();
   }
 };

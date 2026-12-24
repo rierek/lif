@@ -6,7 +6,6 @@ import { ItemSideSheet, type ItemSideSheetProps } from '@/components/item-detail
 import { TypeGlyph } from '@/components/item/type-glyph';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Toast } from '@/components/ui/toast';
-import { ToastRegion } from '@/components/ui/toast-region';
 import { DrawerSpine } from '@/components/ui/drawer-spine';
 import { SheetStack } from '@/components/ui/sheet-stack';
 import { itemActions, type ItemActionVerbs } from '@/lib/item-actions';
@@ -103,9 +102,7 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
   const back = (index: number) => () => onKeep(index + 1);
   // A save the person left without its answer and that was refused: said here, also with the drawer closed.
   const late = edit.late && (
-    <ToastRegion>
-      <Toast message={edit.late} onDismiss={edit.dismissLate} />
-    </ToastRegion>
+    <Toast message={edit.late} onDismiss={edit.dismissLate} />
   );
 
   // Beside the list (and expanded, with the top step alone): the SheetStack puts each step in its own column of the side column.

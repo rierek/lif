@@ -6,7 +6,7 @@ import { FoundNothing } from './found-nothing';
 const meta = {
   title: 'Molecules/FoundNothing',
   component: FoundNothing,
-  parameters: { layout: 'padded' },
+  parameters: { layout: 'padded', router: { url: '/items' } },
   args: { state: { ...EMPTY_STATE, search: 'drawer', ready: true }, total: 723, onChange: fn() }
 } satisfies Meta<typeof FoundNothing>;
 export default meta;

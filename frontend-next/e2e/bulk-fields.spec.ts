@@ -118,6 +118,24 @@ test.describe('bulk field actions', () => {
     expect(() => lif.run(['show', c])).toThrow();
   });
 
+  test('the report ends with another view: its rows are not checked any more', async ({ page, lif, app }) => {
+    const id = await lif.create('Fld S1', { status: 'todo' });
+    await answerBatchOnce(page, { code: 'CONFLICT', failures: [{ id, code: 'CONFLICT', message: 'etag mismatch: provided x, current is y' }] });
+    await app.goto('/items');
+    await app.bulk.box('Fld S1').check();
+    await app.bulk.action('Status').click();
+    await app.bulk.choice('in-progress').click();
+    await expect(app.bulk.problem()).toContainText('Nothing was changed.');
+    // With no row checked there is nothing to apply again to.
+    await app.bulk.box('Fld S1').uncheck();
+    await expect(app.bulk.problem()).toBeVisible();
+    await expect(app.bulk.again()).toBeHidden();
+    await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: /^Ready(,|$)/ }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready');
+    await expect(app.bulk.problem()).toBeHidden();
+    await expect(app.bulk.again()).toBeHidden();
+  });
+
   test('a refusal that is not a conflict offers no Apply again', async ({ page, lif, app }) => {
     const a = await lif.create('Fld V1', { status: 'todo' });
     await lif.create('Fld V2', { status: 'todo' });

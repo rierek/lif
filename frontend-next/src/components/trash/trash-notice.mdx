@@ -42,7 +42,7 @@ flowchart LR
 
 ### Information
 
-It composes Toast. The host passes a stable `onClose`; the timer starts again when the message changes.
+It composes Toast, which holds the ten seconds. A failed Undo of a notice that another message has replaced goes to the host (`onFailed`).
 
 ## Variants
 
@@ -54,7 +54,7 @@ None.
 
 ## Accessibility
 
-The message is announced by the page's `ToastRegion`, an empty live region that is always mounted. Undo is a button; after Undo the focus goes to the list. Nothing else takes the focus.
+The message is announced by the app's `ToastRegion`, an empty live region that is always mounted. Undo is a button; after Undo the focus goes to the list. Nothing else takes the focus.
 
 <Canvas of={Stories.interactionUndo} />
 

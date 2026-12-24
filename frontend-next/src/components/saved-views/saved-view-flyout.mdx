@@ -1,0 +1,59 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-flyout.stories';
+
+<Meta of={Stories} />
+
+# SavedViewFlyout
+
+## Purpose
+
+The panel beside the closed sidebar that holds the views with their names and the home mark.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewFlyout["SavedViewFlyout (Molecule)"]:::self
+  SavedViewNav["SavedViewNav (Molecule)"]
+  SavedViewFlyout --> SavedViewNav
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A popover with links, not a menu: an entry stays a link, with middle click and the browser menu.
+- It is controlled by the button that opens it, which is not its `Popover.Trigger`: the panel loads after the press.
+
+### Information
+
+A click on a link closes it.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A dialog named "Views". The focus goes to the first link; Escape or a press outside closes it and gives the focus back to the button.
+
+<Canvas of={Stories.interactionEscape} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

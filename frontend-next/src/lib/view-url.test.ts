@@ -113,12 +113,26 @@ describe('view URL', () => {
   it('writes the page settings beside the data view and nothing for the defaults', () => {
     const list = { view: 'q=a&f.status=todo' };
     expect(withPage(list, readPage(list)).view).toBe('q=a&f.status=todo');
-    const roadmap = withPage(list, { view: 'roadmap', hideDone: true, fold: false, progress: false });
-    expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0&progress=0');
-    expect(readPage(roadmap)).toEqual({ view: 'roadmap', hideDone: true, fold: false, progress: false });
+    const roadmap = withPage(list, { view: 'roadmap', hideDone: true, fold: false, progress: false, saved: 'v-1' });
+    expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0&progress=0&saved=v-1');
+    expect(readPage(roadmap)).toEqual({ view: 'roadmap', hideDone: true, fold: false, progress: false, saved: 'v-1' });
     expect(searchToView(roadmap).search).toBe('a');
     expect(readPage({ view: 'view=board' }).view).toBe('list');
     expect(readPage({}).view).toBe('list');
+  });
+
+  // The queries of the starter views the server answers without a views.yml (pkg/views Starter, whose test pins the same strings).
+  it('reads each starter view query and writes it back as it stands, at both widths', () => {
+    for (const query of ['ready=1', 'f.status=in-progress', 'f.status=to-review', 'view=roadmap']) {
+      for (const narrow of [false, true]) {
+        const search = { view: query };
+        // As the items page writes a change: the data view, then the page settings.
+        expect(withPage(viewToSearch(searchToView(search, narrow), narrow, search), readPage(search)).view).toBe(query);
+      }
+    }
+    expect(searchToView({ view: 'ready=1' }).ready).toBe(true);
+    expect(searchToView({ view: 'f.status=to-review' }).facets.status).toEqual({ include: ['to-review'], exclude: [] });
+    expect(readPage({ view: 'view=roadmap' }).view).toBe('roadmap');
   });
 
   it('turns an old /roadmap link into the items page with its keys; layout=list becomes the List view', () => {

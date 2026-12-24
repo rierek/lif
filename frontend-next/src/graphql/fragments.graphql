@@ -15,3 +15,15 @@ fragment ItemRow on Item {
   blockingIds
   blockedByIds
 }
+
+# The saved views of the project (views.yml), written as one whole against the version read.
+fragment SavedViewsAll on SavedViews {
+  views {
+    id
+    name
+    query
+  }
+  home
+  version
+}
+

@@ -1,0 +1,60 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-message.stories';
+
+<Meta of={Stories} />
+
+# SavedViewMessage
+
+## Purpose
+
+What saving and managing views says after it is done, with Undo where there is one.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewMessage["SavedViewMessage (Molecule)"]:::self
+  Toast["Toast (Molecule)"]
+  Toast -->|"waits=true"| SavedViewMessage
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- One message at a time for the whole app (`Toast` places itself and takes the place of the one before).
+- It stands for ten seconds, as after a delete of an item (view sheet).
+- It is rendered by the frame of the app, so a view deleted from the sidebar says so on every page.
+
+### Information
+
+It has no props: what it shows comes from the store of the views.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+The message stands in the live region of the app and is announced; it takes no focus. Undo and Dismiss are buttons.
+
+<Canvas of={Stories.interactionUndo} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

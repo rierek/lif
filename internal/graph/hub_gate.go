@@ -46,6 +46,7 @@ var rootFieldClasses = map[string]fieldClass{
 	"Query.types":                 itemField,
 	"Query.priorities":            itemField,
 	"Query.createDefaults":        itemField,
+	"Query.views":                 itemField,
 	"Query.agentEnabled":          hubField,
 	"Query.worktrees":             hubField,
 	"Query.agentSession":          hubField,
@@ -75,6 +76,7 @@ var rootFieldClasses = map[string]fieldClass{
 	"Mutation.archiveItem":                itemField,
 	"Mutation.saveDirtyItems":             itemField,
 	"Mutation.saveItem":                   itemField,
+	"Mutation.setViews":                   itemField,
 	"Mutation.startRun":                   terminalField,
 	"Mutation.stopRun":                    terminalField,
 	"Mutation.writeTerminalInput":         terminalField,
@@ -93,6 +95,7 @@ var rootFieldClasses = map[string]fieldClass{
 
 	"Subscription.itemChanged":         itemField,
 	"Subscription.itemIdsChanged":      itemField,
+	"Subscription.itemCountsChanged":   itemField,
 	"Subscription.worktreesChanged":    hubField,
 	"Subscription.agentSessionChanged": hubField,
 	"Subscription.activeAgentStatuses": hubField,

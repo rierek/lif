@@ -16,7 +16,6 @@ import { Icon } from '@/components/ui/icon';
 import { MENU_FIELD, MENU_FIELD_INPUT, MENU_HEADING, MENU_ROW, MENU_SURFACE } from '@/components/ui/menu-surface';
 import { Text } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
-import { ToastRegion } from '@/components/ui/toast-region';
 import { cn } from '@/lib/utils';
 import { useWorkflow } from '@/lib/workflow';
 import { items } from '@/testing/items';
@@ -575,9 +574,7 @@ export function PaletteStage({
     </>
   );
 
-  const toasts = (
-    <ToastRegion>{toast && <Toast message={toast.message} onUndo={toast.undo} onDismiss={() => setToast(null)} />}</ToastRegion>
-  );
+  const toasts = toast && <Toast message={toast.message} onUndo={toast.undo} onDismiss={() => setToast(null)} />;
 
   // The transform keeps the fixed parts of the shell (bottom bar, messages) inside the stage.
   return (

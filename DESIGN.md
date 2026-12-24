@@ -85,4 +85,5 @@ Exception: the tags of an item are round pills (Badge `appearance="pill"`, TagLi
 ## Conventions
 
 - [Open an item from a list](frontend-next/src/design/conventions/open-item-from-list.mdx): how the item list opens, switches and closes the preview.
+- [Open and save a view](frontend-next/src/design/conventions/open-and-save-view.mdx): saved views as places and titles: opening, saving, managing and what stays when something changes elsewhere.
 - [Toolbar](frontend-next/src/design/conventions/toolbar.mdx): one compact toolbar on every list page, its fixed control order, the view settings cog and the one reset.

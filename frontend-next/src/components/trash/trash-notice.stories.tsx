@@ -10,7 +10,7 @@ const meta = {
   title: 'Organisms/TrashNotice',
   component: TrashNotice,
   parameters: { layout: 'padded' },
-  args: { item: { id: gone.id, title: gone.title }, onClose: fn() },
+  args: { item: { id: gone.id, title: gone.title }, onClose: fn(), onFailed: fn() },
   // The fake server has no socket: a write needs a live connection, as the page has once its feed has answered.
   beforeEach: () => {
     connection.frame(true);

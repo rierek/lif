@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Text } from '@/components/ui/text';
 import { AppSettingsMenu } from './app-settings-menu';
 import { DESTINATIONS } from './destinations';
@@ -6,14 +7,16 @@ import { NavigationList } from './navigation-list';
 import { NavigationToggle } from './navigation-toggle';
 
 type SidebarProps = {
-  /** Glyphs only (56 px) or glyphs with names (224 px, default). The brand mark, the toggle, the glyphs and the cog keep their x and y; only the names fade in and out. */
+  /** Glyphs only (56 px) or glyphs with names (256 px, default). The brand mark, the toggle, the glyphs and the cog keep their x and y; only the names fade in and out. */
   collapsed?: boolean;
   /** The toggle in the first row under the brand mark: the shell collapses or expands the Sidebar. */
   onToggle: () => void;
+  /** The saved views, under the places. */
+  views?: ReactNode;
 };
 
 /** The navigation beside the page: the brand mark and the toggle at the top, the places below, the app settings at the foot. */
-export function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
+export function Sidebar({ collapsed = false, onToggle, views }: SidebarProps) {
   return (
     <NavigationColumn
       data-testid="sidebar"
@@ -27,6 +30,7 @@ export function Sidebar({ collapsed = false, onToggle }: SidebarProps) {
     >
       <NavigationToggle expanded={!collapsed} onToggle={onToggle} />
       <NavigationList density="row" destinations={DESTINATIONS} collapsed={collapsed} />
+      {views}
     </NavigationColumn>
   );
 }

@@ -120,9 +120,10 @@ var ErrNoWords = errors.New("no word to search for")
 
 // Search executes a search query and returns matching item IDs. A text that is
 // no valid query, half-typed input for example, is searched as plain words, all
-// of them required; without a word it returns ErrNoWords.
+// of them required, and plain returns these words separated by spaces; it is ""
+// for a valid query. A text without a word returns ErrNoWords.
 // The limit parameter controls the maximum number of results (0 uses DefaultSearchLimit).
-func (idx *Index) Search(queryStr string, limit int) ([]string, error) {
+func (idx *Index) Search(queryStr string, limit int) (ids []string, plain string, err error) {
 	if limit <= 0 {
 		limit = DefaultSearchLimit
 	}
@@ -138,16 +139,18 @@ func (idx *Index) Search(queryStr string, limit int) ([]string, error) {
 	parsed, err := bleve.NewQueryStringQuery(queryStr).Parse()
 	if err == nil {
 		if ids, err := idx.run(parsed, limit); err == nil {
-			return ids, nil
+			return ids, "", nil
 		}
 	}
 
-	if !strings.ContainsFunc(queryStr, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
-		return nil, ErrNoWords
+	found := strings.FieldsFunc(queryStr, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	if len(found) == 0 {
+		return nil, "", ErrNoWords
 	}
 	words := bleve.NewMatchQuery(queryStr)
 	words.SetOperator(query.MatchQueryOperatorAnd)
-	return idx.run(words, limit)
+	ids, err = idx.run(words, limit)
+	return ids, strings.Join(found, " "), err
 }
 
 func (idx *Index) run(q query.Query, limit int) ([]string, error) {

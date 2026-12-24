@@ -651,7 +651,7 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 	c.mu.Unlock()
 
 	// Perform search outside the lock (Bleve is thread-safe)
-	ids, err := idx.Search(query, limit)
+	ids, plain, err := idx.Search(query, limit)
 	if errors.Is(err, search.ErrNoWords) {
 		return []*item.Item{}, nil
 	}
@@ -664,6 +664,8 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 	defer c.mu.RUnlock()
 
 	match := search.LocalMatcher(query)
+	// Half-typed input also finds what its plain words find.
+	words := search.LocalMatcher(plain)
 	seen := make(map[string]bool, len(ids))
 	result := make([]*item.Item, 0, len(ids))
 	for _, id := range ids {
@@ -675,7 +677,7 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 	// Substring/wildcard hits Bleve's whole-word index misses, in ID order.
 	var extra []string
 	for id, b := range c.items {
-		if !seen[id] && match(b) {
+		if !seen[id] && (match(b) || words(b)) {
 			extra = append(extra, id)
 		}
 	}
@@ -683,26 +685,34 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 	for _, id := range extra {
 		result = append(result, c.items[id].Clone())
 	}
-	if full, err := c.resolveIDLocked(query); err == nil {
-		hoist(result, full)
-	}
+	c.HoistID(result, query)
 	return result, nil
 }
 
 // HoistID moves the item whose full or short ID is query to the front of items.
-// A caller that sorts the hits of Search uses it to keep that item first.
+// Case and surrounding spaces do not count: a phone capitalises the first
+// letter. A short ID that fits two items moves neither. A caller that sorts the
+// hits of Search uses it to keep that item first.
 func (c *Core) HoistID(items []*item.Item, query string) {
-	if full, ok := c.NormalizeID(query); ok {
-		hoist(items, full)
+	query = strings.TrimSpace(query)
+	named := func(id string) int {
+		return slices.IndexFunc(items, func(b *item.Item) bool { return strings.EqualFold(b.ID, id) })
 	}
-}
-
-func hoist(items []*item.Item, id string) {
-	if i := slices.IndexFunc(items, func(b *item.Item) bool { return b.ID == id }); i > 0 {
-		found := items[i]
-		copy(items[1:i+1], items[:i])
-		items[0] = found
+	i := named(query)
+	if i < 0 {
+		matches := 0
+		for _, p := range c.config.AllowedPrefixes() {
+			if j := named(p + query); p != "" && j >= 0 {
+				i, matches = j, matches+1
+			}
+		}
+		if matches != 1 {
+			return
+		}
 	}
+	found := items[i]
+	copy(items[1:i+1], items[:i])
+	items[0] = found
 }
 
 // All returns a snapshot of all items, copied under the read lock.

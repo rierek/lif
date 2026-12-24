@@ -92,12 +92,23 @@ func TestSearchPutsTheIDFirst(t *testing.T) {
 	if err := core.Create(&item.Item{ID: "aaaa", Title: "b7 b7 x-b7", Body: "b7 x-b7"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, query := range []string{"b7", "x-b7"} {
+	for _, query := range []string{"b7", "x-b7", "B7", " X-b7 "} {
 		if got := searchIDs(t, core, query); !slices.Equal(got, []string{"x-b7", "aaaa"}) {
 			t.Errorf("Search(%q) = %q, want x-b7 first", query, got)
 		}
 	}
 	if got := searchIDs(t, core, "a009"); !slices.Equal(got, []string{"a009", "a002"}) {
 		t.Errorf("Search(a009) = %q", got)
+	}
+}
+
+// The title substring rule sees the plain words of half-typed input.
+func TestSearchHalfTypedFindsPartialWords(t *testing.T) {
+	core := searchStore(t)
+	want := searchIDs(t, core, "tea")
+	for _, query := range []string{`"tea`, "tea:"} {
+		if got := searchIDs(t, core, query); !slices.Equal(got, want) || len(got) != 1 {
+			t.Errorf("Search(%q) = %q, want %q", query, got, want)
+		}
 	}
 }

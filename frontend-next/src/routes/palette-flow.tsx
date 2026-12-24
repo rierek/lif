@@ -119,16 +119,13 @@ type PaletteFlowProps = {
   ask: { open: boolean; text: string; from: Element | null };
   onClose: () => void;
   onHelp: () => void;
-  /** The palette is on screen: keys reach its field from now on. */
-  onReady: () => void;
 };
 
 /**
  * The command palette of the app: the actions on the item in front of the person, the pages, the other form of the Items page, Theme,
  * Show keys and the items the server search finds, each as the interaction map names it. It loads on the first opening.
  */
-export default function PaletteFlow({ ask, onClose, onHelp, onReady }: PaletteFlowProps) {
-  useEffect(onReady, [onReady]);
+export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) {
   const navigate = useNavigate();
   const location = useRouterState({ select: (state) => state.location });
   const onItems = location.pathname.endsWith('/items');
@@ -190,7 +187,8 @@ export default function PaletteFlow({ ask, onClose, onHelp, onReady }: PaletteFl
     setText,
     step: themeStep || target.kind === 'selection' ? null : step,
     setStep,
-    focusMain,
+    // On a phone an item's drawer covers the list and stays open: the focus goes there.
+    focusMain: phone && onItems && search.item?.length ? focusDrawer : focusMain,
     close,
     leave: go,
     ask: (kind, id) => setAsked({ kind, id, opener: ask.from as HTMLElement | null }),

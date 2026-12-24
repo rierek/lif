@@ -20,8 +20,6 @@ async function pick(page: Page, name: string | RegExp) {
 }
 
 async function escape(page: Page) {
-  // Before the field has the focus, Escape belongs to what is behind.
-  await expect(field(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(palette(page)).toHaveCount(0);
 }
@@ -332,5 +330,34 @@ test.describe('command palette: one item, after the fact', () => {
     await expect(page).toHaveURL(new RegExp(`scope=${epic}`));
     await expect(page.getByRole('row', { name: /Outside/ })).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="grid"]'))).toBe(true);
+  });
+});
+
+test.describe('command palette: keys and focus of one item', () => {
+  test('Escape right after Mod+K closes the palette and leaves the drawer', async ({ page, lif, app }) => {
+    const id = await lif.create('Alpha', { status: 'todo' });
+    await app.goto(`/items?item=${id}`);
+    await expect(page.getByRole('dialog', { name: 'Alpha' })).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await escape(page);
+    // With its code there, the palette mounts at once; the focus follows a moment later.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await page.keyboard.press('Control+k');
+      await page.keyboard.press('Escape');
+      await expect(palette(page)).toHaveCount(0);
+    }
+    await expect(page.getByRole('dialog', { name: 'Alpha' })).toBeVisible();
+  });
+
+  test('on a phone, Scope with the drawer open keeps the focus in the drawer', async ({ page, lif, app }, info) => {
+    test.skip(info.project.name !== 'phone', 'only a phone covers the list');
+    const epic = await lif.create('Hardening', { type: 'epic' });
+    lif.run(['update', await lif.create('Inside'), '--parent', epic]);
+    await app.goto(`/items?item=${epic}`);
+    await expect(page.getByRole('dialog', { name: 'Hardening' })).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await pick(page, /^Scope to this item/);
+    await expect(page).toHaveURL(new RegExp(`scope=${epic}`));
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-swipe-direction]'))).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { Outlet } from '@tanstack/react-router';
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/shell/app-shell';
 import { BottomNavigation } from '@/components/shell/bottom-navigation';
 import { DESTINATIONS } from '@/components/shell/destinations';
@@ -50,16 +50,15 @@ export function Root() {
     if (tries === 30) document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     if (tries > 0) requestAnimationFrame(() => openPalette(tries - 1));
   };
-  const [ready, setReady] = useState(false);
-  const paletteReady = useCallback(() => setReady(true), []);
   // Without its code there is no palette to open: it closes, and `LoadFailed` in its place says it.
   useEffect(() => PaletteFlow.onFail(closePalette), []);
-  // Between the first opening and the arrival of the code the palette has the keyboard already: typed text waits for its field,
-  // Escape closes it, and no key reaches the page behind it.
-  const loading = !ready && palette?.open;
+  // An open palette has the keyboard also before the focus is in it (its code on the way, or the dialog just mounting): typed text
+  // waits for its field, Escape closes it, and no key reaches the page behind it.
   useEffect(() => {
-    if (!loading) return;
+    if (!palette?.open) return;
     const keep = (event: KeyboardEvent) => {
+      // The side sheet of an item is a dialog too; any other that has the focus now is the palette.
+      if (document.activeElement?.closest('[role="dialog"]:not([data-swipe-direction])')) return;
       const { key } = event;
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || (key.length > 1 && !/^(Escape|Backspace|Enter|Tab|Arrow.+)$/.test(key))) return;
       event.preventDefault();
@@ -69,7 +68,7 @@ export function Root() {
     };
     window.addEventListener('keydown', keep, true);
     return () => window.removeEventListener('keydown', keep, true);
-  }, [loading]);
+  }, [palette?.open]);
   useShortcuts({
     'app.help': () => !palette?.open && !dialogOpen() && overlays.openHelp(),
     // Pressed again it closes; `:` only opens. While another dialog asks something, nothing happens, in the browser neither.
@@ -95,7 +94,7 @@ export function Root() {
       overlays={
         <Suspense fallback={null}>
           {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} />}
-          {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} onReady={paletteReady} />}
+          {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} />}
         </Suspense>
       }
     />

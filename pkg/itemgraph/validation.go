@@ -23,9 +23,10 @@ const (
 )
 
 // ValidateExtra checks the extra keys an update writes and removes: no key is
-// empty, a reserved front matter field, unsafe for front matter (see
-// item.ValidateExtraKey), written twice or in both lists, and no value exceeds
-// MaxExtraValueBytes.
+// empty, a reserved front matter field or in both lists. A written key is also
+// safe for front matter (see item.ValidateExtraKey) and named once, and its
+// value does not exceed MaxExtraValueBytes. A removal takes any other key, so
+// every key a file can hold can be removed.
 func ValidateExtra(set []*model.ExtraKeyInput, unset []string) error {
 	checkKey := func(key string) error {
 		if key == "" {
@@ -34,15 +35,15 @@ func ValidateExtra(set []*model.ExtraKeyInput, unset []string) error {
 		if _, reserved := item.ReservedKeyFlag(key); reserved {
 			return itemcore.Invalid("invalid extra key %q: it is a reserved front matter field", key)
 		}
-		if err := item.ValidateExtraKey(key); err != nil {
-			return &itemcore.ValidationError{Err: err}
-		}
 		return nil
 	}
 	written := make(map[string]bool, len(set))
 	for _, e := range set {
 		if err := checkKey(e.Key); err != nil {
 			return err
+		}
+		if err := item.ValidateExtraKey(e.Key); err != nil {
+			return &itemcore.ValidationError{Err: err}
 		}
 		if written[e.Key] {
 			return itemcore.Invalid("extra key %q is named twice in setExtra", e.Key)

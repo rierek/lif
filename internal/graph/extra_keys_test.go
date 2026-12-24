@@ -100,6 +100,25 @@ func TestUpdateItemExtraValuesSurviveReload(t *testing.T) {
 	}
 }
 
+// A key a hand-written file holds can be removed, though it cannot be set.
+func TestUpdateItemUnsetsAnyKey(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	long := strings.Repeat("k", 300)
+	b := createTestItem(t, core, "x-1", "One", "todo")
+	b.Extra = map[string]any{long: "v", "a\tb": "v"}
+	if err := core.Update(b, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := resolver.Mutation().UpdateItem(context.Background(), "x-1", model.UpdateItemInput{UnsetExtra: []string{long, "a\tb"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Extra) != 0 {
+		t.Errorf("extra = %q", got.Extra)
+	}
+}
+
 // The batch check judges the status policy with the extra keys of each change.
 func TestUpdateItemsStatusPolicySeesSetExtra(t *testing.T) {
 	resolver, core := setupTestResolver(t)
@@ -131,7 +150,7 @@ func TestUpdateItemExtraKeysRefused(t *testing.T) {
 		{"reserved unset key", "\"order\"", model.UpdateItemInput{UnsetExtra: []string{"order"}}},
 		{"merge key", "\"<<\"", model.UpdateItemInput{SetExtra: extra("<<", "x")}},
 		{"line break in key", "a\\nb", model.UpdateItemInput{SetExtra: extra("a\nb", "x")}},
-		{"byte order mark in key", "ufeff", model.UpdateItemInput{UnsetExtra: []string{"\ufeffa"}}},
+		{"byte order mark in key", "ufeff", model.UpdateItemInput{SetExtra: extra("\ufeffa", "x")}},
 		{"key too long", "exceeds", model.UpdateItemInput{SetExtra: extra(strings.Repeat("k", 257), "x")}},
 		{"key set twice", "\"a\"", model.UpdateItemInput{SetExtra: extra("a", "1", "a", "2")}},
 		{"key in both", "\"a\"", model.UpdateItemInput{SetExtra: extra("a", "1"), UnsetExtra: []string{"a"}}},

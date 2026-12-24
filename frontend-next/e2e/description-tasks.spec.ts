@@ -161,6 +161,16 @@ test('a refused tick is told when the person comes back from another item', asyn
   await expect(details(app).getByRole('alert')).toHaveText('the body is locked');
 });
 
+test('a refused tick of an item no sheet shows is told in the messages of the app, with its title', async ({ page, lif, app }) => {
+  await openItem(lif, app, 'Ticked and left', '- [ ] one');
+  const release = await holdThenRefuse(page, 'the body is locked');
+  await box(app, 'one').click();
+  await app.items.closeButton().click();
+  await expect(app.items.drawer()).toHaveCount(0);
+  release();
+  await expect(page.locator('#messages')).toContainText('“Ticked and left”: the body is locked');
+});
+
 test('a running tick is no unsaved form: Status stays usable and Cancel asks nothing', async ({ page, lif, app }) => {
   const id = await openItem(lif, app, 'Running tick', '- [ ] one');
   const release = await holdWrites(page);

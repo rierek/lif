@@ -4,6 +4,7 @@ import { isDirty, keepMineEtag, reduce, type HostAction, type HostState, type Ve
 import type { ItemPatch } from '@/lib/live-store';
 import { NoAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
+import { addNotice } from '@/lib/notices';
 import { toLf, withEndings } from '@/lib/line-endings';
 import { itemWriter, useItemWrite, type ItemWrite } from '@/lib/use-item-write';
 
@@ -37,9 +38,6 @@ export interface ItemEdit {
   leaving: boolean;
   /** The write runs unusually long: the ways out ask instead of waiting. */
   slow: boolean;
-  /** What became of a save the person left without its answer, when it was refused; `null` else. */
-  late: string | null;
-  dismissLate: () => void;
   /** The last save got no answer: it may have been written (`error` says so). */
   unanswered: boolean;
   /** A save that keeps the form open went through, and nothing changed since. */
@@ -115,7 +113,6 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   const [slow, setSlow] = useState(false);
   // Where the person wants to go once the write that runs has landed.
   const [wanted, setWanted] = useState<'form' | 'sheet' | null>(null);
-  const [late, setLate] = useState<string | null>(null);
   const [asking, setAsking] = useState<'form' | 'sheet' | 'reload' | null>(null);
   const [text, dispatch] = useReducer(textOfForm, null);
   // The editor works with LF only: each version's own text, by its LF form, gives the untouched lines their endings back.
@@ -154,6 +151,13 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   wantedRef.current = wanted;
   const open = useRef(editing);
   open.current = editing;
+  // The answer to a write the person left may come after the page is gone.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => void (mounted.current = false);
+  }, []);
+  const shows = () => mounted.current && open.current && item.current === id;
   // Counts the writes the person left without an answer: such a write answers to no form.
   const session = useRef(0);
   // The person's changes, counted: a save that returns knows whether something came after it.
@@ -276,8 +280,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   const lateRefusal = (title: string, view = itemWriter.view(id)) => {
     const why = view.state === 'conflict' ? 'This item changed on disk; your change was not saved.' : view.state === 'failed' ? view.message : null;
     if (why === null) return;
-    if (!(open.current && item.current === id)) itemWriter.dismiss(id);
-    setLate(`“${title}”: ${why}`);
+    if (!shows()) itemWriter.dismiss(id);
+    addNotice(`“${title}”: ${why}`);
   };
   /**
    * The one write of the form, "Keep mine" included (`mine`: it goes on top of the version on disk); it answers whether nothing is
@@ -360,8 +364,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       return changes.current === sent;
     } catch (failure) {
       if (session.current !== started) {
-        if (!(open.current && item.current === id)) itemWriter.dismiss(id);
-        setLate(`“${name}”: ${messageOf(failure)}`);
+        if (!shows()) itemWriter.dismiss(id);
+        addNotice(`“${name}”: ${messageOf(failure)}`);
         return false;
       }
       if (item.current !== id) return false;
@@ -388,8 +392,6 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     saving,
     leaving: inFlight && (wanted !== null || answer !== null),
     slow,
-    late,
-    dismissLate: () => setLate(null),
     unanswered,
     text,
     stale,

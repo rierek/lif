@@ -301,6 +301,23 @@ test.describe('ways out of a changed form', () => {
     await expect(page.getByText('“Silent server”: not allowed now')).toBeVisible();
   });
 
+  test('the late refusal of a form that was left is said on another page too', async ({ page, lif, app }) => {
+    await page.clock.install();
+    const answer = await heldSave(page, refusal('not allowed now'));
+    await edit(lif, app, 'Left for the trash');
+    await app.edit.title().fill('Refused words');
+    await app.edit.save().click();
+    await app.edit.cancel().click();
+    await page.clock.fastForward(10_000);
+    await leaving(page).getByRole('button', { name: 'Leave' }).click();
+    await expect(app.edit.form()).toBeHidden();
+    if ((page.viewportSize()?.width ?? 0) < SIZES.tablet.width) await app.items.closeButton().click();
+    await page.getByRole('link', { name: 'Trash' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Trash' })).toBeVisible();
+    answer();
+    await expect(page.locator('#messages')).toContainText('“Left for the trash”: not allowed now');
+  });
+
   test('while a save the person left still runs, the item takes no other write; a late refusal does not come back in its form', async ({ page, lif, app }) => {
     await page.clock.install();
     const answer = await heldSave(page, refusal('not allowed now'));

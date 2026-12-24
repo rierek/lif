@@ -51,6 +51,39 @@ test.describe('desk', () => {
     test.skip(testInfo.project.name === 'phone', 'desk only');
   });
 
+  test('a form opened from a view with checked rows: Back keeps both, and another view asks before unsaved text is lost', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [TODO, DOING]);
+    await app.goto('/items');
+    await entry(page, 'Next up').click();
+    await expect(title(page)).toHaveText('Next up');
+    await app.bulk.box('Sv Alpha').check();
+    // While rows are checked a click toggles a row: the menu is the way in.
+    const edit = async () => {
+      await app.items.rowMenu('Sv Alpha').click();
+      await app.items.menuEntry('Edit').click();
+      await expect(app.edit.form()).toBeVisible();
+    };
+    await edit();
+    // The form has the whole width: nothing of the list lies over its foot.
+    await app.edit.title().fill('Sv Alpha, typed');
+    await app.edit.save().click({ trial: true });
+    await app.edit.cancel().click({ trial: true });
+    await entry(page, 'In progress').click();
+    await app.edit.discardDialog().getByRole('button', { name: 'Keep editing' }).click();
+    await expect(app.edit.title()).toHaveValue('Sv Alpha, typed');
+    await page.goBack();
+    await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
+    await expect(app.edit.form()).toHaveCount(0);
+    await expect(title(page)).toHaveText('Next up');
+    await expect(app.bulk.box('Sv Alpha')).toBeChecked();
+    await edit();
+    await app.edit.title().fill('Sv Alpha, typed again');
+    await entry(page, 'In progress').click();
+    await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
+    await expect(title(page)).toHaveText('In progress');
+    await expect(app.edit.form()).toHaveCount(0);
+  });
+
   test('a project without views.yml has the starter views; opening one marks it and only it, Items leaves it', async ({ page, app }) => {
     await app.goto('/items');
     await expect(views(page).locator('a span[title]')).toHaveText([/^Ready(,|$)/, /^In progress(,|$)/, /^Roadmap(,|$)/]);

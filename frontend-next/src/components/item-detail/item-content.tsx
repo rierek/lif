@@ -42,7 +42,7 @@ const TASK_LINE = /^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]/m;
 type Ticked = { on: string; body: string; etag?: string };
 
 /** The task boxes of the read view: the body to show, the click on a box and what to say under the text. A tick is one write. */
-function useTaskBoxes(id: string, item: { body: string; etag: string } | undefined, refetch: () => void) {
+function useTaskBoxes(id: string, title: string | undefined, item: { body: string; etag: string } | undefined, refetch: () => void) {
   const write = useItemWrite(id);
   const [ticked, setTicked] = useState<Ticked>();
   const error = useTaskError(id);
@@ -63,7 +63,7 @@ function useTaskBoxes(id: string, item: { body: string; etag: string } | undefin
       (etag) => setTicked(etag ? { ...tick, etag } : undefined),
       (failure: Error) => {
         setTicked(undefined);
-        setTaskError(id, failure instanceof ConflictError ? CHANGED : failure.message);
+        setTaskError(id, failure instanceof ConflictError ? CHANGED : failure.message, title);
         refetch();
       }
     );
@@ -122,7 +122,7 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
   const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows).map((r) => ({ row: r, chips: r.here ? undefined : [OTHER_SIDE] })) : [];
   // IDs of the description that are items open like the rows above.
   const itemLinks = { rows, selfId: id, nav };
-  const tasks = useTaskBoxes(id, item, detail.refetch);
+  const tasks = useTaskBoxes(id, row?.title ?? item?.title, item, detail.refetch);
   // The dialog returns the focus to its button.
   const [reading, setReading] = useState(false);
   const readAll = useRef<HTMLButtonElement>(null);

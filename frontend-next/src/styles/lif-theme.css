@@ -87,8 +87,8 @@
 
 /* The text roles of the Text atom: size, line height and weight; the values are the Tailwind steps they replace. */
 @theme {
-  /* `@columns:` from this content width a DetailGrid has two columns; 44rem holds the drawer of a 1024 px window. */
-  --container-columns: 44rem;
+  /* `@columns:` from this content width a DetailGrid has two columns; 43rem holds the drawer of a 1024 px window beside the sidebar. */
+  --container-columns: 43rem;
 
   /* text roles */
   --text-heading: 1.125rem;

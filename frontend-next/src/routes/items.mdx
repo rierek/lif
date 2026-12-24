@@ -27,9 +27,7 @@ flowchart LR
   BulkBar["BulkBar (Organism)"]
   BulkBar --> Items
   Button["Button (Atom)"]
-  Button --> Items
-  HelpDialog["HelpDialog (Organism)"]
-  HelpDialog --> Items
+  Button -->|"label=Help (?), aria-keyshortcuts=?"| Items
   ItemActionFlow["ItemActionFlow (Page)"]
   ItemActionFlow --> Items
   ItemDetails["ItemDetails (Page)"]

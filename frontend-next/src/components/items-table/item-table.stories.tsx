@@ -4,7 +4,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { EMPTY_STATE } from '@/components/data-view/data-view';
 import { EmptyState } from '@/components/ui/empty-state';
 import { client, connection } from '@/lib/client';
-import { itemActions } from '@/lib/item-actions';
+import { itemActions } from '@/lib/interactions';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
 import { reset } from '@/testing/fake-client';

@@ -4,7 +4,7 @@ import { ItemTable } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
-import { itemActions, type ItemActionVerbs } from '@/lib/item-actions';
+import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { orderRows, type OrderConfig } from '@/lib/order';

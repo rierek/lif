@@ -7,7 +7,7 @@ import { TypeGlyph } from '@/components/item/type-glyph';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DrawerSpine } from '@/components/ui/drawer-spine';
 import { SheetStack } from '@/components/ui/sheet-stack';
-import { itemActions, type ItemActionVerbs } from '@/lib/item-actions';
+import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { layoutSteps } from '@/lib/sheet-stack';
 import { useItemEdit } from '@/lib/use-item-edit';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';

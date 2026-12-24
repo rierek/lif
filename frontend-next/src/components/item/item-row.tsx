@@ -1,6 +1,6 @@
 import type { Ref } from 'react';
 import type { ItemRowFragment } from '@/graphql/generated';
-import type { ItemAction } from '@/lib/item-actions';
+import type { ItemAction } from '@/lib/interaction-core';
 import { useWorkflow } from '@/lib/workflow';
 import { Badge } from '@/components/ui/badge';
 import { GridCell, GridRow, type RowGuides } from '@/components/ui/grid-row';

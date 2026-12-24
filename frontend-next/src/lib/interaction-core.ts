@@ -1,0 +1,112 @@
+import { WRITES_OFF, type ConnectionState } from './connection';
+
+/**
+ * The part of the interaction map that the first load needs: the types, the entries the item menu and the first keys use, the rules and
+ * the item menu. `interactions.ts` holds the whole map; lazy code imports that one.
+ */
+
+/** Where an action holds: everywhere, on one item (or the checked ones), in the item form, on the Trash page, in the Roadmap tree. */
+export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'roadmap';
+
+export interface Interaction {
+  id: string;
+  label: string;
+  /** Other names, found by typing and never shown. */
+  other?: string;
+  group: 'App' | 'Go to' | 'Item' | 'Trash' | 'Tree';
+  scope: InteractionScope;
+  /** `KeyboardEvent.key` values, or `Mod+key` (Cmd on a Mac, Ctrl elsewhere). Only keys that are built. */
+  keys?: readonly string[];
+}
+
+export const CORE_INTERACTIONS = [
+  { id: 'app.help', label: 'Show keys', group: 'App', scope: 'app', keys: ['?'] },
+  { id: 'item.open', label: 'Open', group: 'Item', scope: 'item', keys: ['Enter'] },
+  { id: 'item.scope', label: 'Scope to this item', group: 'Item', scope: 'item' },
+  { id: 'item.edit', label: 'Edit', group: 'Item', scope: 'item' },
+  { id: 'item.complete', label: 'Complete', group: 'Item', scope: 'item' },
+  { id: 'item.scrap', label: 'Scrap', group: 'Item', scope: 'item' },
+  { id: 'item.delete', label: 'Delete', group: 'Item', scope: 'item' }
+] as const satisfies readonly Interaction[];
+
+type CoreId = (typeof CORE_INTERACTIONS)[number]['id'];
+
+/** What the rules need to know of the item an action is asked for. */
+export interface ItemFacts {
+  status: string;
+  /** The status is an archive status (the item is done or dropped). */
+  archived: boolean;
+  /** It has children. */
+  container: boolean;
+}
+
+/** `true`, or why the action does not fit the item. Menus hide a refused entry; the command palette shows the reason. */
+export function allowed(id: string, { status, archived, container }: ItemFacts): true | string {
+  if (id === 'item.scope' && !container) return 'This item has no children.';
+  if ((id === 'item.complete' || id === 'item.scrap') && archived) return `This item is already ${status}.`;
+  return true;
+}
+
+/** An entry of the item menu. */
+export interface ItemAction {
+  id: ItemActionId;
+  label: string;
+  /** `danger` for a destructive action (Delete). */
+  appearance?: 'danger';
+  /** Why the action is off (a stale or refused connection); the entry shows it under its label and does nothing. */
+  disabled?: string;
+  /** `trigger` is the button that opened the menu: a dialog the action opens gives the focus back to it. */
+  run: (trigger: HTMLElement | null) => void;
+}
+
+/** The actions of the item menu. */
+export type ItemActionId = Exclude<CoreId, 'app.help'>;
+
+/** A verb that opens a dialog: `trigger` is the menu button, where the focus returns on Cancel. */
+type Ask = (id: string, trigger: HTMLElement | null) => void;
+
+/** What a host can do with an item. A host passes the verbs it has; an action is offered only for a verb that is there. */
+export interface ItemActionVerbs {
+  /** Open the item (a row menu while a click on the row checks it instead). */
+  open?: (id: string) => void;
+  /** Open the item with its edit form (the row menu; the drawer has its own pencil). */
+  edit?: (id: string) => void;
+  /** Set the list scope to the item. Pass it only when the item can scope the list (it has children). */
+  scope?: (id: string) => void;
+  /** Ask to complete the item: the host opens the Complete dialog. */
+  complete?: Ask;
+  /** Ask to scrap the item: the host opens the Scrap dialog. */
+  scrap?: Ask;
+  /** Ask to delete the item: the host opens the delete dialog. */
+  remove?: Ask;
+  /** The item is in an archive status: it has no Complete and no Scrap (they would set one). */
+  archived?: boolean;
+  /** The connection state: a write action is off while the rows may be old or the server refuses writes. */
+  connection?: ConnectionState;
+  /** Why the item itself takes no Complete or Scrap now (its conflict, an item not in the list, its form with changes), or `undefined`. */
+  itemOff?: (id: string) => string | undefined;
+}
+
+/**
+ * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", Complete, Scrap, then Delete, the destructive one,
+ * last (owner pick, beans-o0w9). An action the rules refuse is left out. Every write action is off with the reason while `connection`
+ * forbids writes; Complete and Scrap also while `itemOff` names a reason for the item (j5m4-1).
+ */
+export function itemActions(id: string, { open, edit, scope, complete, scrap, remove, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+  const off = connection === 'live' ? undefined : WRITES_OFF[connection];
+  const closeOff = off ?? itemOff?.(id);
+  // The verb `scope` is there only for an item with children; the menu shows no status name.
+  const facts = { status: '', archived, container: scope !== undefined };
+  const actions: ItemAction[] = [];
+  const add = (action: ItemActionId, run: ((trigger: HTMLElement | null) => void) | undefined, disabled?: string) => {
+    if (!run || allowed(action, facts) !== true) return;
+    actions.push({ id: action, label: CORE_INTERACTIONS.find((entry) => entry.id === action)!.label, appearance: action === 'item.delete' ? 'danger' : undefined, disabled, run });
+  };
+  add('item.open', open && (() => open(id)));
+  add('item.edit', edit && (() => edit(id)), off);
+  add('item.scope', scope && (() => scope(id)));
+  add('item.complete', complete && ((trigger) => complete(id, trigger)), closeOff);
+  add('item.scrap', scrap && ((trigger) => scrap(id, trigger)), closeOff);
+  add('item.delete', remove && ((trigger) => remove(id, trigger)), off);
+  return actions;
+}

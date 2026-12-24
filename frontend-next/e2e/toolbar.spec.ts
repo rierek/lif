@@ -19,30 +19,30 @@ test.describe('the toolbar convention', () => {
     await lif.create('Alpha');
     await app.goto('/items');
     await expect(app.items.table()).toBeVisible();
-    expect(await controls(page)).toEqual([...COMMON, 'View: List', 'View settings', 'Help']);
+    expect(await controls(page)).toEqual([...COMMON, 'View: List', 'View settings', 'Help (?)']);
   });
 
-  test('Roadmap: the same order as List; only Help names the key `?`', async ({ page, lif, app }) => {
+  test('Roadmap: the same order as List', async ({ page, lif, app }) => {
     await lif.create('Line', { type: 'milestone', status: 'in-progress' });
     await app.goto('/items?view=roadmap');
     await expect(app.roadmap.grid()).toBeVisible();
     expect(await controls(page)).toEqual([...COMMON, 'View: Roadmap', 'View settings', 'Help (?)']);
   });
 
-  test('Help in the List view opens the plain legend: types, statuses and priorities, no tree keys', async ({ page, lif, app }) => {
+  test('Help in the List view opens the legend and every key', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
-    await page.getByRole('button', { name: 'Help', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Legend', exact: true });
+    await page.getByRole('button', { name: 'Help (?)' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Legend and keys' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('region', { name: 'Keys' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Keys of the Roadmap tree' })).toContainText('Move ten rows');
     // The priorities are listed; deferred and low are arrow icons, not text symbols.
     const priorities = dialog.getByRole('region', { name: 'Priority, the symbol before a name' });
     await expect(priorities.getByText('deferred', { exact: true })).toBeVisible();
     await expect(priorities.locator('svg[data-glyph]')).toHaveCount(2);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Help (?)' })).toBeFocused();
   });
 
   test('no page has a Columns button; the cog lists the columns in List and the options in Roadmap', async ({ page, lif, app }) => {

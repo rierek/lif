@@ -2,15 +2,15 @@ import { CircleCheckBig, CircleX, EllipsisVertical, Focus, PanelRightOpen, Penci
 import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import type { ItemAction, ItemActionId } from '@/lib/item-actions';
+import type { ItemAction, ItemActionId } from '@/lib/interaction-core';
 
-/** The glyph of each action; here, not in `item-actions.ts`, so the list's first load carries no menu glyphs. */
-const GLYPH = { open: PanelRightOpen, edit: Pencil, scope: Focus, complete: CircleCheckBig, scrap: CircleX, delete: Trash2 } satisfies Record<ItemActionId, unknown>;
+/** The glyph of each action; here, not in `interactions.ts`, so the list's first load carries no menu glyphs. */
+const GLYPH = { 'item.open': PanelRightOpen, 'item.edit': Pencil, 'item.scope': Focus, 'item.complete': CircleCheckBig, 'item.scrap': CircleX, 'item.delete': Trash2 } satisfies Record<ItemActionId, unknown>;
 
 interface ItemMenuProps {
   /** The item title: the trigger is named "Actions for <title>". */
   title: string;
-  /** The actions of the item (`itemActions` of src/lib/item-actions.ts). */
+  /** The actions of the item (`itemActions` of src/lib/interactions.ts). */
   actions: readonly ItemAction[];
   /** `small` fits a row (`--row-height` hit area); `default` fits a header. */
   size?: 'default' | 'small';

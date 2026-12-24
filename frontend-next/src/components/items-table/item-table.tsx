@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
-import type { ItemAction } from '@/lib/item-actions';
+import type { ItemAction } from '@/lib/interaction-core';
 import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
 import { GroupLabel } from '@/components/ui/group-label';

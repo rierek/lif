@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
-import { itemActions } from '@/lib/item-actions';
+import { itemActions } from '@/lib/interactions';
 import { items } from '@/testing/items';
 import { ItemMenu } from './item-menu';
 

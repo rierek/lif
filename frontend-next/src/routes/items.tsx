@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark } from 'lucide-react';
-import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useContext, useMemo, useState } from 'react';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
@@ -19,6 +19,7 @@ import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
 import { ToastRegion } from '@/components/ui/toast-region';
 import { Text } from '@/components/ui/text';
+import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
@@ -30,12 +31,10 @@ import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
-// The side sheet and its content, the help dialog, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
+// The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
 // Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
 const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => m.BulkBar));
 const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
-const loadHelp = () => import('@/components/shell/help-dialog');
-const HelpDialog = lazyPart(() => loadHelp().then((m) => m.HelpDialog));
 const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 
@@ -143,13 +142,7 @@ export function ItemsPage() {
     sheet.keep(count);
   };
 
-  // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button, or on `?` in the tree.
-  const [help, setHelp] = useState(false);
-  const [helpAsked, setHelpAsked] = useState(false);
-  const askHelp = () => {
-    setHelpAsked(true);
-    setHelp(true);
-  };
+  const { openHelp, preloadHelp } = useContext(AppOverlaysContext);
   return (
     <SplitView
       docked={sheet.docked}
@@ -196,23 +189,7 @@ export function ItemsPage() {
                 }
               />
             }
-            help={
-              <>
-                <Button
-                  icon={CircleQuestionMark}
-                  label={roadmap ? 'Help (?)' : 'Help'}
-                  aria-keyshortcuts={roadmap ? '?' : undefined}
-                  onFocus={loadHelp}
-                  onPointerEnter={loadHelp}
-                  onClick={askHelp}
-                />
-                {helpAsked && (
-                  <Suspense fallback={null}>
-                    <HelpDialog open={help} onOpenChange={setHelp} tree={roadmap} trigger={false} />
-                  </Suspense>
-                )}
-              </>
-            }
+            help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
           />
           {roadmap ? (
             // Only the tree loads on demand; the header and the bar above stand at once.
@@ -232,7 +209,6 @@ export function ItemsPage() {
                 itemId={sheet.itemId}
                 onOpen={sheet.open}
                 onClose={sheet.close}
-                onHelp={askHelp}
                 onCount={setCounted}
               />
             </Suspense>

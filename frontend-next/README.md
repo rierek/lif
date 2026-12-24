@@ -1,6 +1,6 @@
 # frontend-next
 
-The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and twelve FEK items (table below). The old UI in `../frontend` is untouched. The design idea and its rules are in `../DESIGN.md`.
+The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and thirteen FEK items (table below). The old UI in `../frontend` is untouched. The design idea and its rules are in `../DESIGN.md`.
 
 - `pnpm dev` | `build` | `typecheck` | `lint` | `test` | `codegen`. `lint` fails on a root-absolute `/api` or `/assets` path in `src/` (the path gate), on a colour literal, a Tailwind palette class or a custom property declaration outside `src/styles/` (the colour gate; it also scans `../DESIGN.md`, a root `PRODUCT.md` and `.storybook/*.css`), and on a built-in status, type or priority name as a string literal (the name gate).
 - `pnpm codegen` regenerates `src/graphql/generated.ts` and `src/graphql/writes/generated.ts` from `../internal/graph/schema.graphqls` (the server has introspection off). Writes and the documents of on-demand views go into `src/graphql/writes/operations.graphql`; only lazy code imports their module (and `src/lib/mutator.ts`), so they stay out of the first load.
@@ -28,6 +28,7 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | `markdown`          | `src/components/markdown/`                    | `63c1748`  |
 | `markdown-editor`   | `src/components/markdown-editor/`             | `63c1748`  |
 | `media`             | `src/components/media/`                       | `63c1748`  |
+| `command-palette`   | `src/components/command-palette/`             | `e222fbf`  |
 | `data-table`        | `src/components/data-table/`                  | `7ea35d9`  |
 | `data-view`         | `src/components/data-view/`                   | `67f6bee`  |
 | `data-view-toolbar` | `src/components/data-view-toolbar/`           | `67f6bee`  |
@@ -39,7 +40,7 @@ Check drift, from this folder. `FEK` is the kit checkout. A line of output is a 
 
 ```sh
 FEK=<kit checkout>/registry/fek
-for i in dialog combobox markdown markdown-editor media data-table data-view data-view-toolbar theme-control; do
+for i in command-palette dialog combobox markdown markdown-editor media data-table data-view data-view-toolbar theme-control; do
   diff -rqB "$FEK/$i" "src/components/$i" | grep -v "^Only in $FEK/$i:"
 done
 for i in surface drawer; do diff -B "$FEK/$i/$i.tsx" "src/components/ui/$i.tsx"; done

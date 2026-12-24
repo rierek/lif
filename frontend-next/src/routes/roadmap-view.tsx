@@ -34,8 +34,6 @@ interface RoadmapViewProps {
   itemId: string | null;
   onOpen: (id: string) => void;
   onClose: () => void;
-  /** The `?` key asks for the help. */
-  onHelp: () => void;
   /** Called with what the tree counts, for the toolbar of the page; `null` when the view leaves. */
   onCount: (count: RoadmapCount | null) => void;
 }
@@ -45,7 +43,7 @@ interface RoadmapViewProps {
  * with the View settings (hide done, fold done runs, progress) and the help, is the page's, so it shows while this view loads. The view
  * loads on its first use, so it stays out of the first load of the page.
  */
-export default function RoadmapView({ state, onChange: change, found, settings, onSettings: setSettings, itemId, onOpen, onClose, onHelp, onCount }: RoadmapViewProps) {
+export default function RoadmapView({ state, onChange: change, found, settings, onSettings: setSettings, itemId, onOpen, onClose, onCount }: RoadmapViewProps) {
   const { hideDone, fold, progress } = settings;
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
@@ -119,7 +117,6 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
           onToggle={(row: RoadmapRow, open: boolean) => folds.setOpen(row.key, open)}
           onOpenItem={onOpen}
           onEscape={escape}
-          onHelp={onHelp}
         />
       )}
     </>

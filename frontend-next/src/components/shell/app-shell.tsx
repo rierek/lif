@@ -16,10 +16,12 @@ type AppShellProps = {
   footer?: ReactNode;
   /** The navigation across the bottom of a phone (BottomNavigation); a desktop and a tablet leave it out, and so does a phone with nothing to choose between. */
   bottomNavigation?: ReactNode;
+  /** Dialogs that belong to no page; they draw in portals. */
+  overlays?: ReactNode;
 };
 
 /** The frame of every page: navigation, top bar, main area and footer, arranged for a desktop, a tablet or a phone. */
-export function AppShell({ variant, navigation, topNavigation, main, footer, bottomNavigation }: AppShellProps) {
+export function AppShell({ variant, navigation, topNavigation, main, footer, bottomNavigation, overlays }: AppShellProps) {
   const phone = variant === 'phone';
   const bottom = phone && bottomNavigation;
   return (
@@ -50,6 +52,7 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
         {footer}
       </div>
       {bottom && <Surface level="shell" render={<div className="fixed inset-x-0 bottom-0 z-10 border-t border-border" />}>{bottomNavigation}</Surface>}
+      {overlays}
     </Surface>
   );
 }

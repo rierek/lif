@@ -64,7 +64,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort: Default', 'Ready', 'View settings', 'Help']);
+    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort: Default', 'Ready', 'View settings', 'Help (?)']);
     await expect(canvas.getByRole('button', { name: 'Ready' })).toHaveAttribute('aria-pressed', 'false');
     expect(canvas.queryByRole('button', { name: 'Blocked' })).toBeNull();
     await expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`${items.length} items`);
@@ -79,7 +79,7 @@ export const Default: Story = {
 export const varRoadmap: Story = {
   args: { views: <Views />, settings: <ViewSettingsMenu options={[{ label: 'Hide done', checked: false, onChange: () => {} }]} /> },
   play: async ({ canvasElement }) => {
-    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort: Default', 'Ready', 'View: Roadmap', 'View settings', 'Help']);
+    await expect(controls(canvasElement)).toEqual(['Search items', 'Filter', 'Sort: Default', 'Ready', 'View: Roadmap', 'View settings', 'Help (?)']);
   }
 };
 

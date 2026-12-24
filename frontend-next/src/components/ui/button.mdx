@@ -57,7 +57,7 @@ flowchart LR
   GroupLabel["GroupLabel (Molecule)"]
   Button -->|"size=small"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
-  Button --> HelpDialog
+  Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   Button -->|"type=submit, appearance=primary"| ItemCloseDialog
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]
@@ -67,7 +67,7 @@ flowchart LR
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
   Items["Items (Page)"]
-  Button --> Items
+  Button -->|"label=Help (?), aria-keyshortcuts=?"| Items
   ItemSideSheet["ItemSideSheet (Organism)"]
   Button -->|"size=small, label=Edit item"| ItemSideSheet
   LoadFailed["LoadFailed (Molecule)"]

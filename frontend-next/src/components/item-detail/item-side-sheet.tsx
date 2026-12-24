@@ -16,7 +16,7 @@ import { SideSheet, type SideSheetProps } from '@/components/ui/side-sheet';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { ValueMenu } from '@/components/ui/value-menu';
-import type { ItemAction } from '@/lib/item-actions';
+import type { ItemAction } from '@/lib/interaction-core';
 import { lazyPart } from '@/lib/lazy-part';
 import type { ItemEdit } from '@/lib/use-item-edit';
 import { DISABLED_TEXT, useItemWrite } from '@/lib/use-item-write';

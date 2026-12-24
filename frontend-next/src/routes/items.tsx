@@ -29,13 +29,16 @@ import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
-// The side sheet and its content, the help dialog, the Roadmap view and the dialogs of the item menus (Complete, Scrap, Delete with its
-// Undo message) stay out of the first load.
+// The side sheet and its content, the help dialog, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
+// Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
+const BulkBar = lazy(() => import('@/components/bulk/bulk-bar').then((m) => ({ default: m.BulkBar })));
 const ItemActionFlow = lazy(() => import('@/routes/item-action-flow'));
 const loadHelp = () => import('@/components/shell/help-dialog');
 const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })));
 const ItemDetails = lazy(() => import('@/routes/item-details'));
 const RoadmapView = lazy(() => import('@/routes/roadmap-view'));
+
+const NONE: ReadonlySet<string> = new Set();
 
 // How the list is ordered while no sort key is set (`orderRows`, the roadmap's own order); a search in the list orders by relevance.
 const LIST_ORDER = 'status, manual order, priority, type, title';
@@ -91,6 +94,11 @@ export function ItemsPage() {
     [all]
   );
   const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
+
+  // The checked rows of the List view (not on a phone). The bar drops the ones that left the view.
+  const [checked, setChecked] = useState(NONE);
+  // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
+  const [keepBar, setKeepBar] = useState(false);
 
   // Complete, Scrap and Delete: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog, and after a delete offers Undo.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
@@ -192,6 +200,11 @@ export function ItemsPage() {
               </>
             }
           />
+          {(checked.size > 0 || keepBar) && sheet.desk && (
+            <Suspense fallback={null}>
+              <BulkBar checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap} onKeep={setKeepBar} />
+            </Suspense>
+          )}
           {roadmap ? (
             // Only the tree loads on demand; the header and the bar above stand at once.
             <Suspense
@@ -215,7 +228,17 @@ export function ItemsPage() {
               />
             </Suspense>
           ) : (
-            <ItemsList state={state} onChange={change} found={found.rows} itemId={sheet.itemId} held={sheet.held} onOpen={sheet.open} verbs={{ ...verbs, edit }} />
+            <ItemsList
+              state={state}
+              onChange={change}
+              found={found.rows}
+              itemId={sheet.itemId}
+              held={sheet.held}
+              onOpen={sheet.open}
+              verbs={{ ...verbs, edit }}
+              checked={checked}
+              onCheckedChange={sheet.desk ? setChecked : undefined}
+            />
           )}
           {/* Always there, empty: a live region announces only text that arrives after it. The message of a delete is rendered into it. */}
           <ToastRegion>

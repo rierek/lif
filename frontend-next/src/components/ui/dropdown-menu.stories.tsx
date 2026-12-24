@@ -166,6 +166,8 @@ export const interactionKeyboard: Story = {
     within(canvasElement).getByRole('button', { name: 'Actions' }).focus();
     await userEvent.keyboard('{ArrowDown}');
     await screen.findByRole('menu', {}, LAZY);
+    // Base UI highlights the first entry a frame after the menu shows; a key before that is lost.
+    await waitFor(() => expect(screen.getAllByRole('menuitem')[0]).toHaveFocus());
     await userEvent.keyboard('{ArrowDown}{Enter}');
     await expect(run).toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());

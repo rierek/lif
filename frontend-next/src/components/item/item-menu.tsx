@@ -1,11 +1,11 @@
-import { CircleCheckBig, CircleX, EllipsisVertical, Focus, Pencil, Trash2 } from 'lucide-react';
+import { CircleCheckBig, CircleX, EllipsisVertical, Focus, PanelRightOpen, Pencil, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { ItemAction, ItemActionId } from '@/lib/item-actions';
 
 /** The glyph of each action; here, not in `item-actions.ts`, so the list's first load carries no menu glyphs. */
-const GLYPH = { edit: Pencil, scope: Focus, complete: CircleCheckBig, scrap: CircleX, delete: Trash2 } satisfies Record<ItemActionId, unknown>;
+const GLYPH = { open: PanelRightOpen, edit: Pencil, scope: Focus, complete: CircleCheckBig, scrap: CircleX, delete: Trash2 } satisfies Record<ItemActionId, unknown>;
 
 interface ItemMenuProps {
   /** The item title: the trigger is named "Actions for <title>". */

@@ -24,6 +24,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Items["Items (Page)"]:::self
+  BulkBar["BulkBar (Organism)"]
+  BulkBar --> Items
   Button["Button (Atom)"]
   Button --> Items
   HelpDialog["HelpDialog (Organism)"]

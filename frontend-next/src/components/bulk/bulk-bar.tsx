@@ -1,0 +1,120 @@
+import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { tagOptions } from '@/components/find/facet-state';
+import { WRITES_OFF } from '@/lib/connection';
+import { liveStore, type Row } from '@/lib/live-store';
+import { mutator } from '@/lib/mutator';
+import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import { useWorkflow } from '@/lib/workflow';
+import { BulkLinkMenu } from './bulk-link-menu';
+import { bulkChanges, checkedRows, linkIndex, type BulkField, type LinkField } from './bulk-model';
+import { BulkPanel } from './bulk-panel';
+import { BulkParentMenu } from './bulk-parent-menu';
+import { BulkTagMenu } from './bulk-tag-menu';
+import { BulkValueMenu } from './bulk-value-menu';
+import { useBulkRun } from './use-bulk-run';
+
+type BulkBarProps = {
+  /** The checked item IDs. The bar drops the ones the view no longer shows. */
+  checked: ReadonlySet<string>;
+  /** The next set of checked IDs: the ones that left the view dropped, or none after Clear. */
+  onCheckedChange: (checked: ReadonlySet<string>) => void;
+  /** The rows of the current result: the bar counts and changes only the checked ones among them. */
+  rows: readonly Row[];
+  /** Another view shows: no row counts as checked and the bar draws nothing; it keeps the last change for Undo. */
+  hidden?: boolean;
+  /**
+   * `true` while a write runs or there is something to show or to undo: the page then keeps the bar although no row is checked (a change can
+   * move the checked rows out of the view, and the push of the list can do so before the answer of the write arrives).
+   */
+  onKeep: (keep: boolean) => void;
+};
+
+/**
+ * The bar above the list while rows are checked: status, type, priority, tags, parent, blocked by and blocking of all of them at once,
+ * what the last change did, and Undo of it. Each change is one `updateItems` with the etags of the rows.
+ */
+export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false, onKeep }: BulkBarProps) {
+  const workflow = useWorkflow();
+  const connection = useConnectionState();
+  const { rows: live } = useSnapshot();
+  const rows = useMemo(() => checkedRows(checked, hidden ? [] : result), [checked, hidden, result]);
+  // PO3: a row that left the view (filter, search, delete, a live change) is unchecked, and stays so when it returns.
+  useLayoutEffect(() => {
+    if (rows.length !== checked.size) onCheckedChange(new Set(rows.map((row) => row.id)));
+  }, [rows, checked, onCheckedChange]);
+  const { busy, outcome, run, again, dismiss, undo } = useBulkRun(rows);
+  useEffect(() => onKeep(busy || outcome !== null || undo !== null), [onKeep, busy, outcome, undo]);
+  // The bar and the button that closed it are gone: the focus is on the page then, so it goes to the list.
+  useEffect(
+    () => () => {
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>('[role="grid"] tbody tr[tabindex="0"]')?.focus();
+    },
+    []
+  );
+  const tags = useMemo(() => tagOptions(live.values()), [live]);
+  // The table takes the height that is left below it and measures on a resize; the bar above it changes that height.
+  useLayoutEffect(() => {
+    window.dispatchEvent(new Event('resize'));
+  }, [hidden, outcome, rows.length > 0]);
+  if (hidden) return null;
+
+  const reason = connection === 'live' ? null : WRITES_OFF[connection];
+  const off = reason ?? (busy ? 'A bulk change is being written.' : null);
+  const set = (field: BulkField, value: string) => void run((current) => bulkChanges(current, field, value, workflow.defaults.priority));
+  const link = (field: LinkField, id: string) => void run((current) => bulkChanges(current, field, id, '', linkIndex(liveStore.getSnapshot().rows.values())));
+  const create = (title: string, type: string) =>
+    void run(
+      (current, created) => (created ? bulkChanges(current, 'parent', created.id) : []),
+      async () => {
+        const item = await mutator.createItem({ title, type });
+        return { id: item.id, title: item.title };
+      }
+    );
+  const changes = (field: BulkField) => (value: string) => bulkChanges(rows, field, value, workflow.defaults.priority).length;
+
+  return (
+    <BulkPanel
+      count={rows.length}
+      reason={reason}
+      busy={busy}
+      onClear={() => {
+        onCheckedChange(new Set());
+        onKeep(false);
+      }}
+      onUndo={undo ?? undefined}
+      outcome={outcome}
+      titleOf={(id) => live.get(id)?.title ?? ''}
+      onAgain={again}
+      onDismiss={dismiss}
+    >
+      <BulkValueMenu
+        label="Status"
+        choices={workflow.statuses.filter((entry) => !entry.archive).map((entry) => ({ value: entry.name, glyph: entry.glyph }))}
+        total={rows.length}
+        changes={changes('status')}
+        disabled={off}
+        onPick={(value) => set('status', value)}
+      />
+      <BulkValueMenu
+        label="Type"
+        choices={workflow.types.map((entry) => ({ value: entry.name, glyph: entry.glyph }))}
+        total={rows.length}
+        changes={changes('type')}
+        disabled={off}
+        onPick={(value) => set('type', value)}
+      />
+      <BulkValueMenu
+        label="Priority"
+        choices={workflow.priorities.map((entry) => ({ value: entry.name }))}
+        total={rows.length}
+        changes={changes('priority')}
+        disabled={off}
+        onPick={(value) => set('priority', value)}
+      />
+      <BulkTagMenu rows={rows} options={tags} disabled={off} onAdd={(tag) => set('addTags', tag)} onRemove={(tag) => set('removeTags', tag)} />
+      <BulkParentMenu rows={rows} disabled={off} onPick={(id) => set('parent', id)} onClear={() => set('parent', '')} onCreate={create} />
+      <BulkLinkMenu direction="blockedBy" rows={rows} disabled={off} onAdd={(id) => link('addBlockedBy', id)} onRemove={(id) => link('removeBlockedBy', id)} />
+      <BulkLinkMenu direction="blocking" rows={rows} disabled={off} onAdd={(id) => link('addBlocking', id)} onRemove={(id) => link('removeBlocking', id)} />
+    </BulkPanel>
+  );
+}

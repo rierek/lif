@@ -1,0 +1,77 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './popover.stories';
+
+<Meta of={Stories} />
+
+# Popover
+
+## Purpose
+
+A panel under a button for a search field and its rows, where a menu cannot hold a field: the Tags, Parent, Blocked by and Blocking menus of the bulk bar.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Popover["Popover (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, size=small, appearance=ghost"| Popover
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| Popover
+  Text["Text (Atom)"]
+  Text -->|"variant=meta"| Popover
+  BulkLinkMenu["BulkLinkMenu (Molecule)"]
+  Popover --> BulkLinkMenu
+  BulkParentMenu["BulkParentMenu (Molecule)"]
+  Popover --> BulkParentMenu
+  BulkTagMenu["BulkTagMenu (Molecule)"]
+  Popover --> BulkTagMenu
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A menu (DropdownMenu) takes no text field, so this is a Base UI popover on the menu surface.
+- `PopoverHeading` and `PopoverRow` are its parts.
+
+## Variants
+
+None.
+
+## States
+
+### Off
+
+#### Purpose
+
+Off with a reason: nothing opens.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+Enter, Space or a click open the panel and the focus goes to its first control. Escape closes it and returns the focus. A disabled button keeps the focus and names the reason.
+
+<Canvas of={Stories.interactionKeyboard} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

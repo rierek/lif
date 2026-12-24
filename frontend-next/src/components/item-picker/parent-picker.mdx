@@ -28,6 +28,8 @@ flowchart LR
   ItemPicker --> ParentPicker
   Text["Text (Atom)"]
   Text -->|"variant=meta"| ParentPicker
+  BulkParentMenu["BulkParentMenu (Molecule)"]
+  ParentPicker -->|"label=Parent of the checked items, autoFocus=true"| BulkParentMenu
   ParentField["ParentField (Molecule)"]
   ParentPicker -->|"label=New parent, autoFocus=true"| ParentField
   classDef self stroke-width:3px

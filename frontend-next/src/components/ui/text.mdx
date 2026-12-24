@@ -28,6 +28,12 @@ flowchart LR
   Text["Text (Atom)"]:::self
   Alert["Alert (Molecule)"]
   Text -->|"variant=body, tone=danger, variant=label"| Alert
+  BulkLinkMenu["BulkLinkMenu (Molecule)"]
+  Text -->|"variant=meta, variant=id, tone=dim"| BulkLinkMenu
+  BulkPanel["BulkPanel (Molecule)"]
+  Text -->|"variant=id, tone=dim, variant=meta"| BulkPanel
+  BulkTagMenu["BulkTagMenu (Molecule)"]
+  Text -->|"variant=meta"| BulkTagMenu
   ConflictBanner["ConflictBanner (Molecule)"]
   Text -->|"variant=meta, role=status"| ConflictBanner
   DeleteImpact["DeleteImpact (Molecule)"]
@@ -72,6 +78,8 @@ flowchart LR
   Text -->|"variant=body, variant=id, variant=description"| ParentField
   ParentPicker["ParentPicker (Molecule)"]
   Text -->|"variant=meta"| ParentPicker
+  Popover["Popover (Molecule)"]
+  Text -->|"variant=meta"| Popover
   PriorityLabel["PriorityLabel (Molecule)"]
   Text -->|"variant=label, variant=meta"| PriorityLabel
   RoadmapView["RoadmapView (Page)"]

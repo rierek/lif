@@ -42,43 +42,55 @@ function DropdownMenuContent({ children, align = 'end' }: { children: ReactNode;
   );
 }
 
-/** One action: a glyph and its label in one row. `danger` sets both in the danger colour. An action that is off shows its reason under the label. */
+/** One action: a glyph and its label in one row, `detail` at its end. `danger` sets both in the danger colour. An action that is off shows its reason under the label. */
 function DropdownMenuItem({
   glyph,
   children,
+  detail,
   appearance,
   disabled,
   onClick
 }: {
   glyph?: Glyph;
   children: string;
+  /** A short note at the end of the row, such as what a pick would change; it is part of the entry's name. */
+  detail?: string;
   appearance?: 'danger';
-  /** Why the action is off: the entry takes no click and shows the reason under its label (a touch screen has no tooltip); the reason is its description. */
-  disabled?: string;
+  /**
+   * Why the action is off: the entry takes no click and shows the reason under its label (a touch screen has no tooltip); the reason is
+   * its description. `true`: off with no reason line, where `detail` already says why.
+   */
+  disabled?: string | true;
   onClick: () => void;
 }) {
-  const reason = useId();
+  const id = useId();
+  const reason = typeof disabled === 'string' ? disabled : undefined;
   return (
     <Menu.Item
       data-slot="dropdown-menu-item"
       data-appearance={appearance}
       disabled={disabled !== undefined}
-      aria-label={disabled === undefined ? undefined : children}
-      aria-describedby={disabled === undefined ? undefined : reason}
+      aria-label={reason === undefined ? undefined : children}
+      aria-describedby={reason === undefined ? undefined : id}
       onClick={onClick}
-      className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger', disabled !== undefined && 'py-1')}
+      className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger', reason !== undefined && 'py-1')}
     >
       {glyph && <Icon glyph={glyph} size="small" />}
       <span className="grid">
         <Text variant="body" tone={appearance}>
           {children}
         </Text>
-        {disabled !== undefined && (
-          <Text variant="meta" id={reason}>
-            {disabled}
+        {reason !== undefined && (
+          <Text variant="meta" id={id}>
+            {reason}
           </Text>
         )}
       </span>
+      {detail !== undefined && (
+        <span className="ml-auto pl-4">
+          <Text variant="meta">{detail}</Text>
+        </span>
+      )}
     </Menu.Item>
   );
 }

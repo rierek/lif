@@ -1,0 +1,114 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './bulk-panel.stories';
+
+<Meta of={Stories} />
+
+# BulkPanel
+
+## Purpose
+
+The frame of the bulk bar above the list: the count, Clear, Undo, the menus and what the last change did.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  BulkPanel["BulkPanel (Molecule)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert --> BulkPanel
+  Button["Button (Atom)"]
+  Button -->|"appearance=link, size=small"| BulkPanel
+  Text["Text (Atom)"]
+  Text -->|"variant=id, tone=dim, variant=meta"| BulkPanel
+  BulkBar["BulkBar (Organism)"]
+  BulkPanel --> BulkBar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A success is a polite status; a refusal or a stop is an alert that names each item with its reason.
+
+## Variants
+
+None.
+
+## States
+
+### Done
+
+#### Purpose
+
+A written change.
+
+#### Preview
+
+<Canvas of={Stories.stateDone} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Refused
+
+#### Purpose
+
+Nothing was written.
+
+#### Preview
+
+<Canvas of={Stories.stateRefused} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Partial
+
+#### Purpose
+
+The write stopped midway.
+
+#### Preview
+
+<Canvas of={Stories.statePartial} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Off
+
+#### Purpose
+
+Writes are off.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The bar is a region named "Bulk changes". A button that goes away with its press hands the focus to the count.
+
+<Canvas of={Stories.interactionUndo} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

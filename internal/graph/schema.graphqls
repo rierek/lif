@@ -160,8 +160,9 @@ type Query {
 
   """
   The saved views of the project, from views.yml in the store directory.
-  Without the file: the starter views In progress, To review (when that status
-  is configured) and Blocked. An unparsable file is an error.
+  Without the file: the starter views Ready, In progress, To review (the two
+  status views when their status is configured) and Roadmap. An unparsable file
+  is an error.
   """
   views: SavedViews!
 }

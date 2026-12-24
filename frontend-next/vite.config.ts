@@ -61,14 +61,9 @@ export default defineConfig({
   // Relative asset URLs: lif-serve injects <base href> per request (internal/web/embed.go).
   base: './',
   // The polyfill (0.2 KB of the first load) serves browsers without <link rel=modulepreload>; they only lose a loading hint.
-  // The preload lists name every chunk a lazy part imports and sit in the first load (0.3 KB): only the drawer and the Roadmap,
-  // which a person waits for, keep theirs; the other parts fetch their imports one hop later.
-  build: {
-    modulePreload: {
-      polyfill: false,
-      resolveDependencies: (file, deps) => (/item-details|roadmap-view/.test(file) ? deps : deps.filter((dep) => dep.endsWith('.css')))
-    }
-  },
+  // The preload lists name every chunk a lazy part imports and sit in the first load (0.55 KB), so only style sheets stay in them: a
+  // lazy part fetches its script imports one or two hops later (the Roadmap four), from the same machine.
+  build: { modulePreload: { polyfill: false, resolveDependencies: (_file, deps) => deps.filter((dep) => dep.endsWith('.css')) } },
   // A run of the e2e suite gives its dev servers their own optimizer cache (run.sh), so two runs at once do not share one.
   cacheDir: process.env.LIF_VITE_CACHE || undefined,
   plugins: [devBase(), react(), tailwindcss(), noGraphqlParser(), firstLoadGuard(), shippedModuleGuard()],

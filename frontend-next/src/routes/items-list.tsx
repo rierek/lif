@@ -1,10 +1,11 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
 import { ItemTable } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
 import { itemActions, type ItemActionVerbs } from '@/lib/item-actions';
+import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
@@ -13,7 +14,7 @@ import { useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 
-const FoundNothing = lazy(() => import('@/components/find/found-nothing').then((m) => ({ default: m.FoundNothing })));
+const FoundNothing = lazyPart(() => import('@/components/find/found-nothing').then((m) => m.FoundNothing));
 
 interface ItemsListProps {
   state: DataViewState;

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyPart } from '@/lib/lazy-part';
 import { useBlocked, useBlockedSettled } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
 import { useItem, useSnapshot } from '@/lib/use-items';
@@ -23,7 +24,7 @@ import { ItemLink, type ItemNav } from './item-link';
 import { ItemMeta } from './item-meta';
 
 // The whole description opens in a dialog that stays out of the first load.
-const DescriptionModal = lazy(() => import('./description-modal').then((m) => ({ default: m.DescriptionModal })));
+const DescriptionModal = lazyPart(() => import('./description-modal').then((m) => m.DescriptionModal));
 
 /** The label of a link the other item lists, so a person knows where to change it. */
 const OTHER_SIDE = 'on the other item';

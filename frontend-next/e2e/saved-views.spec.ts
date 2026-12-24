@@ -462,6 +462,58 @@ test.describe('desk', () => {
     await expect(message(page).getByRole('button', { name: 'Dismiss' })).toHaveCount(1);
   });
 
+  test('a name typed for a view deleted elsewhere stays in its box with the conflict text', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING, TODO]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await button(page, 'Save as new view').click();
+    await nameBox(page).fill('Mine');
+    writeViews(lif.lifPath, [TODO]);
+    await nameBox(page).press('Enter');
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('The views changed elsewhere and were loaded again. Save once more to keep your change.');
+    await expect(nameBox(page)).toHaveValue('Mine');
+    await nameBox(page).press('Enter');
+    await expect(title(page)).toHaveText('Mine');
+    expect(stored(lif.lifPath)).toContain('Mine');
+  });
+
+  test('a change from elsewhere waits while a message offers Undo', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await button(page, 'Save').click();
+    await expect(message(page)).toContainText('Saved “In progress”.');
+    writeViews(lif.lifPath, [{ ...DOING, name: 'Theirs', query: 'f.status=todo' }]);
+    await refocus(page);
+    await expect(title(page)).toHaveText('Theirs');
+    await expect(message(page)).toContainText('Saved “In progress”.');
+    await expect(message(page)).not.toContainText('changed elsewhere');
+    await message(page).getByRole('button', { name: 'Dismiss' }).click();
+    await expect(message(page)).toContainText('“Theirs” was changed elsewhere. Discard loads the new version.');
+  });
+
+  test('a failed Undo of a delete is said, also once another message has taken its place', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/graphql*', async (route) => {
+      if (!(route.request().postData() ?? '').includes('mutation RestoreItem')) return route.continue();
+      await held;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'the store is locked' }] }) });
+    });
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await app.items.rowMenu('Sv Beta').click();
+    await app.items.menuEntry('Delete').click();
+    await app.items.deleteDialog().getByRole('button', { name: 'Move to trash' }).click();
+    await message(page).getByRole('button', { name: 'Undo' }).click();
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await button(page, 'Save').click();
+    await expect(message(page)).toContainText('Saved “In progress”.');
+    release();
+    await message(page).getByRole('button', { name: 'Dismiss' }).click();
+    await expect(message(page)).toContainText('Could not restore “Sv Beta”: ');
+  });
+
   test('checked rows: the title line of a changed view stays above the bar and no row moves', async ({ page, app }) => {
     await app.goto('/items?f.status=in-progress&saved=in-progress');
     await (await toolbar(page).openSearch()).fill('Sv');

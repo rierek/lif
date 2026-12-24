@@ -38,10 +38,18 @@ describe('sameList', () => {
     expect(sameList(query, '')).toBe(false);
   });
 
-  // A wide list hides the tags by itself, a narrow one Type, Blocked, Priority and ID too. The compare knows neither width.
-  it('reads both queries with the same columns: what a narrow list hides by itself is still a change when the address says it', () => {
+  // A wide list hides the tags by itself, a narrow one Type, Blocked, Priority and ID too. A column the person switched counts at
+  // either width, also where the other width would do the same by itself.
+  it.each([
+    ['show=type', 'a column switched on in a narrow list'],
+    ['hide=type', 'a column switched off in a wide list'],
+    ['show=tags', 'the tags switched on']
+  ])('differs by %s (%s), whatever the width', (query) => {
+    expect(sameList(query, '')).toBe(false);
+  });
+
+  it('takes a choice both widths make anyway as none', () => {
     expect(sameList('hide=tags', '')).toBe(true);
-    expect(sameList('hide=type&hide=blocked&hide=priority&hide=id&hide=tags', '')).toBe(false);
   });
 });
 

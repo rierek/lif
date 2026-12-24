@@ -33,7 +33,10 @@ export interface ViewsState {
   elsewhere: number;
   /** Read since the first part showed views again: only then is a view the address names and the list lacks really gone. */
   fresh: boolean;
+  /** What an action of the person did. */
   message: Message | null;
+  /** What happened elsewhere; it waits for a message with Undo to end. */
+  notice: Message | null;
   /** The new place of a moved view, said but not shown. */
   moved: string;
   /** The entry that is a name box, and whether its menu asked for it. */
@@ -42,7 +45,7 @@ export interface ViewsState {
   drag: { id: string; over: string | null; after: boolean } | null;
 }
 
-let state: ViewsState = { views: null, home: null, version: '', error: null, elsewhere: 0, fresh: false, message: null, moved: '', renaming: null, drag: null };
+let state: ViewsState = { views: null, home: null, version: '', error: null, elsewhere: 0, fresh: false, message: null, notice: null, moved: '', renaming: null, drag: null };
 /** Writes started and answered: a load that overlaps one may hold the older set and is dropped. */
 let writes = 0;
 const listeners = new Set<() => void>();
@@ -83,16 +86,10 @@ export const publishSet = (set: ViewsSet) => publish({ views: set.views, home: s
 /** A load under way answers with a set that may be older than the write: it is dropped. */
 export const holdLoads = () => void writes++;
 
-/** How long a message stands, as after a delete. */
-const SHOWN_MS = 10_000;
-let shown: ReturnType<typeof setTimeout> | undefined;
-
-/** Shows a message, with Undo when there is one; it takes the place of the one before. `null` takes it away. */
-export function say(text: string | null, undo?: () => void): void {
-  clearTimeout(shown);
-  publish({ message: text === null ? null : { text, undo } });
-  if (text !== null) shown = setTimeout(() => publish({ message: null }), SHOWN_MS);
-}
+/** Says what an action did, with Undo when there is one; it takes the place of the message before. `null` takes it away. */
+export const say = (text: string | null, undo?: () => void) => publish({ message: text === null ? null : { text, undo } });
+/** Says what happened elsewhere, without an action of the person. */
+export const tell = (text: string | null) => publish({ notice: text === null ? null : { text } });
 
 /** Loads now and watches for the two signals to load again. Returns the stop. */
 function start(): () => void {

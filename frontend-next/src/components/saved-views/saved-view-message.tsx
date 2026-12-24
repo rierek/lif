@@ -1,23 +1,23 @@
 import { Suspense } from 'react';
 import { lazyPart } from '@/lib/lazy-part';
-import { say, useViews } from './store';
+import { say, tell, useViews } from './store';
 
 const Toast = lazyPart(() => import('@/components/ui/toast').then((m) => m.Toast));
 
-/** The message of the views: saved, deleted, the new home page. The frame of the app renders it once, so it stands on every page. */
+/** The messages of the views: saved, deleted, the new home page, changed elsewhere. The frame of the app renders them once, so they stand on every page. */
 export function SavedViewMessage() {
-  const { message } = useViews();
-  if (!message) return null;
+  const { message, notice } = useViews();
   // One Undo per message: the message goes with the press.
   const undo =
-    message.undo &&
+    message?.undo &&
     (() => {
       say(null);
       message.undo!();
     });
   return (
     <Suspense fallback={null}>
-      <Toast message={message.text} onUndo={undo} onDismiss={() => say(null)} />
+      {message && <Toast message={message.text} onUndo={undo} onDismiss={() => say(null)} />}
+      {notice && <Toast message={notice.text} waits onDismiss={() => tell(null)} />}
     </Suspense>
   );
 }

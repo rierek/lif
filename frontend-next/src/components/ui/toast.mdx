@@ -32,8 +32,10 @@ flowchart LR
   Text -->|"variant=body"| Toast
   ToastRegion["ToastRegion (Layout)"]
   ToastRegion --> Toast
+  ItemActionFlow["ItemActionFlow (Page)"]
+  Toast -->|"waits=true"| ItemActionFlow
   SavedViewMessage["SavedViewMessage (Molecule)"]
-  Toast --> SavedViewMessage
+  Toast -->|"waits=true"| SavedViewMessage
   TrashNotice["TrashNotice (Organism)"]
   Toast --> TrashNotice
   classDef self stroke-width:3px

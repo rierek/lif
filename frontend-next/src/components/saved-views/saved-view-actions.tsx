@@ -31,19 +31,22 @@ export interface SavedViewActionsProps {
  * that differs, so the first paint does not carry it.
  */
 export function SavedViewActions({ phone, unsaved }: SavedViewActionsProps) {
-  const { search, view, open, changed } = useOpenView();
+  const { views, search, savedId, view, open, changed } = useOpenView();
   const workflow = useWorkflow();
   const off = OFF[useConnectionState()];
   const navigate = useNavigate();
   const [naming, setNaming] = useState(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // Another view: what was typed or said about the one before goes.
-  const [shownId, setShownId] = useState(view?.id);
-  if (shownId !== view?.id) {
-    setShownId(view?.id);
-    setNaming(false);
-    setProblem(null);
+  // The address moved to another view: what was typed or said about the one before goes. A view that vanished from the list (deleted
+  // elsewhere) is no move: a name being typed stays.
+  const [shownId, setShownId] = useState(savedId);
+  if (shownId !== savedId) {
+    setShownId(savedId);
+    if (savedId !== null || views?.some((v) => v.id === shownId)) {
+      setNaming(false);
+      setProblem(null);
+    }
   }
 
   const query = queryOf(search);

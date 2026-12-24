@@ -8,7 +8,7 @@ import { lazyPart } from '@/lib/lazy-part';
 import { queryOf, sameList, withoutGone } from '@/lib/saved-views';
 import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
-import { currentViews, say, useOpenView, useViewKeys } from './store';
+import { currentViews, tell, useOpenView, useViewKeys } from './store';
 
 // Saving and the sheet of the phone load with their first use.
 const SavedViewActions = lazyPart(() => import('./saved-view-actions').then((m) => m.SavedViewActions));
@@ -43,8 +43,8 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
     seen.current = { elsewhere, view };
     if (elsewhere === before.elsewhere || !before.view || before.view.id !== savedId) return;
     const now = currentViews().find((v) => v.id === savedId);
-    if (!now) say(`“${before.view.name}” was deleted elsewhere. The list keeps its filters.`);
-    else if (now.query !== before.view.query) say(`“${now.name}” was changed elsewhere. Discard loads the new version.`);
+    if (!now) tell(`“${before.view.name}” was deleted elsewhere. The list keeps its filters.`);
+    else if (now.query !== before.view.query) tell(`“${now.name}” was changed elsewhere. Discard loads the new version.`);
   }, [elsewhere, view, savedId]);
 
   // An address that names no view (deleted, or never there) is the plain list with these filters.

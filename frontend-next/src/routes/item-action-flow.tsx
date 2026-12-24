@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ItemCloseDialog } from '@/components/item-detail/item-close-dialog';
 import { ItemDeleteDialog } from '@/components/item-detail/item-delete-dialog';
 import { TrashNotice } from '@/components/trash/trash-notice';
+import { Toast } from '@/components/ui/toast';
 import { useSnapshot } from '@/lib/use-items';
 import { focusList } from '@/lib/use-return-focus';
 
@@ -55,12 +56,15 @@ export default function ItemActionFlow({ ask, path, onKeep }: ItemActionFlowProp
     }
   }, [rows]);
   const closeNotice = useCallback(() => setTrashed(null), []);
+  // A failed Undo whose notice was replaced by another message.
+  const [failure, setFailure] = useState<string | null>(null);
 
   return (
     <>
       {open?.kind === 'delete' && <ItemDeleteDialog id={open.id} onClose={giveBack} onDeleted={deleted} />}
       {open && open.kind !== 'delete' && <ItemCloseDialog key={`${open.kind}:${open.id}`} id={open.id} kind={open.kind} onClose={giveBack} onDone={giveBack} />}
-      {trashed && <TrashNotice key={trashed.count} item={trashed} onClose={closeNotice} />}
+      {trashed && <TrashNotice key={trashed.count} item={trashed} onClose={closeNotice} onFailed={setFailure} />}
+      {failure && <Toast message={failure} waits onDismiss={() => setFailure(null)} />}
     </>
   );
 }

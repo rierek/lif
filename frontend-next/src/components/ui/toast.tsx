@@ -12,39 +12,71 @@ type ToastProps = {
   message: string;
   /** The Undo button: leave it out for a message alone. */
   onUndo?: () => void;
-  /** Undo is on its way: a second press would do nothing. */
+  /** Undo is on its way: a second press would do nothing, and the message stays until it is done. */
   undoing?: boolean;
+  /** A message the person did not ask for: it lets one that offers Undo, or holds the focus, end first. */
+  waits?: boolean;
   /** The Dismiss button, and what a host calls when the time is up. */
   onDismiss: () => void;
 };
 
-/** Closes the message that shows now: there is one at a time, so the next one takes its place. */
-let dismissShown: (() => void) | undefined;
+/** How long a message stays, in milliseconds. */
+const SHOWN_MS = 10_000;
+
+/** The message that shows now: there is one at a time. */
+let current: { dismiss: () => void; holds: () => boolean } | undefined;
+/** Takes the turn of a message that waits for the current one to end. */
+let waiting: (() => void) | undefined;
 
 /**
  * A small message: it says what happened and may offer Undo. It places itself in the `ToastRegion` of the app (the bottom corner, a
- * live region), so it moves nothing, and it dismisses the message that stood there. The host takes it away after a few seconds (or when
- * Dismiss is pressed); it is no modal and takes no focus.
+ * live region), so it moves nothing, and it dismisses the message that stood there (`waits`: it lets that one end first). It asks its
+ * host to take it away after ten seconds, or when Dismiss is pressed; it is no modal and takes no focus.
  */
-export function Toast({ message, onUndo, undoing = false, onDismiss }: ToastProps) {
+export function Toast({ message, onUndo, undoing = false, waits = false, onDismiss }: ToastProps) {
   // `null`: no region around (a story of the message alone), it shows where it stands.
   const [region, setRegion] = useState<HTMLElement | null>();
   useLayoutEffect(() => setRegion(document.getElementById(MESSAGES_ID)), []);
-  const latest = useRef(onDismiss);
+  const [turn, setTurn] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const latest = useRef({ onDismiss, onUndo });
   useEffect(() => {
-    latest.current = onDismiss;
+    latest.current = { onDismiss, onUndo };
   });
   useEffect(() => {
-    const mine = () => latest.current();
-    dismissShown?.();
-    dismissShown = mine;
-    return () => {
-      if (dismissShown === mine) dismissShown = undefined;
+    const me = {
+      dismiss: () => latest.current.onDismiss(),
+      holds: () => latest.current.onUndo !== undefined || !!box.current?.contains(document.activeElement)
     };
-  }, []);
-  if (region === undefined) return null;
-  const box = (
-    <div className={cn(MENU_SURFACE, 'pointer-events-auto flex max-w-md items-center gap-3 p-3')}>
+    const take = () => {
+      current?.dismiss();
+      current = me;
+      setTurn(true);
+    };
+    if (waits && current?.holds()) waiting = take;
+    else take();
+    return () => {
+      if (waiting === take) waiting = undefined;
+      if (current !== me) return;
+      current = undefined;
+      // Not at once: a message that takes the place of this one claims it first.
+      queueMicrotask(() => {
+        if (current) return;
+        const next = waiting;
+        waiting = undefined;
+        next?.();
+      });
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the turn is taken once, when the message appears
+  // The ten seconds start when the message shows, and again with a new sentence.
+  useEffect(() => {
+    if (!turn || undoing) return;
+    const timer = setTimeout(() => latest.current.onDismiss(), SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [turn, message, undoing]);
+  if (region === undefined || !turn) return null;
+  const shown = (
+    <div ref={box} className={cn(MENU_SURFACE, 'pointer-events-auto flex max-w-md items-center gap-3 p-3')}>
       <Text variant="body">{message}</Text>
       {onUndo && (
         <Button appearance="link" size="small" icon={Undo2} disabled={undoing} onClick={onUndo}>
@@ -54,5 +86,5 @@ export function Toast({ message, onUndo, undoing = false, onDismiss }: ToastProp
       <Button size="small" icon={X} label="Dismiss" onClick={onDismiss} />
     </div>
   );
-  return region ? createPortal(box, region) : box;
+  return region ? createPortal(shown, region) : shown;
 }

@@ -13,7 +13,7 @@ const loadEditor = () => import('./description-editor').then((module) => (editor
 // The box: beside the fields it fills the height the form leaves (`--main-h`), at least 16rem; in one column it grows with its text from
 // 8rem to half the screen, then scrolls inside. CodeMirror's own styles are in no CSS layer, so these rules are important.
 const EDITOR_BOX = [
-  'flex min-h-0 flex-col @3xl:min-h-64 @3xl:flex-1 [&>div:last-of-type]:min-h-0 [&>div:last-of-type]:flex-1',
+  'flex min-h-0 min-w-0 flex-col [&>div]:min-w-0 @3xl:min-h-64 @3xl:flex-1 [&>div:last-of-type]:min-h-0 [&>div:last-of-type]:flex-1',
   '[&_.cm-editor]:max-h-[50dvh]! [&_.cm-editor]:min-h-32! @3xl:[&_.cm-editor]:h-full! @3xl:[&_.cm-editor]:max-h-none!',
   '[&_.cm-scroller]:overflow-auto!',
   // On a phone the toolbar is one row that scrolls sideways, with buttons a finger can hit.
@@ -68,7 +68,7 @@ export function DescriptionField({ value, error, onRetry, onShown, onChange, dis
       role="group"
       aria-labelledby={labelId}
       data-base-ui-swipe-ignore
-      className="flex min-h-0 flex-1 flex-col gap-1"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-1"
       onKeyDown={(event: KeyboardEvent) => {
         // The editor's own Escape (a list, a menu, leaving Tab's indent) has run by now; the form and the drawer do not get it.
         if (event.key === 'Escape') event.stopPropagation();

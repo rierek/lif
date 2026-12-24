@@ -157,7 +157,7 @@ export const stateItemGone: Story = {
     facts: { reason: 'not-live', saving: false, refused: false, dirty: true, saved: false },
     description: description(true),
     banner: (
-      <Alert appearance="banner" heading="This item left the list (deleted or archived on disk). Your changes were not saved." actions={<CopyButton text="What the form has to do." what="the description" />}>
+      <Alert appearance="banner" heading="This item left the list (deleted or archived on disk). Your changes were not saved." actions={<CopyButton text="What the form has to do." what="the description" label="Copy the description" />}>
         Copy what you need before you close the form. If the item comes back, you can go on here.
       </Alert>
     )

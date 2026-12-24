@@ -153,7 +153,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
         <Alert
           appearance="banner"
           heading="This item left the list (deleted or archived on disk). Your changes were not saved."
-          actions={text && <CopyButton text={text.draft} what="the description" />}
+          actions={text && <CopyButton text={text.draft} what="the description" label="Copy the description" />}
           data-testid="gone-banner"
         >
           Copy what you need before you close the form. If the item comes back, you can go on here.

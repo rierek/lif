@@ -68,7 +68,7 @@ export function DetailGrid({ lead, side, main, foot, fill = false, ...data }: De
     <div
       key={typeof child === 'object' && child !== null && 'key' in child && child.key !== null ? child.key : index}
       data-main={filled || undefined}
-      className={cn('grid @3xl:col-start-1', filled && '@3xl:h-(--fill-main) @3xl:min-h-72 @3xl:grid-rows-[minmax(0,1fr)]')}
+      className={cn('grid grid-cols-1 @3xl:col-start-1', filled && '@3xl:h-(--fill-main) @3xl:min-h-72 @3xl:grid-rows-[minmax(0,1fr)]')}
     >
       {child}
     </div>

@@ -181,7 +181,10 @@ test('a deleted item keeps the typed text to copy, Save off; when it comes back 
   await expect(app.edit.title()).toHaveAttribute('aria-disabled', 'true');
   expect(await editorText(app)).toBe(`${SEED} my draft`);
   // `force`: the box says it is off, and the text in it must still be there to select.
-  await editor(app).locator('.cm-line').first().click({ clickCount: 3, force: true });
+  const line = editor(app).locator('.cm-line').first();
+  // To the middle: the foot lies over the lower edge of the sheet.
+  await line.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await line.click({ clickCount: 3, force: true });
   expect(await page.evaluate(() => window.getSelection()?.toString())).toContain(`${SEED} my draft`);
   lif.run(['trash', 'restore', id]);
   await expect(gone).toHaveCount(0);

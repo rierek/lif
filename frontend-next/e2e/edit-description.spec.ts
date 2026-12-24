@@ -62,6 +62,13 @@ test('the editor loads with the form, not before, and the read view has no edit 
   const before = scripts.length;
   await openForm(app);
   expect(scripts.filter((url) => EDITOR_CHUNK.test(url))).toHaveLength(1);
+  // The toolbar scrolls by itself: the sheet never does sideways, also on a phone.
+  const overflow = await app.edit.form().evaluate((form) => {
+    let box = form.parentElement!;
+    while (!/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement!;
+    return box.scrollWidth - box.clientWidth;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
   console.log('scripts of the form:', scripts.slice(before).map((url) => url.split('/').pop()).join(' '));
   await expect(app.edit.form()).toContainText('Markdown · 2 tasks, 1 done');
   await expect(app.edit.form().getByRole('button', { name: /^(Save|Cancel)$/ })).toHaveCount(2);

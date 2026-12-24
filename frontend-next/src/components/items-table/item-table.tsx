@@ -50,7 +50,8 @@ export interface ItemTableProps {
 
 /**
  * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows. A section heading folds:
- * click, Enter or Space on its row, and h or ArrowLeft folds it, l or ArrowRight unfolds it, like the Roadmap tree.
+ * click or Enter on its row, and h or ArrowLeft folds it, l or ArrowRight unfolds it, like the Roadmap tree. Space folds it too while
+ * the table has no boxes; with boxes (`onCheckedChange`) Space on a row checks it, on a heading its whole section.
  * The host (the items page) has already searched and filtered `rows`.
  */
 export function ItemTable({ rows, loading, filtered, state, onStateChange, actions, empty, selected, onOpen, checked = NONE, onCheckedChange }: ItemTableProps) {
@@ -151,7 +152,8 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         onViewStateChange={change}
         narrowed
         toolbarRow={false}
-        virtual={{ rowHeight: ROW_HEIGHT, maxHeight }}
+        // Under a coarse pointer a row with a box holds its 44 px target.
+        virtual={{ rowHeight: onCheckedChange && matchMedia('(pointer: coarse)').matches ? 45 : ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
         rowActions={(line) =>
           line.kind === 'item'
@@ -163,6 +165,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         checked={shownKeys}
         onCheckedChange={onCheckedChange && ((next) => onCheckedChange(pickChecked(lines, checked, shownKeys, next)))}
         checkable={(line) => line.kind === 'item' || line.ids.length > 0}
+        checkInRange={(line) => line.kind === 'item'}
         checkLabel={(line) => (line.kind === 'item' ? `Select ${line.row.title}` : `Select all ${line.status.name}`)}
         checkMixed={(line) => line.kind === 'section' && !shownKeys.has(lineKey(line)) && line.ids.some((id) => checked.has(id))}
         checkVisibility="when-needed"

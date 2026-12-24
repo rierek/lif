@@ -112,6 +112,8 @@ export interface DataTableProps<T> {
   checkLabel?: (row: T) => string
   /** A box that stands for several rows and has only some of them checked: it shows the mixed state (a group row). */
   checkMixed?: (row: T) => boolean
+  /** `false`: a Shift range passes over the row's box, which is checked only by itself (a group row). Default: every box takes part. */
+  checkInRange?: (row: T) => boolean
   /**
    * When the boxes show. `"always"` (default): every box. `"when-needed"`: a row's box shows on hover, on keyboard focus in the row and, once any
    * row is checked, on every row; the header box likewise on hover or keyboard focus in the table. Touch screens (no hover) show them always.
@@ -171,7 +173,7 @@ const MIN_REST = 160
 /** The row-actions column of a virtual table, in px: the 32 px button and 4 px of padding on each side. */
 const ACTIONS_WIDTH = 40
 /** The checkbox column, in px: the 16 px box and 12 px of padding on each side. */
-const CHECK_WIDTH = 40
+const CHECK_WIDTH = 44
 const fixedMinWidth = <T,>(columns: readonly Column<T>[], actions: boolean, check: boolean): number =>
   columns.reduce((sum, c) => sum + (c.width ?? MIN_REST), (actions ? ACTIONS_WIDTH : 0) + (check ? CHECK_WIDTH : 0))
 const CHECKBOX = cn("size-4 accent-brand", FOCUS)
@@ -407,14 +409,15 @@ function BodyRow<T>({
       ref={ref}
       tabIndex={tabIndex}
       aria-rowindex={index + 2}
-      aria-selected={selected}
+      aria-selected={check ? (check.able ? check.checked : undefined) : selected}
+      aria-current={selected ? "true" : undefined}
       aria-keyshortcuts={onOpen ? "Shift+Enter" : undefined}
       onFocus={onFocus}
       onKeyDown={onKeyDown}
       style={height === undefined ? undefined : { height }}
       onClick={() => onSelect?.(data)}
       onDoubleClick={() => onOpen?.(data)}
-      className={cn("group/row cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : check?.checked ? "bg-inset" : "hover:bg-inset", surface && !check?.checked && SURFACE[surface])}
+      className={cn("group/row cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : check?.checked ? "bg-inset" : check && !surface ? "hover:bg-group" : "hover:bg-inset", surface && !check?.checked && SURFACE[surface])}
     >
       {heading !== undefined ? (
         <td colSpan={span} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis")}>
@@ -425,8 +428,8 @@ function BodyRow<T>({
         {check && (
           <td className="select-none border-b border-border p-0 align-top" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
             {check.able && (
-              // The label is the cell: the whole 40 px cell takes the tap, not only the 16 px box.
-              <label className="block cursor-pointer px-3 py-2">
+              // The label is the cell: the whole cell takes the tap, not only the 16 px box; under a coarse pointer it is 44 by 44 px.
+              <label className="block cursor-pointer px-3 py-2 pointer-coarse:p-3.5">
                 <input
                   ref={(el) => {
                     box.current = el
@@ -438,7 +441,7 @@ function BodyRow<T>({
                   checked={check.checked}
                   // Shift is on the click that changes the box, also from the keyboard (Shift+Space on the box).
                   onChange={(e) => check.toggle((e.nativeEvent as MouseEvent).shiftKey === true)}
-                  className={cn(CHECKBOX, "mt-0.5 block", check.quiet && QUIET_ROW)}
+                  className={cn(CHECKBOX, "mt-0.5 block pointer-coarse:mt-0", check.quiet && QUIET_ROW)}
                 />
               </label>
             )}
@@ -499,6 +502,7 @@ export function DataTable<T>({
   checkable,
   checkLabel,
   checkMixed,
+  checkInRange,
   checkVisibility = "always",
 }: DataTableProps<T>) {
   const labels = useMemo<TableLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
@@ -598,10 +602,11 @@ export function DataTable<T>({
   const emit = (next: Set<string>) => onCheckedChange?.(next)
   const toggleCheck = (key: string, range: boolean) => {
     const next = new Set(checkedKeys)
+    const inRange = (row: Row<Features, Rec<T>>) => ableRow(row) && (checkInRange?.(row.original) ?? true)
     const from = range && checkAnchor.current !== null ? sorted.findIndex((r) => r.id === checkAnchor.current) : -1
     const to = sorted.findIndex((r) => r.id === key)
-    if (from >= 0 && to >= 0) {
-      for (let i = Math.min(from, to); i <= Math.max(from, to); i++) if (ableRow(sorted[i]!)) next.add(sorted[i]!.id)
+    if (from >= 0 && to >= 0 && inRange(sorted[to]!)) {
+      for (let i = Math.min(from, to); i <= Math.max(from, to); i++) if (inRange(sorted[i]!)) next.add(sorted[i]!.id)
     } else {
       if (!next.delete(key)) next.add(key)
       checkAnchor.current = key
@@ -732,7 +737,7 @@ export function DataTable<T>({
         </div>
       ) : (
         <div ref={scrollRef} className={virtual ? "overflow-auto [overflow-anchor:none]" : "contents"} style={virtual ? { maxHeight: virtual.maxHeight } : undefined} onScroll={virtual ? (e) => (top.current = e.currentTarget.scrollTop) : undefined}>
-          <table role="grid" aria-label={label} aria-rowcount={sorted.length + 1} className={cn("group/table isolate w-full border-separate border-spacing-0 text-sm text-text", virtual && "table-fixed")} style={virtual ? { minWidth: fixedMinWidth(visible, !!rowActions, checking) } : undefined}>
+          <table role="grid" aria-multiselectable={checking || undefined} aria-label={label} aria-rowcount={sorted.length + 1} className={cn("group/table isolate w-full border-separate border-spacing-0 text-sm text-text", virtual && "table-fixed")} style={virtual ? { minWidth: fixedMinWidth(visible, !!rowActions, checking) } : undefined}>
             {virtual && (
               // A virtual table mounts only some rows. Auto layout would measure the columns from them and move the edges while you scroll.
               <colgroup>
@@ -746,18 +751,24 @@ export function DataTable<T>({
             <thead ref={headRef}>
               <tr aria-rowindex={1}>
                 {checking && (
-                  <th scope="col" className={cn(HEAD, "w-10", virtual && HEAD_FIXED)}>
-                    <input
-                      type="checkbox"
-                      aria-label={labels.checkAll ?? "Select all rows"}
-                      checked={ableKeys.length > 0 && checkedHere === ableKeys.length}
-                      ref={(el) => {
-                        if (el) el.indeterminate = checkedHere > 0 && checkedHere < ableKeys.length
-                      }}
-                      disabled={ableKeys.length === 0}
-                      onChange={toggleAll}
-                      className={cn(CHECKBOX, "block", quiet && QUIET_HEAD)}
-                    />
+                  <th scope="col" className={cn(HEAD, "w-11 pointer-coarse:p-0", virtual && HEAD_FIXED)}>
+                    <label className="block cursor-pointer pointer-coarse:p-3.5">
+                      <input
+                        type="checkbox"
+                        aria-label={labels.checkAll ?? "Select all rows"}
+                        checked={ableKeys.length > 0 && checkedHere === ableKeys.length}
+                        ref={(el) => {
+                          // Mixed: some boxes of the result are checked, or a group box has a part of its rows (which are not rows here).
+                          if (el)
+                            el.indeterminate =
+                              checkedHere < ableKeys.length &&
+                              (checkedHere > 0 || (checkedKeys.size > 0 && sorted.some((r) => ableRow(r) && checkMixed?.(r.original))))
+                        }}
+                        disabled={ableKeys.length === 0}
+                        onChange={toggleAll}
+                        className={cn(CHECKBOX, "block", quiet && QUIET_HEAD)}
+                      />
+                    </label>
                   </th>
                 )}
                 {table.getVisibleLeafColumns().map((leaf) => {

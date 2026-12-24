@@ -34,18 +34,17 @@ export function checkedKeys(lines: readonly Line[], checked: ReadonlySet<string>
 
 /**
  * The checked items after the table changed `shown` (`checkedKeys`) to `next`. A section key stands for all items of the section, also
- * folded ones. It counts when the change picks that box alone, or every line (the header box, Mod+A) or no line (the header box off);
- * a Shift range that only crosses a heading picks no group. Escape (an empty `next`) clears all.
+ * folded ones; the table changes it only through the section's own box, the header box or Mod+A, never through a Shift range
+ * (`checkInRange`). Escape (an empty `next`) clears all.
  */
 export function pickChecked(lines: readonly Line[], checked: ReadonlySet<string>, shown: ReadonlySet<string>, next: ReadonlySet<string>): ReadonlySet<string> {
   if (next.size === 0) return next;
-  const has = (line: Line) => next.has(lineKey(line));
-  const changed = lines.filter((line) => has(line) !== shown.has(lineKey(line)));
-  const groups = changed.length === 1 || !lines.some(has) || lines.every((line) => has(line) || (line.kind === 'section' && line.ids.length === 0));
   const result = new Set(checked);
-  for (const line of changed) {
-    for (const id of line.kind === 'item' ? [line.row.id] : groups ? line.ids : []) {
-      if (has(line)) result.add(id);
+  for (const line of lines) {
+    const on = next.has(lineKey(line));
+    if (on === shown.has(lineKey(line))) continue;
+    for (const id of line.kind === 'item' ? [line.row.id] : line.ids) {
+      if (on) result.add(id);
       else result.delete(id);
     }
   }

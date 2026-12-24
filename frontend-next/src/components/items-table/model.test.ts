@@ -61,10 +61,6 @@ describe('checked rows', () => {
     expect(pick(['a', 'b', 'c', 'd'], () => new Set(['a', 'b']))).toEqual([]);
   });
 
-  it('a range that only crosses a heading picks no group', () => {
-    expect(pick([], () => new Set(['section:shipped', 'c']))).toEqual(['c']);
-  });
-
   it('unchecking one item of a full section keeps the others', () => {
     expect(pick(['c', 'd'], (shown) => (shown.delete('c'), shown))).toEqual(['d']);
   });

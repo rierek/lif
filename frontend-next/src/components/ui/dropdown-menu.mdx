@@ -31,11 +31,15 @@ flowchart LR
   Icon["Icon (Atom)"]
   Icon -->|"size=small"| DropdownMenu
   Text["Text (Atom)"]
-  Text -->|"variant=body"| DropdownMenu
+  Text -->|"variant=body, variant=meta"| DropdownMenu
   AppSettingsPopup["AppSettingsPopup (Molecule)"]
   DropdownMenu --> AppSettingsPopup
+  BulkValueMenu["BulkValueMenu (Molecule)"]
+  DropdownMenu --> BulkValueMenu
   ItemMenu["ItemMenu (Molecule)"]
   DropdownMenu --> ItemMenu
+  ValueMenu["ValueMenu (Molecule)"]
+  DropdownMenu --> ValueMenu
   ViewSettingsPopup["ViewSettingsPopup (Molecule)"]
   DropdownMenu --> ViewSettingsPopup
   ViewSwitcher["ViewSwitcher (Molecule)"]
@@ -47,7 +51,7 @@ flowchart LR
 
 ## Decisions & Information
 
-None recorded.
+- A `DropdownMenuItem` that is off (`disabled` with its reason) shows the reason as a second line under its label and names it as its description. A tooltip alone reaches no touch screen (review of beans-saaw, 5cc254c).
 
 ### Information
 

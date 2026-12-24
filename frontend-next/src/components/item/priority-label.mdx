@@ -32,6 +32,8 @@ flowchart LR
   Text -->|"variant=label, variant=meta"| PriorityLabel
   HelpDialog["HelpDialog (Organism)"]
   PriorityLabel -->|"symbolOnly=true"| HelpDialog
+  ItemEditForm["ItemEditForm (Organism)"]
+  PriorityLabel -->|"salient=true"| ItemEditForm
   ItemMeta["ItemMeta (Molecule)"]
   PriorityLabel -->|"salient=true"| ItemMeta
   ItemTable["ItemTable (Organism)"]

@@ -16,7 +16,7 @@ const DEFAULT_LABELS: DialogLabels = { close: "Close" }
 // Narrow screens: every size fills the viewport edge to edge.
 const popupVariants = cva(
   [
-    "fixed top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-border bg-modal text-text outline-none",
+    "fixed top-1/2 left-1/2 z-45 flex -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-border bg-modal text-text outline-none",
     "max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0",
     "transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
   ],
@@ -70,7 +70,8 @@ function Dialog({ trigger, title, description, size = "md", footer, labels: cust
     <DialogPrimitive.Root {...root}>
       {trigger && <DialogPrimitive.Trigger render={trigger} />}
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Backdrop className="fixed inset-0 min-h-dvh bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
+        {/* forceRender: Base UI drops the scrim of a dialog inside the React tree of a drawer. */}
+        <DialogPrimitive.Backdrop forceRender className="fixed inset-0 z-45 min-h-dvh bg-scrim transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
         <DialogPrimitive.Popup className={cn(popupVariants({ size }), className)} initialFocus={initialFocus} finalFocus={finalFocus}>
           <header className="flex shrink-0 items-start gap-4 border-b border-border px-6 py-4">
             {headerStart}
@@ -102,4 +103,3 @@ function Dialog({ trigger, title, description, size = "md", footer, labels: cust
 
 export { Dialog }
 export type { DialogLabels, DialogProps, DialogSize }
-

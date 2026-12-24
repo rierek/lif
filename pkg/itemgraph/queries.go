@@ -1,9 +1,12 @@
 package itemgraph
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/rierek/lif/internal/gitutil"
 	"github.com/rierek/lif/pkg/item"
@@ -11,7 +14,8 @@ import (
 	"github.com/rierek/lif/pkg/itemgraph/model"
 )
 
-// ErrUnknownRoot marks a descendantsOf filter whose root item does not exist.
+// ErrUnknownRoot marks a descendantsOf, eligibleParentFor or eligibleLinkFor
+// filter that names an item that does not exist.
 var ErrUnknownRoot = errors.New("unknown item")
 
 // Item returns a single item by ID, or nil if not found.
@@ -23,13 +27,35 @@ func (r *CoreResolver) Item(ctx context.Context, id string) (*item.Item, error) 
 	return b, err
 }
 
+// ExtraKeys lists every extra key name carried by at least one item, archived
+// items included, ordered by the number of items carrying it, then by name.
+func (r *CoreResolver) ExtraKeys(ctx context.Context) ([]*model.ExtraKeyUse, error) {
+	counts := map[string]int{}
+	for _, b := range r.Core.All() {
+		for name := range b.Extra {
+			counts[name]++
+		}
+	}
+	uses := make([]*model.ExtraKeyUse, 0, len(counts))
+	for name, count := range counts {
+		uses = append(uses, &model.ExtraKeyUse{Name: name, Count: count})
+	}
+	slices.SortFunc(uses, func(a, b *model.ExtraKeyUse) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), strings.Compare(a.Name, b.Name))
+	})
+	return uses, nil
+}
+
 // Items returns a filtered, sorted list of items.
 func (r *CoreResolver) Items(ctx context.Context, filter *model.ItemFilter) ([]*item.Item, error) {
-	result, _, err := r.filtered(filter)
+	result, searched, err := r.filtered(filter)
 	if err != nil {
 		return nil, err
 	}
 	r.sortItems(result)
+	if searched {
+		r.Core.HoistID(result, *filter.Search)
+	}
 	return result, nil
 }
 
@@ -54,9 +80,9 @@ func (r *CoreResolver) ItemIDs(ctx context.Context, filter *model.ItemFilter) ([
 // filtered returns the items matching filter, unsorted. searched reports
 // that filter.Search was set, so the order is the search relevance order.
 func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, searched bool, err error) {
-	if filter != nil && filter.DescendantsOf != nil && *filter.DescendantsOf != "" {
-		if _, ok := r.Core.NormalizeID(*filter.DescendantsOf); !ok {
-			return nil, false, fmt.Errorf("descendantsOf: %w %q", ErrUnknownRoot, *filter.DescendantsOf)
+	if filter != nil {
+		if err := r.checkFilterIDs(filter); err != nil {
+			return nil, false, err
 		}
 	}
 	if filter != nil && filter.Search != nil && *filter.Search != "" {
@@ -69,6 +95,37 @@ func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, s
 		items = r.Core.All()
 	}
 	return ApplyFilter(items, filter, r.Core), searched, nil
+}
+
+// checkFilterIDs answers an error naming the field and the ID for the first
+// item ID in filter that does not exist.
+func (r *CoreResolver) checkFilterIDs(filter *model.ItemFilter) error {
+	known := func(field, id string) error {
+		if id == "" {
+			return nil
+		}
+		if _, ok := r.Core.NormalizeID(id); !ok {
+			return fmt.Errorf("%s: %w %q", field, ErrUnknownRoot, id)
+		}
+		return nil
+	}
+	if filter.DescendantsOf != nil {
+		if err := known("descendantsOf", *filter.DescendantsOf); err != nil {
+			return err
+		}
+	}
+	for _, id := range filter.EligibleParentFor {
+		if id == "" {
+			return fmt.Errorf("eligibleParentFor: %w %q", ErrUnknownRoot, id)
+		}
+		if err := known("eligibleParentFor", id); err != nil {
+			return err
+		}
+	}
+	if filter.EligibleLinkFor != nil {
+		return known("eligibleLinkFor", *filter.EligibleLinkFor)
+	}
+	return nil
 }
 
 // sortItems sorts using the same logic as CLI and TUI.

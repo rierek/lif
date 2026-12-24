@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -261,14 +260,6 @@ func TestItemIdsChanged(t *testing.T) {
 	got, _ = recvWithin(t, ch, time.Second, "the set after an archive")
 	if !slices.Equal(got, []string{"t2"}) {
 		t.Fatalf("set after archive = %v, want [t2]", got)
-	}
-}
-
-func TestItemIdsChangedInvalidFilterIsError(t *testing.T) {
-	resolver, _ := setupTestResolver(t)
-	_, err := resolver.Subscription().ItemIdsChanged(context.Background(), &model.ItemFilter{Search: stringPtr(`"abc`)})
-	if err == nil || !strings.Contains(err.Error(), `"abc`) {
-		t.Fatalf("error = %v, want one naming the search text", err)
 	}
 }
 

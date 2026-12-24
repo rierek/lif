@@ -1,11 +1,11 @@
 import { StatusIndicator } from '@/components/ui/status-indicator';
-import type { ConnectionState } from '@/lib/connection';
+import { WRITES_OFF, type ConnectionState } from '@/lib/connection';
 import { useConnectionState } from '@/lib/use-items';
 
 const LABEL: Record<ConnectionState, { text: string; hint: string; tone: 'success' | 'warning' | 'info' }> = {
   live: { text: 'Live', hint: 'The list follows the files as they change.', tone: 'success' },
-  stale: { text: 'Stale', hint: 'The list may be out of date. Changes are paused.', tone: 'warning' },
-  'read-only': { text: 'Read-only', hint: 'The server refuses changes.', tone: 'info' }
+  stale: { text: 'Stale', hint: WRITES_OFF.stale, tone: 'warning' },
+  'read-only': { text: 'Read-only', hint: WRITES_OFF['read-only'], tone: 'info' }
 };
 
 /** The one indicator of the live feed. The text names the state; the colour only supports it. */

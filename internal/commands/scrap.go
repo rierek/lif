@@ -7,7 +7,7 @@ import (
 	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/internal/ui"
 	"github.com/rierek/lif/pkg/item"
-	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/spf13/cobra"
 )
 
@@ -15,12 +15,6 @@ var (
 	scrapReason string
 	scrapJSON   bool
 )
-
-// scrapTargetStatus is the status scrap writes on success (RunE below) and
-// the status scrapCmd's completion narrowing excludes as already-there, so
-// the write path and the completion predicate can never drift onto two
-// different literals (beans-j5so).
-const scrapTargetStatus = "scrapped"
 
 var scrapCmd = &cobra.Command{
 	Use:   "scrap <id> [id...]",
@@ -45,26 +39,21 @@ the first item is written, so an unknown ID leaves the whole batch alone.`,
 		}
 
 		// Validate the status
-		if !cfg.IsValidStatus(scrapTargetStatus) {
-			return cmdError(scrapJSON, output.ErrValidation, "invalid status: %s (must be %s)", scrapTargetStatus, strings.Join(cfg.StatusNames(), ", "))
+		if !cfg.IsValidStatus(itemgraph.StatusScrapped) {
+			return cmdError(scrapJSON, output.ErrValidation, "invalid status: %s (must be %s)", itemgraph.StatusScrapped, strings.Join(cfg.StatusNames(), ", "))
 		}
 
-		// Build the update input
-		status := scrapTargetStatus
-		input := model.UpdateItemInput{
-			Status: &status,
-		}
-
-		// Append the reason section. Resolved once, before the loop: with
-		// "-" this reads stdin, which can only be drained once.
-		appendText, err := resolveAppendContent(scrapReason)
+		// Build the update input. Resolved once, before the loop: with "-"
+		// this reads stdin, which can only be drained once.
+		reason, err := resolveAppendContent(scrapReason)
 		if err != nil {
 			return cmdError(scrapJSON, output.ErrValidation, "failed to resolve reason: %v", err)
 		}
-		reasonSection := "## Reason for Scrapping\n\n" + appendText
-		input.BodyMod = &model.BodyModification{
-			Append: &reasonSection,
+		input, err := itemgraph.ScrapInput(reason)
+		if err != nil {
+			return cmdError(scrapJSON, output.ErrValidation, "%s", err)
 		}
+		status := itemgraph.StatusScrapped
 
 		if err := preflightStatusPolicy(targets, status, nil); err != nil {
 			return mutationError(scrapJSON, err)
@@ -96,7 +85,7 @@ func RegisterScrapCmd(root *cobra.Command) {
 	// valid action. A completed item stays offered: scrap remains a valid
 	// way to close out a completed item differently (beans-j5so).
 	scrapCmd.ValidArgsFunction = completionUnboundedFiltered(func(b *item.Item) bool {
-		return b.Status != scrapTargetStatus
+		return b.Status != itemgraph.StatusScrapped
 	})
 	root.AddCommand(scrapCmd)
 }

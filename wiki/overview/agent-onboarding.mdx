@@ -56,7 +56,7 @@ Outside a Lif project, `lif prime` prints nothing and exits with code 0. Run `li
 ## Rules for agents
 
 - Run `lif complete` only when every todo in the body is checked off.
-- `lif delete` is destructive and cascades to references. Do not pass `-f`, or `--json` (which implies `-f`), unless the user wants an unconditional delete.
+- `lif delete` moves the item to the trash (`lif trash restore <id>` brings it back) and removes references to it from other items. Do not pass `-f`, or `--json` (which implies `-f`), unless the user wants an unconditional delete. `lif trash empty` removes for good.
 - Run `lif archive` only when asked.
 - Prefer `--blocked-by` for new dependent work.
 - Commit item files in the same commit as the code they track.

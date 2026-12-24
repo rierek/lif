@@ -88,6 +88,11 @@ func (r *itemResolver) Children(ctx context.Context, obj *item.Item, filter *mod
 	return r.CoreResolver.ItemChildren(ctx, obj, filter)
 }
 
+// IncomingLinks is the resolver for the incomingLinks field.
+func (r *itemResolver) IncomingLinks(ctx context.Context, obj *item.Item) ([]*itemcore.IncomingLink, error) {
+	return r.CoreResolver.ItemIncomingLinks(ctx, obj)
+}
+
 // ImplicitStatus is the resolver for the implicitStatus field.
 func (r *itemResolver) ImplicitStatus(ctx context.Context, obj *item.Item) (*string, error) {
 	return r.CoreResolver.ItemImplicitStatus(ctx, obj)
@@ -108,9 +113,61 @@ func (r *mutationResolver) UpdateItem(ctx context.Context, id string, input mode
 	return r.CoreResolver.UpdateItem(ctx, id, input)
 }
 
+// UpdateItems is the resolver for the updateItems field.
+func (r *mutationResolver) UpdateItems(ctx context.Context, changes []*model.ItemChangeInput) ([]*item.Item, error) {
+	batch := make([]itemgraph.ItemChange, len(changes))
+	for i, c := range changes {
+		batch[i] = itemgraph.ItemChange{ID: c.ID, Input: *c.Input}
+	}
+	return r.CoreResolver.UpdateItems(ctx, batch)
+}
+
 // DeleteItem is the resolver for the deleteItem field.
-func (r *mutationResolver) DeleteItem(ctx context.Context, id string) (bool, error) {
-	return r.CoreResolver.DeleteItem(ctx, id)
+func (r *mutationResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
+	return r.CoreResolver.DeleteItem(ctx, id, ifMatch)
+}
+
+// RestoreItem is the resolver for the restoreItem field.
+func (r *mutationResolver) RestoreItem(ctx context.Context, id string) (*itemgraph.RestoreResult, error) {
+	return r.CoreResolver.RestoreItem(ctx, id)
+}
+
+// EmptyTrash is the resolver for the emptyTrash field.
+func (r *mutationResolver) EmptyTrash(ctx context.Context, before *time.Time) (int, error) {
+	return r.CoreResolver.EmptyTrash(ctx, before)
+}
+
+// CompleteItem is the resolver for the completeItem field.
+func (r *mutationResolver) CompleteItem(ctx context.Context, id string, summary *string, commit *string, ifMatch *string) (*item.Item, error) {
+	var text, ref string
+	if summary != nil {
+		text = *summary
+	}
+	if commit != nil {
+		ref = strings.TrimSpace(*commit)
+	}
+	input := itemgraph.CompleteInput(text)
+	input.IfMatch = ifMatch
+	var opts []itemcore.UpdateOption
+	if ref != "" {
+		// Resolved before any write: an unknown ref must leave the item alone.
+		sha, err := gitutil.ResolveCommit(r.ProjectRoot, ref)
+		if err != nil {
+			return nil, itemcore.Invalid("%s", err)
+		}
+		opts = append(opts, itemcore.WithExtraOps(map[string]any{r.Core.Config().GetCommitField(): sha}, nil))
+	}
+	return r.CoreResolver.UpdateItem(ctx, id, input, opts...)
+}
+
+// ScrapItem is the resolver for the scrapItem field.
+func (r *mutationResolver) ScrapItem(ctx context.Context, id string, reason string, ifMatch *string) (*item.Item, error) {
+	input, err := itemgraph.ScrapInput(reason)
+	if err != nil {
+		return nil, err
+	}
+	input.IfMatch = ifMatch
+	return r.CoreResolver.UpdateItem(ctx, id, input)
 }
 
 // SetParent is the resolver for the setParent field.
@@ -521,6 +578,16 @@ func (r *mutationResolver) OpenInEditor(ctx context.Context, workspaceID string)
 	go cmd.Wait()
 
 	return true, nil
+}
+
+// TrashedItems is the resolver for the trashedItems field.
+func (r *queryResolver) TrashedItems(ctx context.Context) ([]*itemcore.TrashEntry, error) {
+	return r.CoreResolver.TrashedItems(ctx)
+}
+
+// ExtraKeys is the resolver for the extraKeys field.
+func (r *queryResolver) ExtraKeys(ctx context.Context) ([]*model.ExtraKeyUse, error) {
+	return r.CoreResolver.ExtraKeys(ctx)
 }
 
 // Item is the resolver for the item field.

@@ -41,7 +41,7 @@ curl -s -X POST http://localhost:8080/api/graphql \
 
 One schema file holds the item operations and, next to them, operations for `lif-serve` only: worktrees, agent sessions, terminal, file changes and diffs, run and stop, open in editor. In the CLI mode the mutations of that group fail (`worktree support not available`, `agent manager not available`, `terminal support not available`). Some query-only fields of the group still answer in the CLI when they need no manager, such as `{ agentEnabled }`.
 
-Item operations: `item`, `items`, `createItem`, `updateItem`, `deleteItem`, `setParent`, `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`, `archiveItem`, `saveItem`, `saveDirtyItems`, and the subscription `itemChanged`.
+Item operations: `item`, `items`, `createItem`, `updateItem`, `updateItems`, `deleteItem`, `completeItem`, `scrapItem`, `restoreItem`, `emptyTrash`, `trashedItems`, `extraKeys`, `setParent`, `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`, `archiveItem`, `saveItem`, `saveDirtyItems`, and the subscription `itemChanged`.
 
 `status`, `type` and `priority` are plain `String` fields, not enums. Valid values come from the [configuration](../configuration/). Custom scalars: `Time`, `Map`.
 
@@ -53,6 +53,7 @@ Main fields of `Item`:
 | `status`, `type`, `priority`, `tags`, `order` | Classification. |
 | `createdAt`, `updatedAt` | Timestamps (`Time`). |
 | `parent`, `children`, `blocking`, `blockedBy` | Relationships; the lists take their own `filter`. |
+| `incomingLinks` | The items that link to this one, archived ones included: `kind` (`parent`, `blocking` or `blocked_by`) and `item`. A delete removes these links. |
 | `etag` | Hash of the file; pass it as `ifMatch`. |
 | `isDirty` | Unsaved changes in memory. |
 | `implicitStatus`, `implicitStatusFrom` | Status derived from children or blockers. |
@@ -62,6 +63,7 @@ Main fields of `Item`:
 
 - `item(id: ID!)`: full ID or short ID without prefix. Returns `null` if nothing matches.
 - `items(filter: ItemFilter)`: all matching items, in the default sort order of `lif list`.
+- `trashedItems`: the deleted items that wait in the trash, newest first: `id`, `title`, `type`, `deletedAt`.
 - `projectName`, `mainBranch`: project data.
 - `statuses`, `types`, `priorities`: the configured names in config order. Each entry has `name` and `color`: a tone name such as `green`, a lowercase `#rrggbb` or `#rgb` code, or an empty string when the config sets no valid color. The web UI reads them.
 
@@ -74,16 +76,31 @@ Main fields of `Item`:
 | Parent | `hasParent`, `noParent`, `parentId` |
 | Links | `hasBlocking`, `noBlocking`, `blockingId`, `hasBlockedBy`, `noBlockedBy`, `blockedById` |
 | Blocked state | `isBlocked`, `isExplicitlyBlocked`, `isImplicitlyBlocked`, `excludeImplicitTerminal` |
+| Eligibility | `eligibleParentFor`, `eligibleParentForType`, `eligibleLinkFor` |
 
 Set fields combine with AND; values inside one list are OR. The nested `children`, `blocking` and `blockedBy` fields ignore `search`.
+
+The eligibility fields let the server decide what a picker offers; they work in `items`, `itemIds` and `itemIdsChanged` and combine with `search`, which keeps the relevance order in `itemIds`:
+
+- `eligibleParentFor: [ID!]`: the items that may become the parent of all the named items. The type is a valid parent type for each of them, it is none of them nor a descendant of one, and its own status is not an archive status.
+- `eligibleParentForType: String`: the same type and archive rule for a new item of that type, with nothing to exclude. Both fields set: both rules hold.
+- `eligibleLinkFor: ID`: the items that may be a `blocking` or `blockedBy` target of the named item: not the item, not its descendants, not its ancestors.
+
+An unknown ID in `eligibleParentFor` or `eligibleLinkFor` is an error naming the field and the ID, as for `descendantsOf`. The CLI and TUI pickers use the same two rules (`itemcore.ParentRule`, `itemcore.LinkRule`).
 
 `ready: true` is the filter of `lif next` and `lif list --ready`, applied by the server with the same function (`ApplyReadyFilter`): not blocked (an ancestor's blocker counts), `excludeImplicitTerminal: true`, `excludeStatus` with `in-progress`, `draft` and every archive status, and `excludeType` with every container type (rank 1 to 3). It adds to the other fields of the filter; with `isBlocked: true` nothing matches.
 
 ## Mutations
 
 - `createItem(input: CreateItemInput!)`: `title`, `type`, `status`, `priority`, `tags`, `body`, `parent`, `blocking`, `blockedBy`, `prefix`.
-- `updateItem(id, input: UpdateItemInput!)`: the same fields, plus `addTags`/`removeTags`, `bodyMod`, `order`, `ifMatch`. Only supplied fields change.
-- `deleteItem(id)`: removes incoming links in other items automatically.
+- `updateItem(id, input: UpdateItemInput!)`: the same fields, plus `addTags`/`removeTags`, `bodyMod`, `order`, `setExtra`/`unsetExtra`, `ifMatch`. Only supplied fields change.
+- Extra keys: `setExtra: [{key, value}]` writes string values and `unsetExtra: [key]` removes keys (a key the item lacks is ignored), in the same write as the other fields. An empty or reserved front matter key, a key in both lists, in `setExtra` also the key `<<`, a key with control characters, line breaks or a byte order mark or above 256 bytes and a key named twice, or a value above 65536 bytes is a `VALIDATION_ERROR` and nothing is written. The query `extraKeys { name count }` lists every extra key in use, archived items included, by count descending, then name. `updateItems` takes both fields and checks them before the first write.
+- `updateItems(changes: [ItemChangeInput!]!)`: one `updateItem` per item, `ItemChangeInput` is `{id, input}` and the `input` carries its own `ifMatch`. Every change is checked before the first write: the item exists, its ID occurs once, the `ifMatch` matches, and the parent, type, link and status rules of `updateItem` hold. One refusal writes nothing, and no gate runs for the check; each change is judged as if the ones before it were written, so two crossing links that close a cycle, or a type change of a parent and of its child that the hierarchy forbids together, are refused at the check. Then the changes are written in order, each as an `updateItem` with its gate and its own `itemChanged` event. The call takes 1 to 5000 changes, else `VALIDATION_ERROR`. On failure `extensions.code` is the first failure's code, `extensions.failures` lists `{id, code, message}` (all refused changes after the check, the one failed write after a write), `extensions.written` lists `{id, etag}` and `extensions.skipped` the IDs not written (all IDs as sent). When a change that carries the link removal of another change fails to write, its message says the link is still declared. Returns the written items in input order.
+- `deleteItem(id, ifMatch)`: moves the item into the trash (see `restoreItem`) and removes incoming links in other items automatically. An `ifMatch` that differs from the etag of the item file fails with `CONFLICT` before any file changes; with `require_if_match` set, a missing `ifMatch` is refused like an update.
+- `restoreItem(id)`: brings a trashed item back with its attachments and the links whose linking item still exists. Returns `item` and `notRestoredLinks` (`from`, `kind`, `to`): links that could not come back because the linking item is gone, has another parent or cannot be written, and, with `to` set, links of the restored item itself that were dropped because the item they pointed at is gone (an item in the trash is not gone). Fails with `CONFLICT` when the ID or its path is in use again.
+- `emptyTrash(before)`: removes trashed items for good, all of them or those deleted at or before `before`, and returns how many. The web UI sends the deletion time of the newest item it listed, so an item deleted after the list was made stays.
+- `completeItem(id, summary, commit, ifMatch)`: sets the status `completed`, as `lif complete` does. A `summary` is appended under `## Summary of Changes`. A `commit` is a git ref in the project; the server writes its full SHA into the configured commit field and answers `VALIDATION_ERROR` when it does not resolve. A stale `ifMatch` answers `CONFLICT`, a status policy that is not met answers `POLICY_VIOLATION`; nothing is written in either case.
+- `scrapItem(id, reason, ifMatch)`: sets the status `scrapped`, as `lif scrap` does. The `reason` is required and is appended under `## Reason for Scrapping`. `ifMatch` and the status policy behave as in `completeItem`.
 - `setParent(id, parentId, ifMatch)`: checks the type hierarchy.
 - `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`: each with `ifMatch`.
 - `archiveItem(id)`: moves an item with an archive status to `archive/`.
@@ -153,6 +170,8 @@ lif graphql --json '{ items(filter:{type:["epic"]}) { id children { id status } 
 - A write that fails with an ETag conflict, a status policy, a blocking gate or a validation error also has `errors[0].extensions.code`: `CONFLICT`, `POLICY_VIOLATION` or `VALIDATION_ERROR`, the codes of `--json`. A blocking gate adds `extensions.hook` (name of the gate), `extensions.itemId` and `extensions.output` (the first 8 KiB of the gate output). Other errors have no `extensions`.
 - `updateItem` has no input for extra front-matter keys, so a hook that watches an extra key (`changed: [target]`) never fires from the web UI or GraphQL. The schema has no query or mutation for tasks, hooks or trust state.
 - Write validation is the same as in the CLI: title not empty, without control characters (NUL, newline, escape), and at most 1000 characters, body at most 1 MiB, tags match the tag pattern, `body` and `bodyMod` exclusive. Type, status and priority names are checked against the configured tables for the supplied fields.
+- Links are removed on both sides. `removeBlocking`, `removeBlockedBy` and `updateItem` with `removeBlocking` or `removeBlockedBy` remove the link from the item's file under `ifMatch`, and then from the other item's file when that declares it (a link can sit in either file, or in both). A failed write of the first item leaves the other file alone. If the edit of the other file fails after the first item was written, the item counts as written (it is in `written`) and the error says so; a crash between the two writes leaves the link declared in the other file, and removing it again finishes the job. In `updateItems`, when the other item has a change in the same call, the removal runs inside that change and the item is written once, with its own `ifMatch`; otherwise the other file is edited with its current etag and the item is not listed in `written`. The same holds for `lif update --remove-blocking` and `--remove-blocked-by`.
+- Adding a link that the other item's file already declares fails with `VALIDATION_ERROR` "A already blocks B" and writes nothing. Adding a link the item's own file declares is a no-op.
 - Parent rules apply on `createItem` (with `parent`), `setParent` and `updateItem` with `parent` or a changed `type`: the `parents` list or rank rule, and the cycle check, as in [Configuration](../configuration/types-and-statuses/#types-ranks-and-hierarchy-rules).
 
 ```text

@@ -1,0 +1,71 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './write-notice.stories';
+
+<Meta of={Stories} />
+
+# WriteNotice
+
+## Purpose
+
+What the person must read about a write: the server's message for a refused write, or that the item left the list while a change was pending, with the change as text to copy.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  WriteNotice["WriteNotice (Molecule)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert -->|"appearance=banner, heading=The change was not saved., heading=This item left the list (deleted or archived on disk). Your change was not saved."| WriteNotice
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| WriteNotice
+  Text["Text (Atom)"]
+  Text -->|"variant=description"| WriteNotice
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  WriteNotice --> ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A danger Alert banner with Dismiss.
+
+## Variants
+
+### Gone
+
+#### Purpose
+
+The item left the list under a change.
+
+#### Preview
+
+<Canvas of={Stories.varGone} />
+
+#### Decisions & Information
+
+None recorded.
+
+
+## States
+
+None.
+
+## Accessibility
+
+`role="alert"`: announced as it appears.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

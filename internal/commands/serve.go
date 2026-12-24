@@ -34,6 +34,7 @@ import (
 	"github.com/rierek/lif/internal/worktree"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/itemgraph"
 )
 
 var (
@@ -488,13 +489,18 @@ func centralPlanningPrompt(root string) string {
 func presentGraphQLError(ctx context.Context, err error) *gqlerror.Error {
 	out := graphql.DefaultErrorPresenter(ctx, err)
 	code := mutationErrorCode(err)
-	if code == output.ErrFileError {
+	var batch *itemgraph.BatchError
+	isBatch := errors.As(err, &batch)
+	if code == output.ErrFileError && !isBatch {
 		return out
 	}
 	if out.Extensions == nil {
 		out.Extensions = map[string]any{}
 	}
 	out.Extensions["code"] = code
+	if isBatch {
+		presentBatchError(out, batch)
+	}
 	var blocked *hooks.BlockedError
 	if errors.As(err, &blocked) {
 		out.Extensions["hook"] = blocked.Hook
@@ -502,4 +508,25 @@ func presentGraphQLError(ctx context.Context, err error) *gqlerror.Error {
 		out.Extensions["output"] = blocked.Output
 	}
 	return out
+}
+
+// presentBatchError adds what a client needs to recover from a failed
+// updateItems: every failure with its code, what was written (with the new
+// etags, for the next call) and what was skipped.
+func presentBatchError(out *gqlerror.Error, e *itemgraph.BatchError) {
+	failures := make([]map[string]any, len(e.Failures))
+	for i, f := range e.Failures {
+		failures[i] = map[string]any{"id": f.ID, "code": mutationErrorCode(f.Err), "message": f.Err.Error()}
+	}
+	written := make([]map[string]any, len(e.Written))
+	for i, b := range e.Written {
+		written[i] = map[string]any{"id": b.ID, "etag": b.ETag()}
+	}
+	skipped := e.Skipped
+	if skipped == nil {
+		skipped = []string{}
+	}
+	out.Extensions["failures"] = failures
+	out.Extensions["written"] = written
+	out.Extensions["skipped"] = skipped
 }

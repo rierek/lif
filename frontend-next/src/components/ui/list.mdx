@@ -26,10 +26,14 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   List["List (Molecule)"]:::self
+  DeleteImpact["DeleteImpact (Molecule)"]
+  List -->|"label=Items that link to it, label=Attachments"| DeleteImpact
   ItemContent["ItemContent (Organism)"]
   List --> ItemContent
   TagList["TagList (Molecule)"]
   List -->|"direction=row, label=Tags"| TagList
+  TagPicker["TagPicker (Molecule)"]
+  List -->|"direction=row, label=Tags of the item"| TagPicker
   classDef self stroke-width:3px
 ```
 

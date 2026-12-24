@@ -7,7 +7,7 @@ import * as Stories from './found-nothing.stories';
 
 ## Purpose
 
-What the item table shows when a search or filter finds nothing; it composes EmptyState.
+What the item table shows when a search or filter finds nothing: the headline "No items found", one sentence and one action. It composes EmptyState.
 
 Use it in the empty slot of the item table while something narrows the view.
 
@@ -29,7 +29,7 @@ flowchart LR
   Button["Button (Atom)"]
   Button -->|"appearance=outline"| FoundNothing
   EmptyState["EmptyState (Molecule)"]
-  EmptyState --> FoundNothing
+  EmptyState -->|"title=No items found"| FoundNothing
   ItemsList["ItemsList (Page)"]
   FoundNothing --> ItemsList
   RoadmapView["RoadmapView (Page)"]
@@ -45,7 +45,8 @@ flowchart LR
 
 ### Information
 
-Clear search shows while there is search text; "Clear all" (the one reset, as in the toolbar; it clears the scope too) while anything else narrows the view.
+- The sentence names what was asked and how many items were searched: "Nothing in 723 items matches “text”." or "...matches the filters." The count is the total the toolbar shows, also while a scope is set (beans-v82z).
+- Exactly one action: Clear search while there is search text, else "Clear all" (the one reset, as in the toolbar; it clears the scope too). With a search and filters together, Clear search comes first; the filters-only state that follows offers Clear all.
 
 ## Variants
 

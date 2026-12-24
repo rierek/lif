@@ -1,6 +1,6 @@
 import { Menu } from '@base-ui/react/menu';
 import { Check } from 'lucide-react';
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import type { Glyph } from '@/lib/glyphs';
 import { cn } from '@/lib/utils';
 import { CHECKBOX_BOX, CHECKBOX_BOX_ON } from './checkbox';
@@ -42,29 +42,60 @@ function DropdownMenuContent({ children, align = 'end' }: { children: ReactNode;
   );
 }
 
-/** One action: a glyph and its label in one row. `danger` sets both in the danger colour. */
+/** One action: a glyph and its label in one row, `detail` at its end. `danger` sets both in the danger colour. An action that is off shows its reason under the label. */
 function DropdownMenuItem({
   glyph,
   children,
+  detail,
   appearance,
+  disabled,
   onClick
 }: {
   glyph?: Glyph;
   children: string;
+  /** A short note at the end of the row, such as what a pick would change; it is part of the entry's name. */
+  detail?: string;
   appearance?: 'danger';
+  /**
+   * Why the action is off: the entry takes no click and shows the reason under its label (a touch screen has no tooltip); the reason is
+   * its description. `true`: off with no reason line, where `detail` already says why.
+   */
+  disabled?: string | true;
   onClick: () => void;
 }) {
+  const id = useId();
+  const reason = typeof disabled === 'string' ? disabled : undefined;
   return (
     <Menu.Item
       data-slot="dropdown-menu-item"
       data-appearance={appearance}
+      disabled={disabled !== undefined}
+      aria-label={reason === undefined ? undefined : children}
+      aria-describedby={reason === undefined ? undefined : id}
       onClick={onClick}
-      className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger')}
+      className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger', reason !== undefined && 'py-1')}
     >
       {glyph && <Icon glyph={glyph} size="small" />}
-      <Text variant="body" tone={appearance}>
-        {children}
-      </Text>
+      <span className="grid">
+        {/* Off, the label takes the faint colour of the row (`MENU_ROW`), so it is told apart from one that can be picked. */}
+        {disabled === undefined ? (
+          <Text variant="body" tone={appearance}>
+            {children}
+          </Text>
+        ) : (
+          <span className="text-body">{children}</span>
+        )}
+        {reason !== undefined && (
+          <Text variant="meta" id={id}>
+            {reason}
+          </Text>
+        )}
+      </span>
+      {detail !== undefined && (
+        <span className="ml-auto pl-4">
+          {disabled === undefined ? <Text variant="meta">{detail}</Text> : <span className="text-meta">{detail}</span>}
+        </span>
+      )}
     </Menu.Item>
   );
 }

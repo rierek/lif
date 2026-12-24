@@ -10,10 +10,21 @@ let rows: readonly ItemRowFragment[] = items;
 // One function per open subscription; each sends the answer for the current rows.
 const open = new Set<() => void>();
 
-/** Replaces the rows and sends every open subscription its new first answer (an INITIAL_SNAPSHOT for the feed). */
-export function reset(next: readonly ItemRowFragment[] = items): void {
+/** The trash of the sample: items deleted earlier, newest first (the Trash page and Restore work on it). */
+const DELETED_EARLIER = ['demo-t012', 'demo-f011', 'demo-t015'].map((id, at) => ({ id, deletedAt: new Date(Date.UTC(2026, 11, 20 - at, 9, 30)).toISOString() }));
+/** The attachments of the sample items. */
+const ATTACHMENTS: Record<string, string[]> = { 'demo-f004': ['drawer-layout.png', 'review-notes.md'] };
+let trash: { id: string; deletedAt: string }[] = [...DELETED_EARLIER];
+
+function setRows(next: readonly ItemRowFragment[]): void {
   rows = next;
   open.forEach((send) => send());
+}
+
+/** Replaces the rows and sends every open subscription its new first answer (an INITIAL_SNAPSHOT for the feed). The trash starts over too. */
+export function reset(next: readonly ItemRowFragment[] = items): void {
+  trash = [...DELETED_EARLIER];
+  setRows(next);
 }
 
 const fail = (kind: string, name: string) => new Error(`fake client: no answer for ${kind} "${name}"; add it to src/testing/fake-client.ts`);
@@ -57,6 +68,93 @@ function answer(name: string, variables: Record<string, unknown>): object {
       return workflow;
     case 'BlockedIds':
       return { items: rows.filter(isBlocked).map(({ id }) => ({ id })) };
+    case 'ItemDeleteInfo': {
+      const r = byId(variables.id as string);
+      if (!r) return { item: null };
+      // The links the linking item holds: a child holds `parent`, an item that is blocked by or blocks this one holds `blocked_by` or `blocking`.
+      const incomingLinks = rows.flatMap((o) => [
+        ...(o.parentId === r.id ? [{ kind: 'parent', item: o }] : []),
+        ...(o.blockedByIds.includes(r.id) ? [{ kind: 'blocked_by', item: o }] : []),
+        ...(o.blockingIds.includes(r.id) ? [{ kind: 'blocking', item: o }] : [])
+      ]);
+      return {
+        item: {
+          id: r.id,
+          title: r.title,
+          path: `${r.id}.md`,
+          etag: r.etag,
+          attachments: ATTACHMENTS[r.id] ?? [],
+          incomingLinks: incomingLinks.map(({ kind, item: o }) => ({ kind, item: { id: o.id, title: o.title, type: o.type } }))
+        }
+      };
+    }
+    case 'DeleteItem': {
+      const r = byId(variables.id as string);
+      if (r) {
+        trash = [{ id: r.id, deletedAt: new Date().toISOString() }, ...trash];
+        setRows(rows.filter((o) => o.id !== r.id));
+      }
+      return { deleteItem: true };
+    }
+    case 'TrashedItems':
+      return {
+        trashedItems: trash.map(({ id, deletedAt }) => {
+          const { title, type } = items.find((r) => r.id === id)!;
+          return { id, title, type, deletedAt };
+        })
+      };
+    case 'RestoreItem': {
+      const id = variables.id as string;
+      const r = items.find((o) => o.id === id)!;
+      trash = trash.filter((t) => t.id !== id);
+      if (!byId(id)) setRows([...rows, r]);
+      return { restoreItem: { item: { id, title: r.title }, notRestoredLinks: [] } };
+    }
+    case 'EmptyTrash': {
+      const gone = trash.filter((t) => t.deletedAt <= (variables.before as string));
+      trash = trash.filter((t) => !gone.includes(t));
+      return { emptyTrash: gone.length };
+    }
+    case 'ItemIds': {
+      const filter = (variables.filter ?? {}) as ItemFilter;
+      const ids = matching(filter);
+      const of = filter.eligibleParentFor ?? [];
+      if (of.length === 0) return { itemIds: ids };
+      // ponytail: an eligible parent is a container type (rank 1 to 3) outside the archive and not one of the items; the server's type rule and the descendant check are not reproduced.
+      return { itemIds: ids.filter((id) => !of.includes(id) && containers.has(byId(id)!.type) && !archived.has(byId(id)!.status)) };
+    }
+    case 'UpdateItem': {
+      const { id, input } = variables as { id: string; input: { ifMatch: string; title?: string; status?: string; type?: string; priority?: string; parent?: string; addTags?: string[]; removeTags?: string[] } };
+      const r = byId(id);
+      if (!r) throw new Error(`item not found: ${id}`);
+      const tags = [...r.tags.filter((tag) => !input.removeTags?.includes(tag)), ...(input.addTags ?? []).filter((tag) => !r.tags.includes(tag))];
+      const next = {
+        ...r,
+        title: input.title ?? r.title,
+        status: input.status ?? r.status,
+        type: input.type ?? r.type,
+        priority: input.priority ?? r.priority,
+        parentId: input.parent === undefined ? r.parentId : input.parent || null,
+        tags,
+        etag: `${r.etag}+`
+      };
+      setRows(rows.map((o) => (o.id === id ? next : o)));
+      return { updateItem: next };
+    }
+    case 'CompleteItem':
+    case 'ScrapItem': {
+      const r = byId(variables.id as string)!;
+      const status = workflow.statuses.filter((s) => s.archive)[name === 'CompleteItem' ? 0 : 1]!.name;
+      const next = { ...r, status, etag: `${r.etag}+` };
+      setRows(rows.map((o) => (o.id === r.id ? next : o)));
+      return { [name === 'CompleteItem' ? 'completeItem' : 'scrapItem']: next };
+    }
+    case 'CreateItem': {
+      const { input } = variables as { input: { title: string; type: string } };
+      const made = { ...items[0]!, id: `demo-n${rows.length}`, title: input.title, type: input.type, parentId: null, tags: [], blockingIds: [], blockedByIds: [], etag: 'new' };
+      setRows([...rows, made]);
+      return { createItem: made };
+    }
     case 'ItemBody': {
       const r = byId(variables.id as string);
       if (!r) return { item: null };

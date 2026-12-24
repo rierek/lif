@@ -32,36 +32,72 @@ flowchart LR
   Button -->|"label=App settings"| AppSettingsMenu
   Breadcrumb["Breadcrumb (Molecule)"]
   Button -->|"appearance=link, size=small"| Breadcrumb
+  BulkPanel["BulkPanel (Molecule)"]
+  Button -->|"size=small, appearance=outline"| BulkPanel
+  BulkValueMenu["BulkValueMenu (Molecule)"]
+  Button -->|"appearance=outline, size=small"| BulkValueMenu
   Chip["Chip (Molecule)"]
   Button -->|"size=small"| Chip
+  ConflictBanner["ConflictBanner (Molecule)"]
+  Button -->|"appearance=outline"| ConflictBanner
   CopyButton["CopyButton (Molecule)"]
   Button -->|"appearance=link, size=small"| CopyButton
+  DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
+  Button -->|"appearance=danger"| DiscardChangesDialog
   Disclosure["Disclosure (Molecule)"]
   Button -->|"appearance=link, size=small, appearance=outline"| Disclosure
+  EmptyTrashDialog["EmptyTrashDialog (Organism)"]
+  Button -->|"appearance=outline, appearance=danger"| EmptyTrashDialog
   FoundNothing["FoundNothing (Molecule)"]
   Button -->|"appearance=outline"| FoundNothing
+  GatedMarkdown["GatedMarkdown (Molecule)"]
+  Button -->|"appearance=outline, size=small"| GatedMarkdown
   GridRow["GridRow (Molecule)"]
   Button -->|"size=small"| GridRow
   GroupLabel["GroupLabel (Molecule)"]
   Button -->|"size=small"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
   Button --> HelpDialog
+  ItemCloseDialog["ItemCloseDialog (Organism)"]
+  Button -->|"type=submit, appearance=primary"| ItemCloseDialog
+  ItemDeleteDialog["ItemDeleteDialog (Organism)"]
+  Button -->|"appearance=danger"| ItemDeleteDialog
+  ItemEditForm["ItemEditForm (Organism)"]
+  Button -->|"appearance=link, size=small, type=submit"| ItemEditForm
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
   Items["Items (Page)"]
   Button --> Items
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  Button -->|"size=small, label=Edit item"| ItemSideSheet
+  LoadFailed["LoadFailed (Molecule)"]
+  Button -->|"appearance=outline"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
+  ParentField["ParentField (Molecule)"]
+  Button -->|"appearance=link, size=small, label=Remove parent"| ParentField
+  Popover["Popover (Molecule)"]
+  Button -->|"appearance=outline, size=small, appearance=ghost"| Popover
   ReadyToggle["ReadyToggle (Molecule)"]
   Button -->|"label=Ready"| ReadyToggle
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
   SideSheet["SideSheet (Molecule)"]
   Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
+  TagPicker["TagPicker (Molecule)"]
+  Button -->|"size=small, label=Cancel adding a tag, appearance=outline"| TagPicker
+  Toast["Toast (Molecule)"]
+  Button -->|"appearance=link, size=small, label=Dismiss"| Toast
+  TrashList["TrashList (Organism)"]
+  Button -->|"appearance=outline, size=small"| TrashList
+  ValueMenu["ValueMenu (Molecule)"]
+  Button --> ValueMenu
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
   Button -->|"label=View settings"| ViewSettingsMenu
   ViewSwitcher["ViewSwitcher (Molecule)"]
   Button --> ViewSwitcher
+  WriteNotice["WriteNotice (Molecule)"]
+  Button -->|"appearance=outline"| WriteNotice
   classDef self stroke-width:3px
 ```
 
@@ -78,7 +114,7 @@ flowchart LR
 
 ### Information
 
-Hover washes the button (`ghost`, `outline`), underlines a `link`; focus shows the focus ring; `disabled` takes no click and recedes.
+Hover washes the button (`ghost`, `outline`), dims a `primary`, underlines a `link`; focus shows the focus ring; `disabled` takes no click and recedes.
 
 ## Variants
 
@@ -100,7 +136,7 @@ None recorded.
 
 #### Purpose
 
-The looks: ghost (quiet, the default), outline (framed), link (text only), danger (destructive).
+The looks: ghost (quiet, the default), outline (framed), primary (filled in the brand colour, the one filled look: the main action of a dialog), link (text only), danger (destructive, framed in the danger colour).
 
 #### Preview
 

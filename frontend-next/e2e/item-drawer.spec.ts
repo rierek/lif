@@ -21,7 +21,7 @@ test.describe('item drawer', () => {
     await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
     await expect(app.items.domRow('Drawer Bravo')).toBeVisible();
     await expect(app.items.selectedRow()).toContainText('Drawer Alpha');
-    await expect(app.items.selectedRow()).toHaveAttribute('aria-selected', 'true');
+    await expect(app.items.selectedRow()).toHaveAttribute('aria-current', 'true');
   });
 
   test('a row click opens the drawer with one new history entry and focus in the drawer', async ({ page, lif, app }) => {
@@ -244,13 +244,13 @@ test.describe('item drawer', () => {
     expect(head.y - top).toBeLessThan(80);
   });
 
-  test('Tab walks the header as the eye reads it: Copy ID, Expand, Close', async ({ page, lif, app }) => {
+  test('Tab walks the header as the eye reads it: Copy ID, Edit item, item menu, Expand, Close', async ({ page, lif, app }) => {
     const id = await lif.create('Drawer Order');
     await app.goto(`/items?item=${id}`);
     await expect(app.items.drawerTitle('Drawer Order')).toBeVisible();
     const copy = app.items.drawer().getByRole('button', { name: /copy/i }).first();
     await copy.focus();
-    for (const name of ['Expand', 'Close']) {
+    for (const name of ['Edit item', /^Actions for /, 'Expand', 'Close']) {
       await page.keyboard.press('Tab');
       await expect(app.items.drawer().getByRole('button', { name })).toBeFocused();
     }

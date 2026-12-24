@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Column } from '@/components/data-table/data-table';
 import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels, type ScopeOption } from '@/components/data-view-toolbar/data-view-toolbar';
 import { ReadyToggle } from '@/components/find/ready-toggle';
-import { Alert } from '@/components/ui/alert';
 import { Chip } from '@/components/ui/chip';
 import { Stack } from '@/components/ui/stack';
+import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 
 export interface ItemToolbarProps {
@@ -26,18 +26,27 @@ export interface ItemToolbarProps {
   error: string | undefined;
   /** The rows the view can be scoped to: the Filter menu offers them in its Scope field. */
   scopes?: readonly ScopeOption[];
+  /** How the shown view is ordered while no sort key is set, as a phrase: the Sort button names it and the Sort menu says it (beans-td3t). */
+  defaultOrder: string;
+  /** A search without a sort key orders by relevance: the button then reads "Sort: Relevance" and the menu says the best match comes first. */
+  relevance?: boolean;
   /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after Ready. */
   views?: ReactNode;
   /** The "View settings" cog (`ViewSettingsMenu`); it comes after the view switch. */
   settings?: ReactNode;
   /** The Help button; it ends the bar. */
   help?: ReactNode;
+  /** What takes the place of the bar while it holds a `[data-slot=row-cover]` element (the bulk bar); the chips below stay and nothing moves. */
+  cover?: ReactNode;
 }
 
-const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
+const labelsFor = (filtered: boolean, relevance: boolean): Partial<DataViewToolbarLabels> => ({
   search: 'Search items',
+  ...(relevance && { sortDefault: 'Relevance', sortNote: () => 'Best match first.' }),
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
+
+const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert));
 
 /**
  * The one toolbar of every list page: the FEK data-view toolbar as an icon bar, plus the quick filter Ready and the scope chip. The controls
@@ -47,7 +56,7 @@ const labelsFor = (filtered: boolean): Partial<DataViewToolbarLabels> => ({
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, error, views, settings, help }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, views, settings, help, cover }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -61,7 +70,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
   // The toolbar offers a filter only for a column that is shown; the page has no table column for most of them, so it never hides one.
   const shown = useMemo(() => ({ ...state, search: text, hidden: [] }), [state, text]);
   const filtered = isFiltered(state);
-  const labels = useMemo(() => labelsFor(filtered), [filtered]);
+  const labels = useMemo(() => labelsFor(filtered, relevance), [filtered, relevance]);
   const change = (next: DataViewState) => {
     const typed = next.search !== text;
     if (typed) {
@@ -87,11 +96,12 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         searched
         total={total}
         labels={labels}
-        compact
+        defaultOrder={defaultOrder}
         extraChips={scopeChip}
         clear={clearFilters}
         active={filtered}
         scopes={scopes}
+        cover={cover}
         groups={[
           <ReadyToggle on={state.ready} onChange={(ready) => change({ ...shown, ready })} />,
           views,
@@ -101,7 +111,11 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
           </>
         ]}
       />
-      {error !== undefined && <Alert data-testid="search-error">{error}</Alert>}
+      {error !== undefined && (
+        <Suspense fallback={null}>
+          <Alert data-testid="search-error">{error}</Alert>
+        </Suspense>
+      )}
     </Stack>
   );
 }

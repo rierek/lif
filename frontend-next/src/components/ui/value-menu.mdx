@@ -1,0 +1,92 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './value-menu.stories';
+
+<Meta of={Stories} />
+
+# ValueMenu
+
+## Purpose
+
+One value of a field as a button that opens the list of its values, the current one checked: the status in the drawer head, type and priority in the edit form.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ValueMenu["ValueMenu (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button --> ValueMenu
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> ValueMenu
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| ValueMenu
+  ItemEditForm["ItemEditForm (Organism)"]
+  ValueMenu -->|"field=Type, appearance=outline, field=Priority"| ItemEditForm
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  ValueMenu -->|"field=Status"| ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick D of beans-o0w9 (2026-12-21), built in P3 and P4 of beans-d3bc.
+- The menu closes on a pick; a pick of the current value writes nothing.
+- Off, the button keeps the focus (`aria-disabled`) and names the reason as tooltip and description, so a conflict that appears under the focus does not lose it.
+
+## Variants
+
+### Outline
+
+#### Purpose
+
+The framed button of a form field.
+
+#### Preview
+
+<Canvas of={Stories.varOutline} />
+
+#### Decisions & Information
+
+None recorded.
+
+
+## States
+
+### ValueOff
+
+#### Purpose
+
+Off with a reason: no list opens.
+
+#### Preview
+
+<Canvas of={Stories.stateValueOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+
+## Accessibility
+
+The button is named by the field and its value ("Size: medium"); the list is a radio group named by the field. Enter, Space or the down arrow open it, the arrows move, Enter picks, Escape closes and returns the focus.
+
+<Canvas of={Stories.interactionKeyboard} />
+
+<Canvas of={Stories.interactionOffWhileOpen} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

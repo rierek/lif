@@ -109,7 +109,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
           }
         />
       ) : notice === 'matches' ? (
-        <FoundNothing state={state} onChange={change} />
+        <FoundNothing state={state} total={count.total} onChange={change} />
       ) : (
         <ItemRoadmap
           rows={rows}

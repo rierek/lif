@@ -12,17 +12,34 @@ function gate() {
 const tick = () => new Promise((r) => setTimeout(r));
 
 describe('createBlockedStore', () => {
-  it('publishes the IDs of the server, and only when the set changes', async () => {
+  it('publishes the IDs of the server once per run, and keeps the same set while the answer does not change', async () => {
     const store = createBlockedStore();
     let seen = 0;
     store.subscribe(() => seen++);
     await store.refresh(async () => ['a', 'b']);
+    const first = store.getIds();
     await store.refresh(async () => ['b', 'a']);
+    expect(store.getIds()).toBe(first);
     expect([...store.getIds()].sort()).toEqual(['a', 'b']);
-    expect(seen).toBe(1);
+    expect(seen).toBe(2);
     await store.refresh(async () => ['a']);
     expect(store.getIds().has('b')).toBe(false);
-    expect(seen).toBe(2);
+    expect(seen).toBe(3);
+  });
+
+  it('is not settled while a fetch runs or waits, and tells when it is', async () => {
+    const store = createBlockedStore();
+    const { calls, fetchIds } = gate();
+    let seen = 0;
+    store.subscribe(() => seen++);
+    const done = store.refresh(fetchIds);
+    void store.refresh(fetchIds);
+    calls[0](['a']);
+    await tick();
+    expect([store.isSettled(), seen]).toEqual([false, 0]); // the second fetch is out; no half-way set is announced
+    calls[1](['b']);
+    await done;
+    expect([store.isSettled(), seen]).toEqual([true, 1]);
   });
 
   it('collapses calls during a fetch into one more fetch', async () => {

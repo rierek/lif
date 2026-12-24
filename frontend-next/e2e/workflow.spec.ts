@@ -21,7 +21,7 @@ async function writeItem(lif: { lifPath: string; waitServed(id: string, title: s
 
 type Page = import('@playwright/test').Page;
 // The status leads the properties of the open item (beans-d3tb): its glyph, named and titled by the status.
-const badge = (page: Page) => page.getByTestId('details').getByTestId('status').first();
+const badge = (page: Page) => page.getByRole('dialog').getByTestId('status').first();
 /** Before this marker every status reads as unknown, so an "unknown" assertion proves nothing. */
 const workflowLoaded = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-workflow', 'ready');
 

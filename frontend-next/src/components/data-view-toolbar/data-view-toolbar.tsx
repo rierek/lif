@@ -20,6 +20,14 @@ export interface DataViewToolbarLabels {
   filterSet: (n: number) => string
   /** The name of the Sort trigger when `n` sort keys are set. */
   sortSet: (n: number) => string
+  /** With `defaultOrder`: the visible name of the Sort trigger, `order` being "Default" or the title of the first sort key. */
+  sortOrder: (order: string) => string
+  /** With `defaultOrder`: the name of the Sort trigger when `n` sort keys are set, `order` being the title of the first. */
+  sortOrderSet: (order: string, n: number) => string
+  /** With `defaultOrder`: how the view reads when no sort key is set. */
+  sortDefault: string
+  /** With `defaultOrder`: the muted line in the Sort popover. */
+  sortNote: (order: string) => string
   fields: string
   /** The name of the Scope field (see `scopes`). */
   scope: string
@@ -50,7 +58,12 @@ export interface DataViewToolbarLabels {
   result: (shown: number, total: number) => string
 }
 
-export const DEFAULT_LABELS: DataViewToolbarLabels = {
+/** The texts the bar itself shows. The popups have the rest (`POPOVER_LABELS`), so they load with the popups. */
+export type BarLabelKey = "group" | "search" | "filter" | "sort" | "closeSearch" | "clearAll" | "filterSet" | "sortSet" | "sortOrder" | "sortOrderSet" | "sortDefault" | "noValue" | "chipValue" | "removeField" | "result"
+/** The labels the bar passes on: its own texts and what the host changed. */
+export type BarLabels = Pick<DataViewToolbarLabels, BarLabelKey> & Partial<DataViewToolbarLabels>
+
+export const DEFAULT_LABELS: Pick<DataViewToolbarLabels, BarLabelKey> = {
   group: "Filter and sort",
   search: "Search",
   filter: "Filter",
@@ -59,27 +72,12 @@ export const DEFAULT_LABELS: DataViewToolbarLabels = {
   clearAll: "Clear all",
   filterSet: (n) => `Filter, ${n} set`,
   sortSet: (n) => `Sort, ${n} ${n === 1 ? "key" : "keys"}`,
-  fields: "Fields",
-  scope: "Scope",
-  searchFields: "Search fields",
-  searchValues: "Search values",
-  noFields: "No field matches.",
-  noValues: "No value matches.",
+  sortOrder: (order) => `Sort: ${order}`,
+  sortOrderSet: (order, n) => `Sort: ${order}, ${n} ${n === 1 ? "key" : "keys"}`,
+  sortDefault: "Default",
   noValue: "(no value)",
-  all: "All",
-  hits: (n) => `${n} ${n === 1 ? "hit" : "hits"}`,
   chipValue: (shown, of) => `${shown} of ${of}`,
   removeField: (title) => `Show all ${title}`,
-  back: "Back to fields",
-  sortKey: (n) => `Sort key ${n}`,
-  sortField: (n) => `Field of sort key ${n}`,
-  ascending: "Ascending",
-  descending: "Descending",
-  direction: (n, desc) => `Direction of sort key ${n}: ${desc ? "descending" : "ascending"}`,
-  moveUp: (n) => `Move sort key ${n} up`,
-  moveDown: (n) => `Move sort key ${n} down`,
-  removeKey: (n) => `Remove sort key ${n}`,
-  addKey: "Add sort key",
   result: (shown, total) => `${shown} of ${total}`,
 }
 
@@ -92,6 +90,8 @@ export interface ScopeOption {
 }
 
 export interface DataViewToolbarProps<T> {
+  /** lif only: laid over the bar row (a selection bar). The row keeps its room and hides while this holds a `[data-slot=row-cover]` element. */
+  cover?: ReactNode
   /** The view's state; the toolbar reads search, include and exclude values and sort keys. */
   state: DataViewState
   /** Gets the whole next state. */
@@ -116,19 +116,18 @@ export interface DataViewToolbarProps<T> {
   menu?: ReactNode
   /** Content right after the group: a host toggle. */
   extra?: ReactNode
-  /** Compact only: the groups after Search, Filter and Sort, each behind a thin divider (a narrow bar drops the dividers and keeps the order). */
+  /** The groups after Search, Filter and Sort, each behind a thin divider (a narrow bar drops the dividers and keeps the order). */
   groups?: readonly ReactNode[]
   /** The rows the view can be limited to (`state.scope`): the Filter menu gets a Scope field that sets one. Leave it out for a view without scopes. */
   scopes?: readonly ScopeOption[]
-  /** Content after that, at the end of the row. A compact bar shows it right after the group, so the bar ends with it. */
-  after?: ReactNode
   /**
-   * An icon bar for the top of a page: no border round the group; Search, Filter and Sort are icon buttons (the names stay for screen readers,
-   * a count shows next to the icon). Search is an icon that opens into a field. The chips go below the bar and Clear all stands next to them,
-   * with its name, so the bar holds one reset. Pass `after` as icon `Button`s.
+   * How the view is ordered when no sort key is set, as a phrase ("status, then priority, type and title"). With it the Sort button names the order ("Sort: Default", then "Sort: <title of the first key>")
+   * and the Sort popover says the default in a muted line above the add button. Default: the button says "Sort" and the popover has no line. (FEK f2c1764, beans-td3t.)
    */
-  compact?: boolean
-  /** Compact only: chips of the host (a scope, say), shown with the filter chips. */
+  defaultOrder?: string
+  /** Content after that, at the end of the row. It stands right after the groups, so the bar ends with it. Pass icon `Button`s. */
+  after?: ReactNode
+  /** Chips of the host (a scope, say), shown with the filter chips. */
   extraChips?: ReactNode
   /** What Clear all does. Default: `clearAll`, which empties the search, the filters and both flags. */
   clear?: (state: DataViewState) => DataViewState
@@ -145,10 +144,6 @@ const ICON_CELL = "w-auto min-w-(--control-height) gap-1 px-1.5 data-popup-open:
 const ICON_COUNT = "text-xs font-semibold text-brand"
 /** A thin line between two groups of the icon bar. A narrow bar has no room for it. */
 const Divider = () => <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border @max-md:hidden" />
-
-/** A cell of the button group. */
-const CELL = cn("inline-flex min-h-(--control-height) items-center gap-1.5 px-3 text-sm text-text hover:bg-inset data-popup-open:bg-inset", FOCUS)
-const BADGE = "rounded-sm bg-brand px-1.5 text-xs font-semibold text-brand-text"
 
 const loadPopovers = () => import("./data-view-toolbar-popovers")
 
@@ -188,13 +183,14 @@ export function DataViewToolbar<T>({
   extra,
   groups,
   scopes,
+  defaultOrder,
   after,
   renderValue,
   className,
-  compact,
   extraChips,
   clear = clearAll,
   active: activeGiven,
+  cover,
 }: DataViewToolbarProps<T>) {
   const labels = useMemo(() => ({ ...DEFAULT_LABELS, ...given }), [given])
   const root = useRef<HTMLDivElement>(null)
@@ -223,6 +219,10 @@ export function DataViewToolbar<T>({
     onChange(resetField(state, field))
   }
 
+  const first = state.sort[0]
+  const firstKey = first ? (columns.find((c) => c.id === first.id)?.title ?? first.id) : labels.sortDefault
+  const sortName = defaultOrder === undefined ? (first ? labels.sortSet(state.sort.length) : labels.sort) : first ? labels.sortOrderSet(firstKey, state.sort.length) : labels.sortOrder(firstKey)
+
   const active = activeGiven ?? hasFilter(state, columns)
   const clearButton = (
     <button
@@ -232,116 +232,56 @@ export function DataViewToolbar<T>({
         onChange(clear(state))
       }}
       title={labels.clearAll}
-      className={cn("inline-flex min-h-(--control-height) items-center justify-center gap-1 rounded-md px-2 whitespace-nowrap text-text-muted hover:text-text", compact ? "underline" : "@max-md:min-w-(--control-height) @md:underline", FOCUS, !compact && !active && "invisible")}
+      className={cn("inline-flex min-h-(--control-height) items-center justify-center gap-1 rounded-md px-2 whitespace-nowrap text-text-muted hover:text-text", "underline", FOCUS)}
     >
-      {compact ? (
-        labels.clearAll
-      ) : (
-        <>
-          {/* Under 28rem the bar has no room for the word: a cross stands for it and the name stays for screen readers. */}
-          <span className="@md:hidden">
-            <Icon>
-              <path d="m4 4 8 8M12 4l-8 8" />
-            </Icon>
-          </span>
-          <span className="@max-md:sr-only">{labels.clearAll}</span>
-        </>
-      )}
+      {labels.clearAll}
     </button>
   )
   const result = (
-    <span role="status" data-slot="result" className={cn("whitespace-nowrap text-text-muted", compact && (!active ? "sr-only" : "@max-md:sr-only"))}>
+    <span role="status" data-slot="result" className={cn("whitespace-nowrap text-text-muted", !active ? "sr-only" : "@max-md:sr-only")}>
       {labels.result(counted, total ?? rows.length)}
     </span>
   )
 
   return (
-    <div ref={root} className={cn("@container flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
-      <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1.5 max-[28rem]:gap-x-1", compact && "justify-end")}>
+    <div ref={root} className={cn("@container relative z-20 flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
+      <div className="relative has-data-[slot=row-cover]:*:first:invisible">
+      <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 max-[28rem]:gap-x-1">
         {before}
-        {compact && <div className="text-sm">{result}</div>}
-        <div
-          role="group"
-          aria-label={labels.group}
-          className={compact ? "inline-flex items-center gap-0.5" : "inline-flex items-stretch divide-x divide-border overflow-hidden rounded-md border border-border-strong bg-canvas"}
-        >
-          {compact ? (
-            <CompactSearch value={state.search} onChange={(search) => onChange({ ...state, search })} labels={labels} />
-          ) : (
-            <input
-              type="search"
-              aria-label={labels.search}
-              placeholder={labels.search}
-              value={state.search}
-              onChange={(e) => onChange({ ...state, search: e.target.value })}
-              className="min-h-(--control-height) w-48 min-w-0 bg-transparent px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
-            />
-          )}
-          {compact ? (
-            <Button {...filterPopup.props} label={filterCount > 0 ? labels.filterSet(filterCount) : labels.filter} icon={FilterIcon} className={ICON_CELL}>
-              {filterCount > 0 && (
-                <span aria-hidden className={ICON_COUNT} data-slot="filter-count">
-                  {filterCount}
-                </span>
-              )}
-            </Button>
-          ) : (
-            <button {...filterPopup.props} aria-label={filterCount > 0 ? labels.filterSet(filterCount) : undefined} className={CELL}>
-              <FilterIcon />
-              {labels.filter}
-              {filterCount > 0 && " "}
-              {filterCount > 0 && (
-                <span aria-hidden className={BADGE} data-slot="filter-count">
-                  {filterCount}
-                </span>
-              )}
-            </button>
-          )}
-          {compact ? (
-            <Button {...sortPopup.props} label={state.sort.length > 0 ? labels.sortSet(state.sort.length) : labels.sort} icon={SortIcon} className={ICON_CELL}>
-              {state.sort.length > 0 && (
-                <span aria-hidden className={ICON_COUNT} data-slot="sort-count">
-                  {state.sort.length}
-                </span>
-              )}
-            </Button>
-          ) : (
-            <button {...sortPopup.props} aria-label={state.sort.length > 0 ? labels.sortSet(state.sort.length) : undefined} className={CELL}>
-              <SortIcon />
-              {labels.sort}
-              {state.sort.length > 0 && " "}
-              {state.sort.length > 0 && (
-                <span aria-hidden className={BADGE} data-slot="sort-count">
-                  {state.sort.length}
-                </span>
-              )}
-            </button>
-          )}
+        <div className="text-sm">{result}</div>
+        <div role="group" aria-label={labels.group} className="inline-flex items-center gap-0.5">
+          <CompactSearch value={state.search} onChange={(search) => onChange({ ...state, search })} labels={labels} />
+          <Button {...filterPopup.props} label={filterCount > 0 ? labels.filterSet(filterCount) : labels.filter} icon={FilterIcon} className={ICON_CELL}>
+            {filterCount > 0 && (
+              <span aria-hidden className={ICON_COUNT} data-slot="filter-count">
+                {filterCount}
+              </span>
+            )}
+          </Button>
+          <Button {...sortPopup.props} label={sortName} icon={SortIcon} className={ICON_CELL}>
+            {state.sort.length > 0 && (
+              <span aria-hidden className={ICON_COUNT} data-slot="sort-count">
+                {state.sort.length}
+              </span>
+            )}
+          </Button>
           {menu}
         </div>
         {extra}
-        {compact &&
-          groups?.filter((group) => group).map((group, i) => (
+        {groups?.filter((group) => group).map((group, i) => (
             <Fragment key={i}>
               <Divider />
               {group}
             </Fragment>
           ))}
-        {compact ? (
-          after
-        ) : (
-          <div className="ml-auto flex items-center gap-2 text-sm max-[28rem]:gap-1">
-            {/* Always laid out: when nothing is set it is only hidden (not tabbable, not announced), so the bar does not change height on the first keystroke. */}
-            {clearButton}
-            {result}
-            {after}
-          </div>
-        )}
+        {after}
       </div>
-      {(chips.length > 0 || (compact && (active || extraChips))) && (
+      {cover}
+      </div>
+      {(chips.length > 0 || active || extraChips) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {/* The result line of the bar moves here on a phone, where the bar has no room for it. */}
-          {compact && active && (
+          {active && (
             <span aria-hidden className="whitespace-nowrap text-text-muted @md:hidden">
               {labels.result(counted, total ?? rows.length)}
             </span>
@@ -371,8 +311,8 @@ export function DataViewToolbar<T>({
               </span>
             )
           })}
-          {compact && extraChips}
-          {compact && active && clearButton}
+          {extraChips}
+          {active && clearButton}
         </div>
       )}
       {FilterPopover && (
@@ -392,13 +332,13 @@ export function DataViewToolbar<T>({
           onClear={() => onChange(clear(state))}
         />
       )}
-      {SortPopover && <SortPopover {...sortPopup.popup} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} />}
+      {SortPopover && <SortPopover {...sortPopup.popup} state={state} columns={columns} onChange={onChange} labels={labels} counted={counted} total={total ?? rows.length} defaultOrder={defaultOrder} />}
     </div>
   )
 }
 
 /** The search of the icon bar: an icon button that opens into a field. A text keeps the field open; Escape clears it, then closes the field. */
-function CompactSearch({ value, onChange, labels }: { value: string; onChange: (value: string) => void; labels: DataViewToolbarLabels }) {
+function CompactSearch({ value, onChange, labels }: { value: string; onChange: (value: string) => void; labels: Pick<DataViewToolbarLabels, "search" | "closeSearch"> }) {
   const [asked, setAsked] = useState(false)
   const open = asked || value !== ""
   const field = useRef<HTMLInputElement>(null)

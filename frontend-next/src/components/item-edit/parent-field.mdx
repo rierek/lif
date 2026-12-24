@@ -1,0 +1,89 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './parent-field.stories';
+
+<Meta of={Stories} />
+
+# ParentField
+
+## Purpose
+
+The Parent row of a form: the parent (or "No parent") with Change and Remove. Change turns the row into a search over the items that may hold this one, with create-new.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ParentField["ParentField (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=link, size=small, label=Remove parent"| ParentField
+  ParentPicker["ParentPicker (Molecule)"]
+  ParentPicker -->|"label=New parent, autoFocus=true"| ParentField
+  Text["Text (Atom)"]
+  Text -->|"variant=body, variant=id, variant=description"| ParentField
+  ItemEditForm["ItemEditForm (Organism)"]
+  ParentField --> ItemEditForm
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick parent A (beans-o0w9).
+- A new parent is created on Save, not on the pick: Cancel leaves no item behind.
+- After a pick, Cancel or Escape the focus returns to Change; Remove keeps it there too.
+
+## Variants
+
+### NoParent
+
+#### Purpose
+
+No parent: Set parent only.
+
+#### Preview
+
+<Canvas of={Stories.varNoParent} />
+
+#### Decisions & Information
+
+None recorded.
+
+### NewParent
+
+#### Purpose
+
+A parent the form creates on Save.
+
+#### Preview
+
+<Canvas of={Stories.varNewParent} />
+
+#### Decisions & Information
+
+None recorded.
+
+
+## States
+
+None.
+
+## Accessibility
+
+Change and Remove are named "Change parent" and "Remove parent". The search is ParentPicker; Escape closes its list first, then the search.
+
+<Canvas of={Stories.interactionChangeParent} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

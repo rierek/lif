@@ -15,7 +15,11 @@ test.describe('item content', () => {
     const description = details.locator('section', { has: app.page.getByRole('heading', { name: 'Description' }) });
     await expect(description.getByTestId('no-description')).toHaveText('None');
     await expect(details.getByRole('heading', { name: 'File' })).toBeVisible();
-    await expect(details.getByTestId('etag')).not.toBeEmpty();
+    // The File section is two lines (beans-qknl): "Created … · Updated …" and the path. No Etag; no Order while the item has none.
+    const file = details.locator('section', { has: app.page.getByRole('heading', { name: 'File' }) });
+    await expect(file.getByTestId('file-times')).toHaveText(/^Created \d{4}-\d{2}-\d{2} \d{2}:\d{2} · Updated \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    await expect(file).not.toContainText(/etag|order/i);
+    await expect(file.locator('dt, dd')).toHaveCount(0);
     await expect(details.getByTestId('path')).toContainText(id);
     // The File section shows the exact local date and time; the relative wording is the tooltip.
     await expect(details.locator('time')).toHaveCount(2);
@@ -23,11 +27,11 @@ test.describe('item content', () => {
       await expect(time).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
       await expect(time).toHaveAttribute('title', /\w/);
     }
-    await expect(details.getByTestId('blocked')).toHaveCount(0);
-    // Type, priority and the ID (a button that copies it) are the line above the title; the status leads the properties.
+    await expect(app.items.drawer().getByTestId('blocked')).toHaveCount(0);
+    // Type, priority and the ID (a button that copies it) are the line above the title; the status menu is under it.
     const meta = app.page.getByTestId('item-meta');
     await expect(meta.getByRole('button', { name: new RegExp(id) })).toHaveText(id);
-    await expect(details.getByTestId('status').first()).toBeVisible();
+    await expect(app.items.drawer().getByTestId('status').first()).toBeVisible();
     await expect(meta.getByTestId('type')).toBeVisible();
   });
 
@@ -204,7 +208,7 @@ test.describe('item content', () => {
     });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
-    const placeholders = details.getByRole('link', { name: 'Load image from media.example.test' });
+    const placeholders = details.getByRole('button', { name: 'Load image from media.example.test' });
     await expect(placeholders).toHaveCount(2);
     await expect(details.locator('img')).toHaveCount(0);
     await app.page.waitForLoadState('networkidle');
@@ -243,7 +247,9 @@ test.describe('item content', () => {
   test('wide: the main items stay in column 1, the properties and the file in column 2', async ({ app, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'desk', 'a phone sheet is never wide');
     const blocker = await lif.create('Blocker', { type: 'task' });
-    const id = await lif.create('Bare', { type: 'epic', body: 'A short description.', blockedBy: blocker });
+    // A parent gives the properties an entry: the status of a live item is the drawer head's menu.
+    const holder = await lif.create('Holder', { type: 'milestone' });
+    const id = await lif.create('Bare', { type: 'epic', body: 'A short description.', blockedBy: blocker, parent: holder });
     await lif.create('Kid', { parent: id });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
@@ -354,7 +360,7 @@ test.describe('item content', () => {
     lif.update(first, { status: 'completed' });
     await expect(blockers.filter({ hasText: 'Blocker A' }).getByTestId('status')).toHaveAccessibleName('completed', { timeout: 5_000 });
     await expect(blockers.filter({ hasText: 'Blocker B' }).getByTestId('status')).toHaveAccessibleName('todo');
-    await expect(app.items.details().getByTestId('blocked').first()).toBeVisible();
+    await expect(app.items.drawer().getByTestId('blocked').first()).toBeVisible();
   });
 
   test('an ancestor that gains a blocker adds it to an item that is blocked already', async ({ app, lif }) => {
@@ -389,6 +395,24 @@ test.describe('item content', () => {
     await expect(app.items.details().getByRole('grid', { name: 'Blocked by' }).getByRole('row')).toHaveCount(1);
     await app.page.waitForTimeout(1_500);
     expect(asks).toHaveLength(1);
+  });
+
+  test('one stored change reaches the open drawer as one new ask', async ({ app, lif }) => {
+    const gate = await lif.create('Gate');
+    const parent = await lif.create('Held parent', { type: 'epic', blockedBy: gate });
+    const child = await lif.create('Inner task', { parent });
+    await app.goto(`/items?item=${child}`);
+    const blockers = app.items.details().getByRole('grid', { name: 'Blocked by' }).getByRole('row');
+    await expect(blockers).toHaveCount(1);
+    await app.page.waitForTimeout(1_000); // the opening asks have settled
+    const asks: string[] = [];
+    app.page.on('request', (request) => {
+      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+    });
+    lif.update(gate, { status: 'completed' });
+    await expect(blockers).toHaveCount(0, { timeout: 5_000 });
+    await app.page.waitForTimeout(1_500);
+    expect(asks.length).toBeLessThanOrEqual(1);
   });
 
   test('the drawer fills without a live connection', async ({ app, lif }) => {
@@ -440,14 +464,23 @@ test.describe('item content', () => {
     const free = await lif.create('Free');
     await app.goto(`/items?item=${subject}`);
     const details = app.items.details();
-    await expect(details.getByTestId('blocked').first()).toBeVisible();
+    await expect(app.items.drawer().getByTestId('blocked').first()).toBeVisible();
     await expect(details.getByRole('grid', { name: 'Blocked by' }).getByRole('row')).toContainText('Gate');
     await expect(details.getByRole('grid', { name: 'Blocked by' }).getByRole('row')).toContainText('from a parent');
     lif.update(gate, { status: 'completed' });
-    await expect(details.getByTestId('blocked')).toHaveCount(0, { timeout: 5_000 });
+    await expect(app.items.drawer().getByTestId('blocked')).toHaveCount(0, { timeout: 5_000 });
     await expect(details.getByRole('grid', { name: 'Blocked by' }).getByRole('row')).toHaveCount(0);
     await app.goto(`/items?item=${free}`);
-    await expect(app.items.details().getByTestId('blocked')).toHaveCount(0);
+    await expect(app.items.drawer().getByTestId('blocked')).toHaveCount(0);
+  });
+
+  test('the File section names the Order once the item has one (beans-qknl)', async ({ app, lif }) => {
+    const id = await lif.create('Ordered');
+    await lif.create('Sibling');
+    lif.run(['order', id, '--first']);
+    await app.goto(`/items?item=${id}`);
+    const times = app.items.details().getByTestId('file-times');
+    await expect(times).toContainText(/ · Order \S+$/);
   });
 
   test('a change on disk shows within 2 s: the body, extra keys, attachments', async ({ app, lif }) => {
@@ -455,11 +488,9 @@ test.describe('item content', () => {
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
     await expect(details).toContainText('first body');
-    const etag = await details.getByTestId('etag').textContent();
     lif.run(['update', id, '--body', 'second body', '--set', 'note=added']);
     await expect(details).toContainText('second body', { timeout: 2_000 });
     await expect(details).toContainText('added');
-    await expect(details.getByTestId('etag')).not.toHaveText(etag!);
   });
 
   test('no mutation leaves the page while items are opened, read and closed', async ({ app, lif }) => {
@@ -473,5 +504,62 @@ test.describe('item content', () => {
     await app.page.keyboard.press('Escape');
     await expect(app.items.details()).toHaveCount(0);
     expect(posts).toEqual([]);
+  });
+
+  test('remote media of the next item wait for their own click', async ({ app, lif }) => {
+    const requested: string[] = [];
+    await app.page.route('http://media.example.test/**', (route) => {
+      requested.push(route.request().url());
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+      return route.fulfill({ contentType: 'image/png', body: png });
+    });
+    // The same place in both texts, so a view that is reused for the next item meets another address there.
+    const second = await lif.create('Second', { body: 'Intro\n\n![b](http://media.example.test/b.png)' });
+    const first = await lif.create('First', { body: `Intro\n\n![a](http://media.example.test/a.png)\n\nNext: ${second}` });
+    await app.goto(`/items?item=${first}`);
+    const details = app.items.details();
+    const placeholder = app.page.getByRole('button', { name: 'Load image from media.example.test' });
+    await placeholder.click();
+    await expect(details.locator('img')).toHaveCount(1);
+    await details.getByRole('link', { name: second }).click();
+    await expect(app.page.getByRole('heading', { name: 'Second', level: 2 })).toBeVisible();
+    await expect(placeholder.last()).toBeVisible();
+    await app.page.waitForLoadState('networkidle');
+    expect(requested).toEqual(['http://media.example.test/a.png']);
+  });
+
+  test('an item ID in the description opens that item on top; other tokens stay text', async ({ app, lif }) => {
+    const target = await lif.create('Target item');
+    const id = await lif.create('Source', { body: `See ${target}, \`${target}\`, lif-nothing and x${target}.` });
+    await app.goto(`/items?item=${id}`);
+    const description = app.items.details().locator('section', { has: app.page.getByRole('heading', { name: 'Description' }) });
+    const links = description.getByRole('link');
+    await expect(links).toHaveText([target, target]);
+    await expect(links.first()).toHaveAttribute('title', 'Target item');
+    // A modifier click is the browser's: this page keeps its one item.
+    const [tab] = await Promise.all([app.page.context().waitForEvent('page'), links.first().click({ modifiers: ['ControlOrMeta'] })]);
+    await tab.close();
+    expect(new URL(app.page.url()).searchParams.toString()).not.toContain(target);
+    await links.first().click();
+    await expect(app.page.getByRole('heading', { name: 'Target item', level: 2 })).toBeVisible();
+    // The next step of the stack: the source item is still in the address before it.
+    const items = new URL(app.page.url()).search;
+    expect(items.indexOf(id)).toBeGreaterThan(-1);
+    expect(items.indexOf(target)).toBeGreaterThan(items.indexOf(id));
+  });
+
+  test('an item link in the description dialog closes the dialog, then opens the item', async ({ app, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'the dialog opens from the clipped preview of a narrow sheet');
+    const target = await lif.create('Target item');
+    const long = Array.from({ length: 40 }, (_, n) => `Line ${n + 1}.`).join('\n\n');
+    const id = await lif.create('Long source', { body: `First: ${target}\n\n${long}` });
+    await app.goto(`/items?item=${id}`);
+    await app.page.getByRole('button', { name: 'Read full description' }).click();
+    const dialog = app.page.getByRole('dialog', { name: 'Long source: description' });
+    await dialog.getByRole('link', { name: target }).click();
+    await expect(dialog).toHaveCount(0);
+    const heading = app.page.getByRole('heading', { name: 'Target item', level: 2 });
+    await expect(heading).toBeVisible();
+    await expect(heading).toBeFocused();
   });
 });

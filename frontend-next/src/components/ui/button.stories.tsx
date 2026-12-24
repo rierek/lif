@@ -10,7 +10,7 @@ const meta = {
   args: { icon: Settings, label: 'Settings', appearance: 'ghost', size: 'default', onClick: fn() },
   argTypes: {
     icon: { control: false },
-    appearance: { control: 'radio', options: ['ghost', 'outline', 'link', 'danger'] },
+    appearance: { control: 'radio', options: ['ghost', 'outline', 'primary', 'link', 'danger'] },
     size: { control: 'radio', options: ['default', 'small'] }
   }
 } satisfies Meta<typeof Button>;
@@ -46,12 +46,13 @@ export const Variants: Story = {
   }
 };
 
-/** The looks: ghost (quiet, the default), outline (framed), link (text only), danger (destructive). */
+/** The looks: ghost (quiet, the default), outline (framed), primary (filled in the brand colour), link (text only), danger (destructive). */
 export const Appearance: Story = {
   render: () => (
     <div className="flex items-center gap-2">
       <Button>Ghost</Button>
       <Button appearance="outline">Outline</Button>
+      <Button appearance="primary">Primary</Button>
       <Button appearance="link">Show more</Button>
       <Button appearance="danger" icon={Trash2}>
         Delete

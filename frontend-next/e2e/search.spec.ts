@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { ItemToolbarPage } from './pages';
+import { ItemToolbarPage, refuseSearch } from './pages';
 import { instrument } from './perf';
 
 const row = (page: Page, title: string | RegExp) => page.getByRole('row', { name: title });
@@ -33,17 +33,22 @@ test.describe('search', () => {
     await expect(find(page).search()).toHaveValue('');
   });
 
-  test('shows an empty state with the text and a button that clears it', async ({ page, lif }) => {
+  test('shows an empty state with a headline, the text, the number of items searched and one button that clears the text', async ({ page, lif }) => {
     await lif.create('Something');
+    await lif.create('Else');
     await page.goto(`${lif.baseURL}/items`);
     await (await find(page).openSearch()).fill('zzzqqq');
-    await expect(page.getByTestId('found-nothing')).toContainText('zzzqqq');
+    const empty = page.getByTestId('found-nothing');
+    await expect(empty.getByRole('heading', { level: 2, name: 'No items found' })).toBeVisible();
+    await expect(empty).toContainText('Nothing in 2 items matches zzzqqq.');
+    await expect(empty.getByRole('button')).toHaveCount(1);
+    await expect(page.getByTestId('clear-search')).toHaveText('Clear search');
     await page.getByTestId('clear-search').click();
     await expect(row(page, /Something/)).toBeVisible();
     await expect(find(page).search()).toHaveValue('');
   });
 
-  test('the empty state clears the search text alone, and offers the other filters on their own button', async ({ page, lif }) => {
+  test('with text and filters the empty state has one button for the text; the filters-only state then offers Clear all', async ({ page, lif }) => {
     await lif.create('Something', { status: 'todo' });
     await lif.create('Else', { status: 'draft' });
     await page.goto(`${lif.baseURL}/items`);
@@ -59,20 +64,28 @@ test.describe('search', () => {
     await expect(row(page, /Else/)).toHaveCount(0);
     await expect(shown(page)).toHaveText('1 of 2');
 
-    await (await find(page).openSearch()).fill('zzzqqq');
+    // The same filters with no row left: the sentence names the filters and the one button is the toolbar's reset.
+    await find(page).openField('Status');
+    await find(page).valueBox('todo').click();
+    await find(page).close();
+    const empty = page.getByTestId('found-nothing');
+    await expect(empty).toContainText('Nothing in 2 items matches the filters.');
+    await expect(empty.getByRole('button')).toHaveCount(1);
+    await expect(page.getByTestId('clear-search')).toHaveCount(0);
     await page.getByTestId('found-nothing-clear-filters').click();
     await expect(shown(page)).toHaveText('2 items');
     await expect(find(page).search()).toHaveValue('');
   });
 
-  test('shows the server error for a text it cannot parse and keeps the last result', async ({ page, lif }) => {
+  test('shows the server error for a search it refuses and keeps the last result', async ({ page, lif }) => {
+    await refuseSearch(page, 'refused', 'invalid search query');
     await lif.create('Needle one');
     await lif.create('Hay');
     await page.goto(`${lif.baseURL}/items`);
     await (await find(page).openSearch()).fill('needle');
     await expect(row(page, /Hay/)).toHaveCount(0);
 
-    await (await find(page).openSearch()).fill('"unclosed');
+    await (await find(page).openSearch()).fill('refused');
     await expect(page.getByTestId('search-error')).toContainText('invalid search query');
     await expect(row(page, /Needle one/)).toBeVisible();
     await expect(row(page, /Hay/)).toHaveCount(0);
@@ -96,7 +109,7 @@ test.describe('search', () => {
     // Adding the sort key and choosing its field are two steps.
     await page.goBack();
     await page.goBack();
-    await expect(find(page).sortButton()).toHaveAccessibleName('Sort');
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Default');
   });
 
   test('editing in the middle of the text keeps the cursor where it is', async ({ page, lif }) => {

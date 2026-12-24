@@ -95,19 +95,6 @@ func TestQueryItemIDsSearchRelevanceOrder(t *testing.T) {
 	}
 }
 
-func TestQueryItemIDsInvalidSearchIsError(t *testing.T) {
-	resolver, core := setupTestResolver(t)
-	createTestItem(t, core, "a1", "Alpha", "todo")
-
-	ids, err := resolver.Query().ItemIds(context.Background(), &model.ItemFilter{Search: stringPtr(`"abc`)})
-	if err == nil {
-		t.Fatalf("want error, got ids %v", ids)
-	}
-	if !strings.Contains(err.Error(), `"abc`) {
-		t.Errorf("error %q does not name the search text", err)
-	}
-}
-
 func TestQueryItemIDsSearchSpeed(t *testing.T) {
 	if testing.Short() {
 		t.Skip("generated 6000-item store")
@@ -192,5 +179,18 @@ func TestQueryItemIDsDescendantsAndBlockedFilters(t *testing.T) {
 	}
 	if _, err := q.Items(ctx, &model.ItemFilter{DescendantsOf: stringPtr("nope")}); err == nil {
 		t.Error("items(descendantsOf: unknown) returned no error")
+	}
+}
+
+func TestQueryItemsAcceptsHalfTypedSearch(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	createTestItem(t, core, "a1", "Alpha", "todo")
+
+	items, err := resolver.Query().Items(context.Background(), &model.ItemFilter{Search: stringPtr(`"alp`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := itemIDsOf(items); !slices.Equal(got, []string{"a1"}) {
+		t.Errorf("items = %v, want [a1]", got)
 	}
 }

@@ -1,0 +1,75 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './tag-picker.stories';
+
+<Meta of={Stories} />
+
+# TagPicker
+
+## Purpose
+
+The tags of an item as pills with a remove button, and Add tag, which turns into a field over the tags of the store with `Create "<text>"`. It emits the difference only (`addTags`, `removeTags`) and knows no draft and no etag.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  TagPicker["TagPicker (Molecule)"]:::self
+  Badge["Badge (Molecule)"]
+  Badge -->|"appearance=pill"| TagPicker
+  Button["Button (Atom)"]
+  Button -->|"size=small, label=Cancel adding a tag, appearance=outline"| TagPicker
+  List["List (Molecule)"]
+  List -->|"direction=row, label=Tags of the item"| TagPicker
+  ItemEditForm["ItemEditForm (Organism)"]
+  TagPicker --> ItemEditForm
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick tags A (beans-o0w9).
+- The field stays for the next tag after a pick; Escape closes the open list first, then the field, never the drawer.
+- The options come from `tagOptions` of `find/facet-state.ts` (one function for the filter and the picker).
+
+## Variants
+
+None.
+
+## States
+
+### TagsOff
+
+#### Purpose
+
+The item cannot change now: the buttons are off.
+
+#### Preview
+
+<Canvas of={Stories.stateTagsOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+
+## Accessibility
+
+Each pill has a button "Remove tag" and the tag name. The field is a combobox named "Add a tag".
+
+<Canvas of={Stories.interactionAddTags} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

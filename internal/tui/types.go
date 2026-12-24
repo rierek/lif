@@ -533,6 +533,10 @@ type model struct {
 	// just for a different link family. deleteBox's copy warns about this
 	// the same way it warns about children losing their parent.
 	delLinks int
+	// delETag is the etag of the item as the Delete-Confirm shows it, captured
+	// at open time; the delete sends it as If-Match, so an item that changed
+	// on disk since then is not deleted.
+	delETag string
 
 	// watchUnavailable is set once (I04, T8 Opus quality review) when
 	// data.Watch failed to start in app.go's Run: the App-Shell still works

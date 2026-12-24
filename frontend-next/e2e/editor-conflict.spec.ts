@@ -1,5 +1,5 @@
 import type { Page, Request } from '@playwright/test';
-import { holdFeed, type App } from './pages';
+import { answerWrites, holdFeed, type App } from './pages';
 import { test, expect } from './app';
 
 // The description under live changes, ported from the SP3 editor spike (beans-c9ij) to the edit form: the typed text never changes by
@@ -210,4 +210,45 @@ test('a drag over the text selects it and leaves the drawer open', async ({ page
   await page.mouse.up();
   await expect(app.items.drawer()).toBeVisible();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toContain(SEED);
+});
+
+/** Holds every write until `release`. */
+async function holdWrites(page: Page) {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await answerWrites(page, 'UpdateItem', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  return () => release();
+}
+
+for (const foreign of [false, true]) {
+  const name = foreign ? 'a change from outside beside an own status pick still shows the banner' : 'an own status pick under a typed text is no change on disk';
+  test(name, async ({ page, lif, app }) => {
+    const id = await openForm(lif, app, 'Own pick');
+    const release = await holdWrites(page);
+    await app.edit.pick('Status', 'in-progress');
+    await typeAtEnd(page, app, ' my draft');
+    release();
+    await expect.poll(async () => lif.run(['show', id, '--meta'])).toContain('status: in-progress');
+    if (foreign) await writeOutside(lif, id, 'from outside');
+    else await expect(app.edit.save()).toBeEnabled();
+    await expect(app.edit.banner()).toHaveCount(foreign ? 1 : 0);
+    if (foreign) return;
+    await app.edit.save().click();
+    await expect(app.edit.form()).toHaveCount(0);
+    await expect.poll(async () => (await serverItem(lif, id))?.body).toBe(`${SEED} my draft`);
+  });
+}
+
+test('a title saved just before the form opens again is no change on disk', async ({ page, lif, app }) => {
+  await openForm(lif, app, 'Own title');
+  await app.edit.title().fill('Own title, renamed');
+  await app.edit.save().click();
+  await expect(app.edit.form()).toHaveCount(0);
+  await app.edit.pencil().click();
+  await typeAtEnd(page, app, ' my draft');
+  await expect(app.edit.save()).toBeEnabled();
+  await expect(app.edit.banner()).toHaveCount(0);
 });

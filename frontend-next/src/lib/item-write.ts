@@ -116,6 +116,8 @@ interface Slot {
    * has not come. Until it does, the patch stays on screen, the row's old etag is no foreign change, and a new edit starts from `etag`.
    */
   landed?: { patch: ItemPatch; stale: string; etag: string };
+  /** The versions this writer's own writes made. */
+  made?: Set<string>;
   /**
    * The extra keys our own writes changed: from any of the versions `before`, the file is now at `etag`. `reached`: the row has
    * left `before`, so a version of `before` that shows up later is the file put back, not a row that lags behind.
@@ -159,6 +161,8 @@ export interface ItemWriter {
   forgetExtra(id: string, key: string): void;
   /** The person left the write in flight without its answer: until it is answered the item takes no other write. */
   abandon(id: string): void;
+  /** True when a write of this writer made the version `etag`. */
+  made(id: string, etag: string): boolean;
   /** A save of the form starts, which may create a parent before it writes; `release` when it has ended. A left one holds the item until then. */
   job(id: string): () => void;
   /** The value of an extra key in the write in flight: what the person's next value is compared with. */
@@ -233,6 +237,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       const saved = await mutator.updateItem(id, draft.baseEtag, draft.patch);
       s.inflight = false;
       written = saved.etag;
+      (s.made ??= new Set()).add(saved.etag);
       const now = row(id);
       // Only a row on the etag the write started on, or on the one it was based on (the live event of our earlier write), waits for the live event of this write; any other etag is a foreign change.
       const ours = now && (now.etag === sentOn || now.etag === draft.baseEtag);
@@ -363,6 +368,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       s.left = true;
       notify();
     },
+    made: (id, etag) => slots.get(id)?.made?.has(etag) ?? false,
     job(id) {
       const s = slot(id);
       s.busy = true;

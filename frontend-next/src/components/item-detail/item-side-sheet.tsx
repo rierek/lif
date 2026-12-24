@@ -80,10 +80,11 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
   const form = editing && shown;
   // The description starts from the text of the item and follows it: with its newest version, so no older answer gets in. A ticked
   // box that is still on its way is waited for, so the draft starts on the text after it.
-  const ticking = edit?.text === null && write.view.state === 'saving' && write.pending.body !== undefined;
+  // While a write runs, its version is not known as ours yet: what is loaded stays. A first load waits only for a write of the text.
+  const waits = write.view.state === 'saving' && (edit?.text !== null || write.pending.body !== undefined);
   useEffect(() => {
-    if (form && edit && detail.item && item && !ticking) edit.loadText(detail.item, itemWriter.newest(id)!);
-  }, [Boolean(form), detail.item?.etag, item?.etag, ticking]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (form && edit && detail.item && item && !waits) edit.loadText(detail.item, itemWriter.newest(id)!);
+  }, [Boolean(form), detail.item?.etag, item?.etag, waits]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!gone) return;
     // With nothing typed the form closes and the read view says what the server knows.

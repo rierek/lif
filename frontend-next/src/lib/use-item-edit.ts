@@ -4,6 +4,7 @@ import { isDirty, keepMineEtag, reduce, type HostAction, type HostState, type Ve
 import type { ItemPatch } from '@/lib/live-store';
 import { NoAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
+import { toLf, withEndings } from '@/lib/line-endings';
 import { itemWriter, useItemWrite, type ItemWrite } from '@/lib/use-item-write';
 
 /** A parent the form creates on Save: the title the person typed and the first eligible type. */
@@ -117,8 +118,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   const [late, setLate] = useState<string | null>(null);
   const [asking, setAsking] = useState<'form' | 'sheet' | 'reload' | null>(null);
   const [text, dispatch] = useReducer(textOfForm, null);
-  // The stored text has CRLF line ends: the editor works with LF, so they are put back when the text is sent.
-  const crlf = useRef(false);
+  // The editor works with LF only: each version's own text, by its LF form, gives the untouched lines their endings back.
+  const raws = useRef(new Map<string, string>());
   const [saved, setSaved] = useState(false);
   const [attention, setAttention] = useState(0);
   const [added, setAdded] = useState<readonly string[]>([]);
@@ -312,7 +313,11 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       }
       const body = text !== null && isDirty(text) ? text.draft : null;
       if (body === null) write.drop(['body']);
-      else write.edit({ body: crlf.current ? body.replace(/\n/g, '\r\n') : body });
+      else {
+        const raw = withEndings(raws.current.get(text!.base.body) ?? text!.base.body, body);
+        raws.current.set(body, raw);
+        write.edit({ body: raw });
+      }
       // The version the file has after this write, for the description: it knows its own text when the server sends it back.
       const version = text !== null && itemWriter.unsaved(id) ? { body: body ?? text.base.body, etag: keepMineEtag(text) } : null;
       if (version) dispatch({ type: 'saving', sent: version });
@@ -389,8 +394,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     text,
     stale,
     loadText(loaded, rowEtag) {
-      crlf.current = loaded.body.includes('\r\n');
-      dispatch({ type: 'server', item: { body: loaded.body, etag: loaded.etag }, rowEtag });
+      raws.current.set(toLf(loaded.body), loaded.body);
+      dispatch({ type: 'server', item: { body: loaded.body, etag: loaded.etag }, rowEtag, mine: itemWriter.made(id, loaded.etag) });
     },
     typeText(value) {
       touch();

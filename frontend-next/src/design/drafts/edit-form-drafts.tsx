@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Bold, ChevronDown, ChevronRight, Code, Heading, Italic, Link, List, ListChecks, ListOrdered, Pencil, Plus, Redo2, Strikethrough, TextQuote, Undo2, X } from 'lucide-react';
 import { tagOptions } from '@/components/find/facet-state';
 import { GatedMarkdown } from '@/components/item-detail/gated-markdown';
@@ -258,7 +258,16 @@ function DraftForm({ values, onChange, onPatch, keys, description, narrow, dirty
   );
 }
 
+/** Keeps what mounts with it from taking the focus: inert until its own effects (the title of the form takes the focus) have run. */
+function Held({ hold, children }: { hold: boolean; children: ReactNode }) {
+  const [held, setHeld] = useState(hold);
+  useEffect(() => setHeld(false), []);
+  return <div inert={held}>{children}</div>;
+}
+
 export interface EditStageProps {
+  /** A story that opens in the form of today on the docs page: its title would take the focus and scroll the page to it. */
+  held?: boolean;
   /** What the pencil does to the width: all of it at once, all of it on a click into the text, or nothing. */
   opens?: 'full' | 'onText' | 'beside';
   /** The form of today in place of the draft form. */
@@ -272,7 +281,7 @@ export interface EditStageProps {
 }
 
 /** The list with one item in its drawer: read it, press the pencil, write, Save. */
-export function EditStage({ opens = 'full', today = false, keys = 'side', description = 'box', phone = false, editing: startEditing = false }: EditStageProps) {
+export function EditStage({ opens = 'full', today = false, keys = 'side', description = 'box', phone = false, editing: startEditing = false, held = false }: EditStageProps) {
   const workflow = useWorkflow();
   const [dock, setDock] = useState<HTMLElement | null>(null);
   const [shown, setShown] = useState(true);
@@ -371,16 +380,18 @@ export function EditStage({ opens = 'full', today = false, keys = 'side', descri
           main={<GatedMarkdown source={saved.body} loaded={new Set()} onLoad={() => {}} />}
         />
       ) : today ? (
-        <ItemEditForm
-          values={values}
-          parent={values.parentId ? { id: values.parentId, title: titleOf(values.parentId) } : null}
-          parentFor={{ items: ROW.id }}
-          tagOptions={tagOptions(items)}
-          onChange={patch}
-          onCreateParent={() => {}}
-          onSave={save}
-          onCancel={cancel}
-        />
+        <Held hold={held}>
+          <ItemEditForm
+            values={values}
+            parent={values.parentId ? { id: values.parentId, title: titleOf(values.parentId) } : null}
+            parentFor={{ items: ROW.id }}
+            tagOptions={tagOptions(items)}
+            onChange={patch}
+            onCreateParent={() => {}}
+            onSave={save}
+            onCancel={cancel}
+          />
+        </Held>
       ) : (
         <DraftForm
           values={values}

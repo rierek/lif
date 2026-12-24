@@ -44,7 +44,7 @@ export const ListB: Story = { render: () => <EditStage opens="onText" /> };
 export const ListC: Story = { render: () => <EditStage opens="beside" /> };
 
 /** Today: the form has no extra keys. */
-export const KeysToday: Story = { render: () => <EditStage today editing /> };
+export const KeysToday: Story = { render: (_, { viewMode }) => <EditStage today editing held={viewMode === 'docs'} /> };
 
 /** A: the extra keys stand with the fields, under Parent. */
 export const KeysA: Story = { render: () => <EditStage editing keys="side" /> };
@@ -56,7 +56,7 @@ export const KeysB: Story = { render: () => <EditStage editing keys="under" /> }
 export const KeysC: Story = { render: () => <EditStage editing keys="folded" /> };
 
 /** Today on a phone: the form has no description. */
-export const PhoneToday: Story = { ...phone, render: () => <EditStage phone today editing /> };
+export const PhoneToday: Story = { ...phone, render: (_, { viewMode }) => <EditStage phone today editing held={viewMode === 'docs'} /> };
 
 /** A: the text box stands at the end of the form. */
 export const PhoneA: Story = { ...phone, render: () => <EditStage phone editing /> };

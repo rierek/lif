@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { goneNote, goneValues, nameProblem } from './saved-view-write';
+import { openSearch, queryOf, sameList, viewKind, withoutGone, type SavedView } from './saved-views';
+import { searchToView, viewToSearch } from './view-url';
+
+const view = (query: string, name = 'To review'): SavedView => ({ id: 'a', name, query });
+const known = (names: readonly string[]) => (name: string) => ({ known: names.includes(name) });
+// The project has these; `on-hold` and `spike` are gone.
+const workflow = { status: known(['todo', 'in-progress']), type: known(['task']), priority: known(['high']) } as unknown as Parameters<typeof goneValues>[1];
+
+describe('the address of an open view', () => {
+  it('holds the saved query and the ID, and reads back as the query', () => {
+    expect(openSearch(view('f.status=todo'))).toBe('f.status=todo&saved=a');
+    expect(openSearch(view('view=roadmap&hidedone=1'))).toBe('view=roadmap&hidedone=1&saved=a');
+    expect(queryOf({ view: 'f.status=todo&saved=a' })).toBe('f.status=todo');
+    expect(queryOf({ view: 'saved=a' })).toBe('');
+  });
+});
+
+describe('sameList', () => {
+  it('ignores the order of parameters and values, the ID and spaces around the search', () => {
+    expect(sameList('f.status=todo&f.status=in-progress&ready=1', 'ready=1&f.status=in-progress&f.status=todo&saved=a', false)).toBe(true);
+    expect(sameList('q=drawer', 'q=%20drawer%20', false)).toBe(true);
+    expect(sameList('hide=id&hide=type', 'hide=type&hide=id', false)).toBe(true);
+  });
+
+  it.each([
+    ['search', 'q=a'],
+    ['a filter', 'f.tags=web'],
+    ['an exclusion', 'x.status=todo'],
+    ['Ready', 'ready=1'],
+    ['the scope', 'scope=x-1'],
+    ['the sort', 'sort=-updatedAt'],
+    ['a column', 'hide=id'],
+    ['List or Roadmap', 'view=roadmap'],
+    ['a Roadmap setting', 'hidedone=1']
+  ])('differs by %s', (_what, query) => {
+    expect(sameList(query, '', false)).toBe(false);
+  });
+
+  it('takes the default columns of the width: a column hidden there anyway is no change', () => {
+    expect(sameList('hide=type', '', true)).toBe(true);
+    expect(sameList('hide=type', '', false)).toBe(false);
+  });
+});
+
+it('says what a view filters: one status, Ready, the Roadmap, else the list', () => {
+  expect(viewKind('f.status=todo&ready=1')).toEqual({ status: 'todo' });
+  expect(viewKind('f.status=todo&f.status=in-progress')).toBe('list');
+  expect(viewKind('ready=1&view=roadmap')).toBe('ready');
+  expect(viewKind('view=roadmap')).toBe('roadmap');
+  expect(viewKind('q=a')).toBe('list');
+});
+
+describe('values the project no longer has', () => {
+  const query = 'f.status=on-hold&f.status=todo&x.type=spike&f.priority=high&f.tags=gone';
+
+  it('names the statuses, types and priorities, never a tag', () => {
+    expect(goneValues(query, workflow)).toEqual(['on-hold', 'spike']);
+    expect(goneValues('f.status=todo&f.tags=gone', workflow)).toEqual([]);
+  });
+
+  it('takes them out of the list and keeps the rest', () => {
+    const kept = withoutGone(searchToView({ view: query }), workflow);
+    expect(viewToSearch(kept).view).toBe('f.priority=high&f.status=todo&f.tags=gone');
+    const state = searchToView({ view: 'f.status=todo' });
+    expect(withoutGone(state, workflow)).toBe(state);
+  });
+
+  it('says what was taken out', () => {
+    expect(goneNote(['on-hold'])).toBe('“on-hold” no longer exists and was taken out of this view. Save to repair it.');
+    expect(goneNote(['on-hold', 'spike'])).toBe('“on-hold” and “spike” no longer exist and were taken out of this view. Save to repair it.');
+  });
+});
+
+it('refuses a name by the rules of the server, naming the view that has it', () => {
+  const views = [view('', 'To review')];
+  expect(nameProblem('', views)).toBe('Enter a name.');
+  expect(nameProblem('é'.repeat(101), views)).toBe('A name has at most 100 characters.');
+  expect(nameProblem('é'.repeat(100), views)).toBeUndefined();
+  expect(nameProblem('to REVIEW', views)).toBe('A view named “To review” exists. Choose another name.');
+  expect(nameProblem('Release', views)).toBeUndefined();
+});

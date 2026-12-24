@@ -1,0 +1,7 @@
+# The saved views of the project (views.yml). Its own module: the sidebar loads it after the first paint, and the list never
+# waits for it. The write (setViews) is in writes/operations.graphql and shares SavedViewsAll.
+query Views {
+  views {
+    ...SavedViewsAll
+  }
+}

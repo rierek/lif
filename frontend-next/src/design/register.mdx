@@ -98,12 +98,12 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.tree-grid`            | `ui/tree-grid.tsx`               | `Molecules/TreeGrid`            | 115  | active  |
 | `lif.molecule.app-settings-menu`    | `shell/app-settings-menu.tsx`    | `Molecules/AppSettingsMenu`     | 19   | active  |
 | `lif.molecule.navigation-toggle`    | `shell/navigation-toggle.tsx`    | `Molecules/NavigationToggle`    | none | active  |
-| `lif.molecule.saved-view-row` | `saved-views/saved-view-row.tsx` | `Molecules/SavedViewRow` | none | draft |
-| `lif.molecule.saved-view-list` | `saved-views/saved-view-list.tsx` | `Molecules/SavedViewList` | none | draft |
-| `lif.molecule.saved-view-nav` | `saved-views/saved-view-nav.tsx` | `Molecules/SavedViewNav` | none | draft |
-| `lif.molecule.saved-view-flyout` | `saved-views/saved-view-flyout.tsx` | `Molecules/SavedViewFlyout` | none | draft |
-| `lif.molecule.saved-view-bar` | `saved-views/saved-view-bar.tsx` | `Molecules/SavedViewBar` | none | draft |
-| `lif.molecule.saved-view-name-box` | `saved-views/saved-view-name-box.tsx` | `Molecules/SavedViewNameBox` | none | draft |
+| `lif.molecule.saved-view-row` | `saved-views/saved-view-row.tsx` | `Molecules/SavedViewRow` | none | active |
+| `lif.molecule.saved-view-list` | `saved-views/saved-view-list.tsx` | `Molecules/SavedViewList` | none | active |
+| `lif.molecule.saved-view-nav` | `saved-views/saved-view-nav.tsx` | `Molecules/SavedViewNav` | none | active |
+| `lif.molecule.saved-view-flyout` | `saved-views/saved-view-flyout.tsx` | `Molecules/SavedViewFlyout` | none | active |
+| `lif.molecule.saved-view-bar` | `saved-views/saved-view-bar.tsx` | `Molecules/SavedViewBar` | none | active |
+| `lif.molecule.saved-view-name-box` | `saved-views/saved-view-name-box.tsx` | `Molecules/SavedViewNameBox` | none | active |
 | `lif.molecule.app-settings-popup`   | `shell/app-settings-popup.tsx`   | `Molecules/AppSettingsPopup`    | 19   | active  |
 | `lif.molecule.type-glyph`           | `item/type-glyph.tsx`            | `Molecules/TypeGlyph`           | none | active  |
 | `lif.molecule.status-label`         | `item/status-label.tsx`          | `Molecules/StatusLabel`         | none | active  |
@@ -165,10 +165,10 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.organism.item-edit-form`    | `item-edit/item-edit-form.tsx`      | `Organisms/ItemEditForm`     | none | active  |
 | `lif.organism.item-close-dialog` | `item-detail/item-close-dialog.tsx` | `Organisms/ItemCloseDialog`  | 46   | active  |
 | `lif.organism.bulk-bar`          | `bulk/bulk-bar.tsx`                 | `Organisms/BulkBar`          | 5    | active   |
-| `lif.organism.saved-view-section` | `saved-views/saved-view-section.tsx` | `Organisms/SavedViewSection` | none | draft |
-| `lif.organism.saved-view-header` | `saved-views/saved-view-header.tsx` | `Organisms/SavedViewHeader` | none | draft |
-| `lif.organism.saved-view-actions` | `saved-views/saved-view-actions.tsx` | `Organisms/SavedViewActions` | none | draft |
-| `lif.organism.saved-views-sheet` | `saved-views/saved-views-sheet.tsx` | `Organisms/SavedViewsSheet` | none | draft |
+| `lif.organism.saved-view-section` | `saved-views/saved-view-section.tsx` | `Organisms/SavedViewSection` | none | active |
+| `lif.organism.saved-view-header` | `saved-views/saved-view-header.tsx` | `Organisms/SavedViewHeader` | none | active |
+| `lif.organism.saved-view-actions` | `saved-views/saved-view-actions.tsx` | `Organisms/SavedViewActions` | none | active |
+| `lif.organism.saved-views-sheet` | `saved-views/saved-views-sheet.tsx` | `Organisms/SavedViewsSheet` | none | active |
 
 LoadFailed stands where a part of the page that loads on demand could not be loaded (a deploy removed the old files): one line and "Reload", at the foot of the window. `lazyPart` (`src/lib/lazy-part.ts`) puts it in place of such a part.
 
@@ -244,7 +244,3 @@ ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed 
 | `src/design/drafts/bulk.stories.tsx` | Drafts `Drafts/BulkEdit`: boxes always (A) or on hover (B), bar above (A) or floating (B), menus, result and Undo (beans-d3bc); owner pick 2026-12-21 (beans-o0w9): B, A, the menus and the report proposals; built in P7 as BulkBar and its parts, the drafts deleted there | retired |
 | `src/design/drafts/bulk.mdx` | Drafts guide: boxes, bar, menus, result and Undo; deleted in P7 | retired |
 | `src/design/drafts/bulk-drafts.tsx` | draft-only bulk stage and bar with menus; composes GridRow, GroupLabel, Checkbox, DropdownMenu, Combobox, Popover; deleted in P7 | retired |
-| `src/design/drafts/saved-views.stories.tsx` | Drafts `Drafts/SavedViews`: views in the sidebar, their icon, the collapsed sidebar, the changed state, the phone (beans-m7h6); deleted after the owner's pick | active |
-| `src/design/drafts/saved-views.mdx` | Drafts guide: five questions about saved views; deleted after the owner's pick                                                                    | active |
-| `src/design/drafts/saved-views-drafts.tsx` | draft-only saved views on the real shell, toolbar, list, Roadmap, drawer, menu, text field and toast; deleted after the owner's pick              | active |
-| `src/testing/saved-views.ts`        | data: sample rows, workflow and views of the saved-views drafts; deleted after the owner's pick                                                   | active |

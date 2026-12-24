@@ -1,0 +1,80 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-name-box.stories';
+
+<Meta of={Stories} />
+
+# SavedViewNameBox
+
+## Purpose
+
+The box a view gets its name in. A rename of a view will use the same box (beans-wsws).
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewNameBox["SavedViewNameBox (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| SavedViewNameBox
+  Text["Text (Atom)"]
+  Text -->|"variant=meta, variant=body, tone=danger"| SavedViewNameBox
+  TextField["TextField (Atom)"]
+  TextField -->|"autoFocus=true"| SavedViewNameBox
+  SavedViewActions["SavedViewActions (Organism)"]
+  SavedViewNameBox -->|"label=Name of the new view"| SavedViewActions
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Enter or "Save" saves, Escape or "Cancel" closes; leaving the box with Tab or a click does neither.
+- A refused name keeps its text and the focus, with the reason under the box; the reason goes with the next key.
+- Escape stops at the box: it does not clear the search or close a drawer.
+
+### Information
+
+It loads with the first press of "Save view" or "Save as new view".
+
+## Variants
+
+None.
+
+## States
+
+### Off
+
+#### Purpose
+
+No connection or read-only: the box keeps its text, "Save" is off with the reason.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The box takes the focus when it opens. The reason of a refusal is an alert and describes the box.
+
+<Canvas of={Stories.interactionRefused} />
+
+<Canvas of={Stories.interactionKeys} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

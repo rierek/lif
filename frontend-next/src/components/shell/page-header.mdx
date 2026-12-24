@@ -27,7 +27,9 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   PageHeader["PageHeader (Layout)"]:::self
   Items["Items (Page)"]
-  PageHeader -->|"title=Items"| Items
+  PageHeader -->|"title=Items, keepTitle=true"| Items
+  SavedViewHeader["SavedViewHeader (Organism)"]
+  PageHeader -->|"keepTitle=true"| SavedViewHeader
   Trash["Trash (Page)"]
   PageHeader -->|"title=Trash"| Trash
   classDef self stroke-width:3px

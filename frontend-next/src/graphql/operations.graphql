@@ -54,9 +54,3 @@ query BlockedIds {
   }
 }
 
-# The saved views of the project; SavedViewsAll is shared with the write (writes/operations.graphql).
-query Views {
-  views {
-    ...SavedViewsAll
-  }
-}

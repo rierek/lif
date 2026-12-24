@@ -80,6 +80,16 @@ flowchart LR
   Button -->|"label=Ready"| ReadyToggle
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
+  SavedViewBar["SavedViewBar (Molecule)"]
+  Button -->|"appearance=outline"| SavedViewBar
+  SavedViewHeader["SavedViewHeader (Organism)"]
+  Button -->|"appearance=outline, aria-haspopup=dialog"| SavedViewHeader
+  SavedViewList["SavedViewList (Molecule)"]
+  Button -->|"appearance=outline, size=small"| SavedViewList
+  SavedViewNameBox["SavedViewNameBox (Molecule)"]
+  Button -->|"appearance=outline"| SavedViewNameBox
+  SavedViewNav["SavedViewNav (Molecule)"]
+  Button -->|"label=Views, aria-haspopup=dialog"| SavedViewNav
   SideSheet["SideSheet (Molecule)"]
   Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
   TagPicker["TagPicker (Molecule)"]

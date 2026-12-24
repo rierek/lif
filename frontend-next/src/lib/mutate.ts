@@ -9,9 +9,11 @@ import {
   RemoveBlockingDocument,
   ScrapItemDocument,
   SetParentDocument,
+  SetViewsDocument,
   UpdateItemDocument,
   UpdateItemsDocument,
-  type ItemRowFragment
+  type ItemRowFragment,
+  type SavedViewsAllFragment
 } from '@/graphql/writes/generated';
 import type { Connection } from '@/lib/connection';
 import type { ItemPatch } from '@/lib/live-store';
@@ -87,6 +89,8 @@ export interface Mutator {
   removeBlocking(id: string, etag: string, targetId: string): Promise<ItemRowFragment>;
   addBlockedBy(id: string, etag: string, targetId: string): Promise<ItemRowFragment>;
   removeBlockedBy(id: string, etag: string, targetId: string): Promise<ItemRowFragment>;
+  /** Replaces the saved views of the project; `version` is that of the set the change is based on. */
+  setViews(version: string, views: SavedViewsAllFragment['views'], home: string | null): Promise<SavedViewsAllFragment>;
 }
 
 type Link = Pick<Connection, 'assertWritable' | 'wrote'>;
@@ -126,6 +130,7 @@ export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mut
   }
 
   return {
+    setViews: (version, views, home) => send(SetViewsDocument, version, { views, home, ifMatch: version }),
     updateItem: (id, etag, patch) => send(UpdateItemDocument, etag, { id, input: { ...patch, ifMatch: etag } }),
     createItem: (input) => send(CreateItemDocument, [], { input }),
     updateItems: (changes) =>

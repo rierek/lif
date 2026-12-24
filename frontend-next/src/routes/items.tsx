@@ -36,6 +36,7 @@ const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => 
 const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
 const loadHelp = () => import('@/components/shell/help-dialog');
 const HelpDialog = lazyPart(() => loadHelp().then((m) => m.HelpDialog));
+const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewHeader));
 const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 
@@ -156,7 +157,9 @@ export function ItemsPage() {
       sideRef={sheet.setDock}
       main={
         <Stack gap={3}>
-          <PageHeader title="Items" />
+          <Suspense fallback={<PageHeader title="Items" keepTitle />}>
+            <SavedViewHeader narrow={narrow} />
+          </Suspense>
           <ItemToolbar
             cover={
               (checked.size > 0 || keepBar) &&

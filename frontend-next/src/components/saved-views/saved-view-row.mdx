@@ -1,0 +1,114 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-row.stories';
+
+<Meta of={Stories} />
+
+# SavedViewRow
+
+## Purpose
+
+One saved view as a link: the glyph of what it filters, its name and, on the home view, a small house.
+
+Use it in the list of the views (sidebar, panel of the closed sidebar, phone sheet). It is no place of the navigation: those are `NavigationList`.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewRow["SavedViewRow (Molecule)"]:::self
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small, dim=true, label=Home page"| SavedViewRow
+  SavedViewList["SavedViewList (Molecule)"]
+  SavedViewRow -->|"name=Items"| SavedViewList
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- It is a real link with the saved query and the view ID in the address, so middle click, Ctrl or Cmd click and the browser menu work as on any link.
+- Lower than a place of the navigation on a fine pointer (`--row-height`), full height on touch (owner pick "Tight section", beans-m7h6).
+- The open view keeps `aria-current` also while the list differs from it, so it is not left to the router's active state.
+
+### Information
+
+`search` is `null` for the entry "Items" of the phone sheet, which opens the plain list.
+
+## Variants
+
+### Home
+
+#### Purpose
+
+The home view: `/` opens it.
+
+#### Preview
+
+<Canvas of={Stories.varHome} />
+
+#### Decisions & Information
+
+None recorded.
+
+### PlainList
+
+#### Purpose
+
+The entry "Items" in a list of views.
+
+#### Preview
+
+<Canvas of={Stories.varPlainList} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Current
+
+#### Purpose
+
+The open view: brand wash, bold name, `aria-current="page"`; it scrolls into sight.
+
+#### Preview
+
+<Canvas of={Stories.stateCurrent} />
+
+#### Decisions & Information
+
+None recorded.
+
+### LongName
+
+#### Purpose
+
+A long name ends in an ellipsis; the tooltip holds it whole, and the home mark stays.
+
+#### Preview
+
+<Canvas of={Stories.stateLongName} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The link is named by its text; the home mark adds "Home page". Tab reaches it, Enter opens it. On touch the row is 44 px high.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

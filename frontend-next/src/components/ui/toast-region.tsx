@@ -15,7 +15,7 @@ type ToastRegionProps = {
  */
 export function ToastRegion({ children, announce }: ToastRegionProps) {
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-3 bottom-20 z-50 md:inset-x-auto md:bottom-4">
+    <div id="messages" role="status" className="pointer-events-none fixed inset-x-3 bottom-20 z-50 md:inset-x-auto md:bottom-4">
       {announce && <span className="sr-only">{announce}</span>}
       {children}
     </div>

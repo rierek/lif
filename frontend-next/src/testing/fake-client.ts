@@ -4,6 +4,7 @@ import { Client, fetchExchange } from 'urql';
 import { createConnection } from '@/lib/connection';
 import { createMutator } from '@/lib/mutate';
 import { ChangeType, type ItemFilter, type ItemRowFragment } from '@/graphql/generated';
+import type { SavedViewsAllFragment } from '@/graphql/views/generated';
 import { bodies, items, workflow } from '@/testing/items';
 
 let rows: readonly ItemRowFragment[] = items;
@@ -21,8 +22,25 @@ function setRows(next: readonly ItemRowFragment[]): void {
   open.forEach((send) => send());
 }
 
+/** The saved views of the sample: the starter views of the sample workflow (pkg/views Starter). */
+const STARTER: SavedViewsAllFragment['views'] = [
+  { id: 'ready', name: 'Ready', query: 'ready=1' },
+  { id: 'in-progress', name: 'In progress', query: 'f.status=in-progress' },
+  { id: 'roadmap', name: 'Roadmap', query: 'view=roadmap' }
+];
+let saved: SavedViewsAllFragment = { views: STARTER, home: null, version: '1' };
+/** Why the views cannot be read, as a broken views.yml answers. */
+let unreadable: string | null = null;
+
+/** The views the next load answers, or `error` for a file the server cannot read. */
+export function resetViews(views: SavedViewsAllFragment['views'] = STARTER, { home = null, error = null }: { home?: string | null; error?: string | null } = {}): void {
+  saved = { views, home, version: String(Number(saved.version) + 1) };
+  unreadable = error;
+}
+
 /** Replaces the rows and sends every open subscription its new first answer (an INITIAL_SNAPSHOT for the feed). The trash starts over too. */
 export function reset(next: readonly ItemRowFragment[] = items): void {
+  resetViews();
   trash = [...DELETED_EARLIER];
   setRows(next);
 }
@@ -66,6 +84,11 @@ function answer(name: string, variables: Record<string, unknown>): object {
   switch (name) {
     case 'Workflow':
       return workflow;
+    case 'Views':
+      return { views: saved };
+    case 'SetViews':
+      saved = { views: variables.views as SavedViewsAllFragment['views'], home: (variables.home as string | null) ?? null, version: String(Number(saved.version) + 1) };
+      return { setViews: saved };
     case 'BlockedIds':
       return { items: rows.filter(isBlocked).map(({ id }) => ({ id })) };
     case 'ItemDeleteInfo': {
@@ -183,6 +206,7 @@ function answer(name: string, variables: Record<string, unknown>): object {
 const fakeFetch: typeof fetch = async (_url, init) => {
   const { operationName, variables } = JSON.parse(init!.body as string) as { operationName: string; variables?: Record<string, unknown> };
   try {
+    if (operationName === 'Views' && unreadable !== null) return new Response(JSON.stringify({ errors: [{ message: unreadable }] }), { headers: { 'content-type': 'application/json' } });
     const data = answer(operationName, variables ?? {});
     return new Response(JSON.stringify({ data }), { headers: { 'content-type': 'application/json' } });
   } catch (error) {

@@ -1,0 +1,123 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-list.stories';
+
+<Meta of={Stories} />
+
+# SavedViewList
+
+## Purpose
+
+The entries of the saved views, or what stands in their place: nothing while they load, the way to make one, or why they cannot be read.
+
+The sidebar section, the panel of the closed sidebar and the phone sheet hold it. It takes plain data; the store is the parents'.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewList["SavedViewList (Molecule)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert --> SavedViewList
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, size=small"| SavedViewList
+  SavedViewRow["SavedViewRow (Molecule)"]
+  SavedViewRow -->|"name=Items"| SavedViewList
+  Text["Text (Atom)"]
+  Text -->|"variant=meta"| SavedViewList
+  SavedViewSection["SavedViewSection (Organism)"]
+  SavedViewList --> SavedViewSection
+  SavedViewsSheet["SavedViewsSheet (Organism)"]
+  SavedViewList -->|"withItems=true"| SavedViewsSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The icon of a view says what it filters: one status gives that status glyph and colour, Ready the play glyph, a Roadmap view the flag, every other view the list glyph (owner pick, beans-m7h6).
+- It draws its own `ul`: the grid of the `List` atom lets a long name widen the column instead of ending it in an ellipsis.
+
+### Information
+
+The alert part loads only when it is needed.
+
+## Variants
+
+### WithItems
+
+#### Purpose
+
+"Items" first, for a list that replaces the navigation (the phone sheet).
+
+#### Preview
+
+<Canvas of={Stories.varWithItems} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Loading
+
+#### Purpose
+
+Nothing stands until the views are known; the page does not wait for them.
+
+#### Preview
+
+<Canvas of={Stories.stateLoading} />
+
+#### Decisions & Information
+
+None recorded.
+
+### NoViews
+
+#### Purpose
+
+No view is saved: the text names the way to make one.
+
+#### Preview
+
+<Canvas of={Stories.stateNoViews} />
+
+#### Decisions & Information
+
+None recorded.
+
+### NotReadable
+
+#### Purpose
+
+The server cannot read `views.yml`: its message and "Try again".
+
+#### Preview
+
+<Canvas of={Stories.stateNotReadable} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A list of links. The error is an alert, and "Try again" is a button after it.
+
+<Canvas of={Stories.interactionRetry} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

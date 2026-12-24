@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import { Icon } from '@/components/ui/icon';
 import { cn } from '@/lib/utils';
 import type { Destination } from './destinations';
@@ -26,10 +26,12 @@ type NavigationListProps = {
 /** The links to the places of the app as one navigation landmark; the link of the current place is marked. */
 export function NavigationList({ destinations, density, collapsed = false, label = 'Main', ...data }: NavigationListProps) {
   const look = DENSITY[density];
+  // An open saved view is the current entry, so "Items" is not: its link then wants the plain list, with no search at all.
+  const inView = useSearch({ strict: false, select: (search: { view?: string }) => search.view?.includes('saved=') });
   return (
     <nav {...data} aria-label={label} className={look.list}>
       {destinations.map((d) => (
-        <Link key={d.to} to={d.to} title={collapsed ? d.label : undefined} className={cn(LINK, look.link)}>
+        <Link key={d.to} to={d.to} activeOptions={{ exact: inView }} title={collapsed ? d.label : undefined} className={cn(LINK, look.link)}>
           <Icon glyph={d.glyph} />
           <span className={navigationName(collapsed)}>{d.label}</span>
         </Link>

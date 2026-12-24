@@ -47,7 +47,8 @@ const calls: Record<Writes, (m: Mutator, etag: string) => Promise<unknown>> = {
   addBlocking: (m, etag) => m.addBlocking('x-1', etag, 'x-2'),
   removeBlocking: (m, etag) => m.removeBlocking('x-1', etag, 'x-2'),
   addBlockedBy: (m, etag) => m.addBlockedBy('x-1', etag, 'x-2'),
-  removeBlockedBy: (m, etag) => m.removeBlockedBy('x-1', etag, 'x-2')
+  removeBlockedBy: (m, etag) => m.removeBlockedBy('x-1', etag, 'x-2'),
+  setViews: (m, version) => m.setViews(version, [{ id: 'a', name: 'A', query: '' }], null)
 };
 
 describe.each(Object.keys(calls) as Writes[])('%s', (name) => {

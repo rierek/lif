@@ -2,9 +2,13 @@
 package search
 
 import (
-	"fmt"
+	"errors"
+	"strings"
+	"unicode"
+
 	"github.com/blevesearch/bleve/v2"
 	"github.com/blevesearch/bleve/v2/mapping"
+	"github.com/blevesearch/bleve/v2/search/query"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -110,8 +114,13 @@ func (idx *Index) DeleteItem(id string) error {
 // DefaultSearchLimit is the default maximum number of search results.
 const DefaultSearchLimit = 1000
 
-// Search executes a search query and returns matching item IDs. A query that
-// does not parse returns an error naming the query text.
+// ErrNoWords reports a text that is no valid query and holds no word to look
+// for. Such a search has no hits.
+var ErrNoWords = errors.New("no word to search for")
+
+// Search executes a search query and returns matching item IDs. A text that is
+// no valid query, half-typed input for example, is searched as plain words, all
+// of them required; without a word it returns ErrNoWords.
 // The limit parameter controls the maximum number of results (0 uses DefaultSearchLimit).
 func (idx *Index) Search(queryStr string, limit int) ([]string, error) {
 	if limit <= 0 {
@@ -124,14 +133,25 @@ func (idx *Index) Search(queryStr string, limit int) ([]string, error) {
 	// - Wildcards: "auth*"
 	// - Phrases: "\"user login\""
 	// - Field-specific: "title:login"
-	// Only a syntax error is "invalid search query"; a failure of the index
-	// itself keeps its own text.
-	query, err := bleve.NewQueryStringQuery(queryStr).Parse()
-	if err != nil {
-		return nil, fmt.Errorf("invalid search query %q: %w", queryStr, err)
+	// Some errors (regexp, fuzziness) show only when the query runs. A failure
+	// of the index itself fails the plain search too and keeps its own text.
+	parsed, err := bleve.NewQueryStringQuery(queryStr).Parse()
+	if err == nil {
+		if ids, err := idx.run(parsed, limit); err == nil {
+			return ids, nil
+		}
 	}
 
-	searchRequest := bleve.NewSearchRequest(query)
+	if !strings.ContainsFunc(queryStr, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
+		return nil, ErrNoWords
+	}
+	words := bleve.NewMatchQuery(queryStr)
+	words.SetOperator(query.MatchQueryOperatorAnd)
+	return idx.run(words, limit)
+}
+
+func (idx *Index) run(q query.Query, limit int) ([]string, error) {
+	searchRequest := bleve.NewSearchRequest(q)
 	searchRequest.Size = limit
 	searchRequest.Fields = []string{"id"} // Only return ID field
 

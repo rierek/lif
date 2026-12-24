@@ -631,7 +631,9 @@ func (c *Core) ensureSearchIndexLocked() error {
 
 // Search performs full-text search and returns matching items: the Bleve hits
 // (whole words, phrases, fields, fuzzy) followed by items whose title or ID
-// contains the query as a substring (see search.LocalMatcher). The search
+// contains the query as a substring (see search.LocalMatcher). The item whose ID
+// the query is comes first. A text that is no valid query and holds no word
+// finds nothing. The search
 // index is created lazily on first use; Create, Update, Delete, the file
 // watcher and loadFromDisk keep it current afterwards.
 func (c *Core) Search(query string) ([]*item.Item, error) {
@@ -650,6 +652,9 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 
 	// Perform search outside the lock (Bleve is thread-safe)
 	ids, err := idx.Search(query, limit)
+	if errors.Is(err, search.ErrNoWords) {
+		return []*item.Item{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -678,7 +683,26 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 	for _, id := range extra {
 		result = append(result, c.items[id].Clone())
 	}
+	if full, err := c.resolveIDLocked(query); err == nil {
+		hoist(result, full)
+	}
 	return result, nil
+}
+
+// HoistID moves the item whose full or short ID is query to the front of items.
+// A caller that sorts the hits of Search uses it to keep that item first.
+func (c *Core) HoistID(items []*item.Item, query string) {
+	if full, ok := c.NormalizeID(query); ok {
+		hoist(items, full)
+	}
+}
+
+func hoist(items []*item.Item, id string) {
+	if i := slices.IndexFunc(items, func(b *item.Item) bool { return b.ID == id }); i > 0 {
+		found := items[i]
+		copy(items[1:i+1], items[:i])
+		items[0] = found
+	}
 }
 
 // All returns a snapshot of all items, copied under the read lock.

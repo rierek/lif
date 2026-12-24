@@ -119,6 +119,53 @@ export class ItemsPage {
   }
 }
 
+/** The boxes of the items table and the bar above the list that changes the checked rows (desk only). */
+export class BulkBarPage {
+  constructor(private page: Page) {}
+
+  box = (title: string) => this.page.getByRole('checkbox', { name: `Select ${title}`, exact: true });
+  /** The box of a status section: it takes the section's items. */
+  groupBox = (status: string) => this.page.getByRole('checkbox', { name: `Select all ${status}`, exact: true });
+  /** The box in the table head: every item of the current result. */
+  headerBox = () => this.page.getByRole('checkbox', { name: 'Select all rows' });
+  /** The opacity a box is painted with: 0 while it waits for a hover or a focus. */
+  boxOpacity = (title: string) => this.box(title).evaluate((el) => getComputedStyle(el).opacity);
+
+  bar = () => this.page.getByRole('region', { name: 'Bulk changes' });
+  count = () => this.page.getByTestId('bulk-count');
+  clear = () => this.bar().getByRole('button', { name: 'Clear' });
+  /** The button of one menu of the bar: Status, Type, Priority, Tags, Parent, Blocked by, Blocking. */
+  action = (name: string) => this.bar().getByRole('button', { name, exact: true });
+  menu = (name: string) => this.page.getByRole('menu', { name });
+  /** One value of an open Status, Type or Priority menu. */
+  choice = (value: string) => this.page.getByRole('menuitem', { name: new RegExp(`^${value}\\s*changes`) });
+  /** The open panel under Tags, Parent, Blocked by or Blocking. */
+  panel = (name: string) => this.page.getByRole('dialog', { name, exact: true });
+  option = (name: string | RegExp) => this.page.getByRole('option', { name });
+  options = () => this.page.getByRole('option');
+
+  tagField = () => this.panel('Tags').getByRole('combobox', { name: 'Add a tag to the checked items' });
+  tagOption = (tag: string) => this.option(new RegExp(`^${tag}\\s*changes`));
+  /** A row "Remove a tag" of the Tags panel: the tag and how many checked items have it. */
+  removeTag = (tag: string) => this.panel('Tags').getByRole('button', { name: new RegExp(`^${tag}\\s*\\d+$`) });
+
+  parentField = () => this.panel('Parent').getByRole('combobox', { name: 'Parent of the checked items' });
+  parentScope = () => this.page.getByTestId('picker-scope');
+  noParent = () => this.panel('Parent').getByRole('button', { name: 'No parent' });
+
+  linkField = (label: 'Blocked by' | 'Blocking') => this.panel(label).getByRole('combobox', { name: `Add ${label.toLowerCase()}` });
+  /** The rows "Remove ..." of a link panel: each linked item and how many checked items are linked to it. */
+  removeLinks = (label: 'Blocked by' | 'Blocking') => this.panel(label).getByRole('button');
+
+  done = () => this.page.getByTestId('bulk-done');
+  created = () => this.page.getByTestId('bulk-created');
+  problem = () => this.page.getByTestId('bulk-problem');
+  failures = () => this.page.getByTestId('bulk-failure');
+  again = () => this.bar().getByRole('button', { name: 'Apply again' });
+  dismiss = () => this.bar().getByRole('button', { name: 'Dismiss' });
+  undo = () => this.page.getByTestId('bulk-undo');
+}
+
 /** The Trash page (`/trash`): the deleted items, Restore on each, Empty trash behind a confirmation. */
 export class TrashPage {
   constructor(private page: Page) {}
@@ -246,6 +293,7 @@ export class App {
   readonly items: ItemsPage;
   readonly roadmap: RoadmapPage;
   readonly trash: TrashPage;
+  readonly bulk: BulkBarPage;
   readonly theme: ThemeControlPage;
   readonly edit: EditPage;
 
@@ -258,6 +306,7 @@ export class App {
     this.items = new ItemsPage(page);
     this.roadmap = new RoadmapPage(page);
     this.trash = new TrashPage(page);
+    this.bulk = new BulkBarPage(page);
     this.theme = new ThemeControlPage(page);
     this.edit = new EditPage(page);
   }

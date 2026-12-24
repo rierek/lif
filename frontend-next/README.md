@@ -27,7 +27,7 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | `combobox`          | `src/components/combobox/`                    | `250b1b9`  |
 | `markdown`          | `src/components/markdown/`                    | `67f6bee`  |
 | `media`             | `src/components/media/`                       | `67f6bee`  |
-| `data-table`        | `src/components/data-table/`                  | `67f6bee`  |
+| `data-table`        | `src/components/data-table/`                  | `7ea35d9`  |
 | `data-view`         | `src/components/data-view/`                   | `67f6bee`  |
 | `data-view-toolbar` | `src/components/data-view-toolbar/`           | `67f6bee`  |
 | `theme-control`     | `src/components/theme-control/theme-store.ts` | `67f6bee`  |
@@ -47,9 +47,14 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 
 `data-view-toolbar` differs by design: compact mode, `--control-height`, the texts that only the popups show in `POPOVER_LABELS` (they load with the popups), and the icon bar on the lif `Button` atom (`icon` prop; the search glyph is a `SearchIcon` component like `FilterIcon` and `SortIcon`); upstream proposal in beans-9q37. The Sort naming follows the FEK API of `f2c1764` (`feat/items-screen-polish`): the optional `defaultOrder` phrase and the labels `sortOrder`, `sortOrderSet`, `sortDefault`, `sortNote`; the compact button reads "Sort: Default", then "Sort: Title, 2 keys" (beans-td3t). lif sets `sortDefault` and `sortNote` while a search is on ("Relevance").
 
-`data-table` also has lif-only fields on `RowAction` (`data-table-model.ts`, shown by `data-table-menus.tsx`): `appearance: "danger"` (Delete), `reason` (shown under the label of an entry that is off, and its description) and a second argument of `run`, the trigger button of the menu, so a dialog that the action opens can give the focus back to it. A re-vendor of `data-table` keeps them (beans-saaw).
+`data-table` has these lif-only edits; a re-vendor keeps them:
 
-`data-table` has one lif-only split: `data-table-view-edits.ts` holds `withFacet`, `withHidden`, `withSortOnly` and `withSortThen`, which only the lazy menus use, so they stay out of the first load (in the FEK file they sit in `data-table-model.ts`). The drift loop reports `data-table-model.ts` and the extra file. Likewise the labels only the header menus show (`MENU_LABELS`) sit in `data-table-menus.tsx`, and the toolbar's popup texts (`POPOVER_LABELS`) in `data-view-toolbar-popovers.tsx`, not in the default labels of the entry file. P7 takes `data-table` again from FEK `e49bf72` (multi-select) and takes these splits upstream into FEK then.
+- `data-table-menus.tsx` takes its classes from the lif menu surface (`src/components/ui/menu-surface.ts`).
+- `data-table-model.ts`: `Column.glyph` and `Column.flag`, which the lif filter menus read.
+- `data-table.tsx`: `checkMixed`, the mixed state of a box that stands for several rows (the status headings of the items table); upstream proposal.
+- `data-table.tsx`: the row actions button stays `size-8` under a coarse pointer. The FEK `pointer-coarse:size-11` does not fit the 40 px actions column and makes a phone list scroll sideways; upstream bug.
+
+The toolbar's popup texts (`POPOVER_LABELS`) sit in `data-view-toolbar-popovers.tsx`, not in the default labels of the entry file, so they stay out of the first load.
 
 `theme-control`: lif keeps only `theme-store.ts`; the lif `AppSettingsMenu` (a theme radio group in a DropdownMenu) replaces the kit's `ThemeControl`, so the drift loop reports nothing for the missing `theme-control.tsx` (an `Only in` line of the kit). Upstream proposal: ThemeControl as a menu radio group.
 

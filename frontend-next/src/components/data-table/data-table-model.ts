@@ -41,12 +41,12 @@ export interface TableView {
 export interface RowAction<T> {
   id: string
   label: string
-  /** lif only: `danger` sets the entry in the danger colour (Delete). */
+  /** `danger` sets the entry in the danger colour (Delete). */
   appearance?: "danger"
-  /** lif only: `trigger` is the button that opened the menu, for a dialog the action opens to give the focus back to. */
+  /** `trigger` is the button that opened the menu, for a dialog the action opens to give the focus back to. */
   run: (row: T, trigger: HTMLElement | null) => void
   disabled?: (row: T) => boolean
-  /** lif only: why the action is off; with it the entry is off, and the reason shows under its label as its description. */
+  /** Why the action is off; with it the entry is off, and the reason shows under its label as its description. */
   reason?: string
 }
 

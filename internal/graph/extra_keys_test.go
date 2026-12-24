@@ -62,6 +62,59 @@ func TestUpdateItemExtraKeys(t *testing.T) {
 	}
 }
 
+func TestUpdateItemExtraValuesSurviveReload(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	ctx := context.Background()
+	createTestItem(t, core, "x-1", "One", "todo")
+	createTestItem(t, core, "x-2", "Two", "todo")
+	values := []string{"intro\n---\nmore", "\ta\nb", "\n\n", "a\n---\nstatus: done"}
+	var kv []string
+	for i, v := range values {
+		kv = append(kv, fmt.Sprintf("k%d", i), v)
+	}
+
+	if _, err := resolver.Mutation().UpdateItem(ctx, "x-1", model.UpdateItemInput{SetExtra: extra(kv...)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := resolver.Mutation().UpdateItems(ctx, []*model.ItemChangeInput{
+		{ID: "x-2", Input: &model.UpdateItemInput{SetExtra: extra(kv...)}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := core.Load(); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"x-1", "x-2"} {
+		b, err := core.Get(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, v := range values {
+			if got := b.Extra[fmt.Sprintf("k%d", i)]; got != v {
+				t.Errorf("%s k%d = %q, want %q", id, i, got, v)
+			}
+		}
+		if b.Status != "todo" || b.Body != "" {
+			t.Errorf("%s status %q body %q", id, b.Status, b.Body)
+		}
+	}
+}
+
+// The batch check judges the status policy with the extra keys of each change.
+func TestUpdateItemsStatusPolicySeesSetExtra(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	core.Config().Items.RequireFieldsOn = map[string][]string{"completed": {"proof"}}
+	createTestItem(t, core, "x-1", "One", "todo")
+	status := "completed"
+
+	_, err := resolver.Mutation().UpdateItems(context.Background(), []*model.ItemChangeInput{
+		{ID: "x-1", Input: &model.UpdateItemInput{Status: &status, SetExtra: extra("proof", "run")}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestUpdateItemExtraKeysRefused(t *testing.T) {
 	resolver, core := setupTestResolver(t)
 	ctx := context.Background()
@@ -76,6 +129,11 @@ func TestUpdateItemExtraKeysRefused(t *testing.T) {
 		{"reserved set key", "\"status\"", model.UpdateItemInput{SetExtra: extra("status", "done")}},
 		{"empty unset key", "\"\"", model.UpdateItemInput{UnsetExtra: []string{""}}},
 		{"reserved unset key", "\"order\"", model.UpdateItemInput{UnsetExtra: []string{"order"}}},
+		{"merge key", "\"<<\"", model.UpdateItemInput{SetExtra: extra("<<", "x")}},
+		{"line break in key", "a\\nb", model.UpdateItemInput{SetExtra: extra("a\nb", "x")}},
+		{"byte order mark in key", "ufeff", model.UpdateItemInput{UnsetExtra: []string{"\ufeffa"}}},
+		{"key too long", "exceeds", model.UpdateItemInput{SetExtra: extra(strings.Repeat("k", 257), "x")}},
+		{"key set twice", "\"a\"", model.UpdateItemInput{SetExtra: extra("a", "1", "a", "2")}},
 		{"key in both", "\"a\"", model.UpdateItemInput{SetExtra: extra("a", "1"), UnsetExtra: []string{"a"}}},
 		{"value too long", "\"big\"", model.UpdateItemInput{SetExtra: extra("big", strings.Repeat("a", itemgraph.MaxExtraValueBytes+1))}},
 	}

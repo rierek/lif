@@ -171,3 +171,46 @@ test.describe('bulk field actions', () => {
     await expect(app.bulk.clear()).toBeEnabled();
   });
 });
+
+test.describe('a new parent from the bar', () => {
+  test('moves what was checked at the pick, also when the checks change while it is made', async ({ page, lif, app }) => {
+    const a = await lif.create('Np A', { status: 'todo' });
+    const b = await lif.create('Np B', { status: 'todo' });
+    await lif.create('Np epic', { type: 'epic', status: 'draft' });
+    await app.goto('/items');
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(
+      (url) => url.pathname.endsWith('/api/graphql'),
+      async (route) => {
+        if (/CreateItem/.test(route.request().postData() ?? '')) await answered;
+        await route.fallback();
+      }
+    );
+    await app.bulk.box('Np A').check();
+    await app.bulk.action('Parent').click();
+    await app.bulk.parentField().fill('Fresh one');
+    await app.bulk.option(/Create “Fresh one”/).click();
+    await app.bulk.box('Np A').uncheck();
+    await app.bulk.box('Np B').check();
+    answer();
+    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    expect(metaOf(lif, a)()).toContain('parent:');
+    expect(metaOf(lif, b)()).not.toContain('parent:');
+  });
+
+  test('a double click on "Create" does not reach the row under the list', async ({ lif, app }) => {
+    const titles = ['Np C', 'Np D', 'Np E', 'Np F', 'Np G', 'Np H', 'Np I', 'Np J', 'Np K', 'Np L'];
+    const ids: string[] = [];
+    for (const title of titles) ids.push(await lif.create(title, { status: 'todo' }));
+    await lif.create('Np epic', { type: 'epic', status: 'draft' });
+    await app.goto('/items');
+    await app.bulk.box('Np C').check();
+    await app.bulk.action('Parent').click();
+    await app.bulk.parentField().fill('Fresh two');
+    await app.bulk.option(/Create “Fresh two”/).dblclick();
+    await expect(app.bulk.done()).toHaveText('Changed 1 item');
+    await expect(app.bulk.count()).toHaveText('1 selected');
+    expect(ids.filter((id) => metaOf(lif, id)().includes('parent:'))).toEqual([ids[0]]);
+  });
+});

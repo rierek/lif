@@ -24,12 +24,10 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   BulkValueMenu["BulkValueMenu (Molecule)"]:::self
-  Button["Button (Atom)"]
-  Button -->|"appearance=outline, size=small"| BulkValueMenu
   DropdownMenu["DropdownMenu (Molecule)"]
   DropdownMenu --> BulkValueMenu
-  Icon["Icon (Atom)"]
-  Icon -->|"size=small"| BulkValueMenu
+  Popover["Popover (Molecule)"]
+  Popover --> BulkValueMenu
   BulkBar["BulkBar (Organism)"]
   BulkValueMenu -->|"label=Status, label=Type, label=Priority"| BulkBar
   classDef self stroke-width:3px

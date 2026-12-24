@@ -1,5 +1,5 @@
 import { Undo2 } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { MENU_SURFACE } from '@/components/ui/menu-surface';
@@ -56,27 +56,49 @@ function headline(outcome: Exclude<BulkOutcome, { kind: 'done' | 'undone' }>): s
   }
 }
 
+/** A row of the list that lies whole under `over`: the report gives way to it. */
+function coveredRow(over: HTMLElement): boolean {
+  const row = document.activeElement?.closest('[role="grid"] tbody tr');
+  return !!row && row.getBoundingClientRect().bottom <= over.getBoundingClientRect().bottom;
+}
+
 /**
  * The bar that takes the place of the toolbar row while items are checked or a result is open, in the room of that row, so the list
- * never moves: the count, Clear, Undo, one line about the last change and the menus. A refusal or a stop is an alert over the list
- * that names what happened to each item. A control of the bar that goes away hands the focus to Undo, else to the count.
+ * never moves: the count, Clear, Undo, one line about the last change and the menus. Count and line are never cut: the menus that do
+ * not fit go into "More", and Undo and the line keep their room before there is a result, so no menu moves when one appears. What
+ * needs more than that line lies over the list: a refusal or a stop, the parent a change created, and why changes are off. Escape
+ * closes the report or the note before anything else. A pick hands the focus to Undo, and so does a control of the bar that goes away.
  */
 export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo, outcome, titleOf, onAgain, onDismiss, menus = [] }: BulkPanelProps) {
   const section = useRef<HTMLElement>(null);
   const row = useRef<HTMLDivElement>(null);
+  const over = useRef<HTMLDivElement>(null);
   const focused = useRef<Element | null>(null);
+  const focusBar = (...marks: string[]) => marks.map((mark) => section.current!.querySelector<HTMLElement>(`[data-bar=${mark}]`)).find(Boolean)?.focus();
   useLayoutEffect(() => {
-    const bar = section.current!;
-    if (!focused.current || focused.current.isConnected || document.activeElement !== document.body) return;
-    (bar.querySelector<HTMLElement>('[data-bar=undo]') ?? bar.querySelector<HTMLElement>('[data-bar=count]') ?? bar.querySelector<HTMLElement>('[data-bar=clear]'))?.focus();
+    // Gone: removed, or Undo held in place unseen. The browser then leaves the focus on the page, or still on the hidden button.
+    const was = focused.current;
+    if (!was || (was.isConnected && !was.classList.contains('invisible'))) return;
+    if (document.activeElement === document.body || document.activeElement === was) focusBar('undo', 'count', 'clear');
   });
+  // A change was written: Undo is the next step, wherever in the bar (or in a menu that closed) the pick was made.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (outcome?.kind === 'done' && (active === document.body || section.current!.contains(active))) focusBar('undo');
+  }, [outcome]);
 
   const done = doneLine(outcome);
   const problem = outcome && outcome.kind !== 'done' && outcome.kind !== 'undone' ? outcome : null;
+  const [seen, setSeen] = useState<BulkOutcome | null>(null);
   const created =
-    outcome?.created && !problem ? (outcome.kind === 'done' ? `Created ${made(outcome.created)}.` : `The new item ${made(outcome.created)} was kept.`) : null;
+    outcome?.created && !problem && outcome !== seen
+      ? outcome.kind === 'done'
+        ? `Created ${made(outcome.created)}.`
+        : `The new item ${made(outcome.created)} was kept.`
+      : null;
 
-  // How many menus stand in the row. Every change of what else is in it starts with all of them; each pass that overflows folds one.
+  // How many menus stand in the row. A new width starts with all of them; each pass that overflows folds one. The number of checked
+  // rows is no part of the key: unfolding would close a picker that is open in "More". `tight`: not even the line fits.
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = row.current!;
@@ -87,17 +109,54 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
     return () => observer.disconnect();
   }, []);
   const shown = count > 0 ? menus.length : 0;
-  const key = [width, count, Boolean(onUndo), done, created, reason].join('|');
-  const [fit, setFit] = useState({ key, inline: shown });
-  if (fit.key !== key) setFit({ key, inline: shown });
+  const key = `${width}|${shown}`;
+  const [fit, setFit] = useState({ key, inline: shown, tight: false });
+  if (fit.key !== key) setFit({ key, inline: shown, tight: false });
   useLayoutEffect(() => {
     const el = row.current!;
-    if (fit.inline > 0 && el.scrollWidth > el.clientWidth) setFit({ key: fit.key, inline: fit.inline - 1 });
-  }, [fit]);
+    if (fit.key !== key || el.scrollWidth <= el.clientWidth) return;
+    if (fit.inline > 0) setFit({ ...fit, inline: fit.inline - 1 });
+    else if (!fit.tight) setFit({ ...fit, tight: true });
+  });
+
+  // The report folds to its first line while the focus is on a row it would hide; "Show" opens it again.
+  const [foldedFor, setFoldedFor] = useState<BulkOutcome | null>(null);
+  const folded = problem !== null && foldedFor === problem;
+  useEffect(() => {
+    if (!problem) return;
+    let frame = 0;
+    // A frame later the list has scrolled the row into view.
+    const check = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => over.current && coveredRow(over.current) && setFoldedFor(problem));
+    };
+    check();
+    document.addEventListener('focusin', check);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('focusin', check);
+    };
+  }, [problem]);
+
+  const close = problem ? onDismiss : created ? () => setSeen(outcome) : null;
+  useEffect(() => {
+    if (!close) return;
+    // Before the list hears it: the first Escape closes what lies over the list, the next one unchecks. Open menus take their own.
+    const escape = (event: KeyboardEvent) => {
+      const target = event.target as Element;
+      if (event.key !== 'Escape' || !(target === document.body || section.current!.contains(target) || target.closest('[role="grid"]'))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    };
+    document.addEventListener('keydown', escape, true);
+    return () => document.removeEventListener('keydown', escape, true);
+  }, [close]);
 
   const off = reason ?? (busy ? BUSY : null);
   const failures = !problem || problem.kind === 'error' ? [] : problem.kind === 'partial' ? [problem.stoppedAt] : problem.failures;
   const shared = sharedFailure(failures);
+  const tightLine = fit.tight && done !== '';
 
   return (
     <section
@@ -120,78 +179,111 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
         <Button size="small" data-bar="clear" title={busy ? BUSY : undefined} aria-disabled={busy || undefined} onClick={busy ? undefined : onClear}>
           {count > 0 ? 'Clear' : 'Close'}
         </Button>
-        {onUndo && (
-          <Button size="small" icon={Undo2} data-bar="undo" data-testid="bulk-undo" title={off ?? undefined} aria-disabled={off !== null || undefined} onClick={off === null ? onUndo : undefined}>
+        {(onUndo || count > 0) && (
+          <Button
+            size="small"
+            icon={Undo2}
+            className={onUndo ? undefined : 'invisible'}
+            data-bar={onUndo ? 'undo' : undefined}
+            data-testid={onUndo ? 'bulk-undo' : undefined}
+            title={off ?? undefined}
+            aria-disabled={off !== null || undefined}
+            onClick={off === null ? onUndo : undefined}
+          >
             Undo
           </Button>
         )}
-        <div className={cn('flex min-w-0 flex-1 items-baseline gap-2', fit.inline > 0 && (done || reason) && 'min-w-40')}>
-          {/* Always there, so its text is announced when it arrives. */}
-          <div className="min-w-0">
-            <Text variant="body" role="status" truncate data-testid="bulk-done" title={done || undefined}>
-              {done}
-            </Text>
-          </div>
-          {created && (
-            <div className="min-w-0">
-              <Text variant="description" truncate data-testid="bulk-created" title={created}>
-                {created}
-              </Text>
-            </div>
+        {/* Always there, so its text is announced when it arrives; with rows checked it holds the room of a short line. */}
+        <div className={cn('grid shrink-0 whitespace-nowrap *:col-start-1 *:row-start-1', fit.tight && 'sr-only')}>
+          {count > 0 && (
+            <span aria-hidden className="invisible">
+              <Text variant="body">Nothing to change</Text>
+            </span>
           )}
-          {reason !== null && (
-            <div className="min-w-0">
-              <Text variant="meta" truncate data-testid="bulk-blocked" title={reason}>
-                {reason}
-              </Text>
-            </div>
+          <Text variant="body" role="status" data-testid="bulk-done">
+            {done}
+          </Text>
+        </div>
+        <div className="flex-1" />
+        <div className="flex items-center gap-0.5">
+          {menus.slice(0, fit.inline)}
+          {fit.inline < shown && (
+            <Popover label="More" disabled={off} rows>
+              {() => menus.slice(fit.inline)}
+            </Popover>
           )}
         </div>
-        {menus.slice(0, fit.inline)}
-        {fit.inline < shown && (
-          <Popover label="More" disabled={off}>
-            {/* One row height from button to button, so their hit areas do not cover each other. */}
-            {() => <div className="grid justify-items-start gap-[calc(var(--row-height)-1.5rem)] py-[calc((var(--row-height)-1.5rem)/2)] px-1">{menus.slice(fit.inline)}</div>}
-          </Popover>
-        )}
       </div>
-      {problem && (
-        <div data-testid="bulk-problem" className={cn('absolute inset-x-0 top-full z-20 mt-1 grid gap-2 wrap-anywhere', MENU_SURFACE, 'p-3')}>
-          <div className="flex items-start justify-between gap-3">
-            <Alert>{headline(problem)}</Alert>
-            <span className="flex shrink-0 gap-2">
-              {problem.kind === 'refused' && problem.again && (
-                <Button appearance="outline" size="small" onClick={onAgain}>
-                  Apply again
-                </Button>
-              )}
-              <Button appearance="outline" size="small" onClick={onDismiss}>
+      {(problem || created || reason !== null || tightLine) && (
+        <div ref={over} className={cn('absolute inset-x-0 top-full z-20 mt-1 grid gap-1 wrap-anywhere', MENU_SURFACE, problem && !folded ? 'gap-2 p-3' : 'px-2')}>
+          {tightLine && !problem && (
+            <span aria-hidden>
+              <Text variant="body">{done}</Text>
+            </span>
+          )}
+          {created && (
+            <div className="flex items-center justify-between gap-3">
+              <Text variant="description" data-testid="bulk-created">
+                {created}
+              </Text>
+              <Button size="small" onClick={() => setSeen(outcome)}>
                 Dismiss
               </Button>
-            </span>
-          </div>
-          {shared !== null && (
-            <Text variant="body" data-testid="bulk-shared">
-              Refused for these {failures.length} items: {shared}
+            </div>
+          )}
+          {reason !== null && !folded && (
+            <Text variant="meta" data-testid="bulk-blocked">
+              {reason}
             </Text>
           )}
-          {failures.length > 0 && (
-            <ul aria-label="Refused items" tabIndex={0} className="grid max-h-[calc(8*var(--control-height))] gap-1 overflow-y-auto focus-visible:outline-2 focus-visible:outline-focus-ring">
-              {failures.map((failure) => (
-                <li key={failure.id} data-testid="bulk-failure">
-                  <Text variant="id" tone="dim">
-                    {failure.id}
-                  </Text>{' '}
-                  {titleOf(failure.id)}
-                  {shared === null && `: ${failureText(failure)}`}
-                </li>
-              ))}
-            </ul>
-          )}
-          {problem.created && (
-            <Text variant="description" data-testid="bulk-created">
-              The new item {made(problem.created)} exists.
-            </Text>
+          {problem && (
+            <div data-testid="bulk-problem" className="grid gap-2">
+              <div className="flex items-center justify-between gap-3">
+                <Alert>{headline(problem)}</Alert>
+                <span className="flex shrink-0 gap-2">
+                  {folded && (
+                    <Button appearance="outline" size="small" onClick={() => setFoldedFor(null)}>
+                      Show
+                    </Button>
+                  )}
+                  {problem.kind === 'refused' && problem.again && (
+                    <Button appearance="outline" size="small" onClick={onAgain}>
+                      Apply again
+                    </Button>
+                  )}
+                  <Button appearance="outline" size="small" onClick={onDismiss}>
+                    Dismiss
+                  </Button>
+                </span>
+              </div>
+              {!folded && (
+                <>
+                  {shared !== null && (
+                    <Text variant="body" data-testid="bulk-shared">
+                      Refused for these {failures.length} items: {shared}
+                    </Text>
+                  )}
+                  {failures.length > 0 && (
+                    <ul aria-label="Refused items" tabIndex={0} className="grid max-h-[calc(8*var(--control-height))] auto-rows-max gap-1 overflow-y-auto focus-visible:outline-2 focus-visible:outline-focus-ring">
+                      {failures.map((failure) => (
+                        <li key={failure.id} data-testid="bulk-failure">
+                          <Text variant="id" tone="dim">
+                            {failure.id}
+                          </Text>{' '}
+                          {titleOf(failure.id)}
+                          {shared === null && `: ${failureText(failure)}`}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {problem.created && (
+                    <Text variant="description" data-testid="bulk-created">
+                      The new item {made(problem.created)} exists.
+                    </Text>
+                  )}
+                </>
+              )}
+            </div>
           )}
         </div>
       )}

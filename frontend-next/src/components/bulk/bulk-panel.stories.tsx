@@ -53,7 +53,12 @@ export const Default: Story = {
 export const stateDone: Story = {
   args: { outcome: { kind: 'done', count: 2, created: { id: 'demo-n001', title: 'Release notes' } } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Changed 2 items');
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent('Changed 2 items');
+    // The note on the new parent lies over the list until it is dismissed; the line stays.
+    await userEvent.click(canvas.getByRole('button', { name: 'Dismiss' }));
+    await expect(canvas.queryByText(/Release notes/)).toBeNull();
+    await expect(canvas.getByRole('status')).toHaveTextContent('Changed 2 items');
   }
 };
 

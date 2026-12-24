@@ -1,8 +1,6 @@
-import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Icon } from '@/components/ui/icon';
+import { FieldTrigger, useFieldSide } from '@/components/ui/popover';
 import type { Glyph } from '@/lib/glyphs';
 import { previewText } from './bulk-model';
 
@@ -25,19 +23,19 @@ type BulkValueMenuProps = {
 export function BulkValueMenu({ label, choices, total, changes, disabled = null, onPick }: BulkValueMenuProps) {
   const [open, setOpen] = useState(false);
   const off = disabled !== null;
+  const side = useFieldSide();
   // Off closes the list for good: it must not come back by itself when the writes are on again.
   if (open && off) setOpen(false);
   return (
     <DropdownMenu open={open} onOpenChange={(next) => setOpen(next && !off)}>
       <DropdownMenuTrigger
         render={
-          <Button appearance="outline" size="small" title={disabled ?? undefined} aria-disabled={off || undefined}>
+          <FieldTrigger title={disabled ?? undefined} aria-disabled={off || undefined}>
             {label}
-            <Icon glyph={ChevronDown} size="small" />
-          </Button>
+          </FieldTrigger>
         }
       />
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" side={side}>
         {open &&
           choices.map(({ value, glyph }) => {
             const count = changes(value);

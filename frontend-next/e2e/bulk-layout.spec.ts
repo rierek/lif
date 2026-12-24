@@ -155,3 +155,136 @@ test.describe('touch on a tablet', () => {
     for (const name of ['Parent', 'Blocked by']) expect(await target44(app.page.getByRole('button', { name, exact: true }))).toBe(true);
   });
 });
+
+/** A text that is shown whole: nothing of it is cut off by its own box. */
+const whole = (locator: Locator) => locator.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+
+test.describe('the bar in a narrow list', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  const ids: string[] = [];
+
+  test.beforeEach(async ({ lif, app }) => {
+    ids.length = 0;
+    for (const title of ['Ms A', 'Ms B']) ids.push(await lif.create(title, { status: 'todo' }));
+    await lif.create('Ms epic', { type: 'epic', status: 'draft' });
+    await app.goto('/items');
+    // The docked drawer takes its room from the list.
+    await app.items.row('Ms epic').click();
+    await expect(app.items.drawerTitle('Ms epic')).toBeVisible();
+    await app.bulk.box('Ms A').check();
+    await app.bulk.box('Ms B').check();
+  });
+
+  test('count and result are never cut; what a new parent adds lies over the list', async ({ app }) => {
+    // Not even the result fits the bar here: it stands over the list too.
+    await app.page.setViewportSize({ width: 1024, height: 800 });
+    const title = 'A new parent with a title far too long for the one line of the bar';
+    await app.bulk.more().click();
+    await app.page.getByRole('button', { name: 'Parent', exact: true }).click();
+    await app.bulk.parentField().fill(title);
+    await app.bulk.option(/^Create “A new parent/).click();
+    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    expect(await whole(app.bulk.count())).toBe(true);
+    await expect(app.bulk.created()).toContainText(title);
+    expect(await whole(app.bulk.created())).toBe(true);
+    const bar = (await app.bulk.bar().boundingBox())!;
+    expect((await app.bulk.created().boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    await app.bulk.undo().click();
+    await expect(app.bulk.done()).toHaveText('Undone 2 items');
+    await expect(app.bulk.created()).toContainText('was kept');
+    // The line is on screen, whole: the copy over the list.
+    const line = app.bulk.bar().locator('[aria-hidden]', { hasText: 'Undone 2 items' });
+    await expect(line).toBeInViewport({ ratio: 1 });
+    // Escape takes the note away before it unchecks.
+    await app.items.row('Ms A').focus();
+    await app.page.keyboard.press('Escape');
+    await expect(app.bulk.created()).toBeHidden();
+    await expect(app.bulk.count()).toHaveText('2 selected');
+  });
+
+  test('no menu moves when a result appears, and a pick from "More" leaves the focus on Undo', async ({ app }) => {
+    const status = app.bulk.action('Status');
+    const more = app.bulk.more();
+    const before = [(await status.boundingBox())!.x, (await more.boundingBox())!.x];
+    await more.click();
+    await app.page.getByRole('button', { name: 'Priority', exact: true }).click();
+    await app.bulk.choice('high').click();
+    await expect(app.bulk.done()).toHaveText('Changed 2 items');
+    await expect(app.bulk.undo()).toBeFocused();
+    expect([(await status.boundingBox())!.x, (await more.boundingBox())!.x]).toEqual(before);
+  });
+
+  test('a row that leaves the view does not close the picker open in "More"', async ({ lif, app }) => {
+    await app.bulk.more().click();
+    await app.page.getByRole('button', { name: 'Parent', exact: true }).click();
+    await app.bulk.parentField().fill('typed so far');
+    // Another writer deletes one of the checked items.
+    lif.run(['delete', ids[1]!, '--force']);
+    await expect(app.bulk.count()).toHaveText('1 selected');
+    await expect(app.bulk.parentField()).toHaveValue('typed so far');
+  });
+});
+
+test.describe('the report and the rows', () => {
+  test('Escape closes the report before the checks; a focused row is not hidden under it', async ({ page, lif, app }) => {
+    const titles = ['Er A', 'Er B', 'Er C', 'Er D', 'Er E', 'Er F'];
+    const ids: string[] = [];
+    for (const title of titles) ids.push(await lif.create(title, { status: 'todo' }));
+    await app.goto('/items');
+    // The server refuses every item, so the report is taller than several rows.
+    await page.route(
+      (url) => url.pathname.endsWith('/api/graphql'),
+      (route) =>
+        /UpdateItems/.test(route.request().postData() ?? '')
+          ? route.fulfill({
+              status: 200,
+              contentType: 'application/json',
+              body: JSON.stringify({ data: null, errors: [{ message: 'refused', extensions: { code: 'CONFLICT', failures: ids.map((id) => ({ id, message: 'changed', code: 'CONFLICT' })), written: [], skipped: [] } }] })
+            })
+          : route.fallback()
+    );
+    await app.bulk.headerBox().click();
+    await app.bulk.action('Priority').click();
+    await app.bulk.choice('high').click();
+    await expect(app.bulk.problem()).toBeVisible();
+    const row = app.items.row('Er A');
+    await row.focus();
+    await expect(page.getByRole('button', { name: 'Show', exact: true })).toBeVisible();
+    const over = (await app.bulk.problem().boundingBox())!;
+    const box = (await row.boundingBox())!;
+    expect(box.y + box.height).toBeGreaterThan(over.y + over.height);
+    await page.getByRole('button', { name: 'Show', exact: true }).click();
+    await expect(app.bulk.dismiss()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show', exact: true })).toBeHidden();
+    await row.focus();
+    await page.keyboard.press('Escape');
+    await expect(app.bulk.problem()).toBeHidden();
+    await expect(app.bulk.count()).toHaveText('6 selected');
+    await page.keyboard.press('Escape');
+    await expect(app.bulk.bar()).toBeHidden();
+  });
+});
+
+test.describe('a stale list', () => {
+  test.use({ viewport: { width: 820, height: 900 } });
+
+  test('says why changes are off, whole and over the list', async ({ page, lif, app }) => {
+    await lif.create('Sl A', { status: 'todo' });
+    await page.route(
+      (url) => url.pathname.endsWith('/api/graphql'),
+      (route) =>
+        /UpdateItems/.test(route.request().postData() ?? '')
+          ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'forbidden' }] }) })
+          : route.fallback()
+    );
+    await app.goto('/items');
+    await app.bulk.box('Sl A').check();
+    await app.bulk.action('Priority').click();
+    await app.bulk.choice('high').click();
+    const reason = app.page.getByTestId('bulk-blocked');
+    await expect(reason).toHaveText('The server refuses changes.');
+    expect(await whole(reason)).toBe(true);
+    const bar = (await app.bulk.bar().boundingBox())!;
+    expect((await reason.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  });
+});

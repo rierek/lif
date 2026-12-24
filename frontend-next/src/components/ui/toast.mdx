@@ -30,6 +30,8 @@ flowchart LR
   Button -->|"appearance=link, size=small, label=Dismiss"| Toast
   Text["Text (Atom)"]
   Text -->|"variant=body"| Toast
+  ToastRegion["ToastRegion (Layout)"]
+  ToastRegion --> Toast
   SavedViewHeader["SavedViewHeader (Organism)"]
   Toast --> SavedViewHeader
   TrashNotice["TrashNotice (Organism)"]
@@ -41,12 +43,14 @@ flowchart LR
 
 ## Decisions & Information
 
-- Owner pick (beans-o0w9, `Drafts/Trash`): a small message in the bottom corner, a few seconds, the list does not move, with Undo. It stands in the `ToastRegion` of the page, a fixed live region, so nothing in the page shifts.
+- Owner pick (beans-o0w9, `Drafts/Trash`): a small message in the bottom corner, a few seconds, the list does not move, with Undo. It stands in the `ToastRegion` of the app, a fixed live region, so nothing in the page shifts.
 - The surface is the menu surface of the shell step with a hairline border and a small shadow (DESIGN.md, Elevation & Depth). The region puts it above the bottom bar on a phone and at the left edge of the page on a desktop.
 
 ### Information
 
 The live region is the `ToastRegion`, not the Toast: it must be in the page before the text. A Toast takes no focus and is no modal.
+
+- One message at a time: a Toast places itself in the region and dismisses the one that stood there, so no part has to know the others (beans-72in review).
 
 ## Variants
 

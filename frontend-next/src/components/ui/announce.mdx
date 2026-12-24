@@ -1,0 +1,57 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './announce.stories';
+
+<Meta of={Stories} />
+
+# Announce
+
+## Purpose
+
+A state the screen shows elsewhere, said to a screen reader without being seen.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Announce["Announce (Atom)"]:::self
+  Items["Items (Page)"]
+  Announce --> Items
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- It stands empty from the start: a screen reader announces text only in a live region that was there before the text.
+- A message a person reads is a `Toast`; this part is for what the screen already shows.
+
+### Information
+
+One look: none. It never shows.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A `status` region without a visible box.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

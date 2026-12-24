@@ -18,7 +18,7 @@ const meta = {
     await startWorkflowStore(client);
     return startLiveStore();
   },
-  args: { phone: false, narrow: false, unsaved: false, say: fn() }
+  args: { phone: false, unsaved: false, say: fn() }
 } satisfies Meta<typeof SavedViewActions>;
 export default meta;
 

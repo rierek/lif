@@ -3,7 +3,6 @@ import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import { useOpenView } from '@/components/saved-views/store';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { useBreakpoint } from '@/lib/breakpoints';
 
 /**
  * What the table shows when a search or filter finds no item: the headline, a sentence that names what was asked and how many items were
@@ -21,7 +20,7 @@ interface FoundNothingProps {
 }
 
 export function FoundNothing({ state, total, onChange }: FoundNothingProps) {
-  const { view, changed, open } = useOpenView(useBreakpoint() === 'phone');
+  const { view, changed, open } = useOpenView();
   const text = state.search.trim();
   const items = `${total} ${total === 1 ? 'item' : 'items'}`;
   const clearSearch = (

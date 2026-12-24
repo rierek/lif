@@ -17,7 +17,7 @@ export function PageHeader({ title, actions, keepTitle = false }: PageHeaderProp
   return (
     <div className={cn('flex min-h-(--control-height) flex-wrap items-center justify-between gap-x-3 gap-y-2', !actions && !keepTitle && 'max-md:sr-only')}>
       {/* No cn() here: tailwind-merge takes text-heading (a size) for a colour and drops it beside text-text. */}
-      <h1 className={`text-heading text-text wrap-anywhere${actions && !keepTitle ? ' max-md:sr-only' : ''}`}>{title}</h1>
+      <h1 className={`-order-2 text-heading text-text wrap-anywhere${actions && !keepTitle ? ' max-md:sr-only' : ''}`}>{title}</h1>
       {actions}
     </div>
   );

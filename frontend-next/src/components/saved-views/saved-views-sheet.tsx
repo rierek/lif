@@ -13,7 +13,7 @@ export interface SavedViewsSheetProps {
 
 /** The views on a phone: a sheet from the bottom, "Items" first and then the views; a tap opens one and closes the sheet. */
 export function SavedViewsSheet({ open, onOpenChange }: SavedViewsSheetProps) {
-  const { views, home, error, view } = useOpenView(true);
+  const { views, home, error, view } = useOpenView();
   return (
     <Drawer side="bottom" open={open} onOpenChange={onOpenChange}>
       <DrawerContent>

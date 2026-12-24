@@ -61,6 +61,7 @@ AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; varia
 | `lif.atom.icon-button`      | `ui/icon-button.tsx`      | `Atoms/IconButton`      | 62   | retired |
 | `lif.atom.drawer-spine`     | `ui/drawer-spine.tsx`     | `Atoms/DrawerSpine`     | none | active  |
 | `lif.atom.text-field`       | `ui/text-field.tsx`       | `Atoms/TextField`       | none | active   |
+| `lif.atom.announce` | `ui/announce.tsx` | `Atoms/Announce` | none | active |
 
 Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon and StatusGlyph into `lif.atom.icon` (glyph data in `src/lib/glyphs.ts`); IdText into `lif.atom.text` (`variant="id"`). The deprecated StatusDot of `src/lib/workflow-badge.tsx` (never registered) became the Icon status glyph. Select (the native `<select>`, wave 7) had one caller, the line picker of the roadmap, which is gone (beans-l6ye); no part draws a select field now.
 

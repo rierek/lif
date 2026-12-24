@@ -19,9 +19,9 @@ describe('the address of an open view', () => {
 
 describe('sameList', () => {
   it('ignores the order of parameters and values, the ID and spaces around the search', () => {
-    expect(sameList('f.status=todo&f.status=in-progress&ready=1', 'ready=1&f.status=in-progress&f.status=todo&saved=a', false)).toBe(true);
-    expect(sameList('q=drawer', 'q=%20drawer%20', false)).toBe(true);
-    expect(sameList('hide=id&hide=type', 'hide=type&hide=id', false)).toBe(true);
+    expect(sameList('f.status=todo&f.status=in-progress&ready=1', 'ready=1&f.status=in-progress&f.status=todo&saved=a')).toBe(true);
+    expect(sameList('q=drawer', 'q=%20drawer%20')).toBe(true);
+    expect(sameList('hide=id&hide=type', 'hide=type&hide=id')).toBe(true);
   });
 
   it.each([
@@ -35,12 +35,13 @@ describe('sameList', () => {
     ['List or Roadmap', 'view=roadmap'],
     ['a Roadmap setting', 'hidedone=1']
   ])('differs by %s', (_what, query) => {
-    expect(sameList(query, '', false)).toBe(false);
+    expect(sameList(query, '')).toBe(false);
   });
 
-  it('takes the default columns of the width: a column hidden there anyway is no change', () => {
-    expect(sameList('hide=type', '', true)).toBe(true);
-    expect(sameList('hide=type', '', false)).toBe(false);
+  // A wide list hides the tags by itself, a narrow one Type, Blocked, Priority and ID too. The compare knows neither width.
+  it('reads both queries with the same columns: what a narrow list hides by itself is still a change when the address says it', () => {
+    expect(sameList('hide=tags', '')).toBe(true);
+    expect(sameList('hide=type&hide=blocked&hide=priority&hide=id&hide=tags', '')).toBe(false);
   });
 });
 

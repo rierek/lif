@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   AppShell["AppShell (Layout)"]:::self
+  ToastRegion["ToastRegion (Layout)"]
+  ToastRegion --> AppShell
   Root["Root (Page)"]
   AppShell --> Root
   classDef self stroke-width:3px

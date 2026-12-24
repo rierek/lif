@@ -24,6 +24,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Items["Items (Page)"]:::self
+  Announce["Announce (Atom)"]
+  Announce --> Items
   BulkBar["BulkBar (Organism)"]
   BulkBar --> Items
   Button["Button (Atom)"]
@@ -48,8 +50,6 @@ flowchart LR
   Stack --> Items
   Text["Text (Atom)"]
   Text -->|"variant=body, role=status"| Items
-  ToastRegion["ToastRegion (Layout)"]
-  ToastRegion --> Items
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
   ViewSettingsMenu --> Items
   ViewSwitcher["ViewSwitcher (Molecule)"]

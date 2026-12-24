@@ -29,8 +29,6 @@ function focusList(): void {
 export interface SavedViewActionsProps {
   /** Phone width. */
   phone: boolean;
-  /** The list is narrow: it hides more columns by itself, which a view is compared by. */
-  narrow: boolean;
   /** No view is open and the list differs from the plain list. */
   unsaved: boolean;
   /** Shows a message of the page, with Undo when there is one. */
@@ -41,8 +39,8 @@ export interface SavedViewActionsProps {
  * Saving the list: "Save" into the open view, a new view under a name, "Discard", and what these say. It loads with the first list
  * that differs, so the first paint does not carry it.
  */
-export function SavedViewActions({ phone, narrow, unsaved, say }: SavedViewActionsProps) {
-  const { search, view, open, changed } = useOpenView(narrow);
+export function SavedViewActions({ phone, unsaved, say }: SavedViewActionsProps) {
+  const { search, view, open, changed } = useOpenView();
   const workflow = useWorkflow();
   const off = OFF[useConnectionState()];
   const navigate = useNavigate();
@@ -66,18 +64,22 @@ export function SavedViewActions({ phone, narrow, unsaved, say }: SavedViewActio
     setProblem(null);
     try {
       await writeViews(replaced(old.id, query));
-      say(`Saved “${old.name}”.`, () => void restore(old));
+      say(`Saved “${old.name}”.`, () => void restore(old, query));
       focusList();
     } catch (error) {
-      setProblem(refusal(error));
+      // The conflict has reloaded the views: the one saved into may be gone, and saving once more cannot reach it.
+      if (currentViews().some((v) => v.id === old.id)) setProblem(refusal(error));
+      else say(`“${old.name}” was deleted elsewhere. The list keeps its filters.`);
     } finally {
       setPending(false);
     }
   };
-  /** Undo of "Save": the old definition comes back, the list stays. */
-  const restore = async (old: SavedView) => {
+  /** Undo of "Save": the old definition comes back, the list stays. A view changed since that Save keeps the newer definition. */
+  const restore = async (old: SavedView, written: string) => {
     try {
-      if (!currentViews().some((v) => v.id === old.id)) throw new Error('the view is gone.');
+      const now = currentViews().find((v) => v.id === old.id);
+      if (!now) throw new Error('the view is gone.');
+      if (now.query !== written) throw new Error('the view was changed elsewhere.');
       await writeViews(replaced(old.id, old.query));
       say(`Restored “${old.name}”.`);
       focusList();

@@ -1,7 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Bookmark } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { PageHeader } from '@/components/shell/page-header';
 import { Button } from '@/components/ui/button';
 import { useBreakpoint } from '@/lib/breakpoints';
@@ -25,7 +24,7 @@ interface Message {
 }
 
 export interface SavedViewHeaderProps {
-  /** The list is narrow: it hides more columns by itself, which a view is compared by. */
+  /** The list is narrow: it hides more columns by itself, which the address is written against. */
   narrow: boolean;
 }
 
@@ -35,7 +34,7 @@ export interface SavedViewHeaderProps {
  */
 export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
   const phone = useBreakpoint() === 'phone';
-  const { views, fresh, elsewhere, search, savedId, view, changed } = useOpenView(narrow);
+  const { views, fresh, elsewhere, search, savedId, view, changed } = useOpenView();
   const workflow = useWorkflow();
   const navigate = useNavigate();
   useViewKeys();
@@ -43,7 +42,7 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
   const say = useCallback((text: string, undo?: () => void) => setMessage({ text, undo }), []);
   const [sheet, setSheet] = useState(false);
   const [sheetAsked, setSheetAsked] = useState(false);
-  const unsaved = views !== null && savedId === null && !sameList(queryOf(search), '', narrow);
+  const unsaved = views !== null && savedId === null && !sameList(queryOf(search), '');
   // Once there, the saving part stays: it holds a name being typed and what it last said.
   const [saving, setSaving] = useState(false);
   if (!saving && (changed || unsaved)) setSaving(true);
@@ -94,11 +93,6 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
         keepTitle
         actions={
           <>
-            {saving && (
-              <Suspense fallback={null}>
-                <SavedViewActions phone={phone} narrow={narrow} unsaved={unsaved} say={say} />
-              </Suspense>
-            )}
             {phone && (
               <Button
                 appearance="outline"
@@ -112,6 +106,11 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
                 Views
               </Button>
             )}
+            {saving && (
+              <Suspense fallback={null}>
+                <SavedViewActions phone={phone} unsaved={unsaved} say={say} />
+              </Suspense>
+            )}
           </>
         }
       />
@@ -120,14 +119,11 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
           <SavedViewsSheet open={sheet} onOpenChange={setSheet} />
         </Suspense>
       )}
-      {message &&
-        createPortal(
-          <Suspense fallback={null}>
-            <Toast message={message.text} onUndo={undo} onDismiss={() => setMessage(null)} />
-          </Suspense>,
-          // The message region of the page, which stands before its first message so a screen reader announces it.
-          document.getElementById('messages') ?? document.body
-        )}
+      {message && (
+        <Suspense fallback={null}>
+          <Toast message={message.text} onUndo={undo} onDismiss={() => setMessage(null)} />
+        </Suspense>
+      )}
     </>
   );
 }

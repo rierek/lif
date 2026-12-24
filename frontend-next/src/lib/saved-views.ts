@@ -21,10 +21,13 @@ export function queryOf(search: ViewSearch): string {
   return withPage(search, { ...readPage(search), saved: null }).view ?? '';
 }
 
-/** A query with the order of its lists and of its parameters taken out of it, as a window of this width reads it. */
-function canonical(query: string, narrow: boolean): string {
+/**
+ * A query with the order of its lists and of its parameters taken out of it. It is read with the columns of a wide list whatever the
+ * width is now, so "Changed" does not come or go when a drawer narrows the list.
+ */
+function canonical(query: string): string {
   const search = { view: query };
-  const state = searchToView(search, narrow);
+  const state = searchToView(search);
   const sorted = (values: readonly string[]) => [...values].sort();
   return JSON.stringify([
     {
@@ -40,8 +43,8 @@ function canonical(query: string, narrow: boolean): string {
 }
 
 /** Whether two queries show the same list: search, filters, Ready, scope, sort, columns, List or Roadmap and the Roadmap settings. */
-export function sameList(a: string, b: string, narrow: boolean): boolean {
-  return a === b || canonical(a, narrow) === canonical(b, narrow);
+export function sameList(a: string, b: string): boolean {
+  return a === b || canonical(a) === canonical(b);
 }
 
 /** What the icon of a view says it filters: one status, the Ready filter, the Roadmap, or nothing of the three. */

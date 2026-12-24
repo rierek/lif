@@ -52,10 +52,14 @@ export const currentViews = () => state.views ?? [];
 
 /** Replaces the views. A conflict reloads them before it is thrown. */
 export async function writeViews(views: readonly SavedView[]): Promise<void> {
-  const { mutator } = await import('@/lib/mutator');
+  // The caller built its list from this state just now: the version and the home page go with it, before anything is waited for.
+  // A reload that answers meanwhile would pair the older list with its newer version, and the server would take it.
+  const { views: held, version, home } = state;
+  if (held === null) throw new Error('The views are not loaded.');
   writes++;
   try {
-    const set = await mutator.setViews(state.version, [...views], state.home);
+    const { mutator } = await import('@/lib/mutator');
+    const set = await mutator.setViews(version, [...views], home);
     writes++;
     publish({ views: set.views, home: set.home, version: set.version, error: null });
   } catch (error) {
@@ -104,18 +108,15 @@ export function useViews(): ViewsState {
   return useSyncExternalStore(subscribe, () => state);
 }
 
-/**
- * The views, the one the address names (`saved=<id>`), whether the list differs from it, and how to open one. `narrow`: the width of
- * the list, which says which columns a query hides by itself.
- */
-export function useOpenView(narrow = false) {
+/** The views, the one the address names (`saved=<id>`), whether the list differs from it, and how to open one. */
+export function useOpenView() {
   const views = useViews();
   const search: ViewSearch = useSearch({ strict: false });
   const navigate = useNavigate();
   const savedId = readPage(search).saved;
   const view = views.views?.find((v) => v.id === savedId);
   const open = (target: SavedView) => void navigate({ to: '/items', search: { view: openSearch(target) } });
-  return { ...views, search, savedId, view, open, changed: view !== undefined && !sameList(queryOf(search), view.query, narrow) };
+  return { ...views, search, savedId, view, open, changed: view !== undefined && !sameList(queryOf(search), view.query) };
 }
 
 /** Where a digit is text or a choice in a list, not the way to a view. */

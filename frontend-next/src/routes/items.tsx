@@ -14,10 +14,10 @@ import { toTableView } from '@/components/data-view/data-view';
 import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { PageHeader } from '@/components/shell/page-header';
+import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
-import { ToastRegion } from '@/components/ui/toast-region';
 import { Text } from '@/components/ui/text';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { lazyPart } from '@/lib/lazy-part';
@@ -247,14 +247,12 @@ export function ItemsPage() {
               onCheckedChange={sheet.desk ? setChecked : undefined}
             />
           )}
-          {/* Always there, empty: a live region announces only text that arrives after it. The message of a delete is rendered into it. */}
-          <ToastRegion announce={checked.size > 0 ? `${checked.size} selected` : undefined}>
-            {ask && (
-              <Suspense fallback={null}>
-                <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} />
-              </Suspense>
-            )}
-          </ToastRegion>
+          <Announce>{checked.size > 0 && `${checked.size} selected`}</Announce>
+          {ask && (
+            <Suspense fallback={null}>
+              <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} />
+            </Suspense>
+          )}
         </Stack>
       }
       side={

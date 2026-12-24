@@ -356,6 +356,112 @@ test.describe('desk', () => {
     await expect(entry(page, 'Later')).toBeVisible({ timeout: 15_000 });
   });
 
+  test('a server that refuses writes: the saves are off with the reason, open and Discard work', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING, TODO]);
+    await page.route('**/api/graphql*', (route) =>
+      (route.request().postData() ?? '').includes('mutation SetViews')
+        ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'forbidden' }] }) })
+        : route.continue()
+    );
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await button(page, 'Save').click();
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'read-only');
+    await expect(page.getByRole('main').getByText('The server refuses changes.')).toBeVisible();
+    await expect(button(page, 'Save')).toBeDisabled();
+    await expect(button(page, 'Save as new view')).toBeDisabled();
+    await button(page, 'Discard').click();
+    await expect(changed(page)).toBeHidden();
+    await entry(page, 'Next up').click();
+    await expect(title(page)).toHaveText('Next up');
+  });
+
+  for (const save of ['Save', 'Save as new view'] as const) {
+    test(`a reload while the write part still loads does not let "${save}" drop a view added elsewhere`, async ({ page, lif, app }) => {
+      writeViews(lif.lifPath, [DOING]);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route('**/assets/mutator-*.js', async (route) => {
+        await held;
+        await route.continue();
+      });
+      await app.goto('/items?f.status=in-progress&saved=doing');
+      await (await toolbar(page).openSearch()).fill('Sv');
+      await button(page, save).click();
+      if (save !== 'Save') {
+        await nameBox(page).fill('Mine');
+        await nameBox(page).press('Enter');
+      }
+      writeViews(lif.lifPath, [DOING, TODO]);
+      await refocus(page);
+      await expect(entry(page, 'Next up')).toBeVisible();
+      release();
+      await expect(page.getByRole('main').getByText('The views changed elsewhere and were loaded again. Save once more')).toBeVisible();
+      await expect(entry(page, 'Next up')).toBeVisible();
+      expect(stored(lif.lifPath)).toContain('Next up');
+      expect(stored(lif.lifPath)).not.toContain('q=Sv');
+    });
+  }
+
+  test('Undo of Save keeps a definition another one has written since', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING, TODO]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await button(page, 'Save').click();
+    await expect(message(page)).toContainText('Saved “In progress”.');
+    // The saved view is no longer the open one, so a reload says nothing about it and the message with Undo stays.
+    await entry(page, 'Next up').click();
+    await expect(title(page)).toHaveText('Next up');
+    writeViews(lif.lifPath, [{ ...DOING, name: 'Theirs', query: 'f.status=todo' }, TODO]);
+    await refocus(page);
+    await expect(entry(page, 'Theirs')).toBeVisible();
+    await message(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(message(page)).toContainText('Could not restore “In progress”: the view was changed elsewhere.');
+    expect(stored(lif.lifPath)).toContain('f.status=todo"');
+  });
+
+  test('Save into a view deleted elsewhere says that it was deleted', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING, TODO]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await expect(button(page, 'Save')).toBeVisible();
+    writeViews(lif.lifPath, [TODO]);
+    await button(page, 'Save').click();
+    await expect(message(page)).toContainText('“In progress” was deleted elsewhere. The list keeps its filters.');
+    await expect(title(page)).toHaveText('Items');
+    await expect(button(page, 'Save view')).toBeVisible();
+    await expect(page.getByText('Save once more')).toBeHidden();
+  });
+
+  test('"Changed" does not depend on the width of the list: a docked drawer brings and takes nothing', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await page.setViewportSize({ width: 1100, height: 720 });
+    // The columns a narrow list hides anyway, said in the address: a change at any width.
+    await app.goto('/items?f.status=in-progress&hide=type&hide=blocked&hide=priority&hide=id&hide=tags&saved=doing');
+    await expect(changed(page)).toBeVisible();
+    await app.items.row('Sv Beta').click();
+    await expect(page.getByRole('dialog').locator(':focus')).toHaveCount(1);
+    await expect(changed(page)).toBeVisible();
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await expect(title(page)).toHaveText('In progress');
+    await app.items.row('Sv Beta').click();
+    await expect(page.getByRole('dialog').locator(':focus')).toHaveCount(1);
+    await expect(changed(page)).toBeHidden();
+  });
+
+  test('one message at a time: the next one takes the place of the one before, whoever says it', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await app.items.rowMenu('Sv Beta').click();
+    await app.items.menuEntry('Delete').click();
+    await app.items.deleteDialog().getByRole('button', { name: 'Move to trash' }).click();
+    await expect(message(page)).toContainText('Moved “Sv Beta” to the trash.');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await button(page, 'Save').click();
+    await expect(message(page)).toContainText('Saved “In progress”.');
+    await expect(message(page).getByRole('button', { name: 'Dismiss' })).toHaveCount(1);
+  });
+
   test('checked rows: the title line of a changed view stays above the bar and no row moves', async ({ page, app }) => {
     await app.goto('/items?f.status=in-progress&saved=in-progress');
     await (await toolbar(page).openSearch()).fill('Sv');
@@ -398,6 +504,10 @@ test.describe('phone', () => {
     await (await toolbar(page).openSearch()).fill('Sv');
     await expect(changed(page)).toBeVisible();
     expect(await top(button(page, 'Save'))).toBeGreaterThan(await top(title(page)));
+    // The keyboard order is the order on screen: "Views" on the first line, then the saves.
+    await opener.focus();
+    await page.keyboard.press('Tab');
+    await expect(button(page, 'Save')).toBeFocused();
     await button(page, 'Save').click();
     await expect(message(page)).toContainText('Saved “In progress”.');
   });

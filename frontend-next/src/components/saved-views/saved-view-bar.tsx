@@ -63,8 +63,8 @@ export function SavedViewBar({ phone, changed, unsaved, nameBox, pending, off, n
   );
   return (
     <>
-      {/* On a phone "Changed" stands by the name, "Views" at the end of that line and the buttons below. */}
-      <span role="status" className={changed ? cn('flex', phone && 'mr-auto') : 'sr-only'}>
+      {/* "Changed" stands by the name, also before the phone's "Views", which comes first in the tab order. */}
+      <span role="status" className={changed ? cn('-order-1 flex', phone && 'mr-auto') : 'sr-only'}>
         {ready && changed && <Badge appearance="outline">Changed</Badge>}
       </span>
       {phone

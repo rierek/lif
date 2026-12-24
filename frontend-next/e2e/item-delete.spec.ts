@@ -130,7 +130,7 @@ test.describe('delete', () => {
     await app.page.clock.install();
     await app.goto('/items');
     // The live region is in the page before any message, and empty.
-    await expect(app.page.locator('[role="status"]:empty')).toHaveCount(1);
+    await expect(app.page.locator('#messages')).toBeEmpty();
     const remove = async () => {
       await app.items.rowMenu('Again and again').click();
       await app.items.menuEntry('Delete').click();

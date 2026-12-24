@@ -23,8 +23,10 @@ const stored = (lifPath: string) => readFileSync(file(lifPath), 'utf-8');
 const order = (lifPath: string) => [...stored(lifPath).matchAll(/- id: (\S+)/g)].map((m) => m[1]);
 
 const views = (page: Page) => page.getByRole('navigation', { name: 'Views' });
-const names = (page: Page) => views(page).getByRole('link');
+const names = (page: Page) => views(page).getByRole('link').locator('span[title]');
 const entry = (page: Page, name: string) => views(page).getByRole('link', { name });
+/** The entry of `name` marked as the home page, with whatever number it shows. */
+const home = (page: Page, name: string) => views(page).getByRole('link', { name: new RegExp(`^${name}(,.*)? Home page$`) });
 const dots = (page: Page, name: string) => page.getByRole('button', { name: `Actions for ${name}` });
 const choice = (page: Page, name: string) => page.getByRole('menuitem', { name });
 const box = (page: Page, name: string) => page.getByRole('textbox', { name: `New name of “${name}”` });
@@ -152,18 +154,18 @@ test.describe('desk', () => {
   test('move by menu, keys and drag: at once, announced, the same control keeps the focus; a drop elsewhere changes nothing', async ({ page, lif, app }) => {
     await app.goto('/items');
     await run(page, 'Two', 'Move up');
-    await expect(names(page)).toHaveText(['Two', 'One', 'Three']);
+    await expect(names(page)).toHaveText([/^Two(,|$)/, /^One(,|$)/, /^Three(,|$)/]);
     await expect(dots(page, 'Two')).toBeFocused();
     await expect(page.getByText('“Two” is now 1 of 3.')).toBeAttached();
     await expect.poll(() => order(lif.lifPath)).toEqual(['two', 'one', 'three']);
     await entry(page, 'Two').focus();
     await page.keyboard.press('Alt+ArrowDown');
     await page.keyboard.press('Alt+ArrowDown');
-    await expect(names(page)).toHaveText(['One', 'Three', 'Two']);
+    await expect(names(page)).toHaveText([/^One(,|$)/, /^Three(,|$)/, /^Two(,|$)/]);
     await expect(entry(page, 'Two')).toBeFocused();
     await expect.poll(() => order(lif.lifPath)).toEqual(['one', 'three', 'two']);
     await page.keyboard.press('Alt+ArrowDown');
-    await expect(names(page)).toHaveText(['One', 'Three', 'Two']);
+    await expect(names(page)).toHaveText([/^One(,|$)/, /^Three(,|$)/, /^Two(,|$)/]);
 
     const row = async (name: string) => (await entry(page, name).boundingBox())!;
     const drag = async (name: string, x: number, y: number) => {
@@ -176,16 +178,16 @@ test.describe('desk', () => {
     };
     const first = await row('One');
     await drag('Two', first.x + 20, first.y + 3);
-    await expect(names(page)).toHaveText(['Two', 'One', 'Three']);
+    await expect(names(page)).toHaveText([/^Two(,|$)/, /^One(,|$)/, /^Three(,|$)/]);
     await expect.poll(() => order(lif.lifPath)).toEqual(['two', 'one', 'three']);
     const last = await row('Three');
     await drag('Two', last.x + 20, last.y + last.height - 3);
-    await expect(names(page)).toHaveText(['One', 'Three', 'Two']);
+    await expect(names(page)).toHaveText([/^One(,|$)/, /^Three(,|$)/, /^Two(,|$)/]);
     await expect.poll(() => order(lif.lifPath)).toEqual(['one', 'three', 'two']);
     const sent = writes(page);
     const heading = (await title(page).boundingBox())!;
     await drag('Two', heading.x + 5, heading.y + 5);
-    await expect(names(page)).toHaveText(['One', 'Three', 'Two']);
+    await expect(names(page)).toHaveText([/^One(,|$)/, /^Three(,|$)/, /^Two(,|$)/]);
     await expect(page).toHaveURL(/\/items$/);
     expect(sent).toHaveLength(0);
   });
@@ -195,7 +197,7 @@ test.describe('desk', () => {
     await refuse(page, 'the store is locked');
     await run(page, 'Two', 'Move up');
     await expect(message(page)).toContainText('the store is locked');
-    await expect(names(page)).toHaveText(['One', 'Two', 'Three']);
+    await expect(names(page)).toHaveText([/^One(,|$)/, /^Two(,|$)/, /^Three(,|$)/]);
     await page.unroute('**/api/graphql*');
     for (const [action, said] of [
       ['Move up', 'not moved'],
@@ -206,7 +208,7 @@ test.describe('desk', () => {
       await run(page, 'Two', action!);
       await expect(message(page)).toContainText(`The views changed elsewhere and were loaded again. “Two” was ${said}.`);
       await expect(names(page)).toHaveCount(4);
-      await expect(names(page).nth(1)).toHaveText('Two');
+      await expect(names(page).nth(1)).toHaveText(/^Two(,|$)/);
     }
   });
 
@@ -215,7 +217,7 @@ test.describe('desk', () => {
     await run(page, 'Two', 'Set as home page');
     await expect(message(page)).toContainText('The web UI now opens with “Two”.');
     await run(page, 'Three', 'Set as home page');
-    await expect(entry(page, 'Three Home page')).toBeVisible();
+    await expect(home(page, 'Three')).toBeVisible();
     await expect(views(page).getByRole('img', { name: 'Home page' })).toHaveCount(1);
     expect(stored(lif.lifPath)).toContain('home: three');
 
@@ -244,7 +246,7 @@ test.describe('desk', () => {
     await expect(title(page)).toHaveText('Two');
     await run(page, 'Two', 'Delete');
     await expect(message(page)).toContainText('Deleted “Two”. The web UI now opens with Items.');
-    await expect(names(page)).toHaveText(['One', 'Three']);
+    await expect(names(page)).toHaveText([/^One(,|$)/, /^Three(,|$)/]);
     await expect(entry(page, 'Three')).toBeFocused();
     await expect(title(page)).toHaveText('Items');
     await expect(page).toHaveURL(/\/items\?f\.status=todo$/);
@@ -252,7 +254,7 @@ test.describe('desk', () => {
     expect(stored(lif.lifPath)).not.toContain('home:');
     await message(page).getByRole('button', { name: 'Undo' }).click();
     await expect(message(page)).toContainText('Restored “Two”.');
-    await expect(entry(page, 'Two Home page')).toBeFocused();
+    await expect(home(page, 'Two')).toBeFocused();
     await expect(title(page)).toHaveText('Two');
     expect(order(lif.lifPath)).toEqual(['one', 'two', 'three']);
     expect(stored(lif.lifPath)).toContain('home: two');
@@ -262,7 +264,7 @@ test.describe('desk', () => {
     await entry(page, 'Three').focus();
     await page.keyboard.press('Delete');
     await expect(message(page)).toContainText('Deleted “Three”.');
-    await expect(entry(page, 'Two Home page')).toBeFocused();
+    await expect(home(page, 'Two')).toBeFocused();
     await expect(title(page)).toHaveText('Two');
     // The name is taken meanwhile: Undo says so.
     writeViews(lif.lifPath, [ONE, TWO, { id: 'other', name: 'three', query: 'ready=1' }], 'two');
@@ -270,6 +272,41 @@ test.describe('desk', () => {
     await expect(entry(page, 'three')).toBeVisible();
     await message(page).getByRole('button', { name: 'Undo' }).click();
     await expect(message(page)).toContainText('Could not restore “Three”: another view has this name.');
+  });
+
+  test('a server that refuses writes: every entry of the menu is off with that reason, also for the keys', async ({ page, app }) => {
+    await page.route('**/api/graphql*', (route) =>
+      (route.request().postData() ?? '').includes('mutation SetViews')
+        ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ errors: [{ message: 'forbidden' }] }) })
+        : route.continue()
+    );
+    await app.goto('/items');
+    await run(page, 'Two', 'Move up');
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'read-only');
+    await expect(names(page)).toHaveText([/^One(,|$)/, /^Two(,|$)/, /^Three(,|$)/]);
+    await dots(page, 'Two').click();
+    for (const item of ['Rename', 'Move up', 'Move down', 'Set as home page', 'Delete']) {
+      await expect(choice(page, item)).toHaveAttribute('aria-disabled', 'true');
+      await expect(choice(page, item)).toHaveAccessibleDescription('The server refuses changes.');
+    }
+    await page.keyboard.press('Escape');
+    await entry(page, 'Two').focus();
+    await page.keyboard.press('Delete');
+    await expect(message(page)).toContainText('The server refuses changes.');
+    await expect(names(page)).toHaveCount(3);
+  });
+
+  test('a name typed for a view deleted elsewhere stays; saving once more brings the view back under it', async ({ page, lif, app }) => {
+    await app.goto('/items');
+    await run(page, 'Two', 'Rename');
+    await box(page, 'Two').fill('Mine');
+    writeViews(lif.lifPath, [ONE, THREE]);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(names(page)).toHaveCount(2);
+    await expect(box(page, 'Two')).toHaveValue('Mine');
+    await page.keyboard.press('Enter');
+    await expect(entry(page, 'Mine')).toBeVisible();
+    expect(order(lif.lifPath)).toEqual(['one', 'two', 'three']);
   });
 
   test('without a connection every entry of the menu is off with the reason, and the keys say it', async ({ page, lif, app }) => {
@@ -303,7 +340,7 @@ test.describe('phone', () => {
     await dots(page, 'Two').click();
     await expect(page.getByRole('menuitem')).toHaveText(['Rename', 'Move up', 'Move down', 'Set as home page', 'Delete']);
     await choice(page, 'Move up').click();
-    await expect(sheet.getByRole('link')).toHaveText(['Items', 'Two', 'One', 'Three']);
+    await expect(sheet.getByRole('link').locator('span[title]')).toHaveText([/^Items/, /^Two/, /^One/, /^Three/]);
     await run(page, 'Two', 'Rename');
     await expect(box(page, 'Two')).toBeFocused();
     await box(page, 'Two').fill('Later');

@@ -3,7 +3,6 @@
 import type { AnyRouter } from '@tanstack/react-router';
 // With this part, so that "paused until the connection is back" can still show when the server is gone.
 import '@/components/ui/toast';
-import type { DragEvent } from 'react';
 import { connection } from '@/lib/client';
 import { nameProblem, newViewId } from '@/lib/saved-view-write';
 import { placed, queryOf, type SavedView } from '@/lib/saved-views';
@@ -26,7 +25,9 @@ const openAs = (router: AnyRouter, id: string | null) =>
   void router.navigate({ to: '.', search: (prev: Parameters<typeof readPage>[0]) => withPage(prev, { ...readPage(prev), saved: id }), replace: true });
 
 export function rename(id: string, fromMenu: boolean): void {
-  publish({ renaming: { id, fromMenu } });
+  const view = find(id);
+  // The view as it is now: the box stays, and can still save it, when it is deleted elsewhere meanwhile.
+  if (view) publish({ renaming: { view, at: currentViews().indexOf(view), fromMenu } });
 }
 
 /** Moves the entry to the place `to` at once; a refusal takes it back. */
@@ -97,8 +98,16 @@ async function restore(router: AnyRouter, view: SavedView, at: number, home: boo
   }
 }
 
+/** The entry an event of the list comes from; a menu is drawn outside it. */
+const entryOf = (target: EventTarget | null) => (target as HTMLElement | null)?.closest<HTMLElement>('li[data-view]') ?? null;
+
 /** `F2`, `Delete` and `Alt` with an arrow on an entry. */
-export function onEntryKey(router: AnyRouter, id: string, key: string, onDeleted?: () => void): void {
+export function onEntryKey(router: AnyRouter, event: KeyboardEvent, onDeleted?: () => void): void {
+  const { key } = event;
+  const id = entryOf(event.target)?.dataset.view;
+  const arrow = event.altKey && (key === 'ArrowUp' || key === 'ArrowDown');
+  // In the name box these keys are text.
+  if (!id || !(arrow || key === 'F2' || key === 'Delete') || (event.target as Element).tagName === 'INPUT') return;
   const off = OFF[connection.getState()];
   if (off) return say(off);
   if (key === 'F2') return rename(id, false);
@@ -111,39 +120,67 @@ export function onEntryKey(router: AnyRouter, id: string, key: string, onDeleted
 }
 
 const TYPE = 'application/x-lif-view';
+/** The look of the dragged entry, and the line where it will land: above or below the entry under the pointer. */
+const DRAGGED = 'opacity-50';
+const LINE = ['after:absolute', 'after:inset-x-2', 'after:h-0.5', 'after:bg-brand'];
+const BEFORE = 'after:-top-0.5';
+const AFTER = 'after:-bottom-0.5';
+const watched = new WeakSet<HTMLElement>();
 
-/** Dragging an entry with a mouse. A drop outside an entry, or `Esc`, ends the drag without a change. */
-export const dragProps = (id: string) => ({
-  onDragStart(event: DragEvent) {
-    if (OFF[connection.getState()]) return event.preventDefault();
+/**
+ * Dragging the entries of `list` with a mouse: a dim dragged entry and a line where it will land. A drop outside an entry, or `Esc`,
+ * ends the drag without a change.
+ */
+export function watchDrag(list: HTMLElement): void {
+  if (watched.has(list)) return;
+  watched.add(list);
+  let dragged: HTMLElement | null = null;
+  let marked: HTMLElement | null = null;
+  const unmark = () => {
+    marked?.classList.remove(...LINE, BEFORE, AFTER);
+    marked = null;
+  };
+  const end = () => {
+    unmark();
+    dragged?.classList.remove(DRAGGED);
+    dragged = null;
+  };
+  const below = (event: DragEvent, entry: HTMLElement) => {
+    const box = entry.getBoundingClientRect();
+    return event.clientY > box.top + box.height / 2;
+  };
+  list.addEventListener('dragstart', (event) => {
+    const entry = entryOf(event.target);
+    if (!entry || OFF[connection.getState()]) return event.preventDefault();
     // Only our own type: a box of text takes nothing, and no window follows the link.
-    event.dataTransfer.clearData();
-    event.dataTransfer.setData(TYPE, id);
-    event.dataTransfer.effectAllowed = 'move';
-    publish({ drag: { id, over: null, after: false } });
-  },
-  onDragOver(event: DragEvent) {
-    const { drag } = currentState();
-    if (!drag) return;
+    event.dataTransfer!.clearData();
+    event.dataTransfer!.setData(TYPE, entry.dataset.view!);
+    event.dataTransfer!.effectAllowed = 'move';
+    dragged = entry;
+    entry.classList.add(DRAGGED);
+  });
+  list.addEventListener('dragover', (event) => {
+    const entry = entryOf(event.target);
+    if (!dragged || !entry) return;
     event.preventDefault();
-    const box = event.currentTarget.getBoundingClientRect();
-    const after = event.clientY > box.top + box.height / 2;
-    if (drag.over !== id || drag.after !== after) publish({ drag: { ...drag, over: id, after } });
-  },
-  onDrop(event: DragEvent) {
-    const { drag } = currentState();
-    if (!drag) return;
+    unmark();
+    marked = entry;
+    entry.classList.add(...LINE, below(event, entry) ? AFTER : BEFORE);
+  });
+  list.addEventListener('dragleave', (event) => {
+    if (!list.contains(event.relatedTarget as Node | null)) unmark();
+  });
+  list.addEventListener('drop', (event) => {
+    const entry = entryOf(event.target);
+    const id = dragged?.dataset.view;
+    if (!id || !entry) return;
     event.preventDefault();
-    publish({ drag: null });
-    if (drag.id === id) return;
-    const rest = currentViews().filter((v) => v.id !== drag.id);
-    void move(drag.id, rest.findIndex((v) => v.id === id) + (drag.after ? 1 : 0));
-  },
-  onDragEnd: () => publish({ drag: null })
-});
-
-/** The pointer left the list with a dragged entry: no place is marked. */
-export function onDragLeave(event: DragEvent): void {
-  const { drag } = currentState();
-  if (drag?.over && !event.currentTarget.contains(event.relatedTarget as Node | null)) publish({ drag: { ...drag, over: null } });
+    const over = entry.dataset.view;
+    const after = below(event, entry);
+    end();
+    if (over === id) return;
+    const rest = currentViews().filter((v) => v.id !== id);
+    void move(id, rest.findIndex((v) => v.id === over) + (after ? 1 : 0));
+  });
+  list.addEventListener('dragend', end);
 }

@@ -45,6 +45,6 @@ export const interactionDigit: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('link', { name: 'Roadmap' });
     await userEvent.keyboard('2');
-    await waitFor(() => expect(canvas.getByRole('link', { name: 'In progress' })).toHaveAttribute('aria-current', 'page'));
+    await waitFor(() => expect(canvas.getByRole('link', { name: /^In progress(,|$)/ })).toHaveAttribute('aria-current', 'page'));
   }
 };

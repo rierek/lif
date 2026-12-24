@@ -18,6 +18,8 @@ export interface ViewsSet {
 
 /** What happened, in one sentence, and the way back when there is one. */
 export interface Message {
+  /** Every message is its own, also with the words of the one before: it gets its own ten seconds. */
+  id: number;
   text: string;
   undo?: () => void;
 }
@@ -39,13 +41,11 @@ export interface ViewsState {
   notice: Message | null;
   /** The new place of a moved view, said but not shown. */
   moved: string;
-  /** The entry that is a name box, and whether its menu asked for it. */
-  renaming: { id: string; fromMenu: boolean } | null;
-  /** The dragged entry and where it would land: before or after the entry `over`. */
-  drag: { id: string; over: string | null; after: boolean } | null;
+  /** The entry that is a name box: its view and place when the box opened, and whether the menu asked for it. */
+  renaming: { view: SavedView; at: number; fromMenu: boolean } | null;
 }
 
-let state: ViewsState = { views: null, home: null, version: '', error: null, elsewhere: 0, fresh: false, message: null, notice: null, moved: '', renaming: null, drag: null };
+let state: ViewsState = { views: null, home: null, version: '', error: null, elsewhere: 0, fresh: false, message: null, notice: null, moved: '', renaming: null };
 /** Writes started and answered: a load that overlaps one may hold the older set and is dropped. */
 let writes = 0;
 const listeners = new Set<() => void>();
@@ -81,15 +81,14 @@ export async function homeSearch(): Promise<ViewSearch> {
 /** The views as they are now, for an action that runs later than the render that offered it (Undo). */
 export const currentViews = () => state.views ?? [];
 export const currentState = () => state;
-export const currentSet = (): ViewsSet | null => (state.views === null ? null : { views: state.views, home: state.home, version: state.version });
-export const publishSet = (set: ViewsSet) => publish({ views: set.views, home: set.home, version: set.version, error: null });
 /** A load under way answers with a set that may be older than the write: it is dropped. */
 export const holdLoads = () => void writes++;
 
+let said = 0;
 /** Says what an action did, with Undo when there is one; it takes the place of the message before. `null` takes it away. */
-export const say = (text: string | null, undo?: () => void) => publish({ message: text === null ? null : { text, undo } });
+export const say = (text: string | null, undo?: () => void) => publish({ message: text === null ? null : { id: ++said, text, undo } });
 /** Says what happened elsewhere, without an action of the person. */
-export const tell = (text: string | null) => publish({ notice: text === null ? null : { text } });
+export const tell = (text: string | null) => publish({ notice: text === null ? null : { id: ++said, text } });
 
 /** Loads now and watches for the two signals to load again. Returns the stop. */
 function start(): () => void {

@@ -8,6 +8,7 @@ import { lazyPart } from '@/lib/lazy-part';
 import { queryOf, sameList, withoutGone } from '@/lib/saved-views';
 import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
+import { SavedViewMessage } from './saved-view-message';
 import { currentViews, tell, useOpenView, useViewKeys } from './store';
 
 // Saving and the sheet of the phone load with their first use.
@@ -89,6 +90,8 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
           </>
         }
       />
+      {/* A phone has no sidebar, which renders the messages elsewhere. */}
+      {phone && <SavedViewMessage />}
       {sheetAsked && (
         <Suspense fallback={null}>
           <SavedViewsSheet open={sheet} onOpenChange={setSheet} />

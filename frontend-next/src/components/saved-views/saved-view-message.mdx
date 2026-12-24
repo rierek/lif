@@ -26,6 +26,10 @@ flowchart LR
   SavedViewMessage["SavedViewMessage (Molecule)"]:::self
   Toast["Toast (Molecule)"]
   Toast -->|"waits=true"| SavedViewMessage
+  SavedViewHeader["SavedViewHeader (Organism)"]
+  SavedViewMessage --> SavedViewHeader
+  SavedViewSection["SavedViewSection (Organism)"]
+  SavedViewMessage --> SavedViewSection
   classDef self stroke-width:3px
 ```
 

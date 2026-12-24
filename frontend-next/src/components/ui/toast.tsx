@@ -14,8 +14,11 @@ type ToastProps = {
   onUndo?: () => void;
   /** Undo is on its way: a second press would do nothing, and the message stays until it is done. */
   undoing?: boolean;
-  /** A message the person did not ask for: it lets one that offers Undo, or holds the focus, end first. */
-  waits?: boolean;
+  /**
+   * A message the person did not ask for: it lets one that offers Undo, or holds the focus, end first. `'first'`: it goes before the
+   * others that wait (a failure before news).
+   */
+  waits?: boolean | 'first';
   /** The Dismiss button, and what a host calls when the time is up. */
   onDismiss: () => void;
 };
@@ -25,8 +28,8 @@ const SHOWN_MS = 10_000;
 
 /** The message that shows now: there is one at a time. */
 let current: { dismiss: () => void; holds: () => boolean } | undefined;
-/** Takes the turn of a message that waits for the current one to end. */
-let waiting: (() => void) | undefined;
+/** The messages that wait for the current one to end, in the order of their turns. */
+const waiting: (() => void)[] = [];
 
 /**
  * A small message: it says what happened and may offer Undo. It places itself in the `ToastRegion` of the app (the bottom corner, a
@@ -53,18 +56,16 @@ export function Toast({ message, onUndo, undoing = false, waits = false, onDismi
       current = me;
       setTurn(true);
     };
-    if (waits && current?.holds()) waiting = take;
+    if (waits && current?.holds()) waiting[waits === 'first' ? 'unshift' : 'push'](take);
     else take();
     return () => {
-      if (waiting === take) waiting = undefined;
+      const queued = waiting.indexOf(take);
+      if (queued >= 0) waiting.splice(queued, 1);
       if (current !== me) return;
       current = undefined;
       // Not at once: a message that takes the place of this one claims it first.
       queueMicrotask(() => {
-        if (current) return;
-        const next = waiting;
-        waiting = undefined;
-        next?.();
+        if (!current) waiting.shift()?.();
       });
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the turn is taken once, when the message appears

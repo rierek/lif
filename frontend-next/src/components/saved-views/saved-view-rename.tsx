@@ -1,8 +1,9 @@
 import { nameProblem } from '@/lib/saved-view-write';
+import { placed } from '@/lib/saved-views';
 import { useConnectionState } from '@/lib/use-items';
 import { find, focusEntry } from './manage';
 import { SavedViewNameBox } from './saved-view-name-box';
-import { currentViews, publish, say, useViews } from './store';
+import { currentViews, publish, useViews } from './store';
 import { OFF, refusal, writeViews } from './write';
 
 export interface SavedViewRenameProps {
@@ -16,7 +17,8 @@ export interface SavedViewRenameProps {
 export function SavedViewRename({ id, stacked }: SavedViewRenameProps) {
   const { views, renaming } = useViews();
   const off = OFF[useConnectionState()];
-  const view = views?.find((v) => v.id === id);
+  // The view as listed; one deleted elsewhere meanwhile stands on as it was when the box opened.
+  const view = views?.find((v) => v.id === id) ?? renaming?.view;
   if (!view) return null;
   const done = () => {
     publish({ renaming: null });
@@ -24,7 +26,7 @@ export function SavedViewRename({ id, stacked }: SavedViewRenameProps) {
   };
   const submit = async (name: string): Promise<string | undefined> => {
     // The same name writes nothing.
-    if (name === view.name) {
+    if (name === view.name && find(id)) {
       done();
       return;
     }
@@ -34,12 +36,13 @@ export function SavedViewRename({ id, stacked }: SavedViewRenameProps) {
     );
     if (refused) return refused;
     try {
-      await writeViews((set) => ({ views: set.views.map((v) => (v.id === id ? { ...v, name } : v)), home: set.home }));
+      // Into its view; one deleted elsewhere comes back under the new name, which is what "Save once more" promises.
+      await writeViews((set) => {
+        const at = set.views.findIndex((v) => v.id === id);
+        return { views: placed(set.views, { ...(set.views[at] ?? view), name }, at < 0 ? (renaming?.at ?? set.views.length) : at), home: set.home };
+      });
     } catch (error) {
-      if (find(id)) return refusal(error);
-      publish({ renaming: null });
-      say(`“${view.name}” was deleted elsewhere.`);
-      return;
+      return refusal(error);
     }
     done();
   };

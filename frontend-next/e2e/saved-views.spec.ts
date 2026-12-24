@@ -53,7 +53,7 @@ test.describe('desk', () => {
 
   test('a project without views.yml has the starter views; opening one marks it and only it, Items leaves it', async ({ page, app }) => {
     await app.goto('/items');
-    await expect(views(page).getByRole('link')).toHaveText(['Ready', 'In progress', 'Roadmap']);
+    await expect(views(page).locator('a span[title]')).toHaveText([/^Ready(,|$)/, /^In progress(,|$)/, /^Roadmap(,|$)/]);
     await expect(places(page).getByRole('link', { name: 'Items' })).toHaveAttribute('aria-current', 'page');
     await app.items.row('Sv Beta').click();
     await entry(page, 'In progress').click();
@@ -83,7 +83,7 @@ test.describe('desk', () => {
     expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     await expect(entry(page, 'In progress').getByRole('img', { name: 'Home page' })).toBeVisible();
     const glyph = (view: string) => entry(page, view).locator('svg').first().getAttribute('data-glyph');
-    expect(await glyph('In progress Home page')).toBe('StatusHalf');
+    expect(await glyph('In progress')).toBe('StatusHalf');
     expect(await glyph('Ready')).toContain('CirclePlay');
     expect(await glyph('Roadmap')).toBe('Flag');
     expect(await glyph(long)).toContain('ListTodo');
@@ -124,7 +124,7 @@ test.describe('desk', () => {
     const opener = views(page).getByRole('button', { name: 'Views' });
     await opener.click();
     const panel = page.getByRole('dialog', { name: 'Views' });
-    await expect(panel.getByRole('link')).toHaveText(['In progress', /^Next up/]);
+    await expect(panel.locator('a span[title]')).toHaveText([/^In progress(,|$)/, /^Next up(,|$)/]);
     await expect(panel.getByRole('img', { name: 'Home page' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
@@ -216,7 +216,7 @@ test.describe('desk', () => {
     await button(page, 'Save').click();
     await expect(title(page)).toHaveText('Alphas');
     await expect(message(page)).toContainText('Saved the new view “Alphas”.');
-    await expect(views(page).getByRole('link')).toHaveText(['In progress', 'Alphas']);
+    await expect(views(page).locator('a span[title]')).toHaveText([/^In progress(,|$)/, /^Alphas(,|$)/]);
     await expect(entry(page, 'Alphas')).toHaveAttribute('aria-current', 'page');
     await expect(changed(page)).toBeHidden();
     expect(stored(lif.lifPath)).toContain('name: Alphas');
@@ -514,6 +514,24 @@ test.describe('desk', () => {
     await expect(message(page)).toContainText('Could not restore “Sv Beta”: ');
   });
 
+  test('the same words said again are a new message with its own ten seconds', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await page.clock.install();
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    const search = await toolbar(page).openSearch();
+    await search.fill('Sv');
+    await button(page, 'Save').click();
+    await expect(message(page)).toContainText('Saved “In progress”.');
+    await page.clock.fastForward(7_000);
+    await search.fill('Sv B');
+    await button(page, 'Save').click();
+    await expect(button(page, 'Save')).toBeHidden();
+    await page.clock.fastForward(5_000);
+    await expect(message(page).getByRole('button', { name: 'Undo' })).toBeVisible();
+    await page.clock.fastForward(6_000);
+    await expect(message(page)).toBeEmpty();
+  });
+
   test('checked rows: the title line of a changed view stays above the bar and no row moves', async ({ page, app }) => {
     await app.goto('/items?f.status=in-progress&saved=in-progress');
     await (await toolbar(page).openSearch()).fill('Sv');
@@ -542,7 +560,7 @@ test.describe('phone', () => {
     expect((await opener.boundingBox())!.x).toBeGreaterThan((await title(page).boundingBox())!.x);
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Views' });
-    await expect(sheet.getByRole('link')).toHaveText(['Items', 'In progress', /^Next up/]);
+    await expect(sheet.locator('a span[title]')).toHaveText([/^Items$/, /^In progress(,|$)/, /^Next up(,|$)/]);
     await expect(sheet.getByRole('link', { name: 'Items' })).toHaveAttribute('aria-current', 'page');
     expect(await height(sheet.getByRole('link', { name: 'In progress' }))).toBeGreaterThanOrEqual(44);
     await sheet.getByRole('button', { name: 'Close' }).click();

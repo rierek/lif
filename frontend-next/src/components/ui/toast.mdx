@@ -33,7 +33,7 @@ flowchart LR
   ToastRegion["ToastRegion (Layout)"]
   ToastRegion --> Toast
   ItemActionFlow["ItemActionFlow (Page)"]
-  Toast -->|"waits=true"| ItemActionFlow
+  Toast -->|"waits=first"| ItemActionFlow
   SavedViewMessage["SavedViewMessage (Molecule)"]
   Toast -->|"waits=true"| SavedViewMessage
   TrashNotice["TrashNotice (Organism)"]

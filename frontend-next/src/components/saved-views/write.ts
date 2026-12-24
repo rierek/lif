@@ -1,6 +1,6 @@
 // Writing the views: one whole set against the version read, one write after the other. It loads with the first change.
 import type { SavedView } from '@/lib/saved-views';
-import { currentSet, holdLoads, loadViews, publishSet, type ViewsSet } from './store';
+import { currentState, holdLoads, loadViews, publish, type ViewsSet } from './store';
 
 /** What a change makes of the set of views: the new list and home page. */
 export type Change = (set: ViewsSet) => { views: readonly SavedView[]; home: string | null };
@@ -10,6 +10,8 @@ let base: ViewsSet;
 let pending = 0;
 /** Counts the writes that failed: what was queued behind one builds on a set the server does not hold. */
 let failed = 0;
+let failure: Error;
+const publishSet = (set: ViewsSet) => publish({ ...set, error: null });
 let queue: Promise<unknown> = Promise.resolve();
 
 /**
@@ -17,8 +19,9 @@ let queue: Promise<unknown> = Promise.resolve();
  * views before it is thrown.
  */
 export function writeViews(change: Change, atOnce = false): Promise<void> {
-  const shown = currentSet();
-  if (!shown) return Promise.reject(new Error('The views are not loaded.'));
+  const { views, home, version } = currentState();
+  if (!views) return Promise.reject(new Error('The views are not loaded.'));
+  const shown: ViewsSet = { views, home, version };
   // The first write of a row takes the version with the list it changes, before anything is waited for: a reload that answers
   // meanwhile must not pair this list with its newer version, or the server would take it and lose what the reload brought.
   if (pending++ === 0) base = shown;
@@ -28,7 +31,8 @@ export function writeViews(change: Change, atOnce = false): Promise<void> {
   const written = queue.then(async () => {
     // Not a static import: a list that only differs brings this module, and the write part must wait for a write.
     const { mutator } = await import('@/lib/mutator');
-    if (epoch !== failed) throw new Error('An earlier change was not saved.');
+    // A write queued behind a failed one says the same: its own change was not made for the same reason.
+    if (epoch !== failed) throw failure;
     const next = change(base);
     base = await mutator.setViews(base.version, [...next.views], next.home);
   });
@@ -39,6 +43,7 @@ export function writeViews(change: Change, atOnce = false): Promise<void> {
       if (--pending === 0) publishSet(base);
     },
     async (error: Error) => {
+      failure = error;
       failed++;
       pending--;
       publishSet(base);

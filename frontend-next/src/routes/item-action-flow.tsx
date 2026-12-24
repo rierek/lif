@@ -57,14 +57,15 @@ export default function ItemActionFlow({ ask, path, onKeep }: ItemActionFlowProp
   }, [rows]);
   const closeNotice = useCallback(() => setTrashed(null), []);
   // A failed Undo whose notice was replaced by another message.
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ id: number; text: string } | null>(null);
+  const failed = useCallback((text: string) => setFailure((last) => ({ id: (last?.id ?? 0) + 1, text })), []);
 
   return (
     <>
       {open?.kind === 'delete' && <ItemDeleteDialog id={open.id} onClose={giveBack} onDeleted={deleted} />}
       {open && open.kind !== 'delete' && <ItemCloseDialog key={`${open.kind}:${open.id}`} id={open.id} kind={open.kind} onClose={giveBack} onDone={giveBack} />}
-      {trashed && <TrashNotice key={trashed.count} item={trashed} onClose={closeNotice} onFailed={setFailure} />}
-      {failure && <Toast message={failure} waits onDismiss={() => setFailure(null)} />}
+      {trashed && <TrashNotice key={trashed.count} item={trashed} onClose={closeNotice} onFailed={failed} />}
+      {failure && <Toast key={failure.id} message={failure.text} waits="first" onDismiss={() => setFailure(null)} />}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowDownToLine, Box, Bug, ClipboardList, createLucideIcon, Flag, Layers, Shapes, type LucideIcon, type LucideProps } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, Box, Bug, ClipboardList, createLucideIcon, EllipsisVertical, Flag, Layers, Shapes, type LucideIcon, type LucideProps } from 'lucide-react';
 import type { ComponentType } from 'react';
 
 /**
@@ -6,6 +6,10 @@ import type { ComponentType } from 'react';
  * component. Every lif glyph has one shape and one way to render.
  */
 export type Glyph = LucideIcon | ComponentType<LucideProps>;
+
+// The three dots of a menu. Named here so their code sits with the glyphs of the first load: a part that draws them at startup would
+// else fetch one more file.
+export const MORE = EllipsisVertical;
 
 // The status shapes, drawn on 16 px like the type icons beside them: a 1.5 stroke, round caps.
 const line = { strokeWidth: 1.5 };

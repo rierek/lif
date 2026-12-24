@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 type NavigationColumnProps = {
-  /** Glyphs only (56 px) or glyphs with names (224 px). The brand, the rows and the foot keep their x and y. */
+  /** Glyphs only (56 px) or glyphs with names (256 px). The brand, the rows and the foot keep their x and y. */
   collapsed: boolean;
   /** The brand mark, centred over the icon column in a row of its own. */
   brand: ReactNode;
@@ -23,7 +23,7 @@ export function NavigationColumn({ collapsed, brand, children, foot, ...data }: 
       data-collapsed={collapsed}
       className={cn(
         'flex flex-col justify-between gap-4 overflow-hidden px-1.5 py-3 transition-[width] duration-(--motion-open) ease-(--ease-out-expo)',
-        collapsed ? 'w-14' : 'w-56'
+        collapsed ? 'w-14' : 'w-64'
       )}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-1">

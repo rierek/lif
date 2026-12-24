@@ -19,7 +19,7 @@ export function SavedViewMenu({ id, name, onDeleted }: SavedViewMenuProps) {
   const { mod, props, popup } = useMenuTrigger(loadMenu);
   return (
     <>
-      <Button icon={MORE} label={`Actions for ${name}`} size="small" {...props} />
+      <Button icon={MORE} label={`Actions for ${name}`} size="small" className="pointer-coarse:size-11" {...props} />
       {mod && (
         <mod.MenuPopup {...popup} align="start">
           <mod.SavedViewMenuItems id={id} onDeleted={onDeleted} />

@@ -3,6 +3,7 @@ import { CirclePlay, Flag, ListTodo } from 'lucide-react';
 import { Suspense, type KeyboardEvent, type PointerEvent } from 'react';
 import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
+import { reportLoaded, reportLoadFailed } from '@/components/ui/load-failed';
 import { Text } from '@/components/ui/text';
 import { lazyPart } from '@/lib/lazy-part';
 import { openSearch, placed, viewKind, type SavedView } from '@/lib/saved-views';
@@ -57,9 +58,14 @@ export function SavedViewList({ views, home, currentId, error, onRetry, withItem
   const handOver = manage && {
     onKeyDown: (event: KeyboardEvent) => {
       const native = event.nativeEvent;
-      // Before the part is there: these two are the entry's, the browser does nothing beside them. In the name box they are text.
-      if ((event.key === 'F2' || (event.altKey && /Up|Down/.test(event.key))) && (event.target as Element).tagName !== 'INPUT') event.preventDefault();
-      void loadManage().then((m) => m.onEntryKey(router, native, onDeleted));
+      // The keys of an entry; in the name box they are text. The browser does nothing beside them, also before the part is there.
+      const ours = event.key === 'F2' || event.key === 'Delete' || (event.altKey && /Up|Down/.test(event.key));
+      if (!ours || (event.target as Element).tagName === 'INPUT') return;
+      event.preventDefault();
+      void loadManage().then((m) => {
+        reportLoaded();
+        m.onEntryKey(router, native, onDeleted);
+      }, reportLoadFailed);
     },
     onPointerEnter: (event: PointerEvent<HTMLElement>) => {
       const list = event.currentTarget;
@@ -94,7 +100,7 @@ export function SavedViewList({ views, home, currentId, error, onRetry, withItem
           return (
             <li key={view.id} data-view={view.id} className="group relative">
               {renaming?.view.id === view.id ? (
-                <Suspense fallback={null}>
+                <Suspense fallback={row}>
                   <SavedViewRename id={view.id} stacked={withItems} />
                 </Suspense>
               ) : (

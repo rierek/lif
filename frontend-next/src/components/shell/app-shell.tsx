@@ -49,10 +49,10 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
         </Surface>
         <main className="flex-1 p-4">{main}</main>
         {footer}
+        {/* The one place of the messages of every page: in this column, so it stands over the content, not over the navigation. */}
+        <ToastRegion />
       </div>
       {bottom && <Surface level="shell" render={<div className="fixed inset-x-0 bottom-0 z-10 border-t border-border" />}>{bottomNavigation}</Surface>}
-      {/* The one place of the messages of every page. */}
-      <ToastRegion />
     </Surface>
   );
 }

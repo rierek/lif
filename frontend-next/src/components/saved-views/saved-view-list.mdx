@@ -32,6 +32,8 @@ flowchart LR
   Announce --> SavedViewList
   Button["Button (Atom)"]
   Button -->|"appearance=outline, size=small"| SavedViewList
+  LoadFailed["LoadFailed (Molecule)"]
+  LoadFailed --> SavedViewList
   SavedViewMenu["SavedViewMenu (Molecule)"]
   SavedViewMenu --> SavedViewList
   SavedViewRename["SavedViewRename (Molecule)"]

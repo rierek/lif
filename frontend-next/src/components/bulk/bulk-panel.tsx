@@ -176,7 +176,7 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
       }}
       className="absolute inset-0 rounded-md bg-inset text-sm text-text outline-1 -outline-offset-1 outline-border outline-solid"
     >
-      <div ref={row} className="flex h-full flex-wrap items-center gap-x-2 gap-y-[calc(var(--row-height)-1.5rem)] px-2 [align-content:safe_center]">
+      <div ref={row} className={cn('flex h-full flex-wrap items-center gap-y-[calc(var(--row-height)-1.5rem)] px-2 [align-content:safe_center]', fit.tight ? 'gap-x-1' : 'gap-x-2')}>
         {count > 0 && (
           <span data-bar="count" data-testid="bulk-count" tabIndex={-1} className="shrink-0 rounded-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus-ring">
             {count} selected
@@ -210,8 +210,7 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
             {done}
           </Text>
         </div>
-        <div className="flex-1" />
-        <div className="flex items-center gap-0.5">
+        <div className="ml-auto flex items-center gap-0.5">
           {menus.slice(0, fit.inline)}
           {fit.inline < shown && (
             <Popover label="More" disabled={off} rows>

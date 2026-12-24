@@ -32,7 +32,7 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: 'Items' })).toHaveAttribute('aria-current', 'page');
     const sidebar = canvas.getByTestId('sidebar').getBoundingClientRect();
-    await expect(Math.round(sidebar.width)).toBe(224);
+    await expect(Math.round(sidebar.width)).toBe(256);
     const settings = canvas.getByRole('button', { name: 'App settings' }).getBoundingClientRect();
     await expect(Math.round(sidebar.bottom - settings.bottom)).toBe(12);
     const toggle = canvas.getByRole('button', { name: 'Collapse navigation' });
@@ -49,7 +49,7 @@ export const Default: Story = {
 export const varTabletExpanded: Story = {
   globals: { viewport: { value: 'tablet' } },
   play: async ({ canvasElement }) => {
-    await expect(Math.round(within(canvasElement).getByTestId('sidebar').getBoundingClientRect().width)).toBe(224);
+    await expect(Math.round(within(canvasElement).getByTestId('sidebar').getBoundingClientRect().width)).toBe(256);
   }
 };
 
@@ -98,7 +98,7 @@ export const interactionGlyphsStay: Story = {
       const { x, y } = el.getBoundingClientRect();
       return { x, y };
     });
-    await expect(Math.round(sidebar.getBoundingClientRect().width)).toBe(224);
+    await expect(Math.round(sidebar.getBoundingClientRect().width)).toBe(256);
     const expanded = anchors();
     // The brand mark, two buttons, two links, four glyphs.
     await expect(expanded).toHaveLength(9);
@@ -115,7 +115,7 @@ export const interactionGlyphsStay: Story = {
     await expect(canvas.getByRole('button', { name: 'Expand navigation' })).toHaveFocus();
 
     await userEvent.click(canvas.getByRole('button', { name: 'Expand navigation' }));
-    await waitFor(() => expect(Math.round(sidebar.getBoundingClientRect().width)).toBe(224));
+    await waitFor(() => expect(Math.round(sidebar.getBoundingClientRect().width)).toBe(256));
     const again = anchors();
     for (const [i, a] of expanded.entries()) {
       await expect(Math.abs(again[i].x - a.x)).toBeLessThanOrEqual(1);

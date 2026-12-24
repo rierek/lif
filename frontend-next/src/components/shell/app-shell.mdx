@@ -40,7 +40,7 @@ flowchart LR
 - `variant` is a prop from `useBreakpoint()`, not CSS alone: three regions move between variants, each variant is one story and one test, and no hidden copy of the navigation stays in the DOM (plan, sec. 14). The navigation remounts at a breakpoint; it holds no state.
 - On a phone the top bar carries `data-pointer="coarse"`, the 44 px scope of `lif-theme.css`, instead of classes that reach into the theme choice.
 - The slots take the parts the root route passes; the AppShell knows no navigation data.
-- The width of the navigation column is the Sidebar's own (224 px expanded, 56 px collapsed, plus the 1 px border of the aside), not a prop of the shell and not from `variant`: the person collapses or expands the navigation on a desktop and a tablet alike (wave 8, plan sec. 20.6). The aside carries the id `app-navigation` for the toggle's `aria-controls`.
+- The width of the navigation column is the Sidebar's own (256 px expanded, 56 px collapsed, plus the 1 px border of the aside), not a prop of the shell and not from `variant`: the person collapses or expands the navigation on a desktop and a tablet alike (wave 8, plan sec. 20.6). The aside carries the id `app-navigation` for the toggle's `aria-controls`.
 
 ### Information
 
@@ -80,7 +80,7 @@ None recorded.
 
 #### Purpose
 
-A tablet with the navigation expanded: the Sidebar with names in 224 px.
+A tablet with the navigation expanded: the Sidebar with names in 256 px.
 
 #### Preview
 

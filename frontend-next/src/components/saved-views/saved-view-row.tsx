@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { House } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { ROW_RING } from '@/components/shell/navigation-row';
 import { Icon } from '@/components/ui/icon';
 import type { Glyph } from '@/lib/glyphs';
 import { cn } from '@/lib/utils';
@@ -44,6 +45,7 @@ export function SavedViewRow({ search, name, glyph, tone, home = false, current,
       onClick={onOpen}
       className={cn(
         'flex min-h-(--row-height) items-center gap-3 rounded-md px-3.5 text-text hover:bg-accent aria-[current=page]:bg-brand-soft aria-[current=page]:font-medium',
+        ROW_RING,
         // With a pointer the dots take the place of the number while the row is meant; on touch both stand.
         managed && 'group-focus-within:bg-accent group-hover:bg-accent pointer-coarse:pr-12'
       )}

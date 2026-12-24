@@ -174,7 +174,8 @@ export function ItemsPage() {
       sideRef={sheet.setDock}
       main={
         <Stack gap={3}>
-          <Suspense fallback={<PageHeader title="Items" keepTitle />}>
+          {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
+          <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle />}>
             <SavedViewHeader narrow={narrow} />
           </Suspense>
           <ItemToolbar
@@ -182,7 +183,7 @@ export function ItemsPage() {
               (checked.size > 0 || keepBar) &&
               sheet.desk && (
                 <Suspense fallback={null}>
-                  <BulkBar checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap} onKeep={setKeepBar} />
+                  <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap} onKeep={setKeepBar} />
                 </Suspense>
               )
             }

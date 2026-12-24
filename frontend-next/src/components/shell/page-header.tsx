@@ -6,18 +6,24 @@ type PageHeaderProps = {
   title: string;
   /** Controls for the whole page, at the end of the line (the milestone choice of the roadmap). */
   actions?: ReactNode;
-  /** The title shows on a phone too: a list that can be a saved view names it. */
+  /**
+   * The title shows on a phone too: a list that can be a saved view names it. The line then starts at the left, the title keeps its
+   * place whatever grows beside it. A button stands at the top of the end; other controls push themselves there (`ml-auto`).
+   */
   keepTitle?: boolean;
 };
+
+/** A name that stays: the badge beside it has its room, and on a phone it takes the rest of the line and wraps in it. */
+const KEPT = ' min-h-(--control-height) min-w-0 max-w-[calc(100%-6rem)] content-center self-start max-md:max-w-max max-md:flex-1';
 
 /** The head of a page: its title and the actions for the whole page. */
 export function PageHeader({ title, actions, keepTitle = false }: PageHeaderProps) {
   // Without actions a phone shows nothing here, so the whole line leaves the layout and adds no gap.
   // The line is as high as a control, so buttons that come and go move nothing below it; a narrow one wraps.
   return (
-    <div className={cn('flex min-h-(--control-height) flex-wrap items-center justify-between gap-x-3 gap-y-2', !actions && !keepTitle && 'max-md:sr-only')}>
+    <div className={cn('flex min-h-(--control-height) flex-wrap items-center gap-x-3 gap-y-2', keepTitle ? '[&>button]:ml-auto [&>button]:self-start' : 'justify-between', !actions && !keepTitle && 'max-md:sr-only')}>
       {/* No cn() here: tailwind-merge takes text-heading (a size) for a colour and drops it beside text-text. */}
-      <h1 className={`-order-2 text-heading text-text wrap-anywhere${actions && !keepTitle ? ' max-md:sr-only' : ''}`}>{title}</h1>
+      <h1 className={`-order-2 text-heading text-text wrap-anywhere${keepTitle ? KEPT : actions ? ' max-md:sr-only' : ''}`}>{title}</h1>
       {actions}
     </div>
   );

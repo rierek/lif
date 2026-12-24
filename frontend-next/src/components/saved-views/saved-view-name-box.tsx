@@ -5,7 +5,7 @@ import { TextField } from '@/components/ui/text-field';
 import { cn } from '@/lib/utils';
 
 export interface SavedViewNameBoxProps {
-  /** The accessible name of the box. */
+  /** The accessible name of the box; with the buttons beside it, also its visible label. */
   label: string;
   /** The name it starts with, selected (a rename); without one the box is empty. */
   initial?: string;
@@ -23,6 +23,8 @@ export interface SavedViewNameBoxProps {
 export function SavedViewNameBox({ label, initial = '', buttons = 'beside', off, onSubmit, onCancel }: SavedViewNameBoxProps) {
   const form = useRef<HTMLFormElement>(null);
   const reason = useId();
+  const box = useId();
+  const labelled = buttons === 'beside';
   const [name, setName] = useState(initial);
   const [problem, setProblem] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -51,9 +53,15 @@ export function SavedViewNameBox({ label, initial = '', buttons = 'beside', off,
         onCancel();
       }}
     >
-      <span className="min-w-40 max-w-80 grow basis-60">
+      {labelled && (
+        <Text variant="body" render={<label htmlFor={box} className="max-md:basis-full" />}>
+          {label}
+        </Text>
+      )}
+      <span className={cn('min-w-40', labelled ? 'w-60 max-md:w-auto max-md:grow' : 'max-w-80 grow basis-60')}>
         <TextField
-          aria-label={label}
+          id={box}
+          aria-label={labelled ? undefined : label}
           aria-describedby={problem ? reason : undefined}
           value={name}
           onValueChange={(next) => {
@@ -74,7 +82,7 @@ export function SavedViewNameBox({ label, initial = '', buttons = 'beside', off,
       )}
       {off !== null && <Text variant="meta">{off}</Text>}
       {problem && (
-        <span id={reason} role="alert" className="basis-full text-right">
+        <span id={reason} role="alert" className="basis-full">
           <Text variant="body" tone="danger">
             {problem}
           </Text>

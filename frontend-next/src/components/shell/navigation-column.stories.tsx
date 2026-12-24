@@ -20,12 +20,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Expanded: 224 px, the brand over the icon column, the rows below, the foot at the bottom. */
+/** Expanded: 256 px, the brand over the icon column, the rows below, the foot at the bottom. */
 export const Default: Story = {
   args: { 'data-testid': 'column' },
   play: async ({ canvasElement }) => {
     const column = within(canvasElement).getByTestId('column');
-    await expect(Math.round(column.getBoundingClientRect().width)).toBe(224);
+    await expect(Math.round(column.getBoundingClientRect().width)).toBe(256);
     await expect(column).toHaveAttribute('data-collapsed', 'false');
   }
 };

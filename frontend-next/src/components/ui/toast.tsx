@@ -34,7 +34,8 @@ const waiting: (() => void)[] = [];
 /**
  * A small message: it says what happened and may offer Undo. It places itself in the `ToastRegion` of the app (the bottom corner, a
  * live region), so it moves nothing, and it dismisses the message that stood there (`waits`: it lets that one end first). It asks its
- * host to take it away after ten seconds, or when Dismiss is pressed; it is no modal and takes no focus.
+ * host to take it away after ten seconds, or when Dismiss is pressed; the time stands still while the pointer or the focus is on it. It is
+ * no modal and takes no focus.
  */
 export function Toast({ message, onUndo, undoing = false, waits = false, onDismiss }: ToastProps) {
   // `null`: no region around (a story of the message alone), it shows where it stands.
@@ -69,15 +70,34 @@ export function Toast({ message, onUndo, undoing = false, waits = false, onDismi
       });
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- the turn is taken once, when the message appears
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const held = hover || focus;
+  const left = useRef(SHOWN_MS);
   // The ten seconds start when the message shows, and again with a new sentence.
   useEffect(() => {
-    if (!turn || undoing) return;
-    const timer = setTimeout(() => latest.current.onDismiss(), SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [turn, message, undoing]);
+    left.current = SHOWN_MS;
+  }, [message, undoing]);
+  // While the pointer or the focus is on the message its time stands still.
+  useEffect(() => {
+    if (!turn || undoing || held) return;
+    const from = Date.now();
+    const timer = setTimeout(() => latest.current.onDismiss(), left.current);
+    return () => {
+      clearTimeout(timer);
+      left.current -= Date.now() - from;
+    };
+  }, [turn, message, undoing, held]);
   if (region === undefined || !turn) return null;
   const shown = (
-    <div ref={box} className={cn(MENU_SURFACE, 'pointer-events-auto flex max-w-md items-center gap-3 p-3')}>
+    <div
+      ref={box}
+      className={cn(MENU_SURFACE, 'pointer-events-auto flex max-w-md items-center gap-3 p-3')}
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
+      onFocus={() => setFocus(true)}
+      onBlur={(event) => setFocus(event.currentTarget.contains(event.relatedTarget))}
+    >
       <Text variant="body">{message}</Text>
       {onUndo && (
         <Button appearance="link" size="small" icon={Undo2} disabled={undoing} onClick={onUndo}>

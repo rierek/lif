@@ -2,13 +2,13 @@ import { Link, useSearch } from '@tanstack/react-router';
 import { Icon } from '@/components/ui/icon';
 import { cn } from '@/lib/utils';
 import type { Destination } from './destinations';
-import { navigationName } from './navigation-row';
+import { navigationName, ROW_RING } from './navigation-row';
 
 // The current place takes the brand wash (`aria-current="page"`, set by Link); every link is a 44 px target or larger.
 const LINK = 'flex rounded-md text-text hover:bg-accent aria-[current=page]:bg-brand-soft aria-[current=page]:font-medium';
 // Written out in full: Tailwind finds a class only as a whole string.
 const DENSITY = {
-  row: { list: 'flex flex-col gap-1', link: 'min-h-11 items-center gap-3 px-3.5' },
+  row: { list: 'flex flex-col gap-1', link: cn('min-h-11 items-center gap-3 px-3.5', ROW_RING) },
   tab: { list: 'flex', link: 'min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-none text-xs' }
 } as const;
 

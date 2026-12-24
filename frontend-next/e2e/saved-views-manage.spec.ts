@@ -222,9 +222,18 @@ test.describe('desk', () => {
     expect(stored(lif.lifPath)).toContain('home: three');
 
     await app.goto('/trash');
+    // `/` never names the plain list on its way to the home view.
+    await page.addInitScript(() => {
+      const seen = ((window as unknown as { titles: string[] }).titles = [] as string[]);
+      new MutationObserver(() => {
+        const now = document.querySelector('h1')?.textContent;
+        if (now) seen.push(now);
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
     await app.goto('/');
     await expect(title(page)).toHaveText('Three');
     await expect(page).toHaveURL(/q=Vm.*saved=three|saved=three/);
+    expect(await page.evaluate(() => (window as unknown as { titles: string[] }).titles)).not.toContain('Items');
     await page.goBack();
     await expect(page).toHaveURL(/\/trash$/);
     // The brand link is "/" too.
@@ -378,6 +387,8 @@ test.describe('phone', () => {
     await opener.click();
     const sheet = page.getByRole('dialog', { name: 'Views' });
     await expect(dots(page, 'Two').locator('..')).toHaveCSS('opacity', '1');
+    const target = (await dots(page, 'Two').boundingBox())!;
+    expect([Math.round(target.width), Math.round(target.height)]).toEqual([44, 44]);
     await dots(page, 'Two').click();
     await expect(page.getByRole('menuitem')).toHaveText(['Rename', 'Move up', 'Move down', 'Set as home page', 'Delete']);
     await choice(page, 'Move up').click();

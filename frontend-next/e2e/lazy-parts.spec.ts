@@ -62,6 +62,15 @@ test.describe('a part that cannot be loaded', () => {
     });
   }
 
+  test('a key on a saved view whose part cannot be loaded says so', async ({ page, app }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'desk only');
+    await lose(page, 'manage');
+    await app.goto('/items');
+    await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: /^Ready(,|$)/ }).focus();
+    await page.keyboard.press('F2');
+    await expect(page.getByRole('alert').filter({ hasText: 'A part of the page could not be loaded.' })).toBeVisible();
+  });
+
   test('a drawer closed before its load fails does not leave the list narrow', async ({ page, app }, testInfo) => {
     test.skip(testInfo.project.name === 'phone', 'desk only');
     let fail = () => {};

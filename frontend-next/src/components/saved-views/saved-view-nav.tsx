@@ -25,7 +25,7 @@ export function SavedViewNav({ collapsed, current, children }: SavedViewNavProps
   if (!collapsed) {
     return (
       <nav aria-label="Views" className="mt-3 flex min-h-0 flex-col">
-        <Text variant="meta" render={<h2 className="truncate px-3.5 pb-1" />}>
+        <Text variant="meta" render={<h2 className="shrink-0 truncate px-3.5 pb-1" />}>
           Views
         </Text>
         {/* The room of the focus ring, taken back outside, so the scroll box does not cut it. */}

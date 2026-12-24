@@ -532,6 +532,47 @@ test.describe('desk', () => {
     await expect(message(page)).toBeEmpty();
   });
 
+  test('a message keeps its time while the pointer or the focus is on it, and the rest of it runs on after', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await page.clock.install();
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await button(page, 'Save').click();
+    const undo = message(page).getByRole('button', { name: 'Undo' });
+    await expect(undo).toBeVisible();
+    await page.clock.fastForward(4_000);
+    await undo.hover();
+    await page.clock.fastForward(20_000);
+    await expect(undo).toBeVisible();
+    await undo.focus();
+    await page.mouse.move(0, 0);
+    await page.clock.fastForward(20_000);
+    await expect(undo).toBeVisible();
+    await undo.blur();
+    await page.clock.fastForward(4_000);
+    await expect(undo).toBeVisible();
+    await page.clock.fastForward(3_000);
+    await expect(message(page)).toBeEmpty();
+  });
+
+  test('a long name: "Changed" stands right after it, and the name box has its label beside it without moving the title', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [{ ...DOING, name: 'Release blockers of the web UI line before the next tag' }]);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await expect(changed(page)).toBeVisible();
+    const name = (await title(page).boundingBox())!;
+    const badge = (await changed(page).boundingBox())!;
+    expect(badge.x - (name.x + name.width)).toBeLessThan(32);
+    await button(page, 'Save as new view').click();
+    const label = page.getByText('Name of the new view', { exact: true });
+    await expect(label).toBeVisible();
+    const middle = async (locator: Locator) => Math.round(await locator.boundingBox().then((b) => b!.y + b!.height / 2));
+    expect(Math.abs((await middle(label)) - (await middle(nameBox(page))))).toBeLessThanOrEqual(2);
+    expect(Math.abs((await middle(button(page, 'Cancel'))) - (await middle(nameBox(page))))).toBeLessThanOrEqual(2);
+    expect((await title(page).boundingBox())!.y).toBe(name.y);
+  });
+
   test('checked rows: the title line of a changed view stays above the bar and no row moves', async ({ page, app }) => {
     await app.goto('/items?f.status=in-progress&saved=in-progress');
     await (await toolbar(page).openSearch()).fill('Sv');
@@ -555,6 +596,22 @@ test.describe('desk', () => {
 test.describe('phone', () => {
   test.beforeEach(({}, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone only');
+  });
+
+  test('a long name wraps beside "Views", which stays at the top right; the label of the name box stands above it', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [{ ...DOING, name: 'Release blockers of the web UI line' }]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    const opener = button(page, 'Views');
+    await expect(title(page)).toHaveText('Release blockers of the web UI line');
+    const name = (await title(page).boundingBox())!;
+    const views = (await opener.boundingBox())!;
+    expect(views.x).toBeGreaterThanOrEqual(name.x + name.width);
+    expect(views.y).toBeLessThan(name.y + 8);
+    expect(views.x + views.width).toBeGreaterThan(page.viewportSize()!.width - 24);
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await button(page, 'Save as new view').click();
+    const label = (await page.getByText('Name of the new view', { exact: true }).boundingBox())!;
+    expect((await nameBox(page).boundingBox())!.y).toBeGreaterThanOrEqual(label.y + label.height);
   });
 
   test('the name and the button Views; the sheet lists Items first, opens a view and closes; the saves stand below', async ({ page, lif, app }) => {

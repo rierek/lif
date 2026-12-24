@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { cn } from '@/lib/utils';
 
 /** A framed button as high as a control, not 2 px higher: the title line keeps its height when the buttons come. */
 const FRAMED = 'py-0';
@@ -64,7 +63,7 @@ export function SavedViewBar({ phone, changed, unsaved, nameBox, pending, off, n
   return (
     <>
       {/* "Changed" stands by the name, also before the phone's "Views", which comes first in the tab order. */}
-      <span role="status" className={changed ? cn('-order-1 flex', phone && 'mr-auto') : 'sr-only'}>
+      <span role="status" className={changed ? '-order-1 flex' : 'sr-only'}>
         {ready && changed && <Badge appearance="outline">Changed</Badge>}
       </span>
       {phone

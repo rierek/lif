@@ -38,6 +38,8 @@ test.describe('bulk field actions', () => {
     await app.bulk.box('Fld T2').check();
     await app.bulk.action('Type').click();
     await expect(app.bulk.choice('task')).toHaveAttribute('aria-disabled', 'true');
+    const colour = (value: string) => app.bulk.choice(value).getByText(value, { exact: true }).evaluate((el) => getComputedStyle(el).color);
+    expect(await colour('task'), 'a value that cannot be picked looks off').not.toBe(await colour('bug'));
     await app.bulk.choice('bug').click();
     await expect(app.bulk.done()).toHaveText('Changed 2 items');
     await expect.poll(metaOf(lif, a)).toContain('type: bug');

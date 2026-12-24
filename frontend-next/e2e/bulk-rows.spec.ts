@@ -62,6 +62,13 @@ test.describe('checked rows', () => {
     await expect(app.bulk.groupBox('todo')).not.toBeChecked();
     expect(await app.bulk.groupBox('todo').evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(true);
     await app.bulk.clear().click();
+    // A folded group with only a part checked still makes the box in the head mixed.
+    await app.bulk.box('Bulk Alpha').check();
+    await app.items.sections().filter({ hasText: 'todo' }).getByRole('button').click();
+    await expect(app.items.row('Bulk Alpha')).toHaveCount(0);
+    expect(await app.bulk.headerBox().evaluate((el: HTMLInputElement) => el.indeterminate)).toBe(true);
+    await app.bulk.clear().click();
+    await app.items.sections().filter({ hasText: 'todo' }).getByRole('button').click();
     // Fold the group, then take every item of the result.
     await app.items.sections().filter({ hasText: 'todo' }).getByRole('button').click();
     await expect(app.items.row('Bulk Alpha')).toHaveCount(0);

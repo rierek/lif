@@ -1,15 +1,10 @@
+import { CONFLICT_TEXTS } from '@/components/item-edit/conflict-banner-model';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { BatchError, type BatchFailure, type ItemChange } from '@/lib/mutate';
 
 /** The checked rows the list shows, in the order of the list. The table keeps the keys of rows that left the view; the bar counts and changes only these. */
 export function checkedRows(checked: ReadonlySet<string>, rows: readonly Row[]): Row[] {
   return checked.size === 0 ? [] : rows.filter((row) => checked.has(row.id));
-}
-
-/** The checked IDs the list shows (the same set as `checkedRows`), or `checked` itself when none has left. */
-export function pruneChecked(checked: ReadonlySet<string>, rows: readonly Row[]): ReadonlySet<string> {
-  const shown = checkedRows(checked, rows);
-  return shown.length === checked.size ? checked : new Set(shown.map((row) => row.id));
 }
 
 /** The links a change adds or removes: `value` is the ID of the other item X. */
@@ -121,7 +116,7 @@ type Result =
   /** The server refused the call and wrote nothing. `again`: a refusal is a conflict, so repeating the action on the current rows may work. */
   | { kind: 'refused'; failures: readonly BatchFailure[]; again: boolean }
   /** A write failed after `changed` items were written: it stopped at `stoppedAt`; `notChanged` items (that one, unless the server wrote its own file, and the rest) are as they were. */
-  | { kind: 'partial'; changed: number; stoppedAt: BatchFailure; notChanged: number }
+  | { kind: 'partial'; changed: number; stoppedAt: BatchFailure; notChanged: number; undo?: true }
   /** Anything else: the connection is stale, the server did not answer, an unknown error. */
   | { kind: 'error'; message: string };
 
@@ -133,3 +128,26 @@ export function outcomeOf(error: unknown): BulkOutcome {
   }
   return { kind: 'refused', failures: error.failures, again: error.failures.some((failure) => failure.code === 'CONFLICT') };
 }
+
+/** `outcomeOf` for an Undo that failed: a refusal undid nothing, and a stop midway counts what was undone. */
+export function undoOutcome(error: unknown): BulkOutcome {
+  const failed = outcomeOf(error);
+  if (failed.kind === 'refused') return { kind: 'undo-refused', failures: failed.failures };
+  return failed.kind === 'partial' ? { ...failed, undo: true } : failed;
+}
+
+/** What the refusal of one item says: a conflict reads as on the conflict banner of the drawer, anything else as the server puts it. */
+export const failureText = (failure: BatchFailure) => (failure.code === 'CONFLICT' ? CONFLICT_TEXTS.headline : failure.message);
+
+/** The one text of several refusals that are all alike, else `null`. */
+export function sharedFailure(failures: readonly BatchFailure[]): string | null {
+  if (failures.length < 2) return null;
+  const text = failureText(failures[0]!);
+  return failures.every((failure) => failureText(failure) === text) ? text : null;
+}
+
+/** What a pick of a value does to the checked items: how many it changes and, when some have it, how many already do. */
+export const previewText = (changes: number, total: number) => (changes === total ? `changes ${changes}` : `changes ${changes} · already ${total - changes}`);
+
+/** How many checked items have the tag or link a row takes away. */
+export const onItems = (count: number) => `on ${count} ${count === 1 ? 'item' : 'items'}`;

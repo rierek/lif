@@ -1,4 +1,5 @@
-import { lazy, Suspense, useId, useState } from 'react';
+import { Suspense, useId, useState } from 'react';
+import { lazyPart } from '@/lib/lazy-part';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
@@ -18,7 +19,7 @@ type ConflictBannerProps = {
 };
 
 // The difference view loads when it is first asked for: most conflicts end with a click on Reload or Keep mine.
-const DifferenceList = lazy(() => import('./difference-list').then((m) => ({ default: m.DifferenceList })));
+const DifferenceList = lazyPart(() => import('./difference-list').then((m) => m.DifferenceList));
 
 /**
  * A foreign change met a pending one: what happened, that the change is not saved, and Reload, Show differences and Keep mine. The

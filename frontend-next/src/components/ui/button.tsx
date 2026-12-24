@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { Icon } from './icon';
 
 const buttonVariants = cva(
-  'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
   {
     variants: {
       variant: { text: 'gap-1.5 px-3 text-sm', 'icon-text': 'gap-1.5 px-3 text-sm', icon: '' },
@@ -25,6 +25,8 @@ const buttonVariants = cva(
       { variant: 'icon', size: 'small', class: 'size-6 after:-inset-x-2.5' },
       { variant: ['text', 'icon-text'], size: 'default', class: 'min-h-(--control-height)' },
       { variant: ['text', 'icon-text'], size: 'small', class: 'h-6 px-2 text-xs after:inset-x-0' },
+      // The hit area is counted from inside the frame: a framed small button adds its border.
+      { appearance: ['outline', 'primary', 'danger'], size: 'small', class: 'after:-inset-y-[calc((var(--row-height)-1.5rem)/2+1px)]' },
       // A link is text: no box of its own, the height of its line, wrapped lines flush left.
       { appearance: 'link', class: 'h-auto min-h-0 justify-start px-0 text-left' },
       // A small link sits between lines of text: a hit area beyond its line would cover the neighbouring rows.

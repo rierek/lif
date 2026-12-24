@@ -21,7 +21,7 @@ test.describe('item drawer', () => {
     await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
     await expect(app.items.domRow('Drawer Bravo')).toBeVisible();
     await expect(app.items.selectedRow()).toContainText('Drawer Alpha');
-    await expect(app.items.selectedRow()).toHaveAttribute('aria-selected', 'true');
+    await expect(app.items.selectedRow()).toHaveAttribute('aria-current', 'true');
   });
 
   test('a row click opens the drawer with one new history entry and focus in the drawer', async ({ page, lif, app }) => {

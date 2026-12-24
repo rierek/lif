@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { liveStore, type Row } from '@/lib/live-store';
 import { BatchError, type ItemChange } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
-import { linkIndex, outcomeOf, type BulkOutcome, type Created } from './bulk-model';
+import { linkIndex, outcomeOf, undoOutcome, type BulkOutcome, type Created } from './bulk-model';
 import { afterPatch, inverseChanges, withLinks } from './undo';
 
 /** Builds the changes of one action from the checked rows as they are when it runs; "Apply again" builds them anew. `created` is the item the action made first. */
@@ -106,8 +106,7 @@ export function useBulkRun(rows: readonly Row[]) {
     } catch (error) {
       // A refusal or a stop ends the undo for good: the items are not as the change left them. A lost connection may be tried again.
       if (error instanceof BatchError) setUndoable(null);
-      const failed = outcomeOf(error);
-      setOutcome(failed.kind === 'refused' ? { kind: 'undo-refused', failures: failed.failures, created } : { ...failed, created });
+      setOutcome({ ...undoOutcome(error), created });
     } finally {
       setBusy(false);
     }

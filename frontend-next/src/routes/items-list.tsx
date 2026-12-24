@@ -1,11 +1,11 @@
-import { useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
-import { FoundNothing } from '@/components/find/found-nothing';
 import { ItemTable } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
 import { itemActions, type ItemActionVerbs } from '@/lib/item-actions';
+import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { orderRows, type OrderConfig } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
@@ -13,6 +13,8 @@ import { scopableIds } from '@/lib/scope';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
+
+const FoundNothing = lazyPart(() => import('@/components/find/found-nothing').then((m) => m.FoundNothing));
 
 interface ItemsListProps {
   state: DataViewState;
@@ -25,10 +27,13 @@ interface ItemsListProps {
   onOpen: (id: string) => void;
   /** What the menu of a row asks of the page: Edit, Complete, Scrap, Delete. */
   verbs: Pick<ItemActionVerbs, 'edit' | 'complete' | 'scrap' | 'remove'>;
+  /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). */
+  checked: ReadonlySet<string>;
+  onCheckedChange?: (checked: ReadonlySet<string>) => void;
 }
 
 /** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its View settings. */
-export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs }: ItemsListProps) {
+export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs, checked, onCheckedChange }: ItemsListProps) {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   const connection = useConnectionState();
@@ -52,6 +57,8 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   const actions = (row: Row) =>
     itemActions(row.id, {
       ...verbs,
+      // While rows are checked a click toggles a row, so the menu offers the way in.
+      open: checked.size > 0 ? onOpen : undefined,
       scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
       archived: workflow.status(row.status).archive,
       connection
@@ -68,7 +75,9 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       actions={actions}
       empty={
         filtered ? (
-          <FoundNothing state={state} total={all.size} onChange={onChange} />
+          <Suspense fallback={null}>
+            <FoundNothing state={state} total={all.size} onChange={onChange} />
+          </Suspense>
         ) : (
           <EmptyState
             message={
@@ -81,6 +90,8 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       }
       selected={itemId}
       onOpen={onOpen}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
     />
   );
 }

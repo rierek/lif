@@ -246,20 +246,20 @@ export function model(app) {
 }
 
 /**
- * The module of a route component that loads on the first visit: `lazyRouteComponent(() => import('<spec>'), ...)`, or React's
- * `lazy(() => import('<spec>').then((m) => ({ default: m.Name })))`, which costs the first load less.
+ * The module of a route component that loads on the first visit: `lazyRouteComponent(() => import('<spec>'), ...)`, or
+ * `lazyPart(() => import('<spec>').then((m) => m.Name))`, which costs the first load less.
  */
 function lazySpec(value) {
   if (value?.type !== 'CallExpression') return null;
   const name = value.callee?.name;
-  if (name !== 'lazyRouteComponent' && name !== 'lazy') return null;
+  if (name !== 'lazyRouteComponent' && name !== 'lazy' && name !== 'lazyPart') return null;
   let load = unparen(value.arguments[0]?.body);
-  if (name === 'lazy' && load?.type === 'CallExpression' && load.callee?.type === 'MemberExpression') load = unparen(load.callee.object);
+  if (name !== 'lazyRouteComponent' && load?.type === 'CallExpression' && load.callee?.type === 'MemberExpression') load = unparen(load.callee.object);
   return load?.type === 'ImportExpression' && typeof load.source?.value === 'string' ? load.source.value : null;
 }
 
 /**
- * The views: the files that `src/router.tsx` mounts as a route `component` (by name or through `lazyRouteComponent` or `lazy`), and `unknown`, each `component` the check cannot
+ * The views: the files that `src/router.tsx` mounts as a route `component` (by name or through `lazyRouteComponent` or `lazyPart`), and `unknown`, each `component` the check cannot
  * follow to a file (an inline or lazy component, a local one): `{ line, message }`.
  */
 function viewsOf(src, resolveSpec) {
@@ -277,7 +277,7 @@ function viewsOf(src, resolveSpec) {
     else {
       unknown.push({
         line: code.slice(0, n.start).split('\n').length,
-        message: 'a route component the view check cannot follow. Import the view and pass its name (`component: ItemsPage`), or load it with `lazyRouteComponent(() => import(...))` or `lazy(() => import(...).then(...))`.'
+        message: 'a route component the view check cannot follow. Import the view and pass its name (`component: ItemsPage`), or load it with `lazyPart(() => import(...).then(...))`.'
       });
     }
   }

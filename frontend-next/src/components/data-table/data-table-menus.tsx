@@ -164,27 +164,31 @@ export function ColumnsPopup<T>({
   columns,
   view,
   onView,
+  elsewhere,
 }: {
   popup: Omit<PopupProps, "children" | "align">
   columns: readonly Column<T>[]
   view: TableView
   onView: (view: TableView) => void
+  elsewhere?: Readonly<Record<string, string>>
 }) {
-  const visible = columns.filter((c) => !view.hidden.includes(c.id)).length
+  const visible = columns.filter((c) => !view.hidden.includes(c.id) && elsewhere?.[c.id] === undefined).length
   return (
     <MenuPopup {...popup} align="end">
       {columns.map((c) => {
-        const shown = !view.hidden.includes(c.id)
+        const hint = elsewhere?.[c.id]
+        const shown = hint === undefined && !view.hidden.includes(c.id)
         return (
           <Menu.CheckboxItem
             key={c.id}
             checked={shown}
-            disabled={shown && visible < 2}
+            disabled={hint !== undefined || (shown && visible < 2)}
             onCheckedChange={(on) => onView(withHidden(view, c.id, !on))}
             className={ITEM}
           >
             <span className="grid size-4 place-items-center"><Menu.CheckboxItemIndicator><Check /></Menu.CheckboxItemIndicator></span>
             {c.title}
+            {hint !== undefined && <span className="ml-auto pl-3 text-xs text-text-muted">{hint}</span>}
           </Menu.CheckboxItem>
         )
       })}

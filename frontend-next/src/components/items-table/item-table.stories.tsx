@@ -117,7 +117,7 @@ export const stateLoading: Story = {
 export const stateRowSelected: Story = {
   args: { selected: items[3].id },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector(`[data-id="${items[3].id}"]`)?.closest('tr')).toHaveAttribute('aria-selected', 'true');
+    await expect(canvasElement.querySelector(`[data-id="${items[3].id}"]`)?.closest('tr')).toHaveAttribute('aria-current', 'true');
   }
 };
 
@@ -135,6 +135,30 @@ function luminance(colour: string): number {
 const contrast = (a: string, b: string) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
+};
+
+/** The page keeps the checked set; the story keeps it here. */
+function Checking(args: Parameters<typeof Stateful>[0]) {
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set([items.find((row) => row.status === sampleStatus)!.id]));
+  return <Stateful {...args} checked={checked} onCheckedChange={setChecked} />;
+}
+
+/** Checked rows: the heading of a section with a part checked and the box in the head are mixed; Space on the heading checks the section. */
+export const stateChecked: Story = {
+  render: Checking,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const head = await headOf(canvasElement);
+    const group = canvas.getByRole<HTMLInputElement>('checkbox', { name: `Select all ${sampleStatus}` });
+    await expect(group.indeterminate).toBe(true);
+    await expect(canvas.getByRole<HTMLInputElement>('checkbox', { name: 'Select all rows' }).indeterminate).toBe(true);
+    await expect(canvas.getByRole('grid')).toHaveAttribute('aria-multiselectable', 'true');
+    head.closest('tr')!.focus();
+    await userEvent.keyboard(' ');
+    await expect(group).toBeChecked();
+    await expect(head.closest('tr')).toHaveAttribute('aria-selected', 'true');
+    await expect(canvas.getAllByRole('row').filter((row) => row.getAttribute('aria-selected') === 'true').length).toBeGreaterThan(1);
+  }
 };
 
 /** No live connection: the list may be out of date and recedes by colour, not by opacity, and keeps AA (the axe check runs). */

@@ -52,9 +52,10 @@ flowchart LR
 - Replaces ItemsTable; the register ID `lif.organism.item-table` is kept (register).
 - The cells speak the roadmap's language (beans-7icb, owner 2026-12-19): the columns in the order of the roadmap (Type, Title, ID, Status, Priority), the type as TypeGlyph, the ID in mono, the status as StatusLabel, the priority as PriorityLabel; no filled badge. Sort and facets by type and status work as before. The ID takes `text-dim` instead of the faint colour of its role, so a selected row (brand wash) keeps AA.
 - Blocked is its own column after Status (beans-hzp3, owner 2026-12-19): BlockedGlyph, empty for a free item; the title cell is the title only. It sorts by the server's blocked set; the toolbar's Blocked switch stays the filter. A narrow list hides it by default, like Type, Priority and ID, so the title keeps its room.
-- A section folds (beans-c6h8): its GroupLabel is the fold button (chevron, status, count; the count stays when folded). A click on it or its row, Enter or Space on the row, `h` or ArrowLeft folds, `l` or ArrowRight unfolds, as in the Roadmap tree. The table keeps the folded sections itself while it is on screen, like the Roadmap tree keeps its folds (the URL holds neither).
+- A section folds (beans-c6h8): its GroupLabel is the fold button (chevron, status, count; the count stays when folded). A click on it or its row, Enter on the row, `h` or ArrowLeft folds, `l` or ArrowRight unfolds, as in the Roadmap tree; Space folds too while the table has no boxes. The table keeps the folded sections itself while it is on screen, like the Roadmap tree keeps its folds (the URL holds neither).
 - A section heading is a row on the `group` tone of the surface ladder (owner pick G1, 2026-12-20, beans-ea52); the Roadmap line rows (`GridRow` with `section`) take the same tone.
 - The section lines keep their GroupLabel; it names the status with StatusLabel, the same glyph and name as the rows (review of beans-7icb).
+- With `onCheckedChange` (the items page, not on a phone) the rows have boxes, shown on hover, on keyboard focus and on every row once one is checked (beans-d3bc, owner pick beans-o0w9). A heading's box takes its whole section, also folded, and is mixed while a part is checked; the head box takes every item of the result, also rows out of view; a Shift range takes item rows only. While rows are checked a click toggles a row and Enter still opens. Under a coarse pointer a row is 45 px high and each box has a 44 px target.
 
 ### Information
 
@@ -162,13 +163,27 @@ No live connection: the list may be out of date and recedes by colour, not by op
 
 - Opacity faded the text below the contrast minimum; the Stack tone `dim` takes `text-dim` instead (beans-30vq). The colour dots of status, type and priority keep their colour; the name beside each carries the meaning. `text-dim` passes AA on every surface of the ladder, the hover surface `inset` included (4.55:1 light, 4.73:1 dark); the story checks it, since axe does not see hover.
 
+### Checked
+
+#### Purpose
+
+Checked rows: the boxes of the rows, the headings and the head, whole and mixed.
+
+#### Preview
+
+<Canvas of={Stories.stateChecked} />
+
+#### Decisions & Information
+
+None recorded.
+
 ## Accessibility
 
-A grid named Items. A section heading is a button with `aria-expanded` (no tab stop: the row takes the keys). Click, Enter or Space folds it; `h` or ArrowLeft folds, `l` or ArrowRight unfolds.
+A grid named Items. A section heading is a button with `aria-expanded` (no tab stop: the row takes the keys). Click or Enter folds it; `h` or ArrowLeft folds, `l` or ArrowRight unfolds. Space folds it while there are no boxes, else it checks the section; Escape clears all checks, Mod+A checks all.
 
 <Canvas of={Stories.interactionSectionFold} />
 
-A row opens with a click or Enter; the selected row has `aria-selected`. The row actions are a named menu button: Edit first (it opens the item with its form), then Scope, Complete, Scrap and Delete last; the host builds them (`actions`, `itemActions`). An entry that is off shows its reason under its label.
+A row opens with a click or Enter; the open row has `aria-current`. With boxes the grid is `aria-multiselectable` and `aria-selected` marks the checked rows; without them it marks the open one. The row actions are a named menu button: Edit first (it opens the item with its form), then Scope, Complete, Scrap and Delete last; the host builds them (`actions`, `itemActions`). An entry that is off shows its reason under its label.
 
 <Canvas of={Stories.interactionRowMenu} />
 

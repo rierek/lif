@@ -1,0 +1,85 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './bulk-link-menu.stories';
+
+<Meta of={Stories} />
+
+# BulkLinkMenu
+
+## Purpose
+
+Adds and removes "Blocked by" or "Blocking" links of the checked items.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  BulkLinkMenu["BulkLinkMenu (Molecule)"]:::self
+  ItemPicker["ItemPicker (Molecule)"]
+  ItemPicker -->|"autoFocus=true"| BulkLinkMenu
+  Popover["Popover (Molecule)"]
+  Popover --> BulkLinkMenu
+  Text["Text (Atom)"]
+  Text -->|"variant=meta, variant=id, tone=dim"| BulkLinkMenu
+  BulkBar["BulkBar (Organism)"]
+  BulkLinkMenu -->|"direction=blockedBy, direction=blocking"| BulkBar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The server checks a new link when it writes it: a cycle is the ordinary refusal of the bar.
+- A link is removed on both sides, whichever file declares it.
+
+## Variants
+
+### Blocking
+
+#### Purpose
+
+The other direction.
+
+#### Preview
+
+<Canvas of={Stories.varBlocking} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Off
+
+#### Purpose
+
+Off with a reason: nothing opens.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The search is a combobox; the links to remove are buttons with the title and ID of the item.
+
+<Canvas of={Stories.interactionAdd} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

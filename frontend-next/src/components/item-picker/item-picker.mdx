@@ -30,6 +30,8 @@ flowchart LR
   Text -->|"variant=meta, variant=id"| ItemPicker
   TypeGlyph["TypeGlyph (Molecule)"]
   TypeGlyph --> ItemPicker
+  BulkLinkMenu["BulkLinkMenu (Molecule)"]
+  ItemPicker -->|"autoFocus=true"| BulkLinkMenu
   ParentPicker["ParentPicker (Molecule)"]
   ItemPicker --> ParentPicker
   classDef self stroke-width:3px

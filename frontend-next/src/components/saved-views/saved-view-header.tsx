@@ -25,7 +25,7 @@ export interface SavedViewHeaderProps {
  */
 export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
   const phone = useBreakpoint() === 'phone';
-  const { views, elsewhere, search, savedId, view, changed } = useOpenView();
+  const { views, error, elsewhere, search, savedId, view, changed } = useOpenView();
   const workflow = useWorkflow();
   const navigate = useNavigate();
   useViewKeys();
@@ -64,7 +64,8 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
   return (
     <>
       <PageHeader
-        title={view?.name ?? 'Items'}
+        // While the views load, an address that names one has no name yet: not "Items" first.
+        title={view?.name ?? (savedId !== null && views === null && error === null ? '' : 'Items')}
         keepTitle
         actions={
           <>

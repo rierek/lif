@@ -74,9 +74,12 @@ export function Toast({ message, onUndo, undoing = false, waits = false, onDismi
   const [focus, setFocus] = useState(false);
   const held = hover || focus;
   const left = useRef(SHOWN_MS);
-  // The ten seconds start when the message shows, and again with a new sentence.
+  // The ten seconds start when the message shows, and again with a new sentence. That ends a pause too: a button that had the pointer or
+  // the focus may be gone with the old sentence, and then no leave and no blur come (a tap, Safari).
   useEffect(() => {
     left.current = SHOWN_MS;
+    setHover(false);
+    setFocus(false);
   }, [message, undoing]);
   // While the pointer or the focus is on the message its time stands still.
   useEffect(() => {

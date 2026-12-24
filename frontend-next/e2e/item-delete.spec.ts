@@ -158,6 +158,9 @@ test.describe('delete', () => {
     await app.items.notice().getByRole('button', { name: 'Undo' }).click();
     await expect(app.items.notice()).toContainText('Restored “Again and again”.');
     expect(lif.run(['show', id])).toContain('Again and again');
+    // The pointer rested on Undo, which is gone without a leave (Safari sends none): the answer goes all the same.
+    await app.page.clock.fastForward(11_000);
+    await expect(app.page.locator('#messages')).toBeEmpty();
   });
 
   test('Delete is off with a reason while the connection is stale, and does nothing', async ({ lif, app }) => {

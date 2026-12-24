@@ -126,6 +126,10 @@ test.describe('bulk field actions', () => {
     await app.bulk.action('Status').click();
     await app.bulk.choice('in-progress').click();
     await expect(app.bulk.problem()).toContainText('Nothing was changed.');
+    // With no row checked there is nothing to apply again to.
+    await app.bulk.box('Fld S1').uncheck();
+    await expect(app.bulk.problem()).toBeVisible();
+    await expect(app.bulk.again()).toBeHidden();
     await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: /^Ready(,|$)/ }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready');
     await expect(app.bulk.problem()).toBeHidden();

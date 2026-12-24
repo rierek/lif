@@ -255,7 +255,7 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
                       Show
                     </Button>
                   )}
-                  {problem.kind === 'refused' && problem.again && (
+                  {problem.kind === 'refused' && problem.again && count > 0 && (
                     <Button appearance="outline" size="small" onClick={onAgain}>
                       Apply again
                     </Button>

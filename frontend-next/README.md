@@ -28,7 +28,7 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | `markdown`          | `src/components/markdown/`                    | `63c1748`  |
 | `markdown-editor`   | `src/components/markdown-editor/`             | `63c1748`  |
 | `media`             | `src/components/media/`                       | `63c1748`  |
-| `command-palette`   | `src/components/command-palette/`             | `e222fbf`  |
+| `command-palette`   | `src/components/command-palette/`             | `70d117a`  |
 | `data-table`        | `src/components/data-table/`                  | `7ea35d9`  |
 | `data-view`         | `src/components/data-view/`                   | `67f6bee`  |
 | `data-view-toolbar` | `src/components/data-view-toolbar/`           | `67f6bee`  |

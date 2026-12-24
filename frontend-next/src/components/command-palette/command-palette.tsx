@@ -335,8 +335,17 @@ export function CommandPalette(props: CommandPaletteProps) {
   const [popup, setPopup] = useState<HTMLDivElement | null>(null)
   useVisibleHeight(popup)
   return (
-    // Escape is handled inside, so that it can leave a step first.
-    <Dialog.Root open={props.open} onOpenChange={props.onOpenChange}>
+    // Escape in the field is handled inside, so that it can leave a step first. With text selected the popup itself has the
+    // focus and Base UI sees the key: there the step comes first too.
+    <Dialog.Root
+      open={props.open}
+      onOpenChange={(open, details) => {
+        if (open || details.reason !== "escape-key" || !props.step) return props.onOpenChange(open)
+        details.cancel()
+        props.onStepBack?.()
+        inputRef.current?.focus()
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Backdrop forceRender className="fixed inset-0 z-45 min-h-dvh bg-scrim" />
         <Dialog.Popup
@@ -351,6 +360,18 @@ export function CommandPalette(props: CommandPaletteProps) {
             if (ownerDocument.activeElement === event.currentTarget && ownerDocument.getSelection()?.isCollapsed) inputRef.current?.focus()
           }}
           finalFocus={props.finalFocus}
+          // A key on the popup itself (text is selected) belongs to the field. Escape stays with the dialog; a chord, a lone
+          // modifier and Tab stay, or the selection could not be copied or extended.
+          onKeyDown={(event) => {
+            const { key, target, currentTarget } = event
+            if (target !== currentTarget || event.ctrlKey || event.metaKey || event.altKey || ["Escape", "Tab", "Shift", "Control", "Meta", "Alt"].includes(key)) return
+            inputRef.current?.focus()
+            // A typed character follows the focus by itself; the keys of the list are sent on to the field.
+            if (key === "Enter" || key.startsWith("Arrow")) {
+              event.preventDefault()
+              inputRef.current?.dispatchEvent(new KeyboardEvent("keydown", event.nativeEvent))
+            }
+          }}
           className={cn(
             // The top edge is fixed, so the field never moves while the list grows or shrinks.
             "fixed top-[15dvh] left-1/2 z-45 flex max-h-[60dvh] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-border bg-popover text-sm text-text shadow-md outline-none",

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { allowed, INTERACTIONS, itemActions, keyText, targetOf } from './interactions';
+import { allowed, INTERACTIONS, itemActions, keyText, noParentReason, targetOf } from './interactions';
 
 const all = () => ({ edit: vi.fn(), scope: vi.fn(), complete: vi.fn(), scrap: vi.fn(), remove: vi.fn() });
 
@@ -65,6 +65,18 @@ describe('interaction map', () => {
     expect(allowed('item.scrap', { ...done, status: 'scrapped' })).toBe('This item is already scrapped.');
     expect(allowed('item.delete', done)).toBe(true);
     expect(allowed('item.complete', { status: 'todo', archived: false, container: true })).toBe(true);
+  });
+
+  it('says from the configuration that a type takes no parent', () => {
+    const type = (name: string, rank: number | null, allowedParents: string[] | null = null) => ({ name, rank, allowedParents });
+    const types = [type('saga', 1), type('epic', 2), type('note', null), type('island', 3, [])];
+    expect(['saga', 'island', 'epic', 'note', 'unknown'].map((name) => noParentReason(name, types))).toEqual([
+      'An item of type saga has no parent.',
+      'An item of type island has no parent.',
+      undefined,
+      undefined,
+      undefined
+    ]);
   });
 
   const none = new Set<string>();

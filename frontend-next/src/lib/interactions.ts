@@ -19,7 +19,6 @@ const OTHER_NAMES: Record<string, string> = {
 
 export const INTERACTIONS = [
   ...CORE_INTERACTIONS.map((entry) => ({ ...entry, other: OTHER_NAMES[entry.id] })),
-  { id: 'app.escape', label: 'Clear the search, else close the item', group: 'App', scope: 'app', keys: ['Escape'] },
   { id: 'app.theme', label: 'Theme', other: 'dark light colours', group: 'App', scope: 'app' },
   { id: 'go.items', label: 'Items', other: 'list backlog go to', group: 'Go to', scope: 'app' },
   { id: 'go.roadmap', label: 'Roadmap', other: 'view roadmap go to', group: 'Go to', scope: 'app' },
@@ -37,6 +36,18 @@ export const INTERACTIONS = [
   { id: 'item.save', label: 'Save the form and stay', group: 'Item', scope: 'form', keys: ['Mod+s'] },
   { id: 'trash.restore', label: 'Restore', group: 'Trash', scope: 'trash' },
   { id: 'trash.empty', label: 'Empty trash', group: 'Trash', scope: 'trash' },
+  // The list: the keys the table (`data-table.tsx`) and the item table handle themselves; a test holds both together.
+  { id: 'list.down', label: 'Move down', group: 'List', scope: 'list', keys: ['ArrowDown'] },
+  { id: 'list.up', label: 'Move up', group: 'List', scope: 'list', keys: ['ArrowUp'] },
+  { id: 'list.first', label: 'Go to the first row', group: 'List', scope: 'list', keys: ['Home'] },
+  { id: 'list.last', label: 'Go to the last row', group: 'List', scope: 'list', keys: ['End'] },
+  { id: 'list.unfold', label: 'Unfold a section', group: 'List', scope: 'list', keys: ['l', 'ArrowRight'] },
+  { id: 'list.fold', label: 'Fold a section', group: 'List', scope: 'list', keys: ['h', 'ArrowLeft'] },
+  { id: 'list.check', label: 'Check or uncheck the row', group: 'List', scope: 'list', keys: [' '] },
+  { id: 'list.check-range', label: 'Check the rows up to this one', group: 'List', scope: 'list', keys: ['Shift+ '] },
+  { id: 'list.check-all', label: 'Check all rows', group: 'List', scope: 'list', keys: ['Mod+a'] },
+  { id: 'list.escape', label: 'Uncheck all rows; with none checked, close the item', group: 'List', scope: 'list', keys: ['Escape'] },
+  { id: 'tree.escape', label: 'Clear the search, else close the item', group: 'Tree', scope: 'roadmap', keys: ['Escape'] },
   { id: 'tree.down', label: 'Move down', group: 'Tree', scope: 'roadmap', keys: ['j', 'ArrowDown'] },
   { id: 'tree.up', label: 'Move up', group: 'Tree', scope: 'roadmap', keys: ['k', 'ArrowUp'] },
   { id: 'tree.unfold', label: 'Unfold; on an open row, go to its first row', group: 'Tree', scope: 'roadmap', keys: ['l', 'ArrowRight'] },
@@ -57,8 +68,20 @@ const KEY_NAMES: Record<string, string> = { ' ': 'Space', Escape: 'Esc', ArrowUp
 
 /** A key as a person reads it on their keyboard. */
 export function keyText(key: string, mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)): string {
+  if (key.startsWith('Shift+')) return `${mac ? '⇧' : 'Shift '}${keyText(key.slice(6), mac)}`;
   if (key.startsWith('Mod+')) return mac ? `⌘${key.slice(4).toUpperCase()}` : `Ctrl ${key.slice(4).toUpperCase()}`;
   return KEY_NAMES[key] ?? key;
+}
+
+/**
+ * Why an item of type `name` takes no parent, or `undefined`: its configuration names none, or no configured type ranks above it
+ * (the rule of the server's `eligibleParentFor`).
+ */
+export function noParentReason(name: string, types: readonly { name: string; rank: number | null; allowedParents: readonly string[] | null }[]): string | undefined {
+  const type = types.find((entry) => entry.name === name);
+  if (!type) return undefined;
+  const has = type.allowedParents ? type.allowedParents.length > 0 : type.rank === null || types.some((other) => other.rank !== null && other.rank < type.rank!);
+  return has ? undefined : `An item of type ${name} has no parent.`;
 }
 
 /** What the command palette and the single-letter keys act on. */

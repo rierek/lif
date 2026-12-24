@@ -9,7 +9,16 @@ export class FilterRefused extends Error {}
 
 /** Asks the server once. A filter it refuses (an unknown ID, a search text it cannot read) throws its message. */
 export const fetchItemIds: FetchIds = async (filter, signal) => {
-  const { data, error } = await client.query(ItemIdsDocument, { filter }, { requestPolicy: 'network-only', fetchOptions: { signal } }).toPromise();
+  const query = client.query(ItemIdsDocument, { filter }, { requestPolicy: 'network-only' });
+  // urql puts its own signal on the fetch: only ending the subscription stops the request.
+  const { data, error } = await new Promise<Awaited<ReturnType<typeof query.toPromise>>>((resolve, reject) => {
+    signal?.throwIfAborted();
+    const request = query.subscribe((answer) => {
+      resolve(answer);
+      queueMicrotask(() => request.unsubscribe());
+    });
+    signal?.addEventListener('abort', () => (request.unsubscribe(), reject(signal.reason)), { once: true });
+  });
   if (error?.graphQLErrors[0]) throw new FilterRefused(error.graphQLErrors[0].message);
   if (error) throw new Error(error.message);
   return data?.itemIds ?? [];

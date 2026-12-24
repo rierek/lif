@@ -18,6 +18,7 @@ import { byName, matches, orderHits } from '@/lib/palette';
 import { openStep } from '@/lib/use-item-sheet';
 import { focusList } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import { dialogOpen } from '@/lib/use-shortcuts';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
 import type { ItemAsk } from './item-action-flow';
@@ -69,6 +70,14 @@ function focusMain(tries = 30) {
   });
 }
 
+/** The focus goes into the open item's drawer, once the palette has let go of it. */
+function focusDrawer(tries = 60) {
+  requestAnimationFrame(() => {
+    if (dialogOpen() && tries > 0) return focusDrawer(tries - 1);
+    [...document.querySelectorAll<HTMLElement>('[data-swipe-direction]')].at(-1)?.focus();
+  });
+}
+
 /** The search field of the list, opening it first where the compact bar holds it behind its button. */
 function focusSearch() {
   requestAnimationFrame(() => {
@@ -96,13 +105,16 @@ type PaletteFlowProps = {
   ask: { open: boolean; text: string; from: Element | null };
   onClose: () => void;
   onHelp: () => void;
+  /** The palette is on screen: keys reach its field from now on. */
+  onReady: () => void;
 };
 
 /**
  * The command palette of the app: the actions on the item in front of the person, the pages, the other form of the Items page, Theme,
  * Show keys and the items the server search finds, each as the interaction map names it. It loads on the first opening.
  */
-export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) {
+export default function PaletteFlow({ ask, onClose, onHelp, onReady }: PaletteFlowProps) {
+  useEffect(onReady, [onReady]);
   const navigate = useNavigate();
   const location = useRouterState({ select: (state) => state.location });
   const onItems = location.pathname.endsWith('/items');
@@ -173,7 +185,10 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     phone
   });
   const openItem = (id: string) =>
-    go(() => navigate(onItems ? { to: '.', ...openStep(search.item ?? [], id) } : { to: '/items', ...openStep([], id) }));
+    // Its drawer is open already: nothing to navigate, the focus goes into it.
+    onItems && search.item?.at(-1) === id
+      ? go(() => {}, focusDrawer)
+      : go(() => navigate(onItems ? { to: '.', ...openStep(search.item ?? [], id) } : { to: '/items', ...openStep([], id) }));
 
   const action = (id: InteractionId, glyph: Glyph, onRun: () => void, more?: Partial<Entry>): Entry => {
     const entry = interaction(id);
@@ -318,7 +333,8 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       notice={item.notice}
       foot={item.view?.foot}
       empty={empty}
-      onEnterWithoutRow={() => (waiting.current = query !== '')}
+      // Only while the answer is still out: later answers (a new connection) open nothing.
+      onEnterWithoutRow={() => (waiting.current = query !== '' && found.key !== searchKey({ search: query }))}
       onRowMove={() => (waiting.current = false)}
       finalFocus={() => !moved.current}
       labels={{ name: interaction('app.palette').label, placeholder: interaction('app.palette').label }}

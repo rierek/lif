@@ -14,7 +14,7 @@ import type { ItemFilter } from '@/graphql/writes/generated';
 import { WRITES_OFF } from '@/lib/connection';
 import { requestEdit } from '@/lib/edit-request';
 import { FORM_FIRST, itemOffs } from '@/lib/item-off';
-import { allowed, interaction, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
+import { allowed, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { matches } from '@/lib/palette';
 import { undoWrite, writeItem } from '@/lib/palette-write';
@@ -147,9 +147,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
     setStep(next);
   };
 
-  const type = item && workflow.type(item.type);
-  const parents = type?.allowedParents;
-  const noParent = !!type && (parents ? parents.length === 0 : type.rank !== null && !workflow.types.some((t) => t.rank !== null && t.rank < type.rank!));
+  const noParent = item && noParentReason(item.type, workflow.types);
   const parent = item?.parentId ? all.get(item.parentId) : undefined;
 
   const setValue = (field: 'status' | 'type' | 'priority', value: string, rowId: string) => {
@@ -195,7 +193,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, clo
         writes(row('item.status', Workflow, toStep('status'), { detail: item.status })),
         writes(row('item.type', Workflow, toStep('type'), { detail: item.type })),
         writes(row('item.priority', Workflow, toStep('priority'), { detail: item.priority ?? '' })),
-        writes(row('item.parent', Workflow, toStep('parent'), noParent ? { off: `An item of type ${item.type} has no parent.` } : { detail: parent?.title })),
+        writes(row('item.parent', Workflow, toStep('parent'), noParent ? { off: noParent } : { detail: parent?.title })),
         writes(row('item.tags', Tags, toStep('tags'), { detail: item.tags.join(', ') })),
         writes(row('item.edit', Pencil, edit)),
         writes(row('item.complete', CircleCheckBig, () => leave(() => ask('complete', id)), refused('item.complete'))),

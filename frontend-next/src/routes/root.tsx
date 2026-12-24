@@ -1,5 +1,5 @@
 import { Outlet } from '@tanstack/react-router';
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/shell/app-shell';
 import { BottomNavigation } from '@/components/shell/bottom-navigation';
 import { DESTINATIONS } from '@/components/shell/destinations';
@@ -38,13 +38,35 @@ export function Root() {
   const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null } | null>(null);
   const find = (text: string, from = document.activeElement) => setPalette((last) => (last?.open ? { ...last, text: last.text + text } : { open: true, text, from }));
   const closePalette = () => setPalette((last) => last && { ...last, open: false });
+  /** By a key: an open menu closes first, so that the palette acts from its button. */
+  const openPalette = (tries = 30) => {
+    const menu = document.activeElement?.closest('[role="menu"]');
+    if (!menu) return find('');
+    if (tries === 30) document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    if (tries > 0) requestAnimationFrame(() => openPalette(tries - 1));
+  };
+  const [ready, setReady] = useState(false);
+  const paletteReady = useCallback(() => setReady(true), []);
+  // What is typed between the first opening and the arrival of the code goes into its text.
+  const loading = !ready && palette?.open;
+  useEffect(() => {
+    if (!loading) return;
+    const keep = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.key.length !== 1) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPalette((last) => last && { ...last, text: last.text + event.key });
+    };
+    window.addEventListener('keydown', keep, true);
+    return () => window.removeEventListener('keydown', keep, true);
+  }, [loading]);
   useShortcuts({
-    'app.help': () => !dialogOpen() && overlays.openHelp(),
+    'app.help': () => !palette?.open && !dialogOpen() && overlays.openHelp(),
     // Pressed again it closes; `:` only opens. While another dialog asks something, nothing happens, in the browser neither.
     'app.palette': (event) => {
       if (palette?.open) {
         if (event.key !== ':') closePalette();
-      } else if (!dialogOpen()) find('');
+      } else if (!dialogOpen()) openPalette();
     }
   });
   return (
@@ -62,7 +84,7 @@ export function Root() {
       overlays={
         <Suspense fallback={null}>
           {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} />}
-          {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} />}
+          {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} onReady={paletteReady} />}
         </Suspense>
       }
     />

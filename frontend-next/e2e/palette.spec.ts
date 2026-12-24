@@ -284,3 +284,44 @@ test.describe('command palette', () => {
     await expect(option(page, /Alpha/)).toBeEnabled({ timeout: 15_000 });
   });
 });
+
+test.describe('command palette: keys and focus', () => {
+  test('keys typed before the code is there land in the field, and ? opens no help over it', async ({ page, lif, app }) => {
+    await lif.create('Alpha');
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/palette-flow[^/]*\.js/, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await app.goto('/items');
+    await expect(app.items.row('Alpha')).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('al?');
+    release();
+    await expect(field(page)).toHaveValue('al?');
+    await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toHaveCount(0);
+  });
+
+  test('Mod+K with an open row menu closes the menu first and acts on that row', async ({ page, lif, app }) => {
+    await lif.create('Alpha');
+    await app.goto('/items');
+    await page.getByRole('row', { name: /Alpha/ }).getByRole('button', { name: /actions/i }).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await expect(field(page)).toBeFocused();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(palette(page)).toHaveAccessibleDescription(/Alpha/);
+  });
+
+  test('opening the hit whose drawer is open puts the focus into the drawer', async ({ page, lif, app }) => {
+    const id = await lif.create('Alpha');
+    await app.goto(`/items?item=${id}`);
+    await expect(page.getByRole('dialog', { name: 'Alpha' })).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await field(page).fill('Alpha');
+    await option(page, /^Alpha/).click();
+    await expect(palette(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-swipe-direction]'))).toBe(true);
+  });
+});

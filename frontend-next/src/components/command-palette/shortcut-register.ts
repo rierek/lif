@@ -1,3 +1,8 @@
+/**
+ * The keyboard shortcuts of an application in one table. Pure: no React, no side effect on import, no dependency.
+ * The host adds the listener: `window.addEventListener("keydown", register.handle)`.
+ */
+
 export type Shortcut = {
   /** Names the entry in error messages. */
   id: string

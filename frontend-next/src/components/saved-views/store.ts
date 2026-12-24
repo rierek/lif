@@ -1,12 +1,26 @@
 // The saved views of the project as the UI holds them: one set for the sidebar, the title line and the phone sheet. It loads with the
-// first part that shows views, again when the window gets the focus back or the connection returns (views.yml has no change signal),
-// and it is written as one whole against the version read. The writes load on the first save.
+// first part that shows views, again when the window gets the focus back or the connection returns (views.yml has no change signal).
+// The writes load with the first change (`write.ts`). It also holds what the parts that show views share: the message, the entry being
+// renamed or dragged.
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useSyncExternalStore } from 'react';
 import { ViewsDocument } from '@/graphql/views/generated';
 import { client, connection } from '@/lib/client';
 import { openSearch, queryOf, sameList, type SavedView } from '@/lib/saved-views';
 import { readPage, type ViewSearch } from '@/lib/view-url';
+
+/** The views as one whole: what is read and written. */
+export interface ViewsSet {
+  views: readonly SavedView[];
+  home: string | null;
+  version: string;
+}
+
+/** What happened, in one sentence, and the way back when there is one. */
+export interface Message {
+  text: string;
+  undo?: () => void;
+}
 
 export interface ViewsState {
   /** `null` until the first answer, and while the views cannot be read. */
@@ -19,15 +33,22 @@ export interface ViewsState {
   elsewhere: number;
   /** Read since the first part showed views again: only then is a view the address names and the list lacks really gone. */
   fresh: boolean;
+  message: Message | null;
+  /** The new place of a moved view, said but not shown. */
+  moved: string;
+  /** The entry that is a name box, and whether its menu asked for it. */
+  renaming: { id: string; fromMenu: boolean } | null;
+  /** The dragged entry and where it would land: before or after the entry `over`. */
+  drag: { id: string; over: string | null; after: boolean } | null;
 }
 
-let state: ViewsState = { views: null, home: null, version: '', error: null, elsewhere: 0, fresh: false };
+let state: ViewsState = { views: null, home: null, version: '', error: null, elsewhere: 0, fresh: false, message: null, moved: '', renaming: null, drag: null };
 /** Writes started and answered: a load that overlaps one may hold the older set and is dropped. */
 let writes = 0;
 const listeners = new Set<() => void>();
 let stop = () => {};
 
-function publish(next: Partial<ViewsState>): void {
+export function publish(next: Partial<ViewsState>): void {
   state = { ...state, ...next };
   listeners.forEach((listener) => listener());
 }
@@ -47,26 +68,30 @@ export async function loadViews(quiet = false): Promise<void> {
   }
 }
 
+/** What `/` opens: the address of the home view, else of the plain list (none set, gone since, or the views cannot be read). */
+export async function homeSearch(): Promise<ViewSearch> {
+  await loadViews(true);
+  const view = state.views?.find((v) => v.id === state.home);
+  return view ? { view: openSearch(view) } : {};
+}
+
 /** The views as they are now, for an action that runs later than the render that offered it (Undo). */
 export const currentViews = () => state.views ?? [];
+export const currentState = () => state;
+export const currentSet = (): ViewsSet | null => (state.views === null ? null : { views: state.views, home: state.home, version: state.version });
+export const publishSet = (set: ViewsSet) => publish({ views: set.views, home: set.home, version: set.version, error: null });
+/** A load under way answers with a set that may be older than the write: it is dropped. */
+export const holdLoads = () => void writes++;
 
-/** Replaces the views. A conflict reloads them before it is thrown. */
-export async function writeViews(views: readonly SavedView[]): Promise<void> {
-  // The caller built its list from this state just now: the version and the home page go with it, before anything is waited for.
-  // A reload that answers meanwhile would pair the older list with its newer version, and the server would take it.
-  const { views: held, version, home } = state;
-  if (held === null) throw new Error('The views are not loaded.');
-  writes++;
-  try {
-    const { mutator } = await import('@/lib/mutator');
-    const set = await mutator.setViews(version, [...views], home);
-    writes++;
-    publish({ views: set.views, home: set.home, version: set.version, error: null });
-  } catch (error) {
-    // By name: the class lives with the writes, which this module must not pull in.
-    if ((error as Error).name === 'ConflictError') await loadViews(true);
-    throw error;
-  }
+/** How long a message stands, as after a delete. */
+const SHOWN_MS = 10_000;
+let shown: ReturnType<typeof setTimeout> | undefined;
+
+/** Shows a message, with Undo when there is one; it takes the place of the one before. `null` takes it away. */
+export function say(text: string | null, undo?: () => void): void {
+  clearTimeout(shown);
+  publish({ message: text === null ? null : { text, undo } });
+  if (text !== null) shown = setTimeout(() => publish({ message: null }), SHOWN_MS);
 }
 
 /** Loads now and watches for the two signals to load again. Returns the stop. */

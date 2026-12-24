@@ -6,18 +6,11 @@ import { queryOf, type SavedView } from '@/lib/saved-views';
 import { useConnectionState } from '@/lib/use-items';
 import { readPage, withPage } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
-import { currentViews, useOpenView, writeViews } from './store';
+import { currentViews, say, useOpenView } from './store';
+import { OFF, refusal, writeViews, type Change } from './write';
 import { SavedViewBar } from './saved-view-bar';
 
 const SavedViewNameBox = lazyPart(() => import('./saved-view-name-box').then((m) => m.SavedViewNameBox));
-
-const OFF = { stale: 'Changes are paused until the connection is back.', 'read-only': 'The server refuses changes.', live: null } as const;
-
-/** What a refused write says. */
-const refusal = (error: unknown) =>
-  (error as Error).name === 'ConflictError'
-    ? 'The views changed elsewhere and were loaded again. Save once more to keep your change.'
-    : `Could not save the view: ${(error as Error).message}`;
 
 /** After a save or Discard the focus is on the list again: the row with the cursor, else the search. */
 function focusList(): void {
@@ -31,15 +24,13 @@ export interface SavedViewActionsProps {
   phone: boolean;
   /** No view is open and the list differs from the plain list. */
   unsaved: boolean;
-  /** Shows a message of the page, with Undo when there is one. */
-  say: (text: string, undo?: () => void) => void;
 }
 
 /**
  * Saving the list: "Save" into the open view, a new view under a name, "Discard", and what these say. It loads with the first list
  * that differs, so the first paint does not carry it.
  */
-export function SavedViewActions({ phone, unsaved, say }: SavedViewActionsProps) {
+export function SavedViewActions({ phone, unsaved }: SavedViewActionsProps) {
   const { search, view, open, changed } = useOpenView();
   const workflow = useWorkflow();
   const off = OFF[useConnectionState()];
@@ -57,7 +48,9 @@ export function SavedViewActions({ phone, unsaved, say }: SavedViewActionsProps)
 
   const query = queryOf(search);
   const gone = changed && view && workflow.ready ? goneValues(view.query, workflow) : [];
-  const replaced = (id: string, next: string) => currentViews().map((v) => (v.id === id ? { ...v, query: next } : v));
+  const replaced =
+    (id: string, next: string): Change =>
+    (set) => ({ views: set.views.map((v) => (v.id === id ? { ...v, query: next } : v)), home: set.home });
 
   const save = async (old: SavedView) => {
     setPending(true);
@@ -93,7 +86,7 @@ export function SavedViewActions({ phone, unsaved, say }: SavedViewActionsProps)
     const id = newViewId(currentViews());
     setProblem(null);
     try {
-      await writeViews([...currentViews(), { id, name, query }]);
+      await writeViews((set) => ({ views: [...set.views, { id, name, query }], home: set.home }));
     } catch (error) {
       return refusal(error);
     }

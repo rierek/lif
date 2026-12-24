@@ -10,6 +10,13 @@ export type SavedView = SavedViewsAllFragment['views'][number];
 /** The values a filter can name that the project configures; a tag exists only while an item carries it, so a view keeps its tags. */
 export const CONFIGURED = ['status', 'type', 'priority'] as const;
 
+/** `views` with `view` at the place `to`, moved there or put in; a place past the end is the end. */
+export function placed(views: readonly SavedView[], view: SavedView, to: number): SavedView[] {
+  const next = views.filter((v) => v.id !== view.id);
+  next.splice(to, 0, view);
+  return next;
+}
+
 /** The view string that opens a view: its saved query and its ID, no open item. */
 export function openSearch({ id, query }: SavedView): string {
   const search = { view: query };

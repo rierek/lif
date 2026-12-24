@@ -1,0 +1,73 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-rename.stories';
+
+<Meta of={Stories} />
+
+# SavedViewRename
+
+## Purpose
+
+The name box that takes the place of an entry while its view is renamed.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewRename["SavedViewRename (Molecule)"]:::self
+  SavedViewNameBox["SavedViewNameBox (Molecule)"]
+  SavedViewNameBox --> SavedViewRename
+  SavedViewList["SavedViewList (Molecule)"]
+  SavedViewRename --> SavedViewList
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The box of a rename and of a new view behave the same (`SavedViewNameBox`); the same name writes nothing.
+- The actions behind them live in `saved-views/manage.ts` and load with the first use, so the first paint carries none of it.
+
+### Information
+
+It reads the view by its ID; the box itself is `SavedViewNameBox`.
+
+## Variants
+
+### Stacked
+
+#### Purpose
+
+The box in the phone sheet: Save and Cancel under it.
+
+#### Preview
+
+<Canvas of={Stories.varStacked} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+The box is named after the view it renames and takes the focus; Escape closes the box only.
+
+<Canvas of={Stories.interactionRename} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

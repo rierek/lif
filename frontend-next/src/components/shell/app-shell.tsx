@@ -17,10 +17,12 @@ type AppShellProps = {
   footer?: ReactNode;
   /** The navigation across the bottom of a phone (BottomNavigation); a desktop and a tablet leave it out, and so does a phone with nothing to choose between. */
   bottomNavigation?: ReactNode;
+  /** A message of the app beside the pages' own (`Toast`); it places itself in the region the frame holds. */
+  message?: ReactNode;
 };
 
 /** The frame of every page: navigation, top bar, main area and footer, arranged for a desktop, a tablet or a phone. */
-export function AppShell({ variant, navigation, topNavigation, main, footer, bottomNavigation }: AppShellProps) {
+export function AppShell({ variant, navigation, topNavigation, main, footer, bottomNavigation, message }: AppShellProps) {
   const phone = variant === 'phone';
   const bottom = phone && bottomNavigation;
   return (
@@ -53,6 +55,7 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
       {bottom && <Surface level="shell" render={<div className="fixed inset-x-0 bottom-0 z-10 border-t border-border" />}>{bottomNavigation}</Surface>}
       {/* The one place of the messages of every page. */}
       <ToastRegion />
+      {message}
     </Surface>
   );
 }

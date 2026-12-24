@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { client } from '@/lib/client';
 import { startLiveStore } from '@/lib/live';
 import { startWorkflowStore } from '@/lib/workflow';
@@ -8,6 +8,7 @@ import { resetViews } from '@/testing/fake-client';
 import '@/lib/mutator';
 import './saved-view-name-box';
 import { SavedViewActions } from './saved-view-actions';
+import { currentState } from './store';
 
 const meta = {
   title: 'Organisms/SavedViewActions',
@@ -18,7 +19,7 @@ const meta = {
     await startWorkflowStore(client);
     return startLiveStore();
   },
-  args: { phone: false, unsaved: false, say: fn() }
+  args: { phone: false, unsaved: false }
 } satisfies Meta<typeof SavedViewActions>;
 export default meta;
 
@@ -29,8 +30,8 @@ export const Default: Story = {};
 export const stateNotSaved: Story = { args: { unsaved: true }, parameters: { router: { url: '/items?view=q%3Ddrawer' } } };
 
 export const interactionSave: Story = {
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(args.say).toHaveBeenCalledWith('Saved “Ready”.', expect.any(Function)));
+    await waitFor(() => expect(currentState().message?.text).toBe('Saved “Ready”.'));
   }
 };

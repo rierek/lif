@@ -2,10 +2,15 @@ import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
+import { cn } from '@/lib/utils';
 
 export interface SavedViewNameBoxProps {
   /** The accessible name of the box. */
   label: string;
+  /** The name it starts with, selected (a rename); without one the box is empty. */
+  initial?: string;
+  /** Where "Save" and "Cancel" stand: beside the box (the title line), under it (the phone sheet), nowhere (the sidebar). */
+  buttons?: 'beside' | 'below' | 'none';
   /** Why saving is off now (no connection, read-only): the box keeps its text. */
   off: string | null;
   /** Takes the name, cut at both ends. It resolves to why the name is refused, or to nothing once the view is saved. */
@@ -15,10 +20,10 @@ export interface SavedViewNameBoxProps {
 }
 
 /** The box a view gets its name in: Enter or "Save" saves, Escape or "Cancel" closes. A refused name stays, with the reason under it. */
-export function SavedViewNameBox({ label, off, onSubmit, onCancel }: SavedViewNameBoxProps) {
+export function SavedViewNameBox({ label, initial = '', buttons = 'beside', off, onSubmit, onCancel }: SavedViewNameBoxProps) {
   const form = useRef<HTMLFormElement>(null);
   const reason = useId();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initial);
   const [problem, setProblem] = useState<string>();
   const [pending, setPending] = useState(false);
   const disabled = pending || off !== null;
@@ -59,10 +64,14 @@ export function SavedViewNameBox({ label, off, onSubmit, onCancel }: SavedViewNa
           autoFocus
         />
       </span>
-      <Button appearance="outline" className="py-0" disabled={disabled} onClick={() => void submit()}>
-        Save
-      </Button>
-      <Button onClick={onCancel}>Cancel</Button>
+      {buttons !== 'none' && (
+        <span className={cn('flex gap-2', buttons === 'below' && 'basis-full justify-end')}>
+          <Button appearance="outline" className="py-0" disabled={disabled} onClick={() => void submit()}>
+            Save
+          </Button>
+          <Button onClick={onCancel}>Cancel</Button>
+        </span>
+      )}
       {off !== null && <Text variant="meta">{off}</Text>}
       {problem && (
         <span id={reason} role="alert" className="basis-full text-right">

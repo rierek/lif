@@ -25,7 +25,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   SavedViewsSheet["SavedViewsSheet (Organism)"]:::self
   SavedViewList["SavedViewList (Molecule)"]
-  SavedViewList -->|"withItems=true"| SavedViewsSheet
+  SavedViewList -->|"withItems=true, manage=true"| SavedViewsSheet
   SavedViewHeader["SavedViewHeader (Organism)"]
   SavedViewsSheet --> SavedViewHeader
   classDef self stroke-width:3px

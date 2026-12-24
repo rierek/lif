@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { goneNote, goneValues, nameProblem } from './saved-view-write';
-import { openSearch, queryOf, sameList, viewKind, withoutGone, type SavedView } from './saved-views';
+import { openSearch, placed, queryOf, sameList, viewKind, withoutGone, type SavedView } from './saved-views';
 import { searchToView, viewToSearch } from './view-url';
 
 const view = (query: string, name = 'To review'): SavedView => ({ id: 'a', name, query });
@@ -81,4 +81,12 @@ it('refuses a name by the rules of the server, naming the view that has it', () 
   expect(nameProblem('é'.repeat(100), views)).toBeUndefined();
   expect(nameProblem('to REVIEW', views)).toBe('A view named “To review” exists. Choose another name.');
   expect(nameProblem('Release', views)).toBeUndefined();
+});
+
+it('puts a view at a place: moved there, or put back, a place past the end is the end', () => {
+  const views = ['a', 'b', 'c'].map((id) => ({ id, name: id, query: '' }));
+  const ids = (list: SavedView[]) => list.map((v) => v.id).join('');
+  expect(ids(placed(views, views[0]!, 2))).toBe('bca');
+  expect(ids(placed(views, views[2]!, 0))).toBe('cab');
+  expect(ids(placed(views, { id: 'd', name: 'd', query: '' }, 9))).toBe('abcd');
 });

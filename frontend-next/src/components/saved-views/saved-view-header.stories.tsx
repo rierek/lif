@@ -4,6 +4,7 @@ import { client } from '@/lib/client';
 import { startLiveStore } from '@/lib/live';
 import { startWorkflowStore } from '@/lib/workflow';
 import { resetViews } from '@/testing/fake-client';
+import { SavedViewMessage } from './saved-view-message';
 import { SavedViewHeader } from './saved-view-header';
 // Loaded with the story file, so a part that loads on demand is there at once: a test must not wait for the transform.
 import '@/components/ui/toast';
@@ -26,7 +27,14 @@ const meta = {
     // Without the live feed the connection is stale and every save is off.
     return startLiveStore();
   },
-  args: { narrow: false }
+  args: { narrow: false },
+  // The frame of the app renders the message; a story of the line brings it along.
+  render: (args) => (
+    <>
+      <SavedViewHeader {...args} />
+      <SavedViewMessage />
+    </>
+  )
 } satisfies Meta<typeof SavedViewHeader>;
 export default meta;
 

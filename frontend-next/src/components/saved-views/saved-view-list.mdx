@@ -28,8 +28,14 @@ flowchart LR
   SavedViewList["SavedViewList (Molecule)"]:::self
   Alert["Alert (Molecule)"]
   Alert --> SavedViewList
+  Announce["Announce (Atom)"]
+  Announce --> SavedViewList
   Button["Button (Atom)"]
   Button -->|"appearance=outline, size=small"| SavedViewList
+  SavedViewMenu["SavedViewMenu (Molecule)"]
+  SavedViewMenu --> SavedViewList
+  SavedViewRename["SavedViewRename (Molecule)"]
+  SavedViewRename --> SavedViewList
   SavedViewRow["SavedViewRow (Molecule)"]
   SavedViewRow -->|"name=Items"| SavedViewList
   Text["Text (Atom)"]
@@ -37,7 +43,7 @@ flowchart LR
   SavedViewSection["SavedViewSection (Organism)"]
   SavedViewList --> SavedViewSection
   SavedViewsSheet["SavedViewsSheet (Organism)"]
-  SavedViewList -->|"withItems=true"| SavedViewsSheet
+  SavedViewList -->|"withItems=true, manage=true"| SavedViewsSheet
   classDef self stroke-width:3px
 ```
 

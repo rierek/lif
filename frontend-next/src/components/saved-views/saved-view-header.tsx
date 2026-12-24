@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Bookmark } from 'lucide-react';
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/shell/page-header';
 import { Button } from '@/components/ui/button';
 import { useBreakpoint } from '@/lib/breakpoints';
@@ -8,20 +8,11 @@ import { lazyPart } from '@/lib/lazy-part';
 import { queryOf, sameList, withoutGone } from '@/lib/saved-views';
 import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
-import { currentViews, useOpenView, useViewKeys } from './store';
+import { currentViews, say, useOpenView, useViewKeys } from './store';
 
-// Saving, the sheet of the phone and the message load with their first use.
+// Saving and the sheet of the phone load with their first use.
 const SavedViewActions = lazyPart(() => import('./saved-view-actions').then((m) => m.SavedViewActions));
 const SavedViewsSheet = lazyPart(() => import('./saved-views-sheet').then((m) => m.SavedViewsSheet));
-const Toast = lazyPart(() => import('@/components/ui/toast').then((m) => m.Toast));
-
-/** How long a message stands, as after a delete. */
-const SHOWN_MS = 10_000;
-
-interface Message {
-  text: string;
-  undo?: () => void;
-}
 
 export interface SavedViewHeaderProps {
   /** The list is narrow: it hides more columns by itself, which the address is written against. */
@@ -38,28 +29,12 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
   const workflow = useWorkflow();
   const navigate = useNavigate();
   useViewKeys();
-  const [message, setMessage] = useState<Message | null>(null);
-  const say = useCallback((text: string, undo?: () => void) => setMessage({ text, undo }), []);
   const [sheet, setSheet] = useState(false);
   const [sheetAsked, setSheetAsked] = useState(false);
   const unsaved = views !== null && savedId === null && !sameList(queryOf(search), '');
   // Once there, the saving part stays: it holds a name being typed and what it last said.
   const [saving, setSaving] = useState(false);
   if (!saving && (changed || unsaved)) setSaving(true);
-
-  // One Undo per message: the message goes with the press.
-  const undo =
-    message?.undo &&
-    (() => {
-      setMessage(null);
-      message.undo!();
-    });
-
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(null), SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [message]);
 
   // The open view as the line last showed it, to tell what a change made elsewhere did to it.
   const seen = useRef({ elsewhere, view });
@@ -70,7 +45,7 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
     const now = currentViews().find((v) => v.id === savedId);
     if (!now) say(`“${before.view.name}” was deleted elsewhere. The list keeps its filters.`);
     else if (now.query !== before.view.query) say(`“${now.name}” was changed elsewhere. Discard loads the new version.`);
-  }, [elsewhere, view, savedId, say]);
+  }, [elsewhere, view, savedId]);
 
   // An address that names no view (deleted, or never there) is the plain list with these filters.
   useEffect(() => {
@@ -108,7 +83,7 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
             )}
             {saving && (
               <Suspense fallback={null}>
-                <SavedViewActions phone={phone} unsaved={unsaved} say={say} />
+                <SavedViewActions phone={phone} unsaved={unsaved} />
               </Suspense>
             )}
           </>
@@ -117,11 +92,6 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
       {sheetAsked && (
         <Suspense fallback={null}>
           <SavedViewsSheet open={sheet} onOpenChange={setSheet} />
-        </Suspense>
-      )}
-      {message && (
-        <Suspense fallback={null}>
-          <Toast message={message.text} onUndo={undo} onDismiss={() => setMessage(null)} />
         </Suspense>
       )}
     </>

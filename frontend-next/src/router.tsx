@@ -10,8 +10,13 @@ const rootRoute = createRootRoute({ component: Root });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  beforeLoad: () => {
-    throw redirect({ to: '/items' });
+  // The home page is a saved view, when one is set. Not a static import: the views come with their own chunk, after the first paint.
+  beforeLoad: async () => {
+    const search = await import('@/components/saved-views').then(
+      (m) => m.homeSearch(),
+      () => ({})
+    );
+    throw redirect({ to: '/items', search, replace: true });
   }
 });
 const validateSearch = (search: Record<string, unknown>): ViewSearch => ({

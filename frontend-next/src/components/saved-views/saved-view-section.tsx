@@ -13,7 +13,7 @@ export function SavedViewSection({ collapsed }: SavedViewSectionProps) {
   useViewKeys();
   return (
     <SavedViewNav collapsed={collapsed} current={view !== undefined}>
-      <SavedViewList views={views} home={home} currentId={view?.id ?? null} error={error} onRetry={() => void loadViews()} />
+      <SavedViewList views={views} home={home} currentId={view?.id ?? null} error={error} onRetry={() => void loadViews()} manage={!collapsed} />
     </SavedViewNav>
   );
 }

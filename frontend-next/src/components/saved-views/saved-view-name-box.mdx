@@ -32,6 +32,8 @@ flowchart LR
   TextField -->|"autoFocus=true"| SavedViewNameBox
   SavedViewActions["SavedViewActions (Organism)"]
   SavedViewNameBox -->|"label=Name of the new view"| SavedViewActions
+  SavedViewRename["SavedViewRename (Molecule)"]
+  SavedViewNameBox --> SavedViewRename
   classDef self stroke-width:3px
 ```
 
@@ -49,7 +51,33 @@ It loads with the first press of "Save view" or "Save as new view".
 
 ## Variants
 
-None.
+### Rename
+
+#### Purpose
+
+A rename in the sidebar: the old name selected, no buttons, Enter saves.
+
+#### Preview
+
+<Canvas of={Stories.varRename} />
+
+#### Decisions & Information
+
+None recorded.
+
+### ButtonsBelow
+
+#### Purpose
+
+A rename in the phone sheet: Save and Cancel under the box.
+
+#### Preview
+
+<Canvas of={Stories.varButtonsBelow} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## States
 

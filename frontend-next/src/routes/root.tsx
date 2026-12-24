@@ -21,16 +21,18 @@ export function Root() {
   const variant = useBreakpoint();
   const navigation = useNavigationCollapsed(variant);
   return (
-    <>
-      <AppShell
-        variant={variant}
-        navigation={<Sidebar collapsed={navigation.collapsed} onToggle={navigation.toggle} />}
-        topNavigation={<TopNavigation standalone={variant === 'phone'} />}
-        main={<Outlet />}
-        footer={<PageFooter />}
-        bottomNavigation={DESTINATIONS.length > 1 && <BottomNavigation />}
-      />
-      <LoadFailedNotice />
-    </>
+    <AppShell
+      variant={variant}
+      navigation={<Sidebar collapsed={navigation.collapsed} onToggle={navigation.toggle} />}
+      topNavigation={<TopNavigation standalone={variant === 'phone'} />}
+      main={
+        <>
+          <Outlet />
+          <LoadFailedNotice />
+        </>
+      }
+      footer={<PageFooter />}
+      bottomNavigation={DESTINATIONS.length > 1 && <BottomNavigation />}
+    />
   );
 }

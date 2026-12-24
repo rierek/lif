@@ -190,7 +190,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
               }
               banner={notices}
               bannerFocus={edit.attention}
-              facts={{ reason: write.disabledReason, saving: edit.saving || write.view.state === 'saving', leaving: edit.leaving, unanswered: edit.unanswered, refused: edit.error !== null, dirty, saved: edit.saved }}
+              facts={{ reason: write.disabledReason, saving: edit.saving || write.view.state === 'saving', leaving: edit.leaving, slow: edit.slow, unanswered: edit.unanswered, refused: edit.error !== null, dirty, saved: edit.saved }}
               onShowMessage={edit.showMessage}
               onSaveStay={() => void edit.save(true)}
               disabled={reason}
@@ -206,7 +206,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
           </Stack>
         )}
       </SideSheet>
-      {edit?.asking && <DiscardChangesDialog open onKeep={edit.keep} onDiscard={edit.discard} />}
+      {edit?.asking && <DiscardChangesDialog open unanswered={edit.asking === 'unanswered'} onKeep={edit.keep} onDiscard={edit.discard} />}
     </>
   );
 }

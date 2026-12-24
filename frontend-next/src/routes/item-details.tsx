@@ -5,6 +5,8 @@ import type { ItemNav } from '@/components/item-detail/item-link';
 import { ItemSideSheet, type ItemSideSheetProps } from '@/components/item-detail/item-side-sheet';
 import { TypeGlyph } from '@/components/item/type-glyph';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
+import { Toast } from '@/components/ui/toast';
+import { ToastRegion } from '@/components/ui/toast-region';
 import { DrawerSpine } from '@/components/ui/drawer-spine';
 import { SheetStack } from '@/components/ui/sheet-stack';
 import { itemActions, type ItemActionVerbs } from '@/lib/item-actions';
@@ -99,6 +101,12 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
     </ItemSideSheet>
   );
   const back = (index: number) => () => onKeep(index + 1);
+  // A save the person left without its answer and that was refused: said here, also with the drawer closed.
+  const late = edit.late && (
+    <ToastRegion>
+      <Toast message={edit.late} onDismiss={edit.dismissLate} />
+    </ToastRegion>
+  );
 
   // Beside the list (and expanded, with the top step alone): the SheetStack puts each step in its own column of the side column.
   if (sheet.docked) {
@@ -133,11 +141,16 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
               )
           };
     });
-    return <SheetStack dock={sheet.dock} entries={entries} expanded={sheet.expanded} />;
+    return (
+      <>
+        {late}
+        <SheetStack dock={sheet.dock} entries={entries} expanded={sheet.expanded} />
+      </>
+    );
   }
 
   // On a phone: one modal bottom sheet; the older steps are lines above its title.
-  return step(
+  const phone = step(
     top,
     null,
     top > 0 ? (
@@ -149,5 +162,11 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
         ))}
       </>
     ) : undefined
+  );
+  return (
+    <>
+      {late}
+      {phone}
+    </>
   );
 }

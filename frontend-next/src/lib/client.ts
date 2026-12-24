@@ -2,7 +2,6 @@ import { Client, fetchExchange } from 'urql';
 import { createClient as createWSClient } from 'graphql-ws';
 import { createConnection, type Socket } from '@/lib/connection';
 import { apiUrl, wsUrl } from '@/lib/paths';
-import { timedFetch } from '@/lib/write-fetch';
 
 export const wsClient = createWSClient({
   url: () => wsUrl('api/graphql'),
@@ -36,6 +35,3 @@ export const client = new Client({
   url: apiUrl('api/graphql'),
   exchanges: [fetchExchange]
 });
-
-/** The context of every write: a request without an answer ends. */
-export const writeContext = { fetch: timedFetch((input, init) => fetch(input, init)) };

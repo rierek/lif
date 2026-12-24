@@ -1,4 +1,4 @@
-import type { Client, CombinedError, OperationContext, TypedDocumentNode } from 'urql';
+import type { Client, CombinedError, TypedDocumentNode } from 'urql';
 import {
   AddBlockedByDocument,
   AddBlockingDocument,
@@ -91,7 +91,7 @@ export interface Mutator {
 
 type Link = Pick<Connection, 'assertWritable' | 'wrote'>;
 
-/** No answer came in time. The write may have landed, so no text may say that it was not saved. */
+/** No answer came. The write may have landed, so no text may say that it was not saved. */
 export class NoAnswerError extends WriteError {
   constructor() {
     super('No answer from the server. The change may have been saved.', undefined);
@@ -104,7 +104,8 @@ export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | un
   const status: number | undefined = error ? error.response?.status : 200;
   if (status !== undefined) link.wrote(status);
   if (!error) return;
-  if (error.networkError?.name === 'TimeoutError') throw new NoAnswerError();
+  // The connection broke, or a gateway gave up: the server may have written.
+  if (error.networkError && (status === undefined || status >= 500)) throw new NoAnswerError();
   const first = error.graphQLErrors[0];
   const code = first?.extensions?.code;
   const batch = batchOf(first?.extensions);
@@ -120,8 +121,7 @@ function batchOf(extensions: Record<string, unknown> | undefined): [BatchFailure
   return [list(extensions.failures), list(extensions.written), list(extensions.skipped)];
 }
 
-/** The writes over `client`; `context` goes with every one (the app's ends a request that gets no answer). */
-export function createMutator(client: Pick<Client, 'mutation'>, link: Link, context?: Partial<OperationContext>): Mutator {
+export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mutator {
   async function send<Data extends Record<string, unknown>, Vars extends object>(
     document: TypedDocumentNode<Data, Vars>,
     etag: string | readonly string[],
@@ -129,7 +129,7 @@ export function createMutator(client: Pick<Client, 'mutation'>, link: Link, cont
   ): Promise<Data[keyof Data]> {
     if ([etag].flat().some((e) => !e)) throw new TypeError('a write needs the etag of the item');
     link.assertWritable();
-    const result = await client.mutation(document, variables, context).toPromise();
+    const result = await client.mutation(document, variables).toPromise();
     raise(link, result.error);
     return Object.values(result.data as Data)[0] as Data[keyof Data];
   }

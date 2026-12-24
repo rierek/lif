@@ -266,32 +266,92 @@ test.describe('ways out of a changed form', () => {
     await expect(app.edit.title()).toHaveValue('Refused words');
   });
 
-  test('a server that never answers: leaving waits and says so, the save ends after 30 s, and the form stays and asks again', async ({ page, lif, app }) => {
+  const leaving = (page: Page) => page.getByRole('dialog', { name: 'Leave without the answer?' });
+
+  test('a server that does not answer: leaving asks after 10 s; Stay keeps the form, Leave drops it, a late refusal is said', async ({ page, lif, app }) => {
     await page.clock.install();
-    await answerWrites(page, 'UpdateItem', async () => {});
+    const answer = await heldSave(page, refusal('not allowed now'));
     await edit(lif, app, 'Silent server');
     await app.edit.title().fill('Into the silence');
     await app.edit.save().click();
     await app.edit.cancel().click();
     await expect(stateLine(app)).toHaveText('Saving. The form closes after the answer.');
-    await page.clock.fastForward(30_000);
-    await expect(app.edit.form().getByRole('alert')).toContainText('No answer from the server. The change may have been saved.');
+    await page.clock.fastForward(10_000);
+    await expect(leaving(page)).toContainText('The change may still be saved.');
+    await leaving(page).getByRole('button', { name: 'Stay' }).click();
+    await expect(stateLine(app)).toHaveText('No answer from the server yet.');
+    await expect(app.edit.save()).toBeDisabled();
     await expect(app.edit.title()).toHaveValue('Into the silence');
     await app.items.closeButton().click();
-    await expect(question(page)).toBeVisible();
+    await leaving(page).getByRole('button', { name: 'Leave' }).click();
+    await expect(app.items.drawer()).toHaveCount(0);
+    answer();
+    await expect(page.getByText('“Silent server”: not allowed now')).toBeVisible();
   });
 
-  test('a one-click status change that never gets an answer says that it may have been saved', async ({ page, lif, app }) => {
+  test('Back with no answer for 10 s: Leave goes back, and the late success is only the live update', async ({ page, lif, app }) => {
     await page.clock.install();
-    await answerWrites(page, 'UpdateItem', async () => {});
-    const id = await lif.create('Silent status');
+    const answer = await heldSave(page);
+    await lif.create('Gone before the answer');
+    await app.goto('/items');
+    await app.items.select('Gone before the answer');
+    await app.edit.pencil().click();
+    await app.edit.title().fill('Landed after all');
+    await app.edit.save().click();
+    await page.goBack();
+    await page.clock.fastForward(10_000);
+    await leaving(page).getByRole('button', { name: 'Leave' }).click();
+    await expect(app.items.drawer()).toHaveCount(0);
+    answer();
+    await expect(app.items.row('Landed after all')).toBeVisible();
+    await expect(page.getByText(/Gone before the answer”:/)).toHaveCount(0);
+  });
+
+  test('a one-click status change whose connection breaks says that it may have been saved', async ({ page, lif, app }) => {
+    await answerWrites(page, 'UpdateItem', (route) => route.abort('failed'));
+    const id = await lif.create('Broken status');
     await app.goto(`/items?item=${id}`);
     await app.edit.pick('Status', 'in-progress');
-    await page.clock.fastForward(30_000);
     const notice = app.items.drawer().getByTestId('write-notice');
     await expect(notice).toContainText('No answer from the server.');
     await expect(notice).toContainText('The change may have been saved.');
     await expect(notice).not.toContainText('not saved');
+  });
+
+  /** Asks for a new parent in the open form. */
+  async function newParent(app: App, title: string) {
+    await app.edit.changeParent().click();
+    await app.edit.parentInput().fill(title);
+    await app.page.getByRole('option', { name: new RegExp(`Create “${title}” as`) }).click();
+  }
+
+  test('a new parent whose create gets no answer is not sent again on the next Save', async ({ page, lif, app }) => {
+    let creates = 0;
+    await answerWrites(page, 'CreateItem', (route) => {
+      creates += 1;
+      return route.abort('failed');
+    });
+    await lif.create('Some epic', { type: 'epic' });
+    await edit(lif, app, 'Orphan');
+    await app.edit.title().fill('Orphan, renamed');
+    await newParent(app, 'Fresh parent');
+    await app.edit.save().click();
+    await expect(app.edit.form().getByRole('alert')).toContainText('“Fresh parent” may exist already: pick it from the list, or create it again.');
+    await expect(app.edit.parentField()).toContainText('No parent');
+    await app.edit.save().click();
+    await expect(app.edit.form()).toBeHidden();
+    expect(creates).toBe(1);
+  });
+
+  test('a created parent and a change without an answer: nothing says that the change was not saved', async ({ page, lif, app }) => {
+    await answerWrites(page, 'UpdateItem', (route) => route.abort('failed'));
+    await lif.create('Some epic', { type: 'epic' });
+    await edit(lif, app, 'Child to be');
+    await newParent(app, 'Made parent');
+    await app.edit.save().click();
+    const message = app.edit.form().getByRole('alert');
+    await expect(message).toContainText(/“Made parent” \(.+\) was created\. No answer from the server\. The change may have been saved\./);
+    await expect(message).not.toContainText('not saved');
   });
 
   test('Back while a save runs waits for the answer and then goes back', async ({ page, lif, app }) => {

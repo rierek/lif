@@ -30,6 +30,8 @@ flowchart LR
   Button -->|"appearance=link, size=small, label=Dismiss"| Toast
   Text["Text (Atom)"]
   Text -->|"variant=body"| Toast
+  ItemDetails["ItemDetails (Page)"]
+  Toast --> ItemDetails
   TrashNotice["TrashNotice (Organism)"]
   Toast --> TrashNotice
   classDef self stroke-width:3px

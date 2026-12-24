@@ -1,4 +1,5 @@
 import type { Locator } from '@playwright/test';
+import { answerWrites } from './pages';
 import { test, expect } from './app';
 
 // The Trash page (beans-sig8, beans-1ddf): its own place in the navigation, the deleted items with Restore, Empty trash behind a confirmation.
@@ -48,6 +49,24 @@ test.describe('trash', () => {
     // The child stays in the trash.
     await expect(app.trash.entry('Child that is gone too')).toBeVisible();
   });
+
+  for (const { operation, act, text } of [
+    { operation: 'RestoreItem', act: 'restore', text: 'Restore Lost restore: No answer from the server. The change may have been saved.' },
+    { operation: 'EmptyTrash', act: 'empty', text: 'Empty the trash: No answer from the server. The change may have been saved.' }
+  ] as const) {
+    test(`${act} with a broken connection does not claim that it failed`, async ({ page, lif, app }) => {
+      await answerWrites(page, operation, (route) => route.abort('failed'));
+      const id = await lif.create('Lost restore');
+      lif.run(['delete', '-f', id]);
+      await app.goto('/trash');
+      if (act === 'restore') await app.trash.restore('Lost restore').click();
+      else {
+        await app.trash.emptyButton().click();
+        await app.trash.emptyDialog().getByRole('button', { name: 'Empty trash' }).click();
+      }
+      await expect(app.trash.result()).toHaveText(text);
+    });
+  }
 
   test('Empty trash asks first, says it cannot be undone, and then removes everything for good', async ({ lif, app }) => {
     const a = await lif.create('First to go');

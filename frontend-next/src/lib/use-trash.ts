@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { emptyTrash, loadTrash, lostLinksText, restoreItem, type TrashedItem } from '@/lib/trash';
+import { emptyTrash, loadTrash, lostLinksText, restoreItem, trashFailure, type TrashedItem } from '@/lib/trash';
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -40,7 +40,7 @@ export function useTrash(): Trash {
       const { title, lost } = await restoreItem(item.id);
       setResult(lost.length > 0 ? `Restored ${title}. Could not put back ${lostLinksText(lost)}.` : `Restored ${title}.`);
     } catch (error) {
-      setResult(`Could not restore ${item.title}: ${messageOf(error)}`);
+      setResult(trashFailure(`restore ${item.title}`, error));
     }
     await reload();
     setRestoring((ids) => {
@@ -58,7 +58,7 @@ export function useTrash(): Trash {
       const removed = await emptyTrash(newest);
       setResult(`Removed ${removed} ${removed === 1 ? 'item' : 'items'} for good.`);
     } catch (error) {
-      setResult(`Could not empty the trash: ${messageOf(error)}`);
+      setResult(trashFailure('empty the trash', error));
     }
     await reload();
   };

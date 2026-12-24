@@ -13,6 +13,7 @@ describe('formState', () => {
     ['server down, list stale', { ...all, reason: 'stale' }, 'The list may be out of date. Changes are paused.', true, false],
     ['a save or a status write runs', { ...all, reason: 'conflict' }, 'Saving', true, false],
     ['leaving waits for the answer', { ...all, leaving: true, reason: null }, 'Saving. The form closes after the answer.', true, false],
+    ['the save takes unusually long', { ...all, leaving: true, slow: true, reason: null }, 'No answer from the server yet.', true, false],
     ['conflict', { ...all, saving: false, reason: 'conflict' }, 'Changed on disk, not saved.', true, true],
     ['the save got no answer', { ...all, saving: false, unanswered: true }, 'No answer from the server.', false, true],
     ['the server refused the save', { ...all, saving: false }, 'Not saved.', false, true],

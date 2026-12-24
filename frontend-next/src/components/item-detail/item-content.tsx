@@ -12,6 +12,8 @@ import { Section } from '@/components/ui/section';
 import { Text } from '@/components/ui/text';
 import { Timestamp } from '@/components/ui/timestamp';
 import { useWorkflow } from '@/lib/workflow';
+import { ConflictError } from '@/lib/mutate';
+import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
 import type { OrderConfig } from '@/lib/order';
 import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemList } from '@/components/item/item-list';
@@ -21,6 +23,8 @@ import { GatedMarkdown } from './gated-markdown';
 import type { ItemDetail } from './use-item-detail';
 import { ItemLink, type ItemNav } from './item-link';
 import { ItemMeta } from './item-meta';
+import { TaskNote } from './task-note';
+import { toggleTask } from './task-toggle';
 
 // The whole description opens in a dialog that stays out of the first load.
 const DescriptionModal = lazyPart(() => import('./description-modal').then((m) => m.DescriptionModal));
@@ -28,6 +32,49 @@ const DescriptionModal = lazyPart(() => import('./description-modal').then((m) =
 /** The label of a link the other item lists, so a person knows where to change it. */
 const OTHER_SIDE = { label: 'on the other item', icon: CornerUpRight };
 const FROM_PARENT = { label: 'from a parent', icon: CornerLeftUp };
+
+const CHANGED = 'The description changed meanwhile; it now shows the current text.';
+/** A line of a task list: where a body has none, there are no boxes to explain. */
+const TASK_LINE = /^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]/m;
+
+/** A ticked box as it shows until the item is read again: the body it was ticked on (`on`, its etag) and, once written, the new etag. */
+type Ticked = { on: string; body: string; etag?: string };
+
+/** The task boxes of the read view: the body to show, the click on a box and what to say under the text. A tick is one write. */
+function useTaskBoxes(id: string, item: { body: string; etag: string } | undefined, refetch: () => void) {
+  const write = useItemWrite(id);
+  const [ticked, setTicked] = useState<Ticked>();
+  const [error, setError] = useState<string>();
+  const mine = item && ticked?.on === item.etag ? ticked : undefined;
+  const body = write.pending.body ?? mine?.body ?? item?.body ?? '';
+  const running = write.view.state === 'saving' || (mine !== undefined && mine.etag === undefined);
+  // The shown body is not the newest version of the file. Not asked while a write runs: a box that goes off loses the focus.
+  const older = !running && (mine?.etag ?? item?.etag) !== itemWriter.newest(id);
+  const off = write.disabledReason;
+
+  const toggle = (from: number) => {
+    if (running || !item) return;
+    const tick = { on: item.etag, body: toggleTask(body, from) };
+    setError(undefined);
+    setTicked(tick);
+    write.edit({ body: tick.body });
+    write.save({ dropOnFailure: true }).then(
+      (etag) => setTicked(etag ? { ...tick, etag } : undefined),
+      (failure: Error) => {
+        setTicked(undefined);
+        setError(failure instanceof ConflictError ? CHANGED : failure.message);
+        refetch();
+      }
+    );
+  };
+
+  return {
+    body,
+    onToggle: off || older ? undefined : toggle,
+    error,
+    off: off && TASK_LINE.test(body) ? `Task boxes are off. ${DISABLED_TEXT[off]}` : undefined
+  };
+}
 
 type ItemContentProps = {
   /** The open item. The host mounts the content anew for another item (`key={id}`), so no state of one item leaks into the next. */
@@ -39,9 +86,9 @@ type ItemContentProps = {
 };
 
 /**
- * The whole item, read only; the host gives the navigation and shows the title in its own header. One column in reading order (also the
- * DOM and Tab order): properties, children, dependencies, description, attachments, file. From a wide container the properties and the
- * file move to the side column (DetailGrid).
+ * The whole item, read only but for the task boxes of the description; the host gives the navigation and shows the title in its own
+ * header. One column in reading order (also the DOM and Tab order): properties, children, dependencies, description, attachments, file.
+ * From a wide container the properties and the file move to the side column (DetailGrid).
  */
 export function ItemContent({ id, nav, detail }: ItemContentProps) {
   const workflow = useWorkflow();
@@ -74,6 +121,7 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
   const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows).map((r) => ({ row: r, chips: r.here ? undefined : [OTHER_SIDE] })) : [];
   // IDs of the description that are items open like the rows above.
   const itemLinks = { rows, selfId: id, nav };
+  const tasks = useTaskBoxes(id, item, detail.refetch);
   // The dialog returns the focus to its button.
   const [reading, setReading] = useState(false);
   const readAll = useRef<HTMLButtonElement>(null);
@@ -169,11 +217,22 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
             ) : (
               <>
                 <Disclosure form="preview" openLabel="Read full description" onOpen={() => setReading(true)} openRef={readAll}>
-                  <GatedMarkdown source={item.body} loaded={loaded} onLoad={load} itemLinks={itemLinks} />
+                  <GatedMarkdown source={tasks.body} loaded={loaded} onLoad={load} itemLinks={itemLinks} onTaskToggle={tasks.onToggle} />
                 </Disclosure>
+                <TaskNote error={tasks.error} off={tasks.off} ground="bg-drawer" />
                 {reading && (
                   <Suspense fallback={null}>
-                    <DescriptionModal title={row?.title ?? item.title} source={item.body} loaded={loaded} onLoad={load} itemLinks={itemLinks} onClose={() => setReading(false)} returnTo={readAll} />
+                    <DescriptionModal
+                      title={row?.title ?? item.title}
+                      source={tasks.body}
+                      loaded={loaded}
+                      onLoad={load}
+                      itemLinks={itemLinks}
+                      onTaskToggle={tasks.onToggle}
+                      note={<TaskNote error={tasks.error} off={tasks.off} ground="bg-modal" />}
+                      onClose={() => setReading(false)}
+                      returnTo={readAll}
+                    />
                   </Suspense>
                 )}
               </>

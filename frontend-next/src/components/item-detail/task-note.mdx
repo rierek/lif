@@ -1,0 +1,70 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './task-note.stories';
+
+<Meta of={Stories} />
+
+# TaskNote
+
+## Purpose
+
+What a host says about the task boxes of a description: why a tick was taken back, or why the boxes are off.
+
+ItemContent shows it under the description preview and, as the `note` of DescriptionModal, in the dialog.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  TaskNote["TaskNote (Molecule)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert --> TaskNote
+  Text["Text (Atom)"]
+  Text -->|"variant=description"| TaskNote
+  ItemContent["ItemContent (Organism)"]
+  TaskNote -->|"ground=bg-drawer, ground=bg-modal"| ItemContent
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- It sticks to the foot of the scrolling surface, so a long text shows it where the person ticks, and it moves no box.
+
+## Variants
+
+None.
+
+## States
+
+### Off
+
+#### Purpose
+
+The boxes are off: a muted line says why.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The reason of a taken back tick is an alert, announced as it appears.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -94,6 +94,11 @@ const NO_PATCH: ItemPatch = {};
 export interface SaveOptions {
   /** `true` keeps the draft and rejects with the server's error (the edit form: the person corrects or cancels); by default the draft goes and the view says why (the one-click status save). */
   keepOnRefusal?: boolean;
+  /**
+   * `true` drops this write's change on any failure, a conflict included, and rejects with the error: the caller takes back what it
+   * showed and says why (a ticked task box). No conflict stands afterwards.
+   */
+  dropOnFailure?: boolean;
 }
 
 /** What the writer knows about one item besides the draft in the store. */
@@ -212,7 +217,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     notify();
   }
 
-  async function send(id: string, draft: Draft, keepOnRefusal: boolean): Promise<string | undefined> {
+  async function send(id: string, draft: Draft, { keepOnRefusal, dropOnFailure }: SaveOptions): Promise<string | undefined> {
     const s = slot(id);
     const sentOn = row(id)?.etag;
     s.inflight = true;
@@ -244,15 +249,17 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       drafts.settle(id, draft, saved.etag, s.waiting); // notifies
       const next = drafts.get(id);
       s.waiting = NO_PATCH;
-      if (s.again && next && !isEmpty(next.patch)) return send(id, next, keepOnRefusal);
+      // The waiting edit is a save of its own: its failure is not handed to the caller of this one.
+      if (s.again && next && !isEmpty(next.patch)) return send(id, next, { keepOnRefusal });
     } catch (error) {
       s.inflight = false;
       const behind = s.waiting;
       s.waiting = NO_PATCH; // the draft holds every edit
-      if (error instanceof ConflictError) s.conflicted = true;
+      if (error instanceof ConflictError && !dropOnFailure) s.conflicted = true;
       else if (keepOnRefusal) refused = { error };
       else {
-        s.failure = error instanceof Error ? error : new Error(String(error));
+        if (dropOnFailure) refused = { error };
+        else s.failure = error instanceof Error ? error : new Error(String(error));
         // What was changed meanwhile and nobody asked to send is an open form's: only this write's change goes.
         if (!s.again && !isEmpty(behind)) drafts.setPatch(id, behind);
         else drafts.discard(id);
@@ -328,7 +335,8 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       if (s.inflight) s.waiting = mergePatch(s.waiting, patch);
       drafts.edit(id, patch); // notifies
     },
-    async save(id, { keepOnRefusal = false } = {}) {
+    async save(id, options = {}) {
+      const { keepOnRefusal } = options;
       const s = slot(id);
       if (s.inflight) {
         // The form's save answers for its own change: it goes after the write in flight, and not at all when that one was not taken.
@@ -341,7 +349,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       }
       const draft = drafts.get(id);
       if (s.conflicted || !draft || isEmpty(draft.patch)) return;
-      return send(id, draft, keepOnRefusal);
+      return send(id, draft, options);
     },
     write(id, patch) {
       writer.edit(id, patch);

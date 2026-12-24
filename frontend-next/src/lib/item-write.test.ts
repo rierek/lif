@@ -263,6 +263,30 @@ describe('writer', () => {
     await again;
   });
 
+  it.each([
+    ['a conflict', new ConflictError('etag mismatch')],
+    ['a refusal', new WriteError('not allowed')]
+  ])('drops the change on %s when asked to, rejects with it and leaves nothing to show', async (_, error) => {
+    const t = setup();
+    t.updateItem.mockRejectedValueOnce(error);
+    t.writer.edit('x-1', { body: 'ticked' });
+    await expect(t.writer.save('x-1', { dropOnFailure: true })).rejects.toBe(error);
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+    expect(t.drafts.get('x-1')).toBeUndefined();
+    expect(t.writer.pending('x-1')).toEqual({});
+  });
+
+  it('does not hand the failure of the edit waiting behind to the caller who asked to drop', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { body: 'ticked' });
+    const tick = t.writer.save('x-1', { dropOnFailure: true });
+    void t.writer.write('x-1', { status: 'done' });
+    t.updateItem.mockRejectedValueOnce(new WriteError('no such status'));
+    t.answer();
+    await expect(tick).resolves.toBeUndefined();
+    expect(t.writer.view('x-1')).toEqual({ state: 'failed', message: 'no such status' });
+  });
+
   it('drops the draft on another error and says why until the next edit or dismiss', async () => {
     const t = setup();
     t.updateItem.mockRejectedValueOnce(new WriteError('no such status'));

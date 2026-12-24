@@ -46,6 +46,8 @@ flowchart LR
   Alert -->|"appearance=banner, heading=This item left the list (deleted or archived on disk). Your changes were not saved."| ItemSideSheet
   ItemToolbar["ItemToolbar (Organism)"]
   Alert --> ItemToolbar
+  TaskNote["TaskNote (Molecule)"]
+  Alert --> TaskNote
   WriteNotice["WriteNotice (Molecule)"]
   Alert -->|"appearance=banner, heading=This item left the list (deleted or archived on disk). Your change was not saved."| WriteNotice
   classDef self stroke-width:3px

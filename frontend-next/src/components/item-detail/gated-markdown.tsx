@@ -1,4 +1,4 @@
-import { createContext, use, useMemo, type MouseEvent } from 'react';
+import { createContext, use, useMemo, useRef, type MouseEvent } from 'react';
 import { MarkdownFigure, MarkdownView, type MarkdownAutoLink, type MarkdownMediaRenderer } from '@/components/markdown/markdown';
 import { markdownClasses } from '@/components/markdown/markdown-format';
 import type { MediaKind } from '@/components/media/media-kind';
@@ -27,6 +27,9 @@ const HEADINGS =
 
 // A cell wraps between words only, so a wide table scrolls in the box of the view instead of breaking its words letter by letter.
 const TABLES = '[&_:is(th,td,th_a,td_a)]:wrap-break-word';
+
+// A task is ticked anywhere on its line of text. Under a coarse pointer that line is a target of 44px (DESIGN.md).
+const TASKS = '[&_label:has(>input:enabled)]:cursor-pointer pointer-coarse:[&_li>label]:min-h-11 pointer-coarse:[&_li>label]:py-3';
 
 /** The remote embeds a person loaded, by address. */
 const Gate = createContext<{ loaded: ReadonlySet<string>; onLoad: (key: string) => void }>({ loaded: new Set(), onLoad: () => {} });
@@ -92,10 +95,16 @@ type GatedMarkdownProps = {
   itemLinks?: ItemLinks;
   /** A reading width (80ch), centred: the whole description in a wide dialog. */
   readingWidth?: boolean;
+  /** A click on a task box; `from` is the offset in `source` of the box's marker (`[`). Without it the boxes are off. */
+  onTaskToggle?: (from: number) => void;
 };
 
-export function GatedMarkdown({ source, loaded, onLoad, itemLinks, readingWidth = false }: GatedMarkdownProps) {
+export function GatedMarkdown({ source, loaded, onLoad, itemLinks, readingWidth = false, onTaskToggle }: GatedMarkdownProps) {
   const tokens = useMemo(() => (source.length > BODY_MAX ? [] : refTokens(source)), [source]);
+  // The view below is drawn again only when something it shows changes: a click reads the handler of this render.
+  const toggle = useRef(onTaskToggle);
+  toggle.current = onTaskToggle;
+  const toggles = onTaskToggle !== undefined;
   // What the links of this text depend on: the linked IDs with their titles, and the address form of the host (it carries the view state).
   // A live event that changes none of them leaves the view as it is.
   let known = '';
@@ -128,11 +137,12 @@ export function GatedMarkdown({ source, loaded, onLoad, itemLinks, readingWidth 
         maxLength={BODY_MAX}
         renderMedia={renderMedia}
         autoLink={autoLink}
-        className={`${HEADINGS} ${TABLES}${readingWidth ? ' mx-auto max-w-[80ch]' : ''}`}
+        onTaskToggle={toggles ? (task) => toggle.current?.(task.from) : undefined}
+        className={`${HEADINGS} ${TABLES} ${TASKS}${readingWidth ? ' mx-auto max-w-[80ch]' : ''}`}
       />
     );
     return { view, linked };
-  }, [source, readingWidth, known, at]); // eslint-disable-line react-hooks/exhaustive-deps -- `known` and `at` are what `itemLinks` draws
+  }, [source, readingWidth, known, at, toggles]); // eslint-disable-line react-hooks/exhaustive-deps -- `known` and `at` are what `itemLinks` draws
   const gate = useMemo(() => ({ loaded, onLoad }), [loaded, onLoad]);
   // In the capture phase, before a link of the view reacts itself (a link to a medium opens its preview).
   const click = (event: MouseEvent) => {

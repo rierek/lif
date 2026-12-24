@@ -37,7 +37,11 @@ export function Root() {
   const overlays = useMemo<AppOverlays>(() => ({ openHelp: () => setHelp(true), preloadHelp: () => void loadHelp() }), []);
   // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
   const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null } | null>(null);
-  const find = (text: string, from = document.activeElement) => setPalette((last) => (last?.open ? { ...last, text: last.text + text } : { open: true, text, from }));
+  const find = (text: string, from = document.activeElement) => {
+    // After a load that failed, the next opening tries again.
+    PaletteFlow.retry();
+    setPalette((last) => (last?.open ? { ...last, text: last.text + text } : { open: true, text, from }));
+  };
   const closePalette = () => setPalette((last) => last && { ...last, open: false });
   /** By a key: an open menu closes first, so that the palette acts from its button. */
   const openPalette = (tries = 30) => {
@@ -48,15 +52,20 @@ export function Root() {
   };
   const [ready, setReady] = useState(false);
   const paletteReady = useCallback(() => setReady(true), []);
-  // What is typed between the first opening and the arrival of the code goes into its text.
+  // Without its code there is no palette to open: it closes, and `LoadFailed` in its place says it.
+  useEffect(() => PaletteFlow.onFail(closePalette), []);
+  // Between the first opening and the arrival of the code the palette has the keyboard already: typed text waits for its field,
+  // Escape closes it, and no key reaches the page behind it.
   const loading = !ready && palette?.open;
   useEffect(() => {
     if (!loading) return;
     const keep = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.key.length !== 1) return;
+      const { key } = event;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || (key.length > 1 && !/^(Escape|Backspace|Enter|Tab|Arrow.+)$/.test(key))) return;
       event.preventDefault();
       event.stopPropagation();
-      setPalette((last) => last && { ...last, text: last.text + event.key });
+      if (key === 'Escape') return closePalette();
+      setPalette((last) => last && { ...last, text: key === 'Backspace' ? last.text.slice(0, -1) : last.text + (key.length === 1 ? key : '') });
     };
     window.addEventListener('keydown', keep, true);
     return () => window.removeEventListener('keydown', keep, true);

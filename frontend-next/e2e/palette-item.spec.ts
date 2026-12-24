@@ -20,6 +20,8 @@ async function pick(page: Page, name: string | RegExp) {
 }
 
 async function escape(page: Page) {
+  // Before the field has the focus, Escape belongs to what is behind.
+  await expect(field(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(palette(page)).toHaveCount(0);
 }

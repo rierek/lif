@@ -324,4 +324,60 @@ test.describe('command palette: keys and focus', () => {
     await expect(palette(page)).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-swipe-direction]'))).toBe(true);
   });
+
+  /** Holds the palette's code back until `release`. */
+  async function held(page: Page) {
+    let release = () => {};
+    const wait = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/palette-flow[^/]*\.js/, async (route) => {
+      await wait;
+      await route.fallback();
+    });
+    return () => release();
+  }
+
+  test('code that does not load closes the palette, says so once and leaves the keys to the page', async ({ page, lif, app }) => {
+    await lif.create('Alpha');
+    await page.route(/palette-flow[^/]*\.js/, (route) => route.abort());
+    await app.goto('/items');
+    await expect(app.items.row('Alpha')).toBeVisible();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await page.keyboard.press('Control+k');
+      await expect(page.getByRole('alert').filter({ hasText: 'could not be loaded' })).toHaveCount(1);
+      await page.keyboard.press('?');
+      await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toHaveCount(0);
+    }
+  });
+
+  test('while the code is on its way, Escape cancels the palette and reaches nothing behind it', async ({ page, lif, app }) => {
+    const id = await lif.create('Alpha');
+    const release = await held(page);
+    await app.goto(`/items?item=${id}`);
+    await expect(page.getByRole('dialog', { name: 'Alpha' })).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await page.keyboard.press('Escape');
+    release();
+    await page.waitForLoadState('networkidle');
+    await expect(palette(page)).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`item=${id}`));
+  });
+
+  test('while the code is on its way, Backspace cuts the typed text and Enter saves no form', async ({ page, lif, app }) => {
+    const id = await lif.create('Alpha');
+    const release = await held(page);
+    await app.goto(`/items?item=${id}`);
+    await page.getByRole('dialog', { name: 'Alpha' }).getByRole('button', { name: 'Edit' }).click();
+    await app.edit.title().fill('Alpha typed');
+    await app.edit.title().focus();
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('abc');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Enter');
+    await expect(app.edit.title()).toHaveValue('Alpha typed');
+    release();
+    await expect(field(page)).toHaveValue('ab');
+    expect((await lif.graphql<{ item: { title: string } }>(`{ item(id: "${id}") { title } }`)).item.title).toBe('Alpha');
+  });
 });

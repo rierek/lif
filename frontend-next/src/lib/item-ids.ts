@@ -14,6 +14,7 @@ export const fetchItemIds: FetchIds = async (filter, signal) => {
   const { data, error } = await new Promise<Awaited<ReturnType<typeof query.toPromise>>>((resolve, reject) => {
     signal?.throwIfAborted();
     const request = query.subscribe((answer) => {
+      if (answer.stale || answer.hasNext) return;
       resolve(answer);
       queueMicrotask(() => request.unsubscribe());
     });

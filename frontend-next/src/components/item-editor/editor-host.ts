@@ -40,13 +40,13 @@ const GONE: HostState = { base: { body: '', etag: '' }, draft: '', conflict: fal
 // The editor works with LF only, so a CRLF body would never become clean again.
 const lf = (v: Version): Version => ({ ...v, body: v.body.replace(/\r\n?/g, '\n') });
 
-// The store drops one trailing newline of a body.
-const sameText = (a: string, b: string) => a.replace(/\n$/, '') === b.replace(/\n$/, '');
+// The store drops one trailing newline of a body it is sent.
+const isStored = (body: string, sent: string) => body === sent || body === sent.replace(/\n$/, '');
 
 function receive(state: HostState, item: Version): HostState {
   if (item.etag === state.base.etag) return state;
   // The echo of an own save moves base only: draft may hold newer typing.
-  if (state.own.some((body) => sameText(body, item.body))) return { ...state, base: item, conflict: false };
+  if (state.own.some((sent) => isStored(item.body, sent))) return { ...state, base: item, conflict: false };
   // Any other version is newer than the own saves: they were overwritten or will be refused.
   const next = { ...state, base: item, own: [] };
   if (item.body === state.draft) return { ...next, conflict: false };
@@ -80,7 +80,7 @@ export function reduce(state: HostState | null, action: HostAction): HostState |
       const { sent } = action;
       const item = lf(action.item);
       // This save and the ones before it are answered.
-      const own = state.own.slice(state.own.indexOf(sent.body) + 1);
+      const own = state.own.slice(state.own.lastIndexOf(sent.body) + 1);
       // Any other etag is a version newer than this save: keep it and its conflict.
       if (state.base.etag !== sent.etag && state.base.etag !== item.etag) return { ...state, own };
       // The server may store the body normalised: a draft not edited since the save takes it over.

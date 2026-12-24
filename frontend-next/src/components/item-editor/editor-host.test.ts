@@ -101,6 +101,18 @@ describe('body editor host', () => {
     expect(run(loaded, typed('a\n'), saving('a\n', 'e1'), typed('a\nb'), server('a', 'e2')).conflict).toBe(false);
   });
 
+  it('knows an echo that lost one of several trailing newlines', () => {
+    const state = run(loaded, typed('a\n\n'), saving('a\n\n', 'e1'), typed('a\n\nb'), server('a\n', 'e2'));
+    expect(state).toMatchObject({ draft: 'a\n\nb', conflict: false });
+    // Only the sent text loses one: a body with more of them is foreign.
+    expect(run(loaded, typed('a'), saving('a', 'e1'), server('a\n', 'e2')).own).toEqual([]);
+  });
+
+  it('forgets both tries when the retry of a failed save is answered', () => {
+    const state = run(loaded, saving('a', 'e1'), { type: 'failed' }, saving('a', 'e1'), saved('a', 'e2', v('a', 'e1')));
+    expect(state.own).toEqual([]);
+  });
+
   it('raises a conflict for a foreign body while a save runs', () => {
     const state = run(loaded, typed('mine'), saving('mine', 'e1'), server('theirs', 'e2'));
     expect(state).toMatchObject({ draft: 'mine', conflict: true, own: [] });
@@ -159,12 +171,17 @@ describe('body editor host, random runs', () => {
       const renders: string[] = [];
       let request = null as { sent: Version; keepMine: boolean; result?: 'written' | 'refused' } | null;
       const log: string[] = [];
+      // The store drops one trailing newline of what it is sent.
+      const stored = (body: string) => body.replace(/\n$/, '');
+      const text = (start: string) => start + '\n'.repeat(pick(4));
       const fail = (what: string) => expect.fail(`seed ${seed}: ${what}\n${log.join('\n')}`);
       const send = (action: HostAction, foreign = false) => {
         log.push(JSON.stringify(action));
         const prev = state;
         state = reduce(state, action) as HostState;
         if (state.draft === prev.draft || action.type === 'typed' || action.type === 'reload') return;
+        // A draft not edited since the save takes over the stored form of it.
+        if (action.type === 'saved' && prev.draft === action.sent.body && state.draft === stored(prev.draft)) return;
         if (!(foreign && prev.draft === prev.base.body)) fail(`typed text '${prev.draft}' replaced`);
       };
       const render = () => {
@@ -185,13 +202,13 @@ describe('body editor host, random runs', () => {
       for (let step = 0; step < 60; step++) {
         switch (pick(11)) {
           case 0:
-            type(`${editor}.${++tick}`);
+            type(text(`${editor}.${++tick}`));
             break;
           case 1:
             if (editor.includes('.')) type(editor.slice(0, editor.lastIndexOf('.')));
             break;
           case 2:
-            current = { body: `f${++tick}`, etag: `e${tick}`, foreign: true };
+            current = { body: text(`f${++tick}`), etag: `e${tick}`, foreign: true };
             break;
           case 3:
             send(server(current.body, current.etag), current.foreign);
@@ -210,7 +227,7 @@ describe('body editor host, random runs', () => {
               if (request.sent.etag !== current.etag) request.result = 'refused';
               else {
                 if (current.foreign && !request.keepMine && !seen.has(current.body)) fail(`saved over unseen '${current.body}'`);
-                current = { body: request.sent.body, etag: `e${++tick}`, foreign: false };
+                current = { body: stored(request.sent.body), etag: `e${++tick}`, foreign: false };
                 request.result = 'written';
               }
             }
@@ -220,7 +237,7 @@ describe('body editor host, random runs', () => {
             // The reply may get lost, also before the server has seen the request.
             if (pick(4) === 0 || !request.result) send({ type: 'failed' });
             else if (request.result === 'refused') send({ type: 'conflict' });
-            else send({ type: 'saved', item: v(request.sent.body, current.foreign ? `w${tick}` : current.etag), sent: request.sent });
+            else send({ type: 'saved', item: v(stored(request.sent.body), current.foreign ? `w${tick}` : current.etag), sent: request.sent });
             request = null;
             break;
           case 9:

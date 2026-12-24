@@ -10,8 +10,8 @@ export * from './interaction-core';
 const OTHER_NAMES: Record<string, string> = {
   'app.help': 'help shortcuts legend',
   'item.open': 'preview',
-  'item.scope': 'only children focus',
-  'item.edit': 'set title description rename',
+  'item.scope': 'scope list to item only children focus',
+  'item.edit': 'edit item set title description rename',
   'item.complete': 'done finish close',
   'item.scrap': 'cancel drop',
   'item.delete': 'delete item remove trash'

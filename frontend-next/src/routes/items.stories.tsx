@@ -158,8 +158,34 @@ export const statePaletteSearch: Story = {
 export const statePaletteTheme: Story = {
   play: async ({ canvasElement }) => {
     const palette = await openPalette(canvasElement);
-    await userEvent.click(await within(palette).findByRole('option', { name: 'Theme…' }));
+    await userEvent.click(await within(palette).findByRole('option', { name: 'Theme' }));
     await within(palette).findByRole('option', { name: /^System/ });
+  }
+};
+
+/** Opens the palette on the open item of the URL with the keyboard. */
+const openOnItem = async () => {
+  await screen.findByRole('dialog', { name: 'Group the facets by what they narrow' }, LAZY);
+  await userEvent.keyboard('{Control>}k{/Control}');
+  return screen.findByRole('dialog', { name: 'Find an item or action' }, LAZY);
+};
+
+/** The palette over an open item: "Acts on" and the actions on it; a row that does not fit says why. */
+export const statePaletteItem: Story = {
+  parameters: { app: { url: '/items?item=demo-t013' } },
+  play: async () => {
+    const palette = await openOnItem();
+    await within(palette).findByRole('option', { name: /^Set status/ });
+  }
+};
+
+/** A step on the item: its statuses, the present one marked "now". */
+export const statePaletteStatus: Story = {
+  parameters: { app: { url: '/items?item=demo-t013' } },
+  play: async () => {
+    const palette = await openOnItem();
+    await userEvent.click(await within(palette).findByRole('option', { name: /^Set status/ }));
+    await within(palette).findByRole('option', { name: /now/ });
   }
 };
 

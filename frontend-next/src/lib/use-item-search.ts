@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ItemFilter } from '@/graphql/writes/generated';
 import { fetchItemIds, FilterRefused, type FetchIds } from './item-ids';
 import { useConnectionState } from './use-items';
 
@@ -6,7 +7,9 @@ import { useConnectionState } from './use-items';
 const PAUSE_MS = 200;
 
 export interface ItemSearch {
-  /** The text of this answer; while it differs from the asked one, the answer is outstanding. */
+  /** The filter of this answer as JSON; while it differs from the asked one (`searchKey`), the answer is outstanding. */
+  key: string;
+  /** The search text of this answer. */
   text: string;
   /** The hits of that text in the order of the server. */
   ids: readonly string[];
@@ -16,24 +19,29 @@ export interface ItemSearch {
   retry?: () => void;
 }
 
-const NONE: ItemSearch = { text: '', ids: [] };
+const NONE: ItemSearch = { key: '', text: '', ids: [] };
 
-/** The server search for `query`, asked once after a pause; `''` asks nothing. A lost connection asks again when it is back. */
-export function useItemSearch(query: string, fetchIds: FetchIds = fetchItemIds): ItemSearch {
+export const searchKey = (filter: ItemFilter | undefined) => (filter ? JSON.stringify(filter) : '');
+
+/** The server search for `filter`, asked once, a text after a pause; none asks nothing. A lost connection asks again when it is back. */
+export function useItemSearch(filter: ItemFilter | undefined, fetchIds: FetchIds = fetchItemIds): ItemSearch {
   const [answer, setAnswer] = useState(NONE);
   const [attempt, setAttempt] = useState(0);
   const live = useConnectionState() === 'live';
+  const key = searchKey(filter);
   useEffect(() => {
-    if (query === '') return setAnswer(NONE);
+    if (!key) return setAnswer(NONE);
+    const asked = JSON.parse(key) as ItemFilter;
+    const about = { key, text: asked.search ?? '' };
     const abort = new AbortController();
     const timer = setTimeout(() => {
-      fetchIds({ search: query }, abort.signal).then(
-        (ids) => !abort.signal.aborted && setAnswer({ text: query, ids }),
+      fetchIds(asked, abort.signal).then(
+        (ids) => !abort.signal.aborted && setAnswer({ ...about, ids }),
         (error: Error) => {
           if (abort.signal.aborted) return;
-          if (error instanceof FilterRefused) return setAnswer({ text: query, ids: [], error: `The search cannot read this text: ${error.message}` });
+          if (error instanceof FilterRefused) return setAnswer({ ...about, ids: [], error: `The search cannot read this text: ${error.message}` });
           setAnswer({
-            text: query,
+            ...about,
             ids: [],
             error: live ? 'The server did not answer.' : 'The server did not answer. The search runs again when the connection is back.',
             retry: () => {
@@ -43,11 +51,11 @@ export function useItemSearch(query: string, fetchIds: FetchIds = fetchItemIds):
           });
         }
       );
-    }, PAUSE_MS);
+    }, asked.search ? PAUSE_MS : 0);
     return () => {
       clearTimeout(timer);
       abort.abort();
     };
-  }, [query, fetchIds, live, attempt]);
+  }, [key, fetchIds, live, attempt]);
   return answer;
 }

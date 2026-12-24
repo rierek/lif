@@ -1,6 +1,6 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { CircleQuestionMark, ListTodo, Map, Palette, Search, Table2, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
 import { StatusLabel } from '@/components/item/status-label';
 import { TypeGlyph } from '@/components/item/type-glyph';
@@ -8,16 +8,26 @@ import { THEME } from '@/components/shell/theme';
 import { useThemeChoice, writeThemeChoice } from '@/components/theme-control/theme-store';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
+import { Toast } from '@/components/ui/toast';
 import { ToastRegion } from '@/components/ui/toast-region';
 import { useBreakpoint } from '@/lib/breakpoints';
+import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
-import { interaction, type InteractionId } from '@/lib/interactions';
+import { interaction, targetOf, type ActionTarget, type InteractionId } from '@/lib/interactions';
 import { byName, matches, orderHits } from '@/lib/palette';
 import { openStep } from '@/lib/use-item-sheet';
 import { focusList } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
-import { useItemSearch } from '@/lib/use-item-search';
+import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
+import type { ItemAsk } from './item-action-flow';
+import { usePaletteItem, type Entry, type ItemStep, type Said } from './palette-item';
+
+// The dialogs of the item menus, the same as a row's.
+const ItemActionFlow = lazyPart(() => import('./item-action-flow').then((m) => m.default));
+
+/** How long a message stays, in milliseconds. */
+const SHOWN_MS = 10_000;
 
 const SHOWN = 8;
 /** How long the typing rests before the result is said. */
@@ -28,8 +38,20 @@ const THEMES = [
   ['system', 'System']
 ] as const;
 
-/** An action row and the names it is found by. */
-type Entry = CommandPaletteRow & { other?: string };
+/** The item the palette acts on, by where the focus was before it opened (the five steps of the interaction map). */
+function targetAt(from: Element | null, open: readonly string[] | undefined, rows: ReadonlyMap<string, unknown>): ActionTarget {
+  const top = open?.at(-1) ?? null;
+  const row = from?.closest('[role="grid"] tr, [role="treegrid"] [role="row"]');
+  const at = row?.querySelector('[data-id]')?.getAttribute('data-id') ?? row?.getAttribute('data-key');
+  // ponytail: checked rows are read from the list; a list that drops rows from the DOM while scrolled would hide some.
+  const checked = new Set([...document.querySelectorAll('[role="grid"] tr[aria-selected="true"] [data-id]')].map((cell) => cell.getAttribute('data-id')!));
+  return targetOf({
+    drawerFocus: from?.closest('[data-swipe-direction]') ? top : null,
+    checked,
+    rowFocus: at && rows.has(at) ? at : null,
+    drawer: top
+  });
+}
 
 /**
  * The focus goes to the cursor row of the list or tree of the page that opened, once it is there; after half a second to what stands
@@ -70,15 +92,15 @@ function useAfterPause(text: string): string {
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 type PaletteFlowProps = {
-  /** A new object per opening: whether it is open and the text it starts with. */
-  ask: { open: boolean; text: string };
+  /** Whether it is open, the text it starts with and what had the focus before. */
+  ask: { open: boolean; text: string; from: Element | null };
   onClose: () => void;
   onHelp: () => void;
 };
 
 /**
- * The command palette of the app: the pages, the other form of the Items page, Theme, Show keys and the items the server search finds,
- * each as the interaction map names it. It loads on the first opening.
+ * The command palette of the app: the actions on the item in front of the person, the pages, the other form of the Items page, Theme,
+ * Show keys and the items the server search finds, each as the interaction map names it. It loads on the first opening.
  */
 export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) {
   const navigate = useNavigate();
@@ -90,18 +112,30 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const phone = useBreakpoint() === 'phone';
   const theme = useThemeChoice(THEME.storageKey);
   const [text, setText] = useState(ask.text);
-  const [themeStep, setThemeStep] = useState(false);
+  const [step, setStep] = useState<'theme' | ItemStep | null>(null);
+  const [target, setTarget] = useState(() => targetAt(ask.from, search.item, rows));
   const [seen, setSeen] = useState(ask);
   if (seen !== ask) {
     setSeen(ask);
-    if (ask.open) {
+    // Each opening starts fresh; the target does not change while it is open.
+    if (ask.open && !seen.open) {
       setText(ask.text);
-      setThemeStep(false);
-    }
+      setStep(null);
+      setTarget(targetAt(ask.from, search.item, rows));
+    } else if (ask.open) setText(ask.text);
   }
+  const themeStep = step === 'theme';
 
-  const query = themeStep || !ask.open ? '' : text.trim();
-  const found = useItemSearch(query);
+  const query = step || !ask.open ? '' : text.trim();
+  const found = useItemSearch(query ? { search: query } : undefined);
+  const [message, setMessage] = useState<(Said & { count: number }) | null>(null);
+  const tell = useCallback((next: Said) => setMessage((last) => ({ ...next, count: (last?.count ?? 0) + 1 })), []);
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(null), SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [message]);
+  const [asked, setAsked] = useState<ItemAsk | null>(null);
   // A row that ran and moved the focus elsewhere: the palette then does not give it back to where it was.
   const moved = useRef(false);
   // Enter before the answer: the first hit of the present text opens when it arrives.
@@ -110,8 +144,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     if (ask.open) {
       moved.current = false;
       waiting.current = false;
+      item.reset();
     }
-  }, [ask]);
+  }, [ask.open]); // eslint-disable-line react-hooks/exhaustive-deps -- once per opening
 
   const close = () => {
     waiting.current = false;
@@ -122,6 +157,21 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     close();
     void Promise.resolve(to()).then(focus);
   };
+  const item = usePaletteItem({
+    target,
+    open: ask.open,
+    text,
+    setText,
+    step: themeStep ? null : step,
+    setStep,
+    close,
+    leave: go,
+    ask: (kind, id) => setAsked({ kind, id, opener: ask.from as HTMLElement | null }),
+    say: tell,
+    onItems,
+    search,
+    phone
+  });
   const openItem = (id: string) =>
     go(() => navigate(onItems ? { to: '.', ...openStep(search.item ?? [], id) } : { to: '/items', ...openStep([], id) }));
 
@@ -141,7 +191,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     action('go.trash', Trash2, () => go(() => navigate({ to: '/trash' }), focusMain))
   ];
   const appRows: Entry[] = [
-    action('app.theme', Palette, () => setThemeStep(true), { name: `${interaction('app.theme').label}…` }),
+    action('app.theme', Palette, () => setStep('theme')),
     // The dialog opens after the palette gave the focus back, so that it returns there too.
     action('app.help', CircleQuestionMark, () => (close(), setTimeout(onHelp, 50)))
   ];
@@ -163,8 +213,12 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     const values = THEMES.filter(([, label]) => matches(text, label)).map((value) => themeRow(value, value[1]));
     groups = values.length ? [{ id: 'theme', heading: interaction('app.theme').label, rows: values }] : [];
     if (!values.length) empty = `No theme matches “${text}”.`;
+  } else if (item.view) {
+    groups = item.view.rows.length ? [{ id: item.view.step.id, heading: item.view.heading, rows: item.view.rows }] : [];
+    empty = item.view.empty;
   } else if (!query) {
     groups = [
+      { id: 'item', heading: 'Item', rows: item.rows },
       { id: 'go', heading: 'Go to', rows: goTo },
       { id: 'app', heading: 'App', rows: appRows }
     ];
@@ -172,10 +226,10 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     // Values are found directly from two letters on.
     const values = query.length < 2 ? [] : THEMES.map((value) => themeRow(value, `${interaction('app.theme').label}: ${value[1]}`));
     const actions = byName(
-      [...goTo, ...appRows, ...values].filter((row) => matches(query, row.name, row.other)),
+      [...item.findable(query), ...goTo, ...appRows, ...values].filter((row) => matches(query, row.name, row.other)),
       query
     );
-    const fresh = found.text === query;
+    const fresh = found.key === searchKey({ search: query });
     const hits = orderHits(
       found.ids.flatMap((id) => rows.get(id) ?? []),
       found.text
@@ -212,7 +266,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const said = useAfterPause(ask.open ? result : '');
 
   useEffect(() => {
-    if (!waiting.current || found.text !== query) return;
+    if (!waiting.current || !query || found.text !== query) return;
     waiting.current = false;
     const first = orderHits(
       found.ids.flatMap((id) => rows.get(id) ?? []),
@@ -223,8 +277,29 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
 
   return (
     <>
-    {/* Mounted with the palette and empty at first, so that what arrives in it is announced. */}
-    <ToastRegion announce={said} />
+    {/* The messages of the palette, in this one place. Mounted with it and empty at first, so that what arrives is announced. */}
+    <ToastRegion announce={said}>
+      {asked && (
+        <Suspense fallback={null}>
+          <ItemActionFlow ask={asked} path={search.item ?? []} onKeep={(keep) => void navigate({ to: '.', search: (prev) => ({ ...prev, item: keep > 0 ? search.item!.slice(0, keep) : undefined }) })} />
+        </Suspense>
+      )}
+      {message && (
+        <Toast
+          key={message.count}
+          message={message.message}
+          onUndo={
+            message.undo &&
+            (() => {
+              const undo = message.undo!;
+              setMessage(null);
+              undo();
+            })
+          }
+          onDismiss={() => setMessage(null)}
+        />
+      )}
+    </ToastRegion>
     <CommandPalette
       open={ask.open}
       onOpenChange={(open) => !open && close()}
@@ -234,8 +309,14 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
         setText(next);
       }}
       groups={groups}
-      step={themeStep ? { id: 'theme', label: interaction('app.theme').label, placeholder: 'Choose a theme', activeRowId: `theme:${theme}` } : undefined}
-      onStepBack={() => setThemeStep(false)}
+      step={themeStep ? { id: 'theme', label: interaction('app.theme').label, placeholder: 'Choose a theme', activeRowId: `theme:${theme}` } : item.view?.step}
+      onStepBack={() => {
+        item.reset();
+        setStep(null);
+      }}
+      context={themeStep ? undefined : item.context}
+      notice={item.notice}
+      foot={item.view?.foot}
       empty={empty}
       onEnterWithoutRow={() => (waiting.current = query !== '')}
       onRowMove={() => (waiting.current = false)}

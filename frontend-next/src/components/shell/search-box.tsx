@@ -1,11 +1,14 @@
 import { Search } from 'lucide-react';
-import type { KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { interactionLabel } from '@/lib/interaction-core';
 
 export type SearchBoxProps = {
-  /** Open the command palette; `text` is what was typed on the box, to stand in its field. */
-  onFind: (text: string) => void;
+  /**
+   * Open the command palette; `text` is what was typed on the box, to stand in its field. `before` had the focus before the box took
+   * it: the palette acts on the item there.
+   */
+  onFind: (text: string, before?: Element) => void;
   /** Load the code of the palette ahead of the press. */
   onPreload?: () => void;
 };
@@ -15,10 +18,11 @@ export type SearchBoxProps = {
  * A character typed on it opens the palette with that character, so who takes it for a field runs no single-letter key.
  */
 export function SearchBox({ onFind, onPreload }: SearchBoxProps) {
+  const before = useRef<Element>(undefined);
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key.length !== 1 || event.key === ' ' || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
-    onFind(event.key === ':' ? '' : event.key);
+    onFind(event.key === ':' ? '' : event.key, before.current);
   };
   return (
     <Button
@@ -27,9 +31,12 @@ export function SearchBox({ onFind, onPreload }: SearchBoxProps) {
       aria-keyshortcuts="Control+K Meta+K :"
       // On a phone it takes the room between the word mark and the connection state.
       className="min-w-0 shrink justify-start max-md:flex-1 md:w-80"
-      onClick={() => onFind('')}
+      onClick={() => onFind('', before.current)}
       onKeyDown={onKeyDown}
-      onFocus={onPreload}
+      onFocus={(event) => {
+        before.current = event.relatedTarget ?? undefined;
+        onPreload?.();
+      }}
       onPointerEnter={onPreload}
     >
       <span className="truncate text-text-muted">{interactionLabel('app.palette')}</span>

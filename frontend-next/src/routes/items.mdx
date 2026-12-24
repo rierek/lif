@@ -273,6 +273,34 @@ The step that chooses the theme.
 
 None recorded.
 
+### PaletteItem
+
+#### Purpose
+
+The palette over an open item: what it acts on and the actions that are built.
+
+#### Preview
+
+<Canvas of={Stories.statePaletteItem} />
+
+#### Decisions & Information
+
+The item is the one a single key would act on; a row the rules refuse stays and says why. Writing rows are off under one reason while nothing can be written.
+
+### PaletteStatus
+
+#### Purpose
+
+A step of the palette: a value of the item is chosen and written at once.
+
+#### Preview
+
+<Canvas of={Stories.statePaletteStatus} />
+
+#### Decisions & Information
+
+A write closes the palette and offers Undo in a message; a refusal keeps the step.
+
 ## Accessibility
 
 Landmarks from the AppShell (`aside`, `banner`, `main`); the search box "Find an item or action" is the first stop of the top bar, `Mod+K` (and `:` outside a text field) opens the command palette from anywhere, `?` the legend and keys; one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. A relation opened from the sheet gives the focus to the title of the new drawer; closing it gives the focus to the title of the drawer below. A spine is a button named "Back to" and the title of the step, and in the expanded view the steps of the path are buttons in a navigation named Path. On a phone the side sheet is a modal bottom sheet over the list.

@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark } from 'lucide-react';
-import { Suspense, useCallback, useContext, useMemo, useState } from 'react';
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
@@ -21,6 +21,7 @@ import { ToastRegion } from '@/components/ui/toast-region';
 import { Text } from '@/components/ui/text';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
+import { onEditRequest } from '@/lib/edit-request';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
@@ -136,6 +137,9 @@ export function ItemsPage() {
     if (at >= 0) sheet.keep(at + 1);
     else sheet.open(id);
   };
+  const editLatest = useRef(edit);
+  editLatest.current = edit;
+  useEffect(() => onEditRequest((id) => editLatest.current(id)), []);
   // With every step kept, a navigation was held and the person went on editing: what waited for it is over.
   const keep = (count: number) => {
     if (count >= sheet.path.length) setEditNext(null);

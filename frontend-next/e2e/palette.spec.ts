@@ -117,7 +117,7 @@ test.describe('command palette', () => {
     await lif.create('Alpha');
     await app.goto('/items');
     await open(page);
-    await expect(palette(page).getByRole('option')).toHaveText([/^Show as roadmap/, /^Search this list/, /^Items/, /^Trash/, /^Theme…/, /^Show keys/]);
+    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item or put the focus on a row/, /^Show as roadmap/, /^Search this list/, /^Items/, /^Trash/, /^Theme/, /^Show keys/]);
     await option(page, 'Show as roadmap').click();
     await expect(page).toHaveURL(/roadmap/);
     await expect(app.roadmap.grid()).toBeVisible();
@@ -135,12 +135,12 @@ test.describe('command palette', () => {
     await option(page, 'Trash').click();
     await expect(page).toHaveURL(/\/trash$/);
     await open(page);
-    await expect(palette(page).getByRole('option')).toHaveText([/^Items/, /^Roadmap/, /^Trash/, /^Theme…/, /^Show keys/]);
+    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item or put the focus on a row/, /^Items/, /^Roadmap/, /^Trash/, /^Theme/, /^Show keys/]);
     await option(page, 'Roadmap').click();
     await expect(page).toHaveURL(/roadmap/);
 
     await open(page);
-    await option(page, 'Theme…').click();
+    await option(page, 'Theme').click();
     await expect(field(page)).toHaveAccessibleName('Find an item or action: Theme');
     await option(page, /^Dark/).click();
     await expect(palette(page)).toBeHidden();

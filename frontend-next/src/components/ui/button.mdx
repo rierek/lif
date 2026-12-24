@@ -76,6 +76,8 @@ flowchart LR
   Button -->|"appearance=outline"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
+  PaletteItem["PaletteItem (Page)"]
+  Button -->|"appearance=outline, size=small"| PaletteItem
   ParentField["ParentField (Molecule)"]
   Button -->|"appearance=link, size=small, label=Remove parent"| ParentField
   Popover["Popover (Molecule)"]

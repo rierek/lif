@@ -35,9 +35,9 @@ export function Root() {
   const [help, setHelp] = useState<boolean>();
   const overlays = useMemo<AppOverlays>(() => ({ openHelp: () => setHelp(true), preloadHelp: () => void loadHelp() }), []);
   // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
-  const [palette, setPalette] = useState<{ open: boolean; text: string } | null>(null);
-  const find = (text: string) => setPalette((last) => ({ open: true, text: last?.open ? last.text + text : text }));
-  const closePalette = () => setPalette({ open: false, text: '' });
+  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null } | null>(null);
+  const find = (text: string, from = document.activeElement) => setPalette((last) => (last?.open ? { ...last, text: last.text + text } : { open: true, text, from }));
+  const closePalette = () => setPalette((last) => last && { ...last, open: false });
   useShortcuts({
     'app.help': () => !dialogOpen() && overlays.openHelp(),
     // Pressed again it closes; `:` only opens. While another dialog asks something, nothing happens, in the browser neither.

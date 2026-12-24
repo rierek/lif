@@ -21,6 +21,7 @@ import type { ItemAction } from '@/lib/interaction-core';
 import { lazyPart } from '@/lib/lazy-part';
 import type { ItemEdit } from '@/lib/use-item-edit';
 import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
+import { FORM_FIRST, itemOffs } from '@/lib/item-off';
 import { useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { ItemMeta } from './item-meta';
@@ -49,7 +50,6 @@ export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'lead' | 'meta' 
 };
 
 /** The status menu is off while the form holds changes: a status pick would send them with it. */
-const FORM_FIRST = 'Save or cancel the changes of the form first.';
 
 /**
  * The side sheet of one item (owner pick D). Above its title the type, the priority and the ID (ItemMeta) with the pencil and the item
@@ -86,9 +86,13 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
   const reason = write.disabledReason && DISABLED_TEXT[write.disabledReason];
   const itemOff = write.disabledReason === 'conflict' || write.disabledReason === 'not-live' ? DISABLED_TEXT[write.disabledReason] : dirty ? FORM_FIRST : null;
   useEffect(() => {
-    if (!onItemOff) return;
-    onItemOff(id, itemOff);
-    return () => onItemOff(id, null);
+    // The command palette reads it too.
+    if (itemOff) itemOffs.set(id, itemOff);
+    onItemOff?.(id, itemOff);
+    return () => {
+      itemOffs.delete(id);
+      onItemOff?.(id, null);
+    };
   }, [onItemOff, id, itemOff]);
   const banner = conflictBannerProps(
     write.view,

@@ -28,10 +28,10 @@ export const interactionTyping: Story = {
   play: async ({ canvasElement, args }) => {
     const box = within(canvasElement).getByRole('button', { name: 'Find an item or action' });
     await userEvent.click(box);
-    await expect(args.onFind).toHaveBeenLastCalledWith('');
+    await expect(args.onFind).toHaveBeenLastCalledWith('', undefined);
     await userEvent.keyboard('s');
-    await expect(args.onFind).toHaveBeenLastCalledWith('s');
+    await expect(args.onFind).toHaveBeenLastCalledWith('s', undefined);
     await userEvent.keyboard(':');
-    await expect(args.onFind).toHaveBeenLastCalledWith('');
+    await expect(args.onFind).toHaveBeenLastCalledWith('', undefined);
   }
 };

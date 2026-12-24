@@ -44,6 +44,8 @@ flowchart LR
   Alert --> ItemSideSheet
   ItemToolbar["ItemToolbar (Organism)"]
   Alert --> ItemToolbar
+  PaletteItem["PaletteItem (Page)"]
+  Alert -->|"appearance=banner"| PaletteItem
   WriteNotice["WriteNotice (Molecule)"]
   Alert -->|"appearance=banner, heading=This item left the list (deleted or archived on disk). Your change was not saved."| WriteNotice
   classDef self stroke-width:3px

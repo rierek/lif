@@ -142,6 +142,8 @@ export interface ItemWriter {
   missingExtra(id: string, etag: string): ItemPatch;
   /** Drops the draft and the message of a failure or of an item that is gone. */
   dismiss(id: string): void;
+  /** The version the file has: that of our last write until its live event is here, else that of the row. */
+  version(id: string): string | undefined;
 }
 
 export function createItemWriter({ store, mutator, drafts = createDrafts(store) }: { store: LiveStore; mutator: Mutator; drafts?: Drafts }): ItemWriter {
@@ -321,6 +323,10 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       s.conflicted = false;
       drafts.rebase(id, r.etag); // notifies
       await writer.save(id);
+    },
+    version(id) {
+      const s = slots.get(id);
+      return (s && landedOf(id, s)?.etag) ?? row(id)?.etag;
     },
     dismiss(id) {
       const s = slot(id);

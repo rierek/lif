@@ -2,7 +2,8 @@ import { CombinedError, type Client } from 'urql';
 import { describe, expect, it, vi } from 'vitest';
 import type { ItemRowFragment } from '@/graphql/generated';
 import { StaleError } from '@/lib/connection';
-import { BatchError, ConflictError, WriteError, createMutator, type Mutator } from '@/lib/mutate';
+import { BatchError, ConflictError, NoAnswerError, WriteError, createMutator, raise, type Mutator } from '@/lib/mutate';
+import { timedFetch } from '@/lib/write-fetch';
 
 const row = (title: string, etag: string): ItemRowFragment => ({
   id: 'x-1',
@@ -167,5 +168,32 @@ describe('complete and scrap', () => {
       { id: 'x-1', summary: 'done', commit: 'HEAD', ifMatch: 'e1' },
       { id: 'x-1', reason: 'not needed', ifMatch: 'e1' }
     ]);
+  });
+});
+
+describe('a write with a silent server', () => {
+  it('ends its request after 30 s and says that it may have been saved', async () => {
+    vi.useFakeTimers();
+    const silent: typeof fetch = (_input, init) => new Promise((_, reject) => init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason)));
+    try {
+      const failed = timedFetch(silent)('/api/graphql', {}).then(
+        () => undefined,
+        (error: Error) => error
+      );
+      await vi.advanceTimersByTimeAsync(29_999);
+      let ended = false;
+      void failed.then(() => (ended = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(ended).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const networkError = await failed;
+      const wrote = vi.fn();
+      const answered = () => raise({ wrote }, new CombinedError({ networkError }));
+      expect(answered).toThrow(NoAnswerError);
+      expect(answered).toThrow('No answer from the server. The change may have been saved.');
+      expect(wrote).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

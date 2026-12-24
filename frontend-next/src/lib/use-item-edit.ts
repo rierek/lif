@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ItemPatch } from '@/lib/live-store';
+import { NoAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { itemWriter, useItemWrite, type ItemWrite } from '@/lib/use-item-write';
 
@@ -21,6 +22,10 @@ export interface ItemEdit {
   newParent: NewParent | null;
   /** A save runs. */
   saving: boolean;
+  /** A way out waits for the write that runs. */
+  leaving: boolean;
+  /** The last save got no answer: it may have been written (`error` says so). */
+  unanswered: boolean;
   /** A save that keeps the form open went through, and nothing changed since. */
   saved: boolean;
   /** Counts up when the message above the fields is to be seen and focused: the person's own save ended there, or they asked. */
@@ -71,6 +76,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   const [newParent, setNewParent] = useState<NewParent | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unanswered, setUnanswered] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [asking, setAsking] = useState<'form' | 'sheet' | null>(null);
   const [saved, setSaved] = useState(false);
   const [attention, setAttention] = useState(0);
@@ -80,6 +87,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     setNewParent(null);
     setSaving(false);
     setError(null);
+    setUnanswered(false);
+    setLeaving(false);
     setAsking(null);
     setSaved(false);
   }
@@ -110,11 +119,13 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
         blockerFn: ({ currentLocation, nextLocation }) => {
           if (!holding.current || openItems(currentLocation.search) === openItems(nextLocation.search)) return false;
           // `true` holds the navigation.
-          if (running.current)
+          if (running.current) {
+            setLeaving(true);
             return running.current.then((done) => {
               if (!done) host.current.stayed();
               return !done;
             });
+          }
           return new Promise<boolean>((resolve) =>
             setAnswer(() => (go: boolean) => {
               setAnswer(null);
@@ -141,6 +152,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     if (!keepChange) write.reload();
     setNewParent(null);
     setError(null);
+    setUnanswered(false);
     setAsking(null);
     setSaved(false);
     onEditingChange(false);
@@ -154,20 +166,25 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   const track = async (job: Promise<boolean>) => {
     running.current = job;
     await job;
-    if (running.current === job) running.current = null;
+    if (running.current !== job) return;
+    running.current = null;
+    setLeaving(false);
   };
   /** With a write running, `then` waits for it and happens when nothing is left to write; says whether one runs. */
   const afterWrite = (then: () => void) => {
-    void running.current?.then((done) => {
+    if (!running.current) return false;
+    setLeaving(true);
+    void running.current.then((done) => {
       if (done && item.current === id) then();
     });
-    return running.current !== null;
+    return true;
   };
   /** The one write of the form; it answers whether nothing is left to write. */
   const send = async (stay: boolean): Promise<boolean> => {
     setSaving(true);
     setSaved(false);
     setError(null);
+    setUnanswered(false);
     const sent = changes.current;
     let created: string | undefined;
     try {
@@ -200,6 +217,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       if (item.current !== id) return false;
       kept.current = false;
       setError((created ?? '') + messageOf(failure));
+      setUnanswered(failure instanceof NoAnswerError);
       setAttention((n) => n + 1);
       return false;
     } finally {
@@ -213,6 +231,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     dirty,
     newParent,
     saving,
+    leaving,
+    unanswered,
     saved,
     attention,
     error,

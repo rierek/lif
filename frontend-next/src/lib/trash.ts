@@ -5,7 +5,7 @@ import {
   type RestoreItemMutation,
   type TrashedItemsQuery
 } from '@/graphql/writes/generated';
-import { client, connection } from '@/lib/client';
+import { client, connection, writeContext } from '@/lib/client';
 import { raise } from '@/lib/mutate';
 
 export type TrashedItem = TrashedItemsQuery['trashedItems'][number];
@@ -22,7 +22,7 @@ export async function loadTrash(): Promise<TrashedItem[]> {
 /** Brings an item back. The live feed shows it again; the links it could not re-add are returned. */
 export async function restoreItem(id: string): Promise<{ title: string; lost: LostLink[] }> {
   connection.assertWritable();
-  const result = await client.mutation(RestoreItemDocument, { id }).toPromise();
+  const result = await client.mutation(RestoreItemDocument, { id }, writeContext).toPromise();
   raise(connection, result.error);
   const { item, notRestoredLinks } = result.data!.restoreItem;
   return { title: item.title, lost: notRestoredLinks };
@@ -34,7 +34,7 @@ export async function restoreItem(id: string): Promise<{ title: string; lost: Lo
  */
 export async function emptyTrash(before: string): Promise<number> {
   connection.assertWritable();
-  const result = await client.mutation(EmptyTrashDocument, { before }).toPromise();
+  const result = await client.mutation(EmptyTrashDocument, { before }, writeContext).toPromise();
   raise(connection, result.error);
   return result.data!.emptyTrash;
 }

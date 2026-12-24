@@ -1,5 +1,5 @@
 import type { Draft, ItemPatch, LiveStore, Row } from '@/lib/live-store';
-import { ConflictError, type Mutator } from '@/lib/mutate';
+import { ConflictError, NoAnswerError, type Mutator } from '@/lib/mutate';
 import { createDrafts, type Drafts } from '@/lib/drafts';
 import { mergePatch, without, type ListKey } from '@/lib/patch-merge';
 
@@ -81,7 +81,7 @@ export type WriteView =
   | { state: 'idle' }
   | { state: 'saving' }
   | { state: 'conflict'; differences: Difference[] }
-  | { state: 'failed'; message: string }
+  | { state: 'failed'; message: string; unanswered?: true }
   | { state: 'gone'; patch: ItemPatch };
 
 const IDLE: WriteView = { state: 'idle' };
@@ -103,7 +103,7 @@ interface Slot {
   waiting: ItemPatch;
   /** The server refused the last write with a conflict. */
   conflicted: boolean;
-  failure?: string;
+  failure?: Error;
   /**
    * The server holds `patch` under `etag`, but the row of the store is still the one with etag `stale`: the live event of our own write
    * has not come. Until it does, the patch stays on screen, the row's old etag is no foreign change, and a new edit starts from `etag`.
@@ -159,7 +159,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     const draft = drafts.get(id);
     const r = row(id);
     if (draft && !r) return { state: 'gone', patch: draft.patch };
-    if (s.failure !== undefined) return { state: 'failed', message: s.failure };
+    if (s.failure) return { state: 'failed', message: s.failure.message, ...(s.failure instanceof NoAnswerError && { unanswered: true as const }) };
     if (!draft || !r || isEmpty(draft.patch)) return IDLE;
     if (moved(id, s, r, draft) && !settledBy(r, draft.patch)) return { state: 'conflict', differences: differences(r, draft.patch) };
     return IDLE;
@@ -208,7 +208,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       if (error instanceof ConflictError) s.conflicted = true;
       else if (keepOnRefusal) refused = { error };
       else {
-        s.failure = error instanceof Error ? error.message : String(error);
+        s.failure = error instanceof Error ? error : new Error(String(error));
         drafts.discard(id);
       }
     }

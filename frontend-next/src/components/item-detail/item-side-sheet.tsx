@@ -163,7 +163,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
               onCreateParent={edit.createParent}
               banner={notices}
               bannerFocus={edit.attention}
-              facts={{ reason: write.disabledReason, saving: edit.saving || write.view.state === 'saving', refused: edit.error !== null, dirty, saved: edit.saved }}
+              facts={{ reason: write.disabledReason, saving: edit.saving || write.view.state === 'saving', leaving: edit.leaving, unanswered: edit.unanswered, refused: edit.error !== null, dirty, saved: edit.saved }}
               onShowMessage={edit.showMessage}
               onSaveStay={() => void edit.save(true)}
               disabled={reason}

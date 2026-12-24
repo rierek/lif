@@ -266,6 +266,34 @@ test.describe('ways out of a changed form', () => {
     await expect(app.edit.title()).toHaveValue('Refused words');
   });
 
+  test('a server that never answers: leaving waits and says so, the save ends after 30 s, and the form stays and asks again', async ({ page, lif, app }) => {
+    await page.clock.install();
+    await answerWrites(page, 'UpdateItem', async () => {});
+    await edit(lif, app, 'Silent server');
+    await app.edit.title().fill('Into the silence');
+    await app.edit.save().click();
+    await app.edit.cancel().click();
+    await expect(stateLine(app)).toHaveText('Saving. The form closes after the answer.');
+    await page.clock.fastForward(30_000);
+    await expect(app.edit.form().getByRole('alert')).toContainText('No answer from the server. The change may have been saved.');
+    await expect(app.edit.title()).toHaveValue('Into the silence');
+    await app.items.closeButton().click();
+    await expect(question(page)).toBeVisible();
+  });
+
+  test('a one-click status change that never gets an answer says that it may have been saved', async ({ page, lif, app }) => {
+    await page.clock.install();
+    await answerWrites(page, 'UpdateItem', async () => {});
+    const id = await lif.create('Silent status');
+    await app.goto(`/items?item=${id}`);
+    await app.edit.pick('Status', 'in-progress');
+    await page.clock.fastForward(30_000);
+    const notice = app.items.drawer().getByTestId('write-notice');
+    await expect(notice).toContainText('No answer from the server.');
+    await expect(notice).toContainText('The change may have been saved.');
+    await expect(notice).not.toContainText('not saved');
+  });
+
   test('Back while a save runs waits for the answer and then goes back', async ({ page, lif, app }) => {
     const answer = await heldSave(page);
     await lif.create('Back while saving');

@@ -221,6 +221,9 @@ export const wsClient = {
 /** No socket: the feed is `live` once its first snapshot arrives, and nothing closes it. */
 export const connection = createConnection({ on: () => () => {}, terminate() {}, ping() {} });
 
+/** The writes of the fixtures answer at once: nothing to end. */
+export const writeContext = { fetch: fakeFetch };
+
 export const client = new Client({ url: 'fake:graphql', exchanges: [fetchExchange], fetch: fakeFetch, preferGetMethod: false });
 
-export const mutator = createMutator(client, connection);
+export const mutator = createMutator(client, connection, writeContext);

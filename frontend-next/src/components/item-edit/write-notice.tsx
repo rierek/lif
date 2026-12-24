@@ -24,8 +24,8 @@ export function WriteNotice({ view, onDismiss }: WriteNoticeProps) {
   );
   if (view.state === 'failed') {
     return (
-      <Alert appearance="banner" heading="The change was not saved." actions={dismiss} data-testid="write-notice">
-        {view.message}
+      <Alert appearance="banner" heading={view.unanswered ? 'No answer from the server.' : 'The change was not saved.'} actions={dismiss} data-testid="write-notice">
+        {view.unanswered ? 'The change may have been saved.' : view.message}
       </Alert>
     );
   }

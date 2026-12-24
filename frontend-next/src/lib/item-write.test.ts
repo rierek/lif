@@ -340,6 +340,48 @@ describe('writer', () => {
     expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
   });
 
+  it('keeps both of two changed extra keys; a set and a removal of one key cancel each other', () => {
+    const t = setup();
+    t.writer.edit('x-1', { setExtra: [{ key: 'goal', value: 'a' }] });
+    t.writer.edit('x-1', { setExtra: [{ key: 'owner', value: 'b' }] });
+    t.writer.edit('x-1', { setExtra: [{ key: 'goal', value: 'c' }] });
+    expect(t.drafts.get('x-1')?.patch).toEqual({ setExtra: [{ key: 'goal', value: 'c' }, { key: 'owner', value: 'b' }] });
+    t.writer.edit('x-1', { unsetExtra: ['goal'] });
+    expect(t.drafts.get('x-1')?.patch).toEqual({ setExtra: [{ key: 'owner', value: 'b' }], unsetExtra: ['goal'] });
+    t.writer.edit('x-1', { setExtra: [{ key: 'goal', value: 'd' }] });
+    expect(t.drafts.get('x-1')?.patch).toEqual({ setExtra: [{ key: 'owner', value: 'b' }, { key: 'goal', value: 'd' }] });
+    t.writer.forgetExtra('x-1', 'goal');
+    t.writer.forgetExtra('x-1', 'owner');
+    expect(t.drafts.get('x-1')).toBeUndefined();
+  });
+
+  it('does not drop a draft of extra keys alone on a change from outside: it is a conflict', () => {
+    const t = setup();
+    t.writer.edit('x-1', { setExtra: [{ key: 'goal', value: 'mine' }] });
+    t.foreign({ title: 'theirs' });
+    expect(t.writer.view('x-1')).toEqual({ state: 'conflict', differences: [] });
+    expect(t.writer.unsaved('x-1')).toBe(true);
+    expect(t.drafts.get('x-1')?.patch).toEqual({ setExtra: [{ key: 'goal', value: 'mine' }] });
+  });
+
+  it('knows which extra keys data read before its own writes lacks', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { setExtra: [{ key: 'goal', value: 'one' }] });
+    const first = t.writer.save('x-1');
+    t.answer();
+    await first;
+    t.live();
+    t.writer.edit('x-1', { unsetExtra: ['owner'] });
+    const second = t.writer.save('x-1');
+    t.answer();
+    await second;
+    t.live();
+    const both = { setExtra: [{ key: 'goal', value: 'one' }], unsetExtra: ['owner'] };
+    expect(t.writer.missingExtra('x-1', 'e1')).toEqual(both);
+    expect(t.writer.missingExtra('x-1', 'e2')).toEqual(both);
+    expect(t.writer.missingExtra('x-1', 'e3')).toEqual({});
+  });
+
   it('returns the same view object while nothing changed', () => {
     const t = setup();
     t.writer.edit('x-1', { title: 'mine' });

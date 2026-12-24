@@ -26,6 +26,8 @@ flowchart LR
   FormField["FormField (Molecule)"]:::self
   Text["Text (Atom)"]
   Text -->|"variant=meta, variant=label"| FormField
+  ExtraKeysField["ExtraKeysField (Molecule)"]
+  FormField -->|"label=Extra keys"| ExtraKeysField
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   FormField -->|"label=Summary, hint=Added to the end of the description., label=Commit"| ItemCloseDialog
   ItemEditForm["ItemEditForm (Organism)"]

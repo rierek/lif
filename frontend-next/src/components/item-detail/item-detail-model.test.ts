@@ -79,10 +79,10 @@ describe('linkedTo', () => {
 });
 
 describe('extraEntries', () => {
-  it('sorts by key, keeps a string plain and shows any other value as JSON', () => {
+  it('sorts by key, keeps a string plain and shows a list or a map as indented lines', () => {
     expect(extraEntries({ z: 'text', a: 3, m: { k: [1] }, n: null, t: true })).toEqual([
       { key: 'a', value: '3' },
-      { key: 'm', value: '{"k":[1]}' },
+      { key: 'm', value: 'k:\n  - 1' },
       { key: 'n', value: 'null' },
       { key: 't', value: 'true' },
       { key: 'z', value: 'text' }

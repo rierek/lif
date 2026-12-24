@@ -1,7 +1,7 @@
 import type { Draft, ItemPatch, LiveStore, Row } from '@/lib/live-store';
-import { ConflictError, type Mutator } from '@/lib/mutate';
+import { ConflictError, NoAnswerError, type Mutator } from '@/lib/mutate';
 import { createDrafts, type Drafts } from '@/lib/drafts';
-import { mergePatch, without, type ListKey } from '@/lib/patch-merge';
+import { mergePatch, without, withoutExtraKey, type ListKey } from '@/lib/patch-merge';
 
 const isEmpty = (patch: ItemPatch) => Object.values(patch).every((v) => v === undefined);
 
@@ -32,9 +32,9 @@ export function applyPatch(row: Row, patch: ItemPatch): Row {
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-/** True when the row already holds every value of the patch. A patch with a body is never settled: the row does not carry the body. */
+/** True when the row already holds every value of the patch. A patch with a body or extra keys is never settled: the row carries neither. */
 export function settledBy(row: Row, patch: ItemPatch): boolean {
-  if (patch.body !== undefined || patch.bodyMod !== undefined) return false;
+  if (patch.body !== undefined || patch.bodyMod !== undefined || patch.setExtra || patch.unsetExtra) return false;
   const after = applyPatch(row, patch);
   return (
     after.title === row.title &&
@@ -63,7 +63,8 @@ export function differences(row: Row & { body?: string }, patch: ItemPatch): Dif
   const after: Record<string, unknown> = { ...applyPatch(row, patch), ...(patch.body === undefined ? {} : { body: patch.body }) };
   const fields = new Set<string>();
   for (const key of Object.keys(patch) as (keyof ItemPatch)[]) {
-    if (patch[key] === undefined) continue;
+    // The extra keys are not in the row: who shows them compares them with what it has read.
+    if (patch[key] === undefined || key === 'setExtra' || key === 'unsetExtra') continue;
     if (key === 'addTags' || key === 'removeTags' || key === 'tags') fields.add('tags');
     else if (key === 'addBlocking' || key === 'removeBlocking') fields.add('blockingIds');
     else if (key === 'addBlockedBy' || key === 'removeBlockedBy') fields.add('blockedByIds');
@@ -81,7 +82,7 @@ export type WriteView =
   | { state: 'idle' }
   | { state: 'saving' }
   | { state: 'conflict'; differences: Difference[] }
-  | { state: 'failed'; message: string }
+  | { state: 'failed'; message: string; unanswered?: true }
   | { state: 'gone'; patch: ItemPatch };
 
 const IDLE: WriteView = { state: 'idle' };
@@ -103,12 +104,14 @@ interface Slot {
   waiting: ItemPatch;
   /** The server refused the last write with a conflict. */
   conflicted: boolean;
-  failure?: string;
+  failure?: Error;
   /**
    * The server holds `patch` under `etag`, but the row of the store is still the one with etag `stale`: the live event of our own write
    * has not come. Until it does, the patch stays on screen, the row's old etag is no foreign change, and a new edit starts from `etag`.
    */
   landed?: { patch: ItemPatch; stale: string; etag: string };
+  /** The extra keys our own writes changed: from any of the versions `before`, the file is now at `etag`. */
+  extra?: { patch: ItemPatch; before: readonly string[]; etag: string };
   view?: { inputs: unknown[]; value: WriteView };
   shown?: { inputs: unknown[]; value: ItemPatch };
 }
@@ -133,6 +136,10 @@ export interface ItemWriter {
   keepMine(id: string): Promise<void>;
   /** Takes `keys` out of the draft and out of what waits for the write in flight; the rest of the change stays. */
   drop(id: string, keys: readonly (keyof ItemPatch)[]): void;
+  /** Takes the change of one extra key out of the draft and out of what waits: the stored value stays. */
+  forgetExtra(id: string, key: string): void;
+  /** The extra keys of our own writes that data read at version `etag` lacks: the row moves before that data is asked again. */
+  missingExtra(id: string, etag: string): ItemPatch;
   /** Drops the draft and the message of a failure or of an item that is gone. */
   dismiss(id: string): void;
 }
@@ -159,7 +166,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     const draft = drafts.get(id);
     const r = row(id);
     if (draft && !r) return { state: 'gone', patch: draft.patch };
-    if (s.failure !== undefined) return { state: 'failed', message: s.failure };
+    if (s.failure) return { state: 'failed', message: s.failure.message, ...(s.failure instanceof NoAnswerError && { unanswered: true as const }) };
     if (!draft || !r || isEmpty(draft.patch)) return IDLE;
     if (moved(id, s, r, draft) && !settledBy(r, draft.patch)) return { state: 'conflict', differences: differences(r, draft.patch) };
     return IDLE;
@@ -198,6 +205,12 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       // Only a row on the etag the write started on, or on the one it was based on (the live event of our earlier write), waits for the live event of this write; any other etag is a foreign change.
       const ours = now && (now.etag === sentOn || now.etag === draft.baseEtag);
       s.landed = now && now.etag !== saved.etag && ours ? { patch: draft.patch, stale: now.etag, etag: saved.etag } : undefined;
+      // Kept while the chain of our own writes holds: each one that starts where the last ended.
+      const chain = s.extra?.etag === draft.baseEtag ? s.extra : undefined;
+      const { setExtra, unsetExtra } = draft.patch;
+      if (chain || setExtra || unsetExtra) {
+        s.extra = { patch: mergePatch(chain?.patch ?? NO_PATCH, { setExtra, unsetExtra }), before: [...(chain?.before ?? []), draft.baseEtag], etag: saved.etag };
+      }
       drafts.settle(id, draft, saved.etag, s.waiting); // notifies
       const next = drafts.get(id);
       s.waiting = NO_PATCH;
@@ -208,13 +221,29 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       if (error instanceof ConflictError) s.conflicted = true;
       else if (keepOnRefusal) refused = { error };
       else {
-        s.failure = error instanceof Error ? error.message : String(error);
+        s.failure = error instanceof Error ? error : new Error(String(error));
         drafts.discard(id);
       }
     }
     s.again = false;
     notify();
     if (refused) throw refused.error;
+  }
+
+  /** Takes a part out of the draft and out of what waits for the write in flight. */
+  function prune(id: string, omit: (patch: ItemPatch) => ItemPatch): void {
+    const draft = drafts.get(id);
+    if (!draft) return;
+    const s = slot(id);
+    s.waiting = omit(s.waiting);
+    const rest = omit(draft.patch);
+    // The draft in flight stays as a shell: its save settles it.
+    if (isEmpty(rest) && !s.inflight) {
+      s.conflicted = false;
+      s.again = false;
+      drafts.discard(id); // notifies
+    } else drafts.setPatch(id, rest);
+    notify();
   }
 
   const writer: ItemWriter = {
@@ -279,20 +308,11 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       return writer.save(id);
     },
     reload: (id) => writer.dismiss(id),
-    drop(id, keys) {
-      const draft = drafts.get(id);
-      if (!draft) return;
-      const s = slot(id);
-      const omit = (patch: ItemPatch): ItemPatch => Object.fromEntries(Object.entries(patch).filter(([key]) => !keys.includes(key as keyof ItemPatch)));
-      s.waiting = omit(s.waiting);
-      const rest = omit(draft.patch);
-      // The draft in flight stays as a shell: its save settles it.
-      if (isEmpty(rest) && !s.inflight) {
-        s.conflicted = false;
-        s.again = false;
-        drafts.discard(id); // notifies
-      } else drafts.setPatch(id, rest);
-      notify();
+    drop: (id, keys) => prune(id, (patch) => Object.fromEntries(Object.entries(patch).filter(([key]) => !keys.includes(key as keyof ItemPatch)))),
+    forgetExtra: (id, key) => prune(id, (patch) => withoutExtraKey(patch, key)),
+    missingExtra(id, etag) {
+      const extra = slots.get(id)?.extra;
+      return extra?.before.includes(etag) ? extra.patch : NO_PATCH;
     },
     async keepMine(id) {
       const s = slot(id);

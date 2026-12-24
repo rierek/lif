@@ -3,6 +3,7 @@ import { Fragment, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { tagOptions } from '@/components/find/facet-state';
 import { ConflictBanner } from '@/components/item-edit/conflict-banner';
 import { conflictBannerProps } from '@/components/item-edit/conflict-banner-model';
+import { applyExtra, extraDifferences, extraRows } from '@/components/item-edit/extra-keys-model';
 import { WriteNotice } from '@/components/item-edit/write-notice';
 import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemMenu } from '@/components/item/item-menu';
@@ -19,13 +20,15 @@ import { ValueMenu } from '@/components/ui/value-menu';
 import type { ItemAction } from '@/lib/interaction-core';
 import { lazyPart } from '@/lib/lazy-part';
 import type { ItemEdit } from '@/lib/use-item-edit';
-import { DISABLED_TEXT, useItemWrite } from '@/lib/use-item-write';
+import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
 import { useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { ItemMeta } from './item-meta';
+import { useItemBody } from './use-item-body';
 
 // The form loads with the first pencil, not with the drawer.
 const ItemEditForm = lazyPart(() => import('@/components/item-edit/item-edit-form').then((m) => m.ItemEditForm));
+const ExtraKeysField = lazyPart(() => import('@/components/item-edit/extra-keys-field').then((m) => m.ExtraKeysField));
 
 export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'lead' | 'meta' | 'children'> & {
   /** The item the sheet shows; it stays while the sheet leaves. */
@@ -66,6 +69,13 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
   const writes = edit ?? write;
   const item = write.row;
   const shown = write.shown;
+  // The stored extra keys for the form: the read view is not on screen then, so the form asks for the item, again when the row moves.
+  const [body, refetch] = useItemBody(id, editing);
+  const answered = body.data?.item;
+  useEffect(() => {
+    if (editing && answered && item && answered.etag !== item.etag) refetch();
+  }, [editing, item?.etag, answered?.etag]); // eslint-disable-line react-hooks/exhaustive-deps -- the two versions decide
+  const storedExtra = answered ? applyExtra(answered.extra ?? {}, itemWriter.missingExtra(id, answered.etag)) : null;
   // The store holds no archived item, so a row that was never there says nothing: the content asks the server. An item that was
   // in the store and left it (deleted, archived) remounts the content, which asks again and shows what the server says now.
   const [seen, setSeen] = useState<string | null>(null);
@@ -80,13 +90,17 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
     onItemOff(id, itemOff);
     return () => onItemOff(id, null);
   }, [onItemOff, id, itemOff]);
-  const banner = conflictBannerProps(write.view, {
-    keepMine: () => void writes.keepMine().then(() => setResolved((n) => n + 1)),
-    reload: () => {
-      writes.reload();
-      setResolved((n) => n + 1);
-    }
-  });
+  const banner = conflictBannerProps(
+    write.view,
+    {
+      keepMine: () => void writes.keepMine().then(() => setResolved((n) => n + 1)),
+      reload: () => {
+        writes.reload();
+        setResolved((n) => n + 1);
+      }
+    },
+    editing && storedExtra ? extraDifferences(storedExtra, write.pending) : undefined
+  );
   const notices = (
     <>
       {banner && <ConflictBanner {...banner} />}
@@ -161,9 +175,22 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
               tagOptions={tagOptions(rows.values())}
               onChange={edit.change}
               onCreateParent={edit.createParent}
+              extraKeys={
+                <Suspense fallback={null}>
+                  <ExtraKeysField
+                    rows={storedExtra && extraRows(storedExtra, write.pending, edit.added)}
+                    error={body.error?.message}
+                    disabled={reason !== null}
+                    onAdd={edit.extra.add}
+                    onChange={edit.extra.set}
+                    onRemove={edit.extra.remove}
+                    onKeep={edit.extra.keep}
+                  />
+                </Suspense>
+              }
               banner={notices}
               bannerFocus={edit.attention}
-              facts={{ reason: write.disabledReason, saving: edit.saving || write.view.state === 'saving', refused: edit.error !== null, dirty, saved: edit.saved }}
+              facts={{ reason: write.disabledReason, saving: edit.saving || write.view.state === 'saving', leaving: edit.leaving, slow: edit.slow, unanswered: edit.unanswered, refused: edit.error !== null, dirty, saved: edit.saved }}
               onShowMessage={edit.showMessage}
               onSaveStay={() => void edit.save(true)}
               disabled={reason}
@@ -179,7 +206,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
           </Stack>
         )}
       </SideSheet>
-      {edit?.asking && <DiscardChangesDialog open onKeep={edit.keep} onDiscard={edit.discard} />}
+      {edit?.asking && <DiscardChangesDialog open unanswered={edit.asking === 'unanswered'} onKeep={edit.keep} onDiscard={edit.discard} />}
     </>
   );
 }

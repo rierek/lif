@@ -11,6 +11,8 @@ export type TextFieldProps = {
   onValueChange: (value: string) => void;
   /** With a number of lines the box is a text area for text of several lines; without, one line. */
   rows?: number;
+  /** A text area that starts with one line and grows with its text, to 12rem; Enter makes a new line. */
+  grow?: boolean;
   /** The id a `<label htmlFor>` names (FormField passes it). */
   id?: string;
   /** The name for a box without a visible label. */
@@ -30,15 +32,21 @@ export type TextFieldProps = {
  * (`--control-height`, 44 px under a coarse pointer). A box that is off stays focusable and keeps its text (`readOnly` with
  * `aria-disabled`), so a focus inside it is not lost when a write pauses.
  */
-export function TextField({ value, onValueChange, rows, disabled = false, autoFocus = false, ...props }: TextFieldProps) {
+export function TextField({ value, onValueChange, rows, grow = false, disabled = false, autoFocus = false, ...props }: TextFieldProps) {
   const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   // A box opened on request starts with its text selected: the first key replaces it.
   useEffect(() => {
     if (autoFocus) box.current?.select();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the box mounts
   const shared = { ...props, ref: box, value, readOnly: disabled, 'aria-disabled': disabled || undefined, autoFocus };
-  return rows ? (
-    <textarea {...shared} rows={rows} onChange={(event) => onValueChange(event.target.value)} className={cn(BOX, 'py-2')} />
+  return rows || grow ? (
+    // Where the browser cannot size a box to its text, the lines of the text set the rows.
+    <textarea
+      {...shared}
+      rows={rows ?? Math.min(8, value.split('\n').length)}
+      onChange={(event) => onValueChange(event.target.value)}
+      className={cn(BOX, 'py-2', grow && 'field-sizing-content max-h-48 min-h-(--control-height) resize-y')}
+    />
   ) : (
     <input {...shared} type="text" onChange={(event) => onValueChange(event.target.value)} className={cn(BOX, 'h-(--control-height)')} />
   );

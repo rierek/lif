@@ -8,6 +8,7 @@ import { TextField } from '@/components/ui/text-field';
 import { ConflictError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { useItem } from '@/lib/use-items';
+import { useWorkflow } from '@/lib/workflow';
 
 /** Which close: Complete (an optional summary and commit) or Scrap (a reason). */
 export type CloseKind = 'complete' | 'scrap';
@@ -32,7 +33,7 @@ type ItemCloseDialogProps = {
  * Complete or Scrap of one item (owner pick: the main button filled). The person types the text; the server trims it and writes the status
  * and the section (`## Summary of Changes`, `## Reason for Scrapping`, D95). The write is based on the item as the dialog opened. A refusal
  * keeps the dialog and the typed text and shows the server's message; a conflict says so and relabels the button, which then sends with the
- * item as it is now.
+ * item as it is now. An item that is closed already (a write whose answer got lost, or another writer) takes no second section text.
  */
 export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogProps) {
   const { title, action } = COPY[kind];
@@ -47,9 +48,12 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
   const [error, setError] = useState<string | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const blank = kind === 'scrap' && reason.trim() === '';
+  const workflow = useWorkflow();
+  // An item in an archive status is closed: the menu offers neither Complete nor Scrap for it.
+  const already = row !== undefined && workflow.status(row.status).archive;
 
   const send = async () => {
-    if (blank || busy) return;
+    if (blank || busy || already) return;
     const etag = conflict ? row?.etag : openedOn;
     if (!etag) {
       setError('This item is not in the list, so it cannot be changed here.');
@@ -81,8 +85,8 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
           <Button ref={cancel} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form={formId} appearance="primary" disabled={blank || busy}>
-            {conflict ? `${action} anyway` : action}
+          <Button type="submit" form={formId} appearance="primary" disabled={blank || busy || already}>
+            {conflict && !already ? `${action} anyway` : action}
           </Button>
         </>
       }
@@ -102,7 +106,9 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
             {({ id: field, describedBy }) => <TextField id={field} rows={4} aria-describedby={describedBy} value={reason} onValueChange={setReason} />}
           </FormField>
         )}
-        {(conflict || error) && <Alert data-testid="close-alert">{conflict ? 'This item changed on disk since you opened it.' : error}</Alert>}
+        {(already || conflict || error) && (
+          <Alert data-testid="close-alert">{already ? `This item is already ${row.status}.` : conflict ? 'This item changed on disk since you opened it.' : error}</Alert>
+        )}
       </Form>
     </Dialog>
   );

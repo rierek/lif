@@ -7,6 +7,14 @@ query ItemIds($filter: ItemFilter) {
   itemIds(filter: $filter)
 }
 
+# Every extra key name in use, with the number of items carrying it: what "Add key" of the edit form offers.
+query ExtraKeys {
+  extraKeys {
+    name
+    count
+  }
+}
+
 # Every item write carries the etag it was made against: `ifMatch` is required here, and inside the input of updateItem.
 mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
   updateItem(id: $id, input: $input) {

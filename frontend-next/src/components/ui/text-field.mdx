@@ -24,6 +24,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   TextField["TextField (Atom)"]:::self
+  ExtraKeysField["ExtraKeysField (Molecule)"]
+  TextField -->|"grow=true"| ExtraKeysField
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   TextField --> ItemCloseDialog
   ItemEditForm["ItemEditForm (Organism)"]

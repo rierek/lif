@@ -91,12 +91,21 @@ export interface Mutator {
 
 type Link = Pick<Connection, 'assertWritable' | 'wrote'>;
 
+/** No answer came. The write may have landed, so no text may say that it was not saved. */
+export class NoAnswerError extends WriteError {
+  constructor() {
+    super('No answer from the server. The change may have been saved.', undefined);
+  }
+}
+
 /** Reports the answer of a write to the connection state and throws the error of a refused or failed one. */
 export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | undefined): void {
   // A response of any kind tells the status; a failed connection says nothing about permission.
   const status: number | undefined = error ? error.response?.status : 200;
   if (status !== undefined) link.wrote(status);
   if (!error) return;
+  // The connection broke, or a gateway gave up: the server may have written.
+  if (error.networkError && (status === undefined || status >= 500)) throw new NoAnswerError();
   const first = error.graphQLErrors[0];
   const code = first?.extensions?.code;
   const batch = batchOf(first?.extensions);

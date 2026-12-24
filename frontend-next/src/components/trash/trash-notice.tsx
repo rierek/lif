@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Toast } from '@/components/ui/toast';
-import { lostLinksText, restoreItem } from '@/lib/trash';
+import { lostLinksText, restoreItem, trashFailure } from '@/lib/trash';
 import { focusList } from '@/lib/use-return-focus';
 
 /** How long the message stays, in milliseconds. */
@@ -37,7 +37,7 @@ export function TrashNotice({ item, onClose }: TrashNoticeProps) {
       // The Undo button that had the focus is gone with this render: the focus goes back to the list, to the row once it is there.
       focusList(item.id);
     } catch (error) {
-      setResult(`Could not restore “${item.title}”: ${error instanceof Error ? error.message : String(error)}`);
+      setResult(trashFailure(`restore “${item.title}”`, error));
     } finally {
       setBusy(false);
     }

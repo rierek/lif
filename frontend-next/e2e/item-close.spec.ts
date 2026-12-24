@@ -27,6 +27,29 @@ test.describe('complete and scrap', () => {
     expect(shown).toContain(head(lif.projectDir));
   });
 
+  for (const { kind, label, status, heading } of [
+    { kind: 'Complete', label: 'Summary', status: 'completed', heading: '## Summary of Changes' },
+    { kind: 'Scrap', label: 'Reason', status: 'scrapped', heading: '## Reason for Scrapping' }
+  ] as const) {
+    test(`${kind} whose answer gets lost takes no second ${label.toLowerCase()}`, async ({ page, lif, app }) => {
+      await answerWrites(page, `${kind}Item`, async (route) => {
+        await route.fetch(); // the server writes; the answer never arrives
+        await route.abort('failed');
+      });
+      const id = await lif.create('Lost answer', { status: 'todo' });
+      await app.goto(`/items?item=${id}`);
+      await app.items.drawerMenu().click();
+      await app.items.menuEntry(kind).click();
+      const dialog = app.edit.closeDialog(kind);
+      await dialog.getByLabel(label).fill('Once.');
+      await dialog.getByRole('button', { name: kind, exact: true }).click();
+      await expect(dialog.getByTestId('close-alert')).toHaveText(`This item is already ${status}.`);
+      await expect(dialog.getByRole('button', { name: kind, exact: true })).toBeDisabled();
+      await expect(dialog.getByRole('button', { name: `${kind} anyway` })).toHaveCount(0);
+      expect(lif.run(['show', id]).split(heading)).toHaveLength(2);
+    });
+  }
+
   test('Complete from the row menu asks for nothing: an empty dialog completes', async ({ lif, app }) => {
     const id = await lif.create('Plain close', { status: 'todo' });
     await app.goto('/items');

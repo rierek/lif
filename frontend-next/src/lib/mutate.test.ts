@@ -2,7 +2,7 @@ import { CombinedError, type Client } from 'urql';
 import { describe, expect, it, vi } from 'vitest';
 import type { ItemRowFragment } from '@/graphql/generated';
 import { StaleError } from '@/lib/connection';
-import { BatchError, ConflictError, WriteError, createMutator, type Mutator } from '@/lib/mutate';
+import { BatchError, ConflictError, NoAnswerError, WriteError, createMutator, raise, type Mutator } from '@/lib/mutate';
 
 const row = (title: string, etag: string): ItemRowFragment => ({
   id: 'x-1',
@@ -167,5 +167,19 @@ describe('complete and scrap', () => {
       { id: 'x-1', summary: 'done', commit: 'HEAD', ifMatch: 'e1' },
       { id: 'x-1', reason: 'not needed', ifMatch: 'e1' }
     ]);
+  });
+});
+
+describe('a write without an answer', () => {
+  const answered = (error: CombinedError) => () => raise({ wrote: vi.fn() }, error);
+
+  it('says that it may have been saved: a broken connection, or a gateway that gave up', () => {
+    expect(answered(new CombinedError({ networkError: new TypeError('Failed to fetch') }))).toThrow(NoAnswerError);
+    expect(answered(new CombinedError({ networkError: new Error('Bad Gateway'), response: { status: 502 } }))).toThrow('No answer from the server. The change may have been saved.');
+  });
+
+  it('leaves a refusal as it is', () => {
+    expect(answered(new CombinedError({ networkError: new Error('Forbidden'), response: { status: 403 } }))).toThrow(WriteError);
+    expect(answered(new CombinedError({ networkError: new Error('Forbidden'), response: { status: 403 } }))).not.toThrow(NoAnswerError);
   });
 });

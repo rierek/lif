@@ -59,6 +59,8 @@ export type ComboboxProps<T> = Source<T> & Choice<T> & Name & {
   renderItem?: (item: T, query: string) => React.ReactNode
   placeholder?: string
   onOpenChange?: (open: boolean) => void
+  /** The list is open from the start, for a box opened by a button: the person sees the choices before typing. */
+  defaultOpen?: boolean
   disabled?: boolean
   labels?: Partial<ComboboxLabels>
   /** For `<label htmlFor>`. */
@@ -129,7 +131,7 @@ function Highlighted({ label, query }: { label: string; query: string }) {
 export function Combobox<T>(props: ComboboxProps<T>) {
   const { itemLabel, itemKey, itemDetail, onCreate, validateCreate, limit = 50, loading = false, debounceMs = 150, renderItem, multiple = false } = props
   const labels = { ...DEFAULT_LABELS, ...props.labels }
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(props.defaultOpen ?? false)
   const [query, setQuery] = useState("")
   // Only a multiple choice owns its input text: Base UI closes the list after a filtered pick, and this item keeps it open and clears the text itself.
   const [text, setText] = useState("")
@@ -180,6 +182,7 @@ export function Combobox<T>(props: ComboboxProps<T>) {
       filteredItems={options}
       filter={null}
       autoHighlight
+      defaultOpen={props.defaultOpen}
       value={props.value as never}
       onValueChange={onValueChange as never}
       itemToStringLabel={(item) => (item instanceof Create ? labels.create(item.text) : itemLabel(item))}

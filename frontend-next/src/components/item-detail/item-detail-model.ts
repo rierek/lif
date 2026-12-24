@@ -1,3 +1,4 @@
+import { byKey, nestedLines } from '@/components/item-edit/extra-keys-model';
 import type { Row } from '@/lib/live-store';
 import { orderRows, type OrderConfig } from '@/lib/order';
 
@@ -71,12 +72,12 @@ export function linkedTo(rows: ReadonlyMap<string, Row>, id: string): string {
   return ids.sort().join(',');
 }
 
-/** The extra keys, sorted by key: a string stays plain text, any other value shows as JSON. */
+/** The extra keys, sorted by key: a string stays plain text, a list or a map shows as indented lines. */
 export function extraEntries(extra: unknown): { key: string; value: string }[] {
   if (extra === null || typeof extra !== 'object') return [];
   return Object.entries(extra)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([key, value]) => ({ key, value: typeof value === 'string' ? value : JSON.stringify(value) }));
+    .sort(([a], [b]) => byKey(a, b))
+    .map(([key, value]) => ({ key, value: nestedLines(value) }));
 }
 
 // The Swedish locale writes the ISO-like order year-month-day with a 24 hour clock in every browser; the time zone stays the person's own.

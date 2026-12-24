@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ToastRegion["ToastRegion (Layout)"]:::self
+  ItemDetails["ItemDetails (Page)"]
+  ToastRegion --> ItemDetails
   Items["Items (Page)"]
   ToastRegion --> Items
   PaletteFlow["PaletteFlow (Page)"]

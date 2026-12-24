@@ -6,7 +6,7 @@ import {
   type TrashedItemsQuery
 } from '@/graphql/writes/generated';
 import { client, connection } from '@/lib/client';
-import { raise } from '@/lib/mutate';
+import { NoAnswerError, raise } from '@/lib/mutate';
 
 export type TrashedItem = TrashedItemsQuery['trashedItems'][number];
 /** A link that a delete removed and a restore could not put back: `from` held a `kind` link (parent, blocking, blocked_by). */
@@ -44,4 +44,11 @@ export function lostLinksText(lost: readonly LostLink[]): string {
   const kinds: Record<string, string> = { parent: 'parent', blocking: 'blocking', blocked_by: 'blocked-by' };
   // `to` is set when the restored item's own link pointed at an item that is gone.
   return lost.map((l) => `the ${kinds[l.kind] ?? l.kind} link ${l.to ? `to ${l.to}` : `of ${l.from}`}`).join(', ');
+}
+
+/** What to say about a restore or an emptying that did not answer well: without an answer, it may have happened. */
+export function trashFailure(what: string, error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (!(error instanceof NoAnswerError)) return `Could not ${what}: ${message}`;
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)}: ${message}`;
 }

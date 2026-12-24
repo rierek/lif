@@ -48,11 +48,14 @@ func (r *CoreResolver) ExtraKeys(ctx context.Context) ([]*model.ExtraKeyUse, err
 
 // Items returns a filtered, sorted list of items.
 func (r *CoreResolver) Items(ctx context.Context, filter *model.ItemFilter) ([]*item.Item, error) {
-	result, _, err := r.filtered(filter)
+	result, searched, err := r.filtered(filter)
 	if err != nil {
 		return nil, err
 	}
 	r.sortItems(result)
+	if searched {
+		r.Core.HoistID(result, *filter.Search)
+	}
 	return result, nil
 }
 

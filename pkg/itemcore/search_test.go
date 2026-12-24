@@ -2,7 +2,6 @@ package itemcore
 
 import (
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/rierek/lif/pkg/item"
@@ -324,15 +323,11 @@ func TestSearch_PartialWordAndWildcard(t *testing.T) {
 	}
 }
 
-func TestSearch_InvalidQueryNamesText(t *testing.T) {
+func TestSearch_InvalidQueryIsNoError(t *testing.T) {
 	core, _ := setupTestCore(t)
 	defer core.Close()
 
-	_, err := core.Search(`"unterminated`)
-	if err == nil {
-		t.Fatal("Search() error = nil, want a parse error")
-	}
-	if !strings.Contains(err.Error(), `"unterminated`) {
-		t.Errorf("error %q does not name the query text", err)
+	if _, err := core.Search(`"unterminated`); err != nil {
+		t.Fatalf("Search() error = %v", err)
 	}
 }

@@ -207,6 +207,8 @@ function Palette({ onOpenChange, text, onTextChange, groups, step, onStepBack, c
     if (doubled(now)) return
     recent.current = now
     lastRun.current = { id: row.id, at: now }
+    // A row that ran stays the active one, also when the host then empties the text: the next Enter is not for a neighbour.
+    chosen.current = row.id
     row.onRun()
   }
 
@@ -361,10 +363,10 @@ export function CommandPalette(props: CommandPaletteProps) {
           }}
           finalFocus={props.finalFocus}
           // A key on the popup itself (text is selected) belongs to the field. Escape stays with the dialog; a chord, a lone
-          // modifier and Tab stay, or the selection could not be copied or extended.
+          // modifier, Shift with an arrow and Tab stay, or the selection could not be copied or extended.
           onKeyDown={(event) => {
             const { key, target, currentTarget } = event
-            if (target !== currentTarget || event.ctrlKey || event.metaKey || event.altKey || ["Escape", "Tab", "Shift", "Control", "Meta", "Alt"].includes(key)) return
+            if (target !== currentTarget || event.ctrlKey || event.metaKey || event.altKey || (event.shiftKey && key.startsWith("Arrow")) || ["Escape", "Tab", "Shift", "Control", "Meta", "Alt"].includes(key)) return
             inputRef.current?.focus()
             // A typed character follows the focus by itself; the keys of the list are sent on to the field.
             if (key === "Enter" || key.startsWith("Arrow")) {

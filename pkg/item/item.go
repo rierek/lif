@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/adrg/frontmatter"
 	"gopkg.in/yaml.v3"
@@ -241,6 +243,27 @@ func ReservedKeyFlag(key string) (flag string, known bool) {
 	return flag, known
 }
 
+// MaxExtraKeyBytes is the longest extra key a write accepts.
+const MaxExtraKeyBytes = 256
+
+// ValidateExtraKey refuses a key that front matter cannot hold safely: the YAML
+// merge key, a control character, a line or paragraph separator, a byte order
+// mark, or more than MaxExtraKeyBytes bytes. It does not check for reserved
+// keys (see ReservedKeyFlag).
+func ValidateExtraKey(key string) error {
+	switch {
+	case len(key) > MaxExtraKeyBytes:
+		return fmt.Errorf("invalid extra key %.40q: %d bytes exceeds the limit of %d", key, len(key), MaxExtraKeyBytes)
+	case key == "<<":
+		return fmt.Errorf("invalid extra key %q: it is the YAML merge key", key)
+	case strings.ContainsFunc(key, func(r rune) bool {
+		return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || r == '\ufeff'
+	}):
+		return fmt.Errorf("invalid extra key %q: must not contain control characters, line breaks or a byte order mark", key)
+	}
+	return nil
+}
+
 var watchableKeyRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // IsWatchableKey reports whether key is an extra front matter key that hooks
@@ -407,35 +430,90 @@ func recordedID(data []byte) string {
 	return id
 }
 
+// yamlString is a string written so that it survives the front matter: one
+// with a line break is double-quoted. A block scalar is not safe there, because
+// an indented "---" line ends the front matter for the reader, and yaml.v3 fails
+// on or loses some of them (a leading tab, only line breaks). "<<" is quoted
+// because yaml.v3 writes it as the merge key.
+type yamlString string
+
+// MarshalYAML implements yaml.Marshaler.
+func (s yamlString) MarshalYAML() (any, error) {
+	// Invalid UTF-8 is left to yaml.v3, which writes it as !!binary and fails on
+	// a !!str node.
+	if !utf8.ValidString(string(s)) || s != "<<" && !strings.ContainsAny(string(s), "\n\r\u0085\u2028\u2029") {
+		return string(s), nil
+	}
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Style: yaml.DoubleQuotedStyle, Value: string(s)}, nil
+}
+
+func yamlStrings(in []string) []yamlString {
+	out := make([]yamlString, len(in))
+	for i, s := range in {
+		out[i] = yamlString(s)
+	}
+	return out
+}
+
+// yamlValue returns a copy of v with every string in it, map keys included, as
+// a yamlString.
+func yamlValue(v any) any {
+	switch typed := v.(type) {
+	case string:
+		return yamlString(typed)
+	case []string:
+		return yamlStrings(typed)
+	case []any:
+		out := make([]any, len(typed))
+		for i, e := range typed {
+			out[i] = yamlValue(e)
+		}
+		return out
+	case []map[string]any:
+		out := make([]any, len(typed))
+		for i, e := range typed {
+			out[i] = yamlValue(e)
+		}
+		return out
+	case map[string]any:
+		out := make(map[any]any, len(typed))
+		for k, e := range typed {
+			out[yamlString(k)] = yamlValue(e)
+		}
+		return out
+	}
+	return v
+}
+
 // renderFrontMatter is used for YAML output with yaml.v3 (supports custom marshalers).
 type renderFrontMatter struct {
-	Title     string     `yaml:"title"`
-	Status    string     `yaml:"status"`
-	Type      string     `yaml:"type,omitempty"`
-	Priority  string     `yaml:"priority,omitempty"`
-	Tags      []string   `yaml:"tags,omitempty"`
-	CreatedAt *time.Time `yaml:"created_at,omitempty"`
-	UpdatedAt *time.Time `yaml:"updated_at,omitempty"`
-	Order     string     `yaml:"order,omitempty"`
-	Parent    string     `yaml:"parent,omitempty"`
-	Blocking  []string   `yaml:"blocking,omitempty"`
-	BlockedBy []string   `yaml:"blocked_by,omitempty"`
+	Title     yamlString   `yaml:"title"`
+	Status    yamlString   `yaml:"status"`
+	Type      yamlString   `yaml:"type,omitempty"`
+	Priority  yamlString   `yaml:"priority,omitempty"`
+	Tags      []yamlString `yaml:"tags,omitempty"`
+	CreatedAt *time.Time   `yaml:"created_at,omitempty"`
+	UpdatedAt *time.Time   `yaml:"updated_at,omitempty"`
+	Order     yamlString   `yaml:"order,omitempty"`
+	Parent    yamlString   `yaml:"parent,omitempty"`
+	Blocking  []yamlString `yaml:"blocking,omitempty"`
+	BlockedBy []yamlString `yaml:"blocked_by,omitempty"`
 }
 
 // Render serializes the item back to markdown with YAML front matter.
 func (b *Item) Render() ([]byte, error) {
 	fm := renderFrontMatter{
-		Title:     b.Title,
-		Status:    b.Status,
-		Type:      b.Type,
-		Priority:  b.Priority,
-		Tags:      b.Tags,
+		Title:     yamlString(b.Title),
+		Status:    yamlString(b.Status),
+		Type:      yamlString(b.Type),
+		Priority:  yamlString(b.Priority),
+		Tags:      yamlStrings(b.Tags),
 		CreatedAt: b.CreatedAt,
 		UpdatedAt: b.UpdatedAt,
-		Order:     b.Order,
-		Parent:    b.Parent,
-		Blocking:  b.Blocking,
-		BlockedBy: b.BlockedBy,
+		Order:     yamlString(b.Order),
+		Parent:    yamlString(b.Parent),
+		Blocking:  yamlStrings(b.Blocking),
+		BlockedBy: yamlStrings(b.BlockedBy),
 	}
 
 	var node yaml.Node
@@ -451,10 +529,10 @@ func (b *Item) Render() ([]byte, error) {
 		sort.Strings(keys)
 		for _, k := range keys {
 			var keyNode, valueNode yaml.Node
-			if err := keyNode.Encode(k); err != nil {
+			if err := keyNode.Encode(yamlString(k)); err != nil {
 				return nil, fmt.Errorf("encoding extra key %q: %w", k, err)
 			}
-			if err := valueNode.Encode(b.Extra[k]); err != nil {
+			if err := valueNode.Encode(yamlValue(b.Extra[k])); err != nil {
 				return nil, fmt.Errorf("encoding extra value for key %q: %w", k, err)
 			}
 			node.Content = append(node.Content, &keyNode, &valueNode)

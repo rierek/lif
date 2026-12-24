@@ -137,6 +137,9 @@ func validateExtraKeys(sets []string, unsets []string) error {
 		if err := checkReservedKey(key); err != nil {
 			return err
 		}
+		if err := item.ValidateExtraKey(key); err != nil {
+			return err
+		}
 	}
 	for _, key := range unsets {
 		if key == "" {

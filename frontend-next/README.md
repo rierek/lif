@@ -55,6 +55,8 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 - `data-table.tsx`: the row actions button stays `size-8` under a coarse pointer. The FEK `pointer-coarse:size-11` does not fit the 40 px actions column and makes a phone list scroll sideways; upstream bug.
 - `data-table.tsx`, checked rows (upstream proposals): a grid with boxes is `aria-multiselectable` and `aria-selected` marks the checked rows, the open row has `aria-current`; `checkInRange` keeps a Shift range off group boxes; the head box is mixed while a group box is; a hovered row with boxes is on `group`, a checked one on `inset`; the checkbox column is 44 px and each box a 44 px target under a coarse pointer.
 
+`data-table/menu-trigger.ts` and `data-view-toolbar/lazy-popup.ts` report a menu that cannot be loaded (`reportLoadFailed`), where the kit only closes it; upstream proposal.
+
 `combobox` has one lif-only prop: `popupAnchor`, the element the list opens below, so a panel's last row stays in reach.
 
 The toolbar's popup texts (`POPOVER_LABELS`) sit in `data-view-toolbar-popovers.tsx`, not in the default labels of the entry file, so they stay out of the first load.

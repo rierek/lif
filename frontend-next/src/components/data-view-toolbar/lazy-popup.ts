@@ -1,4 +1,5 @@
 import { useRef, useState } from "react"
+import { reportLoadFailed } from "@/components/ui/load-failed"
 
 /** A popup module by its loader: loaded once, and a failed load can be tried again. */
 const modules = new WeakMap<() => Promise<unknown>, { value?: unknown; promise?: Promise<unknown> }>()
@@ -29,7 +30,13 @@ export function usePopupTrigger<M>(load: () => Promise<M>) {
   const [open, setOpen] = useState(false)
   const [mod, setMod] = useState(() => moduleOf(load).value)
   const fetchMod = () => {
-    if (!mod) moduleOf(load).fetch().then(setMod, () => setOpen(false))
+    if (!mod)
+      moduleOf(load)
+        .fetch()
+        .then(setMod, (error) => {
+          setOpen(false)
+          reportLoadFailed(error)
+        })
   }
   const props = {
     ref,

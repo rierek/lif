@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark } from 'lucide-react';
-import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
@@ -54,6 +54,11 @@ export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: '/items' });
   const sheet = useItemSheet();
+  // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
+  const closed = sheet.path.length === 0;
+  useEffect(() => {
+    if (closed && ItemDetails.retry()) sheet.drop();
+  }, [closed]);
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.

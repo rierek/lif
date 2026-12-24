@@ -7,6 +7,7 @@ import { Sidebar } from '@/components/shell/sidebar';
 import { THEME } from '@/components/shell/theme';
 import { TopNavigation } from '@/components/shell/top-navigation';
 import { useApplyTheme } from '@/components/theme-control/theme-store';
+import { LoadFailedNotice } from '@/components/ui/load-failed';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 
@@ -20,13 +21,16 @@ export function Root() {
   const variant = useBreakpoint();
   const navigation = useNavigationCollapsed(variant);
   return (
-    <AppShell
-      variant={variant}
-      navigation={<Sidebar collapsed={navigation.collapsed} onToggle={navigation.toggle} />}
-      topNavigation={<TopNavigation standalone={variant === 'phone'} />}
-      main={<Outlet />}
-      footer={<PageFooter />}
-      bottomNavigation={DESTINATIONS.length > 1 && <BottomNavigation />}
-    />
+    <>
+      <AppShell
+        variant={variant}
+        navigation={<Sidebar collapsed={navigation.collapsed} onToggle={navigation.toggle} />}
+        topNavigation={<TopNavigation standalone={variant === 'phone'} />}
+        main={<Outlet />}
+        footer={<PageFooter />}
+        bottomNavigation={DESTINATIONS.length > 1 && <BottomNavigation />}
+      />
+      <LoadFailedNotice />
+    </>
   );
 }

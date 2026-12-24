@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
+import { reportLoadFailed } from "@/components/ui/load-failed"
 
 /** Where the focus goes when a keyboard opens the menu: the first item, or the last one for ArrowUp. A mouse or touch open has none. */
 export type Highlight = "first" | "last" | null
@@ -48,7 +49,13 @@ export function useMenuTrigger<M>(load: () => Promise<M>) {
   }, [open])
   useEffect(() => () => gesture.current?.abort(), [])
   const fetchMod = () => {
-    if (!mod) moduleOf(load).fetch().then(setMod, () => setOpen(false))
+    if (!mod)
+      moduleOf(load)
+        .fetch()
+        .then(setMod, (error) => {
+          setOpen(false)
+          reportLoadFailed(error)
+        })
   }
   const toggle = (next: Highlight) => {
     fetchMod()

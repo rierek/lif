@@ -1,4 +1,24 @@
+import { useEffect, useState } from 'react';
 import { Button } from './button';
+
+const FAILED = 'lif:load-failed';
+
+/** For a load with no place of its own to say that it failed (a menu that opens on demand): `LoadFailedNotice` shows it. */
+export function reportLoadFailed(error: unknown) {
+  console.error(error);
+  dispatchEvent(new Event(FAILED));
+}
+
+/** Stands once in the page: nothing until a `reportLoadFailed`, then `LoadFailed`. */
+export function LoadFailedNotice() {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const show = () => setFailed(true);
+    addEventListener(FAILED, show);
+    return () => removeEventListener(FAILED, show);
+  }, []);
+  return failed && <LoadFailed />;
+}
 
 /**
  * What stands where a part of the page could not be loaded (`lazyPart`): a deploy removed the files an open tab still asks for, or the

@@ -23,7 +23,7 @@ import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
 import { onEditRequest } from '@/lib/edit-request';
-import { startWays } from '@/lib/new-item';
+import { startWays, waysToWaves } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
@@ -33,7 +33,6 @@ import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
-import { showWaves } from '@/lib/show-waves';
 import { WRITES_OFF } from '@/lib/connection';
 
 // The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
@@ -156,7 +155,7 @@ export function ItemsPage() {
       {!short && 'New item'}
     </Button>
   );
-  const verbs = { copy: copyItems, waves: (id: string) => void showWaves(router, id), complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
+  const verbs = { copy: copyItems, waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)), complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
   // another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
@@ -224,10 +223,16 @@ export function ItemsPage() {
             error={found.error}
             views={<ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
             settings={
-              !waves && <ViewSettingsMenu
-                columns={roadmap ? undefined : { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }}
+              <ViewSettingsMenu
+                columns={roadmap || waves ? undefined : { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }}
                 options={
-                  roadmap
+                  waves
+                    ? [
+                        { label: 'Critical path', checked: page.path, onChange: (on) => setSettings({ path: on }) },
+                        // A list has no arrows to draw.
+                        ...(sheet.desk ? [{ label: 'Redundant dependencies', checked: page.redundant, onChange: (on: boolean) => setSettings({ redundant: on }) }] : [])
+                      ]
+                    : roadmap
                     ? [
                         { label: 'Hide done', checked: page.hideDone, onChange: (on) => setSettings({ hideDone: on }) },
                         { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) },

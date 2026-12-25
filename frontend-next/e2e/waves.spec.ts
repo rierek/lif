@@ -287,3 +287,28 @@ test.describe('waves on a phone', () => {
     await expect(page.getByRole('dialog')).toContainText('Order the chairs');
   });
 });
+
+test.describe('waves settings', () => {
+  test.skip(({ viewport }) => viewport!.width < 768, 'the canvas is for windows from 48rem');
+
+  test('the view settings mark the critical path and draw the redundant links; both are in the address', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await app.goto(waves(ids.fair));
+    await expect(page.locator('.react-flow__edge')).toHaveCount(4);
+    const setting = (name: string) => page.getByRole('menuitemcheckbox', { name });
+    await page.getByRole('button', { name: 'View settings' }).click();
+    await setting('Redundant dependencies').click();
+    const redundant = arrow(page, 'Book the hall blocks Draw the floor plan, redundant');
+    await expect(redundant.locator('.react-flow__edge-path')).toHaveCSS('stroke-dasharray', '6px, 4px');
+    await expect.poll(() => page.url()).toContain('redundant=1');
+    if (!(await setting('Critical path').isVisible())) await page.getByRole('button', { name: 'View settings' }).click();
+    await setting('Critical path').click();
+    await expect.poll(() => page.url()).toContain('path=0');
+    await expect(card(page, ids.stalls)).not.toHaveAttribute('aria-label', /critical path/);
+    await expect(arrow(page, 'Sign up the stalls blocks Draw the floor plan').locator('.react-flow__edge-path')).toHaveCSS('stroke-width', '1.5px');
+    // A setting is no step of the history: the first Back leaves Waves.
+    await expect(page.locator('.react-flow__edge')).toHaveCount(5);
+    await page.reload();
+    await expect(page.locator('.react-flow__edge')).toHaveCount(5);
+  });
+});

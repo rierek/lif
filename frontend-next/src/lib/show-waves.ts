@@ -1,8 +1,21 @@
+// The ways into Waves. Loaded with the first of them, so they stay out of the first load.
 import type { AnyRouter } from '@tanstack/react-router';
 import { liveStore } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
 import { scopableIds } from '@/lib/scope';
-import { wavesSearch, type ViewSearch } from '@/lib/view-url';
+import type { ViewSearch } from '@/lib/view-url';
+
+/**
+ * The view of the waves of item `root`: the Waves view with it as scope. Search, filters, Ready and the open saved view go; the sort,
+ * the columns and the settings of the views stay for the way back to them.
+ */
+export const wavesSearch = (search: ViewSearch, root: string): ViewSearch => {
+  const params = new URLSearchParams(search.view ?? '');
+  for (const key of [...params.keys()]) if (/^(q|ready|blocked|blocking|saved|[fx]\..*)$/.test(key)) params.delete(key);
+  params.set('view', 'waves');
+  params.set('scope', root);
+  return { ...search, view: params.toString() };
+};
 
 /** The item under `from`: the card of Waves or the row of a list or tree that holds it. */
 export function itemAt(from: Element | null): string | null {

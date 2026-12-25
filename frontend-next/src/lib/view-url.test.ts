@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseSearch, readPage, roadmapRedirect, searchToView, stringifySearch, viewToSearch, withPage, wavesSearch } from './view-url';
+import { parseSearch, readPage, roadmapRedirect, searchToView, stringifySearch, viewToSearch, withPage } from './view-url';
+import { wavesSearch } from './show-waves';
 
 describe('view URL', () => {
   it('keeps repeated parameters through the router codec', () => {

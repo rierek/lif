@@ -8,3 +8,6 @@ export interface NewItemStart {
 
 /** The ways to start the form, loaded with the first of them. */
 export const startWays = () => import('@/lib/start-new-item');
+
+/** The ways into Waves (`W`, "Show waves"), loaded with the first of them. */
+export const waysToWaves = () => import('@/lib/show-waves');

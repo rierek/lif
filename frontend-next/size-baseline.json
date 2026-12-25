@@ -2,6 +2,9 @@
   "bytes": 175372,
   "allowedStepBytes": 2000,
   "budgetBytes": 200000,
+  "lazyBudgets": {
+    "wave-canvas": 100000
+  },
   "forbiddenModules": [
     "/src/(?:.*/)?(?:editor|graph)(?:[/.-]|$)",
     "/src/graphql/writes/",

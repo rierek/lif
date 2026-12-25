@@ -13,9 +13,8 @@ import { AppOverlaysContext, type AppOverlays } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { loadCopy, useCopy, withCopy } from '@/lib/copy';
 import { lazyPart } from '@/lib/lazy-part';
-import { startWays } from '@/lib/new-item';
+import { startWays, waysToWaves } from '@/lib/new-item';
 import { dropNotice, useNotices } from '@/lib/notices';
-import { showWavesByKey } from '@/lib/show-waves';
 import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 import { dialogOpen, useShortcuts } from '@/lib/use-shortcuts';
 
@@ -100,7 +99,7 @@ export function Root() {
     'item.new': start,
     'item.create': start,
     'item.copy': copyChord,
-    'go.waves': () => clear() && showWavesByKey(router),
+    'go.waves': () => clear() && void waysToWaves().then((m) => m.showWavesByKey(router)),
     // Pressed again it closes; `:` only opens. While another dialog asks something, nothing happens, in the browser neither.
     'app.palette': (event) => {
       if (palette?.open) {

@@ -73,18 +73,6 @@ export const withPage = (search: ViewSearch, settings: PageSettings): ViewSearch
 };
 
 /**
- * The view of the waves of item `root`: the Waves view with it as scope. Search, filters, Ready and the open saved view go; the sort,
- * the columns and the settings of the views stay for the way back to them.
- */
-export const wavesSearch = (search: ViewSearch, root: string): ViewSearch => {
-  const params = new URLSearchParams(search.view ?? '');
-  for (const key of [...params.keys()]) if (/^(q|ready|blocked|blocking|saved|[fx]\..*)$/.test(key)) params.delete(key);
-  params.set('view', 'waves');
-  params.set('scope', root);
-  return { ...search, view: params.toString() };
-};
-
-/**
  * `/roadmap` was the page of the Roadmap before it became a view of the items page. An old link keeps its search keys and its open
  * item; `layout=list` (the flat list the Roadmap had) becomes the List view, any other link the Roadmap view.
  */

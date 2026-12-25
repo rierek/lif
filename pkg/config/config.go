@@ -96,6 +96,9 @@ const (
 	DefaultMaxWidth = 110
 )
 
+// StatusScrapped is the status `lif scrap` sets.
+const StatusScrapped = "scrapped"
+
 // DefaultStatuses defines the built-in status table. Config.Statuses can
 // override individual entries; see (*Config).StatusList.
 // Order determines sort priority: in-progress first (active work), then todo, draft, and done states last.
@@ -104,7 +107,7 @@ var DefaultStatuses = []StatusConfig{
 	{Name: "todo", Color: "green", Short: "T", Description: "Ready to be worked on"},
 	{Name: "draft", Color: "overlay2", Short: "D", Description: "Needs refinement before it can be worked on"},
 	{Name: "completed", Color: "overlay1", Archive: true, Short: "C", Description: "Finished successfully"},
-	{Name: "scrapped", Color: "surface2", Archive: true, Short: "S", Description: "Will not be done"},
+	{Name: StatusScrapped, Color: "surface2", Archive: true, Short: "S", Description: "Will not be done"},
 }
 
 // DefaultTypes defines the built-in type table. Config.Types can override

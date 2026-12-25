@@ -145,14 +145,11 @@ func ConfiguredColors() (status, typ, priority map[string]string) {
 // archive status of the project config (completed and scrapped by default).
 func IsOpenStatus(s string) bool { return !cur.Load().cfg.IsArchiveStatus(s) }
 
-// StatusScrapped is the one status the TUI hides from graphs: the status
-// `lif scrap` sets, an archive status that archive alone cannot tell apart
-// from "completed" (see internal/commands/childindex.go for the same rule).
-// Every other "is it done" question goes through IsOpenStatus.
-const StatusScrapped = "scrapped"
-
-// IsScrapped reports whether s is the scrap status.
-func IsScrapped(s string) bool { return s == StatusScrapped }
+// IsScrapped reports whether s is the scrap status, the one status the TUI
+// hides from graphs: archive alone cannot tell it apart from "completed" (see
+// internal/commands/childindex.go for the same rule). Every other "is it done"
+// question goes through IsOpenStatus.
+func IsScrapped(s string) bool { return s == config.StatusScrapped }
 
 // EffectivePriority is the priority an item counts as: its own, else the
 // configured default (an unset priority is not a tier of its own).

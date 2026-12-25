@@ -152,9 +152,9 @@ func (m model) helpBox() string {
 	search := theme.Dim.Render("press " + hk(keys.Search) + " to search")
 	switch {
 	case m.helpSearching:
-		search = theme.Accent.Render("/ ") + theme.Header.Render(m.helpQuery) + theme.Accent.Render("▏")
+		search = theme.Accent.Render(hk(keys.Search)+" ") + theme.Header.Render(m.helpQuery) + theme.Accent.Render("▏")
 	case m.helpQuery != "":
-		search = theme.Accent.Render("/ ") + theme.Header.Render(m.helpQuery)
+		search = theme.Accent.Render(hk(keys.Search)+" ") + theme.Header.Render(m.helpQuery)
 	}
 	return modalPanelText("Keyboard shortcuts", search+"\n"+strings.Join(lines, "\n"), footer, m.helpWidth(), theme.Mauve)
 }

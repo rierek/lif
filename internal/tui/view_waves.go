@@ -231,11 +231,16 @@ func (m model) wavesGoInto(focus *item.Item) (tea.Model, tea.Cmd) {
 // wavesGoUp makes the root's parent the root and focuses the former root
 // (`Backspace`); a root without a parent stays.
 func (m model) wavesGoUp() model {
-	root := m.idx.ByID[m.waves.root]
-	if root == nil || m.idx.ByID[root.Parent] == nil {
+	if !m.wavesCanGoUp() {
 		return m
 	}
+	root := m.idx.ByID[m.waves.root]
 	return m.wavesSetRoot(root.Parent, root.ID)
+}
+
+func (m model) wavesCanGoUp() bool {
+	root := m.idx.ByID[m.waves.root]
+	return root != nil && m.idx.ByID[root.Parent] != nil
 }
 
 // wavesLevelIDs lists the entries of the level picker: the root and its
@@ -480,7 +485,7 @@ func (m model) wavesLocalBindings() []keybind.Binding {
 			bs = append(bs, w.Into)
 		}
 	}
-	if root := m.idx.ByID[m.waves.root]; root != nil && m.idx.ByID[root.Parent] != nil {
+	if m.wavesCanGoUp() {
 		bs = append(bs, w.Up)
 	}
 	if len(m.wavesLevelIDs()) > 0 {
@@ -538,10 +543,11 @@ func (m model) viewWaves() string {
 func (m model) wavesRows(w, h int) []string {
 	b := m.waves.board
 	if len(b.Columns) == 0 {
-		return []string{
-			theme.Muted.Render("No visible children."),
-			theme.Muted.Render(keys.WavesView.Up.Help().Key + ": up one level · " + keys.WavesView.Level.Help().Key + ": pick another level"),
+		next := hk(keys.WavesView.Level) + ": pick another level"
+		if m.wavesCanGoUp() {
+			next = hk(keys.WavesView.Up) + ": up one level · " + next
 		}
+		return []string{theme.Muted.Render("No visible children."), theme.Muted.Render(next)}
 	}
 	var dimmed map[string]bool
 	if m.waves.mark != "" {

@@ -314,9 +314,9 @@ func (m model) lobbyLocalBindings() []keybind.Binding {
 	esc := keys.Back.Help().Key
 	switch {
 	case m.repoFilterOpen:
-		return []keybind.Binding{keybind.NewBinding(keybind.WithHelp("type", "filter")), move, open, relabel(keys.Back, "close filter")}
+		return []keybind.Binding{labelHint("type", "filter"), move, open, relabel(keys.Back, "close filter")}
 	case m.lobbyEscArmed:
-		return []keybind.Binding{relabel(keys.Back, "again to leave"), keybind.NewBinding(keybind.WithHelp("any key", "stay"))}
+		return []keybind.Binding{relabel(keys.Back, "again to leave"), labelHint("any key", "stay")}
 	}
 	leave := keybind.NewBinding(keybind.WithKeys(keys.Back.Keys()...), keybind.WithHelp(esc+" "+esc, "leave"))
 	return []keybind.Binding{move, open, relabel(keys.Search, "filter"), keys.LobbyView.Settings, keys.Help, leave, keys.Quit}

@@ -134,8 +134,8 @@ test('a status picked while a tick runs is written although the tick is refused'
   expect(await bodyOf(lif, id)()).toBe('- [ ] one');
 });
 
-test('a refused tick is told in the form opened meanwhile, and again under the description', async ({ page, lif, app }) => {
-  await openItem(lif, app, 'Told in the form', '- [ ] one');
+test('a refused tick is told in the form opened meanwhile, and under the description until the text changes', async ({ page, lif, app }) => {
+  const id = await openItem(lif, app, 'Told in the form', '- [ ] one');
   const release = await holdThenRefuse(page, 'the body is locked');
   await box(app, 'one').click();
   await app.edit.pencil().click();
@@ -144,6 +144,9 @@ test('a refused tick is told in the form opened meanwhile, and again under the d
   await expect(app.edit.form().getByRole('alert')).toHaveText('the body is locked');
   await app.edit.cancel().click();
   await expect(details(app).getByRole('alert')).toHaveText('the body is locked');
+  lif.run(['update', id, '--body', '- [ ] one, reworded']);
+  await expect(box(app, 'one, reworded')).toBeVisible();
+  await expect(details(app).getByRole('alert')).toHaveCount(0);
 });
 
 test('a refused tick is told when the person comes back from another item', async ({ page, lif, app }, info) => {

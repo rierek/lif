@@ -63,7 +63,8 @@ function useTaskBoxes(id: string, title: string | undefined, item: { body: strin
       (etag) => setTicked(etag ? { ...tick, etag } : undefined),
       (failure: Error) => {
         setTicked(undefined);
-        setTaskError(id, failure instanceof ConflictError ? CHANGED : failure.message, title);
+        const conflict = failure instanceof ConflictError;
+        setTaskError(id, { message: conflict ? CHANGED : failure.message, from: mine?.etag ?? item.etag, body: conflict ? undefined : body }, title);
         refetch();
       }
     );

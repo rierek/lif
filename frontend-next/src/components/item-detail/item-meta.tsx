@@ -25,14 +25,16 @@ type ItemMetaProps = {
 export function ItemMeta({ id, row, title, menu }: ItemMetaProps) {
   const type = useWorkflow().type(row?.type ?? '');
   const line = (
-    <div data-testid="item-meta" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    // On a phone the line stays one, beside Expand and Close, so Tab goes as the eye does: the type and the priority are their
+    // glyphs (their names stay for a screen reader), and a long ID is cut.
+    <div data-testid="item-meta" className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:flex-nowrap">
       {row && (
         <span className="inline-flex items-center gap-1.5">
           <TypeGlyph type={row.type} />
           {/* The glyph is named by the type already. */}
-          <Text variant="meta" aria-hidden>
-            {type.name}
-          </Text>
+          <span aria-hidden className="max-sm:hidden">
+            <Text variant="meta">{type.name}</Text>
+          </span>
         </span>
       )}
       {row?.priority && <PriorityLabel priority={row.priority} salient />}

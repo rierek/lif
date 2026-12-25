@@ -48,8 +48,17 @@ test.describe('item drawer', () => {
     expect(await reaches(/^Title, column menu/), 'column head').toBe(true);
     await app.items.row('Touch item').click();
     await expect(app.items.drawerTitle('Touch item')).toBeVisible();
-    for (const name of [`Copy the id ${id}`, 'Edit item', 'Actions for Touch item', 'Expand', 'Close']) {
-      await expect.poll(() => reaches(name), name).toBe(true);
+    // One line at both phone widths: ID, Edit and the menu stand beside Expand and Close, so Tab goes as the eye does.
+    const middle = async (name: string) => {
+      const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const name of [`Copy the id ${id}`, 'Edit item', 'Actions for Touch item', 'Expand', 'Close']) {
+        await expect.poll(() => reaches(name), `${name} at ${width}`).toBe(true);
+      }
+      await expect.poll(async () => Math.abs((await middle('Edit item')) - (await middle('Close'))), `one line at ${width}`).toBeLessThan(4);
     }
   });
 

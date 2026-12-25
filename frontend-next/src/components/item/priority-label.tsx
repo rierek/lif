@@ -31,9 +31,12 @@ export function PriorityLabel({ priority, dim = false, salient = false, symbolOn
         {glyph ? <Icon glyph={glyph} size="small" tone={entry.color} dim={dim} /> : entry.symbol || '\u00a0'}
       </span>
       {symbolOnly ? null : salient ? (
-        <Text variant="label" style={textTone(entry.color)} data-testid="priority">
-          {entry.name}
-        </Text>
+        // A phone has no room for the word beside the drawer's buttons: the symbol stands for it.
+        <span className="max-sm:sr-only">
+          <Text variant="label" style={textTone(entry.color)} data-testid="priority">
+            {entry.name}
+          </Text>
+        </span>
       ) : (
         <Text variant="meta" tone={dim ? 'dim' : undefined} data-testid="priority">
           {entry.name}

@@ -113,6 +113,28 @@ test('cards found only in lanes that were not picked are counted, with a way to 
   expect(view(page).getAll('lane')).toEqual([]);
 });
 
+test('a lane does not fold under the reader, and a card that changes lanes keeps the focus', async ({ page, lif, app }) => {
+  const hall = await lif.create('Fill the raffle box', { parent: fair, status: 'in-progress' });
+  const winter = await lif.create('Winter lights', { type: 'epic', status: 'in-progress' });
+  await lif.create('Hang the lights', { parent: winter, status: 'in-progress' });
+  await app.goto('/items?view=board&group=epic');
+  await card(page, 'Book the hall').focus();
+  await expect(head(page, 'Winter lights')).toHaveAttribute('aria-expanded', 'true');
+  lif.run(['update', hall, '--parent', winter]);
+  await expect(board(page).getByRole('list', { name: /^in-progress in “Winter lights”/ })).toContainText('Fill the raffle box');
+  await card(page, 'Fill the raffle box').focus();
+  lif.run(['update', hall, '--parent', fair]);
+  await expect(board(page).getByRole('list', { name: /^in-progress in “Summer fair”/ })).toContainText('Fill the raffle box');
+  await expect(card(page, 'Fill the raffle box')).toBeFocused();
+  // The last card of Winter in the first open status leaves it: the lane stays as it was.
+  const [hang] = JSON.parse(lif.run(['list', '--json', '--parent', winter])) as { id: string }[];
+  await card(page, 'Hang the lights').focus();
+  lif.update(hang!.id, { status: 'draft' });
+  await expect(card(page, 'Hang the lights')).toHaveAccessibleName(/, draft, /);
+  await expect(head(page, 'Winter lights')).toHaveAttribute('aria-expanded', 'true');
+  await expect(card(page, 'Hang the lights')).toBeFocused();
+});
+
 test('a saved view of the board opens as saved, and "Changed" appears only after a change', async ({ page, lif, app }) => {
   writeFileSync(join(lif.lifPath, 'views.yml'), `views:\n  - id: epics\n    name: "By epic"\n    query: "view=board&group=epic&lane=${fair}&hidecol=scrapped"\n`);
   await app.goto('/items');

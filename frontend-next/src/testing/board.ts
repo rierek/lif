@@ -1,4 +1,4 @@
-// Sample data of the Board drafts (src/design/drafts/board.stories.tsx). Fixed values only: no random numbers, no clock.
+// Sample data of the Board stories. Fixed values only: no random numbers, no clock.
 // It uses the statuses, types and priorities of the fake workflow in items.ts. This folder never ships.
 import type { ItemRowFragment } from '@/graphql/generated';
 

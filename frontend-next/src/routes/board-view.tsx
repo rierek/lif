@@ -11,7 +11,7 @@ import { openParentIds, scopableIds } from '@/lib/scope';
 import { isFiltered } from '@/components/find/facet-state';
 import type { Found } from '@/lib/use-find';
 import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
-import { useReturnFocus } from '@/lib/use-return-focus';
+import { focusMain, useReturnFocus } from '@/lib/use-return-focus';
 import type { PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
@@ -105,11 +105,18 @@ export default function BoardView({ state, onChange, found, settings, onSettings
       total={board.cards}
       found={board.rows.length + board.hidden}
       hidden={board.hidden}
-      onShowHidden={() => onSettings({ hiddenColumns: [], lanes: [] })}
+      onShowHidden={() => {
+        onSettings({ hiddenColumns: [], lanes: [] });
+        focusMain();
+      }}
       containerTypes={workflow.types.filter((type) => type.emphasis).map((type) => type.name)}
       nothing={<FoundNothing state={state} total={board.total} onChange={onChange} />}
       onNewItem={connection === 'live' ? onNewItem : undefined}
-      onShowContainers={() => onSettings({ containers: true })}
+      // The button leaves with its state: the focus goes to the board that comes.
+      onShowContainers={() => {
+        onSettings({ containers: true });
+        focusMain();
+      }}
       // Another group is another set of lanes: its folds and opened cells start anew.
       key={group ?? ''}
       columns={board.columns}

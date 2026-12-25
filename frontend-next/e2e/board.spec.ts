@@ -45,6 +45,44 @@ test.describe('phone', () => {
     // The grid, and with it what drags, stays off a phone.
     expect(chunks.filter((url) => /\/board-grid-/.test(url))).toEqual([]);
   });
+
+  test('the focus stays on a card when another leaves the status, also while its menu is open', async ({ page, lif, app }) => {
+    const alpha = await lif.create('Alpha');
+    const beta = await lif.create('Beta');
+    await lif.create('Gamma');
+    await app.goto('/items?view=board');
+    const title = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}, `) });
+    await title('Alpha').focus();
+    lif.update(alpha, { status: 'in-progress' });
+    await expect(title('Beta')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menu')).toBeVisible();
+    lif.update(beta, { status: 'in-progress' });
+    await expect(title('Gamma')).toBeFocused();
+  });
+
+  test('a search that empties the picked status says so and leads to the cards', async ({ page, lif, app }) => {
+    await lif.create('Book the hall', { status: 'in-progress' });
+    await lif.create('Print the poster');
+    await app.goto('/items?view=board');
+    await (await new ItemToolbarPage(page).openSearch()).fill('poster');
+    await expect(page.getByText('No cards in in-progress.')).toBeVisible();
+    await page.getByRole('button', { name: 'Show todo' }).click();
+    await expect(page.getByRole('button', { name: /^Print the poster, / })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'todo 1' })).toBeFocused();
+  });
+
+  test('a long status draws only the cards in view', async ({ page, lif, app }) => {
+    lif.writeItems(300);
+    await app.goto('/items?view=board');
+    const cards = page.locator('[data-board-item]');
+    await expect(cards.first()).toBeVisible();
+    expect(await cards.count()).toBeLessThan(30);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator('[data-board-item][aria-posinset="300"]')).toBeInViewport();
+    expect(await cards.count()).toBeLessThan(30);
+  });
 });
 
 test.describe('desk', () => {
@@ -59,6 +97,7 @@ test.describe('desk', () => {
     await viewSwitch(page).click();
     await page.getByRole('menuitemradio', { name: 'Board' }).click();
     await expect(card(page, 'Print the poster')).toBeVisible();
+    await expect(viewSwitch(page)).toBeFocused();
     await expect(card(page, 'Book the hall')).toHaveCount(0);
     await expect(new ItemToolbarPage(page).search()).toHaveValue('poster');
     await expect(page.locator('[data-slot="result"]')).toHaveText('1 of 2');
@@ -112,8 +151,10 @@ test.describe('desk', () => {
     await expect(viewSwitch(page)).toHaveAccessibleName('View: List');
     expect([view(page).get('q'), view(page).get('f.status'), view(page).get('sort')]).toEqual(['stall', 'completed', '-updated']);
     await expect(app.items.table().getByTestId('title').first()).toHaveText('Stall 22 booked');
+    await expect(app.items.table().locator('tr:focus')).toHaveCount(1);
     await page.goBack();
     await expect(card(page, 'Stall 22 booked')).toBeVisible();
+    await expect(board(page).locator('[data-board-target]:focus')).toHaveCount(1);
   });
 
   test('a card opens the drawer and gets the focus back; keys of the app act on it; Escape clears the search, then closes', async ({ page, lif, app }) => {
@@ -166,6 +207,45 @@ test.describe('desk', () => {
     await expect(card(page, 'Order the chairs')).toBeFocused();
   });
 
+  test('a card that moves or goes while its menu is open keeps the focus on the board', async ({ page, lif, app }) => {
+    const hall = await lif.create('Book the hall');
+    await lif.create('Order the chairs');
+    await app.goto('/items?view=board');
+    const openMenu = async () => {
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('menu')).toBeVisible();
+    };
+    await card(page, 'Book the hall').focus();
+    await openMenu();
+    lif.update(hall, { status: 'completed' });
+    await expect(card(page, 'Book the hall')).toBeFocused();
+    await openMenu();
+    lif.run(['archive']);
+    await expect(card(page, 'Order the chairs')).toBeFocused();
+  });
+
+  test('a card far down, opened by its link, is in view and gets the focus back; a larger font keeps cards in view', async ({ page, lif, app }) => {
+    writeFiles(lif, Array.from({ length: 60 }, (_, i) => ({ slug: `c${i}`, title: `Card ${String(i).padStart(2, '0')}`, status: 'todo' })));
+    const far = await lif.create('Zed stall');
+    await app.goto(`/items?view=board&item=${far}`);
+    await expect(card(page, 'Zed stall')).toBeInViewport();
+    const box = page.locator('[data-board]');
+    await box.evaluate((el) => el.scrollTo(0, 0));
+    await expect(card(page, 'Zed stall')).not.toBeInViewport();
+    await drawer(page).getByRole('button', { name: 'Close' }).click();
+    await expect(card(page, 'Zed stall')).toBeFocused();
+
+    await box.evaluate((el) => el.scrollTo(0, el.scrollHeight / 2));
+    await page.evaluate(() => (document.documentElement.style.fontSize = '24px'));
+    const inView = () =>
+      box.evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return [...el.querySelectorAll('[data-board-item]')].filter((each) => each.getBoundingClientRect().bottom > top && each.getBoundingClientRect().top < bottom).length;
+      });
+    await expect.poll(inView).toBeGreaterThan(2);
+  });
+
   test('hidden columns live in the address, survive Clear all and a link, and the last one stays', async ({ page, lif, app }) => {
     await lif.create('Book the hall', { status: 'in-progress' });
     await lif.create('Print the poster');
@@ -195,6 +275,8 @@ test.describe('desk', () => {
     await expect(page.getByText('No items yet')).toBeVisible();
     await lif.create('Summer fair', { type: 'epic' });
     await expect(page.getByText('The board shows work items. Milestones and epics are lanes.')).toBeVisible();
+    await page.getByRole('button', { name: 'Show containers' }).click();
+    await expect(card(page, 'Summer fair')).toBeFocused();
     await lif.create('Book the hall');
     await expect(card(page, 'Book the hall')).toBeVisible();
     await (await new ItemToolbarPage(page).openSearch()).fill('lantern');

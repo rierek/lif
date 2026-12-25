@@ -1,12 +1,16 @@
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { BoardCard } from '@/components/board/board-card';
 import { BoardFoot } from '@/components/board/board-foot';
+import { Button } from '@/components/ui/button';
 import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
+import { Text } from '@/components/ui/text';
 import { ToggleGroup } from '@/components/ui/toggle-group';
-import { shownRows, type BoardColumn, type BoardLane } from '@/lib/board';
+import { drawnIndices, PITCH, shownRows, visibleRange, type BoardColumn, type BoardLane } from '@/lib/board';
 import type { ItemAction } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
+import { useBoardFocus } from '@/lib/use-board-focus';
 
 /** What the board draws, as a list here and as a grid in BoardGrid, and what a person does with it. */
 export interface BoardListProps {
@@ -26,6 +30,46 @@ export interface BoardListProps {
   onShowAll: (status: string) => void;
 }
 
+interface WindowedCardsProps {
+  /** The name of the list. */
+  label: string;
+  rows: readonly Row[];
+  /** The cards that stay drawn wherever the page is scrolled: they hold the focus or are next to it. */
+  pinned: readonly (string | null | undefined)[];
+  card: (row: Row, index: number) => ReactNode;
+}
+
+/** The cards of one lane in the picked status, of full height: only those in view of the window are in the DOM, with the pinned. */
+function WindowedCards({ label, rows, pinned, card }: WindowedCardsProps) {
+  const [list, setList] = useState<HTMLUListElement | null>(null);
+  const [[first, end], setRange] = useState<[number, number]>([0, 0]);
+  // Read after every render too: cards or lanes above may have moved the list.
+  useLayoutEffect(() => {
+    if (!list) return;
+    const read = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const next = visibleRange(0, rows.length, -list.getBoundingClientRect().top / rem, window.innerHeight / rem);
+      setRange((now) => (now[0] === next[0] && now[1] === next[1] ? now : next));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(list);
+    window.addEventListener('scroll', read, { capture: true, passive: true });
+    window.addEventListener('resize', read);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', read, { capture: true });
+      window.removeEventListener('resize', read);
+    };
+  });
+  const kept = pinned.map((id) => (id ? rows.findIndex((row) => row.id === id) : -1));
+  return (
+    <ul ref={setList} aria-label={label} className="relative" style={{ height: `${rows.length * PITCH}rem` }}>
+      {drawnIndices([Math.min(first, rows.length), Math.min(end, rows.length)], kept).map((i) => card(rows[i]!, i))}
+    </ul>
+  );
+}
+
 /**
  * The Board on a phone: one status at a time. A strip of all statuses with their counts picks one, at first the first with a
  * card; its cards stand below in full width, in a section per lane. The page scrolls; nothing is dragged.
@@ -41,8 +85,24 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   useLayoutEffect(() => {
     strip?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [strip, status]);
+  // The cards of each lane in the picked status, as the focus and the list see them.
+  const shown = lanes.map(({ key, cells }) => shownRows(cells[at]!, more.has(`${key}\n${status}`)));
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const focus = useBoardFocus(box, shown.map((rows) => ({ head: null, open: true, cells: [rows.map((row) => row.id)] })), openId);
+  // The current card and its neighbours stay drawn: Tab reaches them before the page has scrolled.
+  const around = shown.flatMap((rows) => {
+    const i = rows.findIndex((row) => row.id === focus.stop);
+    return i < 0 ? [] : [rows[i - 1]?.id, rows[i]!.id, rows[i + 1]?.id];
+  });
+  const empty = columns[at]?.count === 0;
+  const other = columns.find((column) => column.count > 0)?.status.name;
+  const show = (name: string) => {
+    flushSync(() => setPicked(name));
+    // The button leaves with the empty status: the focus goes to the pressed one of the strip.
+    strip?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+  };
   return (
-    <Stack gap={3} data-board="">
+    <div ref={setBox} data-board="" className="flex flex-col gap-3" onFocus={focus.onFocus} onBlur={focus.onBlur}>
       <div ref={setStrip} className="max-w-full overflow-x-auto py-1 [scrollbar-width:none]">
         <ToggleGroup
           label="Status"
@@ -51,20 +111,29 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
           onValueChange={([name]) => setPicked(name)}
         />
       </div>
-      {lanes.map(({ key, heading, cells }) => {
+      {empty && (
+        <Stack align="start" gap={2}>
+          <Text variant="body">No cards in {status}.</Text>
+          {other && (
+            <Button appearance="outline" onClick={() => show(other)}>
+              Show {other}
+            </Button>
+          )}
+        </Stack>
+      )}
+      {lanes.map(({ key, heading, cells }, l) => {
         const cell = cells[at]!;
         const id = `${key}\n${status}`;
-        const rows = shownRows(cell, more.has(id));
+        const rows = shown[l]!;
         const total = cell.rows.length;
         if (total === 0) return null;
         const cards = (
           <Stack gap={2}>
-            {/* A long column: what is off the screen is not laid out or painted. */}
-            <ul
-              aria-label={`${status}${heading ? ` in “${heading.label}”` : ''}, ${total} ${total === 1 ? 'card' : 'cards'}`}
-              className="flex flex-col gap-2 *:[contain-intrinsic-size:auto_5rem] *:[content-visibility:auto]"
-            >
-              {rows.map((row, i) => (
+            <WindowedCards
+              label={`${status}${heading ? ` in “${heading.label}”` : ''}, ${total} ${total === 1 ? 'card' : 'cards'}`}
+              rows={rows}
+              pinned={[...around, openId]}
+              card={(row, i) => (
                 <BoardCard
                   key={row.id}
                   row={row}
@@ -75,9 +144,10 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                   onOpen={onOpen}
                   index={i}
                   of={rows.length}
+                  placed
                 />
-              ))}
-            </ul>
+              )}
+            />
             {total > cell.cap && (
               <Stack align="start" gap={1}>
                 <BoardFoot
@@ -99,6 +169,6 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
           <div key={key}>{cards}</div>
         );
       })}
-    </Stack>
+    </div>
   );
 }

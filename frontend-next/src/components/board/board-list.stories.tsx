@@ -69,7 +69,8 @@ export const interactionPick: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: `${boardStatus.completed} 26` }));
-    await expect(within(canvas.getByRole('list', { name: `${boardStatus.completed}, 26 cards` })).getAllByRole('listitem')).toHaveLength(20);
+    // 20 of the 26 are the list; only those in view are drawn.
+    await expect(within(canvas.getByRole('list', { name: `${boardStatus.completed}, 26 cards` })).getAllByRole('listitem')[0]!).toHaveAttribute('aria-setsize', '20');
     await expect(canvas.getByText('20 of 26, newest first')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Show all in the list' }));
     await expect(args.onShowAll).toHaveBeenCalledWith(boardStatus.completed);

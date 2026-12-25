@@ -33,6 +33,7 @@ import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
+import { focusMain } from '@/lib/use-return-focus';
 import { groupByStatus, useWorkflow } from '@/lib/workflow';
 import { WRITES_OFF } from '@/lib/connection';
 
@@ -105,6 +106,15 @@ export function ItemsPage() {
     const next: DataViewState = { ...state, facets: { ...state.facets, status: { include: [status], exclude: [] } }, sort: [{ id: 'updated', desc: true }] };
     navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), { ...readPage(prev), view: 'list' }), item: prev.item }), state: () => ({}) });
   };
+
+  // Leaving or entering the Board can take the focused control with it ("Show all in the list", Back): the focus goes to what
+  // opened. Waves takes care of its own.
+  const shownView = useRef(page.view);
+  useEffect(() => {
+    const views = [shownView.current, page.view];
+    shownView.current = page.view;
+    if (views[0] !== views[1] && views.includes('board') && !views.includes('waves') && document.activeElement === document.body) focusMain();
+  }, [page.view]);
 
   const roadmap = page.view === 'roadmap';
   const board = page.view === 'board';

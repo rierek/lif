@@ -25,13 +25,17 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   BoardList["BoardList (Molecule)"]:::self
   BoardCard["BoardCard (Molecule)"]
-  BoardCard -->|"tabbable=true"| BoardList
+  BoardCard -->|"tabbable=true, placed=true"| BoardList
   BoardFoot["BoardFoot (Molecule)"]
   BoardFoot --> BoardList
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| BoardList
   Section["Section (Molecule)"]
   Section --> BoardList
   Stack["Stack (Layout)"]
   Stack -->|"align=start"| BoardList
+  Text["Text (Atom)"]
+  Text -->|"variant=body"| BoardList
   ToggleGroup["ToggleGroup (Molecule)"]
   ToggleGroup -->|"label=Status"| BoardList
   ItemBoard["ItemBoard (Organism)"]
@@ -43,7 +47,7 @@ flowchart LR
 
 ## Decisions & Information
 
-A strip of all statuses with their counts picks one and scrolls sideways; the pressed one comes into view. The pick ends when the view is left. The cards keep their height, menu and cap. The page scrolls, not a box of its own; a card off the screen is not laid out (`content-visibility`), so a long column stays cheap. Nothing is dragged.
+A strip of all statuses with their counts picks one and scrolls sideways; the pressed one comes into view. The pick ends when the view is left. The cards keep their height, menu and cap. The page scrolls, not a box of its own. Only the cards in view of the window are in the DOM, with the current card, its neighbours and the open one, so a long column stays cheap on a change. A status without cards says so and offers the first one that has some. Nothing is dragged.
 
 ## Variants
 

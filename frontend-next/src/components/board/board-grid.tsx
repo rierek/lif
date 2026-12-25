@@ -7,8 +7,9 @@ import { LaneHead } from '@/components/board/lane-head';
 import { StatusLabel } from '@/components/item/status-label';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
 import { GroupLabel } from '@/components/ui/group-label';
-import { CELL_PAD, drawnIndices, firstTarget, keptTarget, LANE_GAP, laneLayout, nextTarget, PITCH, shownRows, visibleRange, type NavLane } from '@/lib/board';
+import { CELL_PAD, drawnIndices, LANE_GAP, laneLayout, nextTarget, PITCH, shownRows, visibleRange, type NavLane } from '@/lib/board';
 import { interaction, type InteractionId } from '@/lib/interactions';
+import { keyOf, targetOf, useBoardFocus } from '@/lib/use-board-focus';
 import { useFold } from '@/lib/use-fold';
 
 export interface BoardGridProps extends BoardListProps {
@@ -28,9 +29,6 @@ const HEAD = 2.25;
 const COLUMN = 15;
 const GAP = 0.5;
 
-const targetOf = (box: Element, key: string) => box.querySelector<HTMLElement>(`[data-board-key="${CSS.escape(key)}"] [data-board-target]`);
-const keyOf = (from: Element) => from.closest('[data-board-key]')?.getAttribute('data-board-key') ?? undefined;
-
 /**
  * The columns of the Board in one box that scrolls both ways, the column heads at its top, the lanes under them. Only the cards in
  * view are in the DOM, with the current and the open one; a cell keeps its full height. The board is one tab stop, the current card
@@ -45,19 +43,25 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   const rem = useRef(16);
   useLayoutEffect(() => {
     if (!box) return;
-    rem.current = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const measure = () => {
+      rem.current = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const height = box.clientHeight / rem.current;
       const width = box.clientWidth;
-      setView((now) => (now.height === height && now.width === width ? now : { ...now, height, width }));
+      const step = Math.floor(box.scrollTop / rem.current / PITCH);
+      setView((now) => (now.height === height && now.width === width && now.step === step ? now : { height, width, step }));
     };
     const observer = new ResizeObserver(measure);
     observer.observe(box);
+    // The content is laid out in rem: a change of the root font size shows in its size.
+    observer.observe(box.firstElementChild!);
     measure();
     return () => observer.disconnect();
   }, [box]);
 
-  const folds = useFold(expanded, locked);
+  // A lane starts open or folded when it first stands on the board; a later change of its cards never folds it under the reader.
+  const starts = useRef(new Map<string, boolean>());
+  if (!locked) for (const { key } of lanes) if (!starts.current.has(key)) starts.current.set(key, expanded.has(key));
+  const folds = useFold(new Set([...starts.current].flatMap(([key, open]) => (open ? [key] : []))), locked);
   // The cells of lanes that show all their cards, as `lane\nstatus`.
   const [more, setMore] = useState<ReadonlySet<string>>(() => new Set());
   const cellId = (lane: string, status: string) => `${lane}\n${status}`;
@@ -70,40 +74,16 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   const ids = useMemo(() => cells.map((lane) => lane.map((rows) => rows.map((row) => row.id))), [cells]);
   const nav: NavLane[] = lanes.map((lane, l) => ({ head: lane.heading ? `#${lane.key}` : null, open: isOpen[l]!, cells: ids[l]! }));
 
-  // The current card or head: the one with the focus, kept when it goes elsewhere, else its neighbour.
-  const [current, setCurrent] = useState<string | null>(null);
-  const previous = useRef(nav);
-  const stop = current === null ? firstTarget(nav) : keptTarget(previous.current, nav, current);
-  useLayoutEffect(() => {
-    previous.current = nav;
-    if (current !== null && stop !== current) setCurrent(stop ?? null);
-  });
-
-  // A card that moves to another cell is a new node. When the old one had the focus and nothing else took it, the new one gets it.
-  const focused = useRef<Element | null>(null);
+  const focus = useBoardFocus(box, nav, openId);
+  const { stop, setCurrent } = focus;
   const column = useRef(0);
-  useLayoutEffect(() => {
-    if (!box || !focused.current || focused.current.isConnected) return;
-    focused.current = null;
-    if (stop && (document.activeElement === null || document.activeElement === document.body)) targetOf(box, stop)?.focus();
-  });
   const onFocus = (event: FocusEvent) => {
-    const key = keyOf(event.target);
-    // The menu of a card is drawn outside the box: its focus events arrive here too.
-    if (!key || !event.currentTarget.contains(event.target)) return;
-    focused.current = event.target;
-    setCurrent(key);
+    const key = focus.onFocus(event);
     // The column last used: the way out of a lane head.
     for (const lane of ids) {
-      const at = lane.findIndex((cell) => cell.includes(key));
+      const at = key === undefined ? -1 : lane.findIndex((cell) => cell.includes(key));
       if (at >= 0) column.current = at;
     }
-  };
-  const onBlur = ({ currentTarget, target }: FocusEvent) => {
-    // A node that React takes out blurs too: only one that is still there was left.
-    queueMicrotask(() => {
-      if (focused.current === target && target.isConnected && !currentTarget.contains(document.activeElement)) focused.current = null;
-    });
   };
 
   const go = (next: string) => {
@@ -159,7 +139,7 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
         }}
         onKeyDown={onKeyDown}
         onFocus={onFocus}
-        onBlur={onBlur}
+        onBlur={focus.onBlur}
       >
         <div className="flex min-h-full flex-col px-1.5 pb-1.5" style={{ minWidth: `${columns.length * COLUMN + (columns.length - 1) * GAP + 0.75}rem` }}>
           <div className="sticky top-0 z-20 grid shrink-0 items-center gap-x-2 bg-canvas" style={{ ...template, height: `${HEAD}rem` }}>

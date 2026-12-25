@@ -52,16 +52,10 @@ var (
 	Overlay lipgloss.Color // Input-/Feld-Border
 	Surface lipgloss.Color
 	Base    lipgloss.Color // App-/Body-Hintergrund
-)
 
-// Hint = Hinweis/Erklärung (Labels, Sub-Label, Shortcuts, Placeholder, inaktive
-// Tabs). Zwei-Klassen-Text-Regel: muted ggü. echter Info. Bewusst ≠ Overlay
-// (Feld-Border). Fest, folgt dem Theme nicht.
-// Select = Interaktions-/Auswahl-Signal (aktiver Auswahl-Button), Latte-Peach.
-// Bewusst ≠ Peach (struktureller Akzent). Fest, folgt dem Theme nicht.
-const (
-	Hint   = lipgloss.Color("#7c7c7c")
-	Select = lipgloss.Color("#fe640b")
+	// Hint = Hinweis/Erklärung (Labels, Sub-Label, Shortcuts, Placeholder,
+	// inaktive Tabs). subtext1, weil subtext0 in Latte unter 4.5:1 liegt.
+	Hint lipgloss.Color
 )
 
 // Styles built from the palette above; rebuildStyles refreshes them.
@@ -101,7 +95,7 @@ func Apply(t ui.Theme) {
 		&Rosewater: "rosewater", &Flamingo: "flamingo", &Pink: "pink", &Mauve: "mauve",
 		&Red: "red", &Maroon: "maroon", &Peach: "peach", &Yellow: "yellow",
 		&Green: "green", &Teal: "teal", &Sky: "sky", &Sapphire: "sapphire",
-		&Blue: "blue", &Lavender: "lavender", &Text: "text", &Subtext: "subtext0",
+		&Blue: "blue", &Lavender: "lavender", &Text: "text", &Subtext: "subtext0", &Hint: "subtext1",
 		&Overlay: "overlay1", &Surface: "surface1", &Base: "base",
 	} {
 		*c = lipgloss.Color(t.Hex(tone))

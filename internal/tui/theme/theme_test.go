@@ -1,6 +1,8 @@
 package theme
 
 import (
+	"math"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -194,7 +196,7 @@ func TestPriorityColorMapping(t *testing.T) {
 }
 
 // TestThemeApplyLatteChangesBase — Apply puts a flavour's palette in force and
-// rebuilds the styles; the fixed Hint/Select stay.
+// rebuilds the styles. Hint text keeps 4.5:1 on the light base.
 func TestThemeApplyLatteChangesBase(t *testing.T) {
 	t.Cleanup(func() { Apply(ui.DefaultTheme()) })
 	latte, ok := ui.ThemeByName("latte")
@@ -211,6 +213,31 @@ func TestThemeApplyLatteChangesBase(t *testing.T) {
 	if got := Dim.GetForeground(); got != Overlay {
 		t.Errorf("Dim foreground = %v, want rebuilt Overlay %v", got, Overlay)
 	}
+	hint, ok := Muted.GetForeground().(lipgloss.Color)
+	if !ok || contrast(t, hint, Base) < 4.5 {
+		t.Errorf("latte hint %v on base %v has contrast below 4.5:1", hint, Base)
+	}
+}
+
+// contrast is the WCAG 2 contrast ratio of two #rrggbb colours.
+func contrast(t *testing.T, a, b lipgloss.Color) float64 {
+	t.Helper()
+	lum := func(c lipgloss.Color) float64 {
+		n, err := strconv.ParseUint(strings.TrimPrefix(string(c), "#"), 16, 32)
+		if err != nil {
+			t.Fatalf("colour %q: %v", c, err)
+		}
+		lin := func(shift uint) float64 {
+			v := float64(n>>shift&0xff) / 255
+			if v <= 0.04045 {
+				return v / 12.92
+			}
+			return math.Pow((v+0.055)/1.055, 2.4)
+		}
+		return 0.2126*lin(16) + 0.7152*lin(8) + 0.0722*lin(0)
+	}
+	la, lb := lum(a), lum(b)
+	return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 }
 
 // TestHeaderInactiveStyleIsTeal guards B06 (EXPERIMENT, design-spec.md §15

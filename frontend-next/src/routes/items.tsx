@@ -37,6 +37,7 @@ import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 import { WRITES_OFF } from '@/lib/connection';
+import { FLAT_ORDER } from '@/lib/order';
 
 // The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
 // Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
@@ -59,9 +60,7 @@ const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
 const SHORT_TITLE_REM = 40;
 
-// How the list is ordered while no sort key is set (`orderRows`: `default-flat`, without the manual order); a search in the list
-// orders by relevance.
-const LIST_ORDER = 'status, priority, type, title';
+// How the list is ordered while no sort key is set is `FLAT_ORDER`; a search in the list orders by relevance.
 const ROADMAP_ORDER = 'roadmap order';
 
 /**
@@ -235,7 +234,7 @@ export function ItemsPage() {
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             scopes={scopes}
             rooted={waves}
-            defaultOrder={roadmap ? ROADMAP_ORDER : LIST_ORDER}
+            defaultOrder={roadmap ? ROADMAP_ORDER : FLAT_ORDER}
             relevance={!roadmap && state.search.trim() !== ''}
             error={found.error}
             views={<ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}

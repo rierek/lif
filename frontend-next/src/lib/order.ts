@@ -182,6 +182,9 @@ function sortByKeys<T extends Orderable>(rows: readonly T[], sort: readonly Sort
     .map((k) => k.item);
 }
 
+/** `default-flat` without the manual order, in words: the order without a sort key, and between rows with the same Blocked mark. */
+export const FLAT_ORDER = 'status, priority, type, title';
+
 /**
  * The rows of a view in the order a person chose: the order the list shows, and the only place that makes it. A key the page
  * does not know (an old or hand-made address) is skipped. Without a sort the server's order stands while a search is on

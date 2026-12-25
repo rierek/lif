@@ -8,6 +8,7 @@ import { Chip } from '@/components/ui/chip';
 import { Stack } from '@/components/ui/stack';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
+import { FLAT_ORDER } from '@/lib/order';
 
 export interface ItemToolbarProps {
   /** The data view state the toolbar edits: search, facets, sort, Ready and scope. */
@@ -44,10 +45,12 @@ export interface ItemToolbarProps {
 
 /**
  * The line under the sort keys, when it is not the default order. With keys it says what breaks their ties (`orderRows`): the ID;
- * after the Blocked mark, which only splits the rows, the order they came in.
+ * after the Blocked mark, which only splits the rows, the order they came in, in the List and in the Roadmap alike. The manual
+ * order wins over a search.
  */
 const sortNote = (sort: DataViewState['sort'], relevance: boolean) => {
-  if (sort.some((key) => key.id !== 'order')) return (order: string) => `Then by: ${sort.some((key) => key.id === 'blocked') ? (relevance ? 'best match' : order) : 'ID'}`;
+  if (sort[0]?.id === 'order') return undefined;
+  if (sort.length > 0) return () => `Then by: ${sort.some((key) => key.id === 'blocked') ? (relevance ? 'best match' : FLAT_ORDER) : 'ID'}`;
   return relevance ? () => 'Best match first.' : undefined;
 };
 

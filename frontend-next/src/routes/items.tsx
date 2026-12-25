@@ -98,8 +98,9 @@ export function ItemsPage() {
 
   const roadmap = page.view === 'roadmap';
   const waves = page.view === 'waves';
-  // In Waves the scope is the root of the board, not a filter: the board says itself what an unknown root is.
-  const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]));
+  // In Waves the scope is the root of the board, not a filter: the board says itself what an unknown root is. The board holds archived
+  // children, so its search finds them too.
+  const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]), waves);
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.
   const [counted, setCounted] = useState<(RoadmapCount & { redundant?: number }) | null>(null);

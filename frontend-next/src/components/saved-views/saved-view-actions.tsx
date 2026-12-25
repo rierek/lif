@@ -15,7 +15,7 @@ const SavedViewNameBox = lazyPart(() => import('./saved-view-name-box').then((m)
 /** After a save or Discard the focus is on the list again: the row with the cursor, else the search. */
 function focusList(): void {
   requestAnimationFrame(() =>
-    (document.querySelector<HTMLElement>('main :is([role=grid], [role=treegrid]) [tabindex="0"]') ?? document.querySelector<HTMLElement>('main button[aria-label="Search items"]'))?.focus()
+    (document.querySelector<HTMLElement>('main :is([role=grid], [role=treegrid]) [tabindex="0"]') ?? document.querySelector<HTMLElement>('main button[aria-label="Search this list"]'))?.focus()
   );
 }
 

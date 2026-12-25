@@ -209,7 +209,7 @@ test.describe('desk', () => {
     const row = app.items.row('Sv Beta');
     await expect(row).toBeVisible();
     // The title line keeps its height when "Changed" and the buttons come: the bar below it does not move.
-    const search = page.getByRole('button', { name: /^(Search items|Close search)$/ });
+    const search = page.getByRole('button', { name: /^(Search this list|Close search)$/ });
     const before = await top(search);
     // The open item is no difference.
     await row.click();

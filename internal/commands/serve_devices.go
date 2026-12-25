@@ -109,10 +109,6 @@ func (s *signIn) removeDevice(c *gin.Context) {
 		log.Printf("[lif] warning: a device was not removed: %v", err)
 		deny(c, http.StatusInternalServerError, "lif-serve: the device was not removed; the server log has the reason. It is still signed in.")
 	default:
-		// A code the removed device had asked for would let it in again.
-		if state, _ := s.pairing.State(); state == devices.PairingWaiting {
-			s.pairing.Cancel()
-		}
 		if own {
 			s.writeCookie(c, s.cookie, "", s.path, -1)
 		}
@@ -123,7 +119,8 @@ func (s *signIn) removeDevice(c *gin.Context) {
 // createCode answers with a new pairing code and, when the server knows the
 // address a phone reaches it under, the link that carries the code.
 func (s *signIn) createCode(c *gin.Context, address string) {
-	code, expires, err := s.pairing.Create()
+	who, _ := callerOf(c)
+	code, expires, err := s.pairing.Create(who.device.ID)
 	if err != nil {
 		log.Printf("[lif] warning: no pairing code: %v", err)
 		deny(c, http.StatusInternalServerError, "lif-serve: no pairing code could be made")

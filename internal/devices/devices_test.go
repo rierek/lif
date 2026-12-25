@@ -34,12 +34,13 @@ func (c *clock) add(d time.Duration) {
 
 func open(t *testing.T, path, token string, c *clock) *Store {
 	t.Helper()
-	s, err := Open(path, filepath.Dir(path), token)
+	now := wallClock
+	if c != nil {
+		now = c.now
+	}
+	s, err := openAt(path, filepath.Dir(path), token, now)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if c != nil {
-		s.now = c.now
 	}
 	return s
 }
@@ -129,11 +130,10 @@ func TestCheckRefusesEveryOtherCookie(t *testing.T) {
 }
 
 // Another access token, which is also what a new remote flag gives, signs
-// every device out, and leaves the records of the first one alone.
+// every device out for good: the old token does not bring them back.
 func TestAnotherTokenSignsEveryDeviceOut(t *testing.T) {
 	path := tempFile(t)
-	first := open(t, path, testToken, nil)
-	cookie, d := signIn(t, first, "Phone")
+	cookie, d := signIn(t, open(t, path, testToken, nil), "Phone")
 	second := open(t, path, testToken+"x", nil)
 	if signedIn(second, cookie) || len(second.List()) != 0 {
 		t.Error("a device of the old token is signed in under the new one")
@@ -141,9 +141,86 @@ func TestAnotherTokenSignsEveryDeviceOut(t *testing.T) {
 	if err := second.Remove(d.ID); !errors.Is(err, ErrUnknown) {
 		t.Errorf("Remove of a device of the other token = %v, want ErrUnknown", err)
 	}
-	signIn(t, second, "Tablet")
-	if !signedIn(first, cookie) {
-		t.Error("a sign-in under the other token removed the device")
+	if first := open(t, path, testToken, nil); signedIn(first, cookie) || len(first.List()) != 0 {
+		t.Error("the device is back with the old token")
+	}
+}
+
+// Two servers that run with two tokens: only a start signs the devices of the
+// other out, what they do afterwards does not.
+func TestRunningServersWithTwoTokensKeepTheirDevices(t *testing.T) {
+	path, c := tempFile(t), newClock()
+	first := open(t, path, testToken, c)
+	second := open(t, path, testToken+"x", c)
+	one, _ := signIn(t, first, "Phone")
+	two, _ := signIn(t, second, "Tablet")
+	c.add(2 * time.Hour) // the next use is written
+	for range 2 {
+		if !signedIn(first, one) || !signedIn(second, two) {
+			t.Fatal("a server lost its device to a change of the other")
+		}
+	}
+	if signedIn(first, two) || signedIn(second, one) {
+		t.Error("a device is signed in at the server of the other token")
+	}
+}
+
+// One failed read, as with no free file descriptor, signs nobody out for
+// longer than it lasts.
+func TestAFailedReadIsTriedAgain(t *testing.T) {
+	path := tempFile(t)
+	s := open(t, path, testToken, nil)
+	other := open(t, path, testToken, nil)
+	cookie, _ := signIn(t, other, "Phone") // s has to read the file
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.ReadFile(path); err == nil {
+		t.Skip("this user reads a file of mode 0000")
+	}
+	if signedIn(s, cookie) {
+		t.Fatal("signed in without the file")
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !signedIn(s, cookie) {
+		t.Error("the file is readable again and unchanged, and the device stays signed out")
+	}
+}
+
+// A last use from a clock that ran ahead counts as now, also in the file.
+func TestLastUseInTheFutureCountsAsNow(t *testing.T) {
+	path, c := tempFile(t), newClock()
+	s := open(t, path, testToken, c)
+	cookie, _ := signIn(t, s, "Phone")
+	c.add(20 * 24 * time.Hour)
+	signedIn(s, cookie)
+	c.add(-20 * 24 * time.Hour)
+
+	s = open(t, path, testToken, c) // the restart
+	if got := s.List()[0].LastUsed; !got.Equal(c.now()) {
+		t.Errorf("last use = %v, want %v", got, c.now())
+	}
+	c.add(Lifetime)
+	if signedIn(open(t, path, testToken, c), cookie) {
+		t.Error("signed in 30 days after the last use")
+	}
+}
+
+// The times are those of the wall clock: the monotonic one stands still while
+// the computer sleeps, and a code or a sign-in would outlive its time.
+func TestTimesFollowTheWallClock(t *testing.T) {
+	s := open(t, "", testToken, nil)
+	_, d := signIn(t, s, "Phone")
+	_, expires, err := NewPairing(s).Create("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, got := range map[string]time.Time{"last use": d.LastUsed, "end of the code": expires} {
+		if got != got.Round(0) {
+			t.Errorf("the %s holds a monotonic time: %v", name, got)
+		}
 	}
 }
 
@@ -290,6 +367,9 @@ func TestFailedWrites(t *testing.T) {
 	defer s.Track(d.ID, func() { ended <- struct{}{} })()
 	undo := failWrites(t, path)
 
+	if _, err := Open(path, "", testToken); !errors.Is(err, ErrNotSaved) {
+		t.Errorf("Open = %v, want ErrNotSaved", err)
+	}
 	if _, _, err := s.SignIn("Tablet", false); err == nil || len(s.List()) != 1 {
 		t.Errorf("SignIn = %v with %d devices, want an error and the old list", err, len(s.List()))
 	}
@@ -395,6 +475,38 @@ func TestLongestUnusedDeviceGivesWay(t *testing.T) {
 	last, _ := signIn(t, s, "Last")
 	if len(s.List()) != maxDevices || signedIn(s, second) || !signedIn(s, first) || !signedIn(s, last) {
 		t.Errorf("%d devices; second %v, first %v, last %v; want 100 without the second", len(s.List()), signedIn(s, second), signedIn(s, first), signedIn(s, last))
+	}
+}
+
+// A hundred sign-ins that nobody used again do not push out a device in use,
+// nor the one that signs in.
+func TestUnusedManagersGiveWayFirst(t *testing.T) {
+	c := newClock()
+	s := open(t, "", testToken, c)
+	phone, _ := signIn(t, s, "Phone")
+	mac, _, err := s.SignIn("Mac", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.add(time.Second)
+	signedIn(s, mac)
+	var last string
+	for range maxDevices + 10 {
+		c.add(time.Second)
+		if last, _, err = s.SignIn("Script", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(s.List()) != maxDevices || !signedIn(s, phone) || !signedIn(s, mac) || !signedIn(s, last) {
+		t.Errorf("%d devices, phone %v, used manager %v, last %v; want 100 with all three", len(s.List()), signedIn(s, phone), signedIn(s, mac), signedIn(s, last))
+	}
+	for range maxDevices {
+		c.add(time.Second)
+		signIn(t, s, "Phone in use")
+	}
+	c.add(time.Second)
+	if last, _, _ = s.SignIn("Mac", true); !signedIn(s, last) {
+		t.Error("a full list of used devices leaves no place for the one that signs in")
 	}
 }
 

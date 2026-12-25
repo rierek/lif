@@ -40,20 +40,31 @@ const (
 )
 
 // Pairing holds the one pairing code of a server: a short code that signs in
-// one device. It lives in memory only. The zero value has no code.
+// one device. It lives in memory only.
 type Pairing struct {
+	devices *Store
+	now     func() time.Time
+
 	mu      sync.Mutex
 	code    string
 	state   PairingState
 	expires time.Time
 	wrong   int
-	device  Device
-	now     func() time.Time // time.Now when nil; for tests
+	owner   string // ID of the device that asked for the code; empty for a script
+	device  Device // the one that used it
+}
+
+// NewPairing returns the pairing of the server that keeps devices, without a
+// code.
+func NewPairing(devices *Store) *Pairing {
+	return &Pairing{devices: devices, now: wallClock, state: PairingNone}
 }
 
 // Create returns a new code and the end of its lifetime. A code before it
-// stops working.
-func (p *Pairing) Create() (code string, expires time.Time, err error) {
+// stops working. owner is the ID of the device that asks, empty for a script
+// with the access token: a code ends with its owner, on whatever server that
+// is removed, or a device that is locked out could come back with it.
+func (p *Pairing) Create(owner string) (code string, expires time.Time, err error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(100_000_000))
 	if err != nil {
 		return "", time.Time{}, err
@@ -62,7 +73,8 @@ func (p *Pairing) Create() (code string, expires time.Time, err error) {
 	defer p.mu.Unlock()
 	p.reset(PairingWaiting)
 	p.code = fmt.Sprintf("%0*d", codeDigits, n)
-	p.expires = p.time().Add(codeLifetime)
+	p.owner = owner
+	p.expires = p.now().Add(codeLifetime)
 	return p.code, p.expires, nil
 }
 
@@ -108,22 +120,17 @@ func (p *Pairing) Cancel() {
 }
 
 func (p *Pairing) current() PairingState {
-	if p.state == PairingWaiting && !p.time().Before(p.expires) {
-		p.reset(PairingExpired)
-	}
-	if p.state == "" {
-		return PairingNone
+	if p.state == PairingWaiting {
+		switch {
+		case !p.now().Before(p.expires):
+			p.reset(PairingExpired)
+		case p.owner != "" && !p.devices.Has(p.owner):
+			p.reset(PairingNone)
+		}
 	}
 	return p.state
 }
 
 func (p *Pairing) reset(state PairingState) {
-	p.state, p.code, p.wrong, p.device = state, "", 0, Device{}
-}
-
-func (p *Pairing) time() time.Time {
-	if p.now != nil {
-		return p.now()
-	}
-	return time.Now()
+	p.state, p.code, p.wrong, p.owner, p.device = state, "", 0, "", Device{}
 }

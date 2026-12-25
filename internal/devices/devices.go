@@ -37,7 +37,7 @@ const (
 	// Lifetime is how long a device stays signed in after its last use.
 	Lifetime = 30 * 24 * time.Hour
 
-	// maxDevices caps the records of one file; the longest unused goes first.
+	// maxDevices caps the records of one file (see makeRoom).
 	maxDevices = 100
 
 	// saveUseAfter is how old the last use in the file may get before a new use
@@ -54,8 +54,12 @@ const (
 	useLockWait = 200 * time.Millisecond
 )
 
-// ErrUnknown is returned by Remove for a device that is not in the list.
-var ErrUnknown = errors.New("no such device")
+var (
+	// ErrUnknown is returned by Remove for a device that is not in the list.
+	ErrUnknown = errors.New("no such device")
+	// ErrNotSaved is wrapped by the error of a change that the file did not take.
+	ErrNotSaved = errors.New("failed to save the device list")
+)
 
 // Device is a signed-in browser.
 type Device struct {
@@ -130,19 +134,39 @@ func File(storeRoot string) (string, error) {
 
 // Open returns the device list of the lif store at storeRoot, kept in the file
 // at path, or in memory when path is empty. Only sign-ins made under the same
-// access token count: a new token signs every device out. A file that other
-// users can read, or that does not parse, is an error.
+// access token count: a new token signs every device out for good, so their
+// records leave the file here. A file that other users can read, or that does
+// not parse, is an error, and so is one that cannot be written (ErrNotSaved).
 func Open(path, storeRoot, token string) (*Store, error) {
+	return openAt(path, storeRoot, token, wallClock)
+}
+
+func openAt(path, storeRoot, token string, now func() time.Time) (*Store, error) {
 	s := &Store{
 		path:    path,
 		store:   resolve(storeRoot),
 		key:     tokenKey(token),
-		now:     time.Now,
+		now:     now,
 		check:   checkSocketEvery,
 		sockets: map[string]map[*socket]struct{}{},
 	}
-	return s, s.load()
+	if path == "" {
+		return s, nil
+	}
+	// Written also when nothing changes: a list that cannot be saved must show
+	// at the start, not at the first sign-in.
+	err := s.update(lockWait, func(records []record) ([]record, error) {
+		return slices.DeleteFunc(records, func(r record) bool { return r.Key != s.key }), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
+
+// wallClock is the time without the monotonic clock, which stands still while
+// the computer sleeps: a lifetime goes on.
+func wallClock() time.Time { return time.Now().UTC().Round(0) }
 
 // tokenKey marks the records of one access token without giving it away.
 func tokenKey(token string) string {
@@ -167,13 +191,13 @@ func (s *Store) SignIn(name string, manager bool) (cookie string, d Device, err 
 		return "", Device{}, err
 	}
 	secret := base64.RawURLEncoding.EncodeToString(random[8:])
-	now := s.now().UTC()
+	now := s.now()
 	d = Device{ID: hex.EncodeToString(random[:8]), Name: name, Manager: manager, Created: now, LastUsed: now}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	err = s.update(lockWait, func(records []record) ([]record, error) {
-		return append(records, record{Device: d, Secret: hashSecret(secret), Key: s.key}), nil
+		return append(s.makeRoom(records), record{Device: d, Secret: hashSecret(secret), Key: s.key}), nil
 	})
 	if err != nil {
 		return "", Device{}, err
@@ -290,6 +314,14 @@ func (s *Store) expired(r record) bool { return !s.now().Before(r.LastUsed.Add(L
 
 func (s *Store) valid(r record) bool { return r.Key == s.key && !s.expired(r) }
 
+// Has reports whether a device is signed in. It does not count as a use.
+func (s *Store) Has(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refresh()
+	return s.find(id) >= 0
+}
+
 // find returns the index of the valid record with this ID, or -1.
 func (s *Store) find(id string) int {
 	return slices.IndexFunc(s.records, func(r record) bool { return r.ID == id && s.valid(r) })
@@ -304,9 +336,9 @@ func (s *Store) use(id string) bool {
 	if i < 0 {
 		return false
 	}
-	now := s.now().UTC()
+	now := s.now()
 	s.records[i].LastUsed = now
-	if now.Sub(s.records[i].saved) < saveUseAfter {
+	if age := now.Sub(s.records[i].saved); age >= 0 && age < saveUseAfter {
 		return true
 	}
 	// update takes the newer uses from memory along, and never adds a record.
@@ -336,7 +368,8 @@ func (s *Store) refresh() {
 }
 
 // load reads the file. Without one the list is empty, and so it is after an
-// error. A use that is newer in memory than in the file is kept.
+// error, until the next try. A use that is newer in memory than in the file is
+// kept. One in the future, from a clock that was wrong, counts as now.
 func (s *Store) load() error {
 	if s.path == "" {
 		return nil
@@ -350,7 +383,6 @@ func (s *Store) load() error {
 	if err != nil {
 		return fmt.Errorf("failed to read the device list: %w", err)
 	}
-	s.seen = info // also after an error: a bad file is reported once per change
 	// Windows has no such modes.
 	if perm := info.Mode().Perm(); runtime.GOOS != "windows" && perm&0o077 != 0 {
 		return fmt.Errorf("device list %s is accessible by other users (mode %04o); run chmod 600 %s", s.path, perm, s.path)
@@ -359,6 +391,7 @@ func (s *Store) load() error {
 	if err != nil {
 		return fmt.Errorf("failed to read the device list: %w", err)
 	}
+	s.seen = info // also when it does not parse: that is reported once per change
 	var file deviceFile
 	if err := json.Unmarshal(data, &file); err != nil {
 		return fmt.Errorf("device list %s: %w (delete the file to sign every device out)", s.path, err)
@@ -368,6 +401,9 @@ func (s *Store) load() error {
 		r.saved = r.LastUsed
 		if j := slices.IndexFunc(old, func(o record) bool { return o.ID == r.ID }); j >= 0 && old[j].LastUsed.After(r.LastUsed) {
 			r.LastUsed = old[j].LastUsed
+		}
+		if now := s.now(); r.LastUsed.After(now) {
+			r.LastUsed = now
 		}
 	}
 	s.records = file.Devices
@@ -380,12 +416,12 @@ func (s *Store) load() error {
 func (s *Store) update(wait time.Duration, change func([]record) ([]record, error)) error {
 	if s.path != "" {
 		if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
-			return fmt.Errorf("failed to save the device list: %w", err)
+			return fmt.Errorf("%w: %w", ErrNotSaved, err)
 		}
 		lockPath := s.path + ".lock"
 		f, err := os.OpenFile(lockPath, os.O_RDONLY|os.O_CREATE, 0o600)
 		if err != nil {
-			return fmt.Errorf("failed to save the device list: %w", err)
+			return fmt.Errorf("%w: %w", ErrNotSaved, err)
 		}
 		f.Close()
 		lock, err := filelock.Acquire(lockPath, wait)
@@ -401,10 +437,10 @@ func (s *Store) update(wait time.Duration, change func([]record) ([]record, erro
 	if err != nil {
 		return err
 	}
-	records = s.prune(records)
+	records = slices.DeleteFunc(records, s.expired)
 	if s.path != "" {
 		if s.seen, err = s.write(records); err != nil {
-			return fmt.Errorf("failed to save the device list: %w", err)
+			return fmt.Errorf("%w: %w", ErrNotSaved, err)
 		}
 	}
 	for i := range records {
@@ -414,17 +450,25 @@ func (s *Store) update(wait time.Duration, change func([]record) ([]record, erro
 	return nil
 }
 
-// prune drops the expired records, and the longest unused ones above
-// maxDevices.
-func (s *Store) prune(records []record) []record {
+// makeRoom drops what a new record above maxDevices takes the place of: the
+// expired records, then managers that were never used after their sign-in, as
+// the printed address leaves them behind when the cookie is not kept, then the
+// longest unused.
+func (s *Store) makeRoom(records []record) []record {
 	records = slices.DeleteFunc(records, s.expired)
-	if len(records) > maxDevices {
-		slices.SortStableFunc(records, func(a, b record) int {
-			return cmp.Or(b.LastUsed.Compare(a.LastUsed), b.Created.Compare(a.Created))
-		})
-		records = records[:maxDevices]
+	if len(records) < maxDevices {
+		return records
 	}
-	return records
+	unused := func(r record) int {
+		if r.Manager && r.LastUsed.Equal(r.Created) {
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(records, func(a, b record) int {
+		return cmp.Or(cmp.Compare(unused(a), unused(b)), b.LastUsed.Compare(a.LastUsed), b.Created.Compare(a.Created))
+	})
+	return records[:maxDevices-1]
 }
 
 // write replaces the file through a temp file in the same directory and a

@@ -38,7 +38,7 @@ var publicFiles = map[string]bool{
 type signIn struct {
 	token   string
 	devices *devices.Store
-	pairing devices.Pairing
+	pairing *devices.Pairing
 
 	cookie    string // name of the session cookie
 	oldCookie string // the cookie that held the access token up to 0.22
@@ -64,6 +64,7 @@ func newSignIn(a serveAccess, storeRoot string) (*signIn, error) {
 	return &signIn{
 		token:   a.token,
 		devices: list,
+		pairing: devices.NewPairing(list),
 		// Not the port: browsers send a cookie to every port of a host anyway,
 		// and the server may move to another one.
 		cookie:    "lif_session_" + devices.StoreHash(storeRoot)[:8],

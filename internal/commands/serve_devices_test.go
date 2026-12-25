@@ -90,6 +90,13 @@ func TestServeRemovalEndsTheWaitingCode(t *testing.T) {
 	if err := json.Unmarshal([]byte(stolen.send(t, "POST", "/api/pairing-code", nil).body), &pairing); err != nil {
 		t.Fatal(err)
 	}
+	phone := p.manager(t, "Phone")
+	if a := phone.send(t, "DELETE", "/api/devices/"+mac.devices(t).row(t, "Phone").ID, nil); a.status != 204 {
+		t.Fatalf("DELETE: status %d", a.status)
+	}
+	if _, state, _ := p.do(t, "GET", "/api/pairing-code", heldToken, "", ""); state != `{"state":"waiting"}` {
+		t.Errorf("the code after the removal of another device: %s, want it waiting", state)
+	}
 	if a := mac.send(t, "DELETE", "/api/devices/"+mac.devices(t).row(t, "Stolen").ID, nil); a.status != 204 {
 		t.Fatalf("DELETE: status %d", a.status)
 	}

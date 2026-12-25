@@ -684,6 +684,11 @@ func TestServeSessionsAcrossRestarts(t *testing.T) {
 	if got := status(p); got != 401 {
 		t.Errorf("with --allow-remote-agent added: status %d, want 401", got)
 	}
+	p = p.restart(t, keep...)
+	if got := status(p); got != 401 {
+		t.Errorf("without the flags again: status %d, want 401 for good", got)
+	}
+	session = p.phone(t, "Phone").session(t)
 
 	// The clock of the process cannot be moved, the last use in the file can.
 	lastUse := func(ago time.Duration) {

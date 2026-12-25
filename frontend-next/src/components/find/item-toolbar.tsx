@@ -28,7 +28,7 @@ export interface ItemToolbarProps {
   scopes?: readonly ScopeOption[];
   /** How the shown view is ordered while no sort key is set, as a phrase: the Sort button names it and the Sort menu says it (beans-td3t). */
   defaultOrder: string;
-  /** A search without a sort key orders by relevance: the button is then named "Sort: relevance" and the menu says the best match comes first. */
+  /** The list is in relevance order (a search and no sort key): the button is then named "Sort: relevance" and the menu says the best match comes first. */
   relevance?: boolean;
   /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after Ready. */
   views?: ReactNode;

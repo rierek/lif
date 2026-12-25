@@ -23,6 +23,7 @@ import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
 import { onEditRequest } from '@/lib/edit-request';
+import { isOwnSort } from '@/lib/order';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
@@ -49,8 +50,9 @@ const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
 const SHORT_TITLE_REM = 40;
 
-// How the list is ordered while no sort key is set (`orderRows`, the roadmap's own order); a search in the list orders by relevance.
-const LIST_ORDER = 'status, manual order, priority, type, title';
+// How the list is ordered while no sort key is set (`orderRows`: `default-flat`, without the manual order); a search in the list
+// orders by relevance until a key is set.
+const LIST_ORDER = 'status, priority, type, title';
 const ROADMAP_ORDER = 'roadmap order';
 
 /**
@@ -221,7 +223,7 @@ export function ItemsPage() {
             scopes={scopes}
             rooted={waves}
             defaultOrder={roadmap ? ROADMAP_ORDER : LIST_ORDER}
-            relevance={!roadmap && state.search.trim() !== ''}
+            relevance={!roadmap && state.search.trim() !== '' && !isOwnSort(state.sort)}
             error={found.error}
             views={<ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
             settings={

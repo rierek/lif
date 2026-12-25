@@ -137,4 +137,29 @@ test.describe('command palette: checked rows', () => {
       await expect(page).toHaveURL(/\/items/);
     }
   });
+
+  for (const how of ['is late', 'does not load'] as const) {
+    test(`checked rows are what it acts on when the bar's code ${how}`, async ({ page, lif, app }) => {
+      await lif.create('Ana', { status: 'todo' });
+      await lif.create('Ben', { status: 'todo' });
+      let release = () => {};
+      const wait = new Promise<void>((resolve) => (release = resolve));
+      await page.route(/bulk-bar[^/]*\.js/, async (route) => {
+        if (how === 'does not load') return route.abort();
+        await wait;
+        await route.fallback();
+      });
+      await app.goto('/items');
+      await app.bulk.box('Ana').check();
+      await app.bulk.box('Ben').check();
+      await page.keyboard.press('Control+k');
+      await expect(palette(page)).toHaveAccessibleDescription(/Acts on 2 selected items.*The tools for checked rows are not loaded\./);
+      await expect(option(page, /^Set status/)).toHaveAttribute('aria-disabled', 'true');
+      await field(page).fill('delete');
+      await expect(option(page, /^Delete/)).toHaveAccessibleDescription('Works on one item at a time.');
+      release();
+      await field(page).fill('');
+      if (how === 'is late') await expect(option(page, /^Set status/)).not.toHaveAttribute('aria-disabled', 'true');
+    });
+  }
 });

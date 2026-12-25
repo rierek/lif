@@ -21,6 +21,7 @@ import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
+import { shareChecked } from '@/lib/bulk-selection';
 import { onEditRequest } from '@/lib/edit-request';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
@@ -118,6 +119,9 @@ export function ItemsPage() {
     setOpened(page.saved);
     setChecked(NONE);
   }
+
+  // The command palette acts on them as soon as they are checked, before the bar's code is there.
+  useEffect(() => shareChecked(roadmap ? [] : found.rows.filter((row) => checked.has(row.id))), [checked, roadmap, found.rows]);
 
   // Complete, Scrap and Delete: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog, and after a delete offers Undo.
   const [ask, setAsk] = useState<ItemAsk | null>(null);

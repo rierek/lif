@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
 import { tagOptions } from '@/components/find/facet-state';
-import { shareSelection } from '@/lib/bulk-selection';
+import { shareBar } from '@/lib/bulk-selection';
 import { shortTitle } from '@/lib/palette';
 import { WRITES_OFF } from '@/lib/connection';
 import { liveStore, type Row } from '@/lib/live-store';
@@ -65,8 +65,8 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
     (field: BulkField, value: string) => run((current) => bulkChanges(current, field, value, priority), undefined, (count) => doneSentence(field, value, count, (id) => liveStore.getSnapshot().rows.get(id)?.title ?? id)),
     [run, priority]
   );
-  // The command palette acts on the same rows, through the same write.
-  useEffect(() => (rows.length > 0 ? shareSelection({ rows, off, write: set }) : undefined), [rows, off, set]);
+  // The command palette writes the checked rows through the same write.
+  useEffect(() => shareBar({ off, write: set }), [off, set]);
   if (hidden) return null;
 
   const link = (field: LinkField, id: string) => void run((current) => bulkChanges(current, field, id, '', linkIndex(liveStore.getSnapshot().rows.values())));

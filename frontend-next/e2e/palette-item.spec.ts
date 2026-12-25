@@ -409,3 +409,28 @@ test.describe('command palette: what the person sees', () => {
     await expect(sheet).toBeVisible();
   });
 });
+
+test.describe('command palette: a write that is not the palette\'s', () => {
+  test('while the drawer\'s status pick is written it says Saving…, not that a form has changes', async ({ page, lif, app }) => {
+    const id = await lif.create('Alpha', { status: 'todo' });
+    await app.goto(`/items?item=${id}`);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      (url) => url.pathname.endsWith('/graphql'),
+      async (route) => {
+        if (route.request().postData()?.includes('mutation UpdateItem(')) await held;
+        await route.fallback();
+      }
+    );
+    const sheet = page.getByRole('dialog', { name: 'Alpha' });
+    await sheet.getByRole('button', { name: /^Status/ }).click();
+    await page.getByRole('menuitemradio', { name: /^draft/ }).or(page.getByRole('menuitem', { name: /^draft/ })).click();
+    await page.keyboard.press('Control+k');
+    await expect(palette(page)).toContainText('Saving…');
+    await expect(palette(page)).not.toContainText('Save or cancel the changes of the form first.');
+    release();
+    await expect(palette(page)).not.toContainText('Saving…');
+    await expect(option(page, /^Set status/)).not.toHaveAttribute('aria-disabled', 'true');
+  });
+});

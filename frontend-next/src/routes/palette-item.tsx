@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Check, CircleCheckBig, CircleDashed, CircleX, Copy, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Workflow, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { CommandPaletteRow, CommandPaletteStep } from '@/components/command-palette/command-palette';
 import { tagOptions } from '@/components/find/facet-state';
 import { leftOut, typesOf } from '@/components/item-picker/model';
@@ -139,8 +139,11 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     });
 
   const saving = sent?.id === id ? sent.row : null;
-  // While the palette's own write is out the writer holds an unsaved change: that is no form of the person.
-  const unsaved = saving ? undefined : (itemOffs.get(id) ?? (id && itemWriter.unsaved(id) ? FORM_FIRST : undefined));
+  // While a write is out the writer holds an unsaved change: that is no form of the person. The palette's own shows on its row,
+  // any other (an Undo, the status menu of the drawer) as the one line above.
+  const writing = useSyncExternalStore(itemWriter.subscribe, () => id !== '' && itemWriter.view(id).state === 'saving');
+  const form = itemOffs.get(id) ?? (id && itemWriter.unsaved(id) ? FORM_FIRST : undefined);
+  const unsaved = saving ? undefined : writing ? 'Saving…' : form;
   const blocked = connection !== 'live' ? WRITES_OFF[connection] : unsaved;
   const archived = item ? workflow.status(item.status).archive : false;
   const facts: ItemFacts = { status: item?.status ?? '', archived, container: scopableIds(all.values()).has(id) };

@@ -24,12 +24,20 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemList["ItemList (Organism)"]:::self
+  Badge["Badge (Molecule)"]
+  Badge -->|"appearance=outline"| ItemList
+  GridRow["GridRow (Molecule)"]
+  GridRow -->|"wrap=true"| ItemList
   ItemRow["ItemRow (Organism)"]
   ItemRow --> ItemList
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel --> ItemList
   TreeGrid["TreeGrid (Molecule)"]
   TreeGrid --> ItemList
   ItemContent["ItemContent (Organism)"]
   ItemList -->|"label=Children, label=Blocked by, label=Blocking"| ItemContent
+  StartView["StartView (Page)"]
+  ItemList -->|"wrap=true"| StartView
   WaveList["WaveList (Organism)"]
   ItemList --> WaveList
   classDef self stroke-width:3px
@@ -42,6 +50,7 @@ flowchart LR
 - Brought forward for the item drawer (beans-d3tb, plan sec. 20.5): the children and the groups Blocked by and Blocking show the same cells as the tables (type, title, ID, status, blocked). It replaces RelationList (retired).
 - A flat TreeGrid (`role="grid"`, no header row) of ItemRows in list mode: no level, no toggle, no progress cells.
 - The ID cell yields below 24rem of the list (container query), the status name below 48rem; in the docked drawer the ID shows.
+- On Start (beans-rxww) an item can carry a cause row below it: no line between them, and neither the cause nor a label is ever cut (the row grows, `wrap`). A host that gives numbers to a container keeps their cells before the ID, so ID and status stand in the columns of the other rows.
 - Every row is a tab stop and opens its item; a row is not a link, so a modifier click opens no new tab (the parent link still does).
 
 ## Variants

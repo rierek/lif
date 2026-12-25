@@ -32,6 +32,10 @@ flowchart LR
   Section -->|"title=Type, the icon before a title, title=Status, the glyph in its column, title=Priority, the symbol before a name"| HelpDialog
   ItemContent["ItemContent (Organism)"]
   Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
+  StartSection["StartSection (Molecule)"]
+  Section -->|"level=view"| StartSection
+  StartView["StartView (Page)"]
+  Section -->|"title=Containers"| StartView
   WaveList["WaveList (Organism)"]
   Section -->|"level=view"| WaveList
   classDef self stroke-width:3px

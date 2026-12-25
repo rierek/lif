@@ -13,6 +13,7 @@ const value = (name: string, extra: Partial<WorkflowValueFragment> = {}): Workfl
   description: null,
   rank: null,
   emphasis: null,
+  started: false,
   roadmap: null,
   allowedParents: null,
   childTypes: null,

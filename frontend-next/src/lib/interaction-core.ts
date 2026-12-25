@@ -7,14 +7,14 @@ import { WRITES_OFF, type ConnectionState } from './connection';
  */
 
 /** Where an action holds: everywhere, on one item (or the checked ones), in the item form, on the Trash page, in the list, in the Roadmap tree, on the Board, on the Waves board, in the palette, in the description, on the saved views. */
-export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'list' | 'roadmap' | 'board' | 'waves' | 'palette' | 'editor' | 'views';
+export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'start' | 'list' | 'roadmap' | 'board' | 'waves' | 'palette' | 'editor' | 'views';
 
 export interface Interaction {
   id: string;
   label: string;
   /** Other names, found by typing and never shown. */
   other?: string;
-  group: 'App' | 'Go to' | 'Item' | 'Trash' | 'List' | 'Tree' | 'Board' | 'Waves' | 'Palette' | 'Editor' | 'Views';
+  group: 'App' | 'Go to' | 'Item' | 'Trash' | 'Start' | 'List' | 'Tree' | 'Board' | 'Waves' | 'Palette' | 'Editor' | 'Views';
   scope: InteractionScope;
   /** `KeyboardEvent.key` values, or `Mod+key` (Cmd on a Mac, Ctrl elsewhere). Only keys that are built. */
   keys?: readonly string[];
@@ -29,6 +29,7 @@ const copy = <Id extends string>(id: Id, label: string, second: string, starts?:
 export const CORE_INTERACTIONS = [
   { id: 'app.palette', label: 'Find an item or action', group: 'App', scope: 'app', keys: ['Mod+k', ':'] },
   { id: 'app.help', label: 'Show keys', group: 'App', scope: 'app', keys: ['?'] },
+  { id: 'go.start', label: 'Start', group: 'Go to', scope: 'app', keys: ['R'] },
   { id: 'item.new', label: 'New item', group: 'App', scope: 'app', keys: ['n'] },
   // On the open item, from wherever the focus is: a key of the page, not of a row.
   { id: 'item.create', label: 'New child', group: 'Item', scope: 'app', keys: ['c'] },
@@ -124,7 +125,7 @@ export interface ItemAction {
 export type MoveId = 'item.move' | 'item.first' | 'item.up' | 'item.down' | 'item.last' | 'item.unparent' | 'item.parent';
 
 /** The actions of the item menu. */
-export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette' | 'item.new' | CopyId>;
+export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette' | 'go.start' | 'item.new' | CopyId>;
 
 /** A verb that opens a dialog: `trigger` is the menu button, where the focus returns on Cancel. */
 type Ask = (id: string, trigger: HTMLElement | null) => void;

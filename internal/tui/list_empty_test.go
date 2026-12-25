@@ -12,9 +12,12 @@ import (
 
 // Tree, flat list and Ready name their empty state and the next step.
 func TestListsNameTheirEmptyState(t *testing.T) {
-	create, clear := rebindKeys(t).Create, keys.Back
+	create, clear, list := rebindKeys(t).Create, keys.FilterClear, keys.FlatList
 	create.SetHelp("ctrl+x", "create")
 	keys.Create = create
+	noReady := "(nothing is ready -- " + list.Help().Key + ": all items)"
+	searched := fixtureModel(t, fixtureBeans())
+	searched.searchQuery, searched.searchPrefixRest = "nope", "nope"
 
 	loading := newModel(nil, "/tmp/bt-fixture-repo")
 	empty := fixtureModel(t, nil)
@@ -32,7 +35,8 @@ func TestListsNameTheirEmptyState(t *testing.T) {
 		{"first load", loading, "(loading…)", "(loading…)"},
 		{"empty store", empty, "(no items yet -- ctrl+x: create one)", "(no items yet -- ctrl+x: create one)"},
 		{"filter hides all", filtered, "the filter hides all items, " + clear.Help().Key + ": clear", "the filter hides all items"},
-		{"only done items", done, "(no open items -- ctrl+x: create one)", "(nothing is ready)"},
+		{"search hides all", searched, "the filter hides all items, " + keys.Back.Help().Key + ": clear", "the filter hides all items"},
+		{"only done items", done, "(no open items -- ctrl+x: create one)", noReady},
 	} {
 		for _, view := range []string{"tree", "flat", "ready"} {
 			m := step(t, c.m, tea.WindowSizeMsg{Width: 100, Height: 30})

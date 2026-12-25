@@ -25,7 +25,7 @@ The in-app help (`?`) has a Views section with one line per view and layout and 
 
 The header reads `> <repo>: <View>`. The focused pane is marked by color only. Hidden by default in tree, flat and ready: `completed` and `scrapped` items. The filter field `Archive` shows them.
 
-An empty list says why: it is loading, the store has no items, no item is open or ready, or the filter hides all items. It also names the key that creates an item or clears the filter.
+An empty list says why: it is loading, the store has no items, no item is open or ready, or the filter hides all items. It also names the next key: create an item, show all items (from Ready), or clear the filter (`X` for the filter fields, `esc` while a search is active).
 
 ## Tree view
 

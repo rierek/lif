@@ -19,9 +19,14 @@ func (m model) emptyListRows(width int) []string {
 	case len(m.idx.ByID) == 0:
 		text = "(no items yet -- " + hk(keys.Create) + ": create one)"
 	case m.treeActive():
-		text = "(no matches -- the filter hides all items, " + hk(keys.Back) + ": clear)"
+		// X clears the facets in one step; a search query needs esc.
+		back := keys.Back
+		if !m.treeSearchActive() {
+			back = keys.FilterClear
+		}
+		text = "(no matches -- the filter hides all items, " + hk(back) + ": clear)"
 	case m.view == viewReady:
-		text = "(nothing is ready)"
+		text = "(nothing is ready -- " + hk(keys.FlatList) + ": all items)"
 	default:
 		text = "(no open items -- " + hk(keys.Create) + ": create one)"
 	}

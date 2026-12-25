@@ -1,10 +1,10 @@
-import { useRouter } from '@tanstack/react-router';
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { isDirty, keepMineEtag, reduce, type HostAction, type HostState, type Version } from '@/components/item-editor/editor-host';
 import type { ItemPatch } from '@/lib/live-store';
 import { NoAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { addNotice } from '@/lib/notices';
+import { useHeldNavigation } from '@/lib/use-held-navigation';
 import { toLf, withEndings } from '@/lib/line-endings';
 import { itemWriter, useItemWrite, type ItemWrite } from '@/lib/use-item-write';
 
@@ -172,35 +172,12 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   // closing the tab asks the browser's own. `holding` reads the last render: a Discard or Save lets the next navigation through.
   const holding = useRef(false);
   holding.current = dirty;
-  // The history's own blocker, not `useBlocker`: that hook would put its code into the first load. `answer` settles a held navigation.
-  const { history } = useRouter();
-  const [answer, setAnswer] = useState<((go: boolean) => void) | null>(null);
-  useEffect(
-    () =>
-      history.block({
-        blockerFn: ({ currentLocation, nextLocation }) => {
-          if (!holding.current || openItems(currentLocation.search) === openItems(nextLocation.search)) return false;
-          // `true` holds the navigation.
-          return new Promise<boolean>((resolve) => {
-            let held = true;
-            const settle = (go: boolean) => {
-              if (!held) return;
-              held = false;
-              setAnswer(null);
-              resolve(!go);
-            };
-            setAnswer(() => settle);
-            // A write runs: the step goes once it has landed, and is held when it did not.
-            void running.current?.then((done) => {
-              if (held && !done) host.current.stayed();
-              settle(done);
-            });
-          });
-        },
-        enableBeforeUnload: () => holding.current
-      }),
-    [history]
-  );
+  const answer = useHeldNavigation({
+    holding,
+    leaves: (from, to) => openItems(from) !== openItems(to),
+    running,
+    stayed: () => host.current.stayed()
+  });
 
   useEffect(() => {
     if (!editing) return;

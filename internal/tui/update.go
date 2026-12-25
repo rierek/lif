@@ -127,12 +127,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case repoRegisteredMsg:
 		return m.applyRepoRegistered(msg)
 
-	case lastRepoSavedMsg:
-		if msg.err != nil {
-			return m.showToast(toastError, "cannot remember last repo: "+msg.err.Error(), "", false)
-		}
-		return m, nil
-
 	case toastExpiredMsg:
 		// E5 Task 1 (bean bt-6dts): the corner Toast's auto-dismiss tick
 		// (toastTimeout, messages.go) -- handleToastExpired below only
@@ -270,9 +264,7 @@ func (m model) applyRepoSwitched(msg repoSwitchedMsg) (tea.Model, tea.Cmd) {
 	m.readyList = listState{}
 	m.flatList = listState{} // S5: same stale-cursor hygiene as readyList just above -- flatView itself (a display-mode preference, not per-repo state) deliberately survives the switch
 
-	// Best-effort persistence (Port devd DD2-273 RMW pattern, state.go): the
-	// write runs in a Cmd, and a failure only toasts, it never blocks the switch.
-	return m, tea.Batch(waitForStoreEvents(m.storeEvents), setLastRepoCmd(msg.repoDir))
+	return m, waitForStoreEvents(m.storeEvents)
 }
 
 // applyRepoMetrics applies ONE repoMetricsMsg (E5 Task 6, bean bt-zhwl) --

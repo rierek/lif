@@ -213,7 +213,7 @@ func SaveUserSettings(repos []string, editor, accent string, treeWidth int) erro
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(path, out, 0o644)
+	return writeFileAtomic(path, out)
 }
 
 // parseSettings decodes YAML into Settings (pure, FS-free -- testable).

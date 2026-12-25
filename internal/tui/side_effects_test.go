@@ -7,36 +7,8 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"strings"
 	"testing"
-
-	"github.com/rierek/lif/internal/tui/config"
-	"github.com/rierek/lif/pkg/item"
-	"github.com/rierek/lif/pkg/testhome"
 )
-
-func TestRepoSwitchRemembersLastRepoOnlyInACmd(t *testing.T) {
-	testhome.Set(t, t.TempDir())
-	m := fixtureModel(t, fixtureBeans())
-	repo := t.TempDir()
-	tm, cmd := m.applyRepoSwitched(repoSwitchedMsg{store: newTestStore(t), repoDir: repo, beans: []*item.Item{}})
-	if cmd == nil {
-		t.Fatal("applyRepoSwitched returned no Cmd")
-	}
-	if st, _ := config.Load(); st.LastRepo != "" {
-		t.Fatalf("Update wrote last_repo %q synchronously", st.LastRepo)
-	}
-	if msg, ok := setLastRepoCmd(repo)().(lastRepoSavedMsg); !ok || msg.err != nil {
-		t.Fatalf("setLastRepoCmd result = %+v", msg)
-	}
-	if st, _ := config.Load(); st.LastRepo != repo {
-		t.Fatalf("last_repo = %q after the Cmd ran, want %q", st.LastRepo, repo)
-	}
-	mm := step(t, tm.(model), lastRepoSavedMsg{err: errors.New("disk full")})
-	if mm.toast == nil || mm.toast.kind != toastError || !strings.Contains(mm.toast.title, "disk full") {
-		t.Fatalf("a failed write must show an error toast, got %+v", mm.toast)
-	}
-}
 
 func TestEditorTempFileIsWrittenInACmd(t *testing.T) {
 	tmp := t.TempDir()

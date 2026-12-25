@@ -60,7 +60,6 @@ Repo-Picker
 - `s` opens the settings form; an empty lobby names this key. `?` opens the help while the filter is closed. The footer lists these keys.
 - `q` opens the `Quit?` dialog: `y` quits, `n` or `esc` stays in the lobby. `esc` twice leaves the lobby: back to the open repository, or quit when none is open. A key between the two presses cancels the first.
 - Config edits made while the TUI runs appear the next time you press `P`.
-- After each switch the TUI writes `last_repo` to `state.json`. Nothing reads it back.
 
 ![The repository picker with three repositories](../../screenshots/tui-lobby.png)
 

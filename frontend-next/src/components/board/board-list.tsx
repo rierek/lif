@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { BoardCard } from '@/components/board/board-card';
 import { BoardFoot } from '@/components/board/board-foot';
@@ -44,25 +44,28 @@ interface WindowedCardsProps {
 function WindowedCards({ label, rows, pinned, card }: WindowedCardsProps) {
   const [list, setList] = useState<HTMLUListElement | null>(null);
   const [[first, end], setRange] = useState<[number, number]>([0, 0]);
+  const read = useRef(() => {});
+  read.current = () => {
+    if (!list) return;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const next = visibleRange(0, rows.length, -list.getBoundingClientRect().top / rem, window.innerHeight / rem);
+    setRange((now) => (now[0] === next[0] && now[1] === next[1] ? now : next));
+  };
   // Read after every render too: cards or lanes above may have moved the list.
+  useLayoutEffect(() => read.current());
   useLayoutEffect(() => {
     if (!list) return;
-    const read = () => {
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const next = visibleRange(0, rows.length, -list.getBoundingClientRect().top / rem, window.innerHeight / rem);
-      setRange((now) => (now[0] === next[0] && now[1] === next[1] ? now : next));
-    };
-    read();
-    const observer = new ResizeObserver(read);
+    const onMove = () => read.current();
+    const observer = new ResizeObserver(onMove);
     observer.observe(list);
-    window.addEventListener('scroll', read, { capture: true, passive: true });
-    window.addEventListener('resize', read);
+    window.addEventListener('scroll', onMove, { capture: true, passive: true });
+    window.addEventListener('resize', onMove);
     return () => {
       observer.disconnect();
-      window.removeEventListener('scroll', read, { capture: true });
-      window.removeEventListener('resize', read);
+      window.removeEventListener('scroll', onMove, { capture: true });
+      window.removeEventListener('resize', onMove);
     };
-  });
+  }, [list]);
   const kept = pinned.map((id) => (id ? rows.findIndex((row) => row.id === id) : -1));
   return (
     <ul ref={setList} aria-label={label} className="relative" style={{ height: `${rows.length * PITCH}rem` }}>
@@ -97,6 +100,8 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
     if (!place) return;
     boardPlaces.delete(address);
     window.scrollTo(0, place.top);
+    // With the focus on the strip, which sticks in view, the page does not move it to the first card.
+    document.querySelector<HTMLElement>('[data-board] [aria-pressed="true"]')?.focus({ preventScroll: true });
   }, [address]);
   const leave = (name: string) => {
     boardPlaces.set(address, { left: 0, top: window.scrollY, status: name });
@@ -119,7 +124,7 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
     strip?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
   };
   return (
-    <div ref={setBox} data-board="" className="flex flex-col gap-3" onFocus={focus.onFocus} onBlur={focus.onBlur}>
+    <div ref={setBox} data-board="" className="flex scroll-mt-12 flex-col gap-3" onFocus={focus.onFocus} onBlur={focus.onBlur}>
       {/* Stays under the header of the phone while the cards scroll: they carry no status. */}
       <div className="sticky top-12 z-20 flex items-center gap-1 bg-canvas">
         <div ref={setStrip} onScroll={readStrip} className="min-w-0 flex-1 overflow-x-auto py-1 [scrollbar-width:none]">
@@ -129,7 +134,11 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
               label="Status"
               options={columns.map((column) => ({ value: column.status.name, label: `${column.status.name} ${column.count}` }))}
               value={[status]}
-              onValueChange={([name]) => setPicked(name)}
+              onValueChange={([name]) => {
+                setPicked(name);
+                // Picked from the stuck strip: the new status starts at its first card.
+                if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView();
+              }}
             />
           </div>
         </div>

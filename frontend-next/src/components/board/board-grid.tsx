@@ -21,6 +21,8 @@ export interface BoardGridProps extends BoardListProps {
   expanded: ReadonlySet<string>;
   /** A search is on: every lane is open and nothing folds. */
   locked: boolean;
+  /** The lanes a person picked, as one text: only its change may open a lane. */
+  picked?: string;
   /** Escape on a card: `true` when there was something to leave. */
   onEscape: () => boolean;
 }
@@ -39,7 +41,7 @@ const GAP = 0.5;
  * or lane head; the arrows, Home and End move it, also to a card that was not drawn, and the focus stays on the item when the board
  * changes.
  */
-export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onShowAll, expanded, locked, onEscape }: BoardGridProps) {
+export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onShowAll, expanded, locked, picked, onEscape }: BoardGridProps) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const room = useRoomBelow(box, LEAST);
   // The view of the box in rem: `step` counts the whole card pitches scrolled, so a scroll renders only when one has passed.
@@ -97,11 +99,11 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   const ids = useMemo(() => cells.map((lane) => lane.map((rows) => rows.map((row) => row.id))), [cells]);
   const nav: NavLane[] = lanes.map((lane, l) => ({ head: lane.heading ? `#${lane.key}` : null, open: isOpen[l]!, cells: ids[l]! }));
 
-  // Picked lanes that are all folded: the first one opens, as after a reload of the same address.
-  const shownLanes = lanes.map((lane) => lane.key).join('\n');
+  // Picked lanes that are all folded: the first one opens, as after a reload of the same address. A change of the items never
+  // opens a lane a person folded.
   useEffect(() => {
     if (lanes[0]?.heading && !isOpen.some(Boolean)) folds.setOpen(lanes[0].key, true);
-  }, [shownLanes]);
+  }, [picked]);
 
   // Cards and lane heads are memoized, so a scroll step or a key renders only what changed. The menu entries of an item are made
   // once per `menu`, and a toggle keeps its identity per lane.

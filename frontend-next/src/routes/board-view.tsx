@@ -123,6 +123,7 @@ export default function BoardView({ state, onChange, found, settings, onSettings
       lanes={board.lanes}
       expanded={board.expanded}
       locked={state.search.trim() !== ''}
+      picked={lanes.join('\n')}
       parentOf={(row) => (row.parentId ? all.get(row.parentId)?.title : undefined)}
       menu={menu}
       openId={itemId}

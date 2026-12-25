@@ -73,6 +73,24 @@ test.describe('phone', () => {
     await expect(page.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'todo 1' })).toBeFocused();
   });
 
+  test('a status picked far down starts at its first card, and Back returns to the place left', async ({ page, lif, app }) => {
+    writeFiles(lif, Array.from({ length: 60 }, (_, i) => ({ slug: `p${i}`, title: `Card ${i}`, status: i < 30 ? 'todo' : 'completed' })));
+    await app.goto('/items?view=board');
+    const strip = page.getByRole('group', { name: 'Status' });
+    const first = page.locator('[data-board-item][aria-posinset="1"]');
+    await expect(first).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await strip.getByRole('button', { name: /^completed/ }).click();
+    await expect(first).toBeInViewport();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const left = await page.evaluate(() => window.scrollY);
+    await page.getByRole('button', { name: 'Show all in the list' }).click();
+    await expect(page.getByRole('button', { name: /^View: List/ })).toBeVisible();
+    await page.goBack();
+    await expect(strip.getByRole('button', { name: /^completed/ })).toBeFocused();
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - left)).toBeLessThan(3);
+  });
+
   test('every status of the strip can be reached, also with seven of them', async ({ page, lif, app }) => {
     writeFiles(lif, ['in-progress', 'todo', 'draft', 'completed', 'scrapped', 'accepted', 'to-review'].map((status, i) => ({ slug: `s${i}`, title: `Card ${i}`, status })));
     for (const width of [360, 390]) {
@@ -171,6 +189,10 @@ test.describe('desk', () => {
     const column = board(page).getByRole('list', { name: 'completed, 22 cards' });
     await expect(column.locator('[data-board-target]').first()).toHaveText('Stall 22 booked');
     await expect(board(page).getByText('20 of 22, newest first')).toBeVisible();
+    const box = page.locator('[data-board]');
+    // A little above the end, where only the restored place leads back to.
+    await box.evaluate((el) => el.scrollTo(0, el.scrollHeight - el.clientHeight - 12));
+    const left = await box.evaluate((el) => el.scrollTop);
     await board(page).getByRole('button', { name: 'Show all in the list' }).click();
     await expect(viewSwitch(page)).toHaveAccessibleName('View: List');
     expect([view(page).get('q'), view(page).get('f.status'), view(page).get('sort')]).toEqual(['stall', 'completed', '-updated']);
@@ -179,6 +201,21 @@ test.describe('desk', () => {
     await page.goBack();
     await expect(board(page).locator('[data-board-target]:focus')).toHaveCount(1);
     await expect(board(page).getByRole('button', { name: 'Show all in the list' })).toBeInViewport();
+    await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBe(left);
+  });
+
+  test('the menu of a card follows what the other items say', async ({ page, lif, app }) => {
+    const hall = await lif.create('Book the hall', { type: 'feature' });
+    await app.goto('/items?view=board');
+    const waves = async () => {
+      await board(page).getByRole('button', { name: 'Actions for Book the hall' }).click();
+      return page.getByRole('menuitem', { name: /Show waves/ });
+    };
+    await expect(await waves()).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await lif.create('Ring the caretaker', { parent: hall });
+    await expect(card(page, 'Ring the caretaker')).toBeVisible();
+    await expect(await waves()).toBeVisible();
   });
 
   test('a narrow window names the columns outside and leads to them; hidden columns and marks say what they are', async ({ page, lif, app }) => {

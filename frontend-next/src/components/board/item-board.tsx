@@ -39,7 +39,7 @@ export interface ItemBoardProps extends BoardGridProps {
 
 /** The Board view of the items in each of its states: the cards as a grid or on a phone by status, or what stands in their place and the way on. */
 export function ItemBoard({ phone, loading, items, total, found, hidden, containerTypes, nothing, onNewItem, onShowContainers, onShowHidden, ...grid }: ItemBoardProps) {
-  const { expanded: _expanded, locked: _locked, onEscape: _onEscape, ...list } = grid;
+  const { expanded: _expanded, locked: _locked, picked: _picked, onEscape: _onEscape, ...list } = grid;
   const loadingText = (
     <Text variant="body" role="status">
       Loading

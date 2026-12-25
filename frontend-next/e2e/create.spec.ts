@@ -657,6 +657,27 @@ test.describe('leaving, waiting and changing the list around the form', () => {
     await expect(page).toHaveURL(new RegExp(`item=${id}`));
   });
 
+  test('left between the answer and the new row: the item is told and the page stays', async ({ page, app }) => {
+    // The row of the new item never reaches the list, so the form waits for it after the answer.
+    await page.routeWebSocket(/graphql/, (socket) => {
+      socket.connectToServer().onMessage((frame) => String(frame).includes('Late row') || socket.send(frame));
+    });
+    const release = await holdCreate(page);
+    await open(app);
+    await title(app).fill('Late row');
+    await page.keyboard.press('Enter');
+    await cancel(app).click();
+    const question = page.getByRole('button', { name: 'Leave', exact: true });
+    await expect(question).toBeVisible();
+    release();
+    // The answer takes the question along; from here nothing is left to ask.
+    await expect(question).toHaveCount(0);
+    await cancel(app).click();
+    await expect(form(app)).toHaveCount(0);
+    await expect(page.getByText('Created “Late row”')).toBeVisible();
+    await expect(page).not.toHaveURL(/item=|new=1/);
+  });
+
   test('"add:" fills an open form nobody typed in; over typed values it asks, then keeps all or starts anew', async ({ page, app }) => {
     await open(app);
     await find(page, 'add:bug Fix login');

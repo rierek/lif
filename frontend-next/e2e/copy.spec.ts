@@ -368,12 +368,17 @@ test.describe('copy', () => {
   });
 
   test('the message counts the open children and the done ones left out', async ({ page, lif, app }) => {
-    const { parent } = await family(lif);
+    const { parent, done } = await family(lif);
     await lif.create('Second child', { status: 'draft', parent });
     await app.goto('/items');
     await copyFromRow(page, 'Parent', 'List with open children');
     await expect(message(page, 'Copied “Parent” with 2 open children (1 done left out).')).toBeVisible();
     expect(await clipboard(page)).toBe(await served(lif, 'LIST', parent));
+
+    // The page may be behind the server: a child it still holds for done, but whose line was copied, is not left out.
+    await page.route(isCopy, (route) => route.fulfill({ json: { data: { copyText: `${parent} - Parent\n  +-- ${done} - Finished\n` } } }));
+    await copyFromRow(page, 'Parent', 'List with open children');
+    await expect(message(page, 'Copied “Parent” with 1 open child.')).toBeVisible();
   });
 
   test('without an open child both children formats are off with the reason: menu, palette and `y`', async ({ page, lif, app }, info) => {

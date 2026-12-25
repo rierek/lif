@@ -93,13 +93,13 @@ function failure(error: unknown): string {
 
 /**
  * "“Alpha” with 2 open children (1 done left out)". The open ones are the lines of the overview in `text`, so the count is
- * what was copied; the done ones are those the page knows.
+ * what was copied; the done ones are those the page knows and the overview does not name (the page may be behind).
  */
 function withChildren(id: string, text: string, full: boolean): string {
   const open = text.split('\n## ')[0]!.split('\n  +-- ').length - 1;
   const workflow = workflowStore.getSnapshot();
   let done = 0;
-  for (const row of liveStore.getSnapshot().rows.values()) if (row.parentId === id && workflow.status(row.status).archive) done++;
+  for (const row of liveStore.getSnapshot().rows.values()) if (row.parentId === id && workflow.status(row.status).archive && !text.includes(`\n  +-- ${row.id} - `)) done++;
   return `${named(id)} with ${open || 'no'} open ${open === 1 ? 'child' : 'children'}${full ? ' in full' : ''}${done ? ` (${done} done left out)` : ''}`;
 }
 

@@ -71,6 +71,34 @@ The connection forbids writes (the rows may be old, or the server refuses change
 
 The texts are those of the connection indicator (`WRITES_OFF` in `src/lib/connection.ts`); the host passes the state to `itemActions`.
 
+### Move
+
+#### Purpose
+
+A live item in the drawer: "Move" holds the four places and "Out of its parent". A place that would change nothing is off and says why, so "One up" is always the second.
+
+#### Preview
+
+<Canvas of={Stories.stateMove} />
+
+#### Decisions & Information
+
+"Move" and "Move to parent…" come from `moveActions` (`src/lib/move-actions.ts`, loaded with the drawer).
+
+### MoveOff
+
+#### Purpose
+
+While nothing can be written, "Move" itself is off with the reason.
+
+#### Preview
+
+<Canvas of={Stories.stateMoveOff} />
+
+#### Decisions & Information
+
+The submenu does not open, so the reason stands once.
+
 ## Accessibility
 
 The trigger is named after the item, so a list of rows has distinct names.

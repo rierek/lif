@@ -15,7 +15,8 @@ import { Timestamp } from '@/components/ui/timestamp';
 import { useWorkflow } from '@/lib/workflow';
 import { ConflictError } from '@/lib/mutate';
 import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
-import type { OrderConfig } from '@/lib/order';
+import type { ItemAction } from '@/lib/interaction-core';
+import { orderConfig, siblingPlaces, type Place } from '@/lib/order';
 import { ItemList } from '@/components/item/item-list';
 import { blockers, children as childRows, extraEntries, relations } from './item-detail-model';
 import { GatedMarkdown } from './gated-markdown';
@@ -85,6 +86,8 @@ type ItemContentProps = {
   nav: ItemNav;
   /** What the host's `useItemDetail` of the item knows: the host asks, so the edit form reads the same answer. */
   detail: ItemDetail;
+  /** The item menu of a child row; `place` is its place among the siblings of its status. A child of an archived item has none. */
+  childMenu?: (row: Row, place: Place | undefined) => readonly ItemAction[];
 };
 
 /**
@@ -92,22 +95,19 @@ type ItemContentProps = {
  * header. One column in reading order (also the DOM and Tab order): properties, children, dependencies, description, attachments, file.
  * From a wide container the properties and the file move to the side column (DetailGrid).
  */
-export function ItemContent({ id, nav, detail }: ItemContentProps) {
+export function ItemContent({ id, nav, detail, childMenu }: ItemContentProps) {
   const workflow = useWorkflow();
   const { rows, data, error, item, row, chain, loaded, load } = detail;
   const missing = data?.item === null; // a request that failed as a whole answers no `data` at all
 
-  const config = useMemo<OrderConfig>(
-    () => ({
-      statuses: workflow.statuses.map((e) => e.name),
-      priorities: workflow.priorities.map((e) => e.name),
-      types: workflow.types.map((e) => e.name),
-      defaultPriority: workflow.defaults.priority
-    }),
-    [workflow]
-  );
+  const config = useMemo(() => orderConfig(workflow), [workflow]);
   // An archived item's children are mostly archived too, so in no list: they come from the answer about it.
-  const kids = useMemo(() => (item?.archived ? relations(item.children, [], rows) : childRows(rows, id, config)), [item, rows, id, config]);
+  const own = useMemo(() => childRows(rows, id, config), [rows, id, config]);
+  const places = useMemo(() => siblingPlaces(own), [own]);
+  // An archived item's children are mostly archived too, so in no list: they come from the answer about it, and have no menu.
+  const kids = item?.archived
+    ? relations(item.children, [], rows).map((row) => ({ row, actions: undefined }))
+    : own.map((row) => ({ row, actions: childMenu?.(row, places.get(row.id)) }));
   const extra = useMemo(() => (item ? extraEntries(item.extra) : []), [item]);
   const parent = chain.at(-1);
   // A parent the list does not hold (archived) keeps its title, from the answer about this item.
@@ -191,7 +191,7 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
         ),
         kids.length > 0 && (
           <Section key="children" title="Children" count={kids.length}>
-            <ItemList label="Children" entries={kids.map((kid) => ({ row: kid }))} href={nav.href} onOpen={nav.open} />
+            <ItemList label="Children" of={id} entries={kids} href={nav.href} onOpen={nav.open} />
           </Section>
         ),
         // Always there, so its place never moves; an empty group says so in one muted line.

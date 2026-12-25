@@ -204,3 +204,35 @@ export const knownSort = <K extends SortKey>(sort: readonly K[]): K[] => (sort.l
 
 /** A sort `orderRows` carries out: the manual order, or keys it knows. */
 export const isOwnSort = (sort: readonly SortKey[]) => sort[0]?.id === 'order' || sort.some(hasCompare);
+
+/** What the comparisons read of a workflow. */
+export const orderConfig = (workflow: { statuses: readonly { name: string }[]; priorities: readonly { name: string }[]; types: readonly { name: string }[]; defaults: { priority: string } }): OrderConfig => ({
+  statuses: workflow.statuses.map((entry) => entry.name),
+  priorities: workflow.priorities.map((entry) => entry.name),
+  types: workflow.types.map((entry) => entry.name),
+  defaultPriority: workflow.defaults.priority
+});
+
+/** The items `placeItem` orders together with `item` (the same parent and status), itself among them, in the default order. `rows` hold no archived item. */
+export function siblingGroup<T extends Orderable>(rows: ReadonlyMap<string, T>, item: T, config: OrderConfig): T[] {
+  const group: T[] = [];
+  for (const row of rows.values()) if (row.status === item.status && (row.parentId ?? '') === (item.parentId ?? '')) group.push(row);
+  return sortItems(group, 'default', false, config);
+}
+
+/** The place of an item in its sibling group: `at` counts from 1. */
+export interface Place {
+  at: number;
+  of: number;
+}
+
+/** The place of each of the siblings `sorted` (in the default order, one parent) among those of its status. */
+export function siblingPlaces(sorted: readonly { id: string; status: string }[]): Map<string, Place> {
+  const sizes = new Map<string, number>();
+  const at = sorted.map((item) => {
+    const next = (sizes.get(item.status) ?? 0) + 1;
+    sizes.set(item.status, next);
+    return next;
+  });
+  return new Map(sorted.map((item, i) => [item.id, { at: at[i]!, of: sizes.get(item.status)! }]));
+}

@@ -2,14 +2,15 @@
  * The commands on items that write at once, with no dialog: each answers the sentence to show and, when it wrote, the way back.
  * A menu, the drawer and the palette ask for them through `ItemActionFlow`. Without React; loaded with the first command.
  */
-import { ItemStateDocument } from '@/graphql/writes/generated';
-import { arrived, departed } from '@/lib/arrived';
+import { ItemStateDocument, Placement } from '@/graphql/writes/generated';
+import { arrived, departed, versioned } from '@/lib/arrived';
 import { client } from '@/lib/client';
-import { heldBack } from '@/lib/held-back';
+import { heldBack, holdUntilListed } from '@/lib/held-back';
 import { commandsRunning } from '@/lib/item-off';
 import { liveStore, type ItemPatch, type Row } from '@/lib/live-store';
-import { BatchError, ConflictError, NoAnswerError, type BatchFailure, type ItemChange } from '@/lib/mutate';
+import { BatchError, ConflictError, mayBeWritten, type BatchFailure, type ItemChange } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
+import { siblingGroup, type OrderConfig } from '@/lib/order';
 import { shortTitle } from '@/lib/palette';
 import { undoWrite, writeItem } from '@/lib/palette-write';
 import { withoutAdvice } from '@/lib/refusal';
@@ -107,7 +108,8 @@ export async function removeLinks(changes: readonly { row: Row; patch: ItemPatch
           );
         return { message: `${undoing ? 'Restored' : 'Removed'} ${links}.${rest}`, undo: undoing ? undefined : back };
       },
-      (reason) => ({ message: `${undoing ? 'Nothing was undone.' : 'Nothing was changed.'} ${reason}` })
+      // `PARTIAL_WRITE`: a file is written and a later step failed, so the reason stands alone.
+      (reason, failure) => ({ message: failure?.code === 'PARTIAL_WRITE' ? reason : `${undoing ? 'Nothing was undone.' : 'Nothing was changed.'} ${reason}` })
     );
   return write(
     changes.map(({ row, patch }) => ({ id: row.id, etag: itemWriter.version(row.id) ?? row.etag, patch })),
@@ -129,7 +131,7 @@ async function writeAll(
   try {
     return await done(await mutator.updateItems([...changes]), '');
   } catch (error) {
-    if (error instanceof NoAnswerError) return { message: error.message };
+    if (mayBeWritten(error)) return { message: (error as Error).message };
     const failure = error instanceof BatchError ? error.failures[0] : undefined;
     const conflict = failure ? failure.code === 'CONFLICT' : error instanceof ConflictError;
     const reason = reasonOf(failure, conflict, withoutAdvice(failure?.message ?? (error as Error).message));
@@ -181,10 +183,104 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
         targets.length === 1 &&
         (await client.query(ItemStateDocument, { id: target.id }, { requestPolicy: 'network-only' }).toPromise()).data?.item?.archived === true;
       return {
-        message: `${taken ? '' : `${no} `}${reason}${still ? ' It is still archived.' : ''}`,
+        // `PARTIAL_WRITE`: the file is written and a later step failed, so the server's reason stands alone.
+        message: `${taken || failure?.code === 'PARTIAL_WRITE' ? '' : `${no} `}${reason}${still ? ' It is still archived.' : ''}`,
         detail: taken,
         open: still ? { label: 'Open', item: target.id } : undefined
       };
     }
   );
+}
+
+/** Where `moveItem` takes an item: to another place among its siblings, or under another parent (`null`: the top level). */
+export type MoveTo = { position: Placement; anchorId?: string } | { parent: string | null };
+
+/**
+ * The write of a move, for a menu and the typed places of the palette. `shows`: whether the screen shows that the item changed places
+ * with the siblings it `passed`; else the message of a new place says that the view keeps its own order.
+ */
+export type Shows = (moved: Row, passed: readonly Row[]) => boolean;
+
+export async function moveItem(id: string, to: MoveTo, config: OrderConfig, shows: Shows): Promise<Said> {
+  const item = liveStore.getSnapshot().rows.get(id);
+  if (!item) return { message: 'Nothing was changed. This item is not in the list any more.' };
+  const held = heldBack(id);
+  if (held) return { message: `Nothing was changed. ${commandsRunning.has(id) ? 'A change of this item is still on its way.' : held}` };
+  return 'parent' in to ? reparent(item, to.parent) : place(item, to, config, shows);
+}
+
+/** A new parent goes through the item writer, like every edit; the server clears the hand order, and Undo brings both back. */
+async function reparent(item: Row, parent: string | null): Promise<Said> {
+  const written = await holdUntilListed(item.id, () => writeItem(itemWriter, item, { parent: parent ?? '' }));
+  if (!('version' in written)) return { message: written.again ? `Nothing was changed. ${quoted(item.title)} changed on disk. Try again.` : written.message };
+  return {
+    message: parent === null ? movedOut(item.title, await titleOf(item.parentId!)) : `Moved ${quoted(item.title)} to ${quoted(await titleOf(parent))}.`,
+    undo: async () => ({ message: await holdUntilListed(item.id, () => undoWrite(itemWriter, written, liveStore.getSnapshot().rows.get(item.id))) })
+  };
+}
+
+/** The title of an item, from the server where the list does not hold it (an archived parent), else its ID. */
+export const titleOf = async (id: string): Promise<string> =>
+  liveStore.getSnapshot().rows.get(id)?.title ?? (await client.query(ItemStateDocument, { id }).toPromise()).data?.item?.title ?? id;
+
+/** What the message says of an item taken out of `parent`. */
+export const movedOut = (title: string, parent: string) => `Moved ${quoted(title)} out of ${quoted(parent)}.`;
+
+/** One `placeItem`. `undoes` is the version an earlier place left: this one takes it back. */
+async function place(item: Row, to: { position: Placement; anchorId?: string }, config: OrderConfig, shows: Shows, undoes?: string): Promise<Said> {
+  const { id } = item;
+  const { rows } = liveStore.getSnapshot();
+  const group = siblingGroup(rows, item, config);
+  const from = group.findIndex((row) => row.id === id);
+  const before = group[from - 1];
+  const anchor = group.filter((row) => row.id !== id).findIndex((row) => row.id === to.anchorId);
+  /** Where the ask takes the item in the group it was made in. */
+  const at = { FIRST: 0, UP: from - 1, DOWN: from + 1, LAST: group.length - 1, BEFORE: anchor, AFTER: anchor + 1 }[to.position];
+  const passed = at < from ? group.slice(at, from) : group.slice(from + 1, at + 1);
+  commandsRunning.add(id);
+  try {
+    const { etag } = await mutator.placeItem(id, undoes ?? itemWriter.version(id) ?? item.etag, to.position, to.anchorId);
+    await versioned(id, etag);
+    if (undoes) return { message: `Restored ${quoted(item.title)}.` };
+    const back = before ? { position: Placement.After, anchorId: before.id } : { position: Placement.First };
+    return {
+      message: (await placed(item, group, at, etag, config)) + (shows(item, passed) ? '' : ' This view keeps its own order.'),
+      undo: async () => {
+        const now = liveStore.getSnapshot().rows.get(id);
+        const held = heldBack(id);
+        if (!now) return { message: `Nothing was undone. ${quoted(item.title)} changed since.` };
+        return held ? { message: `Nothing was undone. ${held}` } : place(now, back, config, shows, etag);
+      }
+    };
+  } catch (error) {
+    if (mayBeWritten(error)) return { message: (error as Error).message };
+    const batch = error instanceof BatchError ? error : undefined;
+    const failure = batch?.failures[0];
+    const title = quoted(rows.get(failure?.id ?? id)?.title ?? item.title);
+    const conflict = failure ? failure.code === 'CONFLICT' : error instanceof ConflictError;
+    const reason = !conflict ? withoutAdvice(failure?.message ?? (error as Error).message) : undoes ? `${title} changed since.` : `${title} changed on disk. Try again.`;
+    // `PARTIAL_WRITE`: a file is written and a later step failed. Siblings that got a place before a stop keep it: the item has not
+    // moved, but something was written. Neither way may the message say that nothing changed.
+    if (failure?.code === 'PARTIAL_WRITE' || (batch && batch.written.length > 0)) return { message: reason };
+    return { message: `${undoes ? 'Nothing was undone.' : 'Nothing was changed.'} ${reason}` };
+  } finally {
+    commandsRunning.delete(id);
+  }
+}
+
+/**
+ * The place `at` (from 0) of the item among the `group` it was written in. Counted from the ask, not from the list: the siblings the
+ * server gave a place before the item may reach the list after it. Once the group has other members, no place is named. The status is
+ * named where the siblings have more than one: the places count those of one status.
+ */
+async function placed(item: Row, group: readonly Row[], at: number, etag: string, config: OrderConfig): Promise<string> {
+  const { rows } = liveStore.getSnapshot();
+  const now = rows.get(item.id);
+  const members = new Set(group.map((row) => row.id));
+  const after = now?.etag === etag ? siblingGroup(rows, now, config) : [];
+  if (after.length !== group.length || !after.every((row) => members.has(row.id))) return `Moved ${quoted(item.title)}.`;
+  const mixed = [...rows.values()].some((row) => (row.parentId ?? '') === (item.parentId ?? '') && row.status !== item.status);
+  const status = mixed ? ` with status ${item.status}` : '';
+  const parent = item.parentId ? `in ${quoted(await titleOf(item.parentId))}` : 'at the top level';
+  return `Moved ${quoted(item.title)} to place ${at + 1} of ${group.length}${status} ${parent}.`;
 }

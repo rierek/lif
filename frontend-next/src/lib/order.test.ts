@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isOwnSort, orderRows, sortItems, type OrderKey, type Orderable } from './order';
+import { isOwnSort, orderRows, siblingGroup, siblingPlaces, sortItems, type OrderKey, type Orderable } from './order';
 
 interface FixtureItem extends Omit<Orderable, 'parentId'> {
   parent: string;
@@ -91,5 +91,21 @@ describe('orderRows by several keys', () => {
     expect(isOwnSort([{ id: 'type', desc: false }, { id: 'tags', desc: true }])).toBe(true);
     expect(isOwnSort([{ id: 'nonsense', desc: false }])).toBe(false);
     expect(ids([{ id: 'nonsense', desc: false }])).toEqual(sortItems(rows, 'default-flat', false, fixture.config).map((i) => i.id));
+  });
+});
+
+describe('siblings', () => {
+  const config = { statuses: ['todo', 'done'], priorities: [], types: [], defaultPriority: '' };
+  const item = (id: string, order: string, more: Partial<Orderable> = {}): Orderable => ({ id, title: id, status: 'todo', type: 'task', parentId: 'p', order, ...more });
+  const rows = new Map([item('a', 'c'), item('b', 'b'), item('z', ''), item('d', 'a', { status: 'done' }), item('o', 'a', { parentId: 'q' }), item('t', '', { parentId: null })].map((row) => [row.id, row]));
+
+  it('are those of the same parent and status, in the hand order', () => {
+    expect(siblingGroup(rows, rows.get('a')!, config).map((row) => row.id)).toEqual(['b', 'a', 'z']);
+    expect(siblingGroup(rows, rows.get('t')!, config).map((row) => row.id)).toEqual(['t']);
+  });
+
+  it('have their place among those of their status', () => {
+    const places = siblingPlaces([rows.get('b')!, rows.get('a')!, rows.get('d')!]);
+    expect([places.get('b'), places.get('a'), places.get('d')]).toEqual([{ at: 1, of: 2 }, { at: 2, of: 2 }, { at: 1, of: 1 }]);
   });
 });

@@ -25,8 +25,11 @@ export function willLeave(ids: readonly string[]): void {
  * the item, else to the current card. A list hidden by the expanded sheet takes no focus.
  */
 export function focusList(id: string | null): HTMLElement | null {
+  // A phone shows one status: where its last card left, the pressed one of the strip stands for it.
   const onBoard =
-    (id && document.querySelector<HTMLElement>(`[data-board-item="${CSS.escape(id)}"] [data-board-target]`)) || document.querySelector<HTMLElement>('[data-board] [data-board-target][tabindex="0"]');
+    (id && document.querySelector<HTMLElement>(`[data-board-item="${CSS.escape(id)}"] [data-board-target]`)) ||
+    document.querySelector<HTMLElement>('[data-board] [data-board-target][tabindex="0"]') ||
+    document.querySelector<HTMLElement>('[data-board] [aria-pressed="true"]');
   if (onBoard) {
     onBoard.focus();
     return onBoard;

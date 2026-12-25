@@ -1,6 +1,7 @@
 import { useNavigate, useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark, Plus } from 'lucide-react';
 import { createElement, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { Placement } from '@/graphql/writes/generated';
 import type { ArchiveCount } from '@/routes/archive-view';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import type { ItemDetailsProps } from '@/routes/item-details';
@@ -190,9 +191,10 @@ export function ItemsPage() {
     setChecked(NONE);
   }
 
-  // Complete, Scrap, Delete, Archive and Unarchive: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog or writes,
-  // and offers Undo after a delete or a move.
+  // Complete, Scrap, Delete, Archive, Unarchive and the moves: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog or
+  // writes, and offers Undo after a delete or a move.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
+  const { openHelp, preloadHelp, moveToParent } = useContext(AppOverlaysContext);
   const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
   // Why an item takes no Complete, Scrap or move now (its conflict, its form with changes, a move on its way): its sheet and the flow say, the menus read it.
   const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
@@ -228,6 +230,9 @@ export function ItemsPage() {
     archive: (id: string, opener: HTMLElement | null) => setAsk({ kind: 'archive', ids: [id], opener }),
     unarchive: (id: string, opener: HTMLElement | null, title?: string) => setAsk({ kind: 'unarchive', id, title, opener }),
     create: newItem,
+    place: (id: string, position: Placement, opener: HTMLElement | null) => setAsk({ kind: 'place', id, position, opener }),
+    unparent: (id: string, opener: HTMLElement | null) => setAsk({ kind: 'unparent', id, opener }),
+    moveToParent,
     itemOff: (id: string) => offs.get(id)
   };
   // The edit form goes when the top step changes to another item (the drawer closes, another item opens).
@@ -241,12 +246,14 @@ export function ItemsPage() {
     setEditing(top !== null && (top === editNext || top === editing) ? top : null);
     setEditNext(null);
   }
-  const edit = (id: string) => {
+  /** `from`: the step of the sheet the item is listed in; the form then opens behind it. */
+  const edit = (id: string, from?: number) => {
     if (id === top) return setEditing(id);
     setEditNext(id);
     const at = sheet.path.lastIndexOf(id);
     if (at >= 0) sheet.keep(at + 1);
-    else sheet.open(id);
+    else if (from === undefined) sheet.open(id);
+    else sheet.openFrom(id, from);
   };
   const editLatest = useRef(edit);
   editLatest.current = edit;
@@ -257,7 +264,6 @@ export function ItemsPage() {
     sheet.keep(count);
   };
 
-  const { openHelp, preloadHelp } = useContext(AppOverlaysContext);
   return (
     <SplitView
       docked={sheet.docked}
@@ -498,6 +504,7 @@ export function ItemsPage() {
                 : change({ ...state, scope }, true)
             }
               verbs={verbs}
+              onEdit={edit}
               editing={editing}
               onEditingChange={(id) => (id === null ? setEditing(null) : edit(id))}
               onClose={sheet.close}

@@ -494,9 +494,9 @@ func (a serveAccess) startupLines(origins []string, interfaceAddrs []net.Addr) [
 		// Every request needs the token, so the first address a person opens
 		// carries it. Without it the server answers 401.
 		serverURL := cmp.Or(a.publicBase, a.scheme+"://"+net.JoinHostPort(a.networkHost(interfaceAddrs), port))
-		warning := "WARNING: anyone who can reach this port and has the access token can read and change items and run agent sessions as the user running lif-serve."
-		if a.filesOnly {
-			warning = "WARNING: anyone who can reach this port and has the access token can read and change items."
+		warning := "WARNING: anyone who can reach this port and has the access token can read and change items."
+		if a.agentEnabled() {
+			warning = "WARNING: anyone who can reach this port and has the access token can read and change items and run agent sessions as the user running lif-serve."
 		}
 		if !a.secure() {
 			warning += " There is no TLS, so the token travels in clear text."

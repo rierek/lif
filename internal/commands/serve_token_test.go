@@ -220,13 +220,23 @@ func TestFilesOnlyIgnoresTheAllowFlagsForTheToken(t *testing.T) {
 	}
 }
 
-// A remote files-only server does not claim that a token holder can run agent
-// sessions.
-func TestFilesOnlyWarningNamesNoAgentSessions(t *testing.T) {
-	a := mustAccessOpts(t, "10.0.0.9", serveOptions{filesOnly: true})
-	log := strings.Join(a.startupLines(nil, nil), "\n")
-	if !strings.Contains(log, "has the access token can read and change items.") || strings.Contains(log, "run agent sessions") {
-		t.Errorf("files-only warning:\n%s", log)
+// The token warning claims agent sessions only where a token holder can run
+// them.
+func TestTokenWarningNamesAgentSessionsOnlyWhenServed(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		opts serveOptions
+		want bool
+	}{
+		{"plain", serveOptions{}, false},
+		{"terminal only", serveOptions{allowRemoteTerminal: true}, false},
+		{"agent", serveOptions{allowRemoteAgent: true}, true},
+		{"files-only", serveOptions{filesOnly: true, allowRemoteAgent: true}, false},
+	} {
+		log := strings.Join(mustAccessOpts(t, "10.0.0.9", tt.opts).startupLines(nil, nil), "\n")
+		if !strings.Contains(log, "has the access token can read and change items") || strings.Contains(log, "run agent sessions") != tt.want {
+			t.Errorf("%s: warning names agent sessions, want %v:\n%s", tt.name, tt.want, log)
+		}
 	}
 }
 

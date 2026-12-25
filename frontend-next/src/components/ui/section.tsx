@@ -19,7 +19,7 @@ export function Section({ title, count, level = 'section', children }: SectionPr
     <section aria-labelledby={id} className="grid grid-cols-1 gap-1">
       <Heading
         id={id}
-        className={level === 'group' ? 'text-meta font-medium text-text-muted' : level === 'part' ? 'text-title text-text' : 'text-xs font-semibold tracking-wide text-text-muted uppercase'}
+        className={level === 'group' ? 'text-meta font-medium text-text-muted' : level === 'part' ? 'text-title font-semibold text-text' : 'text-xs font-semibold tracking-wide text-text-muted uppercase'}
       >
         {title}
         {count !== undefined && <span className="ml-1 font-normal">({count})</span>}

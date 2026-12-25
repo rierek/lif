@@ -123,6 +123,11 @@ func (r *mutationResolver) UpdateItems(ctx context.Context, changes []*model.Ite
 	return r.CoreResolver.UpdateItems(ctx, batch)
 }
 
+// PlaceItem is the resolver for the placeItem field.
+func (r *mutationResolver) PlaceItem(ctx context.Context, id string, position item.Placement, anchorID *string, ifMatch string) (*item.Item, error) {
+	return r.CoreResolver.PlaceItem(ctx, id, position, anchorID, ifMatch)
+}
+
 // DeleteItem is the resolver for the deleteItem field.
 func (r *mutationResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
 	return r.CoreResolver.DeleteItem(ctx, id, ifMatch)

@@ -458,24 +458,36 @@ func TestOrderCmdLastOnUnorderedSiblingsProducesDistinctKeys(t *testing.T) {
 	}
 }
 
-// beans-7zfw: with siblings but none ordered, --last has no anchor and used
-// to fall back to the first position silently. It must fail and leave the
-// item untouched.
-func TestOrderCmdLastWithNoOrderedSiblingFails(t *testing.T) {
+// defaultOrder is the children as lists show them, by title letter.
+func defaultOrder(t *testing.T, children []*item.Item) string {
+	t.Helper()
+	got := make([]*item.Item, len(children))
+	for i, c := range children {
+		b, err := core.Get(c.ID)
+		if err != nil {
+			t.Fatalf("core.Get() error = %v", err)
+		}
+		got[i] = b
+	}
+	cfg.Sorter().Sort(got, item.SortDefault, false)
+	var letters string
+	for _, b := range got {
+		letters += b.ID[len(b.ID)-1:]
+	}
+	return letters
+}
+
+// With siblings but none ordered, --last keys the ones before the target.
+func TestOrderCmdLastKeysUnorderedSiblings(t *testing.T) {
 	_, children := setupOrderTestUnordered(t, 3)
 	resetOrderFlags(t)
 	orderLast = true
 
-	err := orderCmd.RunE(orderCmd, []string{children[0].ID})
-	if err == nil || !strings.Contains(err.Error(), "--last") {
-		t.Fatalf("error = %v, want --last rejection naming the workaround", err)
+	if err := orderCmd.RunE(orderCmd, []string{children[0].ID}); err != nil {
+		t.Fatalf("orderCmd.RunE() error = %v", err)
 	}
-	got, gerr := core.Get(children[0].ID)
-	if gerr != nil {
-		t.Fatalf("core.Get() error = %v", gerr)
-	}
-	if got.Order != "" {
-		t.Errorf("bean mutated: Order = %q, want empty", got.Order)
+	if got := defaultOrder(t, children); got != "bca" {
+		t.Errorf("order = %q, want bca", got)
 	}
 }
 
@@ -489,31 +501,51 @@ func TestOrderCmdLastWithoutSiblingsSucceeds(t *testing.T) {
 	}
 }
 
-// B01 regression: --after/--before naming a reference sibling that has no
-// Order itself used to compute OrderBetween(ref.Order="", next="") = "V"
-// unconditionally, ignoring the reference entirely — "aaa --after ddd" could
-// place aaa before ddd instead of after it. Placing relative to an unordered
-// reference should fail clearly instead of silently producing a wrong key.
-func TestOrderCmdAfterUnorderedRefFails(t *testing.T) {
-	_, children := setupOrderTestUnordered(t, 2)
+// Placing relative to an unordered sibling keys it and the ones before it, in
+// the order lists show them (priority before title).
+func TestOrderCmdAfterUnorderedRefKeysSiblings(t *testing.T) {
+	_, children := setupOrderTestUnordered(t, 4) // a b c d
+	children[2].Priority = "high"                // lists show c a b d
+	if err := core.Update(children[2], nil); err != nil {
+		t.Fatalf("core.Update() error = %v", err)
+	}
 	resetOrderFlags(t)
-
 	orderAfter = children[0].ID
 
-	err := orderCmd.RunE(orderCmd, []string{children[1].ID})
-	if err == nil {
-		t.Fatal("expected error placing relative to a sibling with no explicit order")
+	if err := orderCmd.RunE(orderCmd, []string{children[3].ID}); err != nil {
+		t.Fatalf("orderCmd.RunE() error = %v", err)
 	}
-	if !contains(err.Error(), "no explicit order") {
-		t.Errorf("expected error to mention the missing order, got %q", err.Error())
+	if got := defaultOrder(t, children); got != "cadb" {
+		t.Errorf("order = %q, want cadb", got)
 	}
+}
 
-	got, err := core.Get(children[1].ID)
-	if err != nil {
-		t.Fatalf("core.Get() error = %v", err)
+// Order is kept per parent and status.
+func TestOrderCmdSiblingWithOtherStatusFails(t *testing.T) {
+	for _, flag := range []*string{&orderAfter, &orderBefore} {
+		_, children := setupOrderTestUnordered(t, 2)
+		children[1].Status = "in-progress"
+		if err := core.Update(children[1], nil); err != nil {
+			t.Fatalf("core.Update() error = %v", err)
+		}
+		resetOrderFlags(t)
+		*flag = children[1].ID
+
+		err := orderCmd.RunE(orderCmd, []string{children[0].ID})
+		want := "order is kept per parent and status: " + children[1].ID + " has status in-progress"
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %v, want %q", err, want)
+		}
 	}
-	if got.Order != "" {
-		t.Errorf("expected moved bean's Order to be unchanged (empty), got %q", got.Order)
+}
+
+func TestOrderCmdHelpDescribesNeighbourWrites(t *testing.T) {
+	RegisterOrderCmd(&cobra.Command{Use: "lif"})
+	if !strings.Contains(orderCmd.Long, "without an order") {
+		t.Errorf("help does not say that siblings without an order get keys:\n%s", orderCmd.Long)
+	}
+	if usage := orderCmd.Flags().Lookup("last").Usage; strings.Contains(usage, "already has an order") {
+		t.Errorf("--last usage still asks for an ordered sibling: %q", usage)
 	}
 }
 
@@ -624,7 +656,7 @@ func (nopWriter) Write(p []byte) (int, error) { return len(p), nil }
 // the lif command.
 func TestOrderErrorsNameItems(t *testing.T) {
 	_, children := setupOrderTestUnordered(t, 3)
-	a, b := children[0].ID, children[1].ID
+	a := children[0].ID
 
 	for _, tc := range []struct {
 		name string
@@ -635,9 +667,6 @@ func TestOrderErrorsNameItems(t *testing.T) {
 		{"unknown item", func() { orderFirst = true }, []string{"beans-nope"}, "item not found: beans-nope"},
 		{"unknown reference", func() { orderAfter = "beans-nope" }, []string{a}, "item not found: beans-nope"},
 		{"reference is the item", func() { orderAfter = a }, []string{a}, "cannot place an item relative to itself"},
-		{"unordered reference", func() { orderAfter = a }, []string{b},
-			"item " + a + " has no explicit order yet; place it first (e.g. `lif order " + a + " --first`) before placing another item relative to it"},
-		{"last without an ordered sibling", func() { orderLast = true }, []string{a}, "(e.g. `lif order <id> --first`, then `--after`)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			resetOrderFlags(t)

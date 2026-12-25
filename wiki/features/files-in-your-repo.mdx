@@ -128,7 +128,7 @@ Useful options: `--no-links`, `--link-prefix`, `--depth`, `--tags`, `--include-d
 - Field order: `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`. The first front matter line is a YAML comment `# <id>`.
 - Unknown keys stay. Lif writes them in alphabetical order after the known fields.
 - The store is the directory `.lif/` next to the configuration `.lif.yml`. New items go into the root of the store. The archive goes into `archive/`.
-- Manual order uses the field `order` (a fractional index). `lif order` writes only the item you place.
+- Manual order uses the field `order` (a fractional index). `lif order` writes the item you place; siblings without an order that stand before the target get one too.
 - Without `lif.anchor: repo-root`, each worktree uses its own store.
 - `worktree.*` settings (`base_ref`, `path`, `setup`, `run`, `integrate`, `fetch_timeout`) configure worktrees. See [Configuration](../../reference/configuration/).
 - `lif.commit_field` (default `commit`) holds the Git SHA. `lif check` warns if the SHA is not in the repository. Outside a Git repository the check is skipped. Lif refuses to resolve `HEAD` outside a repository, and reports `"HEAD" does not resolve to a commit`.

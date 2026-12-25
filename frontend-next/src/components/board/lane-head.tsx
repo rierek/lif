@@ -57,7 +57,12 @@ export function LaneHead({ heading: { label, item, priority, type, count, done, 
           {/* The words of the visible name stay apart, so the accessible name holds them. */}{' '}
           <Text variant="description">{count}</Text>
         </Button>
-        {item && <StatusLabel status={item.status} />}
+        {item && (
+          // Only the title gives way: a status name with a hyphen would break.
+          <span className="flex shrink-0">
+            <StatusLabel status={item.status} />
+          </span>
+        )}
         <span className="flex w-24 shrink-0">
           <ProgressBar done={done} total={total} label={`${label}: ${done} of ${total} done`} />
         </span>

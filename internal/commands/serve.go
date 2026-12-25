@@ -260,27 +260,11 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	// Create GraphQL server with explicit transports. A remote server refuses
 	// the hub fields unless --allow-remote-agent says otherwise (see hubGate):
 	// every agent, worktree, file-change and editor operation then fails with
-	// the reason, and the UI learns from agentEnabled to hide the hub. The
-	// resolver gets only the managers a served field reads: the agent manager
-	// and the forge belong to the hub fields; the terminal fields (startRun,
-	// writeTerminalInput) read the worktree manager and the port allocator; no
-	// item field reads any of them.
-	resolver := &graph.Resolver{
-		CoreResolver: newResolver(),
-		TerminalMgr:  h.terminals,
-		ProjectRoot:  projectRoot,
-	}
-	if access.agentEnabled() {
-		resolver.AgentMgr = h.agents
-		resolver.Forge = h.forge
-	}
-	if access.agentEnabled() || access.terminalEnabled() {
-		resolver.WorktreeMgr = h.worktrees
-		resolver.PortAlloc = h.ports
-	}
-	es := graph.NewExecutableSchema(graph.Config{Resolvers: resolver})
+	// the reason, and the UI learns from agentEnabled to hide the hub.
+	es := graph.NewExecutableSchema(graph.Config{Resolvers: newServeResolver(access, h, projectRoot)})
 	gqlHandler := handler.New(es)
 	gqlHandler.SetErrorPresenter(presentGraphQLError)
+	gqlHandler.AroundOperations(limitSubscriptions)
 	if gate := hubGate(access); gate != nil {
 		gqlHandler.AroundFields(gate)
 	}
@@ -288,6 +272,7 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	// Add transports in order (WebSocket first for upgrade handling)
 	gqlHandler.AddTransport(transport.Websocket{
 		KeepAlivePingInterval: 10 * time.Second,
+		InitFunc:              withSubscriptionSlots,
 		Implementation:        gqlWebsocketImplementation{checkOrigin: checker.CheckOriginFunc()},
 	})
 	gqlHandler.AddTransport(transport.Options{})
@@ -410,6 +395,27 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	}
 
 	return nil
+}
+
+// newServeResolver builds the GraphQL resolver of the server. It gets only the
+// managers a served field reads: the agent manager and the forge belong to the
+// hub fields; the terminal fields (startRun, writeTerminalInput) read the
+// worktree manager and the port allocator; no item field reads any of them.
+func newServeResolver(access serveAccess, h *hub, projectRoot string) *graph.Resolver {
+	resolver := &graph.Resolver{
+		CoreResolver: newResolver(),
+		TerminalMgr:  h.terminals,
+		ProjectRoot:  projectRoot,
+	}
+	if access.agentEnabled() {
+		resolver.AgentMgr = h.agents
+		resolver.Forge = h.forge
+	}
+	if access.agentEnabled() || access.terminalEnabled() {
+		resolver.WorktreeMgr = h.worktrees
+		resolver.PortAlloc = h.ports
+	}
+	return resolver
 }
 
 // newWorktreeManager builds the worktree manager for the store at storeRoot.

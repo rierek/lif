@@ -5,12 +5,19 @@ import (
 	"encoding/json"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	coderws "github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+
+	"github.com/rierek/lif/internal/agent"
+	"github.com/rierek/lif/internal/portalloc"
+	"github.com/rierek/lif/internal/terminal"
+	"github.com/rierek/lif/internal/worktree"
+	"github.com/rierek/lif/pkg/forge"
 )
 
 // hubGate is installed for a server that is remote without --allow-remote-agent,
@@ -232,4 +239,135 @@ func (p *serveProcess) subscribeItems(t *testing.T) <-chan string {
 		t.Fatal("no initial snapshot after the itemChanged subscription")
 	}
 	return events
+}
+
+// Which managers of the hub reach the GraphQL resolver in each of the five
+// modes: a mode that does not serve a part does not hand it out either.
+func TestServeResolverGetsOnlyTheServedManagers(t *testing.T) {
+	all := &hub{worktrees: &worktree.Manager{}, agents: &agent.Manager{}, terminals: &terminal.Manager{}, ports: &portalloc.Allocator{}, forge: &forge.GitHub{}}
+	tests := []struct {
+		name          string
+		ip            string
+		opts          serveOptions
+		agent, shared bool // shared: the managers that both the hub and the terminal fields read
+	}{
+		{"loopback", "127.0.0.1", serveOptions{}, true, true},
+		{"remote", "0.0.0.0", serveOptions{}, false, false},
+		{"remote, allow terminal only", "0.0.0.0", serveOptions{allowRemoteTerminal: true}, false, true},
+		{"remote, allow agent", "0.0.0.0", serveOptions{allowRemoteAgent: true}, true, true},
+		{"files-only", "127.0.0.1", serveOptions{filesOnly: true}, false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newServeResolver(mustAccessOpts(t, tt.ip, tt.opts), all, "")
+			if got := r.AgentMgr != nil; got != tt.agent {
+				t.Errorf("agent manager = %v, want %v", got, tt.agent)
+			}
+			if got := r.Forge != nil; got != tt.agent {
+				t.Errorf("forge = %v, want %v", got, tt.agent)
+			}
+			if got := r.WorktreeMgr != nil; got != tt.shared {
+				t.Errorf("worktree manager = %v, want %v", got, tt.shared)
+			}
+			if got := r.PortAlloc != nil; got != tt.shared {
+				t.Errorf("port allocator = %v, want %v", got, tt.shared)
+			}
+		})
+	}
+}
+
+// The running server tells no client its schema, and refuses what would cost
+// it too much: a long search text, a long list of filters.
+func TestServeRefusesIntrospectionAndCostlyRequests(t *testing.T) {
+	p := startServeProcess(t)
+	for _, q := range []string{`{ __schema { types { name } } }`, `{ __type(name: "Item") { name } }`} {
+		if resp := p.graphql(t, q); !strings.Contains(resp, "introspection disabled") {
+			t.Errorf("%s: %.200s, want the error that introspection is disabled", q, resp)
+		}
+	}
+
+	search := func(n int) string { return `{ items(filter: {search: "` + strings.Repeat("a", n) + `"}) { id } }` }
+	if resp := p.graphql(t, search(1024)); strings.Contains(resp, "errors") {
+		t.Errorf("a search text of 1024 bytes: %.200s", resp)
+	}
+	if resp := p.graphql(t, search(1025)); !strings.Contains(resp, "the limit is 1024") {
+		t.Errorf("a search text of 1025 bytes: %.200s, want an error that names the limit", resp)
+	}
+
+	select {
+	case msg := <-p.subscribe(t, `subscription { itemCountsChanged(filters: [`+strings.Repeat(`{},`, 201)+`]) }`):
+		if !strings.Contains(msg, "exceed the limit of 200") {
+			t.Errorf("201 filters: %.200s, want an error that names the limit", msg)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("201 filters: no answer")
+	}
+}
+
+// One WebSocket holds 32 subscriptions. The next one fails, the others go on,
+// and an ended one frees its place.
+func TestServeLimitsTheSubscriptionsOfOneSocket(t *testing.T) {
+	p := startServeProcess(t)
+	conn, _, err := p.dialWS(t, "/api/graphql", "http://"+p.host, "", "graphql-transport-ws")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	send := func(v map[string]any) {
+		t.Helper()
+		if err := wsjson.Write(ctx, conn, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	type message struct {
+		ID      string          `json:"id"`
+		Type    string          `json:"type"`
+		Payload json.RawMessage `json:"payload"`
+	}
+	// next is the next event of a subscription, whatever its ID.
+	next := func() message {
+		t.Helper()
+		for {
+			var m message
+			if err := wsjson.Read(ctx, conn, &m); err != nil {
+				t.Fatal(err)
+			}
+			if m.Type == "next" || m.Type == "error" {
+				return m
+			}
+		}
+	}
+	subscribe := func(id string) {
+		send(map[string]any{"id": id, "type": "subscribe", "payload": map[string]any{"query": `subscription { itemIdsChanged }`}})
+	}
+
+	send(map[string]any{"type": "connection_init"})
+	for i := range maxSubscriptionsPerSocket {
+		subscribe(strconv.Itoa(i))
+		if m := next(); strings.Contains(string(m.Payload), "errors") {
+			t.Fatalf("subscription %d: %s", i, m.Payload)
+		}
+	}
+	subscribe("over")
+	if m := next(); m.ID != "over" || !strings.Contains(string(m.Payload), "holds 32 subscriptions") {
+		t.Fatalf("one subscription too many: %s %s, want an error that names the limit", m.ID, m.Payload)
+	}
+
+	p.graphql(t, `mutation { createItem(input: {title: "Plan"}) { id } }`)
+	reached := map[string]bool{}
+	for len(reached) < maxSubscriptionsPerSocket {
+		reached[next().ID] = true
+	}
+	if reached["over"] {
+		t.Error("the refused subscription got an event")
+	}
+
+	send(map[string]any{"id": "0", "type": "complete"})
+	time.Sleep(200 * time.Millisecond) // the place is free once the server has ended it
+	subscribe("again")
+	if m := next(); m.ID != "again" || strings.Contains(string(m.Payload), "errors") {
+		t.Errorf("a subscription after another one ended: %s %s", m.ID, m.Payload)
+	}
 }

@@ -123,6 +123,7 @@ lif graphql --json -v '{"s":"login"}' 'query($s:String){ items(filter:{search:$s
 ## Limits
 
 - No AND, OR, NOT, no grouping. Use `+term` and `-term`.
+- A search text has at most 1,024 bytes. A longer one is an error that names the limit, in GraphQL and in `lif list --search`.
 - Boost `term^2` is accepted but changes only the score. The result order is the default sort order of `lif list` (status, manual order, priority, type, title, ID), not the relevance order.
 - Ranges (`title:>5`) never match; no numeric or date field is indexed.
 - A text that is no valid query (`title:`, an open quote, `/`) is no error: its words are searched as plain text, all of them required. Without a word it finds nothing.

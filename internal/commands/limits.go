@@ -1,12 +1,16 @@
 package commands
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/99designs/gqlgen/graphql"
+	"github.com/99designs/gqlgen/graphql/handler/transport"
 	"github.com/gin-gonic/gin"
+	"github.com/vektah/gqlparser/v2/ast"
 )
 
 const (
@@ -23,6 +27,11 @@ const (
 	// WebSocket endpoints. Each one holds a file descriptor and a goroutine for
 	// its whole lifetime, so an unbounded count is a way to exhaust both.
 	maxWebSocketConnections = 100
+
+	// maxSubscriptionsPerSocket caps the open subscriptions of one GraphQL
+	// WebSocket. The server recomputes each of them after every change; a page
+	// of the web UI holds three.
+	maxSubscriptionsPerSocket = 32
 )
 
 // maxBodyMiddleware bounds how much of a request body a handler can read.
@@ -37,9 +46,11 @@ func maxBodyMiddleware(limit int64) gin.HandlerFunc {
 	}
 }
 
-// connLimiter caps the number of concurrently open WebSocket connections. One
-// limiter is shared by every upgrade endpoint, because the resource they
-// compete for — this process's file descriptors — is shared too.
+// connLimiter caps a number of concurrently open things. One limiter for the
+// WebSocket connections is shared by every upgrade endpoint, because the
+// resource they compete for — this process's file descriptors — is shared too;
+// each GraphQL WebSocket has one for its subscriptions (see
+// withSubscriptionSlots).
 type connLimiter struct {
 	max  int
 	mu   sync.Mutex
@@ -89,6 +100,32 @@ func (l *connLimiter) Middleware() gin.HandlerFunc {
 		defer l.release()
 		c.Next()
 	}
+}
+
+type subscriptionSlotsKey struct{}
+
+// withSubscriptionSlots gives each GraphQL WebSocket its own limiter; it runs
+// once per connection, as the InitFunc of the transport.
+func withSubscriptionSlots(ctx context.Context, _ transport.InitPayload) (context.Context, *transport.InitPayload, error) {
+	return context.WithValue(ctx, subscriptionSlotsKey{}, newConnLimiter(maxSubscriptionsPerSocket)), nil, nil
+}
+
+// limitSubscriptions refuses a subscription while its WebSocket holds
+// maxSubscriptionsPerSocket others; those go on. It also refuses every
+// operation whose connection has ended: gqlgen still reads messages while it
+// waits for the client to answer the close.
+func limitSubscriptions(ctx context.Context, next graphql.OperationHandler) graphql.ResponseHandler {
+	if ctx.Err() != nil {
+		return graphql.OneShot(graphql.ErrorResponse(ctx, "the connection has ended"))
+	}
+	slots, ok := ctx.Value(subscriptionSlotsKey{}).(*connLimiter)
+	if ok && graphql.GetOperationContext(ctx).Operation.Operation == ast.Subscription {
+		if !slots.acquire() {
+			return graphql.OneShot(graphql.ErrorResponse(ctx, "this connection holds %d subscriptions, the most it may have", maxSubscriptionsPerSocket))
+		}
+		context.AfterFunc(ctx, slots.release) // the context ends with the subscription
+	}
+	return next(ctx)
 }
 
 // isWebSocketUpgrade reports whether the request asks for a WebSocket upgrade.

@@ -36,7 +36,7 @@ type Board struct {
 	gaps   [][]*laneGroup
 }
 
-// Build lays out and routes the board of rootID direct children. An unknown
+// Build lays out and routes the board of rootID's direct children. An unknown
 // root yields an empty board.
 func Build(idx *data.Index, rootID string) *Board {
 	var items map[string]*item.Item

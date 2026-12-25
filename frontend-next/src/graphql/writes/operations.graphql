@@ -2,7 +2,6 @@
 # writes/generated.ts, which only lazy code imports, so none of them ships in the first load (operations.graphql has
 # the rest; fragments.graphql the shared ItemRow).
 
-# The ID set of a filter, once: what the item picker lists. The live feed (ItemIdsChanged) is for views that stay open.
 # The Waves board of one item: the server lays it out, the view draws it and asks again after each change.
 query Waves($id: ID!) {
   waves(id: $id) {
@@ -29,6 +28,7 @@ query CopyText($ids: [ID!]!, $format: CopyFormat!) {
   copyText(ids: $ids, format: $format)
 }
 
+# The ID set of a filter, once: what the item picker lists. The live feed (ItemIdsChanged) is for views that stay open.
 query ItemIds($filter: ItemFilter) {
   itemIds(filter: $filter)
 }

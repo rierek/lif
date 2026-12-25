@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import { linkValues, type LinkSource } from './relation-model';
 
-const rows = new Map([['x-2', { title: 'Now' } as Row], ['x-3', { title: 'Just linked' } as Row]]);
+const rows = new Map([['x-2', { title: 'Now', status: 'todo' } as Row], ['x-3', { title: 'Just linked' } as Row]]);
 const source = (over: Partial<LinkSource> = {}): LinkSource => ({
   item: 'x-1',
   stored: { blockedBy: [{ id: 'x-2', title: 'Then' }], blockedItems: [{ id: 'x-9', title: 'Archived' }] },
@@ -17,7 +17,7 @@ describe('linkValues', () => {
   it('lists the links of both files and the own ones the answer lacks, with the current titles', () => {
     const { blockedBy, blocking } = linkValues(source());
     // `x-gone` has no row and is not in the answer (archived): the read view does not show it either.
-    expect(blockedBy).toEqual([{ id: 'x-2', title: 'Now' }]);
+    expect(blockedBy).toEqual([{ id: 'x-2', title: 'Now', status: 'todo' }]);
     expect(blocking).toEqual([
       { id: 'x-9', title: 'Archived' },
       { id: 'x-3', title: 'Just linked' }
@@ -27,7 +27,7 @@ describe('linkValues', () => {
   it('adds a new link and marks a removed one', () => {
     const { blockedBy } = linkValues(source({ pending: { addBlockedBy: ['x-4'], removeBlockedBy: ['x-2'] } }));
     expect(blockedBy).toEqual([
-      { id: 'x-2', title: 'Now', removed: true },
+      { id: 'x-2', title: 'Now', status: 'todo', removed: true },
       { id: 'x-4', title: 'x-4' }
     ]);
   });

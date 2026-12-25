@@ -4,6 +4,8 @@ import type { ItemPatch, Row } from '@/lib/live-store';
 export interface RelationEntry {
   id: string;
   title: string;
+  /** Its status now; none while the store has no row for it. */
+  status?: string;
   removed?: boolean;
 }
 
@@ -35,6 +37,7 @@ function entries(refs: readonly Ref[], own: readonly string[], added: ItemPatch[
   return [...new Set([...titles.keys(), ...fresh, ...(added ?? [])])].map((id) => ({
     id,
     title: rows.get(id)?.title ?? titles.get(id) ?? id,
+    status: rows.get(id)?.status,
     ...(removed?.includes(id) && { removed: true })
   }));
 }

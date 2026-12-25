@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ItemPicker } from '@/components/item-picker/item-picker';
+import { StatusLabel } from '@/components/item/status-label';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { List } from '@/components/ui/list';
@@ -65,8 +66,14 @@ export function RelationField({ label, value, item, onAdd, onRemove, error, load
         {value && value.length > 0 && (
           <List label={label}>
             {value.map((entry) => (
-              <div key={entry.id} data-row={entry.id} data-testid="link-entry" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
+              // As high as a list row, so that the hit areas of two ✕ do not overlap.
+              <div key={entry.id} data-row={entry.id} data-testid="link-entry" className="grid min-h-(--row-height) grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                  {entry.status && (
+                    <span className="self-center">
+                      <StatusLabel status={entry.status} dim={entry.removed} glyphOnly />
+                    </span>
+                  )}
                   <Text variant="body" tone={entry.removed ? 'dim' : undefined}>
                     {entry.title}
                   </Text>

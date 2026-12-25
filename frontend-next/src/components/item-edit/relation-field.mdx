@@ -32,6 +32,8 @@ flowchart LR
   ItemPicker -->|"autoFocus=true"| RelationField
   List["List (Molecule)"]
   List --> RelationField
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel -->|"glyphOnly=true"| RelationField
   Text["Text (Atom)"]
   Text -->|"variant=meta, variant=body, variant=id"| RelationField
   ItemFormFields["ItemFormFields (Organism)"]

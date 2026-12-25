@@ -29,12 +29,12 @@ export function WaveLine({ trail, keepTrail = false, root, note, critical = fals
   return (
     <div data-testid="wave-line" className="@container">
       <div className="flex h-10 min-w-0 items-center gap-3 overflow-hidden px-0.5 pointer-coarse:h-11">
-        {/* The titles give way first, each with an ellipsis, then the count; the name of the critical path keeps its place. */}
+        {/* The titles give way, each with an ellipsis; the count and the name of the critical path keep their full width. */}
         {trail && <div className={cn('-mr-2 min-w-16 shrink-[100]', !keepTrail && '@max-[30rem]:hidden')}>{trail}</div>}
         <div className="min-w-12 shrink-[100] *:max-w-full">{root}</div>
         {note && (
-          <div className="min-w-0 @max-[30rem]:hidden">
-            <Text variant="meta" truncate title={note}>
+          <div className="shrink-0 whitespace-nowrap @max-[30rem]:hidden">
+            <Text variant="meta" title={note}>
               {note}
             </Text>
           </div>

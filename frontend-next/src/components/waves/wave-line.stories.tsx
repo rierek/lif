@@ -71,7 +71,11 @@ export const stateLongTitles: Story = {
     const path = canvas.getByText(/Critical path$/).getBoundingClientRect();
     await expect(path.width).toBeGreaterThan(0);
     await expect(path.right).toBeLessThanOrEqual(line.right);
-    await expect(canvas.getByTitle('4 waves · 1 redundant')).toBeVisible();
+    // The text itself, not its box: a box a fraction of a pixel too narrow already cuts letters.
+    const count = canvas.getByTitle('4 waves · 1 redundant');
+    const text = document.createRange();
+    text.selectNodeContents(count);
+    await expect(count.parentElement!.getBoundingClientRect().width).toBeGreaterThanOrEqual(text.getBoundingClientRect().width);
     const parent = canvas.getByRole('button', { name: /^Migration/ });
     const name = parent.firstElementChild!;
     await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);

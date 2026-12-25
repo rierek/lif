@@ -141,7 +141,7 @@ export interface ItemActionVerbs {
 
 /**
  * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", Complete, Scrap, "Copy", "New child", then Delete, the destructive one,
- * last (owner pick, beans-o0w9). An action the rules refuse is left out. Every write action is off with the reason while `connection`
+ * last (owner pick, beans-o0w9). Only "Copy N selected", a group about the checked items, follows it. An action the rules refuse is left out. Every write action is off with the reason while `connection`
  * forbids writes; Complete and Scrap also while `itemOff` names a reason for the item (j5m4-1).
  */
 export function itemActions(id: string, { open, edit, scope, complete, scrap, remove, create, copy, selected, childless, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
@@ -159,23 +159,25 @@ export function itemActions(id: string, { open, edit, scope, complete, scrap, re
   add('item.scope', scope && (() => scope(id)));
   add('item.complete', complete && ((trigger) => complete(id, trigger)), closeOff);
   add('item.scrap', scrap && ((trigger) => scrap(id, trigger)), closeOff);
-  if (copy) {
-    const ids = selected ?? [id];
-    actions.push({
-      id: 'item.copy',
-      label: selected ? `Copy ${ids.length} selected` : interactionLabel('item.copy'),
-      run: () => {},
-      items: copyFormats(ids.length, childless).map((format, i) => ({
-        id: format.id,
-        label: formatName(format.label),
-        keys: format.keys[0],
-        disabled: format.off,
-        separated: i > 0 && format.starts,
-        run: () => copy(ids, format.id)
-      }))
-    });
-  }
+  const ids = selected ?? [id];
+  const copying: ItemAction | undefined = copy && {
+    id: 'item.copy',
+    label: selected ? `Copy ${ids.length} selected` : interactionLabel('item.copy'),
+    // "Copy N selected" acts on other items than the entries of this one: a group of its own, after them.
+    separated: selected !== undefined,
+    run: () => {},
+    items: copyFormats(ids.length, childless).map((format, i) => ({
+      id: format.id,
+      label: formatName(format.label),
+      keys: format.keys[0],
+      disabled: format.off,
+      separated: i > 0 && format.starts,
+      run: () => copy(ids, format.id)
+    }))
+  };
+  if (copying && !selected) actions.push(copying);
   add('item.create', create && (() => create(id)), off);
   add('item.delete', remove && ((trigger) => remove(id, trigger)), off);
+  if (copying && selected) actions.push(copying);
   return actions;
 }

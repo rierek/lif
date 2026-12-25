@@ -581,7 +581,7 @@ func (m model) tagMgmtInputRows() []string {
 	hint := renderBindings([]keybind.Binding{relabel(keys.Enter, verb), relabel(keys.Back, "cancel")})
 	rows := []string{hint, "", m.tagMgmtInput.View()}
 	if m.tagMgmtInputErr != "" {
-		rows = append(rows, "", lipgloss.NewStyle().Foreground(theme.Red).Render(m.tagMgmtInputErr))
+		rows = append(rows, "", theme.Error.Render(m.tagMgmtInputErr))
 	}
 	return rows
 }

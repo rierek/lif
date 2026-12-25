@@ -50,7 +50,6 @@ import (
 	keybind "github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
 )
@@ -462,7 +461,7 @@ func (m model) tagPickerBox() string {
 	b.WriteString(wrapText(renderBindings(hint), modalContentWidth(clampModalWidth(40, m.width))) + "\n")
 	b.WriteString(m.tagInput.View() + "\n")
 	if m.tagInputErr != "" {
-		b.WriteString(lipgloss.NewStyle().Foreground(theme.Red).Render(m.tagInputErr) + "\n")
+		b.WriteString(theme.Error.Render(m.tagInputErr) + "\n")
 	}
 	b.WriteString("\n")
 

@@ -87,6 +87,8 @@ var (
 	PageDotOn  = lipgloss.NewStyle()
 	PageDotOff = lipgloss.NewStyle()
 	Defined    = lipgloss.NewStyle()
+	// Error = inline error text and the delete warning.
+	Error = lipgloss.NewStyle()
 )
 
 func init() { Apply(ui.DefaultTheme()) }
@@ -120,6 +122,7 @@ func rebuildStyles() {
 	PageDotOn = lipgloss.NewStyle().Foreground(Subtext)
 	PageDotOff = lipgloss.NewStyle().Foreground(Surface)
 	Defined = lipgloss.NewStyle().Foreground(Green)
+	Error = lipgloss.NewStyle().Foreground(Red)
 }
 
 // accentHexRe validates SetAccent's own input independently of any caller

@@ -550,8 +550,8 @@ func TestBeanMatchesFacetsTagRequiresAnyOverlap(t *testing.T) {
 // clampModalWidth (a pure shrink-only clamp of a FIXED preference, never
 // grows), wideModalWidth scales UP with the terminal (~85%), with a floor of
 // 60 (never narrower than the old fixed 48-ish picker width) and a ceiling
-// of termW-4 (clampModalWidth's own 2-column margin convention), plus the
-// absolute floor of 24 clampModalWidth itself already established.
+// of termW-4 (clampModalWidth's own 2-column margin convention), which wins
+// over every floor.
 func TestWideModalWidthScalesWithTerminal(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -562,7 +562,7 @@ func TestWideModalWidthScalesWithTerminal(t *testing.T) {
 		{"very wide terminal, plain 85%", 200, 170}, // 200*85/100=170
 		{"floor-60 boundary: 85% would be 59, floor wins", 70, 60},
 		{"ceiling termW-4: floor(60) exceeds it, ceiling wins", 50, 46},
-		{"absolute floor 24: ceiling itself is below 24", 20, 24},
+		{"ceiling wins even below 24", 20, 16},
 		{"zero terminal width: no ceiling guard applies, floor 60 wins", 0, 60},
 	}
 	for _, c := range cases {

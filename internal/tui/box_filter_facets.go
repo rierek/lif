@@ -482,18 +482,13 @@ func joinFilterKeys(mp map[string]bool) string {
 }
 
 // clampModalWidth clamps a floating box's preferred width to the terminal
-// width (port devd forms_shared.go clampModalWidth, DD2-55): shrinks on
-// narrow terminals (termW-4 leaves 2 cols of margin/border on each side),
-// floor 24. First shared-modal-width consumer in beans-tui -- the existing
-// quit-confirm box (box_confirm_quit.go) still hardcodes a bare 40; not
-// retrofitted here, out of this task's scope.
+// width (port devd forms_shared.go clampModalWidth, DD2-55): at least 24, but
+// never more than termW-4 (2 cols of margin/border on each side). The terminal
+// cap wins over the floor.
 func clampModalWidth(pref, termW int) int {
-	w := pref
-	if termW > 4 && termW-4 < w {
-		w = termW - 4
-	}
-	if w < 24 {
-		w = 24
+	w := max(pref, 24)
+	if termW > 4 {
+		w = min(w, termW-4)
 	}
 	return w
 }
@@ -506,15 +501,5 @@ func clampModalWidth(pref, termW int) int {
 // old fixed value), ceiling termW-4 (same 2-column margin convention as
 // clampModalWidth).
 func wideModalWidth(termW int) int {
-	w := termW * 85 / 100
-	if w < 60 {
-		w = 60
-	}
-	if termW > 4 && w > termW-4 {
-		w = termW - 4
-	}
-	if w < 24 {
-		w = 24 // absolute floor, mirrors clampModalWidth's own floor
-	}
-	return w
+	return clampModalWidth(max(termW*85/100, 60), termW)
 }

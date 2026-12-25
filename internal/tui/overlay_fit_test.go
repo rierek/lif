@@ -172,3 +172,25 @@ func TestPaletteFitsWhereItsHintWrapsLonger(t *testing.T) {
 		}
 	}
 }
+
+// TestModalsAndToastFitNarrowTerminals guards GEN-1 below the width floors:
+// the terminal cap wins, so no box is wider than the screen.
+func TestModalsAndToastFitNarrowTerminals(t *testing.T) {
+	for _, w := range []int{20, 27, 35} {
+		for _, c := range fitCases() {
+			t.Run(fmt.Sprintf("%s/%d", c.name, w), func(t *testing.T) {
+				m := c.open(t, fitModel(t))
+				m = step(t, m, tea.WindowSizeMsg{Width: w, Height: fitH})
+				box := c.box(m)
+				if got := lipgloss.Width(box); got > w {
+					t.Errorf("box is %d cells wide, want <= %d:\n%s", got, w, ansi.Strip(box))
+				}
+			})
+		}
+		m := step(t, fitModel(t), tea.WindowSizeMsg{Width: w, Height: fitH})
+		m, _ = m.showToast(toastError, "could not write the item file", "permission denied: .beans/tk-03--a-long-file-name.md", nil, true)
+		if got := lipgloss.Width(m.toastBox()); got > w {
+			t.Errorf("toast at %d is %d cells wide", w, got)
+		}
+	}
+}

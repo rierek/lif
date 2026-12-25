@@ -163,19 +163,12 @@ const (
 // UNWRAPPED content line (dot+" "+title, or context) in cells
 // (ansi.StringWidth) -- the +4 below reserves the same border(2)+padding(2)
 // budget the old fixed constant already accounted for (see toastBox's own
-// doc comment on the modalBox Width-vs-border relationship). Mirrors
-// clampModalWidth's own shrink-then-floor pattern (box_filter_facets.go).
+// doc comment on the modalBox Width-vs-border relationship). The terminal cap
+// wins over the floor, as in clampModalWidth (box_filter_facets.go).
 func toastBoxWidth(termW, contentW int) int {
-	capW := toastBoxMaxWidth
-	if termW > 4 && termW-4 < capW {
-		capW = termW - 4
-	}
-	w := contentW + 4
-	if w > capW {
-		w = capW
-	}
-	if w < toastBoxMinWidth {
-		w = toastBoxMinWidth
+	w := min(max(contentW+4, toastBoxMinWidth), toastBoxMaxWidth)
+	if termW > 4 {
+		w = min(w, termW-4)
 	}
 	return w
 }

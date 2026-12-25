@@ -86,20 +86,21 @@ function whatOf(ids: readonly string[], format: CopyId): string {
   return NAMED[format](named(ids[0]!));
 }
 
-/** Says how a copy ended: the message, or the text to copy by hand when the browser refused the clipboard. */
-export async function report(ids: readonly string[], format: CopyId, text: Promise<string>, written: Promise<void>): Promise<void> {
+/**
+ * Says how a copy ended: the message, or the text to copy by hand when the browser refused the clipboard. A copy that a
+ * newer one has `superseded` ends without a word.
+ */
+export async function report(ids: readonly string[], format: CopyId, text: Promise<string>, written: Promise<void>, superseded: () => boolean): Promise<void> {
   const what = whatOf(ids, format);
-  let value: string;
+  let value: string | undefined;
   try {
     value = await text;
-  } catch (error) {
-    return say(`Could not copy: ${(error as Error).message.replace(/\.$/, '')}. The clipboard is unchanged.`);
-  }
-  try {
     await written;
-    say(`Copied ${what}.`);
-  } catch {
-    set({ said: undefined, manual: { text: value, what } });
+    if (!superseded()) say(`Copied ${what}.`);
+  } catch (error) {
+    if (superseded()) return;
+    if (value === undefined) say(`Could not copy: ${(error as Error).message.replace(/\.$/, '')}. The clipboard is unchanged.`);
+    else set({ said: undefined, manual: { text: value, what } });
   }
 }
 

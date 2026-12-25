@@ -320,6 +320,30 @@ test.describe('copy', () => {
     expect(unhandled).toEqual([]);
   });
 
+  test('a newer copy wins over one whose text is still on its way', async ({ page, lif, app }) => {
+    const { parent } = await family(lif);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let asked = 0;
+    await page.route(isCopy, async (route) => {
+      if (++asked === 1) await held;
+      await route.fallback();
+    });
+    await app.goto('/items');
+    await copyFromRow(page, 'Parent', 'Copy item');
+    await expect.poll(() => asked).toBe(1);
+    await copyFromRow(page, 'Parent', 'Copy ID and title');
+    await expect(message(page, 'Copied the ID and title of “Parent”.')).toBeVisible();
+    const answered = page.waitForResponse((response) => isCopy(new URL(response.url())));
+    release();
+    await (await answered).finished();
+    // Long enough for the older text to have been dealt with.
+    await page.waitForTimeout(500);
+    expect(await clipboard(page)).toBe(`${parent} - Parent\n`);
+    await expect(message(page, /Copied|Could not copy/)).toHaveText(/Copied the ID and title of “Parent”\./);
+    await expect(dialog(page)).toHaveCount(0);
+  });
+
   test('the clipboard is written inside the press, before the server has answered', async ({ page, lif, app }, info) => {
     const { parent } = await family(lif);
     // Safari and Firefox refuse a write that starts after an awaited request: note whether it starts in the task of the event.

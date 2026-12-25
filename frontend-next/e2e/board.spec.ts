@@ -78,6 +78,9 @@ test.describe('phone', () => {
     await app.goto('/items?view=board');
     const strip = page.getByRole('group', { name: 'Status' });
     const first = page.locator('[data-board-item][aria-posinset="1"]');
+    // The server takes the files in one by one: all of them are there before the first pick.
+    await expect(strip.getByRole('button', { name: 'completed 30' })).toBeVisible();
+    await strip.getByRole('button', { name: 'todo 30' }).click();
     await expect(first).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await strip.getByRole('button', { name: /^completed/ }).click();

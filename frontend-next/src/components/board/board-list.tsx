@@ -99,11 +99,12 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
     const place = boardPlaces.get(address);
     if (!place) return;
     boardPlaces.delete(address);
-    // The router restores the page's scroll. With the focus on the strip, which sticks in view, the page does not move it to the first card.
+    window.scrollTo(place.scroll ?? {});
+    // With the focus on the strip, which sticks in view, the page does not move it to the first card.
     document.querySelector<HTMLElement>('[data-board] [aria-pressed="true"]')?.focus({ preventScroll: true });
   }, [address]);
   const leave = (name: string) => {
-    boardPlaces.set(address, { status: name });
+    boardPlaces.set(address, { scroll: { left: 0, top: window.scrollY }, status: name });
     onShowAll(name);
   };
   // The cards of each lane in the picked status, as the focus and the list see them.

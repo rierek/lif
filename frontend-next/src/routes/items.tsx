@@ -108,12 +108,12 @@ export function ItemsPage() {
   };
 
   // Leaving or entering the Board can take the focused control with it ("Show all in the list", Back): the focus goes to what
-  // opened. Waves takes care of its own.
+  // opened. Waves takes care of its own. A view left before its focus arrived gives up.
   const shownView = useRef(page.view);
   useEffect(() => {
     const views = [shownView.current, page.view];
     shownView.current = page.view;
-    if (views[0] !== views[1] && views.includes('board') && !views.includes('waves') && document.activeElement === document.body) focusMain();
+    if (views[0] !== views[1] && views.includes('board') && !views.includes('waves') && document.activeElement === document.body) return focusMain();
   }, [page.view]);
 
   const roadmap = page.view === 'roadmap';

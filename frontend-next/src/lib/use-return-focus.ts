@@ -34,33 +34,42 @@ export function focusList(id: string | null): HTMLElement | null {
   return target ?? null;
 }
 
-/** A narrower list drops rows a moment after the navigation: if the focused one goes, the next cursor row takes over. */
-function stay(row: HTMLElement, tries: number, frames = 10) {
-  requestAnimationFrame(() => {
-    if (!row.isConnected) return focusMain(tries - 1);
-    if (frames > 0) stay(row, tries, frames - 1);
-  });
-}
-
 /**
  * The focus goes to the cursor row of the list or tree, or the current card, of the view that opened, once it is there; after half
- * a second to what stands in its place: an empty list, the search field, else the page title.
+ * a second to what stands in its place: an empty list, the search field, else the page title. Returns how to give up, for a view
+ * that is left before that.
  */
-export function focusMain(tries = 30) {
-  requestAnimationFrame(() => {
-    // While the palette is still there it keeps the focus to itself.
-    if (dialogOpen(true) && tries > 0) return focusMain(tries - 1);
-    const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"], main [data-board-target][tabindex="0"]');
-    if (row) {
-      row.focus();
-      return stay(row, tries);
-    }
-    if (tries > 0) return focusMain(tries - 1);
-    if (focusList(null)) return;
-    const title = document.querySelector<HTMLElement>('main h1');
-    if (title) title.tabIndex = -1;
-    title?.focus();
-  });
+export function focusMain(): () => void {
+  let left = false;
+  const later = (run: () => void) =>
+    requestAnimationFrame(() => {
+      if (!left) run();
+    });
+  // A narrower list drops rows a moment after the navigation: if the focused one goes, the next cursor row takes over.
+  const stay = (row: HTMLElement, tries: number, frames = 10) =>
+    later(() => {
+      if (!row.isConnected) return seek(tries - 1);
+      if (frames > 0) stay(row, tries, frames - 1);
+    });
+  const seek = (tries: number) =>
+    later(() => {
+      // While the palette is still there it keeps the focus to itself.
+      if (dialogOpen(true) && tries > 0) return seek(tries - 1);
+      const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"], main [data-board-target][tabindex="0"]');
+      if (row) {
+        row.focus();
+        return stay(row, tries);
+      }
+      if (tries > 0) return seek(tries - 1);
+      if (focusList(null)) return;
+      const title = document.querySelector<HTMLElement>('main h1');
+      if (title) title.tabIndex = -1;
+      title?.focus();
+    });
+  seek(30);
+  return () => {
+    left = true;
+  };
 }
 
 /**

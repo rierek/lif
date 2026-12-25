@@ -318,7 +318,8 @@ test.describe('ways to start a new item', () => {
     await app.items.drawerMenu().click();
     await expect(app.items.menuEntry('Delete')).toBeVisible();
     await expect(app.items.menuEntry('New child')).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    await app.items.closeMenu();
+    await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(app.items.drawerTitle('Write the parser')).toBeVisible();
     await page.keyboard.press('c');
     await expect(page.getByRole('status').filter({ hasText: 'An item of type task has no children.' })).toBeVisible();
@@ -465,5 +466,122 @@ test.describe('the command palette starts a new item', () => {
     await expect(option(page, /^New item “zzqx plan”/)).not.toHaveAttribute('aria-keyshortcuts');
     await option(page, /^New item “zzqx plan”/).click();
     await expect(title(app)).toHaveValue('zzqx plan');
+  });
+});
+
+test.describe('leaving, waiting and changing the list around the form', () => {
+  /** Holds every `createItem` until `release` is called. */
+  async function holdCreate(page: Page, refuse = false) {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api\/graphql/, async (route) => {
+      if (!isCreate(route.request())) return route.fallback();
+      await gate;
+      if (refuse) return route.fulfill({ json: { errors: [{ message: 'the disk is full' }], data: null } });
+      return route.fallback();
+    });
+    return release;
+  }
+
+  for (const refuse of [false, true])
+    test(`left during a slow create: the answer is told and the page stays (${refuse ? 'refused' : 'created'})`, async ({ page, lif, app }) => {
+      const release = await holdCreate(page, refuse);
+      await open(app);
+      await title(app).fill('Slow one');
+      await page.keyboard.press('Enter');
+      await cancel(app).click();
+      await page.getByRole('button', { name: 'Leave', exact: true }).click();
+      await expect(form(app)).toHaveCount(0);
+      release();
+      await expect(page.getByText(refuse ? '“Slow one” was not created: the disk is full' : 'Created “Slow one”')).toBeVisible();
+      await expect(page).not.toHaveURL(/item=|new=1/);
+      expect(await itemsTitled(lif, 'Slow one')).toHaveLength(refuse ? 0 : 1);
+    });
+
+  test('Mod+S does nothing while the leave question is open', async ({ page, app }) => {
+    const sent = creates(page);
+    await open(app);
+    await title(app).fill('Not yet');
+    await cancel(app).click();
+    await expect(app.edit.discardDialog()).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+s');
+    await app.edit.discardDialog().getByRole('button', { name: 'Keep editing' }).click();
+    await expect(title(app)).toHaveValue('Not yet');
+    expect(sent).toHaveLength(0);
+  });
+
+  test('a new search of the list keeps the form and what is typed', async ({ page, app, viewport }) => {
+    test.skip(viewport!.width < SIZES.tablet.width, 'the sheet of a phone covers the list');
+    await open(app);
+    await title(app).fill('Still here');
+    await app.items.drawer().getByRole('button', { name: 'Collapse' }).click();
+    await page.getByRole('button', { name: 'Search this list' }).click();
+    await page.getByRole('searchbox', { name: 'Search this list' }).fill('zzz');
+    await expect(page).toHaveURL(/q=zzz/);
+    await expect(page).toHaveURL(/new=1/);
+    await expect(title(app)).toHaveValue('Still here');
+    await expect(app.edit.discardDialog()).toHaveCount(0);
+  });
+
+  test('after a lost answer the form says whether the item is in the list, and opens it', async ({ page, lif, app }) => {
+    // Lost before the server: nothing is written.
+    await page.route(/\/api\/graphql/, (route) => (isCreate(route.request()) ? route.abort() : route.fallback()));
+    await lif.create('Twin');
+    const sent = creates(page);
+    await open(app);
+    await title(app).fill('Twin');
+    await page.keyboard.press('Enter');
+    // The item of that title that was there before the press does not count.
+    await expect(message(app)).toContainText('It is not in the list so far.');
+    const id = await lif.create('Twin');
+    await expect(message(app)).toContainText(`${id} with this title is in the list now.`);
+    await form(app).getByRole('button', { name: 'Open it' }).click();
+    await expect(app.items.drawerTitle('Twin')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`item=${id}`));
+    await expect(app.edit.discardDialog()).toHaveCount(0);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('"add:" fills an open form nobody typed in; over typed values it is off with the reason', async ({ page, app }) => {
+    await open(app);
+    await find(page, 'add:bug Fix login');
+    await page.keyboard.press('Enter');
+    await expect(title(app)).toHaveValue('Fix login');
+    await expect(app.edit.menuButton('Type')).toHaveAccessibleName('Type: bug');
+
+    await find(page, 'add: Another');
+    const row = palette(page).getByRole('option');
+    await expect(row).toHaveAttribute('aria-disabled', 'true');
+    await expect(row).toHaveAccessibleDescription('The open form has your input. Create the item or cancel first.');
+    await page.keyboard.press('Escape');
+    await expect(title(app)).toHaveValue('Fix login');
+  });
+
+  test('n and c do nothing over an edit form, a form of a new item and an open popover', async ({ page, lif, app, viewport }) => {
+    const epic = await lif.create('Sync engine', { type: 'epic' });
+    await app.goto(`/items?item=${epic}`);
+    await app.items.drawer().getByRole('button', { name: 'Edit item' }).click();
+    const edit = app.items.drawer().getByRole('form');
+    await edit.getByRole('button', { name: 'Cancel' }).focus();
+    await page.keyboard.press('n');
+    await page.keyboard.press('c');
+    await expect(edit.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(page).not.toHaveURL(/new=1/);
+
+    test.skip(viewport!.width < SIZES.tablet.width, 'the toolbar popover of a phone is a dialog');
+    await app.goto('/items');
+    await page.getByRole('button', { name: /^Filter/ }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('dialog').evaluate((box) => (box as HTMLElement).focus());
+    await page.keyboard.press('n');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page).not.toHaveURL(/new=1/);
+  });
+
+  test('the title has the focus and shows it when the form opens', async ({ app, page }) => {
+    await app.goto('/items');
+    await page.getByRole('button', { name: 'New item', exact: true }).click();
+    await expect(title(app)).toBeFocused();
+    expect(await title(app).evaluate((box) => [box.matches(':focus-visible'), getComputedStyle(box).outlineStyle])).toEqual([true, 'solid']);
   });
 });

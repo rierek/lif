@@ -6,7 +6,7 @@ const meta = {
   title: 'Molecules/ItemLink',
   component: ItemLink,
   parameters: { layout: 'padded' },
-  args: { nav: { href: (id: string) => `#${id}`, open: fn(), scope: fn() }, id: 'demo-f004', title: 'Item drawer', children: 'Item drawer' }
+  args: { nav: { href: (id: string) => `#${id}`, open: fn() }, id: 'demo-f004', title: 'Item drawer', children: 'Item drawer' }
 } satisfies Meta<typeof ItemLink>;
 export default meta;
 

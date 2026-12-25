@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ItemContent } from '@/components/item-detail/item-content';
+import { ancestors } from '@/components/item-detail/item-detail-model';
 import type { ItemNav } from '@/components/item-detail/item-link';
 import { ItemSideSheet, type ItemSideSheetProps } from '@/components/item-detail/item-side-sheet';
 import { TypeGlyph } from '@/components/item/type-glyph';
@@ -103,8 +104,7 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
     });
   const nav = (from: number): ItemNav => ({
     href: (to) => router.buildLocation({ to: '.', search: (prev) => ({ ...prev, item: [to] }) }).href,
-    open: (to) => onStep(to, from),
-    scope: onScope
+    open: (to) => onStep(to, from)
   });
   const step = (index: number, dock: HTMLElement | null, trail?: ReactNode) => (
     <ItemSideSheet
@@ -112,7 +112,9 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
       id={path[index]}
       actions={(row) => {
         const live = rows.get(path[index]);
-        return menu(path[index], row, live && siblingPlaces(siblingGroup(rows, live, config)).get(live.id));
+        // The list can show only what one of the ancestors holds; the nearest comes first.
+        const above = ancestors(rows, path[index], live?.parentId).flatMap((a) => (a.row ? [{ id: a.id, title: a.row.title }] : [])).reverse();
+        return menu(path[index], row, live && siblingPlaces(siblingGroup(rows, live, config)).get(live.id), { above, showIn: onScope });
       }}
       edit={index === top ? edit : undefined}
       // The host makes the sheet of an older step the newest first: only the top step holds a form.

@@ -102,7 +102,7 @@ export function allowed(id: string, { status, finished, container, archived = fa
 
 /** An entry of the item menu. */
 export interface ItemAction {
-  id: ItemActionId | CopyId | MoveId;
+  id: ItemActionId | CopyId | MoveId | ShowInId;
   label: string;
   /** The glyph of an entry the menu does not know itself. */
   glyph?: Glyph;
@@ -123,6 +123,9 @@ export interface ItemAction {
 /** The entries of "Move" and "Move to parent…" (`move-actions.ts`). */
 export type MoveId = 'item.move' | 'item.first' | 'item.up' | 'item.down' | 'item.last' | 'item.unparent' | 'item.parent';
 
+/** "Show only items in “X”" for an ancestor of the item; the second form is an entry of its submenu. */
+export type ShowInId = 'item.show-in' | `item.show-in:${string}`;
+
 /** The actions of the item menu. */
 export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette' | 'item.new' | CopyId>;
 
@@ -137,6 +140,10 @@ export interface ItemActionVerbs {
   edit?: (id: string) => void;
   /** Set the list scope to the item. Pass it only when the item can scope the list (it has children). */
   scope?: (id: string) => void;
+  /** The ancestors of the open item, the nearest first: the list can then show only the items in one of them. */
+  above?: readonly { id: string; title: string }[];
+  /** Set the list scope to an item of `above`. */
+  showIn?: (id: string) => void;
   /** Show the waves of the item. Pass it only when the item has children. */
   waves?: (id: string) => void;
   /** Ask to complete the item: the host opens the Complete dialog. */
@@ -170,12 +177,12 @@ export interface ItemActionVerbs {
 }
 
 /**
- * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", "Show waves", Complete, Scrap, "Move", "Move to parent…", "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
+ * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", "Show only items in …" (an ancestor), "Show waves", Complete, Scrap, "Move", "Move to parent…", "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
  * last (owner pick, beans-o0w9). "Copy N selected", about the checked items, is a group of its own before Delete. An action the rules refuse is left out: Complete and Scrap never stand beside Archive,
  * and an archived item has Show waves, Copy and Unarchive. Every write action is off with the reason while `connection` forbids writes; Complete, Scrap and the moves also while `itemOff` names
  * a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { open, edit, scope, waves, complete, scrap, move, remove, archive, unarchive, create, copy, selected, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { open, edit, scope, above = [], showIn, waves, complete, scrap, move, remove, archive, unarchive, create, copy, selected, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const closeOff = off ?? itemOff?.(id);
   // The verbs `scope` and `waves` are there only for an item with children; the menu shows no status name.
@@ -188,6 +195,15 @@ export function itemActions(id: string, { open, edit, scope, waves, complete, sc
   add('item.open', open && (() => open(id)));
   add('item.edit', edit && (() => edit(id)), off);
   add('item.scope', scope && (() => scope(id)));
+  if (showIn && above.length > 0) {
+    const only = (title: string) => `Show only items in “${title}”`;
+    const [nearest] = above;
+    actions.push(
+      above.length === 1
+        ? { id: 'item.show-in', label: only(nearest!.title), run: () => showIn(nearest!.id) }
+        : { id: 'item.show-in', label: 'Show only items in…', run: () => {}, items: above.map((a) => ({ id: `item.show-in:${a.id}`, label: `“${a.title}”`, run: () => showIn(a.id) })) }
+    );
+  }
   add('go.waves', waves && (() => waves(id)));
   add('item.complete', complete && ((trigger) => complete(id, trigger)), closeOff);
   add('item.scrap', scrap && ((trigger) => scrap(id, trigger)), closeOff);

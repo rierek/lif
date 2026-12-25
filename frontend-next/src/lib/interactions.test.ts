@@ -83,6 +83,19 @@ describe('itemActions', () => {
   });
 });
 
+  it('offers "Show only items in …" for the ancestors: one by name, several in a submenu', () => {
+    const showIn = vi.fn();
+    const epic = { id: 'e', title: 'Epic' };
+    const [one] = itemActions('a', { above: [epic], showIn });
+    expect(one!.label).toBe('Show only items in “Epic”');
+    one!.run(null);
+    const [several] = itemActions('a', { above: [epic, { id: 'm', title: 'Milestone' }], showIn });
+    expect(several!.items!.map((entry) => entry.label)).toEqual(['“Epic”', '“Milestone”']);
+    several!.items![1]!.run(null);
+    expect(showIn.mock.calls).toEqual([['e'], ['m']]);
+    expect(itemActions('a', { above: [], showIn })).toEqual([]);
+  });
+
 describe('Copy in the item menu', () => {
   const copyOf = (verbs: Parameters<typeof itemActions>[1]) => itemActions('a', verbs).find((action) => action.id === 'item.copy')!;
 

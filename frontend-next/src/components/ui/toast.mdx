@@ -55,8 +55,8 @@ flowchart LR
 The live region is the `ToastRegion`, not the Toast: it must be in the page before the text. A Toast takes no focus and is no modal.
 
 - One message at a time: a Toast places itself in the region and dismisses the one that stood there, so no part has to know the others (beans-72in review).
-- A message the person did not ask for (`waits`) lets one that offers Undo, or holds the focus, end first.
-- The ten seconds live here, so they start when the message shows.
+- A message the person did not ask for (`waits`) lets one that offers Undo, holds the focus or was not asked for either end first. The message of an own action shows at once; the one it takes the place of comes back after it. So a late refusal is never replaced unseen (beans-rx6c review).
+- The ten seconds live here, so they start when the message shows, and again when it comes back.
 
 ## Variants
 

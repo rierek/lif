@@ -318,6 +318,40 @@ test.describe('ways out of a changed form', () => {
     await expect(page.locator('#messages')).toContainText('“Left for the trash”: not allowed now');
   });
 
+  test('two left saves that are refused together are both said, and a refusal comes back after the message of a delete', async ({ page, lif, app }) => {
+    await page.clock.install();
+    const answer = await heldSave(page, refusal('not allowed now'));
+    for (const title of ['First left', 'Second left', 'Thrown away']) await lif.create(title);
+    await app.goto('/items');
+    for (const title of ['First left', 'Second left']) {
+      await app.items.select(title);
+      await app.edit.pencil().click();
+      await app.edit.title().fill(`${title}, typed`);
+      await app.edit.save().click();
+      await app.edit.cancel().click();
+      await page.clock.runFor(10_000);
+      await leaving(page).getByRole('button', { name: 'Leave' }).click();
+      await expect(app.edit.form()).toBeHidden();
+      await app.items.closeButton().click();
+      await expect(app.items.drawer()).toHaveCount(0);
+    }
+    answer();
+    const messages = page.locator('#messages');
+    const dismiss = () => messages.getByRole('button', { name: 'Dismiss' }).click();
+    await expect(messages).toContainText('left”: not allowed now');
+    const shown = (await messages.innerText()).includes('First left') ? ['First left', 'Second left'] : ['Second left', 'First left'];
+    // The delete of another item says its own message at once; the refusal steps aside and comes back.
+    await app.items.rowMenu('Thrown away').click();
+    await app.items.menuEntry('Delete').click();
+    await page.getByRole('button', { name: 'Move to trash' }).click();
+    await expect(messages).toContainText('Moved “Thrown away” to the trash.');
+    await expect(messages).not.toContainText('not allowed now');
+    await dismiss();
+    await expect(messages).toContainText(`“${shown[0]}”: not allowed now`);
+    await dismiss();
+    await expect(messages).toContainText(`“${shown[1]}”: not allowed now`);
+  });
+
   test('while a save the person left still runs, the item takes no other write; a late refusal does not come back in its form', async ({ page, lif, app }) => {
     await page.clock.install();
     const answer = await heldSave(page, refusal('not allowed now'));

@@ -66,7 +66,7 @@ describe('archiveItems', () => {
     expect(sent(0)).toEqual([['a', 'a-v1', true], ['b', 'b-v1', true]]);
     const undone = await said.undo!();
     expect(sent(1)).toEqual([['a', 'a-v2', false], ['b', 'b-v2', false]]);
-    expect(said.open).toEqual({ label: 'Open archive' });
+    expect(said.open).toEqual({ label: 'Open archive', reveal: 'a' });
     expect(undone).toEqual({ message: 'Restored 2 items.', undo: undefined });
   });
 

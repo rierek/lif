@@ -27,6 +27,17 @@ export interface MoveVerbs {
   moveToParent: (id: string, trigger: HTMLElement | null) => void;
 }
 
+/** "Move to parent…", alone on a host that shows no hand order (a card of the Board). */
+export function parentAction(id: string, item: { type: string }, types: Parameters<typeof noParentReason>[1], moveToParent: MoveVerbs['moveToParent']): ItemAction {
+  return {
+    id: 'item.parent',
+    label: `${interaction('item.parent').label}…`,
+    glyph: Workflow,
+    disabled: noParentReason(item.type, types),
+    run: (trigger) => moveToParent(id, trigger)
+  };
+}
+
 /** "Move" with its submenu, and "Move to parent…": the `move` verb of `itemActions`. */
 export function moveActions(
   id: string,
@@ -52,12 +63,6 @@ export function moveActions(
         { id: 'item.unparent', label: interaction('item.unparent').label, separated: true, disabled: item.parentId ? undefined : 'It has no parent.', run: (trigger) => verbs.unparent(id, trigger) }
       ]
     },
-    {
-      id: 'item.parent',
-      label: `${interaction('item.parent').label}…`,
-      glyph: Workflow,
-      disabled: noParentReason(item.type, types),
-      run: (trigger) => verbs.moveToParent(id, trigger)
-    }
+    parentAction(id, item, types, verbs.moveToParent)
   ];
 }

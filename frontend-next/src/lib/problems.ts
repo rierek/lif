@@ -149,7 +149,13 @@ export function describe(finding: Finding, context: Context): Problem {
       row && context.takesNoParent(row.type) ? { kind: 'unparent', id: first } : null
     );
   }
-  if (rule === 'required-field' || rule === 'commit-not-found') return done([text], { kind: 'edit', id: first });
+  if (rule === 'required-field') {
+    // `field` lists the missing keys, `value` is the status that asks for them.
+    const keys = field.split(', ').map((key) => `“${key}”`);
+    const named = keys.length === 1 ? `${keys[0]} is` : `${keys.slice(0, -1).join(', ')} and ${keys.at(-1)} are`;
+    return done([...x, ` is ${value}, but ${named} missing. Add the ${keys.length === 1 ? 'key' : 'keys'} in Edit.`], { kind: 'edit', id: first });
+  }
+  if (rule === 'commit-not-found') return done([...x, ` names the commit ${value} in “${field}”, which this repository does not have.`], { kind: 'edit', id: first });
   if (rule === 'parentless') {
     const allowed = row ? context.allowedParents(row.type) : [];
     return done([...x, ` has no parent.${allowed.length ? ` Allowed: ${allowed.join(', ')}.` : ''}`], null);

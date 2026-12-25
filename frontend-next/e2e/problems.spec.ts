@@ -211,6 +211,8 @@ test.describe('problems page', () => {
     await lif.graphql('mutation { archiveItem(id: "demo-d") }');
     await open(app);
     await expect(row(page, 'summary').getByRole('button', { name: /^Edit/ })).toBeDisabled();
+    await expect(row(page, 'summary')).toContainText('“Old export” demo-d is completed, but “summary” is missing. Add the key in Edit.');
+    await expect(row(page, 'summary').getByRole('link', { name: 'Old export' })).toBeVisible();
     await expect(row(page, 'summary')).toContainText('is archived. Unarchive it to change it.');
   });
   });

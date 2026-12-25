@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { EMPTY_STATE } from '@/components/data-view/data-view';
 import { EmptyState } from '@/components/ui/empty-state';
 import { client, connection } from '@/lib/client';
+import { itemActions } from '@/lib/interactions';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
 import { reset } from '@/testing/fake-client';
@@ -24,6 +25,8 @@ const headOf = async (canvasElement: HTMLElement) => {
   return heads.find((head) => head.dataset.status === sampleStatus)!;
 };
 const inStatus = (status: string) => items.filter((row) => row.status === status).length;
+const parents = new Set(items.flatMap((row) => (row.parentId ? [row.parentId] : [])));
+const verbs = { edit: fn(), scope: fn(), complete: fn(), scrap: fn(), remove: fn() };
 
 const meta = {
   title: 'Organisms/ItemTable',
@@ -33,8 +36,7 @@ const meta = {
     rows: items,
     loading: false,
     filtered: false,
-    scopable: new Set(items.flatMap((row) => (row.parentId ? [row.parentId] : []))),
-    onScope: fn(),
+    actions: (row) => itemActions(row.id, { ...verbs, scope: parents.has(row.id) ? verbs.scope : undefined }),
     empty: <EmptyState message="No item matches the filters." />,
     selected: null,
     onOpen: fn()
@@ -115,7 +117,7 @@ export const stateLoading: Story = {
 export const stateRowSelected: Story = {
   args: { selected: items[3].id },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector(`[data-id="${items[3].id}"]`)?.closest('tr')).toHaveAttribute('aria-selected', 'true');
+    await expect(canvasElement.querySelector(`[data-id="${items[3].id}"]`)?.closest('tr')).toHaveAttribute('aria-current', 'true');
   }
 };
 
@@ -133,6 +135,30 @@ function luminance(colour: string): number {
 const contrast = (a: string, b: string) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
+};
+
+/** The page keeps the checked set; the story keeps it here. */
+function Checking(args: Parameters<typeof Stateful>[0]) {
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set([items.find((row) => row.status === sampleStatus)!.id]));
+  return <Stateful {...args} checked={checked} onCheckedChange={setChecked} />;
+}
+
+/** Checked rows: the heading of a section with a part checked and the box in the head are mixed; Space on the heading checks the section. */
+export const stateChecked: Story = {
+  render: Checking,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const head = await headOf(canvasElement);
+    const group = canvas.getByRole<HTMLInputElement>('checkbox', { name: `Select all ${sampleStatus}` });
+    await expect(group.indeterminate).toBe(true);
+    await expect(canvas.getByRole<HTMLInputElement>('checkbox', { name: 'Select all rows' }).indeterminate).toBe(true);
+    await expect(canvas.getByRole('grid')).toHaveAttribute('aria-multiselectable', 'true');
+    head.closest('tr')!.focus();
+    await userEvent.keyboard(' ');
+    await expect(group).toBeChecked();
+    await expect(head.closest('tr')).toHaveAttribute('aria-selected', 'true');
+    await expect(canvas.getAllByRole('row').filter((row) => row.getAttribute('aria-selected') === 'true').length).toBeGreaterThan(1);
+  }
 };
 
 /** No live connection: the list may be out of date and recedes by colour, not by opacity, and keeps AA (the axe check runs). */
@@ -173,5 +199,20 @@ export const interactionSectionFold: Story = {
     await expect(button).toHaveAttribute('aria-expanded', 'false');
     await userEvent.keyboard('{Enter}');
     await expect(button).toHaveAttribute('aria-expanded', 'true');
+  }
+};
+
+/** The menu of an item row: Edit first, Delete last; Edit asks the page to open the item with its form. */
+export const interactionRowMenu: Story = {
+  play: async ({ canvasElement }) => {
+    await headOf(canvasElement);
+    const row = within(canvasElement).getAllByTestId('title')[0]!.closest('tr')!;
+    await userEvent.click(within(row).getByRole('button', { name: /Row actions/ }));
+    const entries = await screen.findAllByRole('menuitem', {}, { timeout: 10000 });
+    await expect(entries[0]).toHaveTextContent('Edit');
+    await expect(entries.at(-1)).toHaveTextContent('Delete');
+    await userEvent.click(entries[0]!);
+    await expect(verbs.edit).toHaveBeenCalledWith(row.querySelector<HTMLElement>('[data-id]')!.dataset.id);
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }
 };

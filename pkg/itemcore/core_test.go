@@ -377,7 +377,7 @@ func TestDelete(t *testing.T) {
 	}
 
 	// Delete
-	err := core.Delete("del1")
+	err := core.Delete("del1", nil)
 	if err != nil {
 		t.Fatalf("Delete() error = %v", err)
 	}
@@ -397,7 +397,7 @@ func TestDelete(t *testing.T) {
 func TestDeleteNotFound(t *testing.T) {
 	core, _ := setupTestCore(t)
 
-	err := core.Delete("nonexistent")
+	err := core.Delete("nonexistent", nil)
 	if err != ErrNotFound {
 		t.Errorf("Delete() error = %v, want ErrNotFound", err)
 	}
@@ -421,7 +421,7 @@ func TestDeleteShortID(t *testing.T) {
 	createTestItem(t, core, "beans-xyz1", "Test", "todo")
 
 	// Delete by short ID (without prefix)
-	err := core.Delete("xyz1")
+	err := core.Delete("xyz1", nil)
 	if err != nil {
 		t.Fatalf("Delete() error = %v", err)
 	}
@@ -439,7 +439,7 @@ func TestDeletePartialIDNotFound(t *testing.T) {
 	createTestItem(t, core, "unique123", "Test", "todo")
 
 	// Partial ID should not match
-	err := core.Delete("unique")
+	err := core.Delete("unique", nil)
 	if err != ErrNotFound {
 		t.Errorf("Delete() error = %v, want ErrNotFound", err)
 	}
@@ -2502,5 +2502,18 @@ func TestCreateAsCompletedWithoutRequiredFieldReturnsPolicyViolation(t *testing.
 	var polErr *PolicyViolationError
 	if !errors.As(err, &polErr) {
 		t.Fatalf("Create() error = %v, want *PolicyViolationError", err)
+	}
+}
+
+// beans-yvga: the saved views file of the web UI lives in the store directory
+// beside the items. The loader must not read it as an item, also when it holds
+// something no item parser accepts.
+func TestLoad_ignoresViewsFile(t *testing.T) {
+	c := newTestCore(t, "tp-", map[string]string{
+		"tp-aaaa--host.md": "---\n# tp-aaaa\ntitle: Host Bean\nstatus: todo\ntype: task\n---\nBody.\n",
+		"views.yml":        "views:\n    - id: wip\n      name: WIP\n      query: f.status=in-progress\n---\n[",
+	})
+	if all := c.All(); len(all) != 1 || all[0].ID != "tp-aaaa" {
+		t.Fatalf("store holds %d items, want only tp-aaaa", len(all))
 	}
 }

@@ -51,12 +51,12 @@ test.describe('files-only server', () => {
     await expect(page.locator('tbody tr', { hasText: 'Files only' })).toBeVisible();
     await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
     await page.goto(`${lif.baseURL}/items?item=${id}`);
-    await expect(page.getByTestId('details').getByTestId('status').first()).toHaveAccessibleName('todo');
+    await expect(page.getByRole('dialog').getByTestId('status').first()).toHaveAccessibleName('todo');
 
     expect(roots).toContain('subscription.itemChanged');
     await expect.poll(() => roots).toContain('query.item');
-    // The project's workflow (statuses, types, priorities, defaults) is read-only item data too.
-    const allowed = ['subscription.itemChanged', 'query.item', 'query.items', 'query.statuses', 'query.types', 'query.priorities', 'query.createDefaults'];
+    // The project's workflow (statuses, types, priorities, defaults) and its saved views are read-only item data too.
+    const allowed = ['subscription.itemChanged', 'query.item', 'query.items', 'query.statuses', 'query.types', 'query.priorities', 'query.createDefaults', 'query.views', 'subscription.itemCountsChanged'];
     expect(roots.filter((r) => !allowed.includes(r))).toEqual([]);
   });
 

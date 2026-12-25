@@ -120,6 +120,88 @@ export const stateRoadmapNoMatches: Story = {
   }
 };
 
+/** A search that finds nothing in the List: the headline, the search text with the number of items searched, and one action. */
+export const stateNoMatches: Story = {
+  parameters: { app: { url: '/items?q=zzz-nothing' } },
+  play: async ({ canvas }) => {
+    const empty = await canvas.findByTestId('found-nothing');
+    await expect(within(empty).getByRole('heading', { level: 2, name: 'No items found' })).toBeVisible();
+    await expect(empty).toHaveTextContent(`Nothing in ${items.length} items matches zzz-nothing.`);
+    await expect(within(empty).getAllByRole('button')).toHaveLength(1);
+  }
+};
+
+const openPalette = async (canvasElement: HTMLElement) => {
+  await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Find an item or action' }, LAZY));
+  return screen.findByRole('dialog', { name: 'Find an item or action' }, LAZY);
+};
+
+/** The command palette, opened by the search box: the pages, the other form of the Items page, Theme and Show keys. */
+export const statePalette: Story = {
+  play: async ({ canvasElement }) => {
+    const palette = await openPalette(canvasElement);
+    await within(palette).findByRole('option', { name: 'Show as roadmap' });
+  }
+};
+
+/** The palette with a text: actions first, then the items the server search finds, the match marked. */
+export const statePaletteSearch: Story = {
+  play: async ({ canvasElement }) => {
+    const palette = await openPalette(canvasElement);
+    await userEvent.keyboard('th');
+    await within(palette).findByRole('group', { name: 'Actions' });
+    await waitFor(() => expect(within(palette).getByRole('group', { name: 'Items' })).toBeVisible(), LAZY);
+  }
+};
+
+/** The one step of the palette so far: choosing the theme, the present one marked "now". */
+export const statePaletteTheme: Story = {
+  play: async ({ canvasElement }) => {
+    const palette = await openPalette(canvasElement);
+    await userEvent.click(await within(palette).findByRole('option', { name: 'Theme' }));
+    await within(palette).findByRole('option', { name: /^System/ });
+  }
+};
+
+/** Opens the palette on the open item of the URL with the keyboard. */
+const openOnItem = async () => {
+  await screen.findByRole('dialog', { name: 'Group the facets by what they narrow' }, LAZY);
+  await userEvent.keyboard('{Control>}k{/Control}');
+  return screen.findByRole('dialog', { name: 'Find an item or action' }, LAZY);
+};
+
+/** The palette over an open item: "Acts on" and the actions on it; a row that does not fit says why. */
+export const statePaletteItem: Story = {
+  parameters: { app: { url: '/items?item=demo-t013' } },
+  play: async () => {
+    const palette = await openOnItem();
+    await within(palette).findByRole('option', { name: /^Set status/ });
+  }
+};
+
+/** A step on the item: its statuses, the present one marked "now". */
+export const statePaletteStatus: Story = {
+  parameters: { app: { url: '/items?item=demo-t013' } },
+  play: async () => {
+    const palette = await openOnItem();
+    await userEvent.click(await within(palette).findByRole('option', { name: /^Set status/ }));
+    await within(palette).findByRole('option', { name: /now/ });
+  }
+};
+
+/** The palette with checked rows: it names their number and offers what the bulk bar can do. */
+export const statePaletteSelection: Story = {
+  play: async ({ canvasElement }) => {
+    const boxes = await within(canvasElement).findAllByRole('checkbox', { name: /^Select (?!all)/ }, LAZY);
+    await userEvent.click(boxes[0]!);
+    await userEvent.click(boxes[1]!);
+    await within(canvasElement).findByTestId('bulk-count', undefined, LAZY);
+    await userEvent.keyboard('{Control>}k{/Control}');
+    const palette = await screen.findByRole('dialog', { name: 'Find an item or action' }, LAZY);
+    await within(palette).findByText('2 selected items');
+  }
+};
+
 /** The view switch: Roadmap, then List again; the search stays. */
 export const interactionSwitchView: Story = {
   parameters: { app: { url: '/items?q=drawer' } },
@@ -147,6 +229,40 @@ export const interactionRoadmapOpen: Story = {
     await userEvent.click(within(grid).getByRole('button', { name: `Expand ${feature.title}` }));
     await userEvent.click(await within(grid).findByTitle(leaf.title));
     await screen.findByRole('dialog', { name: leaf.title }, LAZY);
+  }
+};
+
+/** Delete from the menu of a row: the dialog names the links, Move to trash takes the row out of the list and the message offers Undo, which brings it back. */
+export const interactionDeleteRow: Story = {
+  parameters: { app: { url: '/items' } },
+  play: async ({ canvas }) => {
+    const gone = items.find((r) => r.id === 'demo-f004')!;
+    const row = await canvas.findByRole('row', { name: new RegExp(gone.title) });
+    await userEvent.click(within(row).getByRole('button', { name: /Row actions/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    // One wait for the lazy flow; the answers of the fake server and the page's updates follow within the default waits.
+    const dialog = await screen.findByRole('dialog', { name: 'Delete item' }, LAZY);
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Move to trash' })).toBeEnabled());
+    await expect(within(dialog).getByTestId('delete-links')).toHaveTextContent('child');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Move to trash' }));
+    const notice = (await canvas.findByText(`Moved “${gone.title}” to the trash.`)).closest('[role="status"]') as HTMLElement;
+    await waitFor(() => expect(canvas.queryByRole('row', { name: new RegExp(gone.title) })).toBeNull());
+    await userEvent.click(within(notice).getByRole('button', { name: 'Undo' }));
+    await expect(await canvas.findByRole('row', { name: new RegExp(gone.title) })).toBeVisible();
+  }
+};
+
+/** Delete from the item menu of the drawer: the dialog opens, and Cancel closes it with the drawer still open. */
+export const interactionDeleteFromDrawer: Story = {
+  parameters: { app: { url: '/items?item=demo-t013' } },
+  play: async () => {
+    const drawer = await screen.findByRole('dialog', { name: 'Group the facets by what they narrow' }, LAZY);
+    await userEvent.click(within(drawer).getByRole('button', { name: /^Actions for / }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete item' }, LAZY);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete item' })).toBeNull());
+    await expect(screen.getByRole('dialog', { name: 'Group the facets by what they narrow' })).toBeVisible();
   }
 };
 

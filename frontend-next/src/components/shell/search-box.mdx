@@ -1,0 +1,68 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './search-box.stories';
+
+<Meta of={Stories} />
+
+# SearchBox
+
+## Purpose
+
+The visible entry of the command palette in the top bar, "Find an item or action". It looks like a field and is a button: it has no text, results or state of its own. The search field of a list toolbar narrows that list and is another thing.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SearchBox["SearchBox (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, aria-keyshortcuts=Control+K Meta+K :"| SearchBox
+  TopNavigation["TopNavigation (Organism)"]
+  SearchBox --> TopNavigation
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+The box stands at the left of the top bar, 20rem wide (owner pick "Box at the left", 2026-12-24); on a phone between "lif" and the connection state (owner pick "Box in the bar").
+
+## Variants
+
+None.
+
+## States
+
+### statePhone
+
+#### Purpose
+
+The box in the top bar of a phone.
+
+#### Preview
+
+<Canvas of={Stories.statePhone} />
+
+#### Decisions & Information
+
+No key hint on a phone or under a coarse pointer.
+
+## Accessibility
+
+A button named "Find an item or action" with `aria-keyshortcuts`; 44 px high under a coarse pointer. A character typed on it opens the palette with that character, so no single-letter key runs from it.
+
+<Canvas of={Stories.interactionTyping} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

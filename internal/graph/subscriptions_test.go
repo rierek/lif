@@ -6,12 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/rierek/lif/internal/agent"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/views"
 )
 
 // recvWithin returns the next value from ch, or fails the test.
@@ -264,14 +266,6 @@ func TestItemIdsChanged(t *testing.T) {
 	}
 }
 
-func TestItemIdsChangedInvalidFilterIsError(t *testing.T) {
-	resolver, _ := setupTestResolver(t)
-	_, err := resolver.Subscription().ItemIdsChanged(context.Background(), &model.ItemFilter{Search: stringPtr(`"abc`)})
-	if err == nil || !strings.Contains(err.Error(), `"abc`) {
-		t.Fatalf("error = %v, want one naming the search text", err)
-	}
-}
-
 // TestItemIdsChangedBurstIsOneSet: files written inside one debounce window
 // reach the subscriber as one watcher batch and so as one new set.
 func TestItemIdsChangedBurstIsOneSet(t *testing.T) {
@@ -307,4 +301,74 @@ func TestItemIdsChangedBurstIsOneSet(t *testing.T) {
 		t.Fatalf("set after burst has %d IDs, want %d (burst split into several batches?)", len(got), n)
 	}
 	noValueWithin(t, ch, 500*time.Millisecond, "second set for the same burst")
+}
+
+// TestItemCountsChanged: one subscription counts every filter, sends only when
+// a number changes, and answers a filter it cannot count with null.
+func TestItemCountsChanged(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	if err := core.StartWatching(); err != nil {
+		t.Fatalf("StartWatching() error = %v", err)
+	}
+	defer core.Unwatch()
+
+	createTestItem(t, core, "t1", "Zebra one", "todo")
+	ready := true
+	ch, err := resolver.Subscription().ItemCountsChanged(ctx, []*model.ItemFilter{
+		{Status: []string{"todo"}},
+		{Search: stringPtr("zebra")},
+		{DescendantsOf: stringPtr("gone")},
+		{Ready: &ready},
+	})
+	if err != nil {
+		t.Fatalf("ItemCountsChanged() error = %v", err)
+	}
+	text := func(counts []*int) string {
+		out := make([]string, len(counts))
+		for i, n := range counts {
+			if n == nil {
+				out[i] = "-"
+			} else {
+				out[i] = strconv.Itoa(*n)
+			}
+		}
+		return strings.Join(out, " ")
+	}
+
+	got, _ := recvWithin(t, ch, time.Second, "the first numbers")
+	if text(got) != "1 1 - 1" {
+		t.Fatalf("first numbers = %q, want %q", text(got), "1 1 - 1")
+	}
+
+	createTestItem(t, core, "d1", "Done one", "completed")
+	noValueWithin(t, ch, 300*time.Millisecond, "numbers for a change no filter counts")
+
+	createTestItem(t, core, "t2", "Zebra two", "todo")
+	got, _ = recvWithin(t, ch, time.Second, "the numbers after a matching create")
+	if text(got) != "2 2 - 2" {
+		t.Fatalf("numbers after create = %q, want %q", text(got), "2 2 - 2")
+	}
+}
+
+// TestItemCountsChangedTooManyFiltersIsError: the subscription takes one filter
+// per view a project can hold, and says so above that.
+func TestItemCountsChangedTooManyFiltersIsError(t *testing.T) {
+	resolver, _ := setupTestResolver(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	filters := make([]*model.ItemFilter, views.MaxViews+1)
+	for i := range filters {
+		filters[i] = &model.ItemFilter{}
+	}
+	_, err := resolver.Subscription().ItemCountsChanged(ctx, filters)
+	if err == nil || !strings.Contains(err.Error(), "exceed the limit of 200") {
+		t.Fatalf("error = %v, want one naming the limit", err)
+	}
+	if _, err := resolver.Subscription().ItemCountsChanged(ctx, filters[:views.MaxViews]); err != nil {
+		t.Fatalf("ItemCountsChanged(%d filters) error = %v", views.MaxViews, err)
+	}
 }

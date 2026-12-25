@@ -17,7 +17,52 @@ const (
 
 	// MaxBodyBytes is the largest body a mutation accepts.
 	MaxBodyBytes = 1 << 20
+
+	// MaxExtraValueBytes is the largest extra key value a mutation accepts.
+	MaxExtraValueBytes = 64 << 10
 )
+
+// ValidateExtra checks the extra keys an update writes and removes: no key is
+// empty, a reserved front matter field or in both lists. A written key is also
+// safe for front matter (see item.ValidateExtraKey) and named once, and its
+// value does not exceed MaxExtraValueBytes. A removal takes any other key, so
+// every key a file can hold can be removed.
+func ValidateExtra(set []*model.ExtraKeyInput, unset []string) error {
+	checkKey := func(key string) error {
+		if key == "" {
+			return itemcore.Invalid("invalid extra key %q: must not be empty", key)
+		}
+		if _, reserved := item.ReservedKeyFlag(key); reserved {
+			return itemcore.Invalid("invalid extra key %q: it is a reserved front matter field", key)
+		}
+		return nil
+	}
+	written := make(map[string]bool, len(set))
+	for _, e := range set {
+		if err := checkKey(e.Key); err != nil {
+			return err
+		}
+		if err := item.ValidateExtraKey(e.Key); err != nil {
+			return &itemcore.ValidationError{Err: err}
+		}
+		if written[e.Key] {
+			return itemcore.Invalid("extra key %q is named twice in setExtra", e.Key)
+		}
+		if len(e.Value) > MaxExtraValueBytes {
+			return itemcore.Invalid("invalid value of extra key %q: %d bytes exceeds the limit of %d", e.Key, len(e.Value), MaxExtraValueBytes)
+		}
+		written[e.Key] = true
+	}
+	for _, key := range unset {
+		if err := checkKey(key); err != nil {
+			return err
+		}
+		if written[key] {
+			return itemcore.Invalid("extra key %q is in both setExtra and unsetExtra", key)
+		}
+	}
+	return nil
+}
 
 // ValidatePrefix checks a caller-supplied item ID prefix.
 func ValidatePrefix(prefix string) error {
@@ -108,7 +153,7 @@ func (r *CoreResolver) validateUpdateInput(input model.UpdateItemInput) error {
 	if err := ValidateTags(input.AddTags); err != nil {
 		return err
 	}
-	return nil
+	return ValidateExtra(input.SetExtra, input.UnsetExtra)
 }
 
 // validationConfig returns the config the enum checks read. A Core built

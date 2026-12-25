@@ -28,14 +28,24 @@ flowchart LR
   TypeGlyph["TypeGlyph (Molecule)"]:::self
   Icon["Icon (Atom)"]
   Icon --> TypeGlyph
+  DeleteImpact["DeleteImpact (Molecule)"]
+  TypeGlyph --> DeleteImpact
   ItemDetails["ItemDetails (Page)"]
   TypeGlyph --> ItemDetails
+  ItemEditForm["ItemEditForm (Organism)"]
+  TypeGlyph --> ItemEditForm
   ItemMeta["ItemMeta (Molecule)"]
   TypeGlyph --> ItemMeta
+  ItemPicker["ItemPicker (Molecule)"]
+  TypeGlyph --> ItemPicker
   ItemRow["ItemRow (Organism)"]
   TypeGlyph --> ItemRow
   ItemTable["ItemTable (Organism)"]
   TypeGlyph --> ItemTable
+  PaletteFlow["PaletteFlow (Page)"]
+  TypeGlyph --> PaletteFlow
+  TrashList["TrashList (Organism)"]
+  TypeGlyph --> TrashList
   classDef self stroke-width:3px
 ```
 

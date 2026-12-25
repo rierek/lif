@@ -1,0 +1,110 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './extra-keys-field.stories';
+
+<Meta of={Stories} />
+
+# ExtraKeysField
+
+## Purpose
+
+The extra keys of an item in the edit form: one row per key with its value in a box that grows, a list or a map as read-only lines, ✕ with an Undo until Save, and "Add key". It holds no write and knows no draft.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ExtraKeysField["ExtraKeysField (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"size=small, appearance=link, label=Cancel adding a key"| ExtraKeysField
+  FormField["FormField (Molecule)"]
+  FormField -->|"label=Extra keys"| ExtraKeysField
+  Text["Text (Atom)"]
+  Text -->|"variant=body, variant=meta"| ExtraKeysField
+  TextField["TextField (Atom)"]
+  TextField -->|"grow=true"| ExtraKeysField
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  ExtraKeysField --> ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick 2 A (beans-rx6c): the keys stand with the fields.
+- The rows come from `extraRows` of `extra-keys-model.ts`: stored keys by name, new ones at the end until they are saved.
+- A new key is letters, digits, `_` and `-`; the server has the last word on names and values, and its refusal shows above the form.
+
+## Variants
+
+None.
+
+## States
+
+### KeysFailed
+
+#### Purpose
+
+The key names cannot load; the list says why.
+
+#### Preview
+
+<Canvas of={Stories.stateKeysFailed} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Off
+
+#### Purpose
+
+A conflict or a paused connection: the boxes keep their text, the buttons are off.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Loading
+
+#### Purpose
+
+The stored values have not loaded yet.
+
+#### Preview
+
+<Canvas of={Stories.stateLoading} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+Each box is named by its key. ✕ is "Remove key" and the key, Undo is "Keep key" and the key. After ✕ the focus is on Undo, after Undo or a new key in the value box.
+
+<Canvas of={Stories.interactionType} />
+
+<Canvas of={Stories.interactionRemove} />
+
+<Canvas of={Stories.interactionAdd} />
+
+<Canvas of={Stories.interactionEscape} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

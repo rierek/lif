@@ -39,8 +39,6 @@ type ItemRoadmapProps = {
   onOpenItem: (id: string) => void;
   /** Escape: returns true when it cleared the search or closed the item. */
   onEscape: () => boolean;
-  /** `?` from anywhere on the page. */
-  onHelp: () => void;
 };
 
 /**
@@ -48,7 +46,7 @@ type ItemRoadmapProps = {
  * columns (TreeGrid). One row holds the cursor and is the tab stop; the keys of `use-tree-keys.ts` move and fold it, Enter or a
  * click opens a leaf or folds a container.
  */
-export function ItemRoadmap({ rows, progress, selected, locked, onToggle, onOpenItem, onEscape, onHelp }: ItemRoadmapProps) {
+export function ItemRoadmap({ rows, progress, selected, locked, onToggle, onOpenItem, onEscape }: ItemRoadmapProps) {
   const workflow = useWorkflow();
   const colouredTypeIcons = useColouredTypeIcons();
   const [cursor, setCursor] = useState<string | null>(null);
@@ -95,8 +93,7 @@ export function ItemRoadmap({ rows, progress, selected, locked, onToggle, onOpen
     locked,
     moveTo,
     setOpen: (r, open) => toggle(r.row, open),
-    escape: onEscape,
-    help: onHelp
+    escape: onEscape
   });
   const open = (row: RoadmapRow) => {
     setCursor(row.key);

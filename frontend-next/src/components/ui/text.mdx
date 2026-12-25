@@ -27,37 +27,99 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   Text["Text (Atom)"]:::self
   Alert["Alert (Molecule)"]
-  Text -->|"variant=body, tone=danger"| Alert
+  Text -->|"variant=body, tone=danger, variant=label"| Alert
+  BulkLinkMenu["BulkLinkMenu (Molecule)"]
+  Text -->|"variant=meta, variant=id, tone=dim"| BulkLinkMenu
+  BulkPanel["BulkPanel (Molecule)"]
+  Text -->|"variant=meta, clamp=true, role=status"| BulkPanel
+  BulkTagMenu["BulkTagMenu (Molecule)"]
+  Text -->|"variant=meta"| BulkTagMenu
+  ConflictBanner["ConflictBanner (Molecule)"]
+  Text -->|"variant=meta, role=status"| ConflictBanner
+  DeleteImpact["DeleteImpact (Molecule)"]
+  Text -->|"variant=label, variant=id, tone=dim"| DeleteImpact
+  DescriptionField["DescriptionField (Molecule)"]
+  Text -->|"variant=label, variant=meta"| DescriptionField
+  DifferenceList["DifferenceList (Molecule)"]
+  Text -->|"variant=label, variant=meta, variant=code"| DifferenceList
+  DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
+  Text -->|"variant=body"| DiscardChangesDialog
   DropdownMenu["DropdownMenu (Molecule)"]
-  Text -->|"variant=body"| DropdownMenu
+  Text -->|"variant=body, variant=meta"| DropdownMenu
+  EmptyState["EmptyState (Molecule)"]
+  Text -->|"variant=heading"| EmptyState
+  EmptyTrashDialog["EmptyTrashDialog (Organism)"]
+  Text -->|"variant=body"| EmptyTrashDialog
+  ExtraKeysField["ExtraKeysField (Molecule)"]
+  Text -->|"variant=body, variant=meta"| ExtraKeysField
+  FormField["FormField (Molecule)"]
+  Text -->|"variant=meta, variant=label"| FormField
   GroupLabel["GroupLabel (Molecule)"]
   Text -->|"variant=label, variant=description"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
   Text -->|"variant=body"| HelpDialog
   ItemContent["ItemContent (Organism)"]
   Text -->|"variant=id, variant=body, role=status"| ItemContent
+  ItemDeleteDialog["ItemDeleteDialog (Organism)"]
+  Text -->|"variant=body, role=status"| ItemDeleteDialog
+  ItemEditForm["ItemEditForm (Organism)"]
+  Text -->|"variant=meta"| ItemEditForm
   ItemMeta["ItemMeta (Molecule)"]
   Text -->|"variant=meta, aria-hidden=true, variant=heading"| ItemMeta
+  ItemPicker["ItemPicker (Molecule)"]
+  Text -->|"variant=meta, variant=id"| ItemPicker
   ItemRoadmap["ItemRoadmap (Organism)"]
   Text -->|"variant=description, variant=code"| ItemRoadmap
   ItemRow["ItemRow (Organism)"]
   Text -->|"variant=id"| ItemRow
   Items["Items (Page)"]
   Text -->|"variant=body, role=status"| Items
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  Text -->|"variant=description, variant=body, role=status"| ItemSideSheet
   ItemsList["ItemsList (Page)"]
   Text -->|"variant=code"| ItemsList
   ItemTable["ItemTable (Organism)"]
   Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
+  PaletteFlow["PaletteFlow (Page)"]
+  Text -->|"variant=meta"| PaletteFlow
+  PaletteItem["PaletteItem (Page)"]
+  Text -->|"variant=meta, nowrap=true, variant=label"| PaletteItem
+  PaletteSelection["PaletteSelection (Page)"]
+  Text -->|"variant=meta, nowrap=true, variant=label"| PaletteSelection
+  ParentField["ParentField (Molecule)"]
+  Text -->|"variant=body, variant=id, variant=description"| ParentField
+  ParentPicker["ParentPicker (Molecule)"]
+  Text -->|"variant=meta"| ParentPicker
+  Popover["Popover (Molecule)"]
+  Text -->|"variant=meta"| Popover
   PriorityLabel["PriorityLabel (Molecule)"]
   Text -->|"variant=label, variant=meta"| PriorityLabel
   RoadmapView["RoadmapView (Page)"]
   Text -->|"variant=description, variant=code"| RoadmapView
+  SavedViewBar["SavedViewBar (Molecule)"]
+  Text -->|"variant=meta"| SavedViewBar
+  SavedViewList["SavedViewList (Molecule)"]
+  Text -->|"variant=meta"| SavedViewList
+  SavedViewNameBox["SavedViewNameBox (Molecule)"]
+  Text -->|"variant=body, variant=meta, tone=danger"| SavedViewNameBox
+  SavedViewNav["SavedViewNav (Molecule)"]
+  Text -->|"variant=meta"| SavedViewNav
   Sidebar["Sidebar (Organism)"]
   Text -->|"variant=heading, tone=brand"| Sidebar
   StatusLabel["StatusLabel (Molecule)"]
   Text --> StatusLabel
+  TaskNote["TaskNote (Molecule)"]
+  Text -->|"variant=description"| TaskNote
+  Toast["Toast (Molecule)"]
+  Text -->|"variant=body"| Toast
   TopNavigation["TopNavigation (Organism)"]
   Text -->|"variant=heading, tone=brand"| TopNavigation
+  Trash["Trash (Page)"]
+  Text -->|"variant=description, variant=body, role=status"| Trash
+  TrashList["TrashList (Organism)"]
+  Text -->|"variant=description, variant=id, tone=dim"| TrashList
+  WriteNotice["WriteNotice (Molecule)"]
+  Text -->|"variant=description"| WriteNotice
   classDef self stroke-width:3px
 ```
 

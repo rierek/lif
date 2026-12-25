@@ -1,0 +1,77 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-actions.stories';
+
+<Meta of={Stories} />
+
+# SavedViewActions
+
+## Purpose
+
+Saving the list: "Save" into the open view, a new view under a name, "Discard", and what these say. It binds `SavedViewBar` to the store.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewActions["SavedViewActions (Organism)"]:::self
+  SavedViewBar["SavedViewBar (Molecule)"]
+  SavedViewBar --> SavedViewActions
+  SavedViewNameBox["SavedViewNameBox (Molecule)"]
+  SavedViewNameBox -->|"label=Name of the new view"| SavedViewActions
+  SavedViewHeader["SavedViewHeader (Organism)"]
+  SavedViewActions --> SavedViewHeader
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- It loads with the first list that differs from the open view or from the plain list, so the first paint does not carry it; once there it stays, because it holds a name being typed.
+- Save writes into the open view at once and offers Undo, which puts the old definition back and leaves the list; a new view goes to the end and becomes the open one; Discard goes back to the saved query without a write.
+- A write conflict reloads the views and keeps the list, the buttons and a typed name.
+- While the connection is stale or the server refuses writes, the saves are off with their reason.
+
+### Information
+
+The messages are the page's: `say` puts them into its message region.
+
+## Variants
+
+None.
+
+## States
+
+### NotSaved
+
+#### Purpose
+
+No view is open and the list is narrowed: "Save view".
+
+#### Preview
+
+<Canvas of={Stories.stateNotSaved} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+After a save or Discard the focus is on the list; after Cancel it is on the button that opened the box.
+
+<Canvas of={Stories.interactionSave} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

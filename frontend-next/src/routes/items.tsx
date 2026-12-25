@@ -1,6 +1,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark } from 'lucide-react';
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
@@ -13,11 +14,16 @@ import { toTableView } from '@/components/data-view/data-view';
 import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { PageHeader } from '@/components/shell/page-header';
+import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
+import { shareChecked } from '@/lib/bulk-selection';
+import { onEditRequest } from '@/lib/edit-request';
+import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useSnapshot } from '@/lib/use-items';
@@ -27,11 +33,19 @@ import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
-// The side sheet and its content, the help dialog and the Roadmap view stay out of the first load.
-const loadHelp = () => import('@/components/shell/help-dialog');
-const HelpDialog = lazy(() => loadHelp().then((m) => ({ default: m.HelpDialog })));
-const ItemDetails = lazy(() => import('@/routes/item-details'));
-const RoadmapView = lazy(() => import('@/routes/roadmap-view'));
+// The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
+// Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
+const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => m.BulkBar));
+const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
+const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewHeader));
+const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
+const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
+
+const NONE: ReadonlySet<string> = new Set();
+
+// How the list is ordered while no sort key is set (`orderRows`, the roadmap's own order); a search in the list orders by relevance.
+const LIST_ORDER = 'status, manual order, priority, type, title';
+const ROADMAP_ORDER = 'roadmap order';
 
 /**
  * The items page: one header and one search, filter and sort bar over the same items in two views, List (the table with its
@@ -42,6 +56,17 @@ export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: '/items' });
   const sheet = useItemSheet();
+  // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
+  const closed = sheet.path.length === 0;
+  useEffect(() => {
+    if (!closed) return;
+    const giveBack = () => {
+      if (ItemDetails.retry()) sheet.drop();
+    };
+    giveBack();
+    // Closed while it was still loading: the failure comes later.
+    return ItemDetails.onFail(giveBack);
+  }, [closed]);
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
@@ -84,13 +109,66 @@ export function ItemsPage() {
   );
   const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
 
-  // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of the Help button, or on `?` in the tree.
-  const [help, setHelp] = useState(false);
-  const [helpAsked, setHelpAsked] = useState(false);
-  const askHelp = () => {
-    setHelpAsked(true);
-    setHelp(true);
+  // The checked rows of the List view (not on a phone). The bar drops the ones that left the view.
+  const [checked, setChecked] = useState(NONE);
+  // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
+  const [keepBar, setKeepBar] = useState(false);
+  // Opening another view starts with no row checked.
+  const [opened, setOpened] = useState(page.saved);
+  if (opened !== page.saved) {
+    setOpened(page.saved);
+    setChecked(NONE);
+  }
+
+  // The command palette acts on them as soon as they are checked, before the bar's code is there.
+  useEffect(() => shareChecked(roadmap ? [] : found.rows.filter((row) => checked.has(row.id))), [checked, roadmap, found.rows]);
+
+  // Complete, Scrap and Delete: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog, and after a delete offers Undo.
+  const [ask, setAsk] = useState<ItemAsk | null>(null);
+  const asking = (kind: ItemAsk['kind']) => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
+  // Why an open item takes no Complete or Scrap now (its conflict, its form with changes): its sheet says, both menus read it.
+  const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const reportOff = useCallback(
+    (id: string, off: string | null) =>
+      setOffs((prev) => {
+        if ((prev.get(id) ?? null) === off) return prev;
+        const next = new Map(prev);
+        if (off) next.set(id, off);
+        else next.delete(id);
+        return next;
+      }),
+    []
+  );
+  const verbs = { complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), itemOff: (id: string) => offs.get(id) };
+  // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
+  // another item (the drawer closes, another item opens).
+  // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editNext, setEditNext] = useState<string | null>(null);
+  const top = sheet.path.at(-1) ?? null;
+  const [lastTop, setLastTop] = useState(top);
+  if (top !== lastTop) {
+    setLastTop(top);
+    setEditing(top !== null && (top === editNext || top === editing) ? top : null);
+    setEditNext(null);
+  }
+  const edit = (id: string) => {
+    if (id === top) return setEditing(id);
+    setEditNext(id);
+    const at = sheet.path.lastIndexOf(id);
+    if (at >= 0) sheet.keep(at + 1);
+    else sheet.open(id);
   };
+  const editLatest = useRef(edit);
+  editLatest.current = edit;
+  useEffect(() => onEditRequest((id) => editLatest.current(id)), []);
+  // With every step kept, a navigation was held and the person went on editing: what waited for it is over.
+  const keep = (count: number) => {
+    if (count >= sheet.path.length) setEditNext(null);
+    sheet.keep(count);
+  };
+
+  const { openHelp, preloadHelp } = useContext(AppOverlaysContext);
   return (
     <SplitView
       docked={sheet.docked}
@@ -102,8 +180,19 @@ export function ItemsPage() {
       sideRef={sheet.setDock}
       main={
         <Stack gap={3}>
-          <PageHeader title="Items" />
+          {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
+          <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle />}>
+            <SavedViewHeader narrow={narrow} />
+          </Suspense>
           <ItemToolbar
+            cover={
+              (checked.size > 0 || keepBar) &&
+              sheet.desk && (
+                <Suspense fallback={null}>
+                  <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap} onKeep={setKeepBar} />
+                </Suspense>
+              )
+            }
             state={state}
             onChange={change}
             columns={columns}
@@ -111,6 +200,8 @@ export function ItemsPage() {
             total={count.total}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             scopes={scopes}
+            defaultOrder={roadmap ? ROADMAP_ORDER : LIST_ORDER}
+            relevance={!roadmap && state.search.trim() !== ''}
             error={found.error}
             views={<ViewSwitcher value={page.view} onValueChange={switchView} />}
             settings={
@@ -127,23 +218,7 @@ export function ItemsPage() {
                 }
               />
             }
-            help={
-              <>
-                <Button
-                  icon={CircleQuestionMark}
-                  label={roadmap ? 'Help (?)' : 'Help'}
-                  aria-keyshortcuts={roadmap ? '?' : undefined}
-                  onFocus={loadHelp}
-                  onPointerEnter={loadHelp}
-                  onClick={askHelp}
-                />
-                {helpAsked && (
-                  <Suspense fallback={null}>
-                    <HelpDialog open={help} onOpenChange={setHelp} tree={roadmap} trigger={false} />
-                  </Suspense>
-                )}
-              </>
-            }
+            help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
           />
           {roadmap ? (
             // Only the tree loads on demand; the header and the bar above stand at once.
@@ -163,12 +238,27 @@ export function ItemsPage() {
                 itemId={sheet.itemId}
                 onOpen={sheet.open}
                 onClose={sheet.close}
-                onHelp={askHelp}
                 onCount={setCounted}
               />
             </Suspense>
           ) : (
-            <ItemsList state={state} onChange={change} found={found.rows} itemId={sheet.itemId} held={sheet.held} onOpen={sheet.open} />
+            <ItemsList
+              state={state}
+              onChange={change}
+              found={found.rows}
+              itemId={sheet.itemId}
+              held={sheet.held}
+              onOpen={sheet.open}
+              verbs={{ ...verbs, edit }}
+              checked={checked}
+              onCheckedChange={sheet.desk ? setChecked : undefined}
+            />
+          )}
+          <Announce>{checked.size > 0 && `${checked.size} selected`}</Announce>
+          {ask && (
+            <Suspense fallback={null}>
+              <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} />
+            </Suspense>
           )}
         </Stack>
       }
@@ -184,10 +274,14 @@ export function ItemsPage() {
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}
               onScope={(scope) => change({ ...state, scope }, true)}
+              verbs={verbs}
+              editing={editing}
+              onEditingChange={(id) => (id === null ? setEditing(null) : edit(id))}
               onClose={sheet.close}
-              onKeep={sheet.keep}
+              onKeep={keep}
               onStep={sheet.openFrom}
               onClosed={sheet.onClosed}
+              onItemOff={reportOff}
             />
           </Suspense>
         )

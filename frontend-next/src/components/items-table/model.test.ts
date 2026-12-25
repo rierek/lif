@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import { buildWorkflow } from '@/lib/workflow';
-import { buildLines, lineKey } from './model';
+import { buildLines, checkedKeys, lineKey, pickChecked } from './model';
 
 const value = (name: string) => ({ name, color: '', archive: false, short: '', rank: null, emphasis: false, roadmap: true, allowedParents: null });
 const workflow = buildWorkflow({
@@ -34,5 +34,38 @@ describe('buildLines', () => {
     expect(keys(lines)).toEqual(['section:review', 'section:shipped', 'c']);
     expect(lines[0]).toMatchObject({ count: 2, open: false });
     expect(lines[1]).toMatchObject({ count: 1, open: true });
+  });
+});
+
+describe('checked rows', () => {
+  // review: a, b (folded); shipped: c, d.
+  const lines = buildLines(workflow, [row('a', 'review'), row('b', 'review'), row('c', 'shipped'), row('d', 'shipped')], ['review']);
+  const pick = (checked: string[], change: (shown: Set<string>) => Set<string>) => {
+    const shown = checkedKeys(lines, new Set(checked));
+    return [...pickChecked(lines, new Set(checked), shown, change(new Set(shown)))].sort();
+  };
+  const allKeys = () => new Set(keys(lines));
+
+  it('draws a section as checked only while all its items are', () => {
+    expect([...checkedKeys(lines, new Set(['a', 'b', 'c']))]).toContain('section:review');
+    expect([...checkedKeys(lines, new Set(['a', 'c']))]).not.toContain('section:review');
+  });
+
+  it('a section box takes its items, also folded ones, and leaves them again', () => {
+    expect(pick([], (shown) => shown.add('section:review'))).toEqual(['a', 'b']);
+    expect(pick(['a', 'b', 'c'], (shown) => (shown.delete('section:review'), shown))).toEqual(['c']);
+  });
+
+  it('the header box checks every item of the result, also in a folded section, and unchecks all', () => {
+    expect(pick(['c'], allKeys)).toEqual(['a', 'b', 'c', 'd']);
+    expect(pick(['a', 'b', 'c', 'd'], () => new Set(['a', 'b']))).toEqual([]);
+  });
+
+  it('unchecking one item of a full section keeps the others', () => {
+    expect(pick(['c', 'd'], (shown) => (shown.delete('c'), shown))).toEqual(['d']);
+  });
+
+  it('an emptied set clears everything, folded items too', () => {
+    expect(pick(['a', 'b', 'c'], () => new Set())).toEqual([]);
   });
 });

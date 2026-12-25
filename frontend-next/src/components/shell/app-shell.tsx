@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Surface } from '@/components/ui/surface';
 import { NAVIGATION_ID } from '@/lib/use-navigation-collapsed';
 import { cn } from '@/lib/utils';
+import { ToastRegion } from '@/components/ui/toast-region';
 
 type AppShellProps = {
   /** The width class of the window (`useBreakpoint()`): `desktop` and `tablet` a navigation column, `phone` a bottom bar and touch targets in the top bar. */
@@ -16,10 +17,12 @@ type AppShellProps = {
   footer?: ReactNode;
   /** The navigation across the bottom of a phone (BottomNavigation); a desktop and a tablet leave it out, and so does a phone with nothing to choose between. */
   bottomNavigation?: ReactNode;
+  /** Dialogs that belong to no page; they draw in portals. */
+  overlays?: ReactNode;
 };
 
 /** The frame of every page: navigation, top bar, main area and footer, arranged for a desktop, a tablet or a phone. */
-export function AppShell({ variant, navigation, topNavigation, main, footer, bottomNavigation }: AppShellProps) {
+export function AppShell({ variant, navigation, topNavigation, main, footer, bottomNavigation, overlays }: AppShellProps) {
   const phone = variant === 'phone';
   const bottom = phone && bottomNavigation;
   return (
@@ -42,14 +45,17 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
         {/* On a phone every control of the top bar is a 44 px touch target, whatever the pointer (lif-theme.css). */}
         <Surface
           level="shell"
-          render={<header className="grid min-h-12 items-center border-b border-border px-3" data-pointer={phone ? 'coarse' : undefined} />}
+          render={<header className="grid min-h-12 items-center border-b border-border px-3 max-md:sticky max-md:top-0 max-md:z-20" data-pointer={phone ? 'coarse' : undefined} />}
         >
           {topNavigation}
         </Surface>
         <main className="flex-1 p-4">{main}</main>
         {footer}
+        {/* The one place of the messages of every page: in this column, so it stands over the content, not over the navigation. */}
+        <ToastRegion />
       </div>
       {bottom && <Surface level="shell" render={<div className="fixed inset-x-0 bottom-0 z-10 border-t border-border" />}>{bottomNavigation}</Surface>}
+      {overlays}
     </Surface>
   );
 }

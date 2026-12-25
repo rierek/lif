@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
-import { itemActions } from '@/lib/item-actions';
+import type { ItemAction } from '@/lib/interaction-core';
 import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
 import { GroupLabel } from '@/components/ui/group-label';
@@ -15,10 +15,11 @@ import { PriorityLabel } from '@/components/item/priority-label';
 import { StatusLabel } from '@/components/item/status-label';
 import { TypeGlyph } from '@/components/item/type-glyph';
 import { Text } from '@/components/ui/text';
-import { buildLines, lineKey, type Line } from './model';
+import { buildLines, checkedKeys, lineKey, pickChecked, type Line } from './model';
 import { useFillHeight } from './use-fill-height';
 
 const ROW_HEIGHT = 37;
+const NONE: ReadonlySet<string> = new Set();
 /** The scroll box height until the page has measured the room below it. */
 const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
 
@@ -33,30 +34,34 @@ export interface ItemTableProps {
   state: DataViewState;
   /** A change of the view in the table (a column sort or hide). */
   onStateChange: (state: DataViewState) => void;
-  /** The IDs a person can scope the view to (items with children). */
-  scopable: ReadonlySet<string>;
-  /** "Scope to this item" in the menu of a row. */
-  onScope: (id: string) => void;
+  /** The actions of the menu of an item row (`itemActions`): Edit, Scope, Complete, Scrap, Delete; `trigger` of `run` is the menu button. */
+  actions: (row: Row) => readonly ItemAction[];
   /** What the table shows for no row. */
   empty: ReactNode;
   /** The ID of the open item: its row is marked selected, whether or not the rows include it. */
   selected: string | null;
-  /** Click or Enter on an item row. */
+  /** Click or Enter on an item row. While rows are checked a click toggles the row instead; Enter still opens. */
   onOpen: (id: string) => void;
+  /** The checked item IDs. */
+  checked?: ReadonlySet<string>;
+  /** With this the rows have boxes: one per item, one per section for its items, and "Select all" for the whole result. */
+  onCheckedChange?: (checked: ReadonlySet<string>) => void;
 }
 
 /**
  * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows. A section heading folds:
- * click, Enter or Space on its row, and h or ArrowLeft folds it, l or ArrowRight unfolds it, like the Roadmap tree.
+ * click or Enter on its row, and h or ArrowLeft folds it, l or ArrowRight unfolds it, like the Roadmap tree. Space folds it too while
+ * the table has no boxes; with boxes (`onCheckedChange`) Space on a row checks it, on a heading its whole section.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemTable({ rows, loading, filtered, state, onStateChange, scopable, onScope, empty, selected, onOpen }: ItemTableProps) {
+export function ItemTable({ rows, loading, filtered, state, onStateChange, actions, empty, selected, onOpen, checked = NONE, onCheckedChange }: ItemTableProps) {
   const workflow = useWorkflow();
   // The Blocked column sorts by the server's set: a new set gives new columns, so a sort by it follows.
   const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
   // A narrow list hides the Blocked column: the status cell then carries the glyph, so a phone keeps the mark.
   const blockedHidden = state.hidden.includes('blocked');
-  const stale = useConnectionState() === 'stale';
+  const connection = useConnectionState();
+  const stale = connection === 'stale';
   const root = useRef<HTMLDivElement>(null);
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
   const columns = useMemo(() => {
@@ -108,6 +113,17 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
     [workflow, rows, sections, collapsed]
   );
 
+  // The table calls onSelect for a click and for Enter: this tells them apart (a click toggles while rows are checked).
+  const clicked = useRef(false);
+  const shownKeys = useMemo(() => checkedKeys(lines, checked), [lines, checked]);
+  const select = (line: Line) => {
+    if (line.kind === 'section') return setFolded(line.status.name, line.open);
+    if (!clicked.current || checked.size === 0 || !onCheckedChange) return onOpen(line.row.id);
+    const next = new Set(checked);
+    if (!next.delete(line.row.id)) next.add(line.row.id);
+    onCheckedChange(next);
+  };
+
   // Section keys on the focused row, as in the Roadmap tree: h and ArrowLeft fold, l and ArrowRight unfold.
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const folding = { h: true, ArrowLeft: true, l: false, ArrowRight: false }[event.key];
@@ -118,9 +134,17 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
   };
 
   return (
-    <Stack ref={root} onKeyDown={onKeyDown} tone={stale ? 'dim' : 'default'} data-stale={stale || undefined}>
+    <Stack
+      ref={root}
+      onKeyDown={onKeyDown}
+      onClickCapture={() => (clicked.current = true)}
+      onKeyDownCapture={() => (clicked.current = false)}
+      tone={stale ? 'dim' : 'default'}
+      data-stale={stale || undefined}
+    >
       <DataView
         label="Items"
+        actionsOnHover
         rows={lines}
         columns={columns}
         rowKey={lineKey}
@@ -129,11 +153,23 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, scopa
         onViewStateChange={change}
         narrowed
         toolbarRow={false}
-        virtual={{ rowHeight: ROW_HEIGHT, maxHeight }}
+        // Under a coarse pointer a row with a box holds its 44 px target.
+        virtual={{ rowHeight: onCheckedChange && matchMedia('(pointer: coarse)').matches ? 45 : ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
-        rowActions={(line) => (line.kind === 'item' && scopable.has(line.row.id) ? itemActions(line.row.id, { scope: onScope }) : [])}
+        rowActions={(line) =>
+          line.kind === 'item'
+            ? actions(line.row).map(({ disabled, run, ...action }) => ({ ...action, reason: disabled, run: (_row: Line, trigger: HTMLElement | null) => run(trigger) }))
+            : []
+        }
         selected={selected}
-        onSelect={(line) => (line.kind === 'item' ? onOpen(line.row.id) : setFolded(line.status.name, line.open))}
+        onSelect={select}
+        checked={shownKeys}
+        onCheckedChange={onCheckedChange && ((next) => onCheckedChange(pickChecked(lines, checked, shownKeys, next)))}
+        checkable={(line) => line.kind === 'item' || line.ids.length > 0}
+        checkInRange={(line) => line.kind === 'item'}
+        checkLabel={(line) => (line.kind === 'item' ? `Select ${line.row.title}` : `Select all ${line.status.name}`)}
+        checkMixed={(line) => line.kind === 'section' && !shownKeys.has(lineKey(line)) && line.ids.some((id) => checked.has(id))}
+        checkVisibility="when-needed"
         empty={empty}
       />
     </Stack>

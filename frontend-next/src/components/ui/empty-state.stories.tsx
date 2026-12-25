@@ -20,6 +20,15 @@ export const Default: Story = {
   }
 };
 
+/** A headline above the message, with one way out. */
+export const varTitle: Story = {
+  args: { title: 'No items found', message: 'Nothing in 723 items matches “drawer”.', actions: <Button appearance="outline">Clear search</Button> },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('heading', { level: 2, name: 'No items found' })).toBeInTheDocument();
+    await expect(within(canvasElement).getByRole('heading', { level: 2 })).toHaveStyle({ fontSize: '18px', fontWeight: '600' });
+  }
+};
+
 /** The message and the ways out. */
 export const varActions: Story = {
   args: {

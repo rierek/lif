@@ -31,7 +31,6 @@ function Stateful({ source, progress, onOpenItem }: { source: readonly Row[]; pr
         onOpenItem(id);
       }}
       onEscape={() => false}
-      onHelp={fn()}
     />
   );
 }
@@ -40,7 +39,7 @@ const meta = {
   title: 'Organisms/ItemRoadmap',
   component: ItemRoadmap,
   parameters: { layout: 'padded' },
-  args: { rows: [], progress: true, selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn(), onHelp: fn() },
+  args: { rows: [], progress: true, selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn() },
   // `parameters.source`: the rows of the store; the sample items by default.
   render: function Render(args, { parameters }) {
     return <Stateful source={(parameters.source as Row[] | undefined) ?? items} progress={args.progress} onOpenItem={args.onOpenItem} />;

@@ -1,7 +1,24 @@
 import { useEffect, useRef } from 'react';
 
 const TABLE = '[role="grid"][aria-label="Items"]';
-const SEARCH = 'input[aria-label="Search items"]';
+const SEARCH = 'input[aria-label="Search this list"]';
+
+/**
+ * Puts the focus on the row of item `id` in the list, else on the grid's tab stop, else on the table, else on the search box, and
+ * returns that element (`null`: none of them is there). A list hidden by the expanded sheet takes no focus.
+ */
+export function focusList(id: string | null): HTMLElement | null {
+  const table = document.querySelector<HTMLElement>(TABLE);
+  const mark = id ? table?.querySelector(`[data-id="${CSS.escape(id)}"]`) : null;
+  let target = mark?.closest<HTMLElement>('tr') ?? table?.querySelector<HTMLElement>('tr[tabindex="0"]');
+  if (!target && table) {
+    table.tabIndex = -1; // a table takes the focus only by script
+    target = table;
+  }
+  target ??= document.querySelector<HTMLElement>(SEARCH);
+  target?.focus();
+  return target ?? null;
+}
 
 /**
  * At the close of the side sheet the focus returns to the row of the item that was open (`openId` turns null), looked up by the ID
@@ -15,15 +32,7 @@ export function useReturnFocus(openId: string | null, held: boolean): void {
   const left = useRef<string | null>(null);
   const later = useRef(false);
   const returnFocus = () => {
-    const table = document.querySelector<HTMLElement>(TABLE);
-    const mark = left.current ? table?.querySelector(`[data-id="${CSS.escape(left.current)}"]`) : null;
-    let target = mark?.closest<HTMLElement>('tr') ?? table?.querySelector<HTMLElement>('tr[tabindex="0"]');
-    if (!target && table) {
-      table.tabIndex = -1; // a table takes the focus only by script
-      target = table;
-    }
-    target ??= document.querySelector<HTMLElement>(SEARCH);
-    target?.focus();
+    const target = focusList(left.current);
     later.current = !!target && document.activeElement !== target;
   };
   useEffect(() => {

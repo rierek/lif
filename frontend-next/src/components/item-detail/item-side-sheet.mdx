@@ -26,12 +26,42 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemSideSheet["ItemSideSheet (Organism)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert -->|"appearance=banner, heading=This item left the list (deleted or archived on disk). Your changes were not saved."| ItemSideSheet
+  BlockedGlyph["BlockedGlyph (Molecule)"]
+  BlockedGlyph --> ItemSideSheet
+  Button["Button (Atom)"]
+  Button -->|"size=small, label=Edit item"| ItemSideSheet
+  ConflictBanner["ConflictBanner (Molecule)"]
+  ConflictBanner --> ItemSideSheet
+  CopyButton["CopyButton (Molecule)"]
+  CopyButton -->|"what=the description, label=Copy the description, what=the id"| ItemSideSheet
+  DescriptionField["DescriptionField (Molecule)"]
+  DescriptionField --> ItemSideSheet
+  DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
+  DiscardChangesDialog -->|"open=true"| ItemSideSheet
+  ExtraKeysField["ExtraKeysField (Molecule)"]
+  ExtraKeysField --> ItemSideSheet
+  ItemEditForm["ItemEditForm (Organism)"]
+  ItemEditForm --> ItemSideSheet
+  ItemMenu["ItemMenu (Molecule)"]
+  ItemMenu -->|"size=small"| ItemSideSheet
   ItemMeta["ItemMeta (Molecule)"]
   ItemMeta --> ItemSideSheet
   SideSheet["SideSheet (Molecule)"]
   SideSheet --> ItemSideSheet
+  Stack["Stack (Layout)"]
+  Stack -->|"direction=row, justify=between, align=center"| ItemSideSheet
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel --> ItemSideSheet
   TagList["TagList (Molecule)"]
   TagList --> ItemSideSheet
+  Text["Text (Atom)"]
+  Text -->|"variant=description, variant=body, role=status"| ItemSideSheet
+  ValueMenu["ValueMenu (Molecule)"]
+  ValueMenu -->|"field=Status"| ItemSideSheet
+  WriteNotice["WriteNotice (Molecule)"]
+  WriteNotice --> ItemSideSheet
   ItemDetails["ItemDetails (Page)"]
   ItemSideSheet --> ItemDetails
   classDef self stroke-width:3px
@@ -49,7 +79,22 @@ Loading (the store is empty), the item, an item the store does not hold (the tit
 
 ## Variants
 
-None.
+### Editing
+
+#### Purpose
+
+The edit form in place of the content (owner pick D, beans-o0w9): the head names the form and keeps the one-click status; Save and Cancel at the foot.
+
+#### Preview
+
+<Canvas of={Stories.varEditing} />
+
+#### Decisions & Information
+
+- The head is read only except the status menu, which saves at once; the pencil is the one Edit entry of the drawer (Edit of the row menu opens the drawer with the form).
+- The form's changes go into the item writer's draft as they are made, so a foreign change shows the conflict banner; Save writes them as one patch with one `ifMatch`.
+- Cancel, Escape, Close and a navigation that changes the open items (Back, another item) ask "Discard changes?" while the form has changes; closing the tab asks the browser.
+- The status menu is off while the form has changes (a pick would send them with it); Reload and Keep mine close the form.
 
 ## States
 
@@ -78,6 +123,14 @@ Expand takes the whole width; Close asks the host to close.
 The parent link of the content opens the parent in the same sheet (beans-6ndr).
 
 <Canvas of={Stories.interactionParentOpens} />
+
+The status menu opens with Enter, Space or a press and saves the pick at once.
+
+<Canvas of={Stories.interactionStatusMenu} />
+
+Cancel with a change asks first; Discard returns to the read view and the focus to the heading.
+
+<Canvas of={Stories.interactionDiscard} />
 
 ## Properties
 

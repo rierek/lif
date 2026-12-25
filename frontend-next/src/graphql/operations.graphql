@@ -1,51 +1,3 @@
-# Row fields only: the body and `extra` load with the open item (ItemBody).
-fragment ItemRow on Item {
-  id
-  slug
-  title
-  status
-  type
-  priority
-  tags
-  createdAt
-  updatedAt
-  order
-  etag
-  parentId
-  blockingIds
-  blockedByIds
-}
-
-# What the open item shows beyond its row. Rows never carry these: they load with the open item only, and again
-# whenever its etag changes. `blockedItems` is the reverse of `blockedBy` (both link directions).
-fragment ItemRef on Item {
-  id
-  title
-  status
-  type
-}
-
-query ItemBody($id: ID!) {
-  item(id: $id) {
-    ...ItemRow
-    body
-    extra
-    path
-    attachments
-    implicitStatus
-    implicitStatusFrom
-    blockedBy {
-      ...ItemRef
-    }
-    blockedItems {
-      ...ItemRef
-    }
-    activeBlockers {
-      ...ItemRef
-    }
-  }
-}
-
 subscription ItemChanged {
   itemChanged(includeInitial: true, includeArchived: false) {
     type
@@ -62,43 +14,6 @@ subscription ItemChanged {
 # The ID set of a search or filter: the current set first, a new set whenever a change alters it.
 subscription ItemIdsChanged($filter: ItemFilter) {
   itemIdsChanged(filter: $filter)
-}
-
-# Every item write carries the etag it was made against: `ifMatch` is required here, and inside the input of updateItem.
-mutation UpdateItem($id: ID!, $input: UpdateItemInput!) {
-  updateItem(id: $id, input: $input) {
-    ...ItemRow
-  }
-}
-
-mutation SetParent($id: ID!, $parentId: String, $ifMatch: String!) {
-  setParent(id: $id, parentId: $parentId, ifMatch: $ifMatch) {
-    ...ItemRow
-  }
-}
-
-mutation AddBlocking($id: ID!, $targetId: ID!, $ifMatch: String!) {
-  addBlocking(id: $id, targetId: $targetId, ifMatch: $ifMatch) {
-    ...ItemRow
-  }
-}
-
-mutation RemoveBlocking($id: ID!, $targetId: ID!, $ifMatch: String!) {
-  removeBlocking(id: $id, targetId: $targetId, ifMatch: $ifMatch) {
-    ...ItemRow
-  }
-}
-
-mutation AddBlockedBy($id: ID!, $targetId: ID!, $ifMatch: String!) {
-  addBlockedBy(id: $id, targetId: $targetId, ifMatch: $ifMatch) {
-    ...ItemRow
-  }
-}
-
-mutation RemoveBlockedBy($id: ID!, $targetId: ID!, $ifMatch: String!) {
-  removeBlockedBy(id: $id, targetId: $targetId, ifMatch: $ifMatch) {
-    ...ItemRow
-  }
 }
 
 # The project workflow: statuses, types and priorities in config order (src/lib/workflow.ts).
@@ -138,3 +53,4 @@ query BlockedIds {
     id
   }
 }
+

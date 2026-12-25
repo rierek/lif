@@ -1,0 +1,162 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-edit-form.stories';
+
+<Meta of={Stories} />
+
+# ItemEditForm
+
+## Purpose
+
+The form of an item: title, type, priority, tags, parent and the description, and a foot with the state line, Cancel and Save. It holds no write: the host gives values and takes changes, so a New item form can use it.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemEditForm["ItemEditForm (Organism)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=link, type=submit, appearance=primary"| ItemEditForm
+  DetailGrid["DetailGrid (Layout)"]
+  DetailGrid -->|"fill=true"| ItemEditForm
+  Form["Form (Layout)"]
+  Form -->|"label=Edit item"| ItemEditForm
+  FormField["FormField (Molecule)"]
+  FormField -->|"label=Title, label=Type, label=Priority"| ItemEditForm
+  ParentField["ParentField (Molecule)"]
+  ParentField --> ItemEditForm
+  PriorityLabel["PriorityLabel (Molecule)"]
+  PriorityLabel -->|"salient=true"| ItemEditForm
+  Stack["Stack (Layout)"]
+  Stack --> ItemEditForm
+  TagPicker["TagPicker (Molecule)"]
+  TagPicker --> ItemEditForm
+  Text["Text (Atom)"]
+  Text -->|"variant=meta"| ItemEditForm
+  TextField["TextField (Atom)"]
+  TextField -->|"autoFocus=true"| ItemEditForm
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> ItemEditForm
+  ValueMenu["ValueMenu (Molecule)"]
+  ValueMenu -->|"field=Type, appearance=outline, field=Priority"| ItemEditForm
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  ItemEditForm --> ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick D of beans-o0w9 (2026-12-21), built in P3 and P4 of beans-d3bc.
+- Save is the one filled button. The state line and whether Save is off come from one table (`form-state.ts`, its vitest has one case per row); Save stays on while the server refuses writes, so a typed text can be saved after signing in again.
+- From 43rem of content width title and description stand left and the other fields right (`DetailGrid`), else all in one column.
+- Mod+S saves and keeps the form open; Save and Enter in the title close it.
+- The description is a slot (`DescriptionField`); wide, it fills the height above the foot and the fields scroll by themselves (`DetailGrid` `fill`).
+
+## Variants
+
+### TwoColumns
+
+#### Purpose
+
+A wide container: the drawer at the whole width.
+
+#### Preview
+
+<Canvas of={Stories.varTwoColumns} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Refused
+
+#### Purpose
+
+The server refused the save.
+
+#### Preview
+
+<Canvas of={Stories.stateRefused} />
+
+#### Decisions & Information
+
+"Show message" brings the message into view and focuses it; the person's own save does that by itself.
+
+### TitleBlank
+
+#### Purpose
+
+A blank title: Save is off.
+
+#### Preview
+
+<Canvas of={Stories.stateTitleBlank} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Conflict
+
+#### Purpose
+
+A conflict: the banner above the fields, the fields and Save off.
+
+#### Preview
+
+<Canvas of={Stories.stateConflict} />
+
+#### Decisions & Information
+
+None recorded.
+
+### ConflictInDescription
+
+#### Purpose
+
+The description changed on disk and in the form: the banner names it, the fields are off, the text stays writable.
+
+#### Preview
+
+<Canvas of={Stories.stateConflictInDescription} />
+
+#### Decisions & Information
+
+None recorded.
+
+### ItemGone
+
+#### Purpose
+
+The item left the list (deleted or archived): all is off, what was typed stays to be copied.
+
+#### Preview
+
+<Canvas of={Stories.stateItemGone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `form` landmark "Edit item"; the title field takes the focus with its text selected. Each field has its visible label. The state line is a live region. Mod+S saves; the browser's save dialog does not open.
+
+<Canvas of={Stories.interactionSaveKey} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -1,0 +1,85 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './text-field.stories';
+
+<Meta of={Stories} />
+
+# TextField
+
+## Purpose
+
+A box to type text into: one line, or with `rows` a text area. The one text box of the forms and dialogs.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  TextField["TextField (Atom)"]:::self
+  DescriptionField["DescriptionField (Molecule)"]
+  TextField -->|"fill=true, aria-label=Description"| DescriptionField
+  ExtraKeysField["ExtraKeysField (Molecule)"]
+  TextField -->|"grow=true"| ExtraKeysField
+  ItemCloseDialog["ItemCloseDialog (Organism)"]
+  TextField --> ItemCloseDialog
+  ItemEditForm["ItemEditForm (Organism)"]
+  TextField -->|"autoFocus=true"| ItemEditForm
+  SavedViewNameBox["SavedViewNameBox (Molecule)"]
+  TextField -->|"autoFocus=true"| SavedViewNameBox
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A native `<input>` or `<textarea>` (reuse ladder rung 3); the FEK `form-field` binds TanStack Form and the markdown editor. The drafts drew a raw textarea; this atom replaces it.
+- Off, the box is `readOnly` with `aria-disabled`: it keeps the focus and the typed text when a write pauses.
+
+## Variants
+
+### Variants
+
+#### Purpose
+
+With `rows`, a text area.
+
+#### Preview
+
+<Canvas of={Stories.Variants} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### States
+
+#### Purpose
+
+Off, and opened on request with the text selected.
+
+#### Preview
+
+<Canvas of={Stories.States} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+Named by a `<label htmlFor>` (FormField) or `aria-label`; a hint is its description. The height is `--control-height` (44 px under a coarse pointer).
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

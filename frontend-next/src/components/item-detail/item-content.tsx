@@ -1,9 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from 'urql';
-import { ItemBodyDocument } from '@/graphql/generated';
-import { useBlocked, useBlockedSettled } from '@/lib/blocked';
+import { CornerLeftUp, CornerUpRight } from 'lucide-react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
-import { useItem, useSnapshot } from '@/lib/use-items';
 import { Alert } from '@/components/ui/alert';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DescriptionItem, DescriptionList } from '@/components/ui/description-list';
@@ -14,77 +12,90 @@ import { Section } from '@/components/ui/section';
 import { Text } from '@/components/ui/text';
 import { Timestamp } from '@/components/ui/timestamp';
 import { useWorkflow } from '@/lib/workflow';
+import { ConflictError } from '@/lib/mutate';
+import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
 import type { OrderConfig } from '@/lib/order';
 import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemList } from '@/components/item/item-list';
 import { StatusLabel } from '@/components/item/status-label';
-import { ancestors, blockers, children as childRows, extraEntries, linkedTo, relations } from './item-detail-model';
+import { blockers, children as childRows, extraEntries, relations } from './item-detail-model';
 import { GatedMarkdown } from './gated-markdown';
+import type { ItemDetail } from './use-item-detail';
 import { ItemLink, type ItemNav } from './item-link';
 import { ItemMeta } from './item-meta';
+import { setTaskError, useTaskError } from './task-error';
+import { TaskNote } from './task-note';
+import { toggleTask } from './task-toggle';
 
 // The whole description opens in a dialog that stays out of the first load.
-const DescriptionModal = lazy(() => import('./description-modal').then((m) => ({ default: m.DescriptionModal })));
+const DescriptionModal = lazyPart(() => import('./description-modal').then((m) => m.DescriptionModal));
 
 /** The label of a link the other item lists, so a person knows where to change it. */
-const OTHER_SIDE = 'on the other item';
+const OTHER_SIDE = { label: 'on the other item', icon: CornerUpRight };
+const FROM_PARENT = { label: 'from a parent', icon: CornerLeftUp };
+
+const CHANGED = 'The description changed meanwhile; it now shows the current text.';
+/** A line of a task list: where a body has none, there are no boxes to explain. */
+const TASK_LINE = /^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]/m;
+
+/** A ticked box as it shows until the item is read again: the body it was ticked on (`on`, its etag) and, once written, the new etag. */
+type Ticked = { on: string; body: string; etag?: string };
+
+/** The task boxes of the read view: the body to show, the click on a box and what to say under the text. A tick is one write. */
+function useTaskBoxes(id: string, title: string | undefined, item: { body: string; etag: string } | undefined, refetch: () => void) {
+  const write = useItemWrite(id);
+  const [ticked, setTicked] = useState<Ticked>();
+  const error = useTaskError(id);
+  const mine = item && ticked?.on === item.etag ? ticked : undefined;
+  const body = write.pending.body ?? mine?.body ?? item?.body ?? '';
+  const running = write.view.state === 'saving' || (mine !== undefined && mine.etag === undefined);
+  // The shown body is not the newest version of the file. Not asked while a write runs: a box that goes off loses the focus.
+  const older = !running && (mine?.etag ?? item?.etag) !== itemWriter.version(id);
+  const off = write.disabledReason;
+
+  const toggle = (from: number) => {
+    if (running || !item) return;
+    const tick = { on: item.etag, body: toggleTask(body, from) };
+    setTaskError(id);
+    setTicked(tick);
+    write.edit({ body: tick.body });
+    write.save({ dropOnFailure: true }).then(
+      (etag) => setTicked(etag ? { ...tick, etag } : undefined),
+      (failure: Error) => {
+        setTicked(undefined);
+        const conflict = failure instanceof ConflictError;
+        setTaskError(id, { message: conflict ? CHANGED : failure.message, from: mine?.etag ?? item.etag, body: conflict ? undefined : body }, title);
+        refetch();
+      }
+    );
+  };
+
+  return {
+    body,
+    onToggle: off || older ? undefined : toggle,
+    error,
+    off: off && TASK_LINE.test(body) ? `Task boxes are off. ${DISABLED_TEXT[off]}` : undefined
+  };
+}
 
 type ItemContentProps = {
   /** The open item. The host mounts the content anew for another item (`key={id}`), so no state of one item leaks into the next. */
   id: string;
   /** Where a related item opens and what scoping the list means. */
   nav: ItemNav;
+  /** What the host's `useItemDetail` of the item knows: the host asks, so the edit form reads the same answer. */
+  detail: ItemDetail;
 };
 
 /**
- * The whole item, read only; the host gives the navigation and shows the title in its own header. One column in reading order (also the
- * DOM and Tab order): properties, children, dependencies, description, attachments, file. From a wide container the properties and the
- * file move to the side column (DetailGrid).
+ * The whole item, read only but for the task boxes of the description; the host gives the navigation and shows the title in its own
+ * header. One column in reading order (also the DOM and Tab order): properties, children, dependencies, description, attachments, file.
+ * From a wide container the properties and the file move to the side column (DetailGrid).
  */
-export function ItemContent({ id, nav }: ItemContentProps) {
-  const stored = useItem(id);
-  const { rows } = useSnapshot();
+export function ItemContent({ id, nav, detail }: ItemContentProps) {
   const workflow = useWorkflow();
-  const blocked = useBlocked(id);
-  // The first query goes at once, so the drawer also fills without a live connection. Only the refetch below waits for the snapshot and the
-  // first blocked answer: both change the key, and a refetch before them would ask twice.
-  const ready = useBlockedSettled();
-  // The body and the other single-item fields are not row fields: one query with the open item, again when it changes.
-  const [{ data, error }, refetch] = useQuery({
-    query: ItemBodyDocument,
-    variables: { id },
-    requestPolicy: 'network-only'
-  });
-  const item = data?.item ?? undefined;
-  const missing = data !== undefined && data.item === null;
-  // The store holds no archived item; its row fields come with the answer.
-  const row: Row | undefined = stored ?? item;
-
-  const chain = useMemo(() => ancestors(rows, id, row?.parentId), [rows, id, row?.parentId]);
-  const linked = useMemo(() => linkedTo(rows, id), [rows, id]);
-  // What the answer depends on besides the item's own etag: the server's blocked state, links that point here, the status and links of
-  // every ancestor (a blocker of an ancestor blocks this item; a finished one is inherited) and the status of each blocker the answer names.
-  const outer = `${blocked}|${linked}|${chain.map((a) => `${a.id}:${a.row?.status}:${a.row?.blockedByIds}:${a.row?.blockingIds}`).join(';')}`;
-  const active = item ? item.activeBlockers.map((b) => `${b.id}:${rows.get(b.id)?.status}`).join(';') : null;
-  const asked = useRef<{ outer: string; active: string | null } | null>(null);
-  useEffect(() => {
-    if (!ready) return;
-    const last = asked.current;
-    const stale = item !== undefined && stored !== undefined && stored.etag !== item.etag;
-    if (!last && !stale) {
-      asked.current = { outer, active }; // the query that started with the first render
-      return;
-    }
-    // The first answer brings the blockers and, for an archived item, its parent and so the ancestors: that is no change.
-    const first = last?.active === null && active !== null;
-    if (first && !stale) {
-      asked.current = { outer, active };
-      return;
-    }
-    if (last && last.outer === outer && last.active === active && !stale) return;
-    asked.current = { outer, active };
-    refetch({ requestPolicy: 'network-only' });
-  }, [ready, stored?.etag, item?.etag, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { stored, rows, data, error, item, row, chain, loaded, load } = detail;
+  const missing = data?.item === null; // a request that failed as a whole answers no `data` at all
 
   const config = useMemo<OrderConfig>(
     () => ({
@@ -106,13 +117,14 @@ export function ItemContent({ id, nav }: ItemContentProps) {
         ...relations(item.blockedBy, row?.blockedByIds ?? [], rows).map((r) => ({ row: r, chips: r.here ? undefined : [OTHER_SIDE] })),
         ...blockers(item.activeBlockers, item.blockedBy, rows)
           .filter((b) => b.fromParent)
-          .map((b) => ({ row: b, chips: ['from a parent'] }))
+          .map((b) => ({ row: b, chips: [FROM_PARENT] }))
       ]
     : [];
   const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows).map((r) => ({ row: r, chips: r.here ? undefined : [OTHER_SIDE] })) : [];
-  // The embeds a person loaded, shared by the preview and the dialog; the dialog returns the focus to its button.
-  const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
-  const load = useCallback((key: string) => setLoaded((prev) => new Set(prev).add(key)), []);
+  // IDs of the description that are items open like the rows above.
+  const itemLinks = { rows, selfId: id, nav };
+  const tasks = useTaskBoxes(id, row?.title ?? item?.title, item, detail.refetch);
+  // The dialog returns the focus to its button.
   const [reading, setReading] = useState(false);
   const readAll = useRef<HTMLButtonElement>(null);
 
@@ -121,10 +133,11 @@ export function ItemContent({ id, nav }: ItemContentProps) {
       data-testid="details"
       lead={!stored && item && <ItemMeta key="header" id={id} row={row} title={item.title} />}
       side={
-        (row || extra.length > 0) && (
+        // The status of a live item is the drawer head's menu; Properties names it only for an archived one (that head shows no menu).
+        ((!stored && row) || item?.implicitStatus || (row?.parentId && parent) || extra.length > 0) && (
           <Section title="Properties">
             <DescriptionList>
-              {row && (
+              {!stored && row && (
                 <DescriptionItem label="Status">
                   <StatusLabel status={row.status} size="large" /> <BlockedGlyph id={id} />
                 </DescriptionItem>
@@ -206,11 +219,22 @@ export function ItemContent({ id, nav }: ItemContentProps) {
             ) : (
               <>
                 <Disclosure form="preview" openLabel="Read full description" onOpen={() => setReading(true)} openRef={readAll}>
-                  <GatedMarkdown source={item.body} loaded={loaded} onLoad={load} />
+                  <GatedMarkdown source={tasks.body} loaded={loaded} onLoad={load} itemLinks={itemLinks} onTaskToggle={tasks.onToggle} />
                 </Disclosure>
+                <TaskNote error={tasks.error} off={tasks.off} ground="bg-drawer" />
                 {reading && (
                   <Suspense fallback={null}>
-                    <DescriptionModal title={row?.title ?? item.title} source={item.body} loaded={loaded} onLoad={load} onClose={() => setReading(false)} returnTo={readAll} />
+                    <DescriptionModal
+                      title={row?.title ?? item.title}
+                      source={tasks.body}
+                      loaded={loaded}
+                      onLoad={load}
+                      itemLinks={itemLinks}
+                      onTaskToggle={tasks.onToggle}
+                      note={<TaskNote error={tasks.error} off={tasks.off} ground="bg-modal" />}
+                      onClose={() => setReading(false)}
+                      returnTo={readAll}
+                    />
                   </Suspense>
                 )}
               </>
@@ -226,19 +250,13 @@ export function ItemContent({ id, nav }: ItemContentProps) {
       foot={
         item && (
           <Section title="File">
-            <DescriptionList size="small">
-              <DescriptionItem label="Created">{row?.createdAt ? <Timestamp value={row.createdAt} /> : null}</DescriptionItem>
-              <DescriptionItem label="Updated">{row?.updatedAt ? <Timestamp value={row.updatedAt} /> : null}</DescriptionItem>
-              <DescriptionItem label="Etag" testId="etag" mono>
-                {item.etag}
-              </DescriptionItem>
-              <DescriptionItem label="Order" testId="order" mono>
-                {row?.order}
-              </DescriptionItem>
-              <DescriptionItem label="Path" testId="path" mono>
-                {item.path}
-              </DescriptionItem>
-            </DescriptionList>
+            <Text variant="meta" data-testid="file-times">
+              Created {row?.createdAt && <Timestamp value={row.createdAt} />} · Updated {row?.updatedAt && <Timestamp value={row.updatedAt} />}
+              {row?.order && <> · Order <Text variant="code">{row.order}</Text></>}
+            </Text>
+            <Text variant="code" tone="dim" data-testid="path">
+              {item.path}
+            </Text>
           </Section>
         )
       }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import type { OrderConfig } from '@/lib/order';
-import { ancestors, blockers, children, extraEntries, linkedTo, formatStamp, relations, relativeStamp } from './item-detail-model';
+import { ancestors, blockers, children, extraEntries, linkedTo, formatStamp, nextAsk, relations, relativeStamp, type Asked } from './item-detail-model';
 
 const row = (id: string, rest: Partial<Row> = {}): Row =>
   ({ id, title: id, status: 'todo', type: 'task', priority: 'normal', order: '', blockingIds: [], blockedByIds: [], parentId: null, ...rest }) as Row;
@@ -79,10 +79,10 @@ describe('linkedTo', () => {
 });
 
 describe('extraEntries', () => {
-  it('sorts by key, keeps a string plain and shows any other value as JSON', () => {
+  it('sorts by key, keeps a string plain and shows a list or a map as indented lines', () => {
     expect(extraEntries({ z: 'text', a: 3, m: { k: [1] }, n: null, t: true })).toEqual([
       { key: 'a', value: '3' },
-      { key: 'm', value: '{"k":[1]}' },
+      { key: 'm', value: 'k:\n  - 1' },
       { key: 'n', value: 'null' },
       { key: 't', value: 'true' },
       { key: 'z', value: 'text' }
@@ -109,5 +109,67 @@ describe('formatStamp', () => {
     const d = new Date(2026, 10, 14, 14, 2, 59); // local time, so the test holds in every zone
     expect(formatStamp(d.toISOString())).toBe('2026-11-14 14:02');
     expect(formatStamp(new Date(2026, 0, 5, 0, 7).toISOString())).toBe('2026-01-05 00:07');
+  });
+});
+
+describe('nextAsk', () => {
+  const answer1 = { n: 1 };
+  const answer2 = { n: 2 };
+  const now = (over: Partial<Asked & { ready: boolean; answerEtag: string | undefined }> = {}) => ({
+    ready: true,
+    outer: 'o1',
+    active: null as string | null,
+    etag: 'e1' as string | undefined,
+    answer: undefined as unknown,
+    answerEtag: undefined as string | undefined,
+    ...over
+  });
+
+  it('waits for the blocked answer of the store on screen', () => {
+    expect(nextAsk(null, now({ ready: false })).ask).toBe(false);
+    const last = nextAsk(null, now()).last;
+    expect(nextAsk(last, now({ ready: false, outer: 'o2' })).ask).toBe(false);
+  });
+
+  it('asks nothing for the opening query and for its first answer, even when the answer brings other ancestors', () => {
+    const open = nextAsk(null, now());
+    expect(open.ask).toBe(false);
+    const first = nextAsk(open.last, now({ outer: 'o-archived', active: 'g:todo', answer: answer1, answerEtag: 'e1' }));
+    expect(first.ask).toBe(false);
+  });
+
+  it('asks when the file goes back to the version it had before a change the answer already held', () => {
+    let last = nextAsk(null, now()).last;
+    last = nextAsk(last, now({ active: '', answer: answer2, answerEtag: 'e2' })).last; // the answer is ahead of the row
+    const caughtUp = nextAsk(last, now({ etag: 'e2', active: '', answer: answer2, answerEtag: 'e2' }));
+    expect(caughtUp.ask).toBe(false);
+    expect(nextAsk(caughtUp.last, now({ etag: 'e1', active: '', answer: answer2, answerEtag: 'e2' })).ask).toBe(true);
+  });
+
+  it('takes the active blockers of a later answer into its key without asking again', () => {
+    let last = nextAsk(null, now()).last;
+    last = nextAsk(last, now({ active: 'g:todo', answer: answer1, answerEtag: 'e1' })).last;
+    const changed = nextAsk(last, now({ outer: 'o2', active: 'g:todo', answer: answer1, answerEtag: 'e1' }));
+    expect(changed.ask).toBe(true);
+    const answered = nextAsk(changed.last, now({ outer: 'o2', active: '', answer: answer2, answerEtag: 'e1' }));
+    expect(answered.ask).toBe(false);
+    expect(nextAsk(answered.last, now({ outer: 'o2', active: '', answer: answer2, answerEtag: 'e1' })).ask).toBe(false);
+  });
+
+  it('asks again for a store change that came while the ask was out', () => {
+    let last = nextAsk(null, now()).last;
+    last = nextAsk(last, now({ active: 'g:todo', answer: answer1, answerEtag: 'e1' })).last;
+    const sent = nextAsk(last, now({ outer: 'o2', active: 'g:todo', answer: answer1, answerEtag: 'e1' }));
+    const arrived = nextAsk(sent.last, now({ outer: 'o3', active: '', answer: answer2, answerEtag: 'e1' }));
+    expect(arrived.ask).toBe(true);
+  });
+
+  it('asks once for a changed etag of the row, and not again while the answer is out', () => {
+    let last = nextAsk(null, now()).last;
+    last = nextAsk(last, now({ active: '', answer: answer1, answerEtag: 'e1' })).last;
+    const sent = nextAsk(last, now({ etag: 'e2', active: '', answer: answer1, answerEtag: 'e1' }));
+    expect(sent.ask).toBe(true);
+    expect(nextAsk(sent.last, now({ etag: 'e2', active: '', answer: answer1, answerEtag: 'e1' })).ask).toBe(false);
+    expect(nextAsk(sent.last, now({ etag: 'e2', active: '', answer: answer2, answerEtag: 'e2' })).ask).toBe(false);
   });
 });

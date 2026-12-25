@@ -8,7 +8,7 @@ import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { useColouredTypeIcons } from '@/lib/use-coloured-type-icons';
-import { TREE_KEYS } from '@/lib/use-tree-keys';
+import { INTERACTIONS, keyText, type Interaction, type InteractionScope } from '@/lib/interactions';
 import { useWorkflow } from '@/lib/workflow';
 
 type HelpDialogProps = {
@@ -16,17 +16,26 @@ type HelpDialogProps = {
   open: boolean;
   /** Called when the dialog opens (the Help button) or closes. */
   onOpenChange: (open: boolean) => void;
-  /** The view is a tree with keys (the Roadmap view): the dialog is the "Legend and keys", lists the keys of the tree and the button names `?`. Without it: the "Legend", icons and symbols only. */
-  tree?: boolean;
   /** Draw the Help button as the dialog's trigger (default). A page that loads the dialog on demand draws the button itself and passes `false`. */
   trigger?: boolean;
 };
 
+const KEY_SECTIONS: readonly [InteractionScope, string][] = [
+  ['app', 'Keys everywhere'],
+  ['item', 'Keys of an item in a list'],
+  ['form', 'Keys of the edit form'],
+  ['editor', 'Keys of the description'],
+  ['views', 'Keys of the views'],
+  ['palette', 'Keys of the palette'],
+  ['list', 'Keys of the list'],
+  ['roadmap', 'Keys of the Roadmap tree']
+];
+
 /**
- * The legend of the items page: what the type icons, the status glyphs and the priority symbols mean (from the workflow) and, for the Roadmap view, the keys of the
- * tree (from `use-tree-keys.ts`, the table the handler uses). The trigger is the Help button.
+ * The legend and the keys: what the type icons, the status glyphs and the priority symbols mean (from the workflow) and every built
+ * key of the interaction map, by where it holds. The root of the app owns it, so `?` opens it on every page.
  */
-export function HelpDialog({ open, onOpenChange, tree = false, trigger = true }: HelpDialogProps) {
+export function HelpDialog({ open, onOpenChange, trigger = true }: HelpDialogProps) {
   const workflow = useWorkflow();
   const colouredTypeIcons = useColouredTypeIcons();
   return (
@@ -34,10 +43,10 @@ export function HelpDialog({ open, onOpenChange, tree = false, trigger = true }:
       open={open}
       onOpenChange={onOpenChange}
       size="lg"
-      title={tree ? 'Legend and keys' : 'Legend'}
-      description={tree ? 'What the icons and symbols mean, and the keys of the tree.' : 'What the icons and symbols mean.'}
+      title="Legend and keys"
+      description="What the icons and symbols mean, and the keys."
       labels={{ close: 'Close help' }}
-      trigger={trigger ? <Button icon={CircleQuestionMark} label={tree ? 'Help (?)' : 'Help'} aria-keyshortcuts={tree ? '?' : undefined} /> : undefined}
+      trigger={trigger ? <Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" /> : undefined}
     >
       <Stack gap={4}>
         <Section title="Type, the icon before a title">
@@ -78,17 +87,21 @@ export function HelpDialog({ open, onOpenChange, tree = false, trigger = true }:
             ))}
           </DescriptionList>
         </Section>
-        {tree && (
-          <Section title="Keys">
+        {KEY_SECTIONS.map(([scope, title]) => (
+          <Section key={scope} title={title}>
             <DescriptionList>
-              {TREE_KEYS.map(({ keys, action }) => (
-                <DescriptionItem key={action} label={keys.join(' / ')}>
-                  {action}
-                </DescriptionItem>
-              ))}
+              {(INTERACTIONS as readonly Interaction[]).map(
+                (entry) =>
+                  entry.scope === scope &&
+                  entry.keys && (
+                    <DescriptionItem key={entry.id} label={entry.keys.map((key) => keyText(key)).join(' / ')}>
+                      {entry.label}
+                    </DescriptionItem>
+                  )
+              )}
             </DescriptionList>
           </Section>
-        )}
+        ))}
       </Stack>
     </Dialog>
   );

@@ -1,0 +1,71 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './bulk-value-menu.stories';
+
+<Meta of={Stories} />
+
+# BulkValueMenu
+
+## Purpose
+
+Sets Status, Type or Priority of the checked items.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  BulkValueMenu["BulkValueMenu (Molecule)"]:::self
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> BulkValueMenu
+  Popover["Popover (Molecule)"]
+  Popover --> BulkValueMenu
+  BulkBar["BulkBar (Organism)"]
+  BulkValueMenu -->|"label=Status, label=Type, label=Priority"| BulkBar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Each value says what a pick would change ("changes 2 · already 1"); a value every item has is off.
+- Status offers the open statuses only.
+
+## Variants
+
+None.
+
+## States
+
+### Off
+
+#### Purpose
+
+Off with a reason: nothing opens.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A menu: Enter, Space or the down arrow open it, the arrows move, Enter picks, Escape closes and returns the focus.
+
+<Canvas of={Stories.interactionOffWhileOpen} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

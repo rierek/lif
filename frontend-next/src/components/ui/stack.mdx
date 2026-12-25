@@ -28,16 +28,28 @@ flowchart LR
   Stack["Stack (Layout)"]:::self
   HelpDialog["HelpDialog (Organism)"]
   Stack -->|"direction=row, align=center"| HelpDialog
+  ItemDeleteDialog["ItemDeleteDialog (Organism)"]
+  Stack --> ItemDeleteDialog
+  ItemEditForm["ItemEditForm (Organism)"]
+  Stack --> ItemEditForm
   Items["Items (Page)"]
   Stack --> Items
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  Stack -->|"direction=row, justify=between, align=center"| ItemSideSheet
   ItemTable["ItemTable (Organism)"]
   Stack --> ItemTable
   ItemToolbar["ItemToolbar (Organism)"]
   Stack --> ItemToolbar
+  PaletteItem["PaletteItem (Page)"]
+  Stack -->|"direction=row, align=center"| PaletteItem
+  PaletteSelection["PaletteSelection (Page)"]
+  Stack -->|"direction=row, align=center"| PaletteSelection
   RoadmapView["RoadmapView (Page)"]
   Stack -->|"direction=row, align=center"| RoadmapView
   TopNavigation["TopNavigation (Organism)"]
-  Stack -->|"direction=row, align=center"| TopNavigation
+  Stack -->|"direction=row, align=center, justify=between"| TopNavigation
+  Trash["Trash (Page)"]
+  Stack --> Trash
   classDef self stroke-width:3px
 ```
 

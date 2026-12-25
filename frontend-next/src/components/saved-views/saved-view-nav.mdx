@@ -1,0 +1,80 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-nav.stories';
+
+<Meta of={Stories} />
+
+# SavedViewNav
+
+## Purpose
+
+The section of the saved views in the sidebar: a navigation landmark of its own named "Views", under the places.
+
+With a sidebar closed to icons it is one "Views" button that opens the list beside it.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewNav["SavedViewNav (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"label=Views, aria-haspopup=dialog"| SavedViewNav
+  SavedViewFlyout["SavedViewFlyout (Molecule)"]
+  SavedViewFlyout --> SavedViewNav
+  Text["Text (Atom)"]
+  Text -->|"variant=meta"| SavedViewNav
+  SavedViewSection["SavedViewSection (Organism)"]
+  SavedViewNav --> SavedViewSection
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Only the views scroll; brand, toggle, places and app settings stay (the `NavigationColumn` gives it the room left).
+- Closed to icons the sidebar opens views and does not manage them (owner pick "One Views icon", beans-m7h6).
+- The panel of the closed sidebar loads with the first press.
+
+### Information
+
+The button takes the brand wash while a view is open, because its entry is not in sight.
+
+## Variants
+
+### Collapsed
+
+#### Purpose
+
+The closed sidebar: one button.
+
+#### Preview
+
+<Canvas of={Stories.varCollapsed} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+The landmark is named "Views"; the places stay "Main". The button says whether its panel is open. Escape closes the panel and gives the focus back to the button.
+
+<Canvas of={Stories.interactionFlyout} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

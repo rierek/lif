@@ -105,8 +105,10 @@ const preview: Preview = {
     localStorage.removeItem(NAVIGATION_KEY);
     const app = parameters.app as AppParameters | undefined;
     if (!app) return;
-    // The route loads the side sheet lazily; fetching it here keeps the first cold transform of the dev server out of the play functions.
+    // The route loads the side sheet, the action flow (Complete, Scrap, Delete) and the Trash page lazily; fetching them here keeps the first cold transform of the dev server out of the play functions.
     await import('@/routes/item-details');
+    await import('@/routes/item-action-flow');
+    await import('@/routes/trash');
     // The shell applies the stored theme choice to <html> and would undo the theme global of Storybook.
     localStorage.setItem(THEME.storageKey, globals.theme);
     reset(app.rows ?? items);

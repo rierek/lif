@@ -34,8 +34,14 @@ flowchart LR
   StatusLabel -->|"size=large"| ItemContent
   ItemRow["ItemRow (Organism)"]
   StatusLabel --> ItemRow
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  StatusLabel --> ItemSideSheet
   ItemTable["ItemTable (Organism)"]
   StatusLabel --> ItemTable
+  PaletteFlow["PaletteFlow (Page)"]
+  StatusLabel --> PaletteFlow
+  PaletteItem["PaletteItem (Page)"]
+  StatusLabel -->|"decorative=true"| PaletteItem
   classDef self stroke-width:3px
 ```
 

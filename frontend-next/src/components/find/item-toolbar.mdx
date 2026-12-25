@@ -44,8 +44,9 @@ flowchart LR
 ## Decisions & Information
 
 - The level changed from Molecule to Organism; the ID `lif.molecule.find-bar` stays (register).
-- It composes the FEK `DataViewToolbar` in its compact mode. The FEK flag stays in the vendor copy (beans-9q37 proposes it upstream); lif has no `compact` prop of its own (beans-6sbr).
+- It composes the lif copy of `DataViewToolbar`, which has only the compact form: the `compact` prop and the boxed form of the FEK copy are deleted here (beans-9q37 proposes the flag upstream).
 - Filter values are checkboxes (owner, 2026-12-19; plan sec. 20.8): checked shows, unchecked is the field's exclude list, so a value that appears later shows. An old link with include values reads as "only these checked"; the next change writes excludes (the URL codec is unchanged). The popover and the chip are FEK code, forked in `data-view-toolbar`; the fork is recorded in beans-z5ss.
+- The Sort button names the order of the list (beans-td3t), so a person knows how the rows are ordered without opening the menu. It follows the FEK `data-view-toolbar` API of `f2c1764`: the optional `defaultOrder` phrase and the labels `sortOrder`, `sortOrderSet`, `sortDefault` and `sortNote`; the toolbar sets `sortDefault` to "default order", with `relevance` (a search without a sort key) to "relevance" and `sortNote` to "Best match first.". The `README.md` FEK section lists it.
 - The order Search, Filter, Sort, Ready, `views`, `settings`, `help` is set here, in the slots, not by each page; thin dividers cut the groups (Search, Filter and Sort; Ready; the view switch; the cog and Help), and a phone drops them. The Columns menu is gone: the table's columns are a group in the "View settings" cog (`ViewSettingsMenu`).
 - One reset: Clear all clears the search, filters, Ready and the scope too; FoundNothing offers the same reset under the same name, "Clear all" (beans-apgc). The filter chips and the scope chip share one style (`Chip`); Ready is the one quick switch of the bar.
 - Look A (owner pick 2026-12-20, beans-c7fv): every control is a borderless icon button; Ready shows its glyph and the word and takes the brand tint and a ring when on (`ReadyToggle`); the view switch is one labelled dropdown button (`ViewSwitcher`). On a phone the words give way to glyphs, the result line moves below the bar next to the chips and Clear all, and the bar stays in one row.
@@ -89,9 +90,13 @@ None recorded.
 
 ## Accessibility
 
-The search button and box are named Search items; Ready is a button with `aria-pressed`; the scope chip's remove button is named Clear scope.
+The search button and box are named Search this list; Ready is a button with `aria-pressed`; the scope chip's remove button is named Clear scope.
 
 One "Clear all" resets the search, the filters, Ready and the scope.
+
+The Sort button is icon only; its tooltip and accessible name say the order of the list: "Sort: default order" (or "Sort: relevance" while a search is on and no key is set), then every key and their number ("Sort: Priority, Title, 2 keys"); the count beside the icon stays, so the name holds that number. Clear all stands below the bar only with a chip: a search alone is cleared in its field. The Sort menu says the default order in one muted line above "Add sort key". The page passes the order as `defaultOrder`.
+
+<Canvas of={Stories.interactionSortOrder} />
 
 The filter lists a field's values as checkboxes with an All box (indeterminate while some are unchecked); unchecked values are hidden. One chip per filtered field reads "Status: 3 of 5" and its button gives the field all its values back.
 

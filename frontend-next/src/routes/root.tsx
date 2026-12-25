@@ -1,4 +1,5 @@
 import { Outlet } from '@tanstack/react-router';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/shell/app-shell';
 import { BottomNavigation } from '@/components/shell/bottom-navigation';
 import { DESTINATIONS } from '@/components/shell/destinations';
@@ -7,8 +8,29 @@ import { Sidebar } from '@/components/shell/sidebar';
 import { THEME } from '@/components/shell/theme';
 import { TopNavigation } from '@/components/shell/top-navigation';
 import { useApplyTheme } from '@/components/theme-control/theme-store';
+import { LoadFailedNotice } from '@/components/ui/load-failed';
+import { AppOverlaysContext, type AppOverlays } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
+import { lazyPart } from '@/lib/lazy-part';
+import { dropNotice, useNotices } from '@/lib/notices';
 import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
+import { dialogOpen, useShortcuts } from '@/lib/use-shortcuts';
+
+// The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of a Help button, or on `?`.
+const loadHelp = () => import('@/components/shell/help-dialog');
+const HelpDialog = lazyPart(() => loadHelp().then((m) => m.HelpDialog));
+// The command palette, its search and the rest of the interaction map load on the first focus, hover, key or press, at the latest
+// a moment after the page: it must open also when the server has gone meanwhile.
+const loadPalette = () => import('@/routes/palette-flow');
+const PaletteFlow = lazyPart(() => loadPalette().then((m) => m.default));
+const preloadPalette = () => void loadPalette().catch(() => {});
+/** Well after the first load, so that it neither counts into it nor slows it. */
+const PRELOAD_AFTER_MS = 3000;
+
+// The saved views load after the first paint, with their request.
+const SavedViewSection = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewSection));
+const SavedViewMessage = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewMessage));
+const Toast = lazyPart(() => import('@/components/ui/toast').then((m) => m.Toast));
 
 /**
  * The root route: the app shell for the width of the window, the current page in its main area. On a desktop and a tablet the
@@ -19,14 +41,96 @@ export function Root() {
   useApplyTheme(THEME);
   const variant = useBreakpoint();
   const navigation = useNavigationCollapsed(variant);
+  // Once opened (`false` then, not `undefined`), the dialog stays mounted: it animates out and gives the focus back.
+  const [help, setHelp] = useState<boolean>();
+  const overlays = useMemo<AppOverlays>(() => ({ openHelp: () => setHelp(true), preloadHelp: () => void loadHelp() }), []);
+  // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
+  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null } | null>(null);
+  const find = (text: string, from = document.activeElement) => {
+    // After a load that failed, the next opening tries again.
+    PaletteFlow.retry();
+    setPalette((last) => (last?.open ? { ...last, text: last.text + text } : { open: true, text, from }));
+  };
+  const closePalette = () => setPalette((last) => last && { ...last, open: false });
+  /** By a key: an open menu closes first, so that the palette acts from its button. */
+  const openPalette = (tries = 30) => {
+    const menu = document.activeElement?.closest('[role="menu"]');
+    if (!menu) return find('');
+    if (tries === 30) document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    if (tries > 0) requestAnimationFrame(() => openPalette(tries - 1));
+  };
+  useEffect(() => {
+    const timer = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(preloadPalette), PRELOAD_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  // Without its code there is no palette to open: it closes, and `LoadFailed` in its place says it.
+  useEffect(() => PaletteFlow.onFail(closePalette), []);
+  // An open palette has the keyboard also before the focus is in it (its code on the way, or the dialog just mounting): typed text
+  // waits for its field, Escape closes it, and no key reaches the page behind it.
+  useEffect(() => {
+    if (!palette?.open) return;
+    const keep = (event: KeyboardEvent) => {
+      // The side sheet of an item is a dialog too; any other that has the focus now is the palette.
+      if (document.activeElement?.closest('[role="dialog"]:not([data-swipe-direction])')) return;
+      const { key } = event;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || (key.length > 1 && !/^(Escape|Backspace|Enter|Tab|Arrow.+)$/.test(key))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (key === 'Escape') return closePalette();
+      setPalette((last) => last && { ...last, text: key === 'Backspace' ? last.text.slice(0, -1) : last.text + (key.length === 1 ? key : '') });
+    };
+    window.addEventListener('keydown', keep, true);
+    return () => window.removeEventListener('keydown', keep, true);
+  }, [palette?.open]);
+  useShortcuts({
+    'app.help': () => !palette?.open && !dialogOpen() && overlays.openHelp(),
+    // Pressed again it closes; `:` only opens. While another dialog asks something, nothing happens, in the browser neither.
+    'app.palette': (event) => {
+      if (palette?.open) {
+        if (event.key !== ':') closePalette();
+      } else if (!dialogOpen()) openPalette();
+    }
+  });
+  // The answers to what the person has left behind (`lib/notices`): each a message of its own, on whatever page is open.
+  const notices = useNotices();
   return (
     <AppShell
       variant={variant}
-      navigation={<Sidebar collapsed={navigation.collapsed} onToggle={navigation.toggle} />}
-      topNavigation={<TopNavigation standalone={variant === 'phone'} />}
-      main={<Outlet />}
+      navigation={
+        <Sidebar
+          collapsed={navigation.collapsed}
+          onToggle={navigation.toggle}
+          views={
+            <Suspense fallback={null}>
+              <SavedViewSection collapsed={navigation.collapsed} />
+            </Suspense>
+          }
+        />
+      }
+      topNavigation={<TopNavigation standalone={variant === 'phone'} onFind={find} onPreload={preloadPalette} />}
+      main={
+        <AppOverlaysContext value={overlays}>
+          <Outlet />
+          <LoadFailedNotice />
+          {/* Here, not beside the list: its ten seconds run on whatever page is open. */}
+          <Suspense fallback={null}>
+            <SavedViewMessage />
+          </Suspense>
+          {notices.map((notice) => (
+            <Suspense key={notice.id} fallback={null}>
+              <Toast message={notice.text} waits onDismiss={() => dropNotice(notice.id)} />
+            </Suspense>
+          ))}
+        </AppOverlaysContext>
+      }
       footer={<PageFooter />}
       bottomNavigation={DESTINATIONS.length > 1 && <BottomNavigation />}
+      overlays={
+        <Suspense fallback={null}>
+          {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} />}
+          {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} />}
+        </Suspense>
+      }
     />
   );
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/views"
 )
 
 // IsDirty is the resolver for the isDirty field.
@@ -88,6 +89,11 @@ func (r *itemResolver) Children(ctx context.Context, obj *item.Item, filter *mod
 	return r.CoreResolver.ItemChildren(ctx, obj, filter)
 }
 
+// IncomingLinks is the resolver for the incomingLinks field.
+func (r *itemResolver) IncomingLinks(ctx context.Context, obj *item.Item) ([]*itemcore.IncomingLink, error) {
+	return r.CoreResolver.ItemIncomingLinks(ctx, obj)
+}
+
 // ImplicitStatus is the resolver for the implicitStatus field.
 func (r *itemResolver) ImplicitStatus(ctx context.Context, obj *item.Item) (*string, error) {
 	return r.CoreResolver.ItemImplicitStatus(ctx, obj)
@@ -108,9 +114,61 @@ func (r *mutationResolver) UpdateItem(ctx context.Context, id string, input mode
 	return r.CoreResolver.UpdateItem(ctx, id, input)
 }
 
+// UpdateItems is the resolver for the updateItems field.
+func (r *mutationResolver) UpdateItems(ctx context.Context, changes []*model.ItemChangeInput) ([]*item.Item, error) {
+	batch := make([]itemgraph.ItemChange, len(changes))
+	for i, c := range changes {
+		batch[i] = itemgraph.ItemChange{ID: c.ID, Input: *c.Input}
+	}
+	return r.CoreResolver.UpdateItems(ctx, batch)
+}
+
 // DeleteItem is the resolver for the deleteItem field.
-func (r *mutationResolver) DeleteItem(ctx context.Context, id string) (bool, error) {
-	return r.CoreResolver.DeleteItem(ctx, id)
+func (r *mutationResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
+	return r.CoreResolver.DeleteItem(ctx, id, ifMatch)
+}
+
+// RestoreItem is the resolver for the restoreItem field.
+func (r *mutationResolver) RestoreItem(ctx context.Context, id string) (*itemgraph.RestoreResult, error) {
+	return r.CoreResolver.RestoreItem(ctx, id)
+}
+
+// EmptyTrash is the resolver for the emptyTrash field.
+func (r *mutationResolver) EmptyTrash(ctx context.Context, before *time.Time) (int, error) {
+	return r.CoreResolver.EmptyTrash(ctx, before)
+}
+
+// CompleteItem is the resolver for the completeItem field.
+func (r *mutationResolver) CompleteItem(ctx context.Context, id string, summary *string, commit *string, ifMatch *string) (*item.Item, error) {
+	var text, ref string
+	if summary != nil {
+		text = *summary
+	}
+	if commit != nil {
+		ref = strings.TrimSpace(*commit)
+	}
+	input := itemgraph.CompleteInput(text)
+	input.IfMatch = ifMatch
+	var opts []itemcore.UpdateOption
+	if ref != "" {
+		// Resolved before any write: an unknown ref must leave the item alone.
+		sha, err := gitutil.ResolveCommit(r.ProjectRoot, ref)
+		if err != nil {
+			return nil, itemcore.Invalid("%s", err)
+		}
+		opts = append(opts, itemcore.WithExtraOps(map[string]any{r.Core.Config().GetCommitField(): sha}, nil))
+	}
+	return r.CoreResolver.UpdateItem(ctx, id, input, opts...)
+}
+
+// ScrapItem is the resolver for the scrapItem field.
+func (r *mutationResolver) ScrapItem(ctx context.Context, id string, reason string, ifMatch *string) (*item.Item, error) {
+	input, err := itemgraph.ScrapInput(reason)
+	if err != nil {
+		return nil, err
+	}
+	input.IfMatch = ifMatch
+	return r.CoreResolver.UpdateItem(ctx, id, input)
 }
 
 // SetParent is the resolver for the setParent field.
@@ -521,6 +579,21 @@ func (r *mutationResolver) OpenInEditor(ctx context.Context, workspaceID string)
 	go cmd.Wait()
 
 	return true, nil
+}
+
+// SetViews is the resolver for the setViews field.
+func (r *mutationResolver) SetViews(ctx context.Context, views []*views.View, home *string, ifMatch string) (*model.SavedViews, error) {
+	return r.setViews(views, home, ifMatch)
+}
+
+// TrashedItems is the resolver for the trashedItems field.
+func (r *queryResolver) TrashedItems(ctx context.Context) ([]*itemcore.TrashEntry, error) {
+	return r.CoreResolver.TrashedItems(ctx)
+}
+
+// ExtraKeys is the resolver for the extraKeys field.
+func (r *queryResolver) ExtraKeys(ctx context.Context) ([]*model.ExtraKeyUse, error) {
+	return r.CoreResolver.ExtraKeys(ctx)
 }
 
 // Item is the resolver for the item field.
@@ -1013,6 +1086,15 @@ func (r *queryResolver) ListFiles(ctx context.Context, workspaceID *string, pref
 	return results, nil
 }
 
+// Views is the resolver for the views field.
+func (r *queryResolver) Views(ctx context.Context) (*model.SavedViews, error) {
+	set, err := views.Read(r.Core.Root(), r.Core.Config())
+	if err != nil {
+		return nil, err
+	}
+	return savedViewsModel(set), nil
+}
+
 // ItemChanged is the resolver for the itemChanged field.
 func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error) {
 	// Subscribe to item events from itemcore
@@ -1484,6 +1566,61 @@ func (r *subscriptionResolver) ItemIdsChanged(ctx context.Context, filter *model
 	}()
 
 	return out, nil
+}
+
+// ItemCountsChanged is the resolver for the itemCountsChanged field.
+func (r *subscriptionResolver) ItemCountsChanged(ctx context.Context, filters []*model.ItemFilter) (<-chan []*int, error) {
+	// One filter per view at most: every change is paid for each of them.
+	if len(filters) > views.MaxViews {
+		return nil, fmt.Errorf("itemCountsChanged: %d filters exceed the limit of %d, the most views a project holds", len(filters), views.MaxViews)
+	}
+	// Subscribe before the first read so no change between the two is lost.
+	eventCh, unsubscribe := r.Core.Subscribe()
+	last := r.CoreResolver.ItemCounts(filters)
+
+	out := make(chan []*int, 4)
+	go func() {
+		defer unsubscribe()
+		defer close(out)
+
+		for counts := last; ; {
+			select {
+			case out <- counts:
+			case <-ctx.Done():
+				return
+			}
+			// Wait for a change that alters a number. Batches that are already
+			// waiting are answered by one read.
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case _, ok := <-eventCh:
+					if !ok {
+						return
+					}
+				}
+				for len(eventCh) > 0 {
+					<-eventCh
+				}
+				counts = r.CoreResolver.ItemCounts(filters)
+				if !slices.EqualFunc(counts, last, equalCount) {
+					break
+				}
+			}
+			last = counts
+		}
+	}()
+
+	return out, nil
+}
+
+// equalCount compares two counts; nil is a filter that cannot be answered.
+func equalCount(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 // Item returns ItemResolver implementation.

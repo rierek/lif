@@ -1,0 +1,74 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './toast-region.stories';
+
+<Meta of={Stories} />
+
+# ToastRegion
+
+## Purpose
+
+Where messages appear: a live region fixed at the foot of the page.
+
+`AppShell` holds the one region, empty from the start; every `Toast` places itself in it, and the next one takes its place. It takes no room and no clicks itself.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ToastRegion["ToastRegion (Layout)"]:::self
+  AppShell["AppShell (Layout)"]
+  ToastRegion --> AppShell
+  Toast["Toast (Molecule)"]
+  ToastRegion --> Toast
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A screen reader announces text only in a live region that was there before the text, so the region is always mounted and the message comes in later (beans-sig8 review).
+- One region for the app, not one per page: a view is deleted from the sidebar on any page, and two places would let two messages lie on each other (beans-72in review).
+- On a desktop it keeps the left edge it has in the page, so it follows the navigation whether that is 256 px or 56 px wide; on a phone it spans the width above the bottom bar.
+
+### Information
+
+One look. It has no props.
+
+## Variants
+
+### WithToast
+
+#### Purpose
+
+A message in the region.
+
+#### Preview
+
+<Canvas of={Stories.varWithToast} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+A `status` region. The messages inside it take no focus.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

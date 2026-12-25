@@ -6,7 +6,7 @@ type DisclosureProps = {
   children: ReactNode;
   /**
    * `lines` (default): two lines, the button shows the rest in place (Show more, Show less). `preview`: about twelve lines that fade
-   * out, the button calls `onOpen` (the whole in a dialog); from a wide container (`@3xl`) the whole shows and the button is gone.
+   * out, the button calls `onOpen` (the whole in a dialog); from a wide container (`@columns`) the whole shows and the button is gone.
    */
   form?: 'lines' | 'preview';
   /** `preview`: opens the whole elsewhere. */
@@ -28,7 +28,8 @@ export function Disclosure({ children, form = 'lines', onOpen, openLabel = 'Show
   useLayoutEffect(() => {
     const outer = box.current;
     if (!outer || more) return;
-    const measure = () => setCut(outer.scrollHeight > outer.clientHeight + 1);
+    // The preview measures the layout height of its content: the hit area a small button adds below itself is no content.
+    const measure = () => setCut((inner.current?.offsetHeight ?? outer.scrollHeight) > outer.clientHeight + 1);
     const watch = new ResizeObserver(measure);
     watch.observe(outer);
     if (inner.current) watch.observe(inner.current);
@@ -52,12 +53,12 @@ export function Disclosure({ children, form = 'lines', onOpen, openLabel = 'Show
   }
   return (
     <div className="grid grid-cols-1 gap-2">
-      <div ref={box} className="relative max-h-72 overflow-hidden @3xl:max-h-none @3xl:overflow-visible">
+      <div ref={box} className="relative max-h-72 overflow-hidden @columns:max-h-none @columns:overflow-visible">
         <div ref={inner}>{children}</div>
-        {cut && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-drawer to-transparent @3xl:hidden" />}
+        {cut && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-drawer to-transparent @columns:hidden" />}
       </div>
       {cut && (
-        <div className="justify-self-start @3xl:hidden">
+        <div className="justify-self-start @columns:hidden">
           <Button ref={openRef} appearance="outline" size="small" onClick={onOpen}>
             {openLabel}
           </Button>

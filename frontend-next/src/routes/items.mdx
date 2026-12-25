@@ -24,10 +24,14 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Items["Items (Page)"]:::self
+  Announce["Announce (Atom)"]
+  Announce --> Items
+  BulkBar["BulkBar (Organism)"]
+  BulkBar --> Items
   Button["Button (Atom)"]
-  Button --> Items
-  HelpDialog["HelpDialog (Organism)"]
-  HelpDialog --> Items
+  Button -->|"label=Help (?), aria-keyshortcuts=?"| Items
+  ItemActionFlow["ItemActionFlow (Page)"]
+  ItemActionFlow --> Items
   ItemDetails["ItemDetails (Page)"]
   ItemDetails --> Items
   ItemsList["ItemsList (Page)"]
@@ -35,7 +39,7 @@ flowchart LR
   ItemToolbar["ItemToolbar (Organism)"]
   ItemToolbar --> Items
   PageHeader["PageHeader (Layout)"]
-  PageHeader -->|"title=Items"| Items
+  PageHeader -->|"keepTitle=true"| Items
   RoadmapView["RoadmapView (Page)"]
   RoadmapView --> Items
   SplitView["SplitView (Layout)"]
@@ -63,6 +67,7 @@ flowchart LR
 - No status or type name in the Roadmap code: lines, containers, done work and the active status come from the workflow traits (rank, archive, roadmap) in `src/lib/roadmap.ts`.
 - The header and the toolbar are the page's, one for both views, so they stand at once on a direct visit to the Roadmap view; only the tree loads on demand and shows "Loading" until it is there. The side sheet and its content and the help dialog load on first use too.
 - The count in the toolbar is that of the search and filters, the same in both views.
+- Delete (beans-saaw, beans-sig8): every item row has a menu with Delete last, in the danger colour, and so has the drawer, right of the ID. Both open one dialog that the page owns and loads on first use, together with the Undo message that follows. The dialog asks the server what the delete changes and sends the delete with the etag it read; the page then closes the sheet of the item and puts the focus on the list. The Trash is its own place in the navigation (`/trash`).
 - The columns follow the room of the list, not of the window: a docked side sheet takes room from it, and a narrow list hides Type, Priority and ID.
 - Stacked drawers (beans-syrb, owner picks D2, F1, P2 of beans-xfn3): children, Blocked by, Blocking and the parent are links; a click opens the item as a further drawer, Ctrl or Cmd click and the middle button open a new tab. The stack is `item` repeated in the URL, so Back closes the newest drawer and a reload restores the stack. Beside the list the newest two drawers stand in full when the page area (list and side column together, not the window) keeps the list at 22rem or more beside them (one otherwise; at 1440px that is two with the navigation collapsed, one expanded) and older steps fold to spines; a click in an older drawer or on a spine drops every drawer to its right. Expanded, the open item takes the width with the path above its title. On a phone the stack is a bottom sheet with the older steps above it. A list row over a deeper stack makes that item the only step.
 
@@ -212,11 +217,109 @@ A search that finds nothing in the Roadmap view: what was asked and the way out.
 
 None recorded.
 
+### NoMatches
+
+#### Purpose
+
+A search that finds nothing in the List: the headline "No items found", one sentence with the search and the number of items searched, and one action.
+
+#### Preview
+
+<Canvas of={Stories.stateNoMatches} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Palette
+
+#### Purpose
+
+The command palette opened from the search box, with no text.
+
+#### Preview
+
+<Canvas of={Stories.statePalette} />
+
+#### Decisions & Information
+
+Actions stand before items; a row exists only when its action is built (D123).
+
+### PaletteSearch
+
+#### Purpose
+
+A text in the palette: matching actions, then items.
+
+#### Preview
+
+<Canvas of={Stories.statePaletteSearch} />
+
+#### Decisions & Information
+
+Items come from the server search 200 ms after the last key; an ID match stands first; at most eight, then "Show all".
+
+### PaletteTheme
+
+#### Purpose
+
+The step that chooses the theme.
+
+#### Preview
+
+<Canvas of={Stories.statePaletteTheme} />
+
+#### Decisions & Information
+
+None recorded.
+
+### PaletteItem
+
+#### Purpose
+
+The palette over an open item: what it acts on and the actions that are built.
+
+#### Preview
+
+<Canvas of={Stories.statePaletteItem} />
+
+#### Decisions & Information
+
+The item is the one a single key would act on; a row the rules refuse stays and says why. Writing rows are off under one reason while nothing can be written.
+
+### PaletteStatus
+
+#### Purpose
+
+A step of the palette: a value of the item is chosen and written at once.
+
+#### Preview
+
+<Canvas of={Stories.statePaletteStatus} />
+
+#### Decisions & Information
+
+A write closes the palette and offers Undo in a message; a refusal keeps the step.
+
+### PaletteSelection
+
+#### Purpose
+
+The palette while rows are checked: the same steps for all of them.
+
+#### Preview
+
+<Canvas of={Stories.statePaletteSelection} />
+
+#### Decisions & Information
+
+Each value says how many items it changes. A pick is the one write of the bulk bar: the palette closes, the bar shows the result and Undo.
+
 ## Accessibility
 
-Landmarks from the AppShell (`aside`, `banner`, `main`); one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. A relation opened from the sheet gives the focus to the title of the new drawer; closing it gives the focus to the title of the drawer below. A spine is a button named "Back to" and the title of the step, and in the expanded view the steps of the path are buttons in a navigation named Path. On a phone the side sheet is a modal bottom sheet over the list.
+Landmarks from the AppShell (`aside`, `banner`, `main`); the search box "Find an item or action" is the first stop of the top bar, `Mod+K` (and `:` outside a text field) opens the command palette from anywhere, `?` the legend and keys; one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. A relation opened from the sheet gives the focus to the title of the new drawer; closing it gives the focus to the title of the drawer below. A spine is a button named "Back to" and the title of the step, and in the expanded view the steps of the path are buttons in a navigation named Path. On a phone the side sheet is a modal bottom sheet over the list.
 
-In Roadmap the tree is a `treegrid` named Roadmap with one tab stop: j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item or folds a group, Escape clears the search or closes the item, `?` opens the help with these keys. The side sheet takes the focus at its title and returns it to the row.
+In Roadmap the tree is a `treegrid` named Roadmap with one tab stop: j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item or folds a group, Escape clears the search or closes the item, the help lists these keys. The side sheet takes the focus at its title and returns it to the row.
 
 ### Interactions
 
@@ -229,6 +332,12 @@ The switch from List to Roadmap and back, and every Roadmap row opening its deta
 A relation row of the open drawer opening that item as a further drawer, and Escape closing the newest:
 
 <Canvas of={Stories.interactionItemDive} />
+
+Delete from the menu of a row (a dialog that names the links, then the row leaves and a message offers Undo), and from the item menu of the drawer (the dialog opens over the drawer; Cancel keeps it):
+
+<Canvas of={Stories.interactionDeleteRow} />
+
+<Canvas of={Stories.interactionDeleteFromDrawer} />
 
 ## URL and data
 

@@ -9,23 +9,6 @@ export interface TreeKeyRow {
   open: boolean;
 }
 
-/**
- * The keys of a tree grid, for the handler and for the help, so the two cannot differ. Enter and Space belong to the row itself
- * (GridRow `onOpen`); the rest the handler below takes.
- */
-export const TREE_KEYS: readonly { keys: readonly string[]; action: string }[] = [
-  { keys: ['j', '↓'], action: 'Move down' },
-  { keys: ['k', '↑'], action: 'Move up' },
-  { keys: ['l', '→'], action: 'Unfold; on an open row, go to its first row' },
-  { keys: ['h', '←'], action: 'Fold; on a folded row, go to its parent' },
-  { keys: ['Enter', 'Space'], action: 'Open the item; on a group, fold it' },
-  { keys: ['g', 'Home'], action: 'Go to the first row' },
-  { keys: ['G', 'End'], action: 'Go to the last row' },
-  { keys: ['PageUp', 'PageDown'], action: 'Move ten rows' },
-  { keys: ['Esc'], action: 'Clear the search, else close the item' },
-  { keys: ['?'], action: 'This help' }
-];
-
 const NAV = new Set(['j', 'k', 'h', 'l', 'g', 'G', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 
 export interface TreeKeyDeps<R extends TreeKeyRow> {
@@ -39,13 +22,11 @@ export interface TreeKeyDeps<R extends TreeKeyRow> {
   setOpen: (row: R, open: boolean) => void;
   /** Escape: returns true when it did something (cleared the search, closed the item). */
   escape: () => boolean;
-  /** `?` from anywhere on the page. */
-  help: () => void;
 }
 
 /**
- * The keyboard of a tree grid: j k h l g G, the arrows, Home, End and the page keys move and fold the cursor row; Escape clears or
- * closes; `?` opens the help from anywhere on the page, and a move key while nothing has focus brings the cursor row into focus.
+ * The keyboard of a tree grid (the `tree.…` entries of the interaction map): j k h l g G, the arrows, Home, End and the page keys move
+ * and fold the cursor row; Escape clears or closes; a move key while nothing has focus brings the cursor row into focus.
  * Returns the handler for the grid's `onKeyDown`; the rows carry their key in `data-key`.
  */
 export function useTreeKeys<R extends TreeKeyRow>(deps: TreeKeyDeps<R>) {
@@ -114,10 +95,7 @@ export function useTreeKeys<R extends TreeKeyRow>(deps: TreeKeyDeps<R>) {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement;
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.isContentEditable) return;
-      if (event.key === '?') {
-        event.preventDefault();
-        d.help();
-      } else if ((target === document.body || target === document.documentElement) && NAV.has(event.key) && d.current) {
+      if ((target === document.body || target === document.documentElement) && NAV.has(event.key) && d.current) {
         // Nothing has focus: the key moves from the cursor row.
         if (onKey(event.key, d.current)) event.preventDefault();
       }

@@ -51,7 +51,7 @@ test.describe('shell layout', () => {
   test('lists only the destinations that exist in the build', async ({ app }, testInfo) => {
     await app.goto('/items');
     // A phone shows no navigation while there is one place only.
-    expect(await app.shell.navLinkNames()).toEqual(testInfo.project.name === 'phone' && !PHONE_NAVIGATION ? [] : ['Items']);
+    expect(await app.shell.navLinkNames()).toEqual(testInfo.project.name === 'phone' && !PHONE_NAVIGATION ? [] : ['Items', 'Trash']);
     // Every link of the navigation leads to a route that renders.
     for (const href of await app.shell.navigation().getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {
       const res = await app.page.request.get(new URL(href, app.url('/')).href);

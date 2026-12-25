@@ -184,8 +184,14 @@ exit.`,
 		// since ItemFilter (a generated GraphQL type) does not carry them (AC1/AC2).
 		items = filterByWhere(items, listWhere)
 
-		// Sort items
-		sortItems(items, listSort, listDesc, cfg)
+		// Sort items. A searched ID stays first unless the user chose an order.
+		arrange := func(b []*item.Item) {
+			sortItems(b, listSort, listDesc, cfg)
+			if listSearch != "" && listSort == "" && !listDesc {
+				core.HoistID(b, listSearch)
+			}
+		}
+		arrange(items)
 
 		// -i: choose one hit and show it as `lif show` does.
 		if listInteractive {
@@ -239,13 +245,8 @@ exit.`,
 			}
 		}
 
-		// Create sort function for tree building
-		sortFn := func(b []*item.Item) {
-			sortItems(b, listSort, listDesc, cfg)
-		}
-
 		// Build tree
-		tree := ui.BuildTree(items, allItems, sortFn, implicitStatuses)
+		tree := ui.BuildTree(items, allItems, arrange, implicitStatuses)
 
 		if len(tree) == 0 {
 			fmt.Println(ui.Muted.Render("No items found. Create one with: lif create <title>"))

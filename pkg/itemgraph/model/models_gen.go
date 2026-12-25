@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/views"
 )
 
 // Lightweight status for tracking which items have running agents
@@ -189,6 +190,19 @@ type CreateItemInput struct {
 	Prefix *string `json:"prefix,omitempty"`
 }
 
+// An extra front matter key to write, with its string value
+type ExtraKeyInput struct {
+	Key string `json:"key"`
+	// At most 65536 bytes
+	Value string `json:"value"`
+}
+
+// An extra front matter key in use and the number of items carrying it
+type ExtraKeyUse struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
 // Input for attaching a file or directory as context to an agent message.
 type FileAttachmentInput struct {
 	// Relative file or directory path
@@ -233,6 +247,13 @@ type ItemChangeEvent struct {
 	Items []*item.Item `json:"items,omitempty"`
 	// ID of the item that changed (empty for INITIAL_SNAPSHOT events)
 	ItemID string `json:"itemId"`
+}
+
+// One change of updateItems: the item and its update. The update's ifMatch is
+// checked against this item.
+type ItemChangeInput struct {
+	ID    string           `json:"id"`
+	Input *UpdateItemInput `json:"input"`
 }
 
 // Filter options for querying items
@@ -300,6 +321,12 @@ type ItemFilter struct {
 	// blocker counts), not in progress, draft or in an archive status, no scrapped or completed ancestor, and not a container
 	// type. It is added to the other fields of the filter; with `isBlocked: true` nothing can match.
 	Ready *bool `json:"ready,omitempty"`
+	// Include only the items that may become the parent of all of these items: valid parent type, not one of them, not a descendant of one of them, not in an archive status. An unknown ID is an error.
+	EligibleParentFor []string `json:"eligibleParentFor,omitempty"`
+	// Include only the items that may become the parent of a new item of this type (the type rule and the archive rule of eligibleParentFor, nothing to exclude). An unknown type counts as the lowest rank, as everywhere else.
+	EligibleParentForType *string `json:"eligibleParentForType,omitempty"`
+	// Include only the items that may be a blocking or blocked-by target of this item: not the item, not its descendants, not its ancestors. An unknown ID is an error.
+	EligibleLinkFor *string `json:"eligibleLinkFor,omitempty"`
 }
 
 type Mutation struct {
@@ -344,6 +371,16 @@ type ReplaceOperation struct {
 	Old string `json:"old"`
 	// Replacement text (can be empty to delete the matched text)
 	New string `json:"new"`
+}
+
+// The saved views of the project as one versioned whole.
+type SavedViews struct {
+	// In sidebar order
+	Views []*views.View `json:"views"`
+	// The view `/` opens; null for none
+	Home *string `json:"home,omitempty"`
+	// Hash of the file content; setViews takes it as ifMatch
+	Version string `json:"version"`
 }
 
 // Tracks real-time activity of a running subagent (Agent tool invocation)
@@ -393,6 +430,10 @@ type UpdateItemInput struct {
 	RemoveBlockedBy []string `json:"removeBlockedBy,omitempty"`
 	// Fractional index for manual ordering (used by board drag-and-drop)
 	Order *string `json:"order,omitempty"`
+	// Extra keys to write; reserved front matter fields are refused
+	SetExtra []*ExtraKeyInput `json:"setExtra,omitempty"`
+	// Extra keys to remove; a key the item lacks is ignored. A key must not be in setExtra too
+	UnsetExtra []string `json:"unsetExtra,omitempty"`
 	// ETag for optimistic concurrency control (optional)
 	IfMatch *string `json:"ifMatch,omitempty"`
 }

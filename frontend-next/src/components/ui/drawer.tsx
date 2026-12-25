@@ -30,7 +30,8 @@ const ExpandContext = createContext<ExpandContextValue | null>(null)
 /** Whether the panel around the reader is docked: the header takes its inset from it. */
 const DockedContext = createContext(false)
 
-// z-40: above a sticky header of the app (z-30), below the menus and tooltips that open from inside a drawer (z-50).
+// z-40: above a sticky header of the app (z-30), below a dialog that opens from inside a drawer (z-45) and the menus
+// and tooltips that open from inside either (z-50).
 const viewportVariants = cva("fixed inset-0 z-40 flex", {
   variants: {
     side: {

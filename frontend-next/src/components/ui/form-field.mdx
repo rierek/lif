@@ -1,0 +1,71 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './form-field.stories';
+
+<Meta of={Stories} />
+
+# FormField
+
+## Purpose
+
+A label above one control, or above a group of controls it names, with an optional hint the control is described by.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  FormField["FormField (Molecule)"]:::self
+  Text["Text (Atom)"]
+  Text -->|"variant=meta, variant=label"| FormField
+  ExtraKeysField["ExtraKeysField (Molecule)"]
+  FormField -->|"label=Extra keys"| ExtraKeysField
+  ItemCloseDialog["ItemCloseDialog (Organism)"]
+  FormField -->|"label=Summary, hint=Added to the end of the description., label=Commit"| ItemCloseDialog
+  ItemEditForm["ItemEditForm (Organism)"]
+  FormField -->|"label=Title, label=Type, label=Priority"| ItemEditForm
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Named after the UI catalogue; it is not the FEK `form-field`, which binds TanStack Form, the markdown editor and Callout (reuse ladder: too much for a dialog field).
+
+## Variants
+
+### Group
+
+#### Purpose
+
+Several controls (menus, pills, buttons): the label names a `group`.
+
+#### Preview
+
+<Canvas of={Stories.varGroup} />
+
+#### Decisions & Information
+
+None recorded.
+
+
+## States
+
+None.
+
+## Accessibility
+
+A field is named by its `<label>`; the hint is its `aria-describedby`. A group is named by `aria-labelledby`.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

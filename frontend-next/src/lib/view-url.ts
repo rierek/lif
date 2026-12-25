@@ -28,18 +28,20 @@ export interface PageSettings {
   fold: boolean;
   /** Roadmap: the progress columns (bar, percentage, done of all) show. */
   progress: boolean;
+  /** The ID of the open saved view (`saved=<id>`); it says which view the list is compared with. */
+  saved: string | null;
 }
 
-const PAGE_KEYS = ['view', 'hidedone', 'fold', 'progress'];
+const PAGE_KEYS = ['view', 'hidedone', 'fold', 'progress', 'saved'];
 
 /**
- * The page settings ride in the view string beside the data-view parameters: `view=roadmap`, `hidedone=1`, `fold=0`, `progress=0`.
+ * The page settings ride in the view string beside the data-view parameters: `view=roadmap`, `hidedone=1`, `fold=0`, `progress=0`, `saved=<id>`.
  * (The router's `view` search key holds that whole string; this `view` is one parameter inside it.)
  */
 export const readPage = (search: ViewSearch): PageSettings => {
   const params = new URLSearchParams(search.view ?? '');
   const view = ITEMS_VIEWS.find((name) => name === params.get('view')) ?? ITEMS_VIEWS[0];
-  return { view, hideDone: params.get('hidedone') === '1', fold: params.get('fold') !== '0', progress: params.get('progress') !== '0' };
+  return { view, hideDone: params.get('hidedone') === '1', fold: params.get('fold') !== '0', progress: params.get('progress') !== '0', saved: params.get('saved') };
 };
 
 /** `search` with the page settings written into its view string; a default leaves no parameter. */
@@ -50,6 +52,7 @@ export const withPage = (search: ViewSearch, settings: PageSettings): ViewSearch
   if (settings.hideDone) params.set('hidedone', '1');
   if (!settings.fold) params.set('fold', '0');
   if (!settings.progress) params.set('progress', '0');
+  if (settings.saved) params.set('saved', settings.saved);
   return { ...search, view: params.toString() || undefined };
 };
 

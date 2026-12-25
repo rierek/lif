@@ -7,7 +7,7 @@ import * as Stories from './item-content.stories';
 
 ## Purpose
 
-The whole item, read only: state, properties, relations, description, attachments and file.
+The whole item: state, properties, relations, description, attachments and file. It is read only but for the task boxes of the description: a click on one writes the body with its marker switched, on the version shown. While that write runs no box takes another click. A refused or unanswered write takes the tick back and says why under the text, also after the person left and came back, and in the edit form while that is open; a text that changed meanwhile shows the current one. While a tick runs, the status can be picked and the form closes without a question. The boxes are off while the list is not live, the item has a conflict or an unfinished save, or the text is older than the stored item.
 
 The side sheet of the items page shows it; the host mounts it anew per item (`key={id}`) and gives the navigation.
 
@@ -33,7 +33,7 @@ flowchart LR
   Breadcrumb["Breadcrumb (Molecule)"]
   Breadcrumb -->|"label=Ancestors"| ItemContent
   DescriptionList["DescriptionList (Molecule)"]
-  DescriptionList -->|"size=small"| ItemContent
+  DescriptionList --> ItemContent
   DescriptionModal["DescriptionModal (Organism)"]
   DescriptionModal --> ItemContent
   DetailGrid["DetailGrid (Layout)"]
@@ -54,6 +54,8 @@ flowchart LR
   Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
   StatusLabel["StatusLabel (Molecule)"]
   StatusLabel -->|"size=large"| ItemContent
+  TaskNote["TaskNote (Molecule)"]
+  TaskNote -->|"ground=bg-drawer, ground=bg-modal"| ItemContent
   Text["Text (Atom)"]
   Text -->|"variant=id, variant=body, role=status"| ItemContent
   Timestamp["Timestamp (Atom)"]

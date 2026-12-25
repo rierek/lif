@@ -7,7 +7,7 @@ import * as Stories from './gated-markdown.stories';
 
 ## Purpose
 
-The Markdown of an item; an image, video or PDF from another origin waits behind a placeholder until a person loads it.
+The Markdown of an item; an image, video or PDF embed from another origin waits behind a button until a person loads it, the ID of another item is a link to it, and a host can let a person tick the task boxes.
 
 ItemContent shows it in the description preview, DescriptionModal in the dialog.
 
@@ -26,6 +26,10 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   GatedMarkdown["GatedMarkdown (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, size=small"| GatedMarkdown
+  DescriptionEditor["DescriptionEditor (Molecule)"]
+  GatedMarkdown --> DescriptionEditor
   DescriptionModal["DescriptionModal (Organism)"]
   GatedMarkdown -->|"readingWidth=true"| DescriptionModal
   ItemContent["ItemContent (Organism)"]
@@ -45,19 +49,67 @@ Gated or loaded embeds.
 
 ## Variants
 
-None.
+### varItemLinks
+
+#### Purpose
+
+The ID of another item of the store, in text or as a whole code span, is a link to it.
+
+#### Preview
+
+<Canvas of={Stories.varItemLinks} />
+
+#### Decisions & Information
+
+The ID stays the visible text and the title of the item is the tooltip (D91). The open item and an unknown token stay text. A plain click opens the item in the host; a click with a modifier or another button is the browser's.
+
+### varTaskBoxes
+
+#### Purpose
+
+With `onTaskToggle` a click on a task box, or on its line of text, reports the offset of its marker in `source`.
+
+#### Preview
+
+<Canvas of={Stories.varTaskBoxes} />
+
+#### Decisions & Information
+
+The component writes nothing and keeps no state of the box: the host switches the marker in `source` and passes the new text. The offset counts in `source` as it stands, CRLF line ends included. A box written in a code block is text.
 
 ## States
 
-None.
+### TaskBoxesOff
+
+#### Purpose
+
+Without `onTaskToggle` the boxes show their state and take no click.
+
+#### Preview
+
+<Canvas of={Stories.stateTaskBoxesOff} />
+
+#### Decisions & Information
+
+The host says why, next to the text.
 
 ## Accessibility
 
-The placeholder is a link naming the host ("Load image from example.org"); one click loads that one embed.
+A task box is named by the text of its task. Under a coarse pointer the line of a box is at least 44px high.
+
+The placeholder is a button naming the host ("Load image from example.org"); one click loads that one embed. Around an image inside a link no button stands: the link carries the same name and loads the image on its first activation.
 
 One click loads that one embed.
 
 <Canvas of={Stories.interactionLoad} />
+
+An image inside a link: the first activation loads it.
+
+<Canvas of={Stories.interactionLoadInLink} />
+
+Where the link leads to a remote medium, the first activation loads the image only; the preview of the target takes a second one.
+
+<Canvas of={Stories.interactionLoadInMediaLink} />
 
 ## Properties
 

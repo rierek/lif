@@ -1,0 +1,119 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './description-field.stories';
+
+<Meta of={Stories} />
+
+# DescriptionField
+
+## Purpose
+
+The description in the edit form: its label, the Markdown editor and a line that counts the tasks. The editor loads when the form opens; until then, and when it does not load, the same text stands in a plain text area. It holds no draft: the host gives the text and takes each change.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DescriptionField["DescriptionField (Molecule)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert --> DescriptionField
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| DescriptionField
+  DescriptionEditor["DescriptionEditor (Molecule)"]
+  DescriptionEditor --> DescriptionField
+  Text["Text (Atom)"]
+  Text -->|"variant=label, variant=meta"| DescriptionField
+  TextField["TextField (Atom)"]
+  TextField -->|"fill=true, aria-label=Description"| DescriptionField
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  DescriptionField --> ItemSideSheet
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- D122 of beans-rx6c: one form, one Save; the draft lives in the edit session, so there is no stored copy yet.
+- Wide, the box fills the height the form leaves; in one column it grows with its text to half the screen.
+
+## Variants
+
+None.
+
+## States
+
+### Empty
+
+#### Purpose
+
+No text yet: the placeholder says how to start.
+
+#### Preview
+
+<Canvas of={Stories.stateEmpty} />
+
+#### Decisions & Information
+
+None recorded.
+
+### TextLoading
+
+#### Purpose
+
+The text of the item is still on its way.
+
+#### Preview
+
+<Canvas of={Stories.stateTextLoading} />
+
+#### Decisions & Information
+
+None recorded.
+
+### TextFailed
+
+#### Purpose
+
+The text of the item did not load: why, and a way to ask again. Saving the other fields still works.
+
+#### Preview
+
+<Canvas of={Stories.stateTextFailed} />
+
+#### Decisions & Information
+
+None recorded.
+
+### FieldOff
+
+#### Purpose
+
+The item left the list: the text stays and can be selected, but takes no typing.
+
+#### Preview
+
+<Canvas of={Stories.stateFieldOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A group "Description" holding a text box of that name, described by the line under it. In a list Tab indents; Escape, then Tab, leaves the text. Escape never closes the form around it. Remote images and embeds load only on request.
+
+<Canvas of={Stories.interactionEscape} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

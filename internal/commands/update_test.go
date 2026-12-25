@@ -6,12 +6,14 @@ package commands
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
@@ -496,6 +498,31 @@ func TestUpdateCmdReparentsSeveralItems(t *testing.T) {
 	}
 }
 
+func TestUpdateCmdNewParentClearsOrder(t *testing.T) {
+	setupUpdateTest(t)
+	batchUpdateFixtures(t)
+	for _, id := range []string{"beans-test1", "beans-upt02"} {
+		b, err := core.Get(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.Order = "V"
+		if err := core.Update(b, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, _, err := runRootInDir(t, core.Root(), "update", "--parent", "beans-upe01", "beans-test1"); err != nil {
+		t.Fatalf("update error = %v", err)
+	}
+	if got := diskItem(t, "beans-test1"); got.Parent != "beans-upe01" || got.Order != "" {
+		t.Errorf("reparented item: parent = %q, order = %q, want beans-upe01 and none", got.Parent, got.Order)
+	}
+	if got := diskItem(t, "beans-upt02").Order; got != "V" {
+		t.Errorf("untouched item: order = %q, want V", got)
+	}
+}
+
 func TestUpdateCmdBatchWritesNothingOnUnknownID(t *testing.T) {
 	setupUpdateTest(t)
 	batchUpdateFixtures(t)
@@ -519,6 +546,114 @@ func TestUpdateCmdBatchPreflightsParent(t *testing.T) {
 	}
 	if got := diskItem(t, "beans-test1").Parent; got != "" {
 		t.Errorf("beans-test1 parent = %q, want empty", got)
+	}
+}
+
+// A batch with one item that passes and one that is refused for another reason
+// each (a parent rule, a stale etag) writes nothing and, in JSON mode, reports
+// the first refusal by its code.
+func TestUpdateCmdBatchMixedRefusalWritesNothing(t *testing.T) {
+	setupUpdateTest(t)
+	batchUpdateFixtures(t)
+
+	stdout, _, err := runRootInDir(t, core.Root(), "update", "--json", "--parent", "beans-upe01", "beans-test1", "beans-upm01", "beans-upt02")
+	if err == nil {
+		t.Fatal("err = nil, want the refusal of beans-upm01")
+	}
+	var doc map[string]any
+	if jerr := json.Unmarshal([]byte(stdout), &doc); jerr != nil {
+		t.Fatalf("stdout %q is not one JSON document: %v", stdout, jerr)
+	}
+	if doc["code"] != output.ErrValidation || !strings.Contains(fmt.Sprint(doc["error"]), "beans-upm01") {
+		t.Errorf("document = %v, want VALIDATION_ERROR naming beans-upm01", doc)
+	}
+	for _, id := range []string{"beans-test1", "beans-upt02"} {
+		if got := diskItem(t, id).Parent; got != "" {
+			t.Errorf("%s parent = %q, want empty: a refusal elsewhere writes nothing", id, got)
+		}
+	}
+}
+
+// A link removed by lif update goes from both files, whichever one declares it:
+// here only the waiting item's file does.
+func TestUpdateCmdRemovesALinkFromBothFiles(t *testing.T) {
+	for _, tc := range []struct{ name, flag, on, target string }{
+		{"remove-blocking", "--remove-blocking", "beans-test1", "beans-upt02"},
+		{"remove-blocked-by", "--remove-blocked-by", "beans-upt02", "beans-test1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupUpdateTest(t)
+			batchUpdateFixtures(t)
+			waiting, err := core.Get("beans-upt02")
+			if err != nil {
+				t.Fatal(err)
+			}
+			waiting.BlockedBy = []string{"beans-test1"}
+			if err := core.Update(waiting, nil); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, _, err := runRootInDir(t, core.Root(), "update", tc.flag, tc.target, tc.on); err != nil {
+				t.Fatalf("update error = %v", err)
+			}
+			if got := diskItem(t, "beans-upt02").BlockedBy; len(got) != 0 {
+				t.Errorf("beans-upt02 blocked_by = %v, want none", got)
+			}
+			if got := diskItem(t, "beans-test1").Blocking; len(got) != 0 {
+				t.Errorf("beans-test1 blocking = %v, want none", got)
+			}
+		})
+	}
+}
+
+// Adding a link that the other item's file already declares is refused and
+// writes nothing, whichever flag names it.
+func TestUpdateCmdRefusesALinkTheOtherFileDeclares(t *testing.T) {
+	for _, flag := range []string{"--blocking", "--blocked-by"} {
+		t.Run(flag, func(t *testing.T) {
+			setupUpdateTest(t)
+			batchUpdateFixtures(t)
+			// --blocking: only the waiting item's file declares the link.
+			// --blocked-by: only the blocker's file declares it.
+			args := []string{"update", "--blocking", "beans-upt02", "beans-test1"}
+			declaring, declare := "beans-upt02", func(b *item.Item) { b.BlockedBy = []string{"beans-test1"} }
+			if flag == "--blocked-by" {
+				args = []string{"update", "--blocked-by", "beans-test1", "beans-upm01", "beans-upt02"}
+				declaring, declare = "beans-test1", func(b *item.Item) { b.Blocking = []string{"beans-upt02"} }
+			}
+			b, err := core.Get(declaring)
+			if err != nil {
+				t.Fatal(err)
+			}
+			declare(b)
+			if err := core.Update(b, nil); err != nil {
+				t.Fatal(err)
+			}
+			_, _, err = runRootInDir(t, core.Root(), args...)
+			if err == nil || !strings.Contains(err.Error(), "beans-test1 already blocks beans-upt02") {
+				t.Fatalf("err = %v, want the already-blocks refusal", err)
+			}
+			if got := diskItem(t, "beans-upm01").BlockedBy; len(got) != 0 {
+				t.Errorf("beans-upm01 blocked_by = %v: a refusal elsewhere writes nothing", got)
+			}
+		})
+	}
+}
+
+func TestNamesIDMatchesWholeIDs(t *testing.T) {
+	for _, tc := range []struct {
+		text, id string
+		want     bool
+	}{
+		{"beans-ab: cannot have a parent", "beans-ab", true},
+		{"cycle: beans-ab -> beans-cd", "beans-ab", true},
+		{"item beans-abc is wrong", "beans-ab", false},
+		{"x-beans-ab", "beans-ab", false},
+		{"", "beans-ab", false},
+	} {
+		if got := namesID(tc.text, tc.id); got != tc.want {
+			t.Errorf("namesID(%q, %q) = %v, want %v", tc.text, tc.id, got, tc.want)
+		}
 	}
 }
 

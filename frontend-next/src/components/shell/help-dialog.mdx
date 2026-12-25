@@ -7,9 +7,9 @@ import * as Stories from './help-dialog.stories';
 
 ## Purpose
 
-The legend of a list page: what the type icons, the status glyphs and the priority symbols mean and, in the Roadmap view, the keys of the tree.
+The legend and the keys of the app: what the type icons, the status glyphs and the priority symbols mean, and every built key of the interaction map (`src/lib/interactions.ts`), grouped by where it holds.
 
-Every list toolbar ends with its Help button. In the Roadmap view of the items page (`tree`) `?` opens it from anywhere on the page; the List view shows the plain legend.
+The root of the app owns it: `?` outside a text field opens it on every page, and the Help button of a toolbar does the same.
 
 ## Preview
 
@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   HelpDialog["HelpDialog (Organism)"]:::self
   Button["Button (Atom)"]
-  Button --> HelpDialog
+  Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
   DescriptionList["DescriptionList (Molecule)"]
   DescriptionList --> HelpDialog
   Icon["Icon (Atom)"]
@@ -40,8 +40,8 @@ flowchart LR
   Stack -->|"direction=row, align=center"| HelpDialog
   Text["Text (Atom)"]
   Text -->|"variant=body"| HelpDialog
-  Items["Items (Page)"]
-  HelpDialog --> Items
+  Root["Root (Page)"]
+  HelpDialog --> Root
   classDef self stroke-width:3px
 ```
 
@@ -49,7 +49,7 @@ flowchart LR
 
 ## Decisions & Information
 
-- Wave 7, an Organism on the FEK Dialog (catalogue 46). Types and statuses come from the workflow with their descriptions, the keys from `TREE_KEYS` in `src/lib/use-tree-keys.ts`, so handler and help cannot differ.
+- Wave 7, an Organism on the FEK Dialog (catalogue 46). Types and statuses come from the workflow with their descriptions, the keys from the interaction map (`src/lib/interactions.ts`), which a test holds against the handlers.
 - The lab's `/` (search) is left out: the FEK toolbar does not let a page open its search; an open point.
 
 ### Information
@@ -58,19 +58,7 @@ One look.
 
 ## Variants
 
-### Plain
-
-#### Purpose
-
-Without `tree`: title "Legend", types, statuses and priorities only (the List view).
-
-#### Preview
-
-<Canvas of={Stories.varPlain} />
-
-#### Decisions & Information
-
-None recorded.
+None.
 
 ## States
 

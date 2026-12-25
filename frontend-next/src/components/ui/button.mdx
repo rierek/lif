@@ -32,36 +32,90 @@ flowchart LR
   Button -->|"label=App settings"| AppSettingsMenu
   Breadcrumb["Breadcrumb (Molecule)"]
   Button -->|"appearance=link, size=small"| Breadcrumb
+  BulkPanel["BulkPanel (Molecule)"]
+  Button -->|"size=small, appearance=outline"| BulkPanel
   Chip["Chip (Molecule)"]
   Button -->|"size=small"| Chip
+  ConflictBanner["ConflictBanner (Molecule)"]
+  Button -->|"appearance=outline"| ConflictBanner
   CopyButton["CopyButton (Molecule)"]
-  Button -->|"appearance=link, size=small"| CopyButton
+  Button -->|"size=small"| CopyButton
+  DescriptionField["DescriptionField (Molecule)"]
+  Button -->|"appearance=outline"| DescriptionField
+  DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
+  Button -->|"appearance=danger"| DiscardChangesDialog
   Disclosure["Disclosure (Molecule)"]
   Button -->|"appearance=link, size=small, appearance=outline"| Disclosure
+  EmptyTrashDialog["EmptyTrashDialog (Organism)"]
+  Button -->|"appearance=outline, appearance=danger"| EmptyTrashDialog
+  ExtraKeysField["ExtraKeysField (Molecule)"]
+  Button -->|"size=small, appearance=link, label=Cancel adding a key"| ExtraKeysField
   FoundNothing["FoundNothing (Molecule)"]
   Button -->|"appearance=outline"| FoundNothing
+  GatedMarkdown["GatedMarkdown (Molecule)"]
+  Button -->|"appearance=outline, size=small"| GatedMarkdown
   GridRow["GridRow (Molecule)"]
   Button -->|"size=small"| GridRow
   GroupLabel["GroupLabel (Molecule)"]
   Button -->|"size=small"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
-  Button --> HelpDialog
+  Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
+  ItemCloseDialog["ItemCloseDialog (Organism)"]
+  Button -->|"type=submit, appearance=primary"| ItemCloseDialog
+  ItemDeleteDialog["ItemDeleteDialog (Organism)"]
+  Button -->|"appearance=danger"| ItemDeleteDialog
+  ItemEditForm["ItemEditForm (Organism)"]
+  Button -->|"appearance=link, type=submit, appearance=primary"| ItemEditForm
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
   Items["Items (Page)"]
-  Button --> Items
+  Button -->|"label=Help (?), aria-keyshortcuts=?"| Items
+  ItemSideSheet["ItemSideSheet (Organism)"]
+  Button -->|"size=small, label=Edit item"| ItemSideSheet
+  LoadFailed["LoadFailed (Molecule)"]
+  Button -->|"appearance=outline"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
+  PaletteItem["PaletteItem (Page)"]
+  Button -->|"appearance=outline, size=small"| PaletteItem
+  ParentField["ParentField (Molecule)"]
+  Button -->|"appearance=link, size=small, label=Remove parent"| ParentField
+  Popover["Popover (Molecule)"]
+  Button -->|"appearance=ghost"| Popover
   ReadyToggle["ReadyToggle (Molecule)"]
   Button -->|"label=Ready"| ReadyToggle
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
+  SavedViewBar["SavedViewBar (Molecule)"]
+  Button -->|"appearance=outline"| SavedViewBar
+  SavedViewHeader["SavedViewHeader (Organism)"]
+  Button -->|"appearance=outline, aria-haspopup=dialog"| SavedViewHeader
+  SavedViewList["SavedViewList (Molecule)"]
+  Button -->|"appearance=outline, size=small"| SavedViewList
+  SavedViewMenu["SavedViewMenu (Molecule)"]
+  Button -->|"size=small"| SavedViewMenu
+  SavedViewNameBox["SavedViewNameBox (Molecule)"]
+  Button -->|"appearance=outline"| SavedViewNameBox
+  SavedViewNav["SavedViewNav (Molecule)"]
+  Button -->|"label=Views, aria-haspopup=dialog"| SavedViewNav
+  SearchBox["SearchBox (Molecule)"]
+  Button -->|"appearance=outline, aria-keyshortcuts=Control+K Meta+K :"| SearchBox
   SideSheet["SideSheet (Molecule)"]
   Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
+  TagPicker["TagPicker (Molecule)"]
+  Button -->|"size=small, label=Cancel adding a tag, appearance=outline"| TagPicker
+  Toast["Toast (Molecule)"]
+  Button -->|"appearance=link, size=small, label=Dismiss"| Toast
+  TrashList["TrashList (Organism)"]
+  Button -->|"appearance=outline, size=small"| TrashList
+  ValueMenu["ValueMenu (Molecule)"]
+  Button --> ValueMenu
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
   Button -->|"label=View settings"| ViewSettingsMenu
   ViewSwitcher["ViewSwitcher (Molecule)"]
   Button --> ViewSwitcher
+  WriteNotice["WriteNotice (Molecule)"]
+  Button -->|"appearance=outline"| WriteNotice
   classDef self stroke-width:3px
 ```
 
@@ -74,11 +128,11 @@ flowchart LR
 - No pressed state of its own: a composer that needs one sets `aria-pressed` and a `data-pressed` look through `className` (ReadyToggle).
 - A native `<button>`, not Base UI Button: Base UI added about 2 KB gzip to the first load (review of wave 5).
 - Compact on a fine pointer, 44 px under a coarse pointer (owner pick 2026-12-19, DESIGN.md Layout).
-- A `link` button is text: no box, the height of its line, wrapped lines flush left (wave 6d: Show more, the ancestor steps, the copy id). At `size="small"` it has no enlarged hit area: it sits between lines of text, and the area would cover the rows beside it.
+- A `link` button is text: no box, the height of its line, wrapped lines flush left (wave 6d: Show more, the ancestor steps, the copy id). At `size="small"` it sits inside text and has no enlarged hit area: the area would cover the rows beside it. In the default size it is an action on its own (Show message, Undo): underlined, with a hit area of the control height.
 
 ### Information
 
-Hover washes the button (`ghost`, `outline`), underlines a `link`; focus shows the focus ring; `disabled` takes no click and recedes.
+Hover washes the button (`ghost`, `outline`), dims a `primary`, underlines a `link`; focus shows the focus ring; `disabled` takes no click and recedes.
 
 ## Variants
 
@@ -100,7 +154,7 @@ None recorded.
 
 #### Purpose
 
-The looks: ghost (quiet, the default), outline (framed), link (text only), danger (destructive).
+The looks: ghost (quiet, the default), outline (framed), primary (filled in the brand colour, the one filled look: the main action of a dialog), link (text only), danger (destructive, framed in the danger colour).
 
 #### Preview
 

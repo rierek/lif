@@ -1,0 +1,90 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './bulk-bar.stories';
+
+<Meta of={Stories} />
+
+# BulkBar
+
+## Purpose
+
+Changes the checked rows of the items table together: status, type, priority, tags, parent and links, with Undo of the last change.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  BulkBar["BulkBar (Organism)"]:::self
+  BulkLinkMenu["BulkLinkMenu (Molecule)"]
+  BulkLinkMenu -->|"direction=blockedBy, direction=blocking"| BulkBar
+  BulkPanel["BulkPanel (Molecule)"]
+  BulkPanel --> BulkBar
+  BulkParentMenu["BulkParentMenu (Molecule)"]
+  BulkParentMenu --> BulkBar
+  BulkTagMenu["BulkTagMenu (Molecule)"]
+  BulkTagMenu --> BulkBar
+  BulkValueMenu["BulkValueMenu (Molecule)"]
+  BulkValueMenu -->|"label=Status, label=Type, label=Priority"| BulkBar
+  Items["Items (Page)"]
+  BulkBar --> Items
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Each change is one `updateItems` with the etags of the rows; the server checks every item before the first write. A row the list has not caught up with counts as the bar's own last write left it, so a quick second change is not refused as foreign; a change from elsewhere still is.
+- A checked row that leaves the view is unchecked.
+- Desktop and tablet only; a phone has no boxes and no bar.
+
+## Variants
+
+None.
+
+## States
+
+### RowLeft
+
+#### Purpose
+
+A checked row left the view.
+
+#### Preview
+
+<Canvas of={Stories.stateRowLeft} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Stale
+
+#### Purpose
+
+The rows may be old.
+
+#### Preview
+
+<Canvas of={Stories.stateStale} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The bar is a region named "Bulk changes"; every menu is a button.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

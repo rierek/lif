@@ -1,0 +1,77 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './empty-trash-dialog.stories';
+
+<Meta of={Stories} />
+
+# EmptyTrashDialog
+
+## Purpose
+
+The Empty trash button and the confirmation behind it.
+
+The Trash page puts it in its header. Empty trash is the one step in the trash that cannot be undone.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  EmptyTrashDialog["EmptyTrashDialog (Organism)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, appearance=danger"| EmptyTrashDialog
+  Text["Text (Atom)"]
+  Text -->|"variant=body"| EmptyTrashDialog
+  Trash["Trash (Page)"]
+  EmptyTrashDialog --> Trash
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick (beans-o0w9): Empty trash asks first and says it cannot be undone.
+- The dialog names how many items go. The cut-off is the newest deletion the list showed: an item deleted afterwards stays.
+
+### Information
+
+The button is off while the trash is empty.
+
+## Variants
+
+None.
+
+## States
+
+### NothingToEmpty
+
+#### Purpose
+
+The trash is empty: the button is off.
+
+#### Preview
+
+<Canvas of={Stories.stateNothingToEmpty} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A modal dialog named "Empty the trash?"; focus goes back to the button when it closes without a confirm.
+
+<Canvas of={Stories.interactionCancel} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

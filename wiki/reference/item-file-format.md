@@ -35,7 +35,7 @@ Lif writes the fields in this order.
 | `priority` | string | none written | A name from the priority table. Empty counts as `normal`. |
 | `tags` | list | empty | Each tag lower case, trimmed, pattern `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`. |
 | `created_at`, `updated_at` | RFC 3339, UTC, seconds | now | If missing on load: the other field, else the file modification time. |
-| `order` | string | none | Fractional index in base62, last digit never `0`. Written by `lif order`, `lif create --order`, GraphQL `updateItem(order)`. |
+| `order` | string | none | Fractional index in base62, last digit never `0`. Written by `lif order`, `lif create --order`, GraphQL `updateItem(order)`. An update that gives the item a new parent writes it without `order`, unless that update sets one: the key belonged to the old siblings. |
 | `parent` | ID | none | At most one. |
 | `blocking`, `blocked_by` | list of IDs | empty | See [Relationships](#relationships). |
 
@@ -53,7 +53,7 @@ Defaults: status `todo`, type `task`, no priority written. Custom entries and th
 
 - `parent`: a single parent. On write, the parent rule (`parents` list or rank rule) applies ([Configuration](../configuration/types-and-statuses/#types-ranks-and-hierarchy-rules)).
 - `blocking` and `blocked_by`: two separate lists. A link is stored only in the file of the item you changed; the other side is not written. On read, Lif merges both directions. `lif check` does not report a difference between the two sides.
-- `lif delete` removes incoming references (`parent`, `blocking`, `blocked_by`) from other files.
+- `lif delete` moves the item to the trash and removes incoming references (`parent`, `blocking`, `blocked_by`) from other files. `lif trash restore` re-adds them as far as the linking item still exists.
 
 Meaning of blocked and ready: [Dependencies](../../features/dependencies/). Commands: [`lif next`](../commands/lif-next/), [`lif list`](../commands/lif-list/), [`lif graph`](../commands/lif-graph/).
 
@@ -76,6 +76,21 @@ An extra key must not hold `.nan`, `.inf` or `-.inf`, alone or inside a list or 
 - The store directory is `.lif/` next to `.lif.yml`. A legacy `.beans/` is used if it exists. `lif.path` overrides both.
 - New items go flat into the store root.
 - On load Lif reads all `*.md` files recursively. It skips directories with a leading dot and `attachments/`. `archive/` is loaded: archived items stay addressable.
+- `views.yml` holds the saved views of the web UI. Lif-serve writes it as a whole; the item loader skips it. `query` is the view part of the items URL, stored as the web UI writes it. `home` is optional. Without the file the web UI shows the starter views Ready, In progress, To review and Roadmap (a status view only when its status is configured); after the first write an empty list stays empty.
+  - `id`: letters, digits, `-` and `_`, at most 64 characters, unique.
+  - `name`: not empty, at most 100 characters, unique without regard to case.
+  - `query`: at most 4096 bytes. The file holds at most 200 views.
+  - A broken file, a second YAML document or a file over 1 MiB is an error, and Lif never overwrites it. A key Lif does not know is ignored when read, but Lif refuses to write over the file, so the key is not lost.
+  - A write replaces the whole file: comments you add by hand are lost.
+
+  ```yaml
+  home: wip
+  views:
+      - id: wip
+        name: WIP
+        query: f.status=in-progress&sort=-updated
+  ```
+
 - `attachments/<item-id>/` holds attachments per item. `lif init` writes `<store>/.gitignore` with `.conversations/`.
 - An unreadable `.md` file stops loading with `loading <path>: ...`.
 

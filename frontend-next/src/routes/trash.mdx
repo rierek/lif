@@ -1,0 +1,65 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './trash.stories';
+
+<Meta of={Stories} />
+
+# Trash
+
+## Purpose
+
+The deleted items with Restore on each, and Empty trash for good behind a confirmation.
+
+The route `/trash`, the second place of the navigation. A deleted item waits here, with its attachments and links, until it is restored or the trash is emptied.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  Trash["Trash (Page)"]:::self
+  EmptyTrashDialog["EmptyTrashDialog (Organism)"]
+  EmptyTrashDialog --> Trash
+  PageHeader["PageHeader (Layout)"]
+  PageHeader -->|"title=Trash"| Trash
+  Stack["Stack (Layout)"]
+  Stack --> Trash
+  Text["Text (Atom)"]
+  Text -->|"variant=description, variant=body, role=status"| Trash
+  TrashList["TrashList (Organism)"]
+  TrashList --> Trash
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Owner pick (beans-o0w9, `Drafts/Trash`, A): the Trash has an entry in the navigation and a page of its own, not a view of the Items page.
+- The page loads on first use, with the write documents it needs, so they stay out of the first load.
+- Restore names the links it could not put back (beans-sig8). Empty trash is the only step here that cannot be undone and asks first.
+
+## States
+
+None.
+
+## Accessibility
+
+One `h1`, "Trash". The result of Restore and Empty trash is a `status` line under the sentence. The list is a `grid` named "Trashed items".
+
+### Interactions
+
+<Canvas of={Stories.interactionRestore} />
+
+<Canvas of={Stories.interactionEmptyTrash} />
+
+## URL and data
+
+- `/trash`: no search parameters.
+- Data: `trashedItems` read from the server when the page opens and after each step (never cached, the CLI and the TUI fill the trash too); `restoreItem` and `emptyTrash` write.

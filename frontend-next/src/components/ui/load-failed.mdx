@@ -1,0 +1,58 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './load-failed.stories';
+
+<Meta of={Stories} />
+
+# LoadFailed
+
+## Purpose
+
+Stands where a part of the page that loads on demand could not be loaded: a deploy removed the files an open tab still asks for, or the network failed.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  LoadFailed["LoadFailed (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| LoadFailed
+  Root["Root (Page)"]
+  LoadFailed --> Root
+  SavedViewList["SavedViewList (Molecule)"]
+  LoadFailed --> SavedViewList
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- `lazyPart` (`src/lib/lazy-part.ts`) puts it in place of every part that loads on demand, so the rest of the page stays.
+- It lies at the foot of the window over the page: the part it stands for may have no place of its own (a dialog, a help panel).
+- "Reload" loads the page anew; a browser keeps a failed import failed until then.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+The line is an alert; "Reload" is a button.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

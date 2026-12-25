@@ -35,7 +35,7 @@ flowchart LR
   ItemContent["ItemContent (Organism)"]
   Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
   ProblemList["ProblemList (Organism)"]
-  Section -->|"level=view"| ProblemList
+  Section -->|"level=part"| ProblemList
   WaveList["WaveList (Organism)"]
   Section -->|"level=view"| WaveList
   classDef self stroke-width:3px
@@ -78,6 +78,20 @@ A group inside a section (Blocked by in Dependencies): an `h4` in the meta role.
 #### Preview
 
 <Canvas of={Stories.varGroup} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Part
+
+#### Purpose
+
+A part of a page above its sections (Errors on Problems): an `h2` in the title role.
+
+#### Preview
+
+<Canvas of={Stories.varPart} />
 
 #### Decisions & Information
 

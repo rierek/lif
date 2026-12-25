@@ -131,7 +131,8 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
           const groups = grouped(problems, warning);
           return (
             groups.length > 0 && (
-              <Section key={String(warning)} title={warning ? 'Warnings' : 'Errors'} level="view">
+              // A step above the group heads, so that the start of the warnings is easy to find.
+              <Section key={String(warning)} title={warning ? 'Warnings' : 'Errors'} level="part">
                 {groups.map((entry) => (
                   <FindingGroup
                     key={entry.group}

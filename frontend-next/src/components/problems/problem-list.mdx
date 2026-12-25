@@ -25,7 +25,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   ProblemList["ProblemList (Organism)"]:::self
   Alert["Alert (Molecule)"]
-  Alert --> ProblemList
+  Alert -->|"appearance=banner"| ProblemList
   Button["Button (Atom)"]
   Button -->|"appearance=outline"| ProblemList
   EmptyState["EmptyState (Molecule)"]
@@ -33,7 +33,7 @@ flowchart LR
   FindingGroup["FindingGroup (Molecule)"]
   FindingGroup --> ProblemList
   Section["Section (Molecule)"]
-  Section -->|"level=view"| ProblemList
+  Section -->|"level=part"| ProblemList
   Stack["Stack (Layout)"]
   Stack --> ProblemList
   Text["Text (Atom)"]

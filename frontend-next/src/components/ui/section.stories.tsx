@@ -7,7 +7,7 @@ const meta = {
   title: 'Molecules/Section',
   component: Section,
   parameters: { layout: 'padded' },
-  argTypes: { level: { control: 'radio', options: ['view', 'section', 'group'] } },
+  argTypes: { level: { control: 'radio', options: ['part', 'view', 'section', 'group'] } },
   args: { title: 'Attachments', children: <Text variant="body">Story-only sample content.</Text> }
 } satisfies Meta<typeof Section>;
 export default meta;
@@ -35,5 +35,13 @@ export const varGroup: Story = {
   args: { title: 'Blocked by', level: 'group' },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('heading', { level: 4, name: 'Blocked by' })).toBeVisible();
+  }
+};
+
+/** A part of a page above its sections (Errors on Problems): an `h2` in the title role. */
+export const varPart: Story = {
+  args: { title: 'Errors', level: 'part' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('heading', { level: 2, name: 'Errors' })).toBeVisible();
   }
 };

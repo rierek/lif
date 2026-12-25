@@ -112,6 +112,8 @@ export interface DataTableProps<T> {
   checkable?: (row: T) => boolean
   /** The accessible name of a row's checkbox (default: the row key). */
   checkLabel?: (row: T) => string
+  /** lif: the accessible name of a row that has to say more than its cells (a fold state), for the row that takes the focus. */
+  rowLabel?: (row: T) => string | undefined
   /** A box that stands for several rows and has only some of them checked: it shows the mixed state (a group row). */
   checkMixed?: (row: T) => boolean
   /** `false`: a Shift range passes over the row's box, which is checked only by itself (a group row). Default: every box takes part. */
@@ -355,6 +357,7 @@ function BodyRow<T>({
   autoScroll,
   check,
   surface,
+  label,
   onFocus,
   onMove,
   onSelect,
@@ -380,6 +383,7 @@ function BodyRow<T>({
   /** Set when the table has checkboxes. */
   check: RowCheck | undefined
   surface: "shell" | "group" | undefined
+  label: string | undefined
   onFocus: () => void
   /** A row key press: true when it moved focus. */
   onMove: (key: string, index: number) => boolean
@@ -429,6 +433,7 @@ function BodyRow<T>({
       ref={ref}
       tabIndex={tabIndex}
       aria-rowindex={index + 2}
+      aria-label={label}
       aria-selected={check ? (check.able ? check.checked : undefined) : selected}
       aria-current={selected ? "true" : undefined}
       aria-keyshortcuts={onOpen ? "Shift+Enter" : undefined}
@@ -522,6 +527,7 @@ export function DataTable<T>({
   onCheckedChange,
   checkable,
   checkLabel,
+  rowLabel,
   checkMixed,
   checkInRange,
   checkVisibility = "always",
@@ -842,6 +848,7 @@ export function DataTable<T>({
                   autoScroll={!virtual}
                   check={checkFor(row)}
                   surface={rowSurface?.(row.original)}
+                  label={rowLabel?.(row.original)}
                   onFocus={() => {
                     wanted.current = null
                     setFocusKey(row.id)

@@ -170,6 +170,8 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         rows={lines}
         columns={columns}
         rowKey={lineKey}
+        // The focus sits on the row, so the heading row says its fold state and count itself (beans-dz5r).
+        rowLabel={(line) => (line.kind === 'section' ? `${line.status.name}, ${line.count} ${line.count === 1 ? 'item' : 'items'}, ${line.open ? 'expanded' : 'collapsed'}` : undefined)}
         rowSurface={(line) => (line.kind === 'section' ? 'group' : undefined)}
         viewState={state}
         onViewStateChange={onStateChange}

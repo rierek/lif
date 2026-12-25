@@ -55,4 +55,8 @@ describe('refusedField', () => {
   ])('%s: %s', (message, expected) => {
     expect(field(message)).toBe(expected);
   });
+
+  it('calls the unsaved item by one name', () => {
+    expect(refusalText('would create cycle: [<new item> d-1 d-2 <new item>]')).toBe('This link would make a loop: the new item, d-1, d-2. Remove it from Blocked by or Blocking.');
+  });
 });

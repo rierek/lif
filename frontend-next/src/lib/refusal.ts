@@ -24,7 +24,8 @@ export function refusalText(message: string): string {
   const loop = /^(.*?)would create cycle: (?:\[([^\]]*)\]|new item both blocks and is blocked by (\S+))(?: \((.*)\))?$/.exec(message);
   if (!loop) return message;
   const [, refused, path, both, note] = loop;
-  const ids = both ?? [...new Set(path!.split(' '))].join(', ');
+  // `<new item>` is what the server calls the item that is not saved yet: one name, though it has a space.
+  const ids = both ?? [...new Set(path!.match(/<new item>|\S+/g))].join(', ').replace('<new item>', 'the new item');
   const why = note ? ` Note: ${note}.` : '';
   if (refused!.startsWith('setting parent')) return `This parent would make a loop: ${ids}. Choose another parent.${why}`;
   const list = refused!.includes('blocked-by') ? 'Blocked by' : refused!.includes('blocking') ? 'Blocking' : 'Blocked by or Blocking';

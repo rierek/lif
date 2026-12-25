@@ -47,6 +47,8 @@ test.describe('complete and scrap', () => {
       await expect(dialog.getByRole('button', { name: kind, exact: true })).toBeDisabled();
       await expect(dialog.getByRole('button', { name: `${kind} anyway` })).toHaveCount(0);
       expect(lif.run(['show', id]).split(heading)).toHaveLength(2);
+      // The alert comes with the live push, maybe before `route.fetch` has its answer; the teardown of `app` would close the proxy under it.
+      await page.unrouteAll({ behavior: 'wait' });
     });
   }
 

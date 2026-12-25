@@ -44,6 +44,8 @@ export interface DataTableLabels {
   /** Add the column as a further sort key. */
   sortThen: string
   sortClear: string
+  /** Why no further key is taken. */
+  sortFull: string
   /** The title of the filter group of a column. */
   filter: (title: string) => string
   /** The facet value `""`. */
@@ -62,7 +64,7 @@ export interface DataTableLabels {
 }
 
 /** The texts of the table itself. The header menus have the rest (`MENU_LABELS`), so they load with the menus. */
-export type MenuLabelKey = "sort" | "sortAscending" | "sortDescending" | "sortThen" | "sortClear" | "filter" | "noValue" | "hideColumn"
+export type MenuLabelKey = "sort" | "sortAscending" | "sortDescending" | "sortThen" | "sortClear" | "sortFull" | "filter" | "noValue" | "hideColumn"
 /** The labels passed on to the menus: the table's own texts and what the host changed. */
 export type TableLabels = Omit<DataTableLabels, MenuLabelKey> & Partial<DataTableLabels>
 

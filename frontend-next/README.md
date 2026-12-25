@@ -55,6 +55,8 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 - `data-table-model.ts`: `Column.glyph` and `Column.flag`, which the lif filter menus read.
 - `data-table.tsx`: `checkMixed`, the mixed state of a box that stands for several rows (the status headings of the items table); upstream proposal.
 - `data-table.tsx` and `data-view-toolbar.tsx`: under a coarse pointer the button of a column head is 44 by 44 px and a chip's remove button has a 44 px hit area (beans-ph9f); upstream proposal.
+- `data-table.tsx` and `data-table-menus.tsx`: the greyed "Then sort by this column" says why at the last key (beans-l3kh); upstream proposal.
+- `command-palette.tsx`, `data-view-toolbar.tsx`: the palette field and the open search field show the 2 px focus ring (beans-lx4u); upstream proposal.
 - `data-table.tsx`: the row actions button stays `size-8` under a coarse pointer. The FEK `pointer-coarse:size-11` does not fit the 40 px actions column and makes a phone list scroll sideways; upstream bug.
 - `data-table.tsx`: a row actions button that shows on hover (`actionsOnHover`) also shows on the open row; upstream proposal.
 - `data-table.tsx`: `MIN_REST` is 80, not 160, and the cells of a row that stands out (a group heading) do not cut their text, so the narrow list beside a drawer keeps the status and the row menu and a heading runs on into the empty cells; upstream proposal.

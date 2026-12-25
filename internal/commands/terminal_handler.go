@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -37,11 +38,15 @@ type terminalResizeMsg struct {
 // Sessions persist across WebSocket reconnections — the PTY stays alive when the client disconnects,
 // and scrollback is replayed when a new client attaches.
 func handleTerminalWS(c *gin.Context, termMgr *terminal.Manager, wtMgr *worktree.Manager, upgrader websocket.Upgrader, projectRoot string) {
-	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
+	// The upgrader writes its own header: hand it the renewed session cookie.
+	conn, err := upgrader.Upgrade(c.Writer, c.Request, http.Header{"Set-Cookie": c.Writer.Header()["Set-Cookie"]})
 	if err != nil {
 		return
 	}
 	defer conn.Close()
+	// The guard cancels the context when the device of this request is removed;
+	// the shell stays, as after any other disconnect.
+	defer context.AfterFunc(c.Request.Context(), func() { _ = conn.Close() })()
 
 	// Read the init message
 	_, raw, err := conn.ReadMessage()

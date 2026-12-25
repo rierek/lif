@@ -238,6 +238,7 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	router.Use(newConnLimiter(maxWebSocketConnections).Middleware())
 
 	registerSignIn(router, access)
+	registerDevices(router, access)
 
 	projectRoot := filepath.Dir(core.Root())
 	h, err := startHub(access, projectRoot)

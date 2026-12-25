@@ -500,7 +500,7 @@ func (r *CoreResolver) addBlocking(ctx context.Context, id string, targetID stri
 	if cycle := r.Core.DetectCycle(b, "blocking", normalizedTargetID); cycle != nil {
 		return nil, cycleError("would create cycle", cycle)
 	}
-	if err := r.refuseDeclaredByOther(b, b.ID, normalizedTargetID); err != nil {
+	if err := r.refuseExisting(b.ID, normalizedTargetID); err != nil {
 		return nil, err
 	}
 
@@ -560,7 +560,7 @@ func (r *CoreResolver) addBlockedBy(ctx context.Context, id string, targetID str
 	if cycle := r.Core.DetectCycle(b, "blocked_by", normalizedTargetID); cycle != nil {
 		return nil, cycleError("would create cycle", cycle)
 	}
-	if err := r.refuseDeclaredByOther(b, normalizedTargetID, b.ID); err != nil {
+	if err := r.refuseExisting(normalizedTargetID, b.ID); err != nil {
 		return nil, err
 	}
 

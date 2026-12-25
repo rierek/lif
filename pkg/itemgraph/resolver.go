@@ -8,6 +8,7 @@ import (
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/waves"
 )
 
 // CoreResolver implements the core item GraphQL operations (CRUD, relationships,
@@ -201,6 +202,26 @@ func (r *CoreResolver) refuseDeclaredByOther(b *item.Item, blocker, waiting stri
 		return itemcore.Invalid("%s already blocks %s", blocker, waiting)
 	}
 	return nil
+}
+
+// refuseExisting refuses to add the link "blocker blocks waiting" when the
+// file of one of the two declares it already, and says so when the Waves board
+// of their parent hides the link: the person adding it cannot see it there.
+func (r *CoreResolver) refuseExisting(blocker, waiting string) error {
+	from, errFrom := r.Core.Get(blocker)
+	to, errTo := r.Core.Get(waiting)
+	if errFrom != nil || errTo != nil {
+		return nil // the caller reports a missing item
+	}
+	if !slices.Contains(from.Blocking, waiting) && !slices.Contains(to.BlockedBy, blocker) {
+		return nil
+	}
+	if from.Parent == to.Parent && slices.ContainsFunc(r.wavesLayout(from.Parent).Edges, func(e waves.Edge) bool {
+		return e.From == blocker && e.To == waiting && e.Hidden
+	}) {
+		return itemcore.Invalid("%s already blocks %s (Waves hides this link)", blocker, waiting)
+	}
+	return itemcore.Invalid("%s already blocks %s", blocker, waiting)
 }
 
 // removedEdges returns the ordering edges that input removes from item id.

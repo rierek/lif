@@ -491,7 +491,8 @@ type Mutation {
   setParent(id: ID!, parentId: String, ifMatch: String): Item!
 
   """
-  Add an item to the blocking list
+  Add an item to the blocking list. Refused when one of the two items declares
+  the link already.
   """
   addBlocking(id: ID!, targetId: ID!, ifMatch: String): Item!
 
@@ -501,7 +502,8 @@ type Mutation {
   removeBlocking(id: ID!, targetId: ID!, ifMatch: String): Item!
 
   """
-  Add an item to the blocked-by list (this item is blocked by targetId)
+  Add an item to the blocked-by list (this item is blocked by targetId).
+  Refused when one of the two items declares the link already.
   """
   addBlockedBy(id: ID!, targetId: ID!, ifMatch: String): Item!
 

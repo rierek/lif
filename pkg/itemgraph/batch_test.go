@@ -284,8 +284,11 @@ func TestAddingALinkTheOtherFileDeclaresIsRefused(t *testing.T) {
 	if _, err := r.AddBlockedBy(ctx, c.ID, b.ID, nil); err != nil {
 		t.Fatalf("addBlockedBy: %v", err)
 	}
-	if _, err := r.AddBlockedBy(ctx, c.ID, b.ID, nil); err != nil {
-		t.Errorf("adding a link the same file declares must stay a no-op, got %v", err)
+	if _, err := r.AddBlockedBy(ctx, c.ID, b.ID, nil); err == nil || !strings.Contains(err.Error(), b.ID+" already blocks "+c.ID) {
+		t.Errorf("adding a present link = %v, want the refusal", err)
+	}
+	if _, err := r.UpdateItem(ctx, c.ID, model.UpdateItemInput{AddBlockedBy: []string{b.ID}}); err != nil {
+		t.Errorf("updateItem naming a link its own file declares must stay a no-op, got %v", err)
 	}
 	// c waits for b; now b's file may not declare that c waits for it.
 	if _, err := r.AddBlocking(ctx, b.ID, c.ID, nil); err == nil || !strings.Contains(err.Error(), b.ID+" already blocks "+c.ID) {

@@ -49,6 +49,7 @@ describe('refusedField', () => {
     ['blocking target item not found: d-9', 'blocking'],
     ['item cannot block itself', 'blocking'],
     ['d-1 already blocks d-2', 'links'],
+    ['d-1 already blocks d-3 (Waves hides this link)', 'links'],
     ['would create cycle: new item both blocks and is blocked by d-1', 'links'],
     ['d-1: epic items cannot be a child of task items (child d-2)', undefined],
     ['the parent is blocked: no prefix', undefined]

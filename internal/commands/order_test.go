@@ -678,3 +678,88 @@ func TestOrderErrorsNameItems(t *testing.T) {
 		})
 	}
 }
+
+// Each status group starts with the same keys, and a status change keeps the key.
+func TestOrderCmdBetweenItemsSharingAKey(t *testing.T) {
+	_, children := setupOrderTestUnordered(t, 3) // a b c
+	for _, child := range children[:2] {
+		child.Order = "V"
+		if err := core.Update(child, nil); err != nil {
+			t.Fatalf("core.Update() error = %v", err)
+		}
+	}
+	resetOrderFlags(t)
+	orderAfter = children[0].ID
+
+	if err := orderCmd.RunE(orderCmd, []string{children[2].ID}); err != nil {
+		t.Fatalf("orderCmd.RunE() error = %v", err)
+	}
+	if got := defaultOrder(t, children); got != "acb" {
+		t.Errorf("order = %q, want acb", got)
+	}
+}
+
+func TestOrderCmdNamesTheOtherItemsItWrote(t *testing.T) {
+	_, children := setupOrderTestUnordered(t, 3)
+	resetOrderFlags(t)
+	orderLast = true
+	out := string(captureOrderStdout(t, func() {
+		if err := orderCmd.RunE(orderCmd, []string{children[0].ID}); err != nil {
+			t.Fatalf("orderCmd.RunE() error = %v", err)
+		}
+	}))
+	want := "Also gave an order to: " + children[1].ID + " Child b, " + children[2].ID + " Child c"
+	if !strings.Contains(out, want) {
+		t.Errorf("output = %q, want %q", out, want)
+	}
+
+	_, children = setupOrderTestUnordered(t, 3)
+	resetOrderFlags(t)
+	orderLast, orderJSON = true, true
+	raw := captureOrderStdout(t, func() {
+		if err := orderCmd.RunE(orderCmd, []string{children[0].ID}); err != nil {
+			t.Fatalf("orderCmd.RunE() error = %v", err)
+		}
+	})
+	var got struct {
+		ID          string                       `json:"id"`
+		ETag        string                       `json:"etag"`
+		AlsoOrdered []struct{ ID, Title string } `json:"also_ordered"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("decoding JSON: %v; output = %s", err, raw)
+	}
+	if got.ID != children[0].ID || got.ETag == "" || len(got.AlsoOrdered) != 2 || got.AlsoOrdered[0].ID != children[1].ID || got.AlsoOrdered[0].Title != "Child b" {
+		t.Errorf("JSON = %s", raw)
+	}
+}
+
+func TestOrderCmdPartialWriteNamesWrittenAndNotWritten(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes read-only files")
+	}
+	_, children := setupOrderTestUnordered(t, 3)
+	c, err := core.Get(children[2].ID)
+	if err != nil {
+		t.Fatalf("core.Get() error = %v", err)
+	}
+	if err := os.Chmod(filepath.Join(core.Root(), c.Path), 0o444); err != nil {
+		t.Fatalf("chmod: %v", err)
+	}
+	resetOrderFlags(t)
+	orderLast = true
+
+	// Writes b, then c (read-only), then a.
+	err = orderCmd.RunE(orderCmd, []string{children[0].ID})
+	if err == nil {
+		t.Fatal("expected the write to fail")
+	}
+	for _, want := range []string{
+		"(not written: " + children[2].ID + ", " + children[0].ID + ")",
+		"(already written: " + children[1].ID + ")",
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error = %q, want it to contain %q", err, want)
+		}
+	}
+}

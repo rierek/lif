@@ -65,6 +65,7 @@ A new item, `lif create "Write notes" -t task --parent <epic> -p high --tag docs
 - `lif list --json` and `lif show --json` use the same object; `list` returns an array. The `body` is the same text in every command, without a leading newline. `priority` is `normal` when the file has none.
 - `etag` is the value for `--if-match`. `blocking` and `blocked_by` appear when set.
 - `lif list --json` has no `body`; add `--full`.
+- `lif order --json` adds `also_ordered` (`[{"id", "title"}]`) when it gave other items an order key too.
 
 `lif version --json`:
 

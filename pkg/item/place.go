@@ -3,7 +3,6 @@ package item
 import (
 	"fmt"
 	"slices"
-	"strings"
 )
 
 // Placement names where an item is to stand among its siblings.
@@ -28,9 +27,15 @@ type OrderChange struct {
 // Place returns the order changes that put id at pos. group holds the items with
 // one parent and status, id included, as Sorter.Sort(…, SortDefault) orders
 // them; anchor is the sibling that PlaceBefore and PlaceAfter refer to.
-// Siblings without an order that stand before the target get keys that keep
-// their order; their changes come first, the one of id last. An item that
-// already stands at the target gives no change.
+//
+// Afterwards the keys alone hold id at the target. Siblings without an order
+// that stand before it get keys that keep their order. Where no key fits
+// between the two neighbours, as few following siblings as possible get new
+// ones too. Written one by one in the order returned, the changes never reorder
+// the other siblings (unless a key was written by hand); the one of id is last.
+//
+// There is no change for up on the first, for down on the last and for an item
+// that its key already holds at the target.
 func Place(group []*Item, id string, pos Placement, anchor string) ([]OrderChange, error) {
 	from := slices.IndexFunc(group, func(it *Item) bool { return it.ID == id })
 	if from < 0 {
@@ -63,7 +68,11 @@ func Place(group []*Item, id string, pos Placement, anchor string) ([]OrderChang
 		return nil, fmt.Errorf("unknown placement %q", pos)
 	}
 	if to == from {
-		return nil, nil
+		key := group[from].Order
+		if pos == PlaceUp || pos == PlaceDown || // it is the first, or the last
+			key != "" && (to == 0 || rest[to-1].Order < key) && (to == len(rest) || rest[to].Order == "" || key < rest[to].Order) {
+			return nil, nil
+		}
 	}
 
 	// Items with an order sort first, so the first one without ends that part.
@@ -71,40 +80,55 @@ func Place(group []*Item, id string, pos Placement, anchor string) ([]OrderChang
 	if ordered < 0 {
 		ordered = len(rest)
 	}
-	// rest[start:to] need a key, and so does id. All of them lie between lo and hi.
-	start := min(to, ordered)
-	var lo, hi string
-	if start > 0 {
-		lo = rest[start-1].Order
-	}
-	if to < ordered {
-		hi = rest[to].Order
-	}
-	keys := make([]string, to-start+1)
-	fillKeys(keys, lo, hi)
+	placed := slices.Insert(rest, to, group[from])
 
-	// Two neighbours with one key, or a hand-written key, can leave no room.
-	prev := lo
-	for _, key := range keys {
-		if key <= prev || hi != "" && key >= hi {
-			var sides []string
-			if start > 0 {
-				sides = append(sides, fmt.Sprintf("after %s (order %q)", rest[start-1].ID, lo))
-			}
-			if to < ordered {
-				sides = append(sides, fmt.Sprintf("before %s (order %q)", rest[to].ID, hi))
-			}
-			return nil, fmt.Errorf("no order key fits %s", strings.Join(sides, " and "))
+	// placed[start:end] get new keys, between those of the items around them.
+	start, end := min(to, ordered), to+1
+	var keys []string
+	for {
+		var lo, hi string
+		if start > 0 {
+			lo = placed[start-1].Order
 		}
-		prev = key
+		if end < len(placed) {
+			hi = placed[end].Order
+		}
+		keys = make([]string, end-start)
+		fillKeys(keys, lo, hi)
+		if fits(keys, lo, hi) {
+			break
+		}
+		// No room: take in the next follower. With none left, a hand-written
+		// key before the range is in the way; with no bound keys always fit.
+		if hi != "" {
+			end++
+		} else {
+			start--
+		}
 	}
 
-	changes := make([]OrderChange, len(keys))
-	for i, key := range keys[:len(keys)-1] {
-		changes[i] = OrderChange{ID: rest[start+i].ID, Order: key}
+	changes := make([]OrderChange, 0, len(keys))
+	add := func(i int) { changes = append(changes, OrderChange{ID: placed[i].ID, Order: keys[i-start]}) }
+	for i := start; i < to; i++ {
+		add(i)
 	}
-	changes[len(keys)-1] = OrderChange{ID: id, Order: keys[len(keys)-1]}
+	for i := end - 1; i > to; i-- { // the last first, so that none overtakes the next
+		add(i)
+	}
+	add(to)
 	return changes, nil
+}
+
+// fits reports whether keys are valid order keys that ascend from lo to hi,
+// "" meaning no bound.
+func fits(keys []string, lo, hi string) bool {
+	for _, key := range keys {
+		if key <= lo || !IsValidOrderKey(key) {
+			return false
+		}
+		lo = key
+	}
+	return hi == "" || lo < hi
 }
 
 // fillKeys sets ascending keys between lo and hi, "" meaning no bound. It halves

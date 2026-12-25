@@ -35,7 +35,7 @@ Lif writes the fields in this order.
 | `priority` | string | none written | A name from the priority table. Empty counts as `normal`. |
 | `tags` | list | empty | Each tag lower case, trimmed, pattern `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`. |
 | `created_at`, `updated_at` | RFC 3339, UTC, seconds | now | If missing on load: the other field, else the file modification time. |
-| `order` | string | none | Fractional index in base62, last digit never `0`. Written by `lif order` and GraphQL `placeItem` (which also give a key to siblings without one that stand before the target), `lif create --order`, GraphQL `updateItem(order)`. An update that gives the item a new parent writes it without `order`, unless that update sets one: the key belonged to the old siblings. |
+| `order` | string | none | Fractional index in base62, last digit never `0`. Written by `lif order` and GraphQL `placeItem` (which also write siblings: one without a key that stands before the target gets one, and where two neighbours share a key the following ones get new keys), `lif create --order`, GraphQL `updateItem(order)`. An update that gives the item a new parent writes it without `order`, unless that update sets one: the key belonged to the old siblings. |
 | `parent` | ID | none | At most one. |
 | `blocking`, `blocked_by` | list of IDs | empty | See [Relationships](#relationships). |
 

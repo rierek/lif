@@ -14,20 +14,24 @@ import (
 // archived ones left out. anchorID names the sibling that BEFORE and AFTER
 // refer to. The order keys of item.Place are written as one batch, so a refused
 // check writes nothing: first the siblings that need a key, each under its
-// current etag, then the item under ifMatch. It returns the item afterwards.
-func (r *CoreResolver) PlaceItem(ctx context.Context, id string, position item.Placement, anchorID *string, ifMatch string) (*item.Item, error) {
+// current etag, then the item under ifMatch. It returns the item afterwards and
+// the other items it wrote. An archived item is refused.
+func (r *CoreResolver) PlaceItem(ctx context.Context, id string, position item.Placement, anchorID *string, ifMatch string) (placed *item.Item, others []*item.Item, err error) {
 	b, err := r.Core.Get(id)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if itemcore.IsArchivedPath(b.Path) {
+		return nil, nil, errArchivedOrder(b.ID)
 	}
 	// Here too: a placement that changes nothing still answers a stale ifMatch.
 	if err := r.validateETag(b, &ifMatch); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var anchor string
 	if position == item.PlaceBefore || position == item.PlaceAfter {
 		if anchor, err = r.placeAnchor(b, position, anchorID); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 
@@ -37,10 +41,10 @@ func (r *CoreResolver) PlaceItem(ctx context.Context, id string, position item.P
 	r.Core.Config().Sorter().Sort(group, item.SortDefault, false)
 	changes, err := item.Place(group, b.ID, position, anchor)
 	if err != nil {
-		return nil, itemcore.Invalid("%w", err)
+		return nil, nil, itemcore.Invalid("%w", err)
 	}
 	if len(changes) == 0 {
-		return b, nil
+		return b, nil, nil
 	}
 
 	etags := make(map[string]string, len(group))
@@ -55,9 +59,14 @@ func (r *CoreResolver) PlaceItem(ctx context.Context, id string, position item.P
 	}
 	written, err := r.UpdateItems(ctx, batch)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return written[len(written)-1], nil // the item's change is the last one
+	last := len(written) - 1 // the item's change is the last one
+	return written[last], written[:last], nil
+}
+
+func errArchivedOrder(id string) error {
+	return itemcore.Invalid("order is not kept for archived items: %s is archived", id)
 }
 
 // placeAnchor resolves the sibling that b is to stand before or after.
@@ -78,7 +87,7 @@ func (r *CoreResolver) placeAnchor(b *item.Item, position item.Placement, anchor
 	case a.Status != b.Status:
 		return "", itemcore.Invalid("order is kept per parent and status: %s has status %s", a.ID, a.Status)
 	case itemcore.IsArchivedPath(a.Path):
-		return "", itemcore.Invalid("order is not kept for archived items: %s is archived", a.ID)
+		return "", errArchivedOrder(a.ID)
 	}
 	return a.ID, nil
 }

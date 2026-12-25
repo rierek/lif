@@ -62,7 +62,7 @@ func etagOf(t *testing.T, r *CoreResolver, id string) string {
 func TestPlaceItemKeysOnlyTheSiblingGroup(t *testing.T) {
 	r := placeStore(t)
 
-	got, err := r.PlaceItem(context.Background(), "beans-b", item.PlaceLast, nil, etagOf(t, r, "beans-b"))
+	got, others, err := r.PlaceItem(context.Background(), "beans-b", item.PlaceLast, nil, etagOf(t, r, "beans-b"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,6 +73,9 @@ func TestPlaceItemKeysOnlyTheSiblingGroup(t *testing.T) {
 	if got.ID != "beans-b" || got.Order != keys["beans-b"] || got.ETag() != etagOf(t, r, "beans-b") {
 		t.Errorf("result = %s order %q, want b as written", got.ID, got.Order)
 	}
+	if len(others) != 2 || others[0].ID != "beans-c" || others[1].ID != "beans-a" {
+		t.Errorf("others = %v, want c and a", others)
+	}
 }
 
 func TestPlaceItemConflictWritesNothing(t *testing.T) {
@@ -82,7 +85,7 @@ func TestPlaceItemConflictWritesNothing(t *testing.T) {
 		ifMatch    string
 	}{
 		"stale ifMatch":                     {id: "beans-b", pos: item.PlaceLast, ifMatch: "stale"},
-		"stale ifMatch, already in place":   {id: "beans-b", pos: item.PlaceFirst, ifMatch: "stale"},
+		"stale ifMatch, already in place":   {id: "beans-b", pos: item.PlaceUp, ifMatch: "stale"},
 		"a later neighbour changed on disk": {id: "beans-b", pos: item.PlaceLast, edited: "beans-a"},
 		"the item changed on disk":          {id: "beans-b", pos: item.PlaceLast, edited: "beans-b"},
 	} {
@@ -103,7 +106,7 @@ func TestPlaceItemConflictWritesNothing(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err := r.PlaceItem(context.Background(), tc.id, tc.pos, nil, ifMatch)
+			_, _, err := r.PlaceItem(context.Background(), tc.id, tc.pos, nil, ifMatch)
 			var mismatch *itemcore.ETagMismatchError
 			if !errors.As(err, &mismatch) {
 				t.Fatalf("err = %v, want an etag mismatch", err)
@@ -129,7 +132,7 @@ func TestPlaceItemRefusesTheAnchor(t *testing.T) {
 		"beans-busy": "order is kept per parent and status: beans-busy has status in-progress",
 		"beans-old":  "beans-old is archived",
 	} {
-		_, err := r.PlaceItem(context.Background(), "beans-b", item.PlaceBefore, &anchor, etagOf(t, r, "beans-b"))
+		_, _, err := r.PlaceItem(context.Background(), "beans-b", item.PlaceBefore, &anchor, etagOf(t, r, "beans-b"))
 		var invalid *itemcore.ValidationError
 		if !errors.As(err, &invalid) || !strings.Contains(err.Error(), want) {
 			t.Errorf("anchor %q: err = %v, want a validation error with %q", anchor, err, want)
@@ -137,5 +140,17 @@ func TestPlaceItemRefusesTheAnchor(t *testing.T) {
 	}
 	if keys := orders(r); len(keys) != 0 {
 		t.Errorf("keys = %v, want none", slices.Sorted(maps.Keys(keys)))
+	}
+}
+
+func TestPlaceItemRefusesAnArchivedItem(t *testing.T) {
+	r := placeStore(t)
+	_, _, err := r.PlaceItem(context.Background(), "beans-old", item.PlaceBefore, new("beans-a"), etagOf(t, r, "beans-old"))
+	var invalid *itemcore.ValidationError
+	if !errors.As(err, &invalid) || !strings.Contains(err.Error(), "beans-old is archived") {
+		t.Errorf("err = %v, want the refusal of an archived item", err)
+	}
+	if keys := orders(r); len(keys) != 0 {
+		t.Errorf("keys = %v, want none", keys)
 	}
 }

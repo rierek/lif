@@ -75,6 +75,26 @@
         "etag": {
           "type": "string",
           "description": "Hash of the item file; the value --if-match expects."
+        },
+        "also_ordered": {
+          "items": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "type": "object",
+            "required": [
+              "id",
+              "title"
+            ],
+            "description": "OrderedItem names an item that order gave a key beside the one it placed."
+          },
+          "type": "array",
+          "description": "order --json only: the other items the call gave an order key."
         }
       },
       "type": "object",

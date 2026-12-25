@@ -56,7 +56,7 @@ lif update --json <id> --body-replace-old "old" --body-replace-new "new"  # Repl
 lif update --json <id> --body-append "## Notes"              # Append to body
 lif update --json <id> -s completed --body-replace-old "- [ ] Task" --body-replace-new "- [x] Task"  # Combined
 
-# Place an item among its siblings (manual order, scoped per parent)
+# Place an item among its siblings (manual order, per parent and status)
 lif order <id> --after <sibling-id>   # Place directly after a sibling
 lif order <id> --before <sibling-id>  # Place directly before a sibling
 lif order <id> --first                # Place before every sibling
@@ -246,7 +246,7 @@ lif create --json "Title" -t task --order V
 ```
 
 - Order is kept per parent and status: `--after`/`--before` take a sibling with the same `parent` and `status`; archived items are left out.
-- A move usually writes one file, the item being placed. Siblings without an order that stand before the target get one too, so that they keep their place.
+- A move usually writes one file, the item being placed. Siblings without an order that stand before the target, or following ones that share a key, are written too and named (`--json`: `also_ordered`).
 
 ## Display Configuration
 

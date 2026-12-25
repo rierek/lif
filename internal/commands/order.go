@@ -2,11 +2,14 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/internal/ui"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/spf13/cobra"
 )
 
@@ -26,9 +29,11 @@ same status, archived ones left out, in the order lif list shows them. The
 position is a manual order key (field order, a fractional index).
 
 A move usually writes only the item file being placed. Siblings without an order
-that stand before the target get one too, so that they keep their place: each of
-these files is written once. An item that already stands at the target is not
-written. --before and --after take a sibling with the same parent and status.`,
+that stand before the target get one too, so that they keep their place. Where
+two neighbours share a key, the following siblings get new ones. The other items
+written are named. Nothing is written for an item whose order already holds it
+at the target. --before and --after take a sibling with the same parent and
+status. Archived items are refused.`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
@@ -58,17 +63,43 @@ written. --before and --after take a sibling with the same parent and status.`,
 		}
 		// The etag of what was just read, never none: under require_if_match
 		// the write would fail, and without it nothing would guard the item.
-		b, err = resolver.PlaceItem(ctx, b.ID, position, anchor, b.ETag())
+		placed, others, err := resolver.PlaceItem(ctx, b.ID, position, anchor, b.ETag())
 		if err != nil {
-			return mutationError(orderJSON, err)
+			return orderFailure(err)
 		}
 
 		if orderJSON {
-			return output.SuccessSingle(b)
+			if len(others) == 0 {
+				return output.SuccessSingle(placed)
+			}
+			also := make([]output.OrderedItem, len(others))
+			for i, o := range others {
+				also[i] = output.OrderedItem{ID: o.ID, Title: o.Title}
+			}
+			return output.SuccessOrdered(placed, also)
 		}
-		fmt.Println(ui.Success.Render("Ordered ") + ui.ID.Render(b.ID) + " " + ui.Muted.Render(b.Path))
+		fmt.Println(ui.Success.Render("Ordered ") + ui.ID.Render(placed.ID) + " " + ui.Muted.Render(placed.Path))
+		if len(others) > 0 {
+			names := make([]string, len(others))
+			for i, o := range others {
+				names[i] = ui.ID.Render(o.ID) + " " + o.Title
+			}
+			fmt.Println("Also gave an order to: " + strings.Join(names, ", "))
+		}
 		return nil
 	},
+}
+
+// orderFailure reports a failed placement as update reports a failed batch; a
+// write that stopped half way also names what it left unwritten.
+func orderFailure(err error) error {
+	var batch *itemgraph.BatchError
+	if errors.As(err, &batch) && !batch.Refused {
+		first := batch.Failures[0]
+		left := strings.Join(append([]string{first.ID}, batch.Skipped...), ", ")
+		return emitBatchFailure(orderJSON, batch.Written, fmt.Errorf("%w (not written: %s)", first.Err, left))
+	}
+	return updateFailure(orderJSON, true, err)
 }
 
 // RegisterOrderCmd adds the order command to root. Flag registration is

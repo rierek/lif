@@ -196,6 +196,37 @@ test.describe('command palette: one item', () => {
     expect(seen.writes).toBe(1);
   });
 
+  test('a refusal that arrives after the palette was left stays until it is dismissed', async ({ page, lif, app, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const id = await lif.create('Alpha', { status: 'todo' });
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(
+      (url) => url.pathname.endsWith('/graphql'),
+      async (route) => {
+        if (!route.request().postData()?.includes('mutation UpdateItem(')) return route.fallback();
+        await answered;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: null, errors: [{ message: 'a rule says no', extensions: { code: 'VALIDATION_ERROR' } }] }) });
+      }
+    );
+    await app.goto('/items');
+    await openOnRow(page, 'Alpha');
+    await option(page, /^Set status/).click();
+    await pick(page, /^draft/);
+    // Out of the step first, then out of the palette.
+    await page.keyboard.press('Escape');
+    await escape(page);
+    answer();
+    const notice = page.locator('#messages').getByText('“Alpha”: Nothing was changed. a rule says no');
+    await expect(notice).toBeVisible();
+    // A later message of the palette does not replace it: it steps aside and comes back.
+    await openOnRow(page, 'Alpha');
+    await option(page, /^Copy ID/).click();
+    await expect(toast(page, `Copied ${id}.`)).toBeVisible();
+    await page.locator('#messages').getByRole('button', { name: 'Dismiss' }).click();
+    await expect(notice).toBeVisible();
+  });
+
   test('Complete, Scrap and Delete open their dialog; Cancel returns the focus to where it was', async ({ page, lif, app }) => {
     await lif.create('Alpha', { status: 'todo' });
     await app.goto('/items');

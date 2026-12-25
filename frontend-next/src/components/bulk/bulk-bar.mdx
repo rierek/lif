@@ -43,7 +43,7 @@ flowchart LR
 
 ## Decisions & Information
 
-- Each change is one `updateItems` with the etags of the rows; the server checks every item before the first write.
+- Each change is one `updateItems` with the etags of the rows; the server checks every item before the first write. A row the list has not caught up with counts as the bar's own last write left it, so a quick second change is not refused as foreign; a change from elsewhere still is.
 - A checked row that leaves the view is unchecked.
 - Desktop and tablet only; a phone has no boxes and no bar.
 

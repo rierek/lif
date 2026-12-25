@@ -47,6 +47,23 @@ test.describe('command palette: checked rows', () => {
     await expect.poll(() => statuses(lif, ids)).toEqual(['todo', 'draft']);
   });
 
+  test('while the form of a checked item holds changes, no row is written', async ({ page, lif, app }) => {
+    const a = await lif.create('Ana', { status: 'todo' });
+    await lif.create('Ben', { status: 'draft' });
+    await app.goto(`/items?item=${a}`);
+    await app.bulk.box('Ana').check();
+    await app.bulk.box('Ben').check();
+    await page.getByRole('dialog', { name: 'Ana' }).getByRole('button', { name: 'Edit' }).click();
+    await app.edit.title().fill('Ana typed');
+    // With the focus out of the form the checked rows are the target.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Control+k');
+    await expect(palette(page)).toHaveAccessibleDescription(/Acts on 2 selected items.*Save or cancel the changes of the form first\./);
+    await expect(palette(page).getByRole('group', { name: 'Item' }).getByRole('option', { disabled: true })).toHaveCount(5);
+    await field(page).fill('in-progress');
+    await expect(option(page, 'Set status: in-progress')).toHaveAttribute('aria-disabled', 'true');
+  });
+
   test('a refused write shows in the bar; a typed value that changes nothing is off', async ({ page, lif, app }) => {
     const ids = await two(lif, app, page);
     await field(page).fill('normal');

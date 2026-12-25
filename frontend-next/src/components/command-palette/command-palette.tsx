@@ -157,7 +157,7 @@ function Row({ row, text, currentLabel, onRun, register }: { row: CommandPalette
           {reason}
         </span>
       ) : (
-        row.keyHint && !off && <kbd aria-hidden className="shrink-0 font-mono text-xs text-text-muted max-sm:hidden pointer-coarse:hidden">{row.keyHint}</kbd>
+        row.keyHint && !off && <kbd aria-hidden className="min-w-5 shrink-0 rounded-sm border border-border-strong px-1 text-center font-mono text-xs text-text-muted max-sm:hidden pointer-coarse:hidden">{row.keyHint}</kbd>
       )}
     </Autocomplete.Item>
   )

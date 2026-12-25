@@ -19,7 +19,7 @@ import { interaction, targetOf, type ActionTarget, type InteractionId } from '@/
 import type { NewItemStart } from '@/lib/new-item';
 import { byName, matches, orderHits, parseAdd } from '@/lib/palette';
 import { childAllowed, startNewItem } from '@/lib/start-new-item';
-import { openSearch } from '@/lib/saved-views';
+import { openSearch, sameList } from '@/lib/saved-views';
 import { openStep } from '@/lib/use-item-sheet';
 import { focusList } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
@@ -35,6 +35,8 @@ import { usePaletteSelection } from './palette-selection';
 const ItemActionFlow = lazyPart(() => import('./item-action-flow').then((m) => m.default));
 
 const SHOWN = 8;
+/** The view string of the Roadmap with nothing else set. */
+const ROADMAP = 'view=roadmap';
 /** How long the typing rests before the result is said. */
 const SAY_AFTER_MS = 500;
 const THEMES = [
@@ -231,12 +233,16 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const view = onItems ? readPage(search).view : undefined;
   const switchView = (next: 'list' | 'roadmap') => () =>
     go(() => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view: next }), state: () => ({}) }), focusMain);
+  // The saved views, in the order of the sidebar; none while they load or cannot be read (the sidebar says why).
+  const saved = useOpenView();
+  // A view of that name that shows the plain Roadmap stands for the row under "Go to".
+  const roadmapListed = saved.views?.some((entry) => entry.name === interaction('go.roadmap').label && sameList(entry.query, ROADMAP));
   const goTo: Entry[] = [
     ...(view === 'list' ? [action('go.as-roadmap', Map, switchView('roadmap'))] : []),
     ...(view === 'roadmap' ? [action('go.as-list', Table2, switchView('list'))] : []),
     ...(onItems ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
-    ...(onItems ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: 'roadmap' } }), focusMain))]),
+    ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),
     action('go.trash', Trash2, () => go(() => navigate({ to: '/trash' }), focusMain))
   ];
   const appRows: Entry[] = [
@@ -274,8 +280,6 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     const name = off ? interaction('item.new').label : `New ${known ?? 'item'} “${title}”`;
     return newRow(name, off, { title, type: known });
   };
-  // The saved views, in the order of the sidebar; none while they load or cannot be read (the sidebar says why).
-  const saved = useOpenView();
   const counts = useViewCounts(saved.views);
   const look = useViewLook();
   const viewRows: Entry[] = (saved.views ?? []).map((entry, at) => {

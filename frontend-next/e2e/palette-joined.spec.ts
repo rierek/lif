@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './app';
 
@@ -30,6 +32,17 @@ test.describe('command palette: saved views', () => {
     await expect(page).toHaveURL(/roadmap/);
     await open(page);
     await expect(views(page).getByRole('option', { name: /^Roadmap.*current/ })).toBeVisible();
+  });
+
+  test('off the Items page "Go to: Roadmap" stays while the view of that name shows more than the plain Roadmap', async ({ page, lif, app }) => {
+    await lif.create('Alpha', { status: 'todo' });
+    writeFileSync(join(lif.lifPath, 'views.yml'), 'views:\n  - id: roadmap\n    name: "Roadmap"\n    query: "view=roadmap&hidedone=1"\n');
+    await app.goto('/trash');
+    await page.getByRole('button', { name: 'Find an item or action' }).click();
+    await expect(views(page).getByRole('option')).toHaveText([/^Roadmap/]);
+    await palette(page).getByRole('group', { name: 'Go to' }).getByRole('option', { name: 'Roadmap' }).click();
+    await expect(page).toHaveURL(/\/items\?view=roadmap$/);
+    await expect(app.roadmap.grid()).toBeVisible();
   });
 
   test('a view picked over a form with unsaved text asks before it leaves', async ({ page, lif, app }) => {

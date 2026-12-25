@@ -16,6 +16,7 @@ import { requestEdit } from '@/lib/edit-request';
 import { FORM_FIRST, itemOffs } from '@/lib/item-off';
 import { allowed, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
+import { addNotice } from '@/lib/notices';
 import { matches, shortTitle } from '@/lib/palette';
 import { undoWrite, writeItem } from '@/lib/palette-write';
 import { scopableIds } from '@/lib/scope';
@@ -44,6 +45,9 @@ export const noItem = (typed: boolean) => {
 };
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** Why the item takes no write now: one is on its way, or its open drawer holds a change. */
+export const heldBack = (id: string) => (itemWriter.view(id).state === 'saving' ? 'Saving…' : (itemOffs.get(id) ?? (itemWriter.unsaved(id) ? FORM_FIRST : undefined)));
 
 type PaletteItemProps = {
   /** What the palette acts on; fixed while it is open. */
@@ -119,8 +123,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     const left = !isOpen.current || opening.current !== mine;
     setSent((current) => (current === mineSent ? null : current));
     if ('version' in written) return done(written, left);
-    // The person left while the write ran: the refusal is said as a message.
-    if (left) return say({ message: `“${now.title}”: ${written.message}` });
+    // The person left while the write ran: the refusal stays until it is dismissed, so no later message replaces it unseen.
+    if (left) return addNotice(`“${now.title}”: ${written.message}`);
     setRefusal({ message: written.message, again: written.again ? () => void commit(row, patch, done) : undefined });
   };
   // The newest row: a write started from a banner button runs after renders.
@@ -141,9 +145,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const saving = sent?.id === id ? sent.row : null;
   // While a write is out the writer holds an unsaved change: that is no form of the person. The palette's own shows on its row,
   // any other (an Undo, the status menu of the drawer) as the one line above.
-  const writing = useSyncExternalStore(itemWriter.subscribe, () => id !== '' && itemWriter.view(id).state === 'saving');
-  const form = itemOffs.get(id) ?? (id && itemWriter.unsaved(id) ? FORM_FIRST : undefined);
-  const unsaved = saving ? undefined : writing ? 'Saving…' : form;
+  const taken = useSyncExternalStore(itemWriter.subscribe, () => (id ? heldBack(id) : undefined));
+  const unsaved = saving ? undefined : taken;
   const blocked = connection !== 'live' ? WRITES_OFF[connection] : unsaved;
   const archived = item ? workflow.status(item.status).archive : false;
   const facts: ItemFacts = { status: item?.status ?? '', archived, container: scopableIds(all.values()).has(id) };

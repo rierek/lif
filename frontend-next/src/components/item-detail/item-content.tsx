@@ -50,7 +50,7 @@ function useTaskBoxes(id: string, title: string | undefined, item: { body: strin
   const body = write.pending.body ?? mine?.body ?? item?.body ?? '';
   const running = write.view.state === 'saving' || (mine !== undefined && mine.etag === undefined);
   // The shown body is not the newest version of the file. Not asked while a write runs: a box that goes off loses the focus.
-  const older = !running && (mine?.etag ?? item?.etag) !== itemWriter.newest(id);
+  const older = !running && (mine?.etag ?? item?.etag) !== itemWriter.version(id);
   const off = write.disabledReason;
 
   const toggle = (from: number) => {

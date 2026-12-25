@@ -33,6 +33,12 @@ interface Undoable {
   created?: Created;
 }
 
+/** The row our last write of an item left, and the etags our writes started from on the way there. */
+interface Own {
+  before: readonly string[];
+  row: Row;
+}
+
 /**
  * Runs bulk writes of the checked `rows`: one `updateItems` at a time, then the outcome to show. The rows stay checked.
  * `again` repeats the last action on the current rows. `undo` (set while the last change wrote an item) takes that change back.
@@ -46,11 +52,38 @@ export function useBulkRun(rows: readonly Row[]) {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<BulkOutcome | null>(null);
   const [undoable, setUndoable] = useState<Undoable | null>(null);
+  // The live list may lag behind our own writes: a row still on an etag we wrote on top of is no foreign change, so the next write
+  // takes the row we left. An entry ends once the list's row has moved past those etags, so a file put back later counts as it is.
+  const own = useRef(new Map<string, Own>());
+  const settle = useCallback(() => {
+    const { rows } = liveStore.getSnapshot();
+    for (const [id, mine] of own.current) if (!mine.before.includes(rows.get(id)?.etag ?? '')) own.current.delete(id);
+  }, []);
+  useEffect(() => liveStore.subscribe(settle), [settle]);
+  const newest = useCallback((row: Row) => {
+    const mine = own.current.get(row.id);
+    return mine?.before.includes(row.etag) ? mine.row : row;
+  }, []);
+  const keep = useCallback((changes: readonly ItemChange[], rows: readonly Row[]) => {
+    const from = new Map(changes.map((change) => [change.id, change.etag]));
+    for (const row of rows) {
+      const etag = from.get(row.id)!;
+      const mine = own.current.get(row.id);
+      own.current.set(row.id, { before: [...(mine?.row.etag === etag ? mine.before : []), etag], row });
+    }
+    // The list can have the write before its answer is here.
+    settle();
+  }, [settle]);
+  // A refused item is not as we left it: the list's row counts again.
+  const forget = useCallback((error: unknown) => {
+    if (error instanceof BatchError) for (const { id } of error.failures) own.current.delete(id);
+  }, []);
 
-  const write = useCallback(async (build: Build, before: readonly Row[], created?: Created, said?: Said) => {
+  const write = useCallback(async (build: Build, rows: readonly Row[], created?: Created, said?: Said) => {
     last.current = { build, created, said };
+    const before = rows.map(newest);
     const changes = build(before, created);
-    const was = withLinks(before, linkIndex(liveStore.getSnapshot().rows.values()));
+    const was = withLinks(before, linkIndex([...liveStore.getSnapshot().rows.values()].map(newest)));
     const rowOf = new Map(was.map((row) => [row.id, row]));
     if (changes.length === 0) return setOutcome({ kind: 'done', count: 0, created });
     // The rows are what the patches made of the written rows, with the etags the server named: its own rows do not show a link it
@@ -64,16 +97,19 @@ export function useBulkRun(rows: readonly Row[]) {
       });
       const undo = inverseChanges(was, after);
       setUndoable(undo.length > 0 ? { changes: undo, created } : null);
+      return after;
     };
     try {
       const wrote = await mutator.updateItems(changes);
+      keep(changes, wrote);
       remember(wrote);
       setOutcome({ kind: 'done', count: wrote.length, said: said?.(wrote.length), created });
     } catch (error) {
-      if (error instanceof BatchError && error.written.length > 0) remember(error.written);
+      forget(error);
+      if (error instanceof BatchError && error.written.length > 0) keep(changes, remember(error.written));
       setOutcome({ ...outcomeOf(error), created });
     }
-  }, []);
+  }, [newest, keep, forget]);
 
   /** Runs the action; with `create` the item is made first, once (also for "Apply again"), and `build` gets it. */
   const run = useCallback(
@@ -122,15 +158,18 @@ export function useBulkRun(rows: readonly Row[]) {
     setBusy(true);
     setOutcome(null);
     try {
-      setOutcome({ kind: 'undone', count: (await mutator.updateItems(changes)).length, created });
+      const wrote = await mutator.updateItems(changes);
+      keep(changes, wrote);
+      setOutcome({ kind: 'undone', count: wrote.length, created });
       setUndoable(null);
     } catch (error) {
+      forget(error);
       // A refusal or a stop ends the undo for good: the items are not as the change left them. A lost connection may be tried again.
       if (error instanceof BatchError) setUndoable(null);
       setOutcome({ ...undoOutcome(error), created });
     } finally {
       setBusy(false);
     }
-  }, [undoable]);
+  }, [undoable, keep, forget]);
   return { busy, outcome, run, again, dismiss, undo: undoable ? undo : null };
 }

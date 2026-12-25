@@ -858,8 +858,8 @@ func (c *Core) SaveDirty() (int, error) {
 
 	// All or nothing: no file is saved while one of them cannot be read.
 	for id := range c.dirty {
-		if b, ok := c.items[id]; ok && b.Path != "" {
-			if err := c.checkOverwrite(filepath.Join(c.root, b.Path), ""); err != nil {
+		if b, ok := c.items[id]; ok {
+			if err := c.checkSave(b); err != nil {
 				return 0, err
 			}
 		}
@@ -1620,6 +1620,21 @@ func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
 	return nil
 }
 
+// checkSave refuses to write b to the main store while the file it goes to, or
+// the one its item has now, cannot be read: another process may have renamed
+// it, and writing the old name would put a stale file next to it.
+func (c *Core) checkSave(b *item.Item) error {
+	for _, rel := range [...]string{b.Path, c.mainPaths[b.ID]} {
+		if rel == "" {
+			continue
+		}
+		if err := c.checkOverwrite(filepath.Join(c.root, rel), ""); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // saveToDisk writes an item to the filesystem.
 func (c *Core) saveToDisk(b *item.Item) error {
 	// Determine the file path
@@ -1632,7 +1647,7 @@ func (c *Core) saveToDisk(b *item.Item) error {
 		b.Path = filename
 	}
 
-	if err := c.checkOverwrite(path, ""); err != nil {
+	if err := c.checkSave(b); err != nil {
 		return err
 	}
 

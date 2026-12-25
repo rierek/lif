@@ -160,6 +160,29 @@ func TestWatcherDropsItemWhoseUnreadableFileIsRemoved(t *testing.T) {
 	}
 }
 
+func TestSaveRefusesAfterTheFileMovedAndCannotBeRead(t *testing.T) {
+	c, file := threeItemStore(t)
+	c.watching, c.done = true, make(chan struct{})
+	b, _ := c.Get("tp-aaaa")
+	b.Title = "runtime"
+	if err := c.Update(b, nil, WithPersist(false)); err != nil {
+		t.Fatal(err)
+	}
+	moved := filepath.Join(filepath.Dir(file), "tp-aaaa--b.md")
+	if err := os.Rename(file, moved); err != nil {
+		t.Fatal(err)
+	}
+	conflictFile(t, moved)
+	c.handleChanges(map[string]fsnotify.Op{file: fsnotify.Rename, moved: fsnotify.Create})
+
+	wantRefusal(t, c, c.SaveItem("tp-aaaa"), moved)
+	_, err := c.SaveDirty()
+	wantRefusal(t, c, err, moved)
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("stat %s = %v, want not exist", file, err)
+	}
+}
+
 func TestMovesRefuseAnUnreadableMainFileOfALinkedItem(t *testing.T) {
 	moves := map[string]struct {
 		archived bool

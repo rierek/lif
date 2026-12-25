@@ -118,6 +118,9 @@ func tokenRouter(a serveAccess) *gin.Engine {
 
 func tokenGet(router http.Handler, target string, mod func(*http.Request)) *httptest.ResponseRecorder {
 	req := httptest.NewRequest("GET", "http://127.0.0.1:8080"+target, nil)
+	if strings.Contains(target, "token=") { // the printed address, which a person opens
+		req.Header.Set("Accept", "text/html")
+	}
 	if mod != nil {
 		mod(req)
 	}

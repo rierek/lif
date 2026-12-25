@@ -734,6 +734,9 @@ func TestNetworkListenerRequiresTheToken(t *testing.T) {
 	}
 	get := func(target string, mod func(*http.Request)) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", "http://192.168.1.50:8080"+target, nil)
+		if strings.Contains(target, "token=") { // the printed address, which a person opens
+			req.Header.Set("Accept", "text/html")
+		}
 		if mod != nil {
 			mod(req)
 		}
@@ -1086,7 +1089,7 @@ func TestStartupLinesNameTheRealBindAddress(t *testing.T) {
 		}{
 			{"loopback", mustAccess(t, "127.0.0.1", false), "[lif] Agent: enabled"},
 			{"network", mustAccess(t, "0.0.0.0", false), "[lif] Agent: disabled (the server is reachable from the network): agent sessions, worktrees, file changes and the editor are off. Add --allow-remote-agent to enable them."},
-			{"network, opted in", mustAccessOpts(t, "0.0.0.0", serveOptions{allowRemoteAgent: true}), "[lif] Agent: enabled (--allow-remote-agent). WARNING: a client with the access token can run commands through agent sessions as the user running lif-serve."},
+			{"network, opted in", mustAccessOpts(t, "0.0.0.0", serveOptions{allowRemoteAgent: true}), "[lif] Agent: enabled (--allow-remote-agent). WARNING: every signed-in device can run commands through agent sessions as the user running lif-serve. After you lose one, change the token and check this machine."},
 		}
 		for _, tt := range cases {
 			lines := tt.a.startupLines(nil, machine)

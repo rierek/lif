@@ -423,7 +423,7 @@ func TestServeOnTheNetworkNeedsTheTokenAndHasNoTerminal(t *testing.T) {
 		t.Errorf("GET /playground with the token: status %d, body %.200q", status, body)
 	}
 
-	status, _, header := p.do(t, "GET", "/playground?token="+p.token, "", "", "")
+	status, _, header := p.getWithHeaders(t, "/playground?token="+p.token, "", http.Header{"Accept": {"text/html"}})
 	if status != http.StatusSeeOther || !strings.HasPrefix(header.Get("Set-Cookie"), "lif_session_") || strings.Contains(header.Get("Set-Cookie"), p.token) {
 		t.Errorf("the printed address: status %d, Set-Cookie %q; want a 303 that sets a session without the token", status, header.Get("Set-Cookie"))
 	}

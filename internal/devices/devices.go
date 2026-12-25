@@ -127,7 +127,7 @@ func resolve(path string) string {
 func File(storeRoot string) (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", fmt.Errorf("no place for the device list: %w", err)
+		return "", fmt.Errorf("%w: %w", ErrNotSaved, err)
 	}
 	return filepath.Join(home, config.HomeDir, "devices", StoreHash(storeRoot)[:16]+".json"), nil
 }

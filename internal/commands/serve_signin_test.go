@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -305,7 +306,9 @@ func TestServeGuard(t *testing.T) {
 		{"POST", "/items", htmlOK, 401, ""},
 		{"GET", strings.Repeat("/a", 50), htmlOK, 401, ""},
 		// The token in the address signs in on a page only.
-		{"GET", "/items" + query, none, 303, ""},
+		{"GET", "/items" + query, htmlOK, 303, ""},
+		{"GET", "/items" + query, none, 401, "Authorization: Bearer"},
+		{"GET", "/items" + query, map[string]string{"Accept": "*/*"}, 401, "Authorization: Bearer"},
 		{"GET", "/items" + query, ws, 401, ""},
 		{"HEAD", "/items" + query, none, 401, ""},
 		{"POST", "/items" + query, none, 401, ""},
@@ -411,6 +414,88 @@ func TestServeSignInLeadsToThePageAskedFor(t *testing.T) {
 		}
 		if again := b.send(t, "GET", path, nil); again.isSignInPage() || !strings.Contains(again.body, "assets/app.js") {
 			t.Errorf("GET %s signed in: %.200s, want the app", path, again.body)
+		}
+	}
+}
+
+// With a path in --public-url the server still works under the address of its
+// listener: the cookie is for the address the browser used, and one it may not
+// keep there is checked before the page goes on.
+func TestServeSignInUnderTheListenerAddress(t *testing.T) {
+	p := startTokenServer(t, "--public-url", "https://box.example/lif", "--ui-dir", phoneBuild(t))
+	for name, first := range map[string]answer{
+		"link": newBrowser(p.url("")).send(t, "GET", "/items/abc?x=1&token="+heldToken, nil),
+		"form": newBrowser(p.url("")).send(t, "POST", "/signin", url.Values{"code": {heldToken}, "next": {"/items/abc?x=1"}}),
+	} {
+		cookie := first.header.Get("Set-Cookie")
+		if !strings.Contains(cookie, "; Path=/;") || !strings.Contains(cookie, "; Secure") {
+			t.Errorf("%s: Set-Cookie %q, want Path=/ and Secure", name, cookie)
+		}
+		to := first.follow(t)
+		page := newBrowser(p.url("")).send(t, "GET", to, nil) // the cookie was not kept, as in WebKit
+		if page.status != 200 || !page.isSignInPage() || !strings.Contains(page.body, "did not keep the sign-in at this address. Open lif at https://box.example/lif/ instead.") {
+			t.Errorf("%s: without the cookie %s answers %d\n%s", name, to, page.status, page.body)
+		}
+		// Chromium keeps the cookie on a loopback address.
+		status, _ := p.rawRequest(t, "GET", strings.TrimPrefix(to, p.url("")), map[string]string{"Cookie": strings.SplitN(cookie, ";", 2)[0], "Accept": "text/html"})
+		if status != 303 {
+			t.Errorf("%s: with the cookie %s answers %d, want 303", name, to, status)
+		}
+		if got := nextPage(page.attr(t, `name="next"`, "value")); got != "./items/abc?x=1" {
+			t.Errorf("%s: goes on to %s", name, got)
+		}
+	}
+}
+
+// Under the public address the form names the public path in full, also when a
+// proxy passes on the address without its last slash.
+func TestServeSignInFormStaysUnderThePublicPath(t *testing.T) {
+	p := startTokenServer(t, "--public-url", "https://Box.example/lif/")
+	for _, path := range []string{"/", "/items/abc"} {
+		status, body := p.rawPublic(t, "box.example", path)
+		if status != 200 || !strings.Contains(body, `<base href="/lif/">`) || !strings.Contains(body, `action="signin"`) {
+			t.Errorf("GET %s: status %d\n%s", path, status, body)
+		}
+	}
+	if _, body := p.rawPublic(t, p.host, "/items/abc"); !strings.Contains(body, `<base href="../">`) {
+		t.Errorf("under the listener address:\n%s", body)
+	}
+}
+
+// rawPublic opens a page under the given Host.
+func (p *serveProcess) rawPublic(t *testing.T, host, path string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequest("GET", p.url(path), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = host
+	req.Header.Set("Accept", "text/html")
+	status, body, _ := send(t, req)
+	return status, body
+}
+
+// Without a home folder, or with one it cannot write to, the server starts and
+// signs in; the list then lives in memory, and the log says so once.
+func TestServeWithoutAWritableHome(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a folder this user cannot write to")
+	}
+	readOnly := t.TempDir()
+	if err := os.Chmod(readOnly, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	base := startServeProcess(t) // for its project
+	if err := os.WriteFile(filepath.Join(base.project, ".lif.yml"), []byte("agent:\n  enabled: false\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, home := range map[string]string{"none": "", "read-only": readOnly} {
+		p := runServeProcess(t, base.project, home, tokenArgs(t, heldToken)...)
+		if n := strings.Count(p.log, "the device list stays in memory, so every device signs in again after a restart"); n != 1 {
+			t.Errorf("home %s: %d warnings, want 1:\n%s", name, n, p.log)
+		}
+		if list := p.manager(t, "Mac").devices(t); list.Persistent || len(list.Devices) != 1 {
+			t.Errorf("home %s: list %+v, want one device that is not kept", name, list)
 		}
 	}
 }
@@ -808,6 +893,20 @@ func TestServePreflight(t *testing.T) {
 	}
 	if status, _, _ := p.do(t, "POST", "/api/graphql", heldToken, "http://evil.example", query); status != 403 {
 		t.Errorf("the request of another origin: status %d, want 403", status)
+	}
+}
+
+// A browser may hold a session for each of two addresses of one host. Signing
+// out ends both.
+func TestServeSignOutEndsEverySession(t *testing.T) {
+	p := startTokenServer(t)
+	one, two := p.phone(t, "One").session(t), p.phone(t, "Two").session(t)
+	both := map[string]string{"Cookie": one + "; " + two, "Origin": "http://" + p.host}
+	if status, _ := p.rawRequest(t, "POST", "/signout", both); status != 303 {
+		t.Fatalf("sign-out: status %d", status)
+	}
+	if status, _ := p.rawRequest(t, "GET", "/api/devices", both); status != 401 {
+		t.Errorf("after the sign-out: status %d, want 401", status)
 	}
 }
 

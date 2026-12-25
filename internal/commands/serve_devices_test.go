@@ -148,8 +148,8 @@ func TestServePairingCode(t *testing.T) {
 	b := newBrowser(p.url(""))
 	done := b.signIn(t, answer.Code, "Erik's iPhone")
 	done.follow(t)
-	if cookie := done.header.Get("Set-Cookie"); !strings.Contains(cookie, "; Secure") || !strings.Contains(cookie, "; Path=/lif;") {
-		t.Errorf("Set-Cookie %q, want Secure and the path of the public URL", cookie)
+	if cookie := done.header.Get("Set-Cookie"); !strings.Contains(cookie, "; Secure") || !strings.Contains(cookie, "; Path=/;") {
+		t.Errorf("Set-Cookie %q, want Secure and the path under the address of the listener", cookie)
 	}
 	_, list, _ := p.do(t, "GET", "/api/devices", heldToken, "", "")
 	var devices deviceList

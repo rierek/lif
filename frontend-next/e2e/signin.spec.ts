@@ -13,11 +13,12 @@ import { PREFIX, startStrippingProxy } from './proxy';
 const TOKEN = 'an-invented-token-of-forty-characters-00';
 const NOTES_PAGE = '<!doctype html><title>notes</title>';
 
-type Server = { app: string; notes: string; call(method: string, path: string): Promise<Response> };
+type Server = { app: string; direct: string; notes: string; call(method: string, path: string): Promise<Response> };
 
 /** lif-serve with a kept token on the store of the test, behind the proxy that strips a prefix, and a page of another, listed origin. */
-const test = lifTest.extend<{ server: Server }>({
-  server: async ({ lif }, use) => {
+const test = lifTest.extend<{ server: Server; publicUrl: string }>({
+  publicUrl: ['', { option: true }],
+  server: async ({ lif, publicUrl }, use) => {
     const home = mkdtempSync(join(tmpdir(), 'lif-e2e-home-'));
     const tokenFile = join(home, 'token');
     writeFileSync(tokenFile, TOKEN, { mode: 0o600 });
@@ -26,10 +27,11 @@ const test = lifTest.extend<{ server: Server }>({
     const notes = `http://127.0.0.1:${(other.address() as AddressInfo).port}`;
 
     const args = ['--lif-path', lif.lifPath, '--ui-dir', process.env.LIF_UI_DIR!, '--require-token', '--token-file', tokenFile, '--cors-origin', notes];
+    if (publicUrl) args.push('--public-url', publicUrl);
     const { server, port } = await startServe(process.env.LIF_SERVE_BINARY!, args, { cwd: lif.projectDir, env: { HOME: home } });
     const proxy = await startStrippingProxy(port);
     const app = `http://127.0.0.1:${proxy.port}${PREFIX}`;
-    await use({ app, notes, call: (method, path) => fetch(`${app}${path}`, { method, headers: { Authorization: `Bearer ${TOKEN}` } }) });
+    await use({ app, direct: `http://127.0.0.1:${port}`, notes, call: (method, path) => fetch(`${app}${path}`, { method, headers: { Authorization: `Bearer ${TOKEN}` } }) });
 
     await proxy.close();
     other.close();
@@ -66,6 +68,31 @@ test('a phone signs in with a code, lands on the page it asked for, and is locke
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'stale');
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Sign in to this server' })).toBeVisible();
+});
+
+test.describe('with an https public URL that has a path', () => {
+  test.use({ publicUrl: 'https://box.example/lif' });
+
+  for (const way of ['link', 'form'] as const) {
+    test(`the ${way} signs in under the address of the listener, or says why not`, async ({ server, page, browserName }) => {
+      if (way === 'link') {
+        await page.goto(`${server.direct}/items?tag=x&token=${TOKEN}`);
+      } else {
+        await page.goto(`${server.direct}/items?tag=x`);
+        await page.getByLabel('Pairing code').fill(TOKEN);
+        await page.getByRole('button', { name: 'Sign in' }).click();
+      }
+      if (browserName === 'webkit') {
+        // WebKit keeps no Secure cookie on http://127.0.0.1.
+        await expect(page.getByRole('alert')).toHaveText(
+          'This browser did not keep the sign-in at this address. Open lif at https://box.example/lif/ instead.'
+        );
+        return;
+      }
+      await expect(page).toHaveURL(`${server.direct}/items?tag=x`);
+      await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+    });
+  }
 });
 
 test('a page of a listed origin reads the API with the token', async ({ server, page }) => {

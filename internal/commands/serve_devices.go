@@ -110,7 +110,7 @@ func (s *signIn) removeDevice(c *gin.Context) {
 		deny(c, http.StatusInternalServerError, "lif-serve: the device was not removed; the server log has the reason. It is still signed in.")
 	default:
 		if own {
-			s.writeCookie(c, s.cookie, "", s.path, -1)
+			s.dropCookie(c)
 		}
 		c.Status(http.StatusNoContent)
 	}

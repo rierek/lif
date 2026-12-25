@@ -538,7 +538,7 @@ func (a serveAccess) startupLines(origins []string, interfaceAddrs []net.Addr) [
 	case !a.remote():
 		add("Agent: enabled")
 	case a.allowRemoteAgent:
-		add("Agent: enabled (--allow-remote-agent). WARNING: a client with the access token can run commands through agent sessions as the user running lif-serve.")
+		add("Agent: enabled (--allow-remote-agent). WARNING: every signed-in device can run commands through agent sessions as the user running lif-serve. After you lose one, change the token and check this machine.")
 	default:
 		add("Agent: disabled (the server is reachable from the network): agent sessions, worktrees, file changes and the editor are off. Add --allow-remote-agent to enable them.")
 	}
@@ -548,7 +548,7 @@ func (a serveAccess) startupLines(origins []string, interfaceAddrs []net.Addr) [
 	case !a.remote():
 		add("Terminal: enabled")
 	case a.allowRemoteTerminal:
-		add("Terminal: enabled (--allow-remote-terminal). WARNING: a client with the access token gets a shell as the user running lif-serve.")
+		add("Terminal: enabled (--allow-remote-terminal). WARNING: every signed-in device gets a shell as the user running lif-serve. After you lose one, change the token and check this machine.")
 	default:
 		add("Terminal: disabled (the server is reachable from the network). Add --allow-remote-terminal to enable it.")
 	}

@@ -40,24 +40,34 @@ type signIn struct {
 	devices *devices.Store
 	pairing *devices.Pairing
 
-	cookie    string // name of the session cookie
-	oldCookie string // the cookie that held the access token up to 0.22
-	path      string // Path of the cookie
-	secure    bool
+	cookie     string // name of the session cookie
+	oldCookie  string // the cookie that held the access token up to 0.22
+	secure     bool
+	publicBase string // --public-url without a trailing slash; empty without one
+	publicHost string // its host[:port]
+	publicPath string // its path; "/" without one
 }
 
-// newSignIn opens the device list of the store at storeRoot. With a token the
-// operator brought, sign-ins survive a restart; a random token would end them
-// anyway, and the list stays in memory.
-func newSignIn(a serveAccess, storeRoot string) (*signIn, error) {
-	var file string
-	if a.tokenSource != "" && storeRoot != "" {
-		var err error
-		if file, err = devices.File(storeRoot); err != nil {
-			return nil, err
-		}
+// openDevices opens the device list of the store at storeRoot. With a token
+// the operator brought, sign-ins survive a restart; a random token would end
+// them anyway, and the list stays in memory.
+func openDevices(a serveAccess, storeRoot string) (*devices.Store, error) {
+	if a.tokenSource == "" || storeRoot == "" {
+		return devices.Open("", storeRoot, a.token)
 	}
-	list, err := devices.Open(file, storeRoot, a.token)
+	file, err := devices.File(storeRoot)
+	if err != nil {
+		return nil, err
+	}
+	return devices.Open(file, storeRoot, a.token)
+}
+
+func newSignIn(a serveAccess, storeRoot string) (*signIn, error) {
+	list, err := openDevices(a, storeRoot)
+	if errors.Is(err, devices.ErrNotSaved) { // a service without a home folder still serves
+		log.Printf("[lif] warning: the device list stays in memory, so every device signs in again after a restart: %v", err)
+		list, err = devices.Open("", storeRoot, a.token)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -67,11 +77,29 @@ func newSignIn(a serveAccess, storeRoot string) (*signIn, error) {
 		pairing: devices.NewPairing(list),
 		// Not the port: browsers send a cookie to every port of a host anyway,
 		// and the server may move to another one.
-		cookie:    "lif_session_" + devices.StoreHash(storeRoot)[:8],
-		oldCookie: "lif_token_" + strconv.Itoa(a.addr.Port),
-		path:      a.publicPath,
-		secure:    a.secure(),
+		cookie:     "lif_session_" + devices.StoreHash(storeRoot)[:8],
+		oldCookie:  "lif_token_" + strconv.Itoa(a.addr.Port),
+		secure:     a.secure(),
+		publicBase: a.publicBase,
+		publicHost: a.publicOrigin[strings.LastIndex(a.publicOrigin, "/")+1:],
+		publicPath: a.publicPath,
 	}, nil
+}
+
+// isPublic reports whether a request came in under the address of
+// --public-url, and not directly or through a proxy that sends another Host.
+func (s *signIn) isPublic(r *http.Request) bool {
+	return s.publicHost != "" && strings.EqualFold(r.Host, s.publicHost)
+}
+
+// cookiePath is the Path of the session cookie: the public path under the
+// public address. Under any other address, such as that of the listener, the
+// app lies at "/", and a browser would not send a cookie of the public path.
+func (s *signIn) cookiePath(r *http.Request) string {
+	if s.isPublic(r) {
+		return s.publicPath
+	}
+	return "/"
 }
 
 const callerKey = "lif-caller"
@@ -107,7 +135,9 @@ func (s *signIn) guard(c *gin.Context) {
 
 	page := r.Method == http.MethodGet && !isWebSocketUpgrade(r) && !strings.HasPrefix(r.URL.Path, "/api/")
 	cookie, device, signedIn := s.session(r)
-	if page && s.isToken(r.URL.Query().Get("token")) {
+	// Only for a person: a script that sent the token so with every request
+	// would add a device each time.
+	if page && acceptsHTML(r) && s.isToken(r.URL.Query().Get("token")) {
 		s.signInByLink(c, signedIn && device.Manager)
 		return
 	}
@@ -133,7 +163,7 @@ func (s *signIn) guard(c *gin.Context) {
 		c.Next()
 	case page && acceptsHTML(r) && strings.Count(path, "/") <= maxSignInDepth:
 		// The page takes the place of the one asked for, and leads back to it.
-		serveSignInPage(c, http.StatusOK, signInPage{Next: r.URL.RequestURI()})
+		s.servePage(c, http.StatusOK, signInPage{Next: r.URL.RequestURI()})
 	default:
 		c.Header("WWW-Authenticate", "Bearer")
 		deny(c, http.StatusUnauthorized, "lif-serve: sign-in required. Open the address printed at startup in a browser; a script sends \"Authorization: Bearer <access token>\".")
@@ -157,7 +187,7 @@ func (s *signIn) session(r *http.Request) (cookie string, d devices.Device, ok b
 
 // setCookie gives the browser its session for another 30 days.
 func (s *signIn) setCookie(c *gin.Context, value string) {
-	s.writeCookie(c, s.cookie, value, s.path, int(devices.Lifetime.Seconds()))
+	s.writeCookie(c, s.cookie, value, s.cookiePath(c.Request), int(devices.Lifetime.Seconds()))
 }
 
 func (s *signIn) writeCookie(c *gin.Context, name, value, path string, maxAge int) {
@@ -197,12 +227,36 @@ func (s *signIn) signInByLink(c *gin.Context, isManager bool) {
 	q.Del("token")
 	// Only the last segment of the path stays, behind "./": the target can
 	// neither name another host ("//host") nor read as a scheme.
-	path := r.URL.EscapedPath()
-	target := "./" + path[strings.LastIndex(path, "/")+1:]
+	path, query := r.URL.EscapedPath(), ""
 	if len(q) > 0 {
-		target += "?" + q.Encode()
+		query = "?" + q.Encode()
 	}
-	seeOther(c, target)
+	if s.mayDropCookie(r) {
+		seeOther(c, appRoot(r)+checkSignIn(path+query))
+		return
+	}
+	seeOther(c, "./"+path[strings.LastIndex(path, "/")+1:]+query)
+}
+
+// mayDropCookie reports whether the browser may refuse the session cookie: it
+// is Secure for an https public URL, and the request came another way, without
+// TLS. Chromium keeps it on a loopback address, WebKit does not.
+func (s *signIn) mayDropCookie(r *http.Request) bool {
+	return s.secure && r.TLS == nil && !s.isPublic(r)
+}
+
+// checkSignIn is the address, relative to the app root, that leads to next if
+// the browser kept its cookie, and else says that it did not (see handlePage).
+func checkSignIn(next string) string {
+	return "signin?next=" + url.QueryEscape(next)
+}
+
+// appRoot is the relative URL of the app root from the address of a request.
+func appRoot(r *http.Request) string {
+	if depth := strings.Count(r.URL.EscapedPath(), "/") - 1; depth > 0 {
+		return strings.Repeat("../", depth)
+	}
+	return "./"
 }
 
 // seeOther answers 303 with a relative Location: a proxy in front of the
@@ -236,17 +290,21 @@ func registerSignIn(router *gin.Engine, access serveAccess) {
 }
 
 // handlePage shows the sign-in page. A code in the address only fills the
-// field: the preview a messenger makes of the link must not spend it.
+// field: the preview a messenger makes of the link must not spend it. A next
+// in the address comes from checkSignIn.
 func (s *signIn) handlePage(c *gin.Context) {
+	page := signInPage{Next: c.Query("next")}
 	if _, ok := callerOf(c); ok {
-		seeOther(c, "./")
+		seeOther(c, nextPage(page.Next))
 		return
 	}
-	var page signInPage
+	if page.Next != "" && s.mayDropCookie(c.Request) {
+		page.Error = "This browser did not keep the sign-in at this address. Open lif at " + s.publicBase + "/ instead."
+	}
 	if code := withoutSpaces(c.Query("code")); len(code) == 8 && isDigits(code) {
 		page.Code = code[:4] + " " + code[4:]
 	}
-	serveSignInPage(c, http.StatusOK, page)
+	s.servePage(c, http.StatusOK, page)
 }
 
 // maxSignInForm bounds the body of POST /signin, which anyone may send.
@@ -281,6 +339,10 @@ func (s *signIn) handleForm(c *gin.Context) {
 	}
 	switch {
 	case err == nil:
+		if s.mayDropCookie(r) {
+			seeOther(c, "./"+checkSignIn(page.Next))
+			return
+		}
 		seeOther(c, nextPage(page.Next))
 		return
 	case errors.Is(err, devices.ErrWrongCode):
@@ -291,26 +353,36 @@ func (s *signIn) handleForm(c *gin.Context) {
 		page.Error = "This access token is not right."
 	default:
 		page.Error = "The sign-in could not be saved. Try again."
-		serveSignInPage(c, http.StatusInternalServerError, page)
+		s.servePage(c, http.StatusInternalServerError, page)
 		return
 	}
-	serveSignInPage(c, http.StatusUnauthorized, page)
+	s.servePage(c, http.StatusUnauthorized, page)
 }
 
 var errWrongToken = errors.New("wrong access token")
 
-// handleSignOut ends the session of the browser that asks. The sign-in page is
-// what "./" then shows.
+// handleSignOut ends the session of the browser that asks, and the one it may
+// hold for another address of this host. The sign-in page is what "./" then
+// shows.
 func (s *signIn) handleSignOut(c *gin.Context) {
-	if who, _ := callerOf(c); !who.token {
-		if err := s.devices.Remove(who.device.ID); err != nil && !errors.Is(err, devices.ErrUnknown) {
+	for {
+		_, device, ok := s.session(c.Request)
+		if !ok {
+			break
+		}
+		if err := s.devices.Remove(device.ID); err != nil && !errors.Is(err, devices.ErrUnknown) {
 			log.Printf("[lif] warning: sign-out failed: %v", err)
 			deny(c, http.StatusInternalServerError, "lif-serve: the sign-out could not be saved; the server log has the reason. This device is still signed in.")
 			return
 		}
-		s.writeCookie(c, s.cookie, "", s.path, -1)
 	}
+	s.dropCookie(c)
 	seeOther(c, "./")
+}
+
+// dropCookie takes the session cookie from the browser.
+func (s *signIn) dropCookie(c *gin.Context) {
+	s.writeCookie(c, s.cookie, "", s.cookiePath(c.Request), -1)
 }
 
 // maxNextLength bounds the address the sign-in page carries along.
@@ -413,7 +485,7 @@ const maxSignInDepth = 8
 
 // signInPage is what the sign-in page shows.
 type signInPage struct {
-	Root  string // relative URL of the app root from the address of the page
+	Root  string // URL of the app root
 	Code  string // fills the field, not used by itself
 	Name  string
 	Next  string // the page asked for (see nextPage)
@@ -422,13 +494,22 @@ type signInPage struct {
 	CodeWrong bool // the error is about the code field
 }
 
+// servePage answers with the sign-in page. Under the public address the form
+// goes to the public path and nowhere else: opened as https://host/lif, without
+// the last slash, a relative address would send the code to another app.
+func (s *signIn) servePage(c *gin.Context, status int, page signInPage) {
+	if s.isPublic(c.Request) {
+		page.Root = strings.TrimSuffix(s.publicPath, "/") + "/"
+	}
+	serveSignInPage(c, status, page)
+}
+
 // serveSignInPage answers with the sign-in page. It works without a script,
 // and under any prefix a proxy stripped.
 func serveSignInPage(c *gin.Context, status int, page signInPage) {
 	r := c.Request
-	page.Root = "./"
-	if depth := strings.Count(r.URL.EscapedPath(), "/") - 1; depth > 0 {
-		page.Root = strings.Repeat("../", depth)
+	if page.Root == "" {
+		page.Root = appRoot(r)
 	}
 	if page.Name == "" {
 		page.Name = browserName(r.UserAgent())

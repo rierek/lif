@@ -13,10 +13,10 @@ import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog';
 import { SideSheet } from '@/components/ui/side-sheet';
 import { Stack } from '@/components/ui/stack';
 import type { ItemRowFragment } from '@/graphql/writes/generated';
+import { arrived } from '@/lib/arrived';
 import { closeStep } from '@/lib/history';
 import { fetchItemIds } from '@/lib/item-ids';
 import { searchItems } from '@/lib/item-refs';
-import { liveStore } from '@/lib/live-store';
 import { newItemStart, openForm } from '@/lib/new-item';
 import { addNotice } from '@/lib/notices';
 import { useItemCreate } from '@/lib/use-item-create';
@@ -25,23 +25,6 @@ import type { useItemSheet } from '@/lib/use-item-sheet';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import type { ItemsView } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
-
-/** How long the new item may take to reach the list before its drawer opens without it. */
-const ARRIVE_MS = 2000;
-
-/** Resolves when the live store holds `id`, so the drawer opens with its title. */
-function arrived(id: string): Promise<void> {
-  return new Promise((resolve) => {
-    if (liveStore.getSnapshot().rows.has(id)) return resolve();
-    const done = () => {
-      clearTimeout(timer);
-      stop();
-      resolve();
-    };
-    const timer = setTimeout(done, ARRIVE_MS);
-    const stop = liveStore.subscribe(() => liveStore.getSnapshot().rows.has(id) && done());
-  });
-}
 
 export type ItemCreateProps = {
   /** The side sheets of the page; the form takes their column. */
@@ -95,6 +78,7 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
   };
   const openItem = (id: string) => router.navigate({ to: '.', search: (prev) => ({ ...prev, item: [id], new: undefined, parent: undefined }), replace: true, state: true });
   const created = async (made: ItemRowFragment, left: () => boolean) => {
+    // So that the drawer opens with its title.
     await arrived(made.id);
     // Left while the item was on its way to the list: told, and no other page's history entry is touched.
     if (left() || !new URLSearchParams(history.location.search).has('new')) return addNotice(`Created “${made.title}”`);

@@ -62,7 +62,11 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
     const title = titleOf(id);
     return title === undefined ? id : `“${shortTitle(title)}”`;
   };
-  const offOf = (id: string) => (rows.has(id) ? heldBack(id) : `${quoted(id)} is archived. Unarchive it to change it.`);
+  // The items whose file the server cannot read: it refuses every write that touches one. A worktree file may be linked to no item.
+  const unreadable = useMemo(() => new Set(report?.findings.flatMap((finding) => (finding.rule === 'unreadable-file' && !finding.worktree ? finding.itemIds : []))), [report]);
+  const unread = (id: string) => (unreadable.has(id) ? `The file of ${quoted(id)} cannot be read. Resolve it first, see Files.` : undefined);
+  const offOf = (owner: string, other?: string) =>
+    (rows.has(owner) ? (unread(owner) ?? heldBack(owner)) : `${quoted(owner)} is archived. Unarchive it to change it.`) ?? (other === undefined ? undefined : unread(other));
 
   const run = (key: string, ids: readonly string[], command: () => Promise<Said>) => {
     setSaving((now) => new Set(now).add(key));

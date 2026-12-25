@@ -21,8 +21,8 @@ type FindingGroupProps = {
   nav: Pick<ItemNav, 'href' | 'open'>;
   /** Why nothing can be written now: the rows recede and no button takes a press. */
   writesOff?: string;
-  /** Why the item whose file a fix writes takes none now (archived, held back). */
-  offOf: (owner: string) => string | undefined;
+  /** Why a fix takes no press now: the item whose file it writes (archived, held back), or `other`, the far end of its link. */
+  offOf: (owner: string, other?: string) => string | undefined;
   /** The keys of the rows whose write is on the way; `all` for "Remove all". */
   saving: ReadonlySet<string>;
   /** A row asks for its fix. */
@@ -36,11 +36,12 @@ export function FindingGroup({ group, problems, nav, writesOff, offOf, saving, o
   // It stays open until the page is left.
   const [count, setCount] = useState(FIRST);
   const rest = problems.length - count;
-  // A link is removable when the item that declares it is live and takes a write.
-  const removable = problems.flatMap((problem) => (problem.way?.kind === 'unlink' && !offOf(problem.way.link.owner) ? [problem.way.link] : []));
+  const offLink = (link: Link) => offOf(link.owner, link.owner === link.waiting ? link.blocker : link.waiting);
+  // A link is removable when the item that declares it is live and both ends take a write.
+  const removable = problems.flatMap((problem) => (problem.way?.kind === 'unlink' && !offLink(problem.way.link) ? [problem.way.link] : []));
   const offFor = ({ way }: Problem) => {
     if (writesOff) return way?.kind === 'copy' ? undefined : writesOff;
-    if (way?.kind === 'unlink') return offOf(way.link.owner);
+    if (way?.kind === 'unlink') return offLink(way.link);
     return way?.kind === 'tag' || way?.kind === 'unparent' ? offOf(way.id) : undefined;
   };
   return (

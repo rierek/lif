@@ -21,8 +21,8 @@ type ProblemListProps = {
   nav: Pick<ItemNav, 'href' | 'open'>;
   /** Why nothing can be written now (offline, read-only): said once, and the rows recede. */
   writesOff?: string;
-  /** Why the item whose file a fix writes takes none now (archived, held back). */
-  offOf: (owner: string) => string | undefined;
+  /** Why a fix takes no press now: the item whose file it writes (archived, held back), or `other`, the far end of its link. */
+  offOf: (owner: string, other?: string) => string | undefined;
   /** The keys of the rows whose write is on the way; `all` for "Remove all". */
   saving: ReadonlySet<string>;
   /** A row asks for its fix. */

@@ -181,6 +181,20 @@ test.describe('problems page', () => {
     expect(sent).toEqual(['UpdateItems', 'UpdateItems']);
   });
 
+  test('an unreadable file takes its item out of "Remove all"', async ({ lif, app, page }) => {
+    chain(lif, '1');
+    chain(lif, '2');
+    chain(lif, '3');
+    await lif.waitCount(9);
+    await open(app);
+    await expect(page.getByRole('button', { name: 'Remove all 3' })).toBeVisible();
+    writeFileSync(file(lif, 'demo-c2'), read(lif, 'demo-c2').replace('status: todo', '<<<<<<< ours\nstatus: todo\n=======\nstatus: completed\n>>>>>>> theirs'));
+    await expect(page.getByRole('button', { name: 'Remove all 2' })).toBeVisible();
+    const blocked = row(page, 'demo-c2').filter({ hasText: 'This also holds' });
+    await expect(blocked.getByRole('button', { name: /^Remove link/ })).toBeDisabled();
+    await expect(blocked).toContainText('cannot be read. Resolve it first, see Files.');
+  });
+
   test('a change on disk since the page read the item: nothing is written and the page says so', async ({ lif, app, page }) => {
     put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
     await lif.waitCount(1);

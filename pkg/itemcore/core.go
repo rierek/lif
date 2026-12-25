@@ -477,10 +477,11 @@ func (c *Core) loadFromDisk() error {
 }
 
 // isItemFile reports whether a file of that name in a folder of the store is an
-// item file. A name with a leading dot belongs to a program, like the lock file
-// .#<name> that Emacs puts beside a file with unsaved changes.
+// item file. .#<name> is the lock that Emacs puts beside a file with unsaved
+// changes. Any other leading dot can be that of an ID: lif init takes the name of
+// the project folder, such as .dotfiles, as the prefix.
 func isItemFile(name string) bool {
-	return strings.HasSuffix(name, ".md") && !strings.HasPrefix(name, ".")
+	return strings.HasSuffix(name, ".md") && !strings.HasPrefix(name, ".#")
 }
 
 // walkItemFiles calls visit for every item file of the store, in the order a

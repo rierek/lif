@@ -62,27 +62,25 @@ func TestWatcherReportsADanglingLink(t *testing.T) {
 	wantRefusal(t, c, c.Update(mustGet(t, c, "tp-aaaa"), nil), file)
 }
 
-// Editors put files with a leading dot beside the one they edit; they are none of
-// the store's, for the commands as well.
-func TestStoreSkipsDotFiles(t *testing.T) {
+// The lock that Emacs puts beside a file with unsaved changes is no item file.
+func TestStoreSkipsEmacsLocks(t *testing.T) {
 	c, file := threeItemStore(t)
-	root := filepath.Dir(file)
-	linkToNothing(t, filepath.Join(root, ".#tp-aaaa--a.md"))
-	hidden := filepath.Join(root, ".tp-dddd--a.md")
-	if err := os.WriteFile(hidden, []byte("---\ntitle: [\n---\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	lock := filepath.Join(filepath.Dir(file), ".#tp-aaaa--a.md")
+	linkToNothing(t, lock)
 	if err := c.Load(); err != nil {
 		t.Fatal(err)
 	}
 	wantStore(t, c, "old")
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := c.StartWatching(); err != nil {
 		t.Fatal(err)
 	}
 	ch, stop := c.Subscribe()
 	defer stop()
-	writeItemFile(t, hidden, "hidden")
+	linkToNothing(t, lock)
 	writeItemFile(t, file, "new")
 	deadline := time.After(5 * time.Second)
 	for mustGet(t, c, "tp-aaaa").Title != "new" {
@@ -90,7 +88,7 @@ func TestStoreSkipsDotFiles(t *testing.T) {
 		case events := <-ch:
 			for _, e := range events {
 				if e.ItemID != "tp-aaaa" {
-					t.Errorf("event for %s, want none of the dot file", e.ItemID)
+					t.Errorf("event for %s, want none of the lock", e.ItemID)
 				}
 			}
 		case <-deadline:
@@ -98,4 +96,64 @@ func TestStoreSkipsDotFiles(t *testing.T) {
 		}
 	}
 	wantStore(t, c, "new")
+	if files := c.UnreadableFiles(); len(files) != 0 {
+		t.Errorf("UnreadableFiles = %+v, want none", files)
+	}
+}
+
+// lif init in ~/.dotfiles gives the prefix .dotfiles-, so item files can start
+// with a dot.
+func TestStoreWithADotPrefix(t *testing.T) {
+	const prefix = ".dotfiles-"
+	root := filepath.Join(t.TempDir(), ".lif")
+	putFile(t, root, prefix+"ab12--a.md", "title: A\nstatus: todo\n", "")
+	open := func() *Core {
+		t.Helper()
+		c := New(root, config.DefaultWithPrefix(prefix))
+		c.SetWarnWriter(nil)
+		if err := c.Load(); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	c := open()
+	made := &item.Item{Slug: "b", Title: "B", Status: "todo", Parent: prefix + "ab12"}
+	if err := c.Create(made); err != nil {
+		t.Fatal(err)
+	}
+	b := mustGet(t, c, "ab12")
+	b.Status = "completed"
+	if err := c.Update(b, nil); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := c.PlanRenameID(prefix+"ab12", prefix+"cd34")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ApplyRename(plan); err != nil {
+		t.Fatal(err)
+	}
+	wantFiles(t, root, prefix+"cd34--a.md", made.Path)
+
+	c = open()
+	if got := mustGet(t, c, "cd34"); got.Status != "completed" || mustGet(t, c, made.ID).Parent != got.ID || len(c.All()) != 2 {
+		t.Errorf("after a reload: %+v and %d items", got, len(c.All()))
+	}
+
+	// The watcher takes such files, too.
+	if err := c.StartWatching(); err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	ch, stop := c.Subscribe()
+	defer stop()
+	putFile(t, root, prefix+"ef56--c.md", "title: C\nstatus: todo\n", "")
+	select {
+	case events := <-ch:
+		if len(events) != 1 || events[0].ItemID != prefix+"ef56" {
+			t.Errorf("events = %+v, want the new item", events)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the watcher did not report the new file")
+	}
 }

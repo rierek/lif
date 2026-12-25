@@ -277,6 +277,26 @@ test.describe('waves on a desktop', () => {
     await expect.poll(() => focusedId(page)).toBe(ids.plan);
   });
 
+  test('a refused write publishes the item again and nothing on the board moves', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await app.goto(waves(ids.fair));
+    await card(page, ids.chairs).click();
+    await expect(app.items.drawer()).toContainText('Order the chairs');
+    await card(page, ids.chairs).focus();
+    await page.waitForLoadState('networkidle');
+    const before = await transform(page);
+    const node = await card(page, ids.chairs).elementHandle();
+    const again = page.waitForResponse((response) => response.url().includes('Waves') || (response.request().postData() ?? '').includes('"Waves"'));
+    await lif.graphql(`mutation { updateItem(id: "${ids.chairs}", input: { title: "No", ifMatch: "stale" }) { id } }`);
+    await again;
+    await page.waitForLoadState('networkidle');
+    expect(await transform(page)).toBe(before);
+    await expect(card(page, ids.chairs)).toBeFocused();
+    await expect(card(page, ids.chairs)).toHaveAttribute('aria-current', 'true');
+    expect(await node!.evaluate((el) => el.isConnected)).toBe(true);
+    await expect(app.items.drawer()).toContainText('Order the chairs');
+  });
+
   test('without the server the last board stays readable and movable', async ({ lif, app, page }) => {
     const ids = await seed(lif);
     await app.goto(waves(ids.fair));

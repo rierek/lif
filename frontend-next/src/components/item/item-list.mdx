@@ -27,7 +27,7 @@ flowchart LR
   Badge["Badge (Molecule)"]
   Badge -->|"appearance=outline"| ItemList
   GridRow["GridRow (Molecule)"]
-  GridRow --> ItemList
+  GridRow -->|"wrap=true"| ItemList
   ItemRow["ItemRow (Organism)"]
   ItemRow --> ItemList
   StatusLabel["StatusLabel (Molecule)"]
@@ -37,7 +37,7 @@ flowchart LR
   ItemContent["ItemContent (Organism)"]
   ItemList -->|"label=Children, label=Blocked by, label=Blocking"| ItemContent
   StartView["StartView (Page)"]
-  ItemList --> StartView
+  ItemList -->|"wrap=true"| StartView
   WaveList["WaveList (Organism)"]
   ItemList --> WaveList
   classDef self stroke-width:3px

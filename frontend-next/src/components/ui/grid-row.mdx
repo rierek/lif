@@ -29,7 +29,7 @@ flowchart LR
   Button["Button (Atom)"]
   Button -->|"size=small"| GridRow
   ItemList["ItemList (Organism)"]
-  GridRow --> ItemList
+  GridRow -->|"wrap=true"| ItemList
   ItemRoadmap["ItemRoadmap (Organism)"]
   GridRow -->|"tone=faint"| ItemRoadmap
   ItemRow["ItemRow (Organism)"]

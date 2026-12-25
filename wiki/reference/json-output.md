@@ -61,9 +61,10 @@ A new item, `lif create "Write notes" -t task --parent <epic> -p high --tag docs
 }
 ```
 
-- `lif list --json` and `lif show --json` use the same object; `list` returns an array. The `body` is the same text in every command, without a leading newline. `priority` is `normal` when the file has none.
+- `lif list --json` and `lif show --json` use the same object; `list` returns an array, and `show` adds two keys (below). The `body` is the same text in every command, without a leading newline. `priority` is `normal` when the file has none.
 - `etag` is the value for `--if-match`. `blocking` and `blocked_by` appear when set.
 - `lif list --json` has no `body`; add `--full`.
+- `lif show --json` adds `all_blocked_by` and `all_blocking`: the IDs of the direct blockers, and of the items that this item blocks directly. A link counts whichever of the two items stores it. `blocked_by` and `blocking` stay the fields of the file. `lif start` with one ID answers like `show`. An `all_*` key with no ID is absent.
 
 `lif version --json`:
 
@@ -90,6 +91,21 @@ With a filter the message is `no ready items found matching <flags>`. If an item
 `lif archive --json` returns the same envelope: `{"success": true, "message": "Archived N item(s) to .lif/archive/"}`, or the message `No items to archive` when nothing qualifies.
 
 `update`, `tag` and `start` with `--json` return the item itself, not an envelope: one object for one ID, an array for several IDs. All changes of one `update` call land in one write under one etag.
+
+## Hooks that did not run
+
+Project hooks and gates run only after [`lif hooks allow`](../configuration/hooks/#trust). While they are not allowed, the JSON answer of a write that consults them (a new item, or a change of a watched field) has the key `warnings`:
+
+```json
+"warnings": [
+  "hooks in /work/app/.lif.yml are not allowed (1 gate not enforced); run 'lif hooks allow' to enable them"
+]
+```
+
+- The item object carries the key. With several IDs, every item of the array carries it. The error envelope carries it too.
+- The key is absent when all is well. The same line stays on stderr.
+- If `.lif.yml` changes while a command runs, the project gates block their changes and the after hooks stay off. `warnings` then carries the line about the change: `<path> changed since this process started; its gates block their changes and its after hooks do not run until you restart`.
+- `delete`, `archive` and `order` run no hooks. `lif graphql` answers carry no `warnings`.
 
 ## Error payload and codes
 

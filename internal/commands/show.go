@@ -2,8 +2,10 @@ package commands
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -121,10 +123,7 @@ filter that leaves nothing to show is an error.`,
 
 		// JSON output
 		if showJSON {
-			if len(items) == 1 {
-				return output.SuccessSingle(items[0])
-			}
-			return output.SuccessMultiple(items)
+			return printShowJSON(items)
 		}
 
 		// Raw markdown output (frontmatter + body)
@@ -526,6 +525,51 @@ func setFlowStyle(n *yaml.Node) {
 	}
 }
 
+// blockLinks returns the IDs of the direct blockers of b and of the items it
+// blocks. A link is stored on one of its two items only, so both lists join
+// b's own field with the links that other items hold to b.
+func blockLinks(b *item.Item) (blockedBy, blocking []string) {
+	blockedBy, blocking = slices.Clone(b.BlockedBy), slices.Clone(b.Blocking)
+	for _, link := range core.FindIncomingLinks(b.ID) {
+		switch link.LinkType {
+		case "blocking":
+			blockedBy = addLink(blockedBy, link.FromItem.ID)
+		case "blocked_by":
+			blocking = addLink(blocking, link.FromItem.ID)
+		}
+	}
+	return blockedBy, blocking
+}
+
+// addLink appends id unless ids names that item already, maybe in short form.
+func addLink(ids []string, id string) []string {
+	if slices.ContainsFunc(ids, func(have string) bool {
+		full, _ := core.NormalizeID(have)
+		return full == id
+	}) {
+		return ids
+	}
+	return append(ids, id)
+}
+
+// printShowJSON writes the item object, or an array of them for several items,
+// each with the block links of both storage sides.
+func printShowJSON(items []*item.Item) error {
+	objects := make([]json.RawMessage, len(items))
+	for i, b := range items {
+		blockedBy, blocking := blockLinks(b)
+		object, err := output.ItemObject(b, output.ItemExtras{AllBlockedBy: blockedBy, AllBlocking: blocking})
+		if err != nil {
+			return err
+		}
+		objects[i] = object
+	}
+	if len(objects) == 1 {
+		return output.Value(objects[0])
+	}
+	return output.Value(objects)
+}
+
 // formatRelationships formats parent, blocking and blocked_by for display.
 // blocked_by is the direction a reader acts on -- what has to finish before
 // this item can move -- and was the one relationship the detail view left
@@ -539,13 +583,15 @@ func formatRelationships(b *item.Item) string {
 			ui.ID.Render(b.Parent)))
 	}
 
-	for _, target := range b.Blocking {
+	blockedBy, blocking := blockLinks(b)
+
+	for _, target := range blocking {
 		parts = append(parts, fmt.Sprintf("%s %s",
 			ui.Muted.Render("blocking:"),
 			ui.ID.Render(target)))
 	}
 
-	for _, blocker := range b.BlockedBy {
+	for _, blocker := range blockedBy {
 		parts = append(parts, fmt.Sprintf("%s %s",
 			ui.Muted.Render("blocked by:"),
 			ui.ID.Render(blocker)))

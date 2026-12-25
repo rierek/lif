@@ -117,6 +117,7 @@ a full view of your project.`,
 			// The warnings and the output of after hooks go to this
 			// command's stderr, so --json keeps stdout a single document.
 			hookDispatch = hooks.New(cfg, core.Root(), cmd.ErrOrStderr())
+			output.Warnings = func() []string { return hookDispatch.Warnings() }
 
 			return nil
 		},

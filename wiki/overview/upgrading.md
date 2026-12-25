@@ -25,8 +25,9 @@ Each entry lists the old form, the new form and the migration step. Work through
 
 | Old form | New form | Migration step |
 | --- | --- | --- |
-| on Windows, task, hook and worktree setup commands ran in `sh` when one was on `PATH` | they run in PowerShell | Rewrite `sh` steps for [PowerShell](../../reference/configuration/tasks/). |
-| `lif create ""` created an item named `Untitled` | it is refused | Leave the title out to get [`lif create`](../../reference/commands/lif-create/) with the default name. |
+| on Windows, task, hook and worktree setup commands ran in `sh`; the web terminal and the run command used `$SHELL` | all of them run in PowerShell | Rewrite `sh` steps and run commands for [PowerShell](../../reference/configuration/tasks/). |
+| a gate ran once per write | it can run up to 21 times when other writes change the item meanwhile | Make gate tasks [safe to repeat](../../reference/configuration/hooks/#stages-and-gates). |
+| `lif create ""` created an item named `Untitled` | it is refused | Leave the title out of [`lif create`](../../reference/commands/lif-create/) to get the default name. |
 | an invalid search query exited with 1 | it exits with 0 and searches the words as plain text | Do not use the exit code to detect a bad [search query](../../reference/search-syntax/#limits). |
 | the blocking filters saw `blocking` links only, also of finished blockers | they count links stored on either item and skip completed or scrapped blockers | Check scripts that use [`--has-blocking` or `--no-blocking`](../../reference/commands/lif-list/) and the [GraphQL filters](../../reference/graphql/). |
 

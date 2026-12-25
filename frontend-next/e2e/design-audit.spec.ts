@@ -85,3 +85,21 @@ test('"Show only items in" closes the expanded drawer', async ({ page, app, lif,
   await expect(page).not.toHaveURL(/item=/);
   await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[role="grid"]') !== null)).toBe(true);
 });
+
+test('a filter that names a missing item says to clear it', async ({ page, app, lif }) => {
+  await lif.create('Alpha');
+  await app.goto('/items?scope=nope-zzzz');
+  await expect(page.getByTestId('search-error')).toHaveText('The item of this filter is not here any more. Clear the filter.');
+  await page.getByRole('button', { name: 'Clear scope' }).click();
+  await expect(page.getByTestId('search-error')).toHaveCount(0);
+});
+
+test('"Show only items in" from the drawer on Start goes to the list', async ({ page, app, lif }) => {
+  const feature = await lif.create('Feature', { type: 'feature' });
+  const leaf = await lif.create('Leaf task', { parent: feature });
+  await app.goto(`/start?item=${leaf}`);
+  await page.getByRole('button', { name: 'Actions for Leaf task' }).last().click();
+  await page.getByRole('menuitem', { name: 'Show only items in “Feature”' }).click();
+  await expect(page).toHaveURL(/\/items\?/);
+  await expect(page.getByTestId('scope')).toContainText('Feature');
+});

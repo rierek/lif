@@ -31,6 +31,7 @@ const KEY_SECTIONS: readonly [InteractionScope, string][] = [
   ['editor', 'Keys of the description'],
   ['views', 'Keys of the views'],
   ['palette', 'Keys of the palette'],
+  ['start', 'Keys of Start'],
   ['list', 'Keys of the list'],
   ['roadmap', 'Keys of the Roadmap tree'],
   ['board', 'Keys of the Board'],

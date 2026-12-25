@@ -11,6 +11,7 @@ import type { Row } from '@/lib/live-store';
 import { useWorkflow } from '@/lib/workflow';
 import { boardGroup, boardRows, boardStatus } from '@/testing/board';
 import { reset } from '@/testing/fake-client';
+import { progressById } from '@/testing/progress';
 import { BoardGrid, type BoardGridProps } from './board-grid';
 
 const open = fn();
@@ -23,7 +24,7 @@ const many: Row[] = [...boardRows, ...Array.from({ length: 2000 }, (_, i) => ({ 
 function Stateful({ rows, group, connection, ...props }: Omit<BoardGridProps, 'columns' | 'lanes' | 'menu' | 'expanded'> & { rows: readonly Row[]; group: string | null; connection: ConnectionState }) {
   const workflow = useWorkflow();
   const board = useMemo(
-    () => buildBoard(new Map(rows.map((row) => [row.id, row])), rows, workflow, { containers: false, hiddenColumns: [], group, lanes: [], filtering: false }),
+    () => buildBoard(new Map(rows.map((row) => [row.id, row])), rows, workflow, { containers: false, hiddenColumns: [], group, lanes: [], filtering: false }, group ? progressById(rows) : null),
     [rows, workflow, group]
   );
   return <BoardGrid {...props} columns={board.columns} lanes={board.lanes} expanded={board.expanded} menu={(row) => itemActions(row.id, { open, edit: fn(), remove: fn(), connection })} />;

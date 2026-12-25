@@ -20,13 +20,14 @@ export const openForm: { take: ((what: NewItemStart, parent?: string) => void) |
 export const newItemStart = (state: HistoryState): NewItemStart => (state as { newItem?: NewItemStart }).newItem ?? {};
 
 /**
- * Opens the form of a new item on the items page: with `parent` as "New child" of it, else "New item" under the item the list is scoped
+ * Opens the form of a new item on the items page (over Start on Start): with `parent` as "New child" of it, else "New item" under the item the list is scoped
  * to, if any. An open form takes the focus instead, and the values of this start (it asks first when something is typed). While nothing
  * can be written it opens no form and says why.
  */
 export function startNewItem(router: AnyRouter, parent?: string, start: NewItemStart = {}): void {
   const { pathname, search } = place(router);
-  // From another page the list starts as it is; here its filters stay.
+  // From another page the list starts as it is; here its filters stay. Start keeps the form on its own page.
+  const onStart = pathname.endsWith('/start');
   const here = pathname.endsWith('/items');
   const scope = here ? new URLSearchParams(search.view).get('scope') : null;
   const under = parent ?? scope ?? undefined;
@@ -37,8 +38,8 @@ export function startNewItem(router: AnyRouter, parent?: string, start: NewItemS
   const state = connection.getState();
   if (state !== 'live') return addNotice(WRITES_OFF[state]);
   void router.navigate({
-    to: '/items',
-    search: (prev: ViewSearch): ViewSearch => ({ ...(here && prev), new: true, parent: under }),
+    to: onStart ? '/start' : '/items',
+    search: (prev: ViewSearch): ViewSearch => ({ ...((here || onStart) && prev), new: true, parent: under }),
     state: { ...OPENED_HERE, newItem: { ...start, child: parent !== undefined } } as HistoryState
   });
 }

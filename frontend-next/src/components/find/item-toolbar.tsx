@@ -70,6 +70,9 @@ const labelsFor = (filtered: boolean, relevance: boolean, unit: string, note: ((
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? unit : `${unit}s`}`)
 });
 
+/** How the server begins its refusal of a filter that names an item that does not exist (`ErrUnknownRoot`). */
+const UNKNOWN_ITEM = 'unknown item';
+
 const keepRoot = (state: DataViewState): DataViewState => ({ ...clearFilters(state), scope: state.scope });
 
 const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert));
@@ -141,7 +144,9 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
       {error !== undefined && (
         <Suspense fallback={null}>
           <Alert data-testid="search-error">
-            The {state.search.trim() === '' ? 'filter' : 'search'} did not run, so the list {kept ? 'still shows the last result' : 'is not filtered by it'}. Reload the page to try again.
+            {error.includes(UNKNOWN_ITEM)
+              ? 'The item of this filter is not here any more. Clear the filter.'
+              : `The ${state.search.trim() === '' ? 'filter' : 'search'} did not run, so the list ${kept ? 'still shows the last result' : 'is not filtered by it'}. Reload the page to try again.`}
           </Alert>
         </Suspense>
       )}

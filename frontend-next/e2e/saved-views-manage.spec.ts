@@ -238,14 +238,14 @@ test.describe('desk', () => {
     await expect(page).toHaveURL(/\/trash$/);
     // The brand link is "/" too.
     await run(page, 'Three', 'Remove as home page');
-    await expect(message(page)).toContainText('The web UI now opens with Items.');
+    await expect(message(page)).toContainText('The web UI now opens with Start.');
     await app.goto('/');
-    await expect(title(page)).toHaveText('Items');
-    await expect(page).toHaveURL(/\/items$/);
+    await expect(title(page)).toHaveText('Start');
+    await expect(page).toHaveURL(/\/start$/);
 
     writeViews(lif.lifPath, [ONE], 'gone');
     await app.goto('/');
-    await expect(title(page)).toHaveText('Items');
+    await expect(title(page)).toHaveText('Start');
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
@@ -254,7 +254,7 @@ test.describe('desk', () => {
     await app.goto('/items?f.status=todo&saved=two');
     await expect(title(page)).toHaveText('Two');
     await run(page, 'Two', 'Delete');
-    await expect(message(page)).toContainText('Deleted “Two”. The web UI now opens with Items.');
+    await expect(message(page)).toContainText('Deleted “Two”. The web UI now opens with Start.');
     await expect(names(page)).toHaveText([/^One(,|$)/, /^Three(,|$)/]);
     await expect(entry(page, 'Three')).toBeFocused();
     await expect(title(page)).toHaveText('Items');

@@ -124,9 +124,20 @@ export const stateSearchRefused: Story = {
   }
 };
 
-/** A refusal without a search text, a filter or scope the server does not know, while an earlier result is on screen. */
+/** The filter names an item that is not there: the way out is to clear it, with the chip below. */
+export const stateFilterItemGone: Story = {
+  args: { start: { ...EMPTY_STATE, scope: 'demo-gone' }, error: 'descendantsOf: unknown item "demo-gone"' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByTestId('search-error')).toHaveTextContent('The item of this filter is not here any more. Clear the filter.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear scope' }));
+    await expect(canvas.queryByTestId('scope')).toBeNull();
+  }
+};
+
+/** A refusal without a search text while an earlier result is on screen. */
 export const stateFilterRefused: Story = {
-  args: { start: { ...EMPTY_STATE, scope: 'demo-gone' }, error: 'unknown item', kept: true },
+  args: { start: { ...EMPTY_STATE, ready: true }, error: 'the store is being checked', kept: true },
   play: async ({ canvasElement }) => {
     const alert = await within(canvasElement).findByTestId('search-error');
     await expect(alert).toHaveTextContent('The filter did not run, so the list still shows the last result. Reload the page to try again.');

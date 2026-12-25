@@ -25,7 +25,7 @@ export function itemAt(from: Element | null): string | null {
   if (card) return card.getAttribute('data-wave-card');
   const onBoard = from?.closest('[data-board-item]');
   if (onBoard) return onBoard.getAttribute('data-board-item');
-  const row = from?.closest('[role="grid"] tr, [role="treegrid"] [role="row"]');
+  const row = from?.closest('[role="grid"] tr, :is([role="grid"], [role="treegrid"]) [role="row"]');
   return row?.querySelector('[data-id]')?.getAttribute('data-id') ?? row?.getAttribute('data-key') ?? null;
 }
 

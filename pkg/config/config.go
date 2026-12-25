@@ -100,11 +100,15 @@ const (
 // that never counts as done.
 const StatusScrapped = "scrapped"
 
+// StatusInProgress is the built-in status of work under way: the one `lif start`
+// writes, and the one the API marks as `started`.
+const StatusInProgress = "in-progress"
+
 // DefaultStatuses defines the built-in status table. Config.Statuses can
 // override individual entries; see (*Config).StatusList.
 // Order determines sort priority: in-progress first (active work), then todo, draft, and done states last.
 var DefaultStatuses = []StatusConfig{
-	{Name: "in-progress", Color: "peach", Short: "I", Description: "Currently being worked on"},
+	{Name: StatusInProgress, Color: "peach", Short: "I", Description: "Currently being worked on"},
 	{Name: "todo", Color: "green", Short: "T", Description: "Ready to be worked on"},
 	{Name: "draft", Color: "overlay2", Short: "D", Description: "Needs refinement before it can be worked on"},
 	{Name: "completed", Color: "overlay1", Archive: true, Short: "C", Description: "Finished successfully"},

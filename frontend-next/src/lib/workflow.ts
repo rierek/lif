@@ -14,6 +14,8 @@ export interface Entry {
   short: string;
   /** Statuses: an item in this status belongs in the archive. */
   archive: boolean;
+  /** Statuses: the one `lif start` sets, the status of work under way. */
+  started: boolean;
   /** Types: hierarchy rank (a parent has a smaller rank); null for statuses and priorities. */
   rank: number | null;
   emphasis: boolean;
@@ -55,6 +57,7 @@ function entry(value: WorkflowValueFragment, order: number): Entry {
     order,
     short: value.short ?? value.name.charAt(0).toUpperCase(),
     archive: value.archive ?? false,
+    started: value.started,
     rank: value.rank ?? null,
     emphasis: value.emphasis ?? false,
     symbol: value.symbol ?? '',
@@ -74,6 +77,7 @@ function unknownEntry(name: string): Entry {
     order: Infinity,
     short: name.charAt(0).toUpperCase(),
     archive: false,
+    started: false,
     rank: null,
     emphasis: false,
     symbol: '',

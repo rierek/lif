@@ -33,9 +33,11 @@ flowchart LR
   ItemContent["ItemContent (Organism)"]
   LoadingNote -->|"what=the item"| ItemContent
   Items["Items (Page)"]
-  LoadingNote -->|"what=the board, what=the roadmap"| Items
+  LoadingNote -->|"what=the page, what=the board, what=the roadmap"| Items
   ItemWaves["ItemWaves (Organism)"]
   LoadingNote -->|"what=waves"| ItemWaves
+  StartSection["StartSection (Molecule)"]
+  LoadingNote --> StartSection
   classDef self stroke-width:3px
 ```
 

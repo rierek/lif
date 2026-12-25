@@ -94,6 +94,7 @@ const value = (name: string, color: string, extra: Partial<WorkflowValueFragment
   name,
   color,
   archive: null,
+  started: false,
   short: name.charAt(0).toUpperCase(),
   symbol: null,
   description: null,
@@ -108,7 +109,7 @@ const value = (name: string, color: string, extra: Partial<WorkflowValueFragment
 /** The built-in workflow of a new project (pkg/config/config.go). */
 export const workflow: WorkflowQuery = {
   statuses: [
-    value('in-progress', 'peach'),
+    value('in-progress', 'peach', { started: true }),
     value('todo', 'green'),
     value('draft', 'overlay2'),
     value('completed', 'overlay1', { archive: true }),
@@ -140,7 +141,7 @@ export interface TreeEntry {
   row: ItemRowFragment;
   depth: number;
   /** Children done over all children; set for a container only. */
-  progress?: { done: number; total: number };
+  progress?: { completed: number; total: number; percent: number };
 }
 
 function flatten(parentId: string | null, depth: number): TreeEntry[] {
@@ -148,7 +149,8 @@ function flatten(parentId: string | null, depth: number): TreeEntry[] {
     .filter((item) => item.parentId === parentId)
     .flatMap((row) => {
       const children = items.filter((item) => item.parentId === row.id);
-      const progress = children.length ? { done: children.filter((child) => archive.has(child.status)).length, total: children.length } : undefined;
+      const completed = children.filter((child) => archive.has(child.status)).length;
+      const progress = children.length ? { completed, total: children.length, percent: Math.floor((completed * 100) / children.length) } : undefined;
       return [{ row, depth, progress }, ...flatten(row.id, depth + 1)];
     });
 }

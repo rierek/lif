@@ -1,0 +1,185 @@
+// What the Problems page says about a finding and which way out it offers. Pure: the report comes from the server, which judges;
+// here is only grouping, the sentence and the one button. No React, no write.
+import type { IntegrityReportFragment } from '@/graphql/views/generated';
+import type { ItemPatch, Row } from '@/lib/live-store';
+
+export type Finding = IntegrityReportFragment['findings'][number];
+
+/** A piece of a sentence: text, or an item (without `title`: no item of this ID exists). */
+export type Part = string | { id: string; title?: string };
+
+/** A link between two items, as the file of `owner` declares it: `waiting` waits for `blocker`. */
+export interface Link {
+  owner: string;
+  field: 'blockedBy' | 'blocking';
+  waiting: string;
+  blocker: string;
+}
+
+export type Way =
+  | { kind: 'copy'; what: 'text' | 'path'; text: string }
+  | { kind: 'unlink'; link: Link }
+  | { kind: 'loop'; links: Link[] }
+  | { kind: 'tag'; id: string; tag: string }
+  | { kind: 'unparent'; id: string }
+  | { kind: 'edit'; id: string };
+
+export interface Problem {
+  /** The same finding keeps its key over reports. */
+  key: string;
+  finding: Finding;
+  group: Group;
+  sentence: Part[];
+  /** Missing: no button, such as where the way out is a palette step this build lacks. */
+  way?: Way;
+}
+
+/** The groups in the order of the page. */
+export const GROUPS = ['Files', 'Links', 'Values', 'Project settings', 'Attachments', 'Missing details', 'Links that are not needed', 'Other'] as const;
+export type Group = (typeof GROUPS)[number];
+
+/** What the live items and the configuration tell the page. */
+export interface Context {
+  rows: ReadonlyMap<string, Row>;
+  /** Types that take no parent at all. */
+  takesNoParent: (type: string) => boolean;
+  allowedParents: (type: string) => readonly string[];
+}
+
+const SETTINGS = new Set(['default-type', 'default-effort', 'theme', 'default-priority', 'default-tags', 'status-color', 'type-color', 'prefix-consistency']);
+const UNKNOWN = new Set(['unknown-status', 'unknown-type', 'unknown-priority']);
+const DETAILS = new Set(['required-field', 'commit-not-found', 'commit-unverified', 'parentless']);
+const FILES = new Set(['unreadable-file', 'duplicate-id', 'file-id-mismatch']);
+const LINKS = new Set(['broken-link', 'self-link', 'cycle']);
+
+function groupOf({ rule, itemIds }: Finding): Group {
+  if (FILES.has(rule)) return 'Files';
+  if (LINKS.has(rule)) return 'Links';
+  if (SETTINGS.has(rule) || (UNKNOWN.has(rule) && itemIds.length === 0)) return 'Project settings';
+  if (UNKNOWN.has(rule) || rule === 'invalid-tag' || rule === 'invalid-parent') return 'Values';
+  if (rule === 'attachment-orphan') return 'Attachments';
+  if (DETAILS.has(rule)) return 'Missing details';
+  return rule === 'redundant-edge' ? 'Links that are not needed' : 'Other';
+}
+
+export const keyOf = (f: Finding) => JSON.stringify([f.rule, f.itemIds, f.field, f.value, f.file, f.worktree]);
+
+const quote = (part: Part): Part[] => (typeof part === 'string' || part.title === undefined ? [part] : ['“', part, '”']);
+
+/** The link between `blocker` and `waiting`, on the item whose file declares it; an item that is not live is taken to be that one. */
+export function linkOf(rows: ReadonlyMap<string, Row>, blocker: string, waiting: string): Link {
+  const byWaiting = { owner: waiting, field: 'blockedBy', waiting, blocker } as const;
+  const byBlocker = { owner: blocker, field: 'blocking', waiting, blocker } as const;
+  const w = rows.get(waiting);
+  if (w?.blockedByIds.includes(blocker)) return byWaiting;
+  return !w || rows.get(blocker)?.blockingIds.includes(waiting) === false ? byWaiting : byBlocker;
+}
+
+/** The change that takes `link` out of the file of its owner, and the one that puts it back. */
+export function unlinkPatch({ field, waiting, blocker }: Link): { patch: ItemPatch; back: ItemPatch } {
+  return field === 'blockedBy'
+    ? { patch: { removeBlockedBy: [blocker] }, back: { addBlockedBy: [blocker] } }
+    : { patch: { removeBlocking: [waiting] }, back: { addBlocking: [waiting] } };
+}
+
+/** The links of a loop that its live items declare. */
+function loopLinks(rows: ReadonlyMap<string, Row>, ids: readonly string[]): Link[] {
+  const links: Link[] = [];
+  ids.forEach((blocker, i) => {
+    const waiting = ids[(i + 1) % ids.length]!;
+    if (rows.get(waiting)?.blockedByIds.includes(blocker) || rows.get(blocker)?.blockingIds.includes(waiting)) links.push(linkOf(rows, blocker, waiting));
+  });
+  return links;
+}
+
+/** The sentence and the way out of one finding. A rule the page does not know shows the server's words. */
+export function describe(finding: Finding, context: Context): Problem {
+  const { rule, itemIds, field, value, file, text, fixable, conflictLine, worktree } = finding;
+  const titles = new Map(finding.items.map((item) => [item.id, item.title]));
+  const ref = (id: string): Part => ({ id, title: titles.get(id) });
+  const [first, second] = itemIds;
+  const x = first === undefined ? [] : quote(ref(first));
+  const copy: Way = { kind: 'copy', what: 'text', text };
+  const row = first === undefined ? undefined : context.rows.get(first);
+  const done = (sentence: Part[], way: Way | null = copy): Problem => ({ key: keyOf(finding), finding, group: groupOf(finding), sentence, way: way ?? undefined });
+
+  if (rule === 'unreadable-file') {
+    const why = conflictLine > 0 ? `it holds Git conflict markers from line ${conflictLine}. Resolve them in the file, then this entry goes by itself.` : `${finding.reason.replace(/\.$/, '')}.`;
+    const where = worktree ? ` It lies in the worktree ${worktree}.` : '';
+    const known: Part[] = first === undefined ? [] : [' The web UI shows the last known state of ', ...x, '. Changes to it are refused.'];
+    return done([`${file} cannot be read: ${why}${where}`, ...known], { kind: 'copy', what: 'path', text: file });
+  }
+  if (rule === 'broken-link' || rule === 'self-link') {
+    const self = rule === 'self-link';
+    const target = ref(value || first!);
+    const sentence: Part[] =
+      field === 'parent'
+        ? self
+          ? [...x, ' is its own parent.']
+          : ['The parent of ', ...x, ', ', target, ', does not exist.']
+        : [...x, field === 'blocking' ? ' blocks ' : ' waits for ', ...(self ? ['itself.'] : [target, ', which does not exist.'])];
+    if (!fixable) return done([...sentence, ' Its file was renamed by hand, see Files.'], null);
+    // A new parent is picked in the palette; a type that takes none only loses the one it names.
+    if (field === 'parent') return done(sentence, row && context.takesNoParent(row.type) ? { kind: 'unparent', id: first! } : null);
+    const other = value || first!;
+    const link: Link = field === 'blocking' ? { owner: first!, field: 'blocking', waiting: other, blocker: first! } : { owner: first!, field: 'blockedBy', waiting: first!, blocker: other };
+    return done(sentence, { kind: 'unlink', link });
+  }
+  if (rule === 'cycle') {
+    const names = itemIds.flatMap((id, i): Part[] => [...(i ? [', '] : []), ...quote(ref(id))]);
+    const links = loopLinks(context.rows, finding.via.length ? finding.via : itemIds);
+    return done(['These items wait for each other: ', ...names, '.'], links.length ? { kind: 'loop', links } : null);
+  }
+  if (rule === 'redundant-edge' && first !== undefined && second !== undefined) {
+    const through = finding.via.flatMap((id, i): Part[] => [...(i ? [', '] : []), ...quote(ref(id))]);
+    return done([...quote(ref(second)), ' waits for ', ...x, '. This also holds through ', ...through, '.'], {
+      kind: 'unlink',
+      link: linkOf(context.rows, first, second)
+    });
+  }
+  // The same rules name a setting of the project (no item): the server's words.
+  if (first === undefined) return done([text]);
+  if (UNKNOWN.has(rule)) return done([...x, ` has the ${field} “${value}”, which this project lacks.`], null);
+  if (rule === 'invalid-tag') return done([...x, ` has the tag “${value}”, which is not allowed.`], { kind: 'tag', id: first, tag: value });
+  if (rule === 'invalid-parent') {
+    const parent = second === undefined ? undefined : context.rows.get(second);
+    const kind = (of: Row | undefined) => (of ? ` (${of.type})` : '');
+    return done(
+      [...x, `${kind(row)} cannot stand under `, ...quote(ref(second ?? value)), `${kind(parent)}.`],
+      row && context.takesNoParent(row.type) ? { kind: 'unparent', id: first } : null
+    );
+  }
+  if (rule === 'required-field' || rule === 'commit-not-found') return done([text], { kind: 'edit', id: first });
+  if (rule === 'commit-unverified') return done([text], null);
+  if (rule === 'parentless') {
+    const allowed = row ? context.allowedParents(row.type) : [];
+    return done([...x, ` has no parent.${allowed.length ? ` Allowed: ${allowed.join(', ')}.` : ''}`], null);
+  }
+  return done([text]);
+}
+
+/** The findings of one half (errors or warnings) by group, in the order of the page; the server's order within. */
+export function grouped(problems: readonly Problem[], warning: boolean): { group: Group; problems: Problem[] }[] {
+  const of = new Map<Group, Problem[]>(GROUPS.map((group) => [group, []]));
+  for (const problem of problems) if (problem.finding.warning === warning) of.get(problem.group)!.push(problem);
+  return GROUPS.flatMap((group) => (of.get(group)!.length ? [{ group, problems: of.get(group)! }] : []));
+}
+
+/** The words of the head: "3 errors, 44 warnings", "No errors, 2 warnings", or nothing without findings. */
+export function summary(errors: number, warnings: number): string {
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  if (!errors && !warnings) return '';
+  return [errors ? count(errors, 'error') : 'No errors', ...(warnings ? [count(warnings, 'warning')] : [])].join(', ');
+}
+
+/** The sentence as plain text, for the name of a button. */
+export const plain = (parts: readonly Part[]) => parts.map((part) => (typeof part === 'string' ? part : (part.title ?? part.id))).join('');
+
+/**
+ * Where the focus goes when the row `gone` leaves: the next row left after it in the order the rows showed (`before`), in its group
+ * or a later one, else nothing (the page title).
+ */
+export function nextKey(before: readonly string[], now: ReadonlySet<string>, gone: string): string | undefined {
+  const at = before.indexOf(gone);
+  return at < 0 ? undefined : before.slice(at + 1).find((key) => now.has(key));
+}

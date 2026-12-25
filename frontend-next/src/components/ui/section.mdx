@@ -28,10 +28,14 @@ flowchart LR
   Section["Section (Molecule)"]:::self
   BoardList["BoardList (Molecule)"]
   Section -->|"level=view"| BoardList
+  FindingGroup["FindingGroup (Molecule)"]
+  Section --> FindingGroup
   HelpDialog["HelpDialog (Organism)"]
   Section -->|"title=Type, the icon before a title, title=Status, the glyph in its column, title=Priority, the symbol before a name"| HelpDialog
   ItemContent["ItemContent (Organism)"]
   Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
+  ProblemList["ProblemList (Organism)"]
+  Section -->|"level=view"| ProblemList
   WaveList["WaveList (Organism)"]
   Section -->|"level=view"| WaveList
   classDef self stroke-width:3px

@@ -38,6 +38,8 @@ flowchart LR
   EmptyState -->|"message=No items yet"| ItemsList
   ItemWaves["ItemWaves (Organism)"]
   EmptyState -->|"title=Choose an item, message=Waves shows the children of one item., title=This item does not exist."| ItemWaves
+  ProblemList["ProblemList (Organism)"]
+  EmptyState -->|"title=No problems, message=lif check finds nothing wrong."| ProblemList
   RoadmapView["RoadmapView (Page)"]
   EmptyState -->|"message=Nothing left to do: all work is done, and done items are hidden."| RoadmapView
   classDef self stroke-width:3px

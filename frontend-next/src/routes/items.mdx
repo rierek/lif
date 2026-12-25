@@ -51,7 +51,9 @@ flowchart LR
   LoadFailed["LoadFailed (Molecule)"]
   LoadFailed --> Items
   PageHeader["PageHeader (Layout)"]
-  PageHeader -->|"title=Archive, keepTitle=true"| Items
+  PageHeader -->|"title=Problems, keepTitle=true, title=Archive"| Items
+  ProblemsView["ProblemsView (Page)"]
+  ProblemsView --> Items
   RoadmapView["RoadmapView (Page)"]
   RoadmapView --> Items
   SplitView["SplitView (Layout)"]
@@ -402,6 +404,20 @@ Nothing was archived yet.
 
 None recorded.
 
+### Problems
+
+#### Purpose
+
+`/problems`: the findings of `lif check` in place of the items, with one way out each.
+
+#### Preview
+
+<Canvas of={Stories.stateProblems} />
+
+#### Decisions & Information
+
+The same page with another body, as the archive is, so the drawer, the dialogs, the palette and Back work with it. The server judges; the page only words and writes.
+
 ## Accessibility
 
 Landmarks from the AppShell (`aside`, `banner`, `main`); the search box "Find an item or action" is the first stop of the top bar, `Mod+K` (and `:` outside a text field) opens the command palette from anywhere, `?` the legend and keys; one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. A relation opened from the sheet gives the focus to the title of the new drawer; closing it gives the focus to the title of the drawer below. A spine is a button named "Back to" and the title of the step, and in the expanded view the steps of the path are buttons in a navigation named Path. On a phone the side sheet is a modal bottom sheet over the list.
@@ -440,6 +456,7 @@ In such a series a changed carried field asks before leaving, and a start from o
 
 - `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the stack of open items (`item=<id>&item=<id>`, the first step first; one `item` is the old single link).
 - `/archive?view=<…>&item=<id>`: the same parameters; `view` holds search, filters, sort and columns. The rows come from `itemChanged(onlyArchived: true)`.
+- `/problems?item=<id>`: `item` alone counts. The findings come from `integrityChanged`; "Check again" asks `integrity`.
 - `new=1` shows the form of a new item in place of the drawers, `parent=<id>` preselects its parent. "New item" in the title line, the keys `n` and `c` and "New child" in an item menu open it; a title and a type from the command palette travel in the history entry. After "Create" the entry becomes `item=<new id>`; with "Create another" ticked it stays the form, `parent=` follows the created item, and type, priority and tags travel in the history entry.
 - Page settings: `view=roadmap`, `view=board` or `view=waves` (no value is List), `group=<epic|feature|priority|type>`, `lane=<key>` (a picked lane, repeated: the ID of the container, the priority or type name, `none`), `hidecol=<status>` (a hidden column, repeated) and `containers=1` for the Board, `hidedone=1`, `fold=0` and `progress=0` for the Roadmap view, `path=0` (no critical path) and `redundant=1` (redundant links drawn) for Waves. In Waves `scope` is the root of the board; each change of root or view is one Back step, a setting replaces the entry.
 - In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `ready=1` the quick filter Ready (the Blocked and Blocking fields are `f.blocked=Yes` and `f.blocking=Yes`; old links with `blocked=1` or `blocking=1` still read as those), `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.

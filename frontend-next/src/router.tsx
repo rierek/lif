@@ -34,6 +34,9 @@ const itemsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'items',
 // The Archive view is the items page with another body, as Waves is: drawer, dialogs, palette and Back come with it.
 const archiveRoute = createRoute({ getParentRoute: () => rootRoute, path: 'archive', component: ItemsPage, validateSearch });
 
+// The Problems page is the items page with another body too: a finding's title opens the drawer beside it.
+const problemsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'problems', component: ItemsPage, validateSearch });
+
 // The trash page loads on first use: it brings the write documents with it. A plain `lazyPart` is enough (the route's own loader costs 0.5 KB).
 const trashRoute = createRoute({ getParentRoute: () => rootRoute, path: 'trash', component: lazyPart(() => import('@/routes/trash').then((m) => m.TrashPage)) });
 
@@ -48,7 +51,7 @@ const roadmapRoute = createRoute({
 });
 
 // Exported for the page stories, which build their own router on a memory history.
-export const routeTree = rootRoute.addChildren([indexRoute, itemsRoute, archiveRoute, trashRoute, roadmapRoute]);
+export const routeTree = rootRoute.addChildren([indexRoute, itemsRoute, archiveRoute, problemsRoute, trashRoute, roadmapRoute]);
 
 // basepath comes from document.baseURI, which lif-serve sets per request.
 export const router = createRouter({ routeTree, basepath, parseSearch, stringifySearch });

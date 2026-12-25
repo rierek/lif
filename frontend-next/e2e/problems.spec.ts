@@ -1,0 +1,258 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { expect, test } from './app';
+import type { App } from './pages';
+
+// The Problems page (beans-z2yl): the findings of `lif check`, the count beside the navigation entry, live refresh and the fixes
+// the browser can do. Broken states are written to the files, as another program would.
+
+type Lif = { lifPath: string; graphql: <T>(query: string) => Promise<T>; waitCount: (count: number) => Promise<void> };
+
+const file = (lif: Lif, id: string) => join(lif.lifPath, `${id}--x.md`);
+function put(lif: Lif, id: string, fields: Record<string, string> = {}) {
+  const front = { title: id, status: 'todo', type: 'task', updated_at: '2026-01-01T00:00:00Z', ...fields };
+  writeFileSync(file(lif, id), `---\n# ${id}\n${Object.entries(front).map(([key, value]) => `${key}: ${value}`).join('\n')}\n---\n`);
+}
+const read = (lif: Lif, id: string) => readFileSync(file(lif, id), 'utf-8');
+/** Three items where the third waits for the first also through the second: one link that is not needed. */
+function chain(lif: Lif, tail = '') {
+  put(lif, `demo-a${tail}`, { title: `Build${tail}` });
+  put(lif, `demo-b${tail}`, { title: `Test${tail}`, blocked_by: `[demo-a${tail}]` });
+  put(lif, `demo-c${tail}`, { title: `Deploy${tail}`, blocked_by: `[demo-a${tail}, demo-b${tail}]` });
+}
+const row = (page: Page, text: string | RegExp) => page.locator('[data-problem]').filter({ hasText: text });
+const said = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
+/** The nav link of the page, by its name with or without the count. */
+const link = (page: Page) => page.getByRole('navigation').getByRole('link', { name: /^Problems/ });
+/** The names of the writes the page sends. */
+function writes(page: Page) {
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    const query = request.method() === 'POST' ? String((request.postDataJSON() as { query?: string } | null)?.query ?? '') : '';
+    if (query.startsWith('mutation')) sent.push(/mutation (\w+)/.exec(query)![1]!);
+  });
+  return sent;
+}
+const open = async (app: App) => {
+  await app.goto('/problems');
+  await expect(app.page.getByRole('heading', { level: 1, name: 'Problems' })).toBeVisible();
+};
+
+// The files of the specs carry `demo-` IDs: another prefix in the configuration would be a finding of its own.
+test.use({ lifConfigExtra: 'lif:\n  path: .lif\n  prefix: demo-\n  id_length: 4\n  default_status: todo\n  default_type: task\n' });
+
+test.describe('problems page', () => {
+  test('the navigation lists Problems between Archive and Trash, with the errors counted and nothing at 0', async ({ lif, app, page }) => {
+    put(lif, 'demo-a', { title: 'Login' });
+    await lif.waitCount(1);
+    await app.goto('/items');
+    await expect.poll(async () => (await app.shell.navLinkNames()).map((name) => name.trim())).toEqual(['Items', 'Archive', 'Problems', 'Trash']);
+    await expect(link(page)).toHaveAccessibleName('Problems');
+    put(lif, 'demo-b', { title: 'Rate limit', blocked_by: '[demo-x9]', blocking: '[demo-x8]' });
+    await expect(link(page)).toHaveAccessibleName('Problems, 2 errors');
+    await expect(link(page).locator('[data-count-mark]')).toHaveAttribute('data-count-mark', '2');
+  });
+
+  test('findings are grouped, errors first; a title opens the drawer and closing it returns there', async ({ lif, app, page }) => {
+    chain(lif);
+    put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
+    await lif.waitCount(4);
+    await open(app);
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(['Errors', 'Warnings']);
+    await expect(row(page, 'demo-x9')).toContainText('“Rate limit” demo-t waits for demo-x9, which does not exist.');
+    await expect(row(page, 'This also holds through')).toContainText('“Deploy” demo-c waits for “Build” demo-a. This also holds through “Test” demo-b.');
+    const title = row(page, 'demo-x9').getByRole('link', { name: 'Rate limit' });
+    await title.click();
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Rate limit' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(title).toBeFocused();
+  });
+
+  test('a finding that comes or goes in another program shows without reload, down to "No problems"', async ({ lif, app, page }) => {
+    put(lif, 'demo-a', { title: 'Login' });
+    await lif.waitCount(1);
+    await open(app);
+    await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
+    put(lif, 'demo-b', { title: 'Rate limit', blocked_by: '[demo-x9]' });
+    await expect(row(page, 'demo-x9')).toBeVisible();
+    await expect(link(page)).toHaveAccessibleName('Problems, 1 error');
+    put(lif, 'demo-b', { title: 'Rate limit' });
+    await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
+    await expect(link(page)).toHaveAccessibleName('Problems');
+  });
+
+  test('an unreadable file is named with its reason and offers no write; it goes once repaired', async ({ lif, app, page }) => {
+    put(lif, 'demo-k', { title: 'Login' });
+    await lif.waitCount(1);
+    await open(app);
+    const good = read(lif, 'demo-k');
+    writeFileSync(file(lif, 'demo-k'), good.replace('status: todo', '<<<<<<< ours\nstatus: todo\n=======\nstatus: completed\n>>>>>>> theirs'));
+    const entry = row(page, 'cannot be read');
+    await expect(entry).toContainText('demo-k--x.md cannot be read: it holds Git conflict markers from line');
+    await expect(entry).toContainText('The web UI shows the last known state of “Login”');
+    await expect(entry.getByRole('button')).toHaveText(['Copy path']);
+    writeFileSync(file(lif, 'demo-k'), good);
+    await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
+  });
+
+  test('"Remove link" sends one write, changes only that link and says what went, without Undo', async ({ lif, app, page }) => {
+    put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9, demo-a]' });
+    put(lif, 'demo-a', { title: 'Build' });
+    await lif.waitCount(2);
+    const sent = writes(page);
+    await open(app);
+    const before = read(lif, 'demo-t');
+    await row(page, 'demo-x9').getByRole('button', { name: /^Remove link: “Rate limit”/ }).click();
+    await expect(said(page, '“Rate limit” no longer waits for demo-x9.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
+    expect(sent).toEqual(['UpdateItem']);
+    const after = read(lif, 'demo-t');
+    expect(after).not.toContain('demo-x9');
+    expect(after).toContain('demo-a');
+    expect(after.match(/^title:.*$/m)![0]).toBe(before.match(/^title:.*$/m)![0]);
+  });
+
+  test('a tag that is not allowed, and a parent on a type that takes none, are removed', async ({ lif, app, page }) => {
+    put(lif, 'demo-a', { title: 'Login', tags: '["Foo Bar", web]' });
+    put(lif, 'demo-m', { title: 'Release', type: 'milestone', parent: 'demo-x9' });
+    await lif.waitCount(2);
+    await open(app);
+    await row(page, 'Foo Bar').getByRole('button', { name: /^Remove tag/ }).click();
+    await expect(said(page, 'Removed the tag “Foo Bar” from “Login”.')).toBeVisible();
+    await row(page, 'demo-x9').getByRole('button', { name: /^Remove parent/ }).click();
+    await expect(said(page, 'Removed the parent of “Release”.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
+    expect(read(lif, 'demo-a')).toContain('web');
+  });
+
+  test('a loop is broken from its menu, and the focus goes on', async ({ lif, app, page }) => {
+    put(lif, 'demo-a', { title: 'Build', blocked_by: '[demo-b]' });
+    put(lif, 'demo-b', { title: 'Test', blocked_by: '[demo-a]' });
+    put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
+    await lif.waitCount(3);
+    await open(app);
+    await row(page, 'wait for each other').getByRole('button', { name: /^Remove a link/ }).click();
+    await page.getByRole('menuitem', { name: '“Build” no longer waits for “Test”' }).click();
+    await expect(row(page, 'wait for each other')).toHaveCount(0);
+    await expect(said(page, '“Build” no longer waits for “Test”.')).toBeVisible();
+  });
+
+  test('the next row takes the focus when the fixed one leaves', async ({ lif, app, page }) => {
+    put(lif, 'demo-a', { title: 'Build', blocked_by: '[demo-x8]' });
+    put(lif, 'demo-b', { title: 'Test', blocked_by: '[demo-x9]' });
+    await lif.waitCount(2);
+    await open(app);
+    const buttons = page.getByRole('button', { name: /^Remove link/ });
+    await expect(buttons).toHaveCount(2);
+    await buttons.first().press('Enter');
+    await expect(buttons).toHaveCount(1);
+    await expect(buttons).toBeFocused();
+  });
+
+  test('a link that is not needed: one write, one Undo brings it back', async ({ lif, app, page }) => {
+    chain(lif);
+    await lif.waitCount(3);
+    const sent = writes(page);
+    await open(app);
+    await row(page, 'This also holds').getByRole('button', { name: /^Remove link/ }).click();
+    await expect(said(page, '“Deploy” no longer waits for “Build”.')).toBeVisible();
+    expect(sent).toEqual(['UpdateItem']);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(said(page, '“Deploy” waits for “Build”.')).toBeVisible();
+    await expect(row(page, 'This also holds')).toBeVisible();
+    expect(read(lif, 'demo-c')).toContain('demo-a');
+  });
+
+  test('"Remove all" writes once, and one Undo brings back all of them', async ({ lif, app, page }) => {
+    chain(lif, '1');
+    chain(lif, '2');
+    await lif.waitCount(6);
+    const sent = writes(page);
+    await open(app);
+    await page.getByRole('button', { name: 'Remove all 2' }).click();
+    await expect(said(page, 'Removed 2 links.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
+    expect(sent).toEqual(['UpdateItems']);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(said(page, 'Restored 2 links.')).toBeVisible();
+    await expect(page.locator('[data-problem]')).toHaveCount(2);
+    expect(sent).toEqual(['UpdateItems', 'UpdateItems']);
+  });
+
+  test('a change on disk since the page read the item: nothing is written and the page says so', async ({ lif, app, page }) => {
+    put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
+    await lif.waitCount(1);
+    await page.route('**/api/graphql', async (route) => {
+      if (route.request().postData()?.includes('mutation UpdateItem')) put(lif, 'demo-t', { title: 'Rate limit', priority: 'high', blocked_by: '[demo-x9]' });
+      await route.continue();
+    });
+    await open(app);
+    await page.getByRole('button', { name: /^Remove link/ }).click();
+    await expect(said(page, '“Rate limit” changed on disk. Try again.')).toBeVisible();
+    expect(read(lif, 'demo-t')).toContain('demo-x9');
+  });
+
+  test('a finding of an archived item and of a lost server take no press', async ({ lif, app, page }) => {
+    put(lif, 'demo-d', { title: 'Old export', status: 'completed', blocked_by: '[demo-x9]' });
+    put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x8]' });
+    await lif.waitCount(2);
+    await lif.graphql('mutation { archiveItem(id: "demo-d") }');
+    await open(app);
+    const archived = row(page, 'demo-x9');
+    await expect(archived.getByRole('button', { name: /^Remove link/ })).toBeDisabled();
+    await expect(archived).toContainText('“Old export” is archived. Unarchive it to change it.');
+    await lif.stopServer();
+    await expect(page.getByRole('button', { name: /^Remove link/ }).nth(1)).toBeDisabled();
+    await expect(page.getByText('The list may be out of date. Changes are paused.')).toBeVisible();
+    await expect(row(page, 'demo-x8')).toBeVisible();
+  });
+
+  test('"Copy text" puts the words of the server on the clipboard; "Check again" asks once', async ({ lif, app, page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    put(lif, 'demo-a', { title: 'One', status: 'nowhere' });
+    put(lif, 'demo-b', { title: 'Two' });
+    writeFileSync(join(lif.lifPath, 'demo-b--again.md'), read(lif, 'demo-b'));
+    await lif.waitCount(2);
+    await open(app);
+    const duplicate = row(page, /demo-b--again\.md/);
+    await duplicate.getByRole('button', { name: 'Copy text' }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('demo-b--again.md');
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await expect(page.getByRole('button', { name: 'Check again' })).toBeEnabled();
+  });
+
+  test('the end of the report feed leaves the app live', async ({ lif, app, page }) => {
+    put(lif, 'demo-a', { title: 'Login' });
+    await lif.waitCount(1);
+    let cut = false;
+    await page.routeWebSocket(/graphql/, (socket) => {
+      const server = socket.connectToServer();
+      socket.onMessage((message) => {
+        const frame = JSON.parse(String(message)) as { id?: string; type: string; payload?: { query?: string } };
+        // The server answers this one subscription with an error, again and again.
+        if (frame.type === 'subscribe' && frame.payload?.query?.includes('integrityChanged')) {
+          cut = true;
+          socket.send(JSON.stringify({ id: frame.id, type: 'error', payload: [{ message: 'no' }] }));
+        } else server.send(message);
+      });
+    });
+    await app.goto('/problems');
+    await expect.poll(() => cut).toBe(true);
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'live');
+    await page.goto(app.url('/items'));
+    await expect(page.getByRole('button', { name: 'New item' })).toBeEnabled();
+  });
+
+  test('300 findings show ten and offer a hundred more', async ({ lif, app, page }) => {
+    for (let n = 0; n < 300; n++) put(lif, `demo-f${n}`, { blocked_by: '[demo-x9]' });
+    await lif.waitCount(300);
+    await open(app);
+    await expect(link(page)).toHaveAccessibleName('Problems, 300 errors');
+    await expect(link(page).locator('[data-count-mark]')).toHaveAttribute('data-count-mark', '99+');
+    await expect(page.locator('[data-problem]')).toHaveCount(10);
+    await page.getByRole('button', { name: 'Show 100 more' }).click();
+    await expect(page.locator('[data-problem]')).toHaveCount(110);
+  });
+});

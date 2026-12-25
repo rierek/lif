@@ -62,6 +62,7 @@ const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.def
 const BoardView = lazyPart(() => import('@/routes/board-view').then((m) => m.default));
 const LaneMenu = lazyPart(() => import('@/components/board/lane-menu').then((m) => m.LaneMenu));
 const ArchiveView = lazyPart(() => import('@/routes/archive-view').then((m) => m.default));
+const ProblemsView = lazyPart(() => import('@/routes/problems-view').then((m) => m.default));
 
 const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
@@ -79,17 +80,20 @@ const NO_ARCHIVE: ArchiveCount = { rows: [], total: 0, all: new Map() };
  * data view (`lib/view-url.ts`); an open item shows in the side sheet.
  *
  * At `/archive` the same page shows the archived items: one list with its search, filters, sort and columns, and no view, scope or
- * "New item".
+ * "New item". At `/problems` it shows the findings of the integrity report in place of the items.
  */
 export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as ViewSearch;
   const archive = useRouterState({ select: (s) => s.location.pathname.endsWith('/archive') });
+  const problems = useRouterState({ select: (s) => s.location.pathname.endsWith('/problems') });
+  // Neither has the views, the scope and the filters of the items.
+  const elsewhere = archive || problems;
   // The page area is the list and the side column together (the frame of the list): it says whether the drawer docks beside the list.
   const [area, setArea] = useState<HTMLElement | null>(null);
   const areaRem = useWidthRem(area?.parentElement ?? null);
   // The view and its saved view belong to `/items`: the archive is always the list.
-  const page = archive ? { ...readPage(search), view: 'list' as const, saved: null } : readPage(search);
+  const page = elsewhere ? { ...readPage(search), view: 'list' as const, saved: null } : readPage(search);
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it.
   const [editing, setEditing] = useState<string | null>(null);
   // The list needs its width beside the drawer; the Roadmap, the Board and Waves have layouts of their own for a narrow column. An area
@@ -114,8 +118,8 @@ export function ItemsPage() {
   const sheets = sheetsFor(sheet.shown.length, areaRem);
   const state = useMemo(() => {
     const view = searchToView(search, narrow);
-    return archive ? { ...view, scope: null, ready: false } : view;
-  }, [search, narrow, archive]);
+    return elsewhere ? { ...view, scope: null, ready: false } : view;
+  }, [search, narrow, elsewhere]);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
@@ -265,6 +269,12 @@ export function ItemsPage() {
       sideRef={sheet.setDock}
       main={
         <Stack gap={3}>
+          {problems ? (
+            <Suspense fallback={<PageHeader title="Problems" keepTitle />}>
+              <ProblemsView sheet={sheet} ask={setAsk} onEdit={edit} />
+            </Suspense>
+          ) : (
+          <>
           {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
           {archive ? (
             <PageHeader title="Archive" keepTitle />
@@ -452,6 +462,8 @@ export function ItemsPage() {
               onCheckedChange={sheet.desk ? setChecked : undefined}
             />
           )}
+          </>
+          )}
           <Announce>{checked.size > 0 && `${checked.size} selected`}</Announce>
           {ask && (
             <Suspense fallback={null}>
@@ -481,7 +493,7 @@ export function ItemsPage() {
               onExpandedChange={sheet.setExpanded}
               // The archive has no scope: scoping to an item opened there goes to the Items list.
             onScope={(scope) =>
-              archive
+              elsewhere
                 ? void navigate({ to: '/items', search: (prev) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: prev.item }) })
                 : change({ ...state, scope }, true)
             }

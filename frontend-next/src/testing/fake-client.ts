@@ -1,3 +1,4 @@
+import type { Finding } from '@/lib/problems';
 // Storybook swaps `@/lib/client` for this module (.storybook/main.ts): same exports, answers from fixtures, no server.
 // An operation it does not know fails with its name, so a new operation of the app turns the page stories red.
 import { Client, fetchExchange } from 'urql';
@@ -283,6 +284,13 @@ interface Sink {
   complete(): void;
 }
 
+/** The findings a page story shows; `reset` empties them. */
+let findings: readonly Finding[] = [];
+export const setFindings = (next: readonly Finding[]) => {
+  findings = next;
+};
+const report = () => ({ issueCount: findings.filter((f) => !f.warning).length, warningCount: findings.filter((f) => f.warning).length, findings });
+
 /** The part of the graphql-ws client the app uses: `subscribe`. */
 export const wsClient = {
   subscribe(payload: { query: string; variables?: Record<string, unknown> | null }, sink: Sink): () => void {
@@ -296,6 +304,8 @@ export const wsClient = {
       send = () => sink.next({ data: { itemIdsChanged: matching(payload.variables?.filter as ItemFilter | undefined) } });
     } else if (name === 'ItemCountsChanged') {
       send = () => sink.next({ data: { itemIdsChanged: (payload.variables?.filters as ItemFilter[]).map((filter) => matching(filter).length) } });
+    } else if (name === 'IntegrityChanged') {
+      send = () => sink.next({ data: { integrityChanged: report() } });
     } else throw fail('subscription', name);
     let live = true;
     const push = () => live && send();

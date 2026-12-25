@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { Archive, CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, Waves } from 'lucide-react';
+import { Archive, CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, TriangleAlert, Waves } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
@@ -218,6 +218,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
     ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),
     action('go.archive', Archive, () => go(() => navigate({ to: '/archive' }), focusMain)),
+    action('go.problems', TriangleAlert, () => go(() => navigate({ to: '/problems' }), focusMain)),
     action('go.trash', Trash2, () => go(() => navigate({ to: '/trash' }), focusMain))
   ];
   const appRows: Entry[] = [

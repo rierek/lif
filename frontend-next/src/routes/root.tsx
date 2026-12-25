@@ -69,6 +69,18 @@ export function Root() {
     const timer = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(preloadPalette), PRELOAD_AFTER_MS);
     return () => clearTimeout(timer);
   }, []);
+  // The count beside "Problems" is live from the first paint on; its feed stays out of the first load.
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void import('@/components/saved-views').then((m) => {
+      if (!gone) stop = m.startIntegrityFeed();
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, []);
   // Without its code there is no palette to open: it closes, and `LoadFailed` in its place says it.
   useEffect(() => PaletteFlow.onFail(closePalette), []);
   // An open palette has the keyboard also before the focus is in it (its code on the way, or the dialog just mounting): typed text

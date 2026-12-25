@@ -11,3 +11,39 @@ query Views {
 subscription ItemCountsChanged($filters: [ItemFilter!]!) {
   itemIdsChanged: itemCountsChanged(filters: $filters)
 }
+
+# The report of `lif check`, for the count beside "Problems" and for that page.
+fragment IntegrityReport on Integrity {
+  issueCount
+  warningCount
+  findings {
+    rule
+    itemIds
+    items {
+      id
+      title
+    }
+    field
+    value
+    via
+    file
+    reason
+    conflictLine
+    worktree
+    text
+    fixable
+    warning
+  }
+}
+
+query Integrity {
+  integrity {
+    ...IntegrityReport
+  }
+}
+
+subscription IntegrityChanged {
+  integrityChanged {
+    ...IntegrityReport
+  }
+}

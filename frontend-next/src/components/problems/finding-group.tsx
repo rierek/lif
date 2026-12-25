@@ -1,0 +1,80 @@
+import { useState } from 'react';
+import type { ItemNav } from '@/components/item-detail/item-link';
+import { FindingRow, type Fix } from '@/components/problems/finding-row';
+import { Button } from '@/components/ui/button';
+import { List } from '@/components/ui/list';
+import { Section } from '@/components/ui/section';
+import { Text } from '@/components/ui/text';
+import type { Group, Link, Problem } from '@/lib/problems';
+
+/** A group shows this many rows before "Show all". */
+const FIRST = 10;
+/** And at most this many more per press. */
+const STEP = 100;
+
+type FindingGroupProps = {
+  /** The name of the group. */
+  group: Group;
+  /** The findings of the group, in the order of the server. */
+  problems: readonly Problem[];
+  /** Where a linked title opens. */
+  nav: Pick<ItemNav, 'href' | 'open'>;
+  /** Why nothing can be written now: the rows recede and no button takes a press. */
+  writesOff?: string;
+  /** Why the item whose file a fix writes takes none now (archived, held back). */
+  offOf: (owner: string) => string | undefined;
+  /** The keys of the rows whose write is on the way; `all` for "Remove all". */
+  saving: ReadonlySet<string>;
+  /** A row asks for its fix. */
+  onFix: (key: string, fix: Fix) => void;
+  /** "Remove all" was pressed, with the links it counts. */
+  onRemoveAll: (links: Link[]) => void;
+};
+
+/** One group of findings under its name and number: its rows, more on a press, and "Remove all" for links that are not needed. */
+export function FindingGroup({ group, problems, nav, writesOff, offOf, saving, onFix, onRemoveAll }: FindingGroupProps) {
+  // It stays open until the page is left.
+  const [count, setCount] = useState(FIRST);
+  const rest = problems.length - count;
+  // A link is removable when the item that declares it is live and takes a write.
+  const removable = problems.flatMap((problem) => (problem.way?.kind === 'unlink' && !offOf(problem.way.link.owner) ? [problem.way.link] : []));
+  const offFor = ({ way }: Problem) => {
+    if (writesOff) return way?.kind === 'copy' ? undefined : writesOff;
+    if (way?.kind === 'unlink') return offOf(way.link.owner);
+    return way?.kind === 'tag' || way?.kind === 'unparent' ? offOf(way.id) : undefined;
+  };
+  return (
+    <div className="@container">
+      <Section title={group} count={problems.length}>
+        {group === 'Project settings' && <Text variant="description">A change here shows after the server starts again.</Text>}
+        {group === 'Links that are not needed' && removable.length > 1 && (
+          <div>
+            <Button appearance="outline" disabled={!!writesOff || saving.has('all')} title={writesOff} onClick={() => onRemoveAll(removable)}>
+              {saving.has('all') ? 'Removing…' : `Remove all ${removable.length}`}
+            </Button>
+          </div>
+        )}
+        <List label={`${problems[0]?.finding.warning ? 'Warnings' : 'Errors'}: ${group}`}>
+          {problems.slice(0, count).map((problem) => (
+            <FindingRow
+              key={problem.key}
+              problem={problem}
+              nav={nav}
+              off={offFor(problem)}
+              saving={saving.has(problem.key)}
+              dim={!!writesOff}
+              onFix={(fix) => onFix(problem.key, fix)}
+            />
+          ))}
+        </List>
+        {rest > 0 && (
+          <div>
+            <Button appearance="link" onClick={() => setCount(count + STEP)}>
+              {rest > STEP ? `Show ${STEP} more` : `Show all ${problems.length}`}
+            </Button>
+          </div>
+        )}
+      </Section>
+    </div>
+  );
+}

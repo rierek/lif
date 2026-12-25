@@ -1,0 +1,119 @@
+import { useEffect, useRef, type MouseEvent } from 'react';
+import type { ItemNav } from '@/components/item-detail/item-link';
+import { FindingGroup } from '@/components/problems/finding-group';
+import type { Fix } from '@/components/problems/finding-row';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Section } from '@/components/ui/section';
+import { Stack } from '@/components/ui/stack';
+import { Text } from '@/components/ui/text';
+import { grouped, nextKey, type Link, type Problem } from '@/lib/problems';
+
+type ProblemListProps = {
+  /** The findings in the order of the server; `undefined` before the first report. */
+  problems: readonly Problem[] | undefined;
+  /** Why the last check did not run. */
+  error?: string;
+  /** "Try again" after a failed check. */
+  onRetry: () => void;
+  /** Where a linked title opens. */
+  nav: Pick<ItemNav, 'href' | 'open'>;
+  /** Why nothing can be written now (offline, read-only): said once, and the rows recede. */
+  writesOff?: string;
+  /** Why the item whose file a fix writes takes none now (archived, held back). */
+  offOf: (owner: string) => string | undefined;
+  /** The keys of the rows whose write is on the way; `all` for "Remove all". */
+  saving: ReadonlySet<string>;
+  /** A row asks for its fix. */
+  onFix: (key: string, fix: Fix) => void;
+  /** "Remove all" was pressed, with the links it counts. */
+  onRemoveAll: (links: Link[]) => void;
+  /** The drawer or form a row opened is open. Once it closes, the focus returns. */
+  drawerOpen: boolean;
+};
+
+/**
+ * The findings by errors and warnings, then by group, with every state of the page: checking, nothing wrong, the check not run, writes
+ * off. A group shows its first rows and more on a press. The focus goes to the next row when the one it is on leaves.
+ */
+export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, saving, onFix, onRemoveAll, drawerOpen }: ProblemListProps) {
+  const root = useRef<HTMLDivElement>(null);
+  // Where the person was: the row, the control in it and the order the rows stood in then.
+  const last = useRef<{ key: string; control: HTMLElement; order: string[] } | null>(null);
+
+  const remember = (event: MouseEvent<HTMLElement>) => {
+    const control = (event.target as HTMLElement).closest<HTMLElement>('button, a');
+    const key = control?.closest<HTMLElement>('[data-problem]')?.dataset.problem;
+    if (control && key !== undefined) last.current = { key, control, order: [...root.current!.querySelectorAll<HTMLElement>('[data-problem]')].map((row) => row.dataset.problem!) };
+  };
+  const rows = () => new Map([...root.current!.querySelectorAll<HTMLElement>('[data-problem]')].map((row) => [row.dataset.problem!, row]));
+  /** The control the person left, else a button of the next row, else the page title. */
+  const giveBack = () => {
+    const was = last.current;
+    if (!was || !root.current) return;
+    if (was.control.isConnected && !was.control.matches(':disabled')) return was.control.focus();
+    const now = rows();
+    const next = now.has(was.key) ? was.key : nextKey(was.order, new Set(now.keys()), was.key);
+    const target = next === undefined ? undefined : now.get(next)!.querySelector<HTMLElement>('button:not(:disabled)') ?? now.get(next)!.querySelector<HTMLElement>('a');
+    if (target) return target.focus();
+    const title = document.querySelector<HTMLElement>('main h1');
+    if (title) title.tabIndex = -1;
+    title?.focus();
+  };
+
+  const open = useRef(drawerOpen);
+  useEffect(() => {
+    const closed = open.current && !drawerOpen;
+    open.current = drawerOpen;
+    // A frame later: the closing drawer lets the focus go first.
+    if (closed) requestAnimationFrame(giveBack);
+  }, [drawerOpen]);
+  // The row of the pressed button leaves with the report that no longer has its finding.
+  useEffect(() => {
+    const was = last.current;
+    if (!was || drawerOpen || !root.current || rows().has(was.key)) return;
+    if (document.activeElement === document.body || !document.activeElement?.isConnected) giveBack();
+    last.current = null;
+  }, [problems]);
+
+  return (
+    <Stack gap={4} ref={root} onClickCapture={remember}>
+      {error !== undefined && (
+        <Alert actions={<Button appearance="outline" onClick={onRetry}>Try again</Button>}>{`The check did not run: ${error}`}</Alert>
+      )}
+      {writesOff && <Text variant="description">{writesOff}</Text>}
+      {problems === undefined ? (
+        error === undefined && (
+          <Text variant="body" role="status">
+            Checking…
+          </Text>
+        )
+      ) : problems.length === 0 ? (
+        <EmptyState title="No problems" message="lif check finds nothing wrong." />
+      ) : (
+        [false, true].map((warning) => {
+          const groups = grouped(problems, warning);
+          return (
+            groups.length > 0 && (
+              <Section key={String(warning)} title={warning ? 'Warnings' : 'Errors'} level="view">
+                {groups.map((entry) => (
+                  <FindingGroup
+                    key={entry.group}
+                    {...entry}
+                    nav={nav}
+                    writesOff={writesOff}
+                    offOf={offOf}
+                    saving={saving}
+                    onFix={onFix}
+                    onRemoveAll={onRemoveAll}
+                  />
+                ))}
+              </Section>
+            )
+          );
+        })
+      )}
+    </Stack>
+  );
+}

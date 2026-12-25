@@ -194,7 +194,8 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   );
 
   // Items and Start share one ID set: until the server has answered for `ready`, it holds what the list asked before.
-  const answered = found.ids !== undefined && !found.pending;
+  // A refused question leaves the old set behind, too.
+  const answered = found.ids !== undefined && !found.pending && !found.error;
   const readyRows = answered ? found.rows : [];
   const chips = (row: Row, at: number) => [
     ...(at === 0 ? ['next'] : []),

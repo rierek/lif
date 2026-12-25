@@ -31,7 +31,7 @@ flowchart LR
   Button["Button (Atom)"]
   Button -->|"appearance=primary, appearance=outline"| ItemBoard
   EmptyState["EmptyState (Molecule)"]
-  EmptyState -->|"message=No items yet, title=No cards yet"| ItemBoard
+  EmptyState -->|"message=No items yet, title=No cards yet, title=No cards to show"| ItemBoard
   Text["Text (Atom)"]
   Text -->|"variant=body, role=status"| ItemBoard
   BoardView["BoardView (Page)"]
@@ -104,6 +104,20 @@ A store that holds containers only.
 #### Decisions & Information
 
 The type names come from the workflow.
+
+### CardsHidden
+
+#### Purpose
+
+Cards there are, but each stands in a hidden column or lane.
+
+#### Preview
+
+<Canvas of={Stories.stateCardsHidden} />
+
+#### Decisions & Information
+
+"Show all" clears the hidden columns and the picked lanes.
 
 ### NothingFound
 

@@ -14,7 +14,7 @@ const titles = new Map(boardRows.map((row) => [row.id, row.title]));
 /** The organism with the board of the sample rows. */
 function Stateful(props: ItemBoardProps) {
   const workflow = useWorkflow();
-  const board = useMemo(() => buildBoard(new Map(boardRows.map((row) => [row.id, row])), boardRows, workflow, { containers: false }), [workflow]);
+  const board = useMemo(() => buildBoard(new Map(boardRows.map((row) => [row.id, row])), boardRows, workflow, { containers: false, hiddenColumns: [] }), [workflow]);
   return <ItemBoard {...props} containerTypes={workflow.types.filter((type) => type.emphasis).map((type) => type.name)} columns={board.columns} lanes={board.lanes} />;
 }
 
@@ -29,6 +29,8 @@ const meta = {
     items: boardRows.length,
     total: 40,
     found: 40,
+    hidden: 0,
+    onShowHidden: fn(),
     containerTypes: [],
     nothing: <FoundNothing state={{ ...EMPTY_STATE, search: 'lantern' }} total={40} onChange={fn()} />,
     onNewItem: fn(),
@@ -93,6 +95,17 @@ export const stateContainersOnly: Story = {
     await expect(canvas.getByText('The board shows work items. Milestones and epics are lanes.')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Show containers' }));
     await expect(args.onShowContainers).toHaveBeenCalled();
+  }
+};
+
+/** Cards there are, but each stands in a hidden column or lane. */
+export const stateCardsHidden: Story = {
+  args: { found: 3, hidden: 3 },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('3 cards are in hidden columns or lanes.')).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Show all' }));
+    await expect(args.onShowHidden).toHaveBeenCalled();
   }
 };
 

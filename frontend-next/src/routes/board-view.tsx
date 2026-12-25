@@ -19,7 +19,7 @@ interface BoardViewProps {
   onChange: (next: DataViewState, replace?: boolean) => void;
   /** What the page found for the search and filters. */
   found: Found['rows'];
-  /** The page settings: "Show containers" is the one this view reads. */
+  /** The page settings: the hidden columns and "Show containers" are the ones this view reads. */
   settings: PageSettings;
   onSettings: (next: Partial<PageSettings>) => void;
   /** The open item, whether its sheet is still held (for the focus return), and how a card opens it and the sheet closes. */
@@ -43,8 +43,10 @@ export default function BoardView({ state, onChange, found, settings, onSettings
   const loaded = useStoreLoaded();
   const connection = useConnectionState();
   const phone = useBreakpoint() === 'phone';
-  const { containers } = settings;
-  const board = useMemo(() => buildBoard(all, found, workflow, { containers }), [all, found, workflow, containers]);
+  const { containers, hiddenColumns } = settings;
+  // The settings are read from the address anew on each render: their text says whether they changed.
+  const hiddenKey = hiddenColumns.join('\n');
+  const board = useMemo(() => buildBoard(all, found, workflow, { containers, hiddenColumns }), [all, found, workflow, containers, hiddenKey]);
 
   // The toolbar counts cards: the found ones of all cards there.
   const count = useMemo(() => ({ rows: board.rows, total: board.total }), [board]);
@@ -81,8 +83,10 @@ export default function BoardView({ state, onChange, found, settings, onSettings
       phone={phone}
       loading={!workflow.ready || !loaded}
       items={all.size}
-      total={board.total}
-      found={board.rows.length}
+      total={board.cards}
+      found={board.rows.length + board.hidden}
+      hidden={board.hidden}
+      onShowHidden={() => onSettings({ hiddenColumns: [] })}
       containerTypes={workflow.types.filter((type) => type.emphasis).map((type) => type.name)}
       nothing={<FoundNothing state={state} total={board.total} onChange={onChange} />}
       onNewItem={connection === 'live' ? onNewItem : undefined}

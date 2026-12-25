@@ -19,10 +19,14 @@ export interface ItemBoardProps extends BoardGridProps {
   loading: boolean;
   /** How many items the store holds, of any type. */
   items: number;
-  /** How many cards the board holds without search and filters. */
+  /** How many of them are cards, in shown and hidden columns, without search and filters. */
   total: number;
-  /** How many of them the search and filters leave. */
+  /** How many cards the search and filters leave. */
   found: number;
+  /** How many of those stand in hidden columns or lanes. */
+  hidden: number;
+  /** "Show all": shows the hidden columns and lanes again. */
+  onShowHidden: () => void;
   /** The names of the types that are no cards (those with emphasis in the workflow). */
   containerTypes: readonly string[];
   /** What stands in place of the grid when the search or filters leave no card. */
@@ -34,7 +38,7 @@ export interface ItemBoardProps extends BoardGridProps {
 }
 
 /** The Board view of the items in each of its states: the cards as a grid or on a phone by status, or what stands in their place and the way on. */
-export function ItemBoard({ phone, loading, items, total, found, containerTypes, nothing, onNewItem, onShowContainers, ...grid }: ItemBoardProps) {
+export function ItemBoard({ phone, loading, items, total, found, hidden, containerTypes, nothing, onNewItem, onShowContainers, onShowHidden, ...grid }: ItemBoardProps) {
   const loadingText = (
     <Text variant="body" role="status">
       Loading
@@ -66,6 +70,17 @@ export function ItemBoard({ phone, loading, items, total, found, containerTypes,
     />
   ) : found === 0 ? (
     nothing
+  ) : found === hidden ? (
+    <EmptyState
+      data-testid="board-hidden"
+      title="No cards to show"
+      message={`${hidden === 1 ? '1 card is' : `${hidden} cards are`} in hidden columns or lanes.`}
+      actions={
+        <Button appearance="outline" onClick={onShowHidden}>
+          Show all
+        </Button>
+      }
+    />
   ) : phone ? (
     <BoardList {...grid} />
   ) : (

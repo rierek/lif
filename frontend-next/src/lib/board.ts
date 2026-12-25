@@ -32,25 +32,33 @@ export interface BoardLane {
 }
 
 export interface Board {
+  /** The shown columns. */
   columns: readonly BoardColumn[];
   lanes: readonly BoardLane[];
-  /** The found cards of the board, what the toolbar counts. */
+  /** The found cards of the shown columns, what the toolbar counts. */
   rows: readonly Row[];
-  /** All cards of the board, without search and filters. */
+  /** All cards of the shown columns, without search and filters. */
   total: number;
+  /** All cards, also those of hidden columns, without search and filters. */
+  cards: number;
+  /** The found cards that stand in a hidden column. */
+  hidden: number;
 }
 
 export interface BoardSettings {
   /** "Show containers": items of a type with emphasis are cards too. */
   containers: boolean;
+  /** The statuses whose columns a person hid. */
+  hiddenColumns: readonly string[];
 }
 
-export const isCard = (row: Row, workflow: Workflow, { containers }: BoardSettings) => containers || !workflow.type(row.type).emphasis;
+export const isCard = (row: Row, workflow: Workflow, { containers }: Pick<BoardSettings, 'containers'>) => containers || !workflow.type(row.type).emphasis;
 
 /**
  * The board of `found` (what search and filters leave of `all`): one column per configured status in configured order, then one per
- * status that an item has and the configuration lacks, so no column comes or goes while a person types. Open columns order by
- * priority, type and title, finished ones show the newest change first; all cards are sorted once and then split.
+ * status that an item has and the configuration lacks, so no column comes or goes while a person types; the hidden ones left out. A
+ * name the project does not know hides nothing. Open columns order by priority, type and title, finished ones show the newest
+ * change first; all cards are sorted once and then split.
  */
 export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[], workflow: Workflow, settings: BoardSettings): Board {
   const config: OrderConfig = {
@@ -59,8 +67,12 @@ export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[],
     types: workflow.types.map((e) => e.name),
     defaultPriority: workflow.defaults.priority
   };
-  const statuses = groupByStatus(workflow, all.values()).map((section) => section.status);
-  const rows = found.filter((row) => isCard(row, workflow, settings));
+  const hidden = new Set(settings.hiddenColumns);
+  const statuses = groupByStatus(workflow, all.values())
+    .map((section) => section.status)
+    .filter((status) => !hidden.has(status.name));
+  const foundCards = found.filter((row) => isCard(row, workflow, settings));
+  const rows = foundCards.filter((row) => !hidden.has(row.status));
   const open: Row[] = [];
   const finished: Row[] = [];
   for (const row of rows) (workflow.status(row.status).archive ? finished : open).push(row);
@@ -69,8 +81,14 @@ export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[],
   for (const row of sortItems(finished, 'updated', false, config)) byStatus.get(row.status)!.push(row);
   const cells = statuses.map((status) => ({ rows: byStatus.get(status.name)!, cap: status.archive ? CAP : Infinity }));
   let total = 0;
-  for (const row of all.values()) if (isCard(row, workflow, settings)) total++;
-  return { columns: statuses.map((status, at) => ({ status, count: cells[at]!.rows.length })), lanes: [{ key: '', cells }], rows, total };
+  let cards = 0;
+  for (const row of all.values()) {
+    if (!isCard(row, workflow, settings)) continue;
+    cards++;
+    if (!hidden.has(row.status)) total++;
+  }
+  const columns = statuses.map((status, at) => ({ status, count: cells[at]!.rows.length }));
+  return { columns, lanes: [{ key: '', cells }], rows, total, cards, hidden: foundCards.length - rows.length };
 }
 
 export const shownRows = ({ rows, cap }: BoardCell): readonly Row[] => (rows.length > cap ? rows.slice(0, cap) : rows);

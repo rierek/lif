@@ -9,7 +9,7 @@ const base = items.find((row) => row.id === 'demo-t010')!;
 const row = (id: string, extra: Partial<Row> = {}): Row => ({ ...base, id, title: id, priority: 'normal', status: 'todo', type: 'task', updatedAt: '2026-11-01T00:00:00Z', ...extra });
 const storeOf = (rows: readonly Row[]) => new Map(rows.map((r) => [r.id, r]));
 const ids = (rows: readonly Row[]) => rows.map((r) => r.id);
-const board = (rows: readonly Row[], found = rows, containers = false) => buildBoard(storeOf(rows), found, workflow, { containers });
+const board = (rows: readonly Row[], found = rows, containers = false, hiddenColumns: string[] = []) => buildBoard(storeOf(rows), found, workflow, { containers, hiddenColumns });
 const column = (b: Board, status: string) => b.lanes[0]!.cells[b.columns.findIndex((c) => c.status.name === status)]!;
 
 describe('buildBoard', () => {
@@ -48,6 +48,13 @@ describe('buildBoard', () => {
     expect(shown).toHaveLength(CAP);
     expect([shown[0]!.id, shown.at(-1)!.id]).toEqual(['d24', 'd5']);
     expect(b.columns.find((c) => c.status.name === 'completed')!.count).toBe(25);
+  });
+
+  it('leaves hidden columns out, counts their found cards apart and ignores a status it does not know', () => {
+    const rows = [row('a'), row('b', { status: 'draft' }), row('c', { status: 'draft' })];
+    const b = board(rows, [rows[0]!, rows[1]!], false, ['draft', 'no-such-status']);
+    expect(b.columns.map((c) => c.status.name)).toEqual(['in-progress', 'todo', 'completed', 'scrapped']);
+    expect({ rows: ids(b.rows), total: b.total, cards: b.cards, hidden: b.hidden }).toEqual({ rows: ['a'], total: 1, cards: 3, hidden: 1 });
   });
 
   it('holds no card of a type with emphasis unless containers show, and counts cards only', () => {

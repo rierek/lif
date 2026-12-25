@@ -24,7 +24,7 @@ import { useItemCreate } from '@/lib/use-item-create';
 import { focusList } from '@/lib/use-return-focus';
 import type { useItemSheet } from '@/lib/use-item-sheet';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
-import type { ItemsView } from '@/lib/view-url';
+import type { PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
 export type ItemCreateProps = {
@@ -32,9 +32,8 @@ export type ItemCreateProps = {
   sheet: Pick<ReturnType<typeof useItemSheet>, 'desk' | 'dock' | 'expanded' | 'setExpanded'>;
   /** The list behind the form: a new item its filters hide is told in the message region. */
   state: DataViewState;
-  view: ItemsView;
-  /** Board: items of a type with emphasis are cards too. */
-  containers: boolean;
+  /** The shown view and its settings: they say whether the new item has a place in it. */
+  page: PageSettings;
 };
 
 /**
@@ -43,7 +42,7 @@ export type ItemCreateProps = {
  * the entry of the form becomes the entry of the new item, or of the next form ("Create another"): Back never opens a filled form again. The items page loads it with the first
  * new item.
  */
-export default function ItemCreate({ sheet, state, view, containers }: ItemCreateProps) {
+export default function ItemCreate({ sheet, state, page: { view, containers, hiddenColumns } }: ItemCreateProps) {
   const { desk: docked, dock, expanded, setExpanded: onExpandedChange } = sheet;
   const { parent } = useSearch({ strict: false }) as { parent?: string };
   const router = useRouter();
@@ -95,7 +94,7 @@ export default function ItemCreate({ sheet, state, view, containers }: ItemCreat
     let hidden =
       (view === 'roadmap' && !workflow.type(made.type).roadmap) ||
       (view === 'waves' && made.parentId !== state.scope) ||
-      (view === 'board' && !isCard(made, workflow, { containers }));
+      (view === 'board' && (!isCard(made, workflow, { containers }) || hiddenColumns.includes(made.status)));
     if (!hidden && isFiltered(state)) {
       const ids = await fetchItemIds(toItemFilter(state) ?? {}).catch(() => null);
       hidden = ids !== null && !ids.includes(made.id);

@@ -17,7 +17,7 @@ const titles = new Map(boardRows.map((row) => [row.id, row.title]));
 /** The list on the sample rows, with the columns the board computes. */
 function Stateful(props: Omit<BoardListProps, 'columns' | 'lanes' | 'menu'>) {
   const workflow = useWorkflow();
-  const board = useMemo(() => buildBoard(new Map(boardRows.map((row) => [row.id, row])), boardRows, workflow, { containers: false }), [workflow]);
+  const board = useMemo(() => buildBoard(new Map(boardRows.map((row) => [row.id, row])), boardRows, workflow, { containers: false, hiddenColumns: [] }), [workflow]);
   return <BoardList {...props} columns={board.columns} lanes={board.lanes} menu={(row) => itemActions(row.id, { open: fn(), edit: fn(), remove: fn() })} />;
 }
 

@@ -23,6 +23,8 @@ export type ItemsView = (typeof ITEMS_VIEWS)[number];
 export interface PageSettings {
   /** The view: the table (List), the tree by line (Roadmap), one column per status (Board) or the children of the scope as a graph (Waves). */
   view: ItemsView;
+  /** Board: the statuses whose columns a person hid, sorted; empty: all columns. Not the hidden columns of the table (`hide`). */
+  hiddenColumns: readonly string[];
   /** Board: items of a type with emphasis are cards too. */
   containers: boolean;
   /** Roadmap: done work is hidden. */
@@ -39,11 +41,13 @@ export interface PageSettings {
   saved: string | null;
 }
 
-const PAGE_KEYS = ['view', 'containers', 'hidedone', 'fold', 'progress', 'path', 'redundant', 'saved'];
+const PAGE_KEYS = ['view', 'hidecol', 'containers', 'hidedone', 'fold', 'progress', 'path', 'redundant', 'saved'];
+/** A list of the page settings: sorted and without doubles, so the same choice reads and writes the same way. */
+const listOf = (values: readonly string[]) => [...new Set(values)].filter((value) => value !== '').sort();
 
 /**
- * The page settings ride in the view string beside the data-view parameters: `view=roadmap`, `containers=1`, `hidedone=1`, `fold=0`,
- * `progress=0`, `path=0`, `redundant=1`, `saved=<id>`.
+ * The page settings ride in the view string beside the data-view parameters: `view=roadmap`, `hidecol=<status>` (repeated),
+ * `containers=1`, `hidedone=1`, `fold=0`, `progress=0`, `path=0`, `redundant=1`, `saved=<id>`.
  * (The router's `view` search key holds that whole string; this `view` is one parameter inside it.)
  */
 export const readPage = (search: ViewSearch): PageSettings => {
@@ -51,6 +55,7 @@ export const readPage = (search: ViewSearch): PageSettings => {
   const view = ITEMS_VIEWS.find((name) => name === params.get('view')) ?? ITEMS_VIEWS[0];
   return {
     view,
+    hiddenColumns: listOf(params.getAll('hidecol')),
     containers: params.get('containers') === '1',
     hideDone: params.get('hidedone') === '1',
     fold: params.get('fold') !== '0',
@@ -66,6 +71,7 @@ export const withPage = (search: ViewSearch, settings: PageSettings): ViewSearch
   const params = new URLSearchParams(search.view ?? '');
   for (const key of PAGE_KEYS) params.delete(key);
   if (settings.view !== ITEMS_VIEWS[0]) params.set('view', settings.view);
+  for (const status of listOf(settings.hiddenColumns)) params.append('hidecol', status);
   if (settings.containers) params.set('containers', '1');
   if (settings.hideDone) params.set('hidedone', '1');
   if (!settings.fold) params.set('fold', '0');

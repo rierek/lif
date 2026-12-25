@@ -22,7 +22,7 @@ const many: Row[] = [...boardRows, ...Array.from({ length: 2000 }, (_, i) => ({ 
 /** The grid on the sample rows (`parameters.rows`), with the columns and cards the board computes. */
 function Stateful({ rows, connection, ...props }: Omit<BoardGridProps, 'columns' | 'lanes' | 'menu'> & { rows: readonly Row[]; connection: ConnectionState }) {
   const workflow = useWorkflow();
-  const board = useMemo(() => buildBoard(new Map(rows.map((row) => [row.id, row])), rows, workflow, { containers: false }), [rows, workflow]);
+  const board = useMemo(() => buildBoard(new Map(rows.map((row) => [row.id, row])), rows, workflow, { containers: false, hiddenColumns: [] }), [rows, workflow]);
   return <BoardGrid {...props} columns={board.columns} lanes={board.lanes} menu={(row) => itemActions(row.id, { open, edit: fn(), remove: fn(), connection })} />;
 }
 

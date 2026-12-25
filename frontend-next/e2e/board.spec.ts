@@ -165,6 +165,30 @@ test.describe('desk', () => {
     await expect(card(page, 'Order the chairs')).toBeFocused();
   });
 
+  test('hidden columns live in the address, survive Clear all and a link, and the last one stays', async ({ page, lif, app }) => {
+    await lif.create('Book the hall', { status: 'in-progress' });
+    await lif.create('Print the poster');
+    await app.goto('/items?view=board&q=poster&f.type=task&hidecol=in-progress&hidecol=no-such-status');
+    await expect(heads(page)).toHaveText([/^todo1$/, /^draft0$/, /^completed0$/, /^scrapped0$/]);
+    await expect(card(page, 'Print the poster')).toBeVisible();
+
+    await page.getByRole('button', { name: 'View settings' }).click();
+    const columns = page.getByRole('group', { name: 'Columns' });
+    await expect(columns.getByRole('menuitemcheckbox', { name: 'in-progress' })).not.toBeChecked();
+    for (const name of ['todo', 'draft', 'completed']) await columns.getByRole('menuitemcheckbox', { name }).click();
+    await expect(columns.getByRole('menuitemcheckbox', { name: 'scrapped' })).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Escape');
+    expect(view(page).getAll('hidecol')).toEqual(['completed', 'draft', 'in-progress', 'no-such-status', 'todo']);
+    // The one found card stands in a hidden column.
+    await expect(page.getByText('1 card is in hidden columns or lanes.')).toBeVisible();
+    await new ItemToolbarPage(page).clearAll().click();
+    await expect.poll(() => view(page).get('q')).toBeNull();
+    expect(view(page).getAll('hidecol')).toHaveLength(5);
+    await page.getByRole('button', { name: 'Show all', exact: true }).click();
+    await expect(card(page, 'Book the hall')).toBeVisible();
+    expect(view(page).getAll('hidecol')).toEqual([]);
+  });
+
   test('every state without a card says why and leads on', async ({ page, lif, app }) => {
     await app.goto('/items?view=board');
     await expect(page.getByText('No items yet')).toBeVisible();

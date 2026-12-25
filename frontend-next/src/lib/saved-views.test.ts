@@ -76,6 +76,8 @@ describe('a saved board', () => {
   it('is the same view in any order of its parameters and another one after a setting changed', () => {
     expect(sameList('view=board&containers=1&f.type=bug', 'f.type=bug&containers=1&view=board&saved=v')).toBe(true);
     expect(sameList('view=board&containers=1', 'view=board')).toBe(false);
+    expect(sameList('view=board&hidecol=draft&hidecol=todo', 'view=board&hidecol=todo&hidecol=draft')).toBe(true);
+    expect(sameList('view=board&hidecol=draft', 'view=board')).toBe(false);
   });
 });
 

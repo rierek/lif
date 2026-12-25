@@ -32,7 +32,7 @@ import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
-import { useWorkflow } from '@/lib/workflow';
+import { groupByStatus, useWorkflow } from '@/lib/workflow';
 import { WRITES_OFF } from '@/lib/connection';
 
 // The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
@@ -127,6 +127,8 @@ export function ItemsPage() {
     [all]
   );
   const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
+  // The columns of the Board: the configured statuses, then those an item has beyond them.
+  const statusColumns = useMemo(() => groupByStatus(workflow, all.values()).map(({ status }) => ({ id: status.name, title: status.name })), [all, workflow]);
 
   // The checked rows of the List view (not on a phone). The bar drops the ones that left the view.
   const [checked, setChecked] = useState(NONE);
@@ -238,7 +240,13 @@ export function ItemsPage() {
             views={<ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
             settings={
               <ViewSettingsMenu
-                columns={list ? { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) } : undefined}
+                columns={
+                  list
+                    ? { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }
+                    : board
+                    ? { columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }
+                    : undefined
+                }
                 options={
                   waves
                     ? [
@@ -352,8 +360,7 @@ export function ItemsPage() {
             <ItemCreate
               sheet={sheet}
               state={state}
-              view={page.view}
-              containers={page.containers}
+              page={page}
             />
           </Suspense>
         ) : sheet.shown.length > 0 && (

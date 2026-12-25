@@ -122,12 +122,14 @@ describe('view URL', () => {
   it('writes the page settings beside the data view and nothing for the defaults', () => {
     const list = { view: 'q=a&f.status=todo' };
     expect(withPage(list, readPage(list)).view).toBe('q=a&f.status=todo');
-    const roadmap = withPage(list, { view: 'roadmap', containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
+    const roadmap = withPage(list, { view: 'roadmap', hiddenColumns: [], containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
     expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0&progress=0&saved=v-1');
-    expect(readPage(roadmap)).toEqual({ view: 'roadmap', containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
-    const board = withPage(list, { ...readPage(list), view: 'board', containers: true });
-    expect(board.view).toBe('q=a&f.status=todo&view=board&containers=1');
-    expect(readPage(board)).toMatchObject({ view: 'board', containers: true });
+    expect(readPage(roadmap)).toEqual({ view: 'roadmap', hiddenColumns: [], containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
+    const board = withPage(list, { ...readPage(list), view: 'board', hiddenColumns: ['scrapped', 'draft', 'scrapped'], containers: true });
+    expect(board.view).toBe('q=a&f.status=todo&view=board&hidecol=draft&hidecol=scrapped&containers=1');
+    expect(readPage(board)).toMatchObject({ view: 'board', hiddenColumns: ['draft', 'scrapped'], containers: true });
+    // The hidden columns of the board and of the table never mix.
+    expect(searchToView(board).hidden).toEqual(searchToView(list).hidden);
     const waves = withPage(list, { ...readPage(list), view: 'waves', path: false, redundant: true });
     expect(waves.view).toBe('q=a&f.status=todo&view=waves&path=0&redundant=1');
     expect(readPage(waves)).toMatchObject({ view: 'waves', path: false, redundant: true });

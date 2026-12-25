@@ -1,8 +1,11 @@
 package item
 
 import (
+	"bytes"
 	"fmt"
+	"math/rand/v2"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -73,7 +76,7 @@ func TestRenderKeepsTheTextOfUntouchedExtraKeys(t *testing.T) {
 		if i == len(awkwardExtras)-1 {
 			continue // its text starts and ends with other lines, see below
 		}
-		alone, err := parseExtra([]byte("---\n" + source + "---\n"))
+		alone, _, err := parseKeys([]byte("---\n" + source + "---\n"))
 		if err != nil || len(alone) != 1 {
 			t.Fatalf("%q reads as %v, %v", source, alone, err)
 		}
@@ -201,5 +204,144 @@ func TestEncodeExtraEndsNoDocument(t *testing.T) {
 		if got := mustParse(t, string(content)); !reflect.DeepEqual(got.Extra, b.Extra) {
 			t.Errorf("%q reads back as %v\n%s", v, got.Extra, content)
 		}
+	}
+}
+
+// The writes may use the lines of other keys only as YAML counts lines: a copied
+// text that carries a managed field would undo the save.
+func TestRenderSplitsLinesAsYAMLDoes(t *testing.T) {
+	for _, end := range []string{"\u2028", "\u2029", "\u0085", "\r", "\r\n"} {
+		b := mustParse(t, "---\n# x-1\ntitle: T\nnote: \"a"+end+"b\" # n\nstatus: todo\ntags:\n    - one\nnum: 007\n---\n\nbody\n")
+		b.Status = "completed"
+		content, err := b.Render()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := mustParse(t, string(content)); got.Status != "completed" || !reflect.DeepEqual(got.Tags, b.Tags) || !reflect.DeepEqual(got.Extra, b.Extra) {
+			t.Errorf("%q: read back %+v\n%s", end, got, content)
+		}
+		wantRender(t, b, "---\n# x-1\ntitle: T\nstatus: completed\ntags:\n    - one\nnote: \"a"+end+"b\" # n\nnum: 007\n---\n\nbody\n")
+	}
+}
+
+func TestRenderKeepsAliasesOfUntouchedKeys(t *testing.T) {
+	const extras = "base: &b {x: 1.10} # base\nuse: [*b, 2]   # use\ncopy: *b\nnum: 007\n"
+	b := mustParse(t, awkwardFile(extras))
+	b.Status = "completed"
+	want := strings.Replace(awkwardFile(extras), "todo", "completed", 1)
+	wantRender(t, b, want)
+
+	b.Extra["new"] = "x"
+	wantRender(t, b, strings.Replace(want, "num: 007\n", "num: 007\nnew: x\n", 1))
+
+	// Without the anchor the aliases are written out; the others keep their text.
+	b = mustParse(t, awkwardFile(extras))
+	delete(b.Extra, "base")
+	content, err := b.Render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := mustParse(t, string(content)); !reflect.DeepEqual(got.Extra, b.Extra) || !strings.Contains(string(content), "num: 007\n") {
+		t.Errorf("read back %v, want %v\n%s", got.Extra, b.Extra, content)
+	}
+}
+
+func TestRenderKeepsTheCommentAtTheEnd(t *testing.T) {
+	file := awkwardFile("a: 1.10\n", "# the end\n")
+	b := mustParse(t, file)
+	b.Extra["zz"] = 1
+	added := awkwardFile("a: 1.10\n", "zz: 1\n", "# the end\n")
+	wantRender(t, b, added)
+	b = mustParse(t, added)
+	delete(b.Extra, "zz")
+	wantRender(t, b, file)
+
+	delete(b.Extra, "a")
+	alone := awkwardFile("# the end\n")
+	wantRender(t, b, alone)
+	b.SetContentETag([]byte(alone))
+	wantRender(t, b, alone)
+	wantRender(t, mustParse(t, alone), alone)
+}
+
+func TestRenderTellsAQuotedLineFromAComment(t *testing.T) {
+	for _, extras := range []string{"note: \"x\n# y\" # n\nnum: 007\n", "note: 'x\n\n# y'\n# about num\nnum: 007\n", "num: 007\nnote: \"x\n# y\"\n"} {
+		wantRender(t, mustParse(t, awkwardFile(extras)), awkwardFile(extras))
+	}
+}
+
+// Generated front matters with every line end YAML knows: what a render holds
+// reads as the item, a second render changes no byte, and a key keeps its text.
+func TestRenderRoundTripOfGeneratedFrontMatters(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2))
+	pick := func(from ...string) string { return from[rng.IntN(len(from))] }
+	end := func() string { return pick("\n", "\n", "\n", "\r\n", "\r", "\u2028", "\u2029", "\u0085") }
+	valid := 0
+	for range 4000 {
+		var front strings.Builder
+		var texts []string // what every render has to hold
+		front.WriteString(pick("", "# x-1\n"))
+		managed := []string{"title: T", "status: todo", "type: bug", "tags: [a, b]", "tags:" + end() + "- a", "parent: x-9", "order: a1 # o", "title: \"a" + end() + "b\""}
+		for i := range 2 + rng.IntN(6) {
+			if rng.IntN(5) == 0 {
+				front.WriteString(pick("# note", "", "#") + end())
+			}
+			if rng.IntN(2) == 0 {
+				front.WriteString(managed[rng.IntN(len(managed))] + end())
+				continue
+			}
+			text := fmt.Sprintf("k%d: ", i) + pick("1.10 # c", "007", "yes", "", "'it''s'", "[1.10, no]", "{a: 1.10}",
+				"\"a"+end()+"b\"", "'a"+end()+"# b'", "\"a"+end()+end()+"b\" # c", "|"+end()+"  a"+end()+"  b", "|+"+end()+"  a"+end(),
+				">-"+end()+"  a"+end()+"  b", end()+"- 1.10"+end()+"# c"+end()+"- no", "a"+end()+"  b")
+			if !strings.Contains(text, "|+") { // it can hold the line end that has to follow it
+				texts = append(texts, text)
+			}
+			front.WriteString(text + end())
+		}
+		file := "---\n" + front.String() + "\n---\n\nbody\n"
+		in, err := Parse(strings.NewReader(file))
+		if err != nil || in.Body != "body" {
+			continue
+		}
+		valid++
+		in.ID = "x-1"
+		if rng.IntN(2) == 0 {
+			in.Status = "completed"
+		}
+		if rng.IntN(3) == 0 {
+			if in.Extra == nil {
+				in.Extra = map[string]any{}
+			}
+			in.Extra["new"] = "x"
+		}
+		first, err := in.Render()
+		if err != nil {
+			t.Fatalf("%q: %v", file, err)
+		}
+		out, err := Parse(bytes.NewReader(first))
+		if err != nil {
+			t.Fatalf("%q: %q does not parse: %v", file, first, err)
+		}
+		out.ID = "x-1"
+		for _, b := range []*Item{in, out} {
+			if len(b.Extra) == 0 {
+				b.Extra = nil
+			}
+		}
+		if out.Title != in.Title || out.Status != in.Status || out.Type != in.Type || out.Parent != in.Parent || out.Order != in.Order ||
+			out.Body != in.Body || !slices.Equal(out.Tags, in.Tags) || !reflect.DeepEqual(out.Extra, in.Extra) {
+			t.Fatalf("%q\nrendered as %q\nreads as %+v\nwant %+v", file, first, out, in)
+		}
+		if second, err := out.Render(); err != nil || !bytes.Equal(second, first) {
+			t.Fatalf("%q\nrendered as %q\nthen as %q, %v", file, first, second, err)
+		}
+		for _, text := range texts {
+			if !strings.Contains(string(first), text) {
+				t.Fatalf("%q\nrendered as %q\nlost %q", file, first, text)
+			}
+		}
+	}
+	if valid < 1000 {
+		t.Errorf("only %d generated front matters are valid", valid)
 	}
 }

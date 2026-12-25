@@ -186,8 +186,7 @@ type Item struct {
 	contentETag string
 
 	// source is the YAML front matter of the bytes that back the item (see
-	// SetContentETag), kept only for an item with extra keys: Render takes
-	// the text of the unchanged ones from it.
+	// SetContentETag), "" when Render needs nothing from it (see setSource).
 	source string
 }
 
@@ -355,7 +354,7 @@ func Parse(r io.Reader) (*Item, error) {
 		return nil, fmt.Errorf("parsing front matter: %w", err)
 	}
 
-	extra, err := parseExtra(data)
+	extra, _, err := parseKeys(data)
 	if err != nil {
 		return nil, fmt.Errorf("parsing front matter: %w", err)
 	}
@@ -391,22 +390,21 @@ func Parse(r io.Reader) (*Item, error) {
 		RecordedID:  recordedID(data),
 		contentETag: ETagOf(onDisk),
 	}
-	if extra != nil {
-		b.source = yamlSource(data)
-	}
+	b.setSource(data)
 	return b, nil
 }
 
-// parseExtra reads the front matter keys of data that no typed field owns, nil
-// when there are none.
-func parseExtra(data []byte) (map[string]any, error) {
+// parseKeys reads the front matter keys of data: extra are those that no typed
+// field owns, nil when there are none, managed the others.
+func parseKeys(data []byte) (extra, managed map[string]any, err error) {
 	raw := map[string]any{}
 	if _, err := frontmatter.Parse(bytes.NewReader(data), &raw); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var extra map[string]any
+	managed = make(map[string]any, len(raw))
 	for key, value := range raw {
 		if knownFrontMatterKeys[key] {
+			managed[key] = value
 			continue
 		}
 		if extra == nil {
@@ -414,11 +412,11 @@ func parseExtra(data []byte) (map[string]any, error) {
 		}
 		normalized, err := normalizeYAMLValue(key, value)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		extra[key] = normalized
 	}
-	return extra, nil
+	return extra, managed, nil
 }
 
 // recordedID returns the ID that the first front matter line of data records
@@ -677,16 +675,13 @@ func (b *Item) ReadETag() string { return b.contentETag }
 
 // SetContentETag records the bytes now backing this item, so that ETag keeps
 // reporting the token the write path validates against, RecordedID the ID those
-// bytes record, and Render the text of its extra keys. Callers that persist a item MUST call this with the
-// exact bytes they wrote.
+// bytes record, and Render the text of its extra keys. Callers that persist an
+// item MUST call this with the exact bytes they wrote.
 func (b *Item) SetContentETag(content []byte) {
 	b.contentETag = ETagOf(content)
 	data := bytes.TrimPrefix(content, utf8BOM)
 	b.RecordedID = recordedID(data)
-	b.source = ""
-	if len(b.Extra) > 0 {
-		b.source = yamlSource(data)
-	}
+	b.setSource(data)
 }
 
 // Clone returns an independent copy of the item, safe to hand to a reader

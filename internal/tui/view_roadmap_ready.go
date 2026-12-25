@@ -201,6 +201,9 @@ func readyRowLines(b *item.Item, slug string, width int) []string {
 // focus instead. Windowed around the cursor via the EXISTING windowAround
 // (E1 Task 8) -- no new fenestration mechanism (plan Port-Referenzen).
 func (m model) readyRows(vis []*item.Item, focused bool, bodyH, width int) []string {
+	if len(vis) == 0 {
+		return m.emptyListRows(width)
+	}
 	rows, _ := blockWindow(m.readyBlocks(vis, focused, width), bodyH, m.readyList.cursor)
 	return rows
 }

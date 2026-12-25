@@ -25,6 +25,8 @@ The in-app help (`?`) has a Views section with one line per view and layout and 
 
 The header reads `> <repo>: <View>`. The focused pane is marked by color only. Hidden by default in tree, flat and ready: `completed` and `scrapped` items. The filter field `Archive` shows them.
 
+An empty list says why: it is loading, the store has no items, no item is open or ready, or the filter hides all items. It also names the key that creates an item or clears the filter.
+
 ## Tree view
 
 - The tree is the roadmap (`lif roadmap`). At start only the milestones and the roots `Unscheduled` and `Not on roadmap` show, all collapsed. Every level is sorted like `lif roadmap`.

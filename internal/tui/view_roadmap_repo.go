@@ -636,6 +636,9 @@ func treeRowLines(n treeNode, slug string, width int) []string {
 // 647-670) so a tree taller than the pane never hides the cursor below the
 // fold.
 func (m model) treeRows(nodes []treeNode, focused bool, bodyH, width int) []string {
+	if len(nodes) == 0 {
+		return m.emptyListRows(width)
+	}
 	rows, _ := blockWindow(m.treeBlocks(nodes, focused, width), bodyH, m.cursorPos(nodes))
 	return rows
 }

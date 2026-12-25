@@ -124,6 +124,9 @@ func (m model) flatSelected() *item.Item {
 // row-rendering half of "REUSE Ready's row-rendering + selection logic",
 // this slice's own scope instruction.
 func (m model) flatRows(vis []*item.Item, focused bool, bodyH, width int) []string {
+	if len(vis) == 0 {
+		return m.emptyListRows(width)
+	}
 	rows, _ := blockWindow(m.flatBlocks(vis, focused, width), bodyH, m.flatList.cursor)
 	return rows
 }

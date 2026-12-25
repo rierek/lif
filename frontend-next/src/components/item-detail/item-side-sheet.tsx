@@ -244,6 +244,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
               tagOptions={tagOptions(rows.values())}
               onChange={edit.change}
               onCreateParent={edit.createParent}
+              links={{ item: id, stored: detail.item ?? null, own: item ?? lastRow.current, pending: write.pending, rows, loadError: detail.error?.message, refusal: edit.error }}
               extraKeys={
                 <Suspense fallback={null}>
                   <ExtraKeysField

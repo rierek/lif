@@ -1,0 +1,132 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './relation-field.stories';
+
+<Meta of={Stories} />
+
+# RelationField
+
+## Purpose
+
+One link list of a form, "Blocked by" or "Blocking": the linked items with ✕, and "Add", which turns into a search over the items. It writes nothing: the form takes each change and saves it with the other fields.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  RelationField["RelationField (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=link, size=small, appearance=outline"| RelationField
+  FormField["FormField (Molecule)"]
+  FormField --> RelationField
+  ItemPicker["ItemPicker (Molecule)"]
+  ItemPicker -->|"autoFocus=true"| RelationField
+  List["List (Molecule)"]
+  List --> RelationField
+  Text["Text (Atom)"]
+  Text -->|"variant=meta, variant=body, variant=id"| RelationField
+  ItemEditForm["ItemEditForm (Organism)"]
+  RelationField -->|"label=Blocked by, label=Blocking"| ItemEditForm
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- D122: links are edited in the form and saved with its one Save; the read view has no link controls.
+- A removed stored link stays with "Undo" until Save, like a removed extra key. A link added and removed before Save is gone at once.
+- The same field serves a new item form: without `item` the search lists every item.
+
+## Variants
+
+### Empty
+
+#### Purpose
+
+No link: "Add" alone.
+
+#### Preview
+
+<Canvas of={Stories.varEmpty} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### LinkRemoved
+
+#### Purpose
+
+A link that Save removes.
+
+#### Preview
+
+<Canvas of={Stories.stateLinkRemoved} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Refused
+
+#### Purpose
+
+The server refused a link: its message under the list.
+
+#### Preview
+
+<Canvas of={Stories.stateRefused} />
+
+#### Decisions & Information
+
+The form keeps the added entry, so the person removes it or changes it and saves again.
+
+### Off
+
+#### Purpose
+
+A conflict, a paused connection or a running save.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Loading
+
+#### Purpose
+
+The stored links have not loaded yet.
+
+#### Preview
+
+<Canvas of={Stories.stateLoading} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The group and its list carry the name of the field. ✕ is "Remove link to" and the title, Undo is "Keep link to" and the title, "Add" is "Add to" and the name. After ✕ the focus is on Undo, after a pick, Cancel or Escape on "Add".
+
+<Canvas of={Stories.interactionKeys} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -15,6 +15,8 @@ import type { ItemPatch } from '@/lib/live-store';
 import { useWorkflow } from '@/lib/workflow';
 import { formState, type FormFacts } from './form-state';
 import { ParentField, type ParentValue } from './parent-field';
+import { RelationField } from './relation-field';
+import { linkValues, type LinkSource } from './relation-model';
 import { TagPicker } from './tag-picker';
 
 export type ItemEditFormProps = {
@@ -30,6 +32,8 @@ export type ItemEditFormProps = {
   onChange: (patch: ItemPatch) => void;
   /** A new parent, created on Save, of the first eligible type. */
   onCreateParent: (title: string, type: string) => void;
+  /** The links, "Blocked by" and "Blocking", under Parent; a change is an `{ addBlockedBy }` or `{ removeBlocking }` patch. */
+  links?: LinkSource;
   /** The description (`DescriptionField`): in the column of the title. */
   description?: ReactNode;
   /** The extra keys (`ExtraKeysField`), under Parent. */
@@ -64,10 +68,12 @@ const CALM: Omit<FormFacts, 'titleEmpty'> = { reason: null, saving: false, refus
  * line that says how the form stands, Cancel and Save (the filled button). It holds no write: the host gives the values, takes each change
  * and saves all of them as one write, so a New item form can use it too.
  */
-export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, onCreateParent, description, extraKeys, banner, bannerFocus, facts = CALM, onShowMessage, onSaveStay, disabled = null, edge, onSave, onCancel, fetchIds }: ItemEditFormProps) {
+export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, onCreateParent, links, description, extraKeys, banner, bannerFocus, facts = CALM, onShowMessage, onSaveStay, disabled = null, edge, onSave, onCancel, fetchIds }: ItemEditFormProps) {
   const workflow = useWorkflow();
   const type = workflow.type(values.type);
   const state = formState({ ...facts, titleEmpty: values.title.trim() === '' });
+  const link = links && { ...links, ...linkValues(links) };
+  const linksOff = disabled !== null || facts.saving;
   return (
     <Form
       label="Edit item"
@@ -148,6 +154,32 @@ export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, 
                 onCreate={onCreateParent}
               />
             </FormField>
+            {link && (
+              <RelationField
+                label="Blocked by"
+                item={link.item}
+                value={link.blockedBy}
+                error={link.refused === 'blockedBy' ? link.refusal! : undefined}
+                loadError={link.loadError}
+                disabled={linksOff}
+                fetchIds={fetchIds}
+                onAdd={(id) => onChange({ addBlockedBy: [id] })}
+                onRemove={(id) => onChange({ removeBlockedBy: [id] })}
+              />
+            )}
+            {link && (
+              <RelationField
+                label="Blocking"
+                item={link.item}
+                value={link.blocking}
+                error={link.refused === 'blocking' ? link.refusal! : undefined}
+                loadError={link.loadError}
+                disabled={linksOff}
+                fetchIds={fetchIds}
+                onAdd={(id) => onChange({ addBlocking: [id] })}
+                onRemove={(id) => onChange({ removeBlocking: [id] })}
+              />
+            )}
             {extraKeys}
             </Stack>
         }

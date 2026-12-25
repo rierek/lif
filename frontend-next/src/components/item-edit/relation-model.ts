@@ -1,0 +1,56 @@
+import type { ItemPatch, Row } from '@/lib/live-store';
+
+/** A link of a form: the linked item, and whether Save takes the link away. */
+export interface RelationEntry {
+  id: string;
+  title: string;
+  removed?: boolean;
+}
+
+type Ref = { id: string; title: string };
+
+/** What the two link fields of a form are made of. */
+export interface LinkSource {
+  /** The item the links are of; a new item has none. */
+  item?: string;
+  /** The links the server knows of, whichever file declares them; `null` while they load. A new item has empty lists. */
+  stored: { blockedBy: readonly Ref[]; blockedItems: readonly Ref[] } | null;
+  /** The links the item's own file lists. */
+  own?: Pick<Row, 'blockedByIds' | 'blockingIds'>;
+  /** The changes of the form. */
+  pending: ItemPatch;
+  /** The rows of the store: the current titles. */
+  rows: ReadonlyMap<string, Row>;
+  /** Why the stored links did not load. */
+  loadError?: string;
+  /** The server's message of the refused save, or `null`. */
+  refusal: string | null;
+}
+
+function entries(refs: readonly Ref[], own: readonly string[], added: ItemPatch['addBlocking'], removed: ItemPatch['removeBlocking'], rows: ReadonlyMap<string, Row>): RelationEntry[] {
+  const titles = new Map(refs.map((ref) => [ref.id, ref.title]));
+  return [...new Set([...titles.keys(), ...own, ...(added ?? [])])].map((id) => ({
+    id,
+    title: rows.get(id)?.title ?? titles.get(id) ?? id,
+    ...(removed?.includes(id) && { removed: true })
+  }));
+}
+
+/**
+ * The direction a refused save speaks of: a message about a link goes under the field that added one. With additions in both, the
+ * words of the server decide.
+ */
+function refused(message: string | null, { addBlockedBy, addBlocking }: ItemPatch): 'blockedBy' | 'blocking' | null {
+  if (!message || !/block/i.test(message)) return null;
+  if (addBlockedBy?.length && (!addBlocking?.length || /blocked.by|blocker/i.test(message))) return 'blockedBy';
+  return addBlocking?.length ? 'blocking' : null;
+}
+
+/** The two link lists as the form shows them, the stored links with the changes on top, and the list a refusal belongs to. */
+export function linkValues({ stored, own, pending, rows, refusal }: LinkSource) {
+  return {
+    blockedBy: stored && entries(stored.blockedBy, own?.blockedByIds ?? [], pending.addBlockedBy, pending.removeBlockedBy, rows),
+    blocking: stored && entries(stored.blockedItems, own?.blockingIds ?? [], pending.addBlocking, pending.removeBlocking, rows),
+    refused: refused(refusal, pending)
+  };
+}

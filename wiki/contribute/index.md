@@ -37,7 +37,7 @@ Then use `just`:
 | `just docs-build` | Generates the command pages and builds the docs site. |
 | `just docs-dev` | Serves the docs site with live reload. |
 
-On Windows, `test-race`, `docs-build`, `docs-dev`, `doc-media` and `nix-hashes` are not available.
+On Windows, `test-race`, `docs-build`, `docs-dev`, `doc-media`, `nix-hashes` and `release` are not available.
 
 TUI screenshots and GIFs are generated, not committed: `just doc-media` needs vhs (v2 or later) and ffmpeg; `just docs-build` runs it, and the docs workflow runs it on every deploy.
 

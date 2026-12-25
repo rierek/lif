@@ -7,10 +7,11 @@ import { arrived, departed } from '@/lib/arrived';
 import { client } from '@/lib/client';
 import { heldBack } from '@/lib/held-back';
 import { commandsRunning } from '@/lib/item-off';
-import type { Row } from '@/lib/live-store';
+import { liveStore, type ItemPatch, type Row } from '@/lib/live-store';
 import { BatchError, ConflictError, NoAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { shortTitle } from '@/lib/palette';
+import { undoWrite, writeItem } from '@/lib/palette-write';
 import { withoutAdvice } from '@/lib/refusal';
 import { itemWriter } from '@/lib/use-item-write';
 
@@ -55,6 +56,64 @@ export async function unarchiveItem(id: string, title = id): Promise<Said> {
   if (!item) return { message: `${quoted(title)} does not exist any more.` };
   if (!item.archived) return { message: `${quoted(item.title)} is not archived any more.` };
   return move([item], false, 'Unarchived');
+}
+
+/**
+ * One fix of the Problems page: one change of the item whose file declares the fault, on its newest version. `undone` is the
+ * sentence of its Undo; without it the server would refuse to write the old state back, so there is none.
+ */
+export async function fixItem(row: Row, patch: ItemPatch, said: string, undone?: string): Promise<Said> {
+  const held = heldBack(row.id);
+  if (held) return { message: `Nothing was changed. ${held}` };
+  const done = await writeItem(itemWriter, row, patch);
+  if (!('version' in done)) return { message: done.again ? `${quoted(row.title)} changed on disk. Try again.` : done.message };
+  return {
+    message: said,
+    undo:
+      undone === undefined
+        ? undefined
+        : async () => {
+            const back = await undoWrite(itemWriter, done, liveStore.getSnapshot().rows.get(row.id));
+            return { message: back.startsWith('Restored') ? undone : back };
+          }
+  };
+}
+
+/**
+ * "Remove all": the links that are not needed out of every file that declares one, in one call, so one refusal moves none. `count`
+ * is the number of links, `back` the change that restores what `patch` takes out.
+ */
+export async function removeLinks(changes: readonly { row: Row; patch: ItemPatch; back: ItemPatch }[], count: number): Promise<Said> {
+  const held = changes.find(({ row }) => heldBack(row.id));
+  if (held) return { message: `Nothing was changed. ${heldBack(held.row.id)}` };
+  const links = `${count} link${count === 1 ? '' : 's'}`;
+  const write = async (items: readonly { id: string; etag: string; patch: ItemPatch }[], said: string, no: string, undo?: (written: readonly { id: string; etag: string }[]) => Promise<Said>): Promise<Said> => {
+    items.forEach(({ id }) => commandsRunning.add(id));
+    try {
+      const written = await mutator.updateItems(items.slice(0, 5_000));
+      return { message: said, undo: undo && (() => undo(written)) };
+    } catch (error) {
+      if (error instanceof NoAnswerError) return { message: error.message };
+      const failure = error instanceof BatchError ? error.failures[0] : undefined;
+      const row = changes.find(({ row }) => row.id === failure?.id)?.row;
+      const conflict = failure ? failure.code === 'CONFLICT' : error instanceof ConflictError;
+      const title = row ? quoted(row.title) : 'An item';
+      return { message: `${no} ${conflict ? `${title} changed on disk. Try again.` : withoutAdvice(failure?.message ?? (error as Error).message)}` };
+    } finally {
+      items.forEach(({ id }) => commandsRunning.delete(id));
+    }
+  };
+  return write(
+    changes.map(({ row, patch }) => ({ id: row.id, etag: itemWriter.version(row.id) ?? row.etag, patch })),
+    `Removed ${links}.`,
+    'Nothing was changed.',
+    (written) =>
+      write(
+        written.map(({ id, etag }) => ({ id, etag, patch: changes.find(({ row }) => row.id === id)!.back })),
+        `Restored ${links}.`,
+        'Nothing was undone.'
+      )
+  );
 }
 
 async function move(targets: readonly Target[], archived: boolean, done: Done): Promise<Said> {

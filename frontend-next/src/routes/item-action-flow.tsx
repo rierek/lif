@@ -19,6 +19,8 @@ export type ItemAsk = { opener: HTMLElement | null } & (
   | { kind: 'complete' | 'scrap' | 'delete'; id: string }
   | { kind: 'archive'; ids: readonly string[] }
   | { kind: 'unarchive'; id: string; title?: string }
+  // A fix of the Problems page: the page brings the command and moves the focus itself, as its row leaves with the next report.
+  | { kind: 'fix'; ids: readonly string[]; command: () => Promise<Said> }
 );
 
 type ItemActionFlowProps = {
@@ -120,8 +122,12 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
 
   const ran = useRef<ItemAsk>(undefined);
   useEffect(() => {
-    if ((ask.kind !== 'archive' && ask.kind !== 'unarchive') || ran.current === ask) return;
+    if ((ask.kind !== 'archive' && ask.kind !== 'unarchive' && ask.kind !== 'fix') || ran.current === ask) return;
     ran.current = ask;
+    if (ask.kind === 'fix') {
+      void run(ask.ids, ask.command);
+      return;
+    }
     const { rows: now } = liveStore.getSnapshot();
     const ids = ask.kind === 'archive' ? ask.ids : [ask.id];
     const command = ask.kind === 'archive' ? () => archiveItems(ask.ids.flatMap((id) => now.get(id) ?? [])) : () => unarchiveItem(ask.id, ask.title);
@@ -141,7 +147,13 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     willLeave(said.ids);
     await run(said.ids, said.undo);
     setUndoing(false);
-    // The Undo button is gone with this render: into the drawer that stayed open, else to the row of the item.
+    // The Undo button is gone with this render. On the Problems page there is no list: the title of the page.
+    const title = document.querySelector<HTMLElement>('[data-problems] h1');
+    if (title) {
+      title.tabIndex = -1;
+      return title.focus();
+    }
+    // Into the drawer that stayed open, else to the row of the item.
     focusBack(id, null, latest.current.path.includes(id));
   };
 

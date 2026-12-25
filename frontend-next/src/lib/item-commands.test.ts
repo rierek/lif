@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { archiveItems, unarchiveItem } from './item-commands';
+import { archiveItems, fixItem, removeLinks, unarchiveItem } from './item-commands';
 import { commandsRunning, itemOffs } from './item-off';
 import type { Row } from './live-store';
 import { BatchError, NoAnswerError, type ItemChange } from './mutate';
@@ -130,5 +130,21 @@ describe('unarchiveItem', () => {
     answer(item);
     expect(await unarchiveItem('a', 'Alpha')).toEqual({ message });
     expect(updateItems).not.toHaveBeenCalled();
+  });
+});
+
+describe('the fixes of the Problems page', () => {
+  it('write nothing on an item whose open form holds changes, and say why', async () => {
+    itemOffs.set('a', 'Save or cancel the changes of the form first.');
+    const said = { message: 'Nothing was changed. Save or cancel the changes of the form first.' };
+    expect(await fixItem(alpha, { removeTags: ['x'] }, 'Removed.')).toEqual(said);
+    expect(await removeLinks([{ row: alpha, patch: {}, back: {} }], 1)).toEqual(said);
+    expect(updateItems).not.toHaveBeenCalled();
+  });
+
+  it('name the item that changed on disk, and hold nothing afterwards', async () => {
+    updateItems.mockRejectedValueOnce(refused('CONFLICT', 'etag mismatch'));
+    expect(await removeLinks([{ row: alpha, patch: {}, back: {} }, { row: beta, patch: {}, back: {} }], 2)).toEqual({ message: 'Nothing was changed. “Alpha” changed on disk. Try again.' });
+    expect(commandsRunning.size).toBe(0);
   });
 });

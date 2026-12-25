@@ -64,7 +64,7 @@ type PaletteItemProps = {
   /** Close the palette because `to` takes the person elsewhere; `focus` runs once it is there. */
   leave: (to: () => Promise<void> | void, focus?: () => void) => void;
   /** Ask for Complete, Scrap, Delete, Archive or Unarchive: the flow of the item menus takes it. `title` names an archived item. */
-  ask: (kind: ItemAsk['kind'], id: string, title?: string) => void;
+  ask: (kind: Exclude<ItemAsk['kind'], 'fix'>, id: string, title?: string) => void;
   say: (said: Said) => void;
   onItems: boolean;
   /** A page with the drawer and the edit form: Items or the Archive view. */

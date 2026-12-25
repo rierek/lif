@@ -443,7 +443,7 @@ func TestShortTerminalRows(t *testing.T) {
 					focused := step(t, step(t, m, tea.WindowSizeMsg{Width: 80, Height: h}), runeMsg('f'))
 					rows(t, focused, 3-group)
 					out := ansi.Strip(focused.View())
-					if !strings.Contains(out, "▸Type (any)") || strings.Contains(out, "⌕") {
+					if !strings.Contains(out, "▸Type (any)") || !strings.Contains(out, "Archive hidden") || strings.Contains(out, "⌕") {
 						t.Errorf("height %d: want the one-line bar and no search line:\n%s", h, out)
 					}
 					x, y, innerW := filterBarOrigin(focused)

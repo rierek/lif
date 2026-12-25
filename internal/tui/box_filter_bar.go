@@ -67,16 +67,23 @@ func (m model) filterBar(width int) string {
 }
 
 // filterLine is the bar in one row. It keeps gridRow's columns, so the hit test
-// and the value menu need no second geometry. ▸ marks the focused field.
+// and the value menu need no second geometry. ▸ marks the focused field; it
+// stands in the one-cell gap before the column (in the first column itself).
 func filterLine(cells []scalarCell, width, focused int) string {
-	cols := make([]string, len(cells))
+	var b strings.Builder
 	for i, w := range gridColWidths(len(cells), width) {
 		mark, label := " ", theme.BindingDesc
 		if i == focused {
 			mark, label = theme.Header.Render("▸"), theme.Header
 		}
-		col := truncate(mark+label.Render(cells[i].label)+" "+cells[i].value, w)
-		cols[i] = col + strings.Repeat(" ", max(0, w-lipgloss.Width(col)))
+		col := label.Render(cells[i].label) + " " + cells[i].value
+		if i == 0 {
+			col = mark + col
+		} else {
+			b.WriteString(mark)
+		}
+		col = truncate(col, w)
+		b.WriteString(col + strings.Repeat(" ", max(0, w-lipgloss.Width(col))))
 	}
-	return strings.Join(cols, strings.Repeat(" ", detailBoxFormGap))
+	return b.String()
 }

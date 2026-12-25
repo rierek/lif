@@ -318,7 +318,8 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	// appears in one batch. (a) Load every path whose file exists. (b) Drop an
 	// item for a gone path only when that path is still the item's main path,
 	// so a re-slug or an A->B->A rename publishes no DELETED. An item moved into
-	// archive/ is still dropped, as before.
+	// archive/ is still dropped, as before; one already there stays through a
+	// re-slug.
 	var gone []string
 	for path, op := range changes {
 		if op&(fsnotify.Create|fsnotify.Write) != 0 && c.fileExists(path) {
@@ -339,8 +340,9 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 		}
 		// An archive move drops the item from the live store: the item's path
 		// already points into archive/ (Core.Archive sets it before the
-		// watcher sees the old path go).
-		if c.mainPaths[id] != rel && !c.isArchivedPath(cur.Path) {
+		// watcher sees the old path go). mainPaths holds slash paths.
+		movedIntoArchive := c.isArchivedPath(cur.Path) && !c.isArchivedPath(rel)
+		if c.mainPaths[id] != filepath.ToSlash(rel) && !movedIntoArchive {
 			continue
 		}
 		c.removeItemLocked(id)

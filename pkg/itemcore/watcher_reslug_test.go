@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/fsnotify/fsnotify"
@@ -126,11 +127,17 @@ func TestHandleChangesArchiveMoveDropsItem(t *testing.T) {
 		b := createTestItem(t, core, id, "before", "todo")
 		oldPath := filepath.Join(core.Root(), b.Path)
 		archived := filepath.Join(core.Root(), ArchiveDir, filepath.Base(b.Path))
-		if err := os.MkdirAll(filepath.Dir(archived), 0755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Rename(oldPath, archived); err != nil {
-			t.Fatal(err)
+		if i%4 < 2 { // Core.Archive points the item into archive/ first
+			if err := core.Archive(id); err != nil {
+				t.Fatal(err)
+			}
+		} else { // another process moves the file
+			if err := os.MkdirAll(filepath.Dir(archived), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(oldPath, archived); err != nil {
+				t.Fatal(err)
+			}
 		}
 		drainEvents(ch)
 
@@ -142,6 +149,99 @@ func TestHandleChangesArchiveMoveDropsItem(t *testing.T) {
 
 		if _, err := core.Get(id); err == nil {
 			t.Fatalf("item %s still in the live store after moving to archive/", id)
+		}
+	}
+}
+
+// A title edit of an archived item renames the file inside archive/: the item
+// stays loaded. archive/ exists when watching starts, so it is watched.
+func TestHandleChangesArchivedReslugKeepsItem(t *testing.T) {
+	core, _ := setupTestCore(t)
+	archive := filepath.Join(core.Root(), ArchiveDir)
+	if err := os.MkdirAll(archive, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := core.StartWatching(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { core.Unwatch() })
+	ch, unsub := core.Subscribe()
+	t.Cleanup(unsub)
+
+	for i := range 50 {
+		id := fmt.Sprintf("s%d", i)
+		b := createTestItem(t, core, id, "before", "todo")
+		if err := core.Archive(id); err != nil {
+			t.Fatal(err)
+		}
+		oldPath := filepath.Join(archive, filepath.Base(b.Path))
+		newPath := filepath.Join(archive, id+"--after.md")
+		if err := os.Rename(oldPath, newPath); err != nil {
+			t.Fatal(err)
+		}
+		drainEvents(ch)
+
+		core.handleChanges(map[string]fsnotify.Op{oldPath: fsnotify.Rename, newPath: fsnotify.Create})
+
+		assertNoDeleted(t, drainEvents(ch), id)
+		assertItemAt(t, core, id, ArchiveDir+"/"+id+"--after.md")
+	}
+}
+
+// Unarchiving moves the file out of archive/: the gone path in archive/ does
+// not drop the item.
+func TestHandleChangesUnarchiveKeepsItem(t *testing.T) {
+	core, ch := startedCore(t)
+
+	for i := range 50 {
+		id := fmt.Sprintf("u%d", i)
+		b := createTestItem(t, core, id, "before", "todo")
+		name := filepath.Base(b.Path)
+		if err := core.Archive(id); err != nil {
+			t.Fatal(err)
+		}
+		archived := filepath.Join(core.Root(), ArchiveDir, name)
+		restored := filepath.Join(core.Root(), name)
+		if err := core.Unarchive(id); err != nil {
+			t.Fatal(err)
+		}
+		drainEvents(ch)
+
+		core.handleChanges(map[string]fsnotify.Op{archived: fsnotify.Rename, restored: fsnotify.Create})
+
+		assertNoDeleted(t, drainEvents(ch), id)
+		assertItemAt(t, core, id, name)
+	}
+}
+
+// A file deleted below a sub directory drops its item: the watcher compares the
+// gone path with the slash path of the store on every OS.
+func TestHandleChangesDeleteBelowSubdirectoryDropsItem(t *testing.T) {
+	core, ch := startedCore(t)
+
+	for _, dir := range []string{"sub", ArchiveDir} {
+		id := "d-" + dir
+		path := filepath.Join(core.Root(), dir, id+"--before.md")
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		writeItemFile(t, path, "before")
+		core.handleChanges(map[string]fsnotify.Op{path: fsnotify.Create})
+		assertItemAt(t, core, id, dir+"/"+id+"--before.md")
+		drainEvents(ch) // before the delete: the running watcher sees it too
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+
+		core.handleChanges(map[string]fsnotify.Op{path: fsnotify.Remove})
+
+		if _, err := core.Get(id); err == nil {
+			t.Fatalf("item %s still loaded after its file was deleted", id)
+		}
+		if !slices.ContainsFunc(drainEvents(ch), func(ev ItemEvent) bool {
+			return ev.ItemID == id && ev.Type == EventDeleted
+		}) {
+			t.Fatalf("item %s: no DELETED published", id)
 		}
 	}
 }

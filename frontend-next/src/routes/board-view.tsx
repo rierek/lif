@@ -4,6 +4,7 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { FoundNothing } from '@/components/find/found-nothing';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { buildBoard, groupChoices, groupingOf, type LaneOption } from '@/lib/board';
+import { useProgress } from '@/lib/progress';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
@@ -54,9 +55,11 @@ export default function BoardView({ state, onChange, found, settings, onSettings
   const filtering = isFiltered(state);
   // The settings are read from the address anew on each render: their text says whether they changed.
   const listKey = `${hiddenColumns.join('\n')}\n\n${lanes.join('\n')}`;
+  const grouping = groupingOf(group, workflow);
+  const figures = useProgress(grouping !== null && grouping !== 'priority' && grouping !== 'type');
   const board = useMemo(
-    () => buildBoard(all, found, workflow, { containers, group, lanes, hiddenColumns, filtering }),
-    [all, found, workflow, containers, group, listKey, filtering]
+    () => buildBoard(all, found, workflow, { containers, group, lanes, hiddenColumns, filtering }, figures),
+    [all, found, workflow, containers, group, listKey, filtering, figures]
   );
 
   // The toolbar counts cards: the found ones of all cards there. It also gets "Group by" and, on a grouped board, the lanes.

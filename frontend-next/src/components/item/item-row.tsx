@@ -23,12 +23,10 @@ interface ItemRowProps {
    * out for a row of a list: no indent, no toggle space, no `aria-level`.
    */
   level?: number;
-  /** Units of work done over all units below it. Pass it for a container only; a leaf shows no bar. */
-  progress?: { done: number; total: number };
+  /** The numbers of the core for a container (`useProgress`): a total of 0 shows a dash. A leaf has none and shows no bar. */
+  progress?: { completed: number; total: number; percent: number };
   /** In a tree: the progress cells (bar, percentage, done of all) show. Without them the row has none, and the grid has no such columns. */
   showProgress?: boolean;
-  /** A container that holds no work yet: its count shows a dash instead of a bar. */
-  empty?: boolean;
   /** Small labels after the title ("all done"). */
   chips?: readonly RowChip[];
   /** Whether the children show. Meaningful with `onToggle`. */
@@ -63,12 +61,11 @@ interface ItemRowProps {
  * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows no progress cells, and no menu cell
  * without actions.
  */
-export function ItemRow({ row, level, progress, showProgress = true, empty, chips = [], expanded, onToggle, current, context, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
+export function ItemRow({ row, level, progress, showProgress = true, chips = [], expanded, onToggle, current, context, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
   const workflow = useWorkflow();
   const status = workflow.status(row.status);
   const dim = status.archive || context === true;
-  const bar = progress && progress.total > 0 && !empty ? progress : undefined;
-  const percent = bar ? Math.round((bar.done / bar.total) * 100) : 0;
+  const bar = progress && progress.total > 0 ? progress : undefined;
   const tree = level !== undefined;
   return (
     <GridRow
@@ -118,10 +115,10 @@ export function ItemRow({ row, level, progress, showProgress = true, empty, chip
       </GridCell>
       {tree && showProgress && (
         <>
-          <GridCell width="bar">{bar && <ProgressBar done={bar.done} total={bar.total} label="Work done" dim={dim} />}</GridCell>
-          <GridCell width="percent">{bar && `${percent}%`}</GridCell>
-          <GridCell width="count" title={empty ? 'No items yet' : bar ? `${bar.done} of ${bar.total} items done` : undefined}>
-            {empty ? '–' : bar && `${bar.done}/${bar.total}`}
+          <GridCell width="bar">{bar && <ProgressBar done={bar.completed} total={bar.total} label="Work done" dim={dim} />}</GridCell>
+          <GridCell width="percent">{bar && `${bar.percent}%`}</GridCell>
+          <GridCell width="count" title={bar ? `${bar.completed} of ${bar.total} items done, archived ones included` : progress && 'No items yet'}>
+            {bar ? `${bar.completed}/${bar.total}` : progress && '–'}
           </GridCell>
         </>
       )}

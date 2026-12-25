@@ -216,3 +216,34 @@ test.describe('roadmap', () => {
     expect(new URL(page.url()).searchParams.has('layout')).toBe(false);
   });
 });
+
+test.describe('roadmap numbers', () => {
+  test('the figures of each container are those of lif progress and follow another program without a reload', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a phone has no room for the progress columns');
+    const { line, epic } = await seed(lif);
+    const feature = await lif.create('Feature Nested', { type: 'feature', status: 'todo', parent: epic });
+    const open = await lif.create('Nested Open', { type: 'task', status: 'todo', parent: feature });
+    await lif.create('Nested Gone', { type: 'task', status: 'scrapped', parent: feature });
+    await lif.create('Nested Archived', { type: 'task', status: 'completed', parent: feature });
+    lif.run(['archive']);
+    await app.goto('/items?view=roadmap');
+    await app.roadmap.row('Line Now').waitFor();
+
+    const same = async (title: string, id: string) => {
+      const { completed, total, percent } = JSON.parse(lif.run(['progress', id, '--json'])) as { completed: number; total: number; percent: number };
+      const row = app.roadmap.row(title);
+      await expect(row.getByTitle(`${completed} of ${total} items done, archived ones included`)).toHaveText(`${completed}/${total}`);
+      await expect(row.getByRole('gridcell', { name: `${percent}%`, exact: true })).toBeVisible();
+    };
+    await same('Line Now', line);
+    await same('Epic Now', epic);
+
+    // A group row stands for no item: the core has no number for it.
+    await expect(app.roadmap.row('Completed').getByRole('progressbar')).toHaveCount(0);
+
+    lif.update(open, { status: 'completed' });
+    await expect(app.roadmap.row('Line Now').getByTitle('3 of 6 items done, archived ones included')).toBeVisible();
+    await same('Line Now', line);
+    await same('Epic Now', epic);
+  });
+});

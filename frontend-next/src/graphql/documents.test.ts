@@ -31,7 +31,7 @@ const ALLOWED = {
     restoreItem: 'none',
     emptyTrash: 'none'
   },
-  subscription: ['itemChanged', 'itemIdsChanged', 'itemCountsChanged']
+  subscription: ['itemChanged', 'itemIdsChanged', 'itemCountsChanged', 'progressChanged']
 } as const;
 
 const documents = files(src).filter((f) => f.endsWith('.graphql'));

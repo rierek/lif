@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { ItemRowFragment, WorkflowQuery } from '@/graphql/generated';
 import { workflow as builtIn } from '@/testing/items';
-import { buildModel, flatten, type RoadmapView } from './roadmap';
+import { buildModel, flatten, isDone, type RoadmapView } from './roadmap';
 import { buildWorkflow } from './workflow';
 
 const workflow = buildWorkflow(builtIn);
@@ -49,18 +49,18 @@ describe('buildModel', () => {
 
   test('open lines first; loose roots go to Unscheduled; closed lines to one group per archive status, named after it', () => {
     expect(keys(model.open)).toEqual(['m1', 'm2']);
-    expect(model.groups.map((g) => [g.key, g.title, g.sub])).toEqual([
-      ['g:unscheduled', 'Unscheduled', '1 items'],
-      ['g:completed', 'Completed', '1 milestones'],
-      ['g:scrapped', 'Scrapped', '1 milestones']
+    expect(model.groups.map((g) => [g.key, g.title])).toEqual([
+      ['g:unscheduled', 'Unscheduled'],
+      ['g:completed', 'Completed'],
+      ['g:scrapped', 'Scrapped']
     ]);
   });
 
-  test('progress counts leaves: the first archive status is done, a later one is dropped and not counted', () => {
-    const epic = model.byKey.get('e1')!;
-    // f1 (an empty feature counts as one unit), t1, t2, t3; t4 is dropped.
-    expect([epic.done, epic.total]).toEqual([2, 4]);
-    expect(model.byKey.get('f1')!.isEmpty).toBe(true);
+  test('a closed group recedes by its status, Unscheduled only when every item in it is finished', () => {
+    const [unscheduled, completed] = model.groups;
+    expect([isDone(unscheduled!, workflow), isDone(completed!, workflow)]).toEqual([false, true]);
+    const finished = buildModel([row('t9', 'task', 'completed'), row('t10', 'task', 'scrapped', 't9')], workflow);
+    expect(isDone(finished.groups[0]!, workflow)).toBe(true);
   });
 
   test('the active line and its first active container start expanded', () => {
@@ -79,7 +79,6 @@ describe('buildModel', () => {
     const hidden: WorkflowQuery = { ...builtIn, types: builtIn.types.map((t) => (t.name === 'task' ? { ...t, roadmap: false } : t)) };
     const m = buildModel(sample, buildWorkflow(hidden));
     expect(m.byKey.has('t1')).toBe(true);
-    expect([m.byKey.get('e1')!.done, m.byKey.get('e1')!.total]).toEqual([2, 4]);
   });
 
   test('the ranks are the fixed ones of the schema: without a rank-1 type there is no line, and the roots wait in Unscheduled', () => {

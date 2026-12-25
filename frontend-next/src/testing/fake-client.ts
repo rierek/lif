@@ -6,6 +6,7 @@ import { createMutator } from '@/lib/mutate';
 import { ChangeType, type ItemFilter, type ItemRowFragment } from '@/graphql/generated';
 import type { SavedViewsAllFragment } from '@/graphql/views/generated';
 import { bodies, items, workflow } from '@/testing/items';
+import { progressOf } from '@/testing/progress';
 import { boardOf } from '@/testing/waves';
 
 let rows: readonly ItemRowFragment[] = items;
@@ -296,6 +297,8 @@ export const wsClient = {
       send = () => sink.next({ data: { itemIdsChanged: matching(payload.variables?.filter as ItemFilter | undefined) } });
     } else if (name === 'ItemCountsChanged') {
       send = () => sink.next({ data: { itemIdsChanged: (payload.variables?.filters as ItemFilter[]).map((filter) => matching(filter).length) } });
+    } else if (name === 'ProgressChanged') {
+      send = () => sink.next({ data: { itemIdsChanged: progressOf(rows) } });
     } else throw fail('subscription', name);
     let live = true;
     const push = () => live && send();

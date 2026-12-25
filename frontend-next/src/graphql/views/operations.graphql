@@ -11,3 +11,13 @@ query Views {
 subscription ItemCountsChanged($filters: [ItemFilter!]!) {
   itemIdsChanged: itemCountsChanged(filters: $filters)
 }
+
+# The progress of every item that holds work (src/lib/progress.ts); the same trick as above for the same store.
+subscription ProgressChanged {
+  itemIdsChanged: progressChanged {
+    id
+    completed
+    total
+    percent
+  }
+}

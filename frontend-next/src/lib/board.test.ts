@@ -98,10 +98,14 @@ describe('lanes', () => {
     expect(b.laneOptions.map((o) => o.count)).toEqual([2, 1, 0, 1, 1]);
   });
 
-  it('show only those with cards while a search or filter is on, and keep the progress of all their cards', () => {
+  it('show only those with cards while a search or filter is on; a container lane has the numbers of the core, none before they arrive', () => {
     const b = board(rows, [rows[6]!], { group: 'epic' });
     expect(laneCards(b)).toEqual([['e-go', ['t-deep']]]);
-    expect(b.lanes[0]!.heading).toMatchObject({ count: 1, done: 0, total: 2 });
+    expect(b.lanes[0]!.heading).toMatchObject({ count: 1, done: undefined, total: undefined });
+    // The core counts every item below the lane, archived ones included: not the two cards the board knows.
+    const figures = new Map([['e-go', { id: 'e-go', completed: 3, total: 7, percent: 42 }]]);
+    const counted = buildBoard(storeOf(rows), [rows[6]!], workflow, { containers: false, hiddenColumns: [], group: 'epic', lanes: [], filtering: true }, figures);
+    expect(counted.lanes[0]!.heading).toMatchObject({ done: 3, total: 7 });
   });
 
   it('by priority and type follow the configured values that have cards, unknown ones last', () => {

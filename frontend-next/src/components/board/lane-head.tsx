@@ -68,10 +68,10 @@ export const LaneHead = memo(function LaneHead({ heading: { label, item, priorit
           </span>
         )}
         <span className={narrow ? 'sr-only' : 'flex w-24 shrink-0'}>
-          <ProgressBar done={done} total={total} label={`${label}: ${done} of ${total} done`} />
+          {total ? <ProgressBar done={done!} total={total} label={`${label}: ${done} of ${total} done`} /> : null}
         </span>
         <Text variant="meta" nowrap>
-          {done}/{total}{narrow ? '' : ' done'}
+          {total === 0 ? '–' : total !== undefined && `${done}/${total}${narrow ? '' : ' done'}`}
         </Text>
         {item && actions && (
           <span className="flex shrink-0">

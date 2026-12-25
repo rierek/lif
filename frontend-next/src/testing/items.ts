@@ -140,7 +140,7 @@ export interface TreeEntry {
   row: ItemRowFragment;
   depth: number;
   /** Children done over all children; set for a container only. */
-  progress?: { done: number; total: number };
+  progress?: { completed: number; total: number; percent: number };
 }
 
 function flatten(parentId: string | null, depth: number): TreeEntry[] {
@@ -148,7 +148,8 @@ function flatten(parentId: string | null, depth: number): TreeEntry[] {
     .filter((item) => item.parentId === parentId)
     .flatMap((row) => {
       const children = items.filter((item) => item.parentId === row.id);
-      const progress = children.length ? { done: children.filter((child) => archive.has(child.status)).length, total: children.length } : undefined;
+      const completed = children.filter((child) => archive.has(child.status)).length;
+      const progress = children.length ? { completed, total: children.length, percent: Math.floor((completed * 100) / children.length) } : undefined;
       return [{ row, depth, progress }, ...flatten(row.id, depth + 1)];
     });
 }

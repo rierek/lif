@@ -242,6 +242,42 @@ test.describe('copy', () => {
     await expect.poll(() => clipboard(page)).toBe(lines);
   });
 
+  test('checked rows are copied in the order on screen, also sorted by Blocked and by two columns', async ({ page, lif, app }, info) => {
+    test.skip(info.project.name === 'phone', 'a phone has no boxes');
+    const blocker = await lif.create('Gamma', { status: 'todo', priority: 'high' });
+    await lif.create('Alpha', { status: 'todo' });
+    await lif.create('Beta', { status: 'todo' });
+    await lif.create('Delta', { status: 'todo', priority: 'low', blockedBy: blocker });
+    await app.goto('/items');
+    for (const title of ['Alpha', 'Beta', 'Gamma', 'Delta']) {
+      await rowOf(page, title).focus();
+      await page.keyboard.press('Space');
+    }
+    const shown = page.getByRole('grid').getByTestId('title');
+    const copied = async () => {
+      await page.evaluate(() => navigator.clipboard.writeText(''));
+      await page.keyboard.press('y');
+      await expect(hint(page)).toBeVisible();
+      await page.keyboard.press('i');
+      await expect.poll(() => clipboard(page)).not.toBe('');
+      return (await clipboard(page)).trimEnd().split('\n').map((line) => line.split(' - ')[1]);
+    };
+    const sortBy = async (column: string, pick: 'menuitemradio' | 'menuitem', name: string) => {
+      await page.getByRole('button', { name: new RegExp(`^${column}, column menu`) }).click();
+      await page.getByRole(pick, { name }).click();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    };
+
+    await sortBy('Blocked', 'menuitemradio', 'Descending');
+    await expect(shown).toHaveText(['Delta', 'Gamma', 'Alpha', 'Beta']);
+    expect(await copied()).toEqual(['Delta', 'Gamma', 'Alpha', 'Beta']);
+
+    await sortBy('Title', 'menuitem', 'Then sort by this column');
+    await expect(shown).toHaveText(['Delta', 'Alpha', 'Beta', 'Gamma']);
+    expect(await copied()).toEqual(['Delta', 'Alpha', 'Beta', 'Gamma']);
+  });
+
   test('the clipboard is written inside the press, before the server has answered', async ({ page, lif, app }, info) => {
     const { parent } = await family(lif);
     // Safari and Firefox refuse a write that starts after an awaited request: note whether it starts in the task of the event.

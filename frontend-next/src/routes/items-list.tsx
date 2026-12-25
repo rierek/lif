@@ -6,6 +6,7 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
+import { useBlockedIds } from '@/lib/blocked';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { shareChecked } from '@/lib/bulk-selection';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
@@ -46,15 +47,17 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   const live = connection === 'live';
   const loaded = useStoreLoaded();
   const phone = useBreakpoint() === 'phone';
+  const blocked = useBlockedIds();
 
   const config = useMemo<OrderConfig>(
     () => ({
       statuses: workflow.statuses.map((e) => e.name),
       priorities: workflow.priorities.map((e) => e.name),
       types: workflow.types.map((e) => e.name),
-      defaultPriority: workflow.defaults.priority
+      defaultPriority: workflow.defaults.priority,
+      blocked
     }),
-    [workflow]
+    [workflow, blocked]
   );
   const searching = state.search.trim() !== '';
   const rows = useMemo(() => orderRows(found, state.sort, searching, config), [found, state.sort, searching, config]);

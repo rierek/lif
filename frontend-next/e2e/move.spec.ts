@@ -188,6 +188,76 @@ test.describe('move by menu', () => {
     await undo(page).click();
     await expect(said(page, 'Restored “Delta”.')).toBeVisible();
     await expect.poll(order(app, names)).toEqual(['Delta', 'Alpha', 'Bravo']);
+    await expect(app.items.drawer().getByRole('heading', { name: 'Plan' })).toBeFocused();
+  });
+
+  test('a description with headings of its own leaves the focus to the title when a child leaves', async ({ lif, app, page }) => {
+    const parent = await lif.create('Plan', { type: 'epic', body: '## Acceptance criteria' });
+    await lif.create('Alpha', { parent });
+    await app.goto(`/items?item=${parent}`);
+    await expect(app.items.drawer().getByRole('heading', { name: 'Acceptance criteria' })).toBeVisible();
+    await rowMenu(app, 'Alpha').click();
+    await move(page, 'Out of its parent');
+    await expect(said(page, 'Removed the parent of “Alpha”.')).toBeVisible();
+    await expect(app.items.drawer().getByRole('heading', { name: 'Plan' })).toBeFocused();
+  });
+
+  test('with two sheets side by side the focus stays in the older one, and its head menu keeps the newer one', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a phone shows one sheet');
+    await page.setViewportSize({ width: 1700, height: 900 });
+    const { parent, ids } = await plan(lif);
+    await app.goto(`/items?item=${parent}&item=${ids.Bravo}`);
+    const older = app.items.drawerOf('Plan');
+    const newer = page.getByRole('heading', { name: 'Bravo', exact: true });
+    await expect(newer).toBeVisible();
+    await older.getByRole('button', { name: /^Actions for / }).first().click();
+    await entry(page, 'Move').click();
+    await expect(entry(page, 'Out of its parent')).toBeVisible();
+    await expect(newer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+
+    await older.getByRole('button', { name: 'Actions for Delta', exact: true }).click();
+    await move(page, 'Out of its parent');
+    await expect(said(page, 'Removed the parent of “Delta”.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Plan', exact: true })).toBeFocused();
+  });
+
+  test('a move that ends while another menu is open leaves the focus there', async ({ lif, app, page }) => {
+    const names = ['Alpha', 'Bravo', 'Delta'];
+    const { parent } = await plan(lif);
+    await app.goto(`/items?item=${parent}`);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/graphql**', async (route) => {
+      if (`${route.request().url()} ${route.request().postData()}`.includes('PlaceItem')) await held;
+      await route.continue();
+    });
+    await rowMenu(app, 'Delta').click();
+    await move(page, 'One up');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await rowMenu(app, 'Bravo').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[role="menu"]:focus, [role="menu"] :focus')).toHaveCount(1);
+    release();
+    await expect(said(page, 'Moved “Delta” to place 2 of 3 in “Plan”.')).toBeVisible();
+    await expect.poll(order(app, names)).toEqual(['Alpha', 'Delta', 'Bravo']);
+    // Two frames: the focus would be taken with the next one.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.locator('[role="menu"]:focus, [role="menu"] :focus')).toHaveCount(1);
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menu')).toHaveCount(1);
+  });
+
+  test('with the parent drawer not on screen, the message says the view keeps its own order', async ({ lif, app, page }) => {
+    const { parent, ids } = await plan(lif);
+    await app.goto(`/items?item=${parent}&item=${ids.Alpha}`);
+    // Only the step on top draws: the parent is a spine or a line above it.
+    await page.setViewportSize({ width: Math.min(page.viewportSize()!.width, 1100), height: 800 });
+    await expect(page.getByRole('grid', { name: 'Children' })).toHaveCount(0);
+    await app.items.drawerMenu().click();
+    await move(page, 'One down');
+    await expect(said(page, 'Moved “Alpha” to place 2 of 3 in “Plan”. This view keeps its own order.')).toBeVisible();
   });
 
   test('"Move to parent…" opens the palette at its step; Escape closes it; Undo brings parent and hand order back', async ({ lif, app, page }) => {

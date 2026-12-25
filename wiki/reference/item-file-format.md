@@ -59,7 +59,7 @@ Meaning of blocked and ready: [Dependencies](../../features/dependencies/). Comm
 
 ## Extra keys
 
-Every other front matter key is kept and written alphabetically after the fields above. The reserved keys are `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`; `--set` and `--unset` reject them.
+Every other front matter key is kept and written after the fields above, in the order of the file; new keys follow, sorted by name. A write leaves the text of an extra key alone unless it changes the value: `ver: 1.10  # note` stays as it is, with its quotes, comments and line breaks, and so do the comment lines above the key. A value that Lif cannot copy on its own, such as an alias of an anchor under another key, is written out. The reserved keys are `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`; `--set` and `--unset` reject them.
 
 `summary:` is an ordinary extra key with no special handling. `lif list --where key=value` filters on it; repeat the flag for AND. Extra keys are not searchable ([Search syntax](../search-syntax/)). `require_fields_on` and `commit_field` use extra keys: [Configuration](../configuration/types-and-statuses/#status-dependent-required-fields).
 
@@ -67,7 +67,7 @@ An extra key must not hold `.nan`, `.inf` or `-.inf`, alone or inside a list or 
 
 ## Body
 
-- The body is the Markdown after the front matter. A trailing line break is not part of it. At most 1 MiB on write.
+- The body is the Markdown after the front matter. The line break that ends the last line is not part of it; blank lines at the end are kept. At most 1 MiB on write.
 - The ETag is a hash of the file bytes. It supports optimistic locking with `--if-match` and GraphQL `ifMatch`. `require_if_match: true` makes it mandatory. Since 0.15 the update holds a lock on the item file from the check to the write, so two simultaneous writers with the same ETag cannot both succeed. A writer that finds the file renamed (a title change renames it), replaced or deleted by the other one gets the same conflict, `etag mismatch: provided <etag>, but the item file was renamed, replaced or deleted by another process`. On a file system without working file locks (some NFS or FUSE mounts) an update with `--if-match` fails with a locking error.
 - `lif complete --summary` appends a section `## Summary of Changes`. `lif scrap --reason` appends `## Reason for Scrapping`.
 

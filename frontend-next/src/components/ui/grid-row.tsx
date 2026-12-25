@@ -148,7 +148,8 @@ const WIDTH = {
   fill: 'min-w-0 flex-1 truncate group-data-[level=0]/row:font-semibold group-data-[level=1]/row:font-medium',
   // Text that is never cut: it takes the rest of the row and runs on to more lines (a row with `wrap`).
   wrap: 'min-w-0 flex-1 wrap-anywhere',
-  // The title inside a `GridCellGroup`: it keeps 8rem before the labels after it move to a line of their own.
+  // The title inside a `GridCellGroup`: it keeps 8rem before the labels after it move to a line of their own; on a phone the
+  // labels move as soon as they would cut it.
   lead: 'min-w-0 flex-[1_1_8rem] truncate',
   // Small labels after the title ("empty", a count): they keep their width, the title truncates before them.
   chips: 'flex shrink-0 items-center gap-1',
@@ -165,7 +166,7 @@ const WIDTH = {
   // A list row with numbers: a short bar and the fraction before the ID, so that ID and status keep the columns of the
   // other lists; the title keeps the room, and on a phone the fraction stands alone.
   mini: 'flex shrink-0 items-center w-10 @min-2xl:w-16 @max-md:hidden',
-  sum: 'flex shrink-0 items-center justify-end w-12 @max-xs:w-10 font-mono text-id tabular-nums text-text-muted group-data-[tone]/row:text-current',
+  sum: 'flex shrink-0 items-center justify-end min-w-12 @max-xs:min-w-10 font-mono text-id tabular-nums text-text-muted group-data-[tone]/row:text-current',
   menu: 'flex shrink-0 items-center size-6 justify-center'
 } as const;
 

@@ -15,6 +15,25 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('item drawer', () => {
+  test('a link and a box in the drawer show the 2 px focus ring by keyboard (beans-lx4u)', async ({ page, app, lif }) => {
+    const parent = await lif.create('Ring parent', { type: 'epic' });
+    const id = await lif.create('Ring child', { parent, body: '- [ ] one' });
+    await app.goto(`/items?item=${id}`);
+    const drawer = app.items.drawer();
+    const link = drawer.getByRole('link', { name: 'Ring parent' });
+    const box = drawer.getByRole('checkbox');
+    // The ring's colour is the focus token; its contrast on the drawer is what the token is chosen for.
+    const ring = () => page.evaluate(() => getComputedStyle(document.activeElement!).outline);
+    for (const target of [link, box]) {
+      await expect(target).toBeVisible();
+      await target.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(target).toBeFocused();
+      expect(await ring()).toMatch(/solid 2px$/);
+    }
+  });
+
   test('a load with item=<id> shows the list and the drawer on that item, the row selected', async ({ lif, app }) => {
     const { a } = await seed(lif);
     await app.goto(`/items?item=${a}`);

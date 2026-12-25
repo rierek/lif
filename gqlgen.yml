@@ -30,6 +30,14 @@ models:
     model: github.com/rierek/lif/pkg/views.View
   SavedViewInput:
     model: github.com/rierek/lif/pkg/views.View
+  ContainerProgress:
+    model: github.com/rierek/lif/pkg/roadmap.Progress
+  Integrity:
+    model: github.com/rierek/lif/pkg/integrity.Report
+  IntegrityFinding:
+    model: github.com/rierek/lif/pkg/integrity.Finding
+  IntegrityItem:
+    model: github.com/rierek/lif/pkg/integrity.ItemRef
   RestoreResult:
     model: github.com/rierek/lif/pkg/itemgraph.RestoreResult
   TrashedItem:

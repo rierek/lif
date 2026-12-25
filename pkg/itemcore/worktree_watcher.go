@@ -127,6 +127,7 @@ func (c *Core) overlayWorktreeLocked(wt *worktreeWatcher, only map[string]bool) 
 
 		path := filepath.Join(wt.itemsDir, entry.Name())
 		newItem, err := c.loadItemFrom(path, wt.itemsDir)
+		c.noteReadLocked(path, wt.worktreePath, err)
 		if err != nil {
 			continue
 		}
@@ -242,6 +243,7 @@ func (c *Core) detachWorktreeLocked(worktreePath string) []ItemEvent {
 	}
 	delete(c.worktreeWatchers, worktreePath)
 	close(wt.done)
+	c.forgetUnreadableLocked(worktreePath)
 	c.logWarn("stopped watching worktree items: %s", wt.itemsDir)
 
 	ids := make(map[string]bool)
@@ -333,8 +335,9 @@ func (c *Core) UnwatchWorktreeItems(worktreePath string) {
 // UnwatchAllWorktrees stops watching all worktree store directories.
 func (c *Core) UnwatchAllWorktrees() {
 	c.mu.Lock()
-	for _, wt := range c.worktreeWatchers {
+	for path, wt := range c.worktreeWatchers {
 		close(wt.done)
+		c.forgetUnreadableLocked(path)
 	}
 	c.worktreeWatchers = make(map[string]*worktreeWatcher)
 	c.goneWorktrees = nil
@@ -458,12 +461,16 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 		// share a batch.
 		if op&(fsnotify.Create|fsnotify.Write) == 0 || !c.fileExists(path) {
 			if op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+				if !c.fileExists(path) {
+					c.noteReadLocked(path, wt.worktreePath, fs.ErrNotExist)
+				}
 				gone = append(gone, path)
 			}
 			continue
 		}
 
 		newItem, err := c.loadItemFrom(path, wt.itemsDir)
+		c.noteReadLocked(path, wt.worktreePath, err)
 		if err != nil {
 			c.logWarn("failed to load worktree item from %s: %v", path, err)
 			continue

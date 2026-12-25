@@ -1,9 +1,7 @@
 package commands
 
 import (
-	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/rierek/lif/pkg/item"
 )
@@ -18,13 +16,6 @@ func blockingEdges(edges []graphEdge) []item.Edge {
 		}
 	}
 	return out
-}
-
-// formatRedundantEdge names a redundant edge and the path through which it
-// still holds: "A → B (holds via X)", with the intermediates joined by " → ".
-// lif check and its --fix share this form.
-func formatRedundantEdge(r item.RedundantEdge) string {
-	return fmt.Sprintf("%s → %s (holds via %s)", r.From, r.To, strings.Join(r.Via, " → "))
 }
 
 // withoutRedundantBlocks drops from edges every blocks edge that the helper

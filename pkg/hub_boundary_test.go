@@ -12,7 +12,7 @@ const module = "github.com/rierek/lif/"
 // run without the hub (worktrees, agent sessions, terminal, ports, forge), so
 // no core package may import a hub package, directly or through another one.
 func TestCoreImportsNoHubPackage(t *testing.T) {
-	core := []string{"pkg/item", "pkg/config", "pkg/itemcore", "pkg/itemgraph", "pkg/roadmap", "pkg/candidates"}
+	core := []string{"pkg/item", "pkg/config", "pkg/itemcore", "pkg/itemgraph", "pkg/roadmap", "pkg/candidates", "pkg/integrity"}
 	hub := []string{"internal/agent", "internal/worktree", "internal/terminal", "internal/portalloc", "pkg/forge"}
 
 	args := []string{"list", "-deps", "-f", "{{.ImportPath}} {{join .Imports \" \"}}"}

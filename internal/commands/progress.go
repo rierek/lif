@@ -40,7 +40,9 @@ var progressCmd = &cobra.Command{
 	Short: "Show a summary of work status across all items",
 	Long: `Shows counts by status across every configured status, plus a percent-complete figure (completed / (total - scrapped)).
 
-With an ID argument (for example a milestone or epic), the counts cover that item's descendants — through any number of parent levels — instead of the whole workspace. The root item's own status is not counted: it is the container, not an item of work.`,
+Completed counts every archive status other than scrapped.
+
+With an ID argument (for example a milestone or epic), the counts cover that item's descendants — through any number of parent levels — instead of the whole workspace. The root item's own status is not counted: it is the container, not an item of work. A container type with roadmap: false below the root is left out together with everything under it.`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
@@ -61,8 +63,7 @@ With an ID argument (for example a milestone or epic), the counts cover that ite
 			if root == nil {
 				return cmdError(progressJSON, output.ErrNotFound, "item not found: %s", args[0])
 			}
-			idx := roadmap.ChildrenIndex(allItems)
-			scope = descendants(root.ID, idx)
+			scope = roadmap.Below(cfg, root.ID, roadmap.ChildrenIndex(allItems))
 		}
 
 		statusNames := cfg.StatusNames()
@@ -74,15 +75,8 @@ With an ID argument (for example a milestone or epic), the counts cover that ite
 			counts[b.Status]++
 		}
 
-		completed := counts["completed"]
-		total := len(scope) - counts["scrapped"]
-		// Integer division truncates toward zero (23*100/40 = 57.5 -> 57),
-		// matching the epic's own worked example (beans-m364) which states
-		// "57%" for that exact input rather than a rounded-up 58%.
-		percent := 0
-		if total > 0 {
-			percent = completed * 100 / total
-		}
+		completed, total := roadmap.Tally(cfg, scope)
+		percent := roadmap.Percent(completed, total)
 
 		if progressJSON {
 			result := progressResult{Completed: completed, Total: total, Percent: percent, Counts: counts}

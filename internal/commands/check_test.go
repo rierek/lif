@@ -186,58 +186,6 @@ func TestCheckReportNamesItems(t *testing.T) {
 	}
 }
 
-func TestUnknownTypeItemsFindsItemsTheConfigDoesNotCover(t *testing.T) {
-	prev := cfg
-	cfg = &config.Config{}
-	defer func() { cfg = prev }()
-
-	items := []*item.Item{
-		{ID: "a1", Type: "task"},
-		{ID: "a2", Type: "chore"},
-		{ID: "a3", Type: "bug"},
-		{ID: "a4", Type: ""},
-	}
-
-	got := unknownTypeItems(items)
-
-	if len(got) != 1 {
-		t.Fatalf("got %d beans, want 1", len(got))
-	}
-	if got[0].ID != "a2" {
-		t.Errorf("flagged %q, want \"a2\"", got[0].ID)
-	}
-}
-
-func TestUnknownTypeItemsAcceptsAConfiguredType(t *testing.T) {
-	prev := cfg
-	cfg = &config.Config{Types: []config.TypeOverride{{Name: "chore"}}}
-	defer func() { cfg = prev }()
-
-	if got := unknownTypeItems([]*item.Item{{ID: "a2", Type: "chore"}}); len(got) != 0 {
-		t.Errorf("got %d beans, want 0 — chore is configured", len(got))
-	}
-}
-
-func TestItemFieldIssuesFlagsHandEditedFields(t *testing.T) {
-	prev := cfg
-	cfg = &config.Config{}
-	defer func() { cfg = prev }()
-
-	items := []*item.Item{
-		{ID: "m1", Type: "milestone", Status: "todo"},
-		{ID: "ok", Type: "task", Status: "todo", Priority: "normal", Parent: "m1", Tags: []string{"fine"}},
-		{ID: "rank", Type: "milestone", Status: "todo", Parent: "ok"},
-		{ID: "st", Type: "task", Status: "bogus"},
-		{ID: "pr", Type: "task", Status: "todo", Priority: "urgentest"},
-		{ID: "tg", Type: "task", Status: "todo", Tags: []string{"Bad Tag!"}},
-	}
-
-	got := itemFieldIssues(items)
-	if len(got) != 4 {
-		t.Fatalf("got %d issues, want 4: %v", len(got), got)
-	}
-}
-
 // TestCheckValidatesConfiguredColoursNotOnlyDefaults pins the fix for the
 // final review's config finding. The colour checks iterated
 // config.DefaultStatuses and config.DefaultTypes -- compile-time constants
@@ -457,39 +405,5 @@ func TestCheckExplainsACycleThroughTheHierarchy(t *testing.T) {
 	}
 	if code != 1 {
 		t.Errorf("exit code = %d, want 1 for a store with a cycle", code)
-	}
-}
-
-func TestDuplicateIDIssues(t *testing.T) {
-	got := duplicateIDIssues(map[string][]string{"ab12": {"ab12--b.md", "ab12--a.md"}})
-	want := "ID ab12 is carried by 2 files: ab12--a.md, ab12--b.md (give all but one a new ID with lif rename)"
-	if len(got) != 1 || got[0] != want {
-		t.Fatalf("duplicateIDIssues = %q, want %q", got, want)
-	}
-	if got := duplicateIDIssues(nil); len(got) != 0 {
-		t.Fatalf("no duplicates gave %q", got)
-	}
-}
-
-func TestCheckReportsParentTypeViolationsAndParentlessPolicy(t *testing.T) {
-	prev := cfg
-	epics := []string{"epic"}
-	cfg = &config.Config{Types: []config.TypeOverride{{Name: "feature", Parents: &epics}}}
-	defer func() { cfg = prev }()
-
-	items := []*item.Item{
-		{ID: "m1", Type: "milestone", Status: "todo"},
-		{ID: "e1", Type: "epic", Status: "todo", Parent: "m1"},
-		{ID: "ok", Type: "feature", Status: "todo", Priority: "normal", Parent: "e1"},
-		{ID: "bad", Type: "feature", Status: "todo", Priority: "normal", Parent: "m1"},
-		{ID: "top", Type: "feature", Status: "todo", Priority: "normal"},
-	}
-	issues := itemFieldIssues(items)
-	if len(issues) != 1 || !strings.Contains(issues[0], "bad (feature)") || !strings.Contains(issues[0], "m1 (milestone)") {
-		t.Fatalf("issues = %v, want one naming bad/feature and m1/milestone", issues)
-	}
-	warns := parentlessPolicyWarnings(items)
-	if len(warns) != 1 || !strings.HasPrefix(warns[0], "top:") {
-		t.Fatalf("warnings = %v, want only top", warns)
 	}
 }

@@ -12,7 +12,7 @@ import { ViewSettingsPopup } from './view-settings-popup';
 const wf = buildWorkflow(workflow);
 
 /** The popup open at a cog, as ViewSettingsMenu shows it once its code has loaded. */
-function Open(args: Pick<React.ComponentProps<typeof ViewSettingsPopup>, 'columns' | 'options'>) {
+function Open(args: Pick<React.ComponentProps<typeof ViewSettingsPopup>, 'choice' | 'columns' | 'options'>) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(true);
   return (
@@ -36,7 +36,7 @@ const meta = {
       { label: 'Fold completed runs', checked: true, onChange: fn() }
     ]
   },
-  render: (args) => <Open columns={args.columns} options={args.options} />
+  render: (args) => <Open choice={args.choice} columns={args.columns} options={args.options} />
 } satisfies Meta<typeof ViewSettingsPopup>;
 export default meta;
 
@@ -51,6 +51,17 @@ export const Default: Story = {
     const options = within(screen.getByRole('group', { name: 'Options' }));
     await expect(options.getAllByRole('menuitemcheckbox').map((o) => o.textContent)).toEqual(['Hide done', 'Fold completed runs']);
     await expect(screen.getByRole('separator')).toBeInTheDocument();
+  }
+};
+
+/** A setting with one value of several stands first, as the Board's "Group by". */
+export const varChoice: Story = {
+  args: { choice: { label: 'Group by', value: '', options: [{ value: '', label: 'None' }, { value: 'priority', label: 'Priority' }], onPick: fn() }, columns: undefined },
+  play: async ({ args }) => {
+    const group = within(await screen.findByRole('group', { name: 'Group by' }));
+    await expect(group.getByRole('menuitemradio', { name: 'None' })).toBeChecked();
+    group.getByRole('menuitemradio', { name: 'Priority' }).click();
+    await expect(args.choice!.onPick).toHaveBeenCalledWith('priority');
   }
 };
 

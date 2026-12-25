@@ -3,15 +3,17 @@
   "allowedStepBytes": 2000,
   "budgetBytes": 200000,
   "lazyBudgets": {
-    "wave-canvas": 100000
+    "wave-canvas": 100000,
+    "board-grid": 30000
   },
   "forbiddenWith": {
-    "/src/routes/waves-view\\.tsx$": "/node_modules/(?:@xyflow|reactflow|d3-[^/]+)/"
+    "/src/routes/waves-view\\.tsx$": "/node_modules/(?:@xyflow|reactflow|d3-[^/]+)/",
+    "/src/routes/board-view\\.tsx$": "/node_modules/@dnd-kit/"
   },
   "forbiddenModules": [
     "/src/(?:.*/)?(?:editor|graph)(?:[/.-]|$)",
     "/src/graphql/writes/",
     "/src/lib/mutat(?:e|or)\\.ts",
-    "/node_modules/(?:@codemirror|codemirror|@tiptap|prosemirror-[^/]+|@xyflow|reactflow|d3-[^/]+|cytoscape|@dagrejs|dagre|elkjs)/"
+    "/node_modules/(?:@codemirror|codemirror|@tiptap|prosemirror-[^/]+|@xyflow|reactflow|@dnd-kit|d3-[^/]+|cytoscape|@dagrejs|dagre|elkjs)/"
   ]
 }

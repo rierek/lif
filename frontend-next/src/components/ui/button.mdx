@@ -30,6 +30,14 @@ flowchart LR
   Icon --> Button
   AppSettingsMenu["AppSettingsMenu (Molecule)"]
   Button -->|"label=App settings"| AppSettingsMenu
+  BoardCard["BoardCard (Molecule)"]
+  Button -->|"appearance=link, size=small"| BoardCard
+  BoardFoot["BoardFoot (Molecule)"]
+  Button -->|"appearance=link"| BoardFoot
+  BoardGrid["BoardGrid (Molecule)"]
+  Button -->|"appearance=outline, size=small"| BoardGrid
+  BoardList["BoardList (Molecule)"]
+  Button -->|"label=More statuses, appearance=outline"| BoardList
   Breadcrumb["Breadcrumb (Molecule)"]
   Button -->|"appearance=link, size=small"| Breadcrumb
   BulkPanel["BulkPanel (Molecule)"]
@@ -62,6 +70,8 @@ flowchart LR
   Button -->|"size=small"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
   Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
+  ItemBoard["ItemBoard (Organism)"]
+  Button -->|"appearance=primary, appearance=outline"| ItemBoard
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   Button -->|"type=submit, appearance=primary"| ItemCloseDialog
   ItemContent["ItemContent (Organism)"]
@@ -84,6 +94,10 @@ flowchart LR
   Button -->|"appearance=primary"| ItemsList
   ItemWaves["ItemWaves (Organism)"]
   Button -->|"appearance=outline, label=Zoom out, label=Zoom in"| ItemWaves
+  LaneHead["LaneHead (Molecule)"]
+  Button --> LaneHead
+  LaneMenu["LaneMenu (Molecule)"]
+  Button --> LaneMenu
   LoadFailed["LoadFailed (Molecule)"]
   Button -->|"appearance=outline, appearance=primary"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
@@ -120,6 +134,8 @@ flowchart LR
   Button -->|"size=small, label=Cancel adding a tag, appearance=outline"| TagPicker
   Toast["Toast (Molecule)"]
   Button -->|"appearance=link, size=small, label=Dismiss"| Toast
+  ToggleGroup["ToggleGroup (Molecule)"]
+  Button --> ToggleGroup
   TrashList["TrashList (Organism)"]
   Button -->|"appearance=outline, size=small"| TrashList
   ValueMenu["ValueMenu (Molecule)"]

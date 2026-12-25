@@ -1,0 +1,333 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { BoardCard } from '@/components/board/board-card';
+import { BoardFoot } from '@/components/board/board-foot';
+import type { BoardListProps } from '@/components/board/board-list';
+import { LaneHead } from '@/components/board/lane-head';
+import { StatusLabel } from '@/components/item/status-label';
+import { useRoomBelow } from '@/components/items-table/use-fill-height';
+import { Button } from '@/components/ui/button';
+import { GroupLabel } from '@/components/ui/group-label';
+import { Icon } from '@/components/ui/icon';
+import { CELL_PAD, drawnIndices, LANE_GAP, laneLayout, nextTarget, PITCH, shownRows, visibleRange, type NavLane } from '@/lib/board';
+import { interaction, type InteractionId } from '@/lib/interactions';
+import type { Row } from '@/lib/live-store';
+import { boardPlaces, keyOf, targetOf, useBoardFocus } from '@/lib/use-board-focus';
+import { useFold } from '@/lib/use-fold';
+
+export interface BoardGridProps extends BoardListProps {
+  /** The lanes that start open, until a person folds or unfolds one. */
+  expanded: ReadonlySet<string>;
+  /** A search is on: every lane is open and nothing folds. */
+  locked: boolean;
+  /** The lanes a person picked, as one text: only its change may open a lane. */
+  picked?: string;
+  /** Escape on a card: `true` when there was something to leave. */
+  onEscape: () => boolean;
+}
+
+const KEYS: readonly InteractionId[] = ['board.column', 'board.across', 'board.ends', 'board.open', 'board.escape'];
+/** The least the board takes, so a low window does not scroll the page. */
+const LEAST = 240;
+// In rem: the column heads that stick to the top, the least width of a column and the gap between two columns.
+const HEAD = 2.25;
+const COLUMN = 15;
+const GAP = 0.5;
+
+/**
+ * The columns of the Board in one box that scrolls both ways, the column heads at its top, the lanes under them. Only the cards in
+ * view are in the DOM, with the current and the open one; a cell keeps its full height. The board is one tab stop, the current card
+ * or lane head; the arrows, Home and End move it, also to a card that was not drawn, and the focus stays on the item when the board
+ * changes.
+ */
+export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onShowAll, expanded, locked, picked, onEscape }: BoardGridProps) {
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const room = useRoomBelow(box, LEAST);
+  // The view of the box in rem: `step` counts the whole card pitches scrolled, so a scroll renders only when one has passed.
+  const [view, setView] = useState(() => ({ step: 0, height: window.innerHeight / 16, width: 0 }));
+  const rem = useRef(16);
+  // How many columns lie outside to the left, the first one outside to the right (all columns: none does), and whether the board is
+  // wider than its box.
+  const [before, setBefore] = useState(0);
+  const [beyond, setBeyond] = useState(Number.POSITIVE_INFINITY);
+  const [wide, setWide] = useState(false);
+  const heads = () => [...box!.querySelectorAll<HTMLElement>('[data-testid="board-head"]')];
+  const readEdge = () => {
+    const right = box!.scrollLeft + box!.clientWidth;
+    const all = heads();
+    const centre = (head: HTMLElement) => head.offsetLeft + head.offsetWidth / 2;
+    setBefore(all.filter((head) => centre(head) < box!.scrollLeft).length);
+    const at = all.findIndex((head) => centre(head) > right);
+    setBeyond(at < 0 ? all.length : at);
+    setWide(box!.scrollWidth > box!.clientWidth + 1);
+  };
+  const address = useRef('');
+  address.current = window.location.search;
+  const lastLeft = useRef(0);
+  useLayoutEffect(() => {
+    if (!box) return;
+    const measure = () => {
+      rem.current = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const height = box.clientHeight / rem.current;
+      const width = box.clientWidth;
+      const step = Math.floor(box.scrollTop / rem.current / PITCH);
+      setView((now) => (now.height === height && now.width === width && now.step === step ? now : { height, width, step }));
+      readEdge();
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    // The content is laid out in rem: a change of the root font size shows in its size.
+    observer.observe(box.firstElementChild!);
+    measure();
+    return () => observer.disconnect();
+  }, [box]);
+
+  // A lane starts open or folded when it first stands on the board; a later change of its cards never folds it under the reader.
+  const starts = useRef(new Map<string, boolean>());
+  if (!locked) for (const { key } of lanes) if (!starts.current.has(key)) starts.current.set(key, expanded.has(key));
+  const folds = useFold(new Set([...starts.current].flatMap(([key, open]) => (open ? [key] : []))), locked);
+  // The cells of lanes that show all their cards, as `lane\nstatus`.
+  const [more, setMore] = useState<ReadonlySet<string>>(() => new Set());
+  const cellId = (lane: string, status: string) => `${lane}\n${status}`;
+  const cells = useMemo(() => lanes.map((lane) => lane.cells.map((cell, c) => shownRows(cell, more.has(cellId(lane.key, columns[c]!.status.name))))), [lanes, columns, more]);
+  const isOpen = lanes.map((lane) => !lane.heading || locked || folds.expanded.has(lane.key));
+  const layout = laneLayout(
+    lanes.map((lane, l) => ({ open: isOpen[l]!, cells: lane.cells.map((cell, c) => ({ shown: cells[l]![c]!.length, foot: cell.rows.length > cell.cap })) })),
+    HEAD
+  );
+  const ids = useMemo(() => cells.map((lane) => lane.map((rows) => rows.map((row) => row.id))), [cells]);
+  const nav: NavLane[] = lanes.map((lane, l) => ({ head: lane.heading ? `#${lane.key}` : null, open: isOpen[l]!, cells: ids[l]! }));
+
+  // Picked lanes that are all folded: the first one opens, as after a reload of the same address. A change of the items never
+  // opens a lane a person folded.
+  useEffect(() => {
+    if (lanes[0]?.heading && !isOpen.some(Boolean)) folds.setOpen(lanes[0].key, true);
+  }, [picked]);
+
+  // Cards and lane heads are memoized, so a scroll step or a key renders only what changed. The menu entries of an item are made
+  // once per `menu`, and a toggle keeps its identity per lane.
+  const actionsOf = useMemo(() => {
+    const made = new Map<Row, ReturnType<typeof menu>>();
+    return (row: Row) => {
+      let actions = made.get(row);
+      if (!actions) made.set(row, (actions = menu(row)));
+      return actions;
+    };
+  }, [menu]);
+  const latestToggle = useRef((_key: string) => {});
+  latestToggle.current = (key) => folds.setOpen(key, !folds.expanded.has(key));
+  const toggles = useRef(new Map<string, () => void>());
+  const toggleOf = (key: string) => {
+    let toggle = toggles.current.get(key);
+    if (!toggle) toggles.current.set(key, (toggle = () => latestToggle.current(key)));
+    return toggle;
+  };
+
+  const focus = useBoardFocus(box, nav, openId);
+  const { stop, setCurrent } = focus;
+  // Back to a board that was left: the same place, once the box has its height.
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    if (!box || room === null || restored.current) return;
+    restored.current = true;
+    const place = boardPlaces.get(address.current);
+    if (!place) return;
+    boardPlaces.delete(address.current);
+    box.scrollTo(place.scroll ?? {});
+    if (place.current) setCurrent(place.current);
+  }, [box, room]);
+  const column = useRef(0);
+  const onFocus = (event: FocusEvent) => {
+    const key = focus.onFocus(event);
+    // The column last used: the way out of a lane head.
+    for (const lane of ids) {
+      const at = key === undefined ? -1 : lane.findIndex((cell) => cell.includes(key));
+      if (at >= 0) column.current = at;
+    }
+  };
+
+  const go = (next: string) => {
+    flushSync(() => setCurrent(next));
+    const target = box && targetOf(box, next);
+    target?.focus({ preventScroll: true });
+    target?.closest('[data-board-key]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const from = event.target as Element;
+    if (!from.hasAttribute('data-board-target') || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const key = keyOf(from)!;
+    // On a lane head left and right fold and unfold, never by a held key.
+    if (key.startsWith('#') && interaction('board.fold').keys!.includes(event.key)) {
+      event.preventDefault();
+      if (!event.repeat) folds.setOpen(key.slice(1), event.key === 'ArrowRight');
+      return;
+    }
+    const id = KEYS.find((entry) => interaction(entry).keys!.includes(event.key));
+    if (!id) return;
+    if (id === 'board.open') {
+      // The button opens or folds by itself; a held key must not.
+      if (event.repeat) event.preventDefault();
+      return;
+    }
+    if (id === 'board.escape') {
+      if (onEscape()) event.preventDefault();
+      return;
+    }
+    event.preventDefault();
+    const next = nextTarget(nav, key, event.key, column.current);
+    if (next) go(next);
+  };
+
+  // The drawer takes room from the box: the open card stays in view.
+  useEffect(() => {
+    if (openId && box) box.querySelector(`[data-board-item="${CSS.escape(openId)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [openId, box, view.width]);
+
+  const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${COLUMN}rem, 1fr))` };
+  const scrolled = view.step * PITCH;
+
+  // A hint names the columns off one side and leads there. It floats in a lower corner: it takes no room, so nothing jumps, and it
+  // covers no column head. For the pointer: the arrows of the board reach every column, and the focus stays where it is.
+  const hint = (side: 'left' | 'right') => {
+    const outside = side === 'left' ? columns.slice(0, before) : columns.slice(beyond);
+    if (outside.length === 0) return null;
+    const reveal = () => {
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const left = side === 'left' ? 0 : heads()[beyond]!.offsetLeft - GAP * rem.current;
+      box!.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+    };
+    return (
+      <>
+        {/* About a gap wide, so it never reaches the marks of a column that is not cut; the heads lie above it. */}
+        <div aria-hidden className={`pointer-events-none absolute inset-y-px z-30 w-3 from-canvas to-transparent ${side === 'left' ? 'left-px rounded-l-md bg-linear-to-r' : 'right-px rounded-r-md bg-linear-to-l'}`} />
+        {/* Above the lane heads, which lie behind it at the left. */}
+        <div className={`absolute bottom-2 z-40 rounded-md bg-canvas shadow-md ${side === 'left' ? 'left-2' : 'right-2'}`}>
+          <Button appearance="outline" size="small" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={reveal}>
+            {side === 'left' && <Icon glyph={ChevronLeft} size="small" />}
+            {outside.length > 2 ? `${outside.length} more columns` : outside.map(({ status, count }) => `${status.name} ${count}`).join(' · ')}
+            {side === 'right' && <Icon glyph={ChevronRight} size="small" />}
+          </Button>
+        </div>
+      </>
+    );
+  };
+
+  return (
+    <section aria-label="Board">
+      <div className="relative">
+      {hint('left')}
+      {hint('right')}
+      <div
+        ref={setBox}
+        data-board=""
+        // The keys scroll what they reach above the floating hints.
+        className={`overflow-auto rounded-md border border-border bg-canvas ${wide ? 'scroll-pb-10' : ''}`}
+        style={{ height: room ?? '100dvh' }}
+        onScroll={(event) => {
+          const { scrollLeft: left, scrollTop: top } = event.currentTarget;
+          const step = Math.floor(top / rem.current / PITCH);
+          setView((now) => (now.step === step ? now : { ...now, step }));
+          if (left !== lastLeft.current) {
+            lastLeft.current = left;
+            readEdge();
+          }
+        }}
+        onKeyDown={onKeyDown}
+        onFocus={onFocus}
+        onBlur={focus.onBlur}
+      >
+        {/* A wider board keeps room at its end, so the last card scrolls clear of the hints. */}
+        <div className={`flex min-h-full flex-col px-1.5 ${wide ? 'pb-11' : 'pb-1.5'}`} style={{ minWidth: `${columns.length * COLUMN + (columns.length - 1) * GAP + 0.75}rem` }}>
+          <div className="sticky top-0 z-40 grid shrink-0 items-center gap-x-2 bg-canvas" style={{ ...template, height: `${HEAD}rem` }}>
+            {columns.map(({ status, count }) => (
+              <div key={status.name} data-testid="board-head" className="min-w-0 truncate px-2" title={status.known ? undefined : 'This status is not configured.'}>
+                <GroupLabel count={count}>
+                  <StatusLabel status={status.name} dim={!status.known} decorative />
+                </GroupLabel>
+                {!status.known && <span className="sr-only">This status is not configured.</span>}
+              </div>
+            ))}
+          </div>
+          {lanes.map((lane, l) => {
+            const { heading } = lane;
+            const item = heading?.item;
+            return (
+              <div key={lane.key} className={heading ? 'shrink-0' : 'flex flex-1 flex-col'} style={heading && { marginBottom: `${LANE_GAP}rem` }}>
+                {heading && (
+                  <LaneHead
+                    heading={heading}
+                    laneKey={lane.key}
+                    open={isOpen[l]!}
+                    tabbable={stop === `#${lane.key}`}
+                    onToggle={toggleOf(lane.key)}
+                    actions={item && actionsOf(item)}
+                    current={item !== undefined && item.id === openId}
+                    width={view.width - 16}
+                  />
+                )}
+                {isOpen[l] && (
+                  <div className={heading ? 'grid gap-x-2' : 'grid flex-1 gap-x-2'} style={heading ? { ...template, height: `${layout[l]!.height}rem` } : template}>
+                    {columns.map(({ status }, c) => {
+                      const rows = cells[l]![c]!;
+                      const total = lane.cells[c]!.rows.length;
+                      const pinned = [stop, openId].map((id) => (id ? ids[l]![c]!.indexOf(id) : -1));
+                      const id = cellId(lane.key, status.name);
+                      const top = heading ? layout[l]!.cards : HEAD + CELL_PAD;
+                      return (
+                        <div key={status.name} data-testid="board-cell" className="min-w-0 rounded-md bg-group px-1.5" style={{ paddingTop: `${CELL_PAD}rem` }}>
+                          {rows.length > 0 && (
+                            <ul
+                              aria-label={`${status.name}${heading ? ` in “${heading.label}”` : ''}, ${total} ${total === 1 ? 'card' : 'cards'}`}
+                              className="relative"
+                              style={{ height: `${rows.length * PITCH}rem` }}
+                            >
+                              {drawnIndices(visibleRange(top, rows.length, scrolled, view.height + PITCH), pinned).map((i) => {
+                                const row = rows[i]!;
+                                return (
+                                  <BoardCard
+                                    key={row.id}
+                                    row={row}
+                                    parent={row.parentId === lane.key ? undefined : parentOf(row)}
+                                    open={row.id === openId}
+                                    tabbable={row.id === stop}
+                                    actions={actionsOf(row)}
+                                    onOpen={onOpen}
+                                    index={i}
+                                    of={rows.length}
+                                    placed
+                                  />
+                                );
+                              })}
+                            </ul>
+                          )}
+                          {total > lane.cells[c]!.cap && (
+                            <div className={heading ? 'flex h-11 items-center px-1' : 'flex flex-col items-start gap-1 px-1 py-2'}>
+                              <BoardFoot
+                                cell={`${status.name}${heading ? ` in “${heading.label}”` : ''}`}
+                                shown={rows.length}
+                                total={total}
+                                open={more.has(id)}
+                                onToggle={heading && (() => setMore((now) => new Set(now.has(id) ? [...now].filter((each) => each !== id) : [...now, id])))}
+                                onShowAll={() => {
+                                  // Back returns here, the focus on the card above this line.
+                                  boardPlaces.set(address.current, { scroll: { left: box!.scrollLeft, top: box!.scrollTop }, current: rows.at(-1)?.id });
+                                  onShowAll(status.name);
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      </div>
+    </section>
+  );
+}

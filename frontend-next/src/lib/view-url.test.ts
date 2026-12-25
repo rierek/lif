@@ -127,14 +127,19 @@ describe('view URL', () => {
   it('writes the page settings beside the data view and nothing for the defaults', () => {
     const list = { view: 'q=a&f.status=todo' };
     expect(withPage(list, readPage(list)).view).toBe('q=a&f.status=todo');
-    const roadmap = withPage(list, { view: 'roadmap', hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
+    const roadmap = withPage(list, { view: 'roadmap', group: null, lanes: [], hiddenColumns: [], containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
     expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0&progress=0&saved=v-1');
-    expect(readPage(roadmap)).toEqual({ view: 'roadmap', hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
+    expect(readPage(roadmap)).toEqual({ view: 'roadmap', group: null, lanes: [], hiddenColumns: [], containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
+    const board = withPage(list, { ...readPage(list), view: 'board', group: 'epic', lanes: ['e-2', 'none', 'e-2'], hiddenColumns: ['scrapped', 'draft', 'scrapped'], containers: true });
+    expect(board.view).toBe('q=a&f.status=todo&view=board&group=epic&lane=e-2&lane=none&hidecol=draft&hidecol=scrapped&containers=1');
+    expect(readPage(board)).toMatchObject({ view: 'board', group: 'epic', lanes: ['e-2', 'none'], hiddenColumns: ['draft', 'scrapped'], containers: true });
+    // The hidden columns of the board and of the table never mix.
+    expect(searchToView(board).hidden).toEqual(searchToView(list).hidden);
     const waves = withPage(list, { ...readPage(list), view: 'waves', path: false, redundant: true });
     expect(waves.view).toBe('q=a&f.status=todo&view=waves&path=0&redundant=1');
     expect(readPage(waves)).toMatchObject({ view: 'waves', path: false, redundant: true });
     expect(searchToView(roadmap).search).toBe('a');
-    expect(readPage({ view: 'view=board' }).view).toBe('list');
+    expect(readPage({ view: 'view=calendar' }).view).toBe('list');
     expect(readPage({}).view).toBe('list');
   });
 

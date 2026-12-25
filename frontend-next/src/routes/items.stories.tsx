@@ -54,6 +54,18 @@ export const varWaves: Story = {
   }
 };
 
+/** The Board view: one column per status of the sample, the milestones and epics not among the cards. The count says cards. */
+export const varBoard: Story = {
+  parameters: { app: { url: '/items?view=board' } },
+  play: async ({ canvas, canvasElement }) => {
+    const board = await canvas.findByRole('region', { name: 'Board' }, LAZY);
+    await expect(canvas.getByRole('button', { name: 'View: Board' })).toBeInTheDocument();
+    const cards = items.filter((row) => !workflow.types.find((type) => type.name === row.type)?.emphasis);
+    await waitFor(() => expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`${cards.length} cards`));
+    await waitFor(() => expect(within(board).getAllByRole('listitem')).toHaveLength(cards.length));
+  }
+};
+
 /** Ready is on (`ready=1`): the rule of the CLI leaves out the containers, the work in progress, the blocked work and what sits under a done parent. */
 export const stateReady: Story = {
   parameters: { app: { url: '/items?ready=1' } },

@@ -26,18 +26,19 @@ import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { searchToView, viewToSearch } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 import type { ItemAsk } from './item-action-flow';
+import { copyRows } from './palette-copy';
 
 /** An action row and the names it is found by. */
 export type Entry = CommandPaletteRow & { other?: string };
 
-export type ItemStep = 'status' | 'type' | 'priority' | 'parent' | 'tags';
+export type ItemStep = 'status' | 'type' | 'priority' | 'parent' | 'tags' | 'copy';
 
 /** A message after the palette did something, with the way back where there is one. */
 export type Said = { message: string; undo?: () => void };
 
 const SHOWN_PARENTS = 50;
 /** One icon per field, the same for one item and for checked rows. */
-export const FIELD_GLYPH = { status: CircleDashed, type: Shapes, priority: SignalHigh, parent: Workflow, tags: Tags } satisfies Record<ItemStep, LucideIcon>;
+export const FIELD_GLYPH = { status: CircleDashed, type: Shapes, priority: SignalHigh, parent: Workflow, tags: Tags, copy: Copy } satisfies Record<ItemStep, LucideIcon>;
 /** Why there is nothing to act on; a touch screen has no focus to speak of. */
 export const noItem = (typed: boolean) => {
   if (window.matchMedia('(pointer: coarse)').matches) return 'Open an item to act on it.';
@@ -229,6 +230,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         writes(row('item.edit', Pencil, edit)),
         writes(row('item.complete', CircleCheckBig, () => leave(() => ask('complete', id)), refused('item.complete'))),
         writes(row('item.scrap', CircleX, () => leave(() => ask('scrap', id)), refused('item.scrap'))),
+        row('item.copy', Copy, toStep('copy'), { keyHint: 'y' }),
         row('copy.id', Copy, copy),
         writes(row('item.delete', Trash2, () => leave(() => ask('delete', id))))
       ]
@@ -239,7 +241,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   else if (!item) line = 'This item is gone.';
 
   // Without a target the group is one line; its actions are still found by name, off with the reason.
-  const listed: InteractionId[] = ['item.scope', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'copy.id', 'item.delete'];
+  const listed: InteractionId[] = ['item.scope', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.delete'];
   const typedReason = target.kind === 'none' ? noItem(true) : line;
   // Off and found by its name, an action holds the active place: Enter must not run a lesser match in its stead.
   const held = (entry: Entry): Entry => (entry.off ? { ...entry, hold: true } : entry);
@@ -251,14 +253,17 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       query.length < 2
         ? []
         : (['status', 'type', 'priority'] as const).flatMap((field) => valuesOf(field).map((value) => valueRow(field, value, `${interaction(`item.${field}`).label}: ${value}`)));
-    return [...actions.map(held), ...values];
+    return [...actions.map(held), ...values, ...(query.length < 2 ? [] : copyRows([id], close))];
   };
 
   let view: PaletteItem['view'];
   if (step && item) {
     const label = interaction(`item.${step}`).label;
     const fits = (name: string) => matches(text, name);
-    if (step === 'status' || step === 'type' || step === 'priority') {
+    if (step === 'copy') {
+      const rows = copyRows([id], close).filter((entry) => fits(entry.name));
+      view = { step: { id: step, label, placeholder: 'Choose a format' }, heading: label, rows, empty: rows.length ? undefined : `No format matches “${text}”.` };
+    } else if (step === 'status' || step === 'type' || step === 'priority') {
       const rows = valuesOf(step).filter(fits).map((value) => valueRow(step, value, value));
       view = {
         step: { id: step, label, placeholder: `Choose a ${step}`, activeRowId: `${step}:${item[step]}` },

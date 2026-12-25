@@ -21,7 +21,7 @@ export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'edit
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
   /** What the item menu of a sheet asks of the page: Complete, Scrap, Delete (the page opens their dialogs) and "New child". */
-  verbs: Pick<ItemActionVerbs, 'complete' | 'scrap' | 'remove' | 'create'>;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'complete' | 'scrap' | 'remove' | 'create'>;
   /** The item whose edit form is open, or `null`; only the top step shows a form. */
   editing: string | null;
   /** The pencil of a sheet opens its form (`id`); Save, Discard or Cancel close it (`null`). */

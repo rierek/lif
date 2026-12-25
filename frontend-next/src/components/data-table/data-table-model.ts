@@ -50,6 +50,10 @@ export interface RowAction<T> {
   disabled?: (row: T) => boolean
   /** Why the action is off; with it the entry is off, and the reason shows under its label as its description. */
   reason?: string
+  /** The keys that do the same outside the menu, printed at the end of the row; no touch screen shows them. */
+  keys?: string
+  /** A submenu; the entry then only opens it. */
+  items?: readonly RowAction<T>[]
 }
 
 /** One filter column with the counts its menu shows. */

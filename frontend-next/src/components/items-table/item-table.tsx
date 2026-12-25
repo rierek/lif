@@ -1,6 +1,7 @@
 import { CircleDot } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import type { RowAction } from '@/components/data-table/data-table-model';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
@@ -28,6 +29,9 @@ const TIGHT_REM = 22;
 const NONE: ReadonlySet<string> = new Set();
 /** The scroll box height until the page has measured the room below it. */
 const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
+
+/** An entry of the item menu as the table takes it. */
+const rowAction = ({ disabled, run, items, ...action }: ItemAction): RowAction<unknown> => ({ ...action, reason: disabled, items: items?.map(rowAction), run: (_row, trigger) => run(trigger) });
 
 export interface ItemTableProps {
   /** The rows to show, in the order of the view (`orderRows`). */
@@ -181,7 +185,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         state={loading ? 'loading' : 'ready'}
         rowActions={(line) =>
           line.kind === 'item'
-            ? actions(line.row).map(({ disabled, run, ...action }) => ({ ...action, reason: disabled, run: (_row: Line, trigger: HTMLElement | null) => run(trigger) }))
+            ? actions(line.row).map(rowAction)
             : []
         }
         selected={selected}

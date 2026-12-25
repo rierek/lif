@@ -59,6 +59,28 @@ describe('itemActions', () => {
   });
 });
 
+describe('Copy in the item menu', () => {
+  const copyOf = (verbs: Parameters<typeof itemActions>[1]) => itemActions('a', verbs).find((action) => action.id === 'item.copy')!;
+
+  it('offers every format of the yank for one item, also a finished one and while nothing can be written', () => {
+    const copy = vi.fn();
+    const entry = copyOf({ copy, archived: true, connection: 'stale' });
+    expect(entry.disabled).toBeUndefined();
+    expect(entry.items!.map((format) => format.keys)).toEqual(['y y', 'y m', 'y t', 'y i', 'y l', 'y f', 'y u']);
+    entry.items![1].run(null);
+    expect(copy).toHaveBeenCalledWith(['a'], 'copy.meta');
+  });
+
+  it('offers for several checked items only the formats that give one line each, for all of them', () => {
+    const copy = vi.fn();
+    const entry = copyOf({ copy, selected: ['b', 'a'] });
+    expect(entry.label).toBe('Copy 2 selected');
+    expect(entry.items!.map((format) => format.id)).toEqual(['copy.line', 'copy.link']);
+    entry.items![0].run(null);
+    expect(copy).toHaveBeenCalledWith(['b', 'a'], 'copy.line');
+  });
+});
+
 describe('interaction map', () => {
   it('names every action once', () => {
     const ids = INTERACTIONS.map((entry) => entry.id);

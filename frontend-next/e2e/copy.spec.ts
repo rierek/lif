@@ -1,0 +1,332 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './app';
+
+/** Copy an item in the TUI formats (beans-ru8z). */
+
+test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+const message = (page: Page, text: string | RegExp) => page.getByRole('status').filter({ hasText: text });
+const hint = (page: Page) => page.getByRole('status').filter({ hasText: 'Press a key. Esc cancels.' });
+const entry = (page: Page, name: string | RegExp) => page.getByRole('menuitem', { name, exact: typeof name === 'string' });
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Copy by hand' });
+/** urql sends the query as a GET. */
+const isCopy = (url: URL) => url.pathname.endsWith('/graphql') && url.searchParams.get('operationName') === 'CopyText';
+/** The app's address of an item: the tests reach it under a path prefix. */
+const addressOf = (page: Page, id: string) => new URL(`items?item=${id}`, page.url()).href;
+const rowOf = (page: Page, title: string) => page.getByRole('row', { name: new RegExp(title) });
+/** The text the server renders, which a Go test holds equal to the TUI yank. */
+const served = async (lif: { graphql: <T>(q: string) => Promise<T> }, format: string, ...ids: string[]) =>
+  (await lif.graphql<{ copyText: string }>(`{ copyText(ids: ${JSON.stringify(ids)}, format: ${format}) }`)).copyText;
+
+async function copyFromRow(page: Page, title: string, name: string) {
+  await rowOf(page, title).getByRole('button', { name: /Row actions/ }).click();
+  await entry(page, /^Copy( \d+ selected)?$/).click();
+  await entry(page, name).click();
+}
+
+const FORMATS = [
+  ['FULL', 'Copy item', 'y', 'Copied the item “Parent”.'],
+  ['META', 'Copy front matter', 'm', 'Copied the front matter of “Parent”.'],
+  ['TOC', 'Copy front matter and outline', 't', 'Copied the front matter and outline of “Parent”.'],
+  ['LINE', 'Copy ID and title', 'i', 'Copied the ID and title of “Parent”.'],
+  ['LIST', 'Copy with children', 'l', 'Copied “Parent” with its children.'],
+  ['LIST_FULL', 'Copy with children in full', 'f', 'Copied “Parent” with its children in full.']
+] as const;
+
+async function family(lif: { create: (title: string, opts?: object) => Promise<string> }) {
+  const parent = await lif.create('Parent', { type: 'epic', status: 'todo', body: '## Plan\n\nText of the parent.' });
+  const child = await lif.create('Child', { status: 'todo', parent, body: 'Text of the child.' });
+  const done = await lif.create('Finished', { status: 'completed', parent, body: 'Old text.' });
+  return { parent, child, done };
+}
+
+test.describe('copy', () => {
+  test('the row menu copies every format as the TUI yanks it, and the address', async ({ page, lif, app }) => {
+    const { parent, child, done } = await family(lif);
+    await app.goto('/items');
+    for (const [format, name, , said] of FORMATS) {
+      await copyFromRow(page, 'Parent', name);
+      await expect(message(page, said)).toBeVisible();
+      expect(await clipboard(page)).toBe(await served(lif, format, parent));
+    }
+    // Independent of the field: the front matter is the file's without fences and body, the line is the yank line.
+    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await expect.poll(() => clipboard(page)).toMatch(new RegExp(`^# ${parent}\ntitle: Parent\nstatus: todo\ntype: epic\n`));
+    expect(await clipboard(page)).not.toMatch(/---|Text of the parent/);
+    await copyFromRow(page, 'Parent', 'Copy ID and title');
+    await expect.poll(() => clipboard(page)).toBe(`${parent} - Parent\n`);
+    // Criterion 8: the overview, then in full the file of the item and of each listed child, one heading each.
+    await copyFromRow(page, 'Parent', 'Copy with children');
+    await expect.poll(() => clipboard(page)).toBe(`${parent} - Parent\n  +-- ${child} - Child\n`);
+    await copyFromRow(page, 'Parent', 'Copy with children in full');
+    await expect.poll(() => clipboard(page)).toContain(`## ${child} - Child`);
+    const full = await clipboard(page);
+    expect(full.startsWith(`${parent} - Parent\n  +-- ${child} - Child\n\n## ${parent} - Parent\n\n---\n`)).toBe(true);
+    expect(full).toContain('Text of the parent.');
+    expect(full).toContain('Text of the child.');
+    expect(full).not.toContain(done);
+    await copyFromRow(page, 'Parent', 'Copy address');
+    await expect(message(page, 'Copied the address of “Parent”.')).toBeVisible();
+    expect(await clipboard(page)).toBe(addressOf(page, parent));
+    await expect(page.getByRole('status').filter({ hasText: 'Copied' })).toHaveCount(1);
+  });
+
+  test('the item menu and the palette copy the same', async ({ page, lif, app }, info) => {
+    const { parent } = await family(lif);
+    await app.goto(`/items?item=${parent}`);
+    const sheet = page.getByRole('dialog', { name: 'Parent' });
+    await sheet.getByRole('button', { name: 'Actions for Parent' }).click();
+    await entry(page, 'Copy').click();
+    // A phone has no keys: its rows print none.
+    await expect(entry(page, 'Copy front matter').locator('kbd')).toBeVisible({ visible: info.project.name !== 'phone' });
+    await entry(page, 'Copy front matter').click();
+    await expect(message(page, 'Copied the front matter of “Parent”.')).toBeVisible();
+    expect(await clipboard(page)).toBe(await served(lif, 'META', parent));
+
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog', { name: 'Find an item or action' });
+    await palette.getByRole('option', { name: /^Copy(?! ID$)/ }).click();
+    await expect(palette.getByRole('option')).toHaveText(FORMATS.map(([, name]) => new RegExp(`^${name}`)).concat(/^Copy address/));
+    // A second run within half a second is a double press to the palette.
+    await page.waitForTimeout(600);
+    await palette.getByRole('option', { name: /^Copy front matter and outline/ }).click();
+    await expect(palette).toHaveCount(0);
+    await expect(message(page, 'Copied the front matter and outline of “Parent”.')).toBeVisible();
+    expect(await clipboard(page)).toBe(await served(lif, 'TOC', parent));
+  });
+
+  test('a typed format name in the palette copies it', async ({ page, lif, app }) => {
+    const { parent } = await family(lif);
+    await app.goto(`/items?item=${parent}`);
+    await expect(page.getByRole('dialog', { name: 'Parent' })).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await page.getByRole('combobox').fill('children in full');
+    await page.getByRole('option', { name: /^Copy with children in full/ }).click();
+    await expect(message(page, 'Copied “Parent” with its children in full.')).toBeVisible();
+    expect(await clipboard(page)).toBe(await served(lif, 'LIST_FULL', parent));
+  });
+
+  test('`y` names the second keys until one, another key, Escape or a moved focus ends it', async ({ page, lif, app }, info) => {
+    test.skip(info.project.name === 'phone', 'a phone has no keys');
+    const { parent } = await family(lif);
+    await app.goto('/items');
+    await rowOf(page, 'Parent').focus();
+    for (const [format, , key, said] of FORMATS) {
+      await page.keyboard.press('y');
+      await expect(hint(page)).toBeVisible();
+      await page.keyboard.press(key);
+      await expect(hint(page)).toBeHidden();
+      await expect(message(page, said)).toBeVisible();
+      expect(await clipboard(page)).toBe(await served(lif, format, parent));
+    }
+    await page.keyboard.press('y');
+    await expect(hint(page).getByRole('listitem')).toHaveCount(7);
+    await expect(hint(page)).toContainText('Copy “Parent”');
+    // Past the life of a message: it waits for the key.
+    await page.waitForTimeout(11_000);
+    await expect(hint(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(hint(page)).toBeHidden();
+
+    await page.evaluate(() => navigator.clipboard.writeText('untouched'));
+    await page.keyboard.press('y');
+    await expect(hint(page)).toBeVisible();
+    await page.keyboard.press('x');
+    await expect(hint(page)).toBeHidden();
+    // The cancelled chord took nothing with it: the next second key alone does nothing.
+    await page.keyboard.press('m');
+    await page.keyboard.press('y');
+    await expect(hint(page)).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(hint(page)).toBeHidden();
+    await rowOf(page, 'Parent').focus();
+    await page.keyboard.press('y');
+    await page.locator('body').click({ position: { x: 5, y: 300 } });
+    await expect(hint(page)).toBeHidden();
+    expect(await clipboard(page)).toBe('untouched');
+
+    // On the open item, from its drawer.
+    await rowOf(page, 'Parent').click();
+    await expect(page.getByRole('dialog', { name: 'Parent' })).toBeVisible();
+    await page.keyboard.press('y');
+    await page.keyboard.press('Escape');
+    // Escape ended the chord alone: the drawer stays.
+    await expect(hint(page)).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Parent' })).toBeVisible();
+    await page.keyboard.press('y');
+    await page.keyboard.press('i');
+    await expect.poll(() => clipboard(page)).toBe(`${parent} - Parent\n`);
+  });
+
+  test('`y` does nothing in a text field, a dialog, a menu or over an open form', async ({ page, lif, app }, info) => {
+    test.skip(info.project.name === 'phone', 'a phone has no keys');
+    const { parent } = await family(lif);
+    await app.goto('/items');
+    await rowOf(page, 'Parent').focus();
+    const nothing = async () => {
+      await page.keyboard.press('y');
+      // The chord's code is loaded by then or never asked for.
+      await page.waitForTimeout(300);
+      await expect(hint(page)).toBeHidden();
+    };
+    // Loaded once, so that "nothing" is not only "not yet".
+    await page.keyboard.press('y');
+    await expect(hint(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await rowOf(page, 'Parent').getByRole('button', { name: /Row actions/ }).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await nothing();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('?');
+    await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toBeVisible();
+    await nothing();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /View settings/ }).click();
+    await nothing();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^Search/ }).first().click();
+    await page.getByRole('searchbox').fill('');
+    await nothing();
+    await expect(page.getByRole('searchbox')).toHaveValue('y');
+    await page.getByRole('searchbox').fill('');
+    await app.goto(`/items?item=${parent}`);
+    await page.getByRole('button', { name: 'Edit item', exact: true }).click();
+    const form = page.getByRole('form', { name: 'Edit item' });
+    await expect(form).toBeVisible();
+    await form.getByRole('button', { name: 'Cancel' }).focus();
+    await nothing();
+  });
+
+  test('checked rows copy one line each, in the order of the list', async ({ page, lif, app }, info) => {
+    test.skip(info.project.name === 'phone', 'a phone has no boxes');
+    // Created against the order of the list (priority).
+    const low = await lif.create('Gamma', { status: 'todo', priority: 'low' });
+    const high = await lif.create('Alpha', { status: 'todo', priority: 'high' });
+    await lif.create('Beta', { status: 'todo' });
+    await app.goto('/items');
+    for (const title of ['Gamma', 'Alpha']) {
+      await rowOf(page, title).focus();
+      await page.keyboard.press('Space');
+    }
+    const lines = `${high} - Alpha\n${low} - Gamma\n`;
+    await page.keyboard.press('y');
+    await expect(hint(page).getByRole('listitem')).toHaveText([/^i/, /^u/]);
+    await expect(hint(page)).toContainText('Copy 2 items');
+    // `yy` is for one item: here it only cancels.
+    await page.keyboard.press('y');
+    await expect(hint(page)).toBeHidden();
+    await page.keyboard.press('y');
+    await page.keyboard.press('i');
+    await expect(message(page, 'Copied the ID and title of 2 items.')).toBeVisible();
+    expect(await clipboard(page)).toBe(lines);
+    expect(await served(lif, 'LINE', high, low)).toBe(lines);
+
+    await rowOf(page, 'Alpha').getByRole('button', { name: /Row actions/ }).click();
+    await entry(page, 'Copy 2 selected').click();
+    await expect(page.getByRole('menuitem', { name: /^Copy (item|front|ID|with|address)/ })).toHaveText([/^Copy ID and title/, /^Copy address/]);
+    await entry(page, 'Copy address').click();
+    await expect(message(page, 'Copied the addresses of 2 items.')).toBeVisible();
+    expect(await clipboard(page)).toBe(`${addressOf(page, high)}\n${addressOf(page, low)}`);
+    // A row that is not checked copies itself.
+    await copyFromRow(page, 'Beta', 'Copy front matter');
+    await expect(message(page, 'Copied the front matter of “Beta”.')).toBeVisible();
+
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog', { name: 'Find an item or action' });
+    await palette.getByRole('option', { name: /^Copy/ }).first().click();
+    await expect(palette.getByRole('option')).toHaveText([/^Copy ID and title/, /^Copy address/]);
+    await page.waitForTimeout(600);
+    await palette.getByRole('option', { name: /^Copy ID and title/ }).click();
+    await expect.poll(() => clipboard(page)).toBe(lines);
+  });
+
+  test('the clipboard is written inside the press, before the server has answered', async ({ page, lif, app }, info) => {
+    const { parent } = await family(lif);
+    // Safari and Firefox refuse a write that starts after an awaited request: note whether it starts in the task of the event.
+    await page.addInitScript(() => {
+      const seen: boolean[] = [];
+      Object.assign(window, { inPress: seen });
+      let pressed = false;
+      for (const type of ['click', 'keydown']) {
+        window.addEventListener(type, () => {
+          pressed = true;
+          setTimeout(() => (pressed = false), 0);
+        }, true);
+      }
+      const write = navigator.clipboard.write.bind(navigator.clipboard);
+      navigator.clipboard.write = (items) => {
+        seen.push(pressed);
+        return write(items);
+      };
+    });
+    let delayed = 0;
+    await page.route(isCopy, async (route) => {
+      delayed++;
+      await page.waitForTimeout(700);
+      await route.fallback();
+    });
+    await app.goto('/items');
+    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await expect(message(page, 'Copied the front matter')).toBeVisible();
+    expect(await clipboard(page)).toBe(await served(lif, 'META', parent));
+    if (info.project.name !== 'phone') {
+      await rowOf(page, 'Parent').focus();
+      await page.keyboard.press('y');
+      await page.keyboard.press('i');
+      await expect.poll(() => clipboard(page)).toBe(`${parent} - Parent\n`);
+    }
+    // Every write started in its press, and the server answered late each time.
+    expect(delayed).toBeGreaterThan(0);
+    expect(await page.evaluate('window.inPress')).toEqual(info.project.name === 'phone' ? [true] : [true, true]);
+  });
+
+  test('a refused clipboard shows the text selected, ready to copy by hand', async ({ page, lif, app }) => {
+    const { parent } = await family(lif);
+    await page.addInitScript(() => {
+      navigator.clipboard.write = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
+    });
+    await app.goto('/items');
+    await copyFromRow(page, 'Parent', 'Copy with children in full');
+    await expect(dialog(page)).toBeVisible();
+    const box = dialog(page).getByRole('textbox', { name: 'Text to copy' });
+    const text = await served(lif, 'LIST_FULL', parent);
+    await expect(box).toHaveValue(text);
+    await expect(box).toBeFocused();
+    expect(await box.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd, el.scrollTop])).toEqual([0, text.length, 0]);
+    await dialog(page).getByRole('button', { name: 'Close' }).click();
+    await expect(dialog(page)).toHaveCount(0);
+
+    // Over the drawer too: the dialog closes, the item stays open.
+    await app.goto(`/items?item=${parent}`);
+    await page.getByRole('dialog', { name: 'Parent' }).getByRole('button', { name: 'Actions for Parent' }).click();
+    await entry(page, 'Copy').click();
+    await entry(page, 'Copy ID and title').click();
+    await expect(dialog(page).getByRole('textbox')).toHaveValue(`${parent} - Parent\n`);
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Parent' })).toBeVisible();
+  });
+
+  test('without an answer or an item it says so and leaves the clipboard', async ({ page, lif, app }) => {
+    const { parent } = await family(lif);
+    await app.goto('/items');
+    await copyFromRow(page, 'Parent', 'Copy ID and title');
+    await expect.poll(() => clipboard(page)).toBe(`${parent} - Parent\n`);
+
+    // The server's own answer for an item that is gone.
+    await page.route(isCopy, (route) => route.continue({ url: route.request().url().replaceAll(parent, 'beans-gone') }));
+    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await expect(message(page, 'Could not copy: beans-gone: item not found. The clipboard is unchanged.')).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await clipboard(page)).toBe(`${parent} - Parent\n`);
+    await page.unrouteAll();
+
+    await lif.stopServer();
+    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await expect(message(page, 'Could not copy: The server did not answer. The clipboard is unchanged.')).toBeVisible();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await clipboard(page)).toBe(`${parent} - Parent\n`);
+  });
+});

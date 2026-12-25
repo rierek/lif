@@ -1,0 +1,67 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './copy-hint.stories';
+
+<Meta of={Stories} />
+
+# CopyHint
+
+## Purpose
+
+Names the second keys of the `y` chord while it waits for one, in the message region of the app.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  CopyHint["CopyHint (Molecule)"]:::self
+  Text["Text (Atom)"]
+  Text -->|"variant=label, truncate=true, variant=body"| CopyHint
+  CopyFlow["CopyFlow (Page)"]
+  CopyHint --> CopyFlow
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The second keys are those of the TUI yank; `u` (address) is the web UI's own.
+- Not a Toast: it stays until a key, so it has no time limit and no Dismiss.
+
+## Variants
+
+None.
+
+## States
+
+### Several
+
+#### Purpose
+
+Several checked rows: only the formats that give one line per item.
+
+#### Preview
+
+<Canvas of={Stories.stateSeveral} />
+
+#### Decisions & Information
+
+- ID and title (the TUI yank `yi`) and the address.
+
+## Accessibility
+
+It stands in the live region of the app, so it is read out. It takes no focus and has no button: the next key picks, Escape or any other key cancels, and it goes when the focus moves or the pointer is pressed. A touch screen never shows it (it has no keys).
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

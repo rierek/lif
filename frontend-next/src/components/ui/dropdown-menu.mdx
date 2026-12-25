@@ -103,6 +103,20 @@ One choice of several (the theme in the app settings): a named group, the chosen
 
 - `DropdownMenuRadioGroup` and `DropdownMenuRadioItem` came with wave 8 for AppSettingsMenu: a `group` named by its label with `menuitemradio` items; like the checkbox item the menu stays open on a pick.
 
+### Submenu
+
+#### Purpose
+
+A row that opens a menu of its own beside the menu, for a set of values of one action (Copy and its formats).
+
+#### Preview
+
+<Canvas of={Stories.varSubmenu} />
+
+#### Decisions & Information
+
+- `DropdownMenuSub` came with Copy (beans-ru8z): Base UI submenu on the same menu surface. `keyHint` prints a chord at the end of a row; a touch screen shows none.
+
 ## States
 
 None.

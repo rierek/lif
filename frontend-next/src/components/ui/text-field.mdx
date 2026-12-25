@@ -24,6 +24,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   TextField["TextField (Atom)"]:::self
+  CopyByHandDialog["CopyByHandDialog (Molecule)"]
+  TextField -->|"aria-label=Text to copy"| CopyByHandDialog
   DescriptionField["DescriptionField (Molecule)"]
   TextField -->|"fill=true, aria-label=Description"| DescriptionField
   ExtraKeysField["ExtraKeysField (Molecule)"]

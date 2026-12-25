@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { Suspense, useMemo } from 'react';
+import { Suspense, useEffect, useMemo } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
 import { ItemTable } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
 import { useBreakpoint } from '@/lib/breakpoints';
+import { shareChecked } from '@/lib/bulk-selection';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
@@ -29,7 +30,7 @@ interface ItemsListProps {
   held: boolean;
   onOpen: (id: string) => void;
   /** What the menu of a row asks of the page: Edit, Complete, Scrap, Delete. */
-  verbs: Pick<ItemActionVerbs, 'edit' | 'complete' | 'scrap' | 'remove' | 'create'>;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'complete' | 'scrap' | 'remove' | 'create'>;
   /** "New item" of the list of a store without any item. */
   onNewItem: () => void;
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). */
@@ -60,12 +61,18 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
 
   useReturnFocus(itemId, held);
 
+  // The command palette, the `y` chord and the row menus act on the checked rows in the order of the list, as soon as they are
+  // checked, before the bar's code is there.
+  const selected = useMemo(() => rows.filter((row) => checked.has(row.id)), [rows, checked]);
+  useEffect(() => shareChecked(selected), [selected]);
+
   const scopable = useMemo(() => scopableIds(all.values()), [all]);
   const actions = (row: Row) =>
     itemActions(row.id, {
       ...verbs,
       // While rows are checked a click toggles a row, so the menu offers the way in.
       open: checked.size > 0 ? onOpen : undefined,
+      selected: selected.length > 1 && checked.has(row.id) ? selected.map((entry) => entry.id) : undefined,
       scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
       archived: workflow.status(row.status).archive,
       create: workflow.type(row.type).childTypes?.length === 0 ? undefined : verbs.create,

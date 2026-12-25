@@ -1,0 +1,168 @@
+import { useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { createShortcutRegister } from '@/components/command-palette/shortcut-register';
+import { CopyByHandDialog } from '@/components/item/copy-by-hand-dialog';
+import { CopyHint } from '@/components/item/copy-hint';
+import { Toast } from '@/components/ui/toast';
+import { MESSAGES_ID } from '@/components/ui/toast-region';
+import { CopyFormat, CopyTextDocument } from '@/graphql/writes/generated';
+import { targetAt } from '@/lib/action-target';
+import { client } from '@/lib/client';
+import { copyItems } from '@/lib/copy';
+import { copyFormats, type CopyId } from '@/lib/interaction-core';
+import { liveStore } from '@/lib/live-store';
+import { shortTitle } from '@/lib/palette';
+import { apiUrl } from '@/lib/paths';
+import { parseSearch } from '@/lib/view-url';
+
+/** What the server renders for each format; the address is the web UI's own. */
+const FORMATS: Record<Exclude<CopyId, 'copy.link'>, CopyFormat> = {
+  'copy.item': CopyFormat.Full,
+  'copy.meta': CopyFormat.Meta,
+  'copy.toc': CopyFormat.Toc,
+  'copy.line': CopyFormat.Line,
+  'copy.children': CopyFormat.List,
+  'copy.children-full': CopyFormat.ListFull
+};
+
+/** How a message names what was copied of one item (`title` in quotes, or its ID). */
+const NAMED: Record<CopyId, (title: string) => string> = {
+  'copy.item': (title) => `the item ${title}`,
+  'copy.meta': (title) => `the front matter of ${title}`,
+  'copy.toc': (title) => `the front matter and outline of ${title}`,
+  'copy.line': (title) => `the ID and title of ${title}`,
+  'copy.children': (title) => `${title} with its children`,
+  'copy.children-full': (title) => `${title} with its children in full`,
+  'copy.link': (title) => `the address of ${title}`
+};
+
+/** A server that says nothing for this long did not answer. */
+const ANSWER_MS = 10_000;
+const NO_ANSWER = 'The server did not answer';
+
+/** The text of one Copy: the server renders it (the same as the TUI yank), only the address is made here. */
+export async function copyText(ids: readonly string[], format: CopyId): Promise<string> {
+  if (format === 'copy.link') {
+    const { rows } = liveStore.getSnapshot();
+    const gone = ids.find((id) => !rows.has(id));
+    if (gone) throw new Error(`${gone}: item not found`);
+    return ids.map((id) => apiUrl(`items?item=${encodeURIComponent(id)}`)).join('\n');
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(NO_ANSWER)), ANSWER_MS)));
+  const { data, error } = await Promise.race([
+    client.query(CopyTextDocument, { ids: [...ids], format: FORMATS[format] }, { requestPolicy: 'network-only' }).toPromise(),
+    late
+  ]).finally(() => clearTimeout(timer));
+  if (error || !data) throw new Error(error?.graphQLErrors[0]?.message ?? NO_ANSWER);
+  return data.copyText;
+}
+
+type Chord = { of: string; formats: readonly { second: string; label: string }[] };
+type State = { chord?: Chord; said?: { text: string; count: number }; manual?: { text: string; what: string } };
+
+let state: State = {};
+let said = 0;
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+const set = (next: Partial<State>) => {
+  state = { ...state, ...next };
+  listeners.forEach((listener) => listener());
+};
+const say = (text: string) => set({ said: { text, count: ++said } });
+
+/** The title of an item in quotes, or its ID when the list does not hold it. */
+function named(id: string): string {
+  const title = liveStore.getSnapshot().rows.get(id)?.title;
+  return title === undefined ? id : `“${shortTitle(title)}”`;
+}
+
+/** "the front matter of “Alpha”", "the ID and title of 3 items". */
+function whatOf(ids: readonly string[], format: CopyId): string {
+  if (ids.length > 1) return `${format === 'copy.link' ? 'the addresses' : 'the ID and title'} of ${ids.length} items`;
+  return NAMED[format](named(ids[0]!));
+}
+
+/** Says how a copy ended: the message, or the text to copy by hand when the browser refused the clipboard. */
+export async function report(ids: readonly string[], format: CopyId, text: Promise<string>, written: Promise<void>): Promise<void> {
+  const what = whatOf(ids, format);
+  let value: string;
+  try {
+    value = await text;
+  } catch (error) {
+    return say(`Could not copy: ${(error as Error).message.replace(/\.$/, '')}. The clipboard is unchanged.`);
+  }
+  try {
+    await written;
+    say(`Copied ${what}.`);
+  } catch {
+    set({ said: undefined, manual: { text: value, what } });
+  }
+}
+
+let cancel = () => {};
+
+/** `y`: waits for the second key on the item in front of the person. */
+export function startChord(): void {
+  cancel();
+  const open = parseSearch(location.search).item as string[] | undefined;
+  const target = targetAt(document.activeElement, open, liveStore.getSnapshot().rows);
+  if (target.kind === 'none') return;
+  const ids = target.kind === 'item' ? [target.id] : target.ids;
+  const entries = copyFormats(ids.length).map((format) => ({ id: format.id, label: format.label, second: format.keys[0].slice(2) }));
+  const register = createShortcutRegister(
+    entries.map((entry) => ({
+      id: entry.id,
+      keys: entry.second,
+      run: () => {
+        cancel();
+        copyItems(ids, entry.id);
+      }
+    }))
+  );
+  const key = (event: KeyboardEvent) => {
+    if (['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'].includes(event.key)) return;
+    // A held `y` is not the second one.
+    if (event.repeat) {
+      event.preventDefault();
+      return event.stopPropagation();
+    }
+    if (register.handle(event)) return event.stopPropagation();
+    cancel();
+    // Another letter and Escape only cancel; Tab, the arrows and a key with Ctrl or Cmd still do their own.
+    if (!event.ctrlKey && !event.metaKey && !event.altKey && (event.key === 'Escape' || event.key.length === 1)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  const away = () => cancel();
+  cancel = () => {
+    cancel = () => {};
+    window.removeEventListener('keydown', key, true);
+    window.removeEventListener('focusin', away, true);
+    window.removeEventListener('pointerdown', away, true);
+    window.removeEventListener('blur', away);
+    set({ chord: undefined });
+  };
+  window.addEventListener('keydown', key, true);
+  window.addEventListener('focusin', away, true);
+  window.addEventListener('pointerdown', away, true);
+  window.addEventListener('blur', away);
+  set({ chord: { of: ids.length > 1 ? `${ids.length} items` : named(ids[0]!), formats: entries } });
+}
+
+/** What Copy shows over any page: the second keys, the message, the text to copy by hand. */
+export function CopyHost() {
+  const { chord, said: message, manual } = useSyncExternalStore(subscribe, () => state);
+  const region = document.getElementById(MESSAGES_ID);
+  return (
+    <>
+      {chord && region && createPortal(<CopyHint formats={chord.formats} of={chord.of} />, region)}
+      {message && <Toast key={message.count} message={message.text} onDismiss={() => set({ said: undefined })} />}
+      {manual && <CopyByHandDialog open text={manual.text} what={manual.what} onClose={() => set({ manual: undefined })} />}
+    </>
+  );
+}

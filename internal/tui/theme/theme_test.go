@@ -195,6 +195,27 @@ func TestPriorityColorMapping(t *testing.T) {
 	}
 }
 
+// TestCustomPriorityGlyph — a configured priority shows its symbol, without
+// one the fallback glyph; ASCII mode keeps only ASCII symbols.
+func TestCustomPriorityGlyph(t *testing.T) {
+	ui.SetPrioritySymbols(map[string]string{"urgent": "^", "star": "★", "someday": ""})
+	t.Cleanup(func() { ui.SetPrioritySymbols(nil) })
+
+	for _, c := range []struct{ ascii, priority, want string }{
+		{"", "urgent", "^"},
+		{"", "star", "★"},
+		{"", "someday", "·"},
+		{"1", "urgent", "^"},
+		{"1", "star", "."},
+		{"1", "someday", "."},
+	} {
+		t.Setenv("LIF_TUI_ASCII_ICONS", c.ascii)
+		if got := priorityIconGlyph(c.priority); got != c.want {
+			t.Errorf("priorityIconGlyph(%q), ascii=%q: %q, want %q", c.priority, c.ascii, got, c.want)
+		}
+	}
+}
+
 // TestThemeApplyLatteChangesBase — Apply puts a flavour's palette in force and
 // rebuilds the styles. Hint text keeps 4.5:1 on the light base.
 func TestThemeApplyLatteChangesBase(t *testing.T) {

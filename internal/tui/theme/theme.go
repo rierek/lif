@@ -9,6 +9,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -230,12 +231,17 @@ var priorityGlyphASCII = map[string]string{
 	"deferred": ">",
 }
 
-// priorityIconGlyph wählt den Priority-Glyph: ASCII-Tabelle im ASCII-Modus,
-// sonst das Symbol der Config. Leer oder unbekannt → fallbackGlyph.
+// priorityIconGlyph wählt den Priority-Glyph: Symbol der Config, im
+// ASCII-Modus die ASCII-Tabelle. Eine eigene Priorität behält dort ihr Symbol,
+// wenn es ASCII ist. Ohne Glyph → fallbackGlyph.
 func priorityIconGlyph(p string) string {
 	g := ui.GetPrioritySymbol(p)
 	if asciiIcons() {
-		g = priorityGlyphASCII[p]
+		if a, ok := priorityGlyphASCII[p]; ok {
+			g = a
+		} else if utf8.RuneCountInString(g) != len(g) {
+			g = ""
+		}
 	}
 	if g == "" {
 		return fallbackGlyph()

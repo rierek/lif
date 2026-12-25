@@ -367,32 +367,27 @@ func (c *Core) Load() error {
 	return c.loadFromDisk()
 }
 
-// ReloadItem replaces the in-memory copy of id with the file on disk, the
-// worktree's for an item linked to one, for a caller whose write failed with an
-// implicit ETagMismatchError. When the file is gone from its old path (another
-// process renamed it) the whole store is loaded again. Runtime-only (dirty)
-// items are kept: they exist only in memory.
+// ReloadItem replaces the in-memory copy of id with the file that backs it, for
+// a caller whose write failed with an implicit ETagMismatchError. It follows a
+// file another process renamed and drops an item whose file is gone. No other
+// item is touched. A file that cannot be read leaves memory as it is and is the
+// error. Runtime-only items are kept: they exist only in memory.
 func (c *Core) ReloadItem(id string) error {
+	var events []ItemEvent
+	defer func() { c.fanOut(events) }()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if stored, ok := c.items[id]; ok && c.worktreeLinks[id] != "" {
-		c.refreshLocked(stored)
+	stored, ok := c.items[id]
+	if !ok {
 		return nil
 	}
-	if c.dirty[id] {
-		return nil
+	var err error
+	events, err = c.refreshLocked(stored)
+	if c.items[id] == stored {
+		events = nil // nothing changed, so nothing to tell
 	}
-	if rel := c.mainPaths[id]; rel != "" {
-		if b, err := c.loadItem(filepath.Join(c.root, rel)); err == nil && b.ID == id {
-			c.setItemLocked(id, b)
-			return nil
-		}
-	}
-	if len(c.dirty) > 0 {
-		return fmt.Errorf("item %s moved while runtime-only changes are pending", id)
-	}
-	return c.loadFromDisk()
+	return err
 }
 
 // DuplicateIDs returns, per ID that more than one file carried at the last
@@ -408,7 +403,8 @@ func (c *Core) DuplicateIDs() map[string][]string {
 }
 
 // loadFromDisk reads all items from disk (must be called with lock held).
-// Loads all .md files from the root directory and any subdirectories.
+// Loads all .md files from the root directory and any subdirectories. On an
+// error the store stays as it was.
 func (c *Core) loadFromDisk() error {
 	// Migrate legacy directory names (worktrees/ → .worktrees/, conversations/ → .conversations/)
 	c.migrateLegacyDirs()
@@ -448,14 +444,13 @@ const loadWalkAttempts = 5
 // beforeLoadItemHook, when set by a test, runs before each item file is opened.
 var beforeLoadItemHook func(path string)
 
-// walkStoreLocked clears in-memory state and loads every item file under root.
+// walkStoreLocked loads every item file under root and replaces the in-memory
+// state with them, only once all of them are read.
 func (c *Core) walkStoreLocked() error {
-	c.items = make(map[string]*item.Item)
-	c.dirty = make(map[string]bool)
-	c.mainPaths = make(map[string]string)
-	c.duplicates = make(map[string][]string)
-	c.invalidateIncomingLocked()
-	return filepath.WalkDir(c.root, func(path string, d os.DirEntry, err error) error {
+	items := make(map[string]*item.Item)
+	mainPaths := make(map[string]string)
+	duplicates := make(map[string][]string)
+	err := filepath.WalkDir(c.root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -490,16 +485,23 @@ func (c *Core) walkStoreLocked() error {
 			return fmt.Errorf("loading %s: %w", path, loadErr)
 		}
 
-		if prev, dup := c.items[b.ID]; dup {
-			if len(c.duplicates[b.ID]) == 0 {
-				c.duplicates[b.ID] = []string{prev.Path}
+		if prev, dup := items[b.ID]; dup {
+			if len(duplicates[b.ID]) == 0 {
+				duplicates[b.ID] = []string{prev.Path}
 			}
-			c.duplicates[b.ID] = append(c.duplicates[b.ID], b.Path)
+			duplicates[b.ID] = append(duplicates[b.ID], b.Path)
 		}
-		c.setItemLocked(b.ID, b)
-		c.mainPaths[b.ID] = b.Path
+		items[b.ID] = b
+		mainPaths[b.ID] = b.Path
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	c.items, c.mainPaths, c.duplicates = items, mainPaths, duplicates
+	c.dirty = make(map[string]bool)
+	c.invalidateIncomingLocked()
+	return nil
 }
 
 // Refresh reads the main-store file of id again and returns a copy of the
@@ -854,6 +856,15 @@ func (c *Core) ItemsForWorktree(worktreePath string) []string {
 func (c *Core) SaveDirty() (int, error) {
 	defer c.lockForWrite()()
 
+	// All or nothing: no file is saved while one of them cannot be read.
+	for id := range c.dirty {
+		if b, ok := c.items[id]; ok {
+			if err := c.checkSave(b); err != nil {
+				return 0, err
+			}
+		}
+	}
+
 	saved := 0
 	for id := range c.dirty {
 		b, ok := c.items[id]
@@ -1146,7 +1157,8 @@ var itemLockTimeout = 10 * time.Second
 // ifMatch the copy must be of that state too. For an item linked to a worktree
 // all of this is measured against the file in the worktree. A refused write
 // reads the backing file again, so that the next Get gives its state, and sends
-// subscribers an UPDATED event with it.
+// subscribers an UPDATED event with it. If that file cannot be read, the error
+// names it instead and memory keeps the last known state.
 // By default, persists to disk. Use WithPersist(false) to only update runtime state.
 func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error {
 	o := defaultUpdateOptions()
@@ -1166,7 +1178,10 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		return ErrNotFound
 	}
 	refuse := func(mismatch *ETagMismatchError) error {
-		events = c.refreshLocked(storedItem)
+		var err error
+		if events, err = c.refreshLocked(storedItem); err != nil {
+			return err
+		}
 		return mismatch
 	}
 
@@ -1368,41 +1383,146 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 // what is there now, for the caller to publish once unlocked. The event is sent
 // also when memory was current: a subscriber can be behind through a lost event
 // or a reload that sent none, and would else be refused forever. Without a
-// readable file memory stays; a main-store item whose file is gone is dropped.
-func (c *Core) refreshLocked(stored *item.Item) []ItemEvent {
-	if path := c.backingFileLocked(stored); path != "" {
-		wt := c.worktreeLinks[stored.ID]
-		var b *item.Item
-		var err error
-		if wt != "" {
-			b, err = c.loadItemFrom(path, c.worktreeItemsDir(wt))
-		} else if b, err = c.loadItem(path); errors.Is(err, fs.ErrNotExist) {
-			// Another process renamed, archived or removed it.
-			if moved := c.idFile(stored.ID); moved != "" {
-				b, err = c.loadItem(moved)
-			} else if c.dropVanishedLocked(stored.ID) {
-				return c.takeVanishedLocked()
-			}
+// readable file memory stays, and the error says why unless the file is gone; a
+// main-store item whose file is gone is dropped.
+func (c *Core) refreshLocked(stored *item.Item) ([]ItemEvent, error) {
+	b, err := c.readBackingLocked(stored)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		err = nil
+		if c.worktreeLinks[stored.ID] == "" && c.dropVanishedLocked(stored.ID) {
+			return c.takeVanishedLocked(), nil
 		}
-		if err == nil && b.ID == stored.ID && (b.ETag() != stored.ETag() || b.Path != stored.Path) {
-			c.setItemLocked(b.ID, b)
-			if wt != "" {
-				c.dirty[b.ID] = true
-			} else {
-				c.mainPaths[b.ID] = b.Path
-			}
-			if c.searchIndex != nil {
-				if err := c.searchIndex.IndexItem(b); err != nil {
-					c.logWarn("failed to update item %s in search index: %v", b.ID, err)
-				}
+	case err == nil && b != nil && b.ID == stored.ID && (b.ETag() != stored.ETag() || b.Path != stored.Path):
+		c.setItemLocked(b.ID, b)
+		if c.worktreeLinks[b.ID] != "" {
+			c.dirty[b.ID] = true
+		} else {
+			c.mainPaths[b.ID] = b.Path
+		}
+		if c.searchIndex != nil {
+			if err := c.searchIndex.IndexItem(b); err != nil {
+				c.logWarn("failed to update item %s in search index: %v", b.ID, err)
 			}
 		}
 	}
 	current, ok := c.items[stored.ID]
 	if !ok {
+		return nil, err
+	}
+	return []ItemEvent{{Type: EventUpdated, Item: current.Clone(), ItemID: current.ID}}, err
+}
+
+// readBackingLocked reads the file that backs stored, following a main-store
+// file another process renamed or archived. It returns nil, nil for a
+// runtime-only item.
+func (c *Core) readBackingLocked(stored *item.Item) (*item.Item, error) {
+	path := c.backingFileLocked(stored)
+	if path == "" {
+		return nil, nil
+	}
+	var b *item.Item
+	var err error
+	wt := c.worktreeLinks[stored.ID]
+	if wt != "" {
+		b, err = c.loadItemFrom(path, c.worktreeItemsDir(wt))
+	} else if b, err = c.loadItem(path); errors.Is(err, fs.ErrNotExist) {
+		if moved := c.idFile(stored.ID); moved != "" {
+			path = moved
+			b, err = c.loadItem(path)
+		}
+	}
+	if err != nil {
+		return nil, c.unreadable(path, wt, err)
+	}
+	return b, nil
+}
+
+// unreadable is the refusal of a write that needs the file at path, in the main
+// store or in that of worktree. It names the file relative to its store: the
+// message reaches the clients of the server.
+func (c *Core) unreadable(path, worktree string, err error) error {
+	root := c.root
+	if worktree != "" {
+		root = c.worktreeItemsDir(worktree)
+	}
+	name, relErr := filepath.Rel(root, path)
+	if relErr != nil {
+		name = filepath.Base(path)
+	}
+	if worktree != "" {
+		name += " in worktree " + filepath.Base(worktree)
+	}
+	// A person can act on a conflict, not on the parser error it causes.
+	if line := conflictMarkerLine(path); line > 0 {
+		return fmt.Errorf("cannot read %s, nothing was written: the file holds unresolved Git conflict markers (line %d). Resolve them in the file, then try again.", name, line)
+	}
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		err = pathErr.Err // it repeats the full path
+	}
+	return fmt.Errorf("cannot read %s, nothing was written: %w", name, err)
+}
+
+// conflictMarkerLine is the line of the first Git conflict marker in the file
+// at path, 0 without one.
+func conflictMarkerLine(path string) int {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	if bytes.HasPrefix(data, []byte("<<<<<<< ")) {
+		return 1
+	}
+	before, _, found := bytes.Cut(data, []byte("\n<<<<<<< "))
+	if !found {
+		return 0
+	}
+	return bytes.Count(before, []byte("\n")) + 2
+}
+
+// readableLocked refuses a write that needs stored while its file is there and
+// cannot be read.
+func (c *Core) readableLocked(stored *item.Item) error {
+	if _, err := c.readBackingLocked(stored); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// movableLocked refuses to move or trash stored while one of its files, the
+// backing one or the main store's, cannot be read.
+func (c *Core) movableLocked(stored *item.Item) error {
+	if err := c.readableLocked(stored); err != nil {
+		return err
+	}
+	if rel := c.mainPaths[stored.ID]; rel != "" {
+		return c.checkOverwrite(filepath.Join(c.root, rel), "")
+	}
+	return nil
+}
+
+// CheckReadable is readableLocked for a caller that asks before it starts a
+// write of several steps, so that a refusal leaves everything as it was. An
+// unknown id passes.
+func (c *Core) CheckReadable(id string) error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	stored, ok := c.items[id]
+	if !ok {
 		return nil
 	}
-	return []ItemEvent{{Type: EventUpdated, Item: current.Clone(), ItemID: current.ID}}
+	return c.readableLocked(stored)
+}
+
+// checkOverwrite refuses to replace a file at path that cannot be read: what
+// memory holds is older than what is in it. worktree is that of the file, "" for
+// one of the main store.
+func (c *Core) checkOverwrite(path, worktree string) error {
+	if _, err := c.loadItem(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return c.unreadable(path, worktree, err)
+	}
+	return nil
 }
 
 // backingFileLocked is the file that holds the state of stored: the copy in its
@@ -1491,8 +1611,26 @@ func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
 		current, _ = etagOfFile(path) // "" for a file that is gone
 	}
 	if err := conflict(ifMatch, prev.ReadETag(), current); err != nil {
-		events = c.refreshLocked(stored)
+		var unread error
+		if events, unread = c.refreshLocked(stored); unread != nil {
+			return unread
+		}
 		return err
+	}
+	return nil
+}
+
+// checkSave refuses to write b to the main store while the file it goes to, or
+// the one its item has now, cannot be read: another process may have renamed
+// it, and writing the old name would put a stale file next to it.
+func (c *Core) checkSave(b *item.Item) error {
+	for _, rel := range [...]string{b.Path, c.mainPaths[b.ID]} {
+		if rel == "" {
+			continue
+		}
+		if err := c.checkOverwrite(filepath.Join(c.root, rel), ""); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -1507,6 +1645,10 @@ func (c *Core) saveToDisk(b *item.Item) error {
 		filename := item.BuildFilename(b.ID, b.Slug)
 		path = filepath.Join(c.root, filename)
 		b.Path = filename
+	}
+
+	if err := c.checkSave(b); err != nil {
+		return err
 	}
 
 	// Ensure parent directory exists
@@ -1541,6 +1683,9 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	}
 
 	path := worktreeFile(itemsDir, b.ID, b.Slug)
+	if err := c.checkOverwrite(path, worktreePath); err != nil {
+		return err
+	}
 
 	content, err := b.Render()
 	if err != nil {
@@ -1577,7 +1722,9 @@ func (c *Core) Delete(id string, ifMatch *string) error {
 	var mismatch *ETagMismatchError
 	if errors.As(err, &mismatch) {
 		if full, resolveErr := c.resolveIDLocked(id); resolveErr == nil {
-			events = append(events, c.refreshLocked(c.items[full])...)
+			// deleteLocked refused an unreadable file before it compared etags.
+			refreshed, _ := c.refreshLocked(c.items[full])
+			events = append(events, refreshed...)
 		}
 	}
 	c.mu.Unlock()
@@ -1597,6 +1744,12 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 	}
 	targetItem := c.items[targetID]
 	path := filepath.Join(c.root, targetItem.Path)
+
+	// The item's own files have to be readable. A linking item that is not is
+	// skipped with a warning when the links go.
+	if err := c.movableLocked(targetItem); err != nil {
+		return "", err
+	}
 
 	// What moves to the trash is the main store's file, or the worktree's of an
 	// item that only the worktree holds. If-Match is compared with the file that
@@ -1699,6 +1852,11 @@ func (c *Core) Archive(id string) error {
 		return nil // Already archived, nothing to do
 	}
 
+	if err := c.movableLocked(targetItem); err != nil {
+		c.mu.Unlock()
+		return err
+	}
+
 	// Ensure archive directory exists
 	archivePath := filepath.Join(c.root, ArchiveDir)
 	if err := os.MkdirAll(archivePath, 0755); err != nil {
@@ -1749,6 +1907,10 @@ func (c *Core) Unarchive(id string) error {
 	// Check if not archived
 	if !IsArchivedPath(targetItem.Path) {
 		return nil // Not archived, nothing to do
+	}
+
+	if err := c.movableLocked(targetItem); err != nil {
+		return err
 	}
 
 	// Move the file back to main directory
@@ -1814,6 +1976,10 @@ func (c *Core) LoadAndUnarchive(id string) (*item.Item, error) {
 	// If already in main directory, just return it
 	if !IsArchivedPath(b.Path) {
 		return b.Clone(), nil
+	}
+
+	if err := c.movableLocked(b); err != nil {
+		return nil, err
 	}
 
 	// Move file from archive to main directory

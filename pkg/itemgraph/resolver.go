@@ -265,6 +265,31 @@ func (r *CoreResolver) projectRemovals(id string, edges []itemcore.BlockingEdge,
 	}
 }
 
+// checkReadable refuses an update of item id that removes the edges removed
+// when a file it would write cannot be read.
+func (r *CoreResolver) checkReadable(id string, removed []itemcore.BlockingEdge, skip map[string]bool) error {
+	if err := r.Core.CheckReadable(id); err != nil {
+		return err
+	}
+	for _, e := range removed {
+		other := e.Waiting
+		if e.Waiting == id {
+			other = e.Blocker
+		}
+		b, err := r.Core.Get(other)
+		if skip[other] || err != nil {
+			continue
+		}
+		// removeOtherSides writes the other item only if it declares the edge.
+		if other == e.Blocker && slices.Contains(b.Blocking, e.Waiting) || other == e.Waiting && slices.Contains(b.BlockedBy, e.Blocker) {
+			if err := r.Core.CheckReadable(other); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // removeOtherSides removes edges, which item id no longer declares, from the
 // file of the other item when that declares them, except from the items in
 // skip. It runs after the write of id, so a failed write leaves the other file

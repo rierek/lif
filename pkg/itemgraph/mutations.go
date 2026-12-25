@@ -320,6 +320,11 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 // reslug, removal of removed from the files of the other items (except those
 // in skip), after hooks.
 func (r *CoreResolver) writeUpdate(prev, b *item.Item, ifMatch *string, removed []itemcore.BlockingEdge, skip map[string]bool, reslug bool, opts []itemcore.UpdateOption) (*item.Item, error) {
+	// Refused before the gate tasks and before the first of several writes: a
+	// file this update writes cannot be read.
+	if err := r.checkReadable(b.ID, removed, skip); err != nil {
+		return nil, err
+	}
 	// All input is applied and nothing is written yet: the gate point.
 	gateRan, err := r.gate(prev, b, ifMatch, opts)
 	if err != nil {
@@ -604,7 +609,7 @@ func (r *CoreResolver) retryStale(id string, ifMatch *string, write func() (*ite
 	if ifMatch != nil && *ifMatch != "" {
 		return write()
 	}
-	// ReloadItem knows full IDs only; with a short one it loads the whole store.
+	// ReloadItem knows full IDs only.
 	if full, ok := r.Core.NormalizeID(id); ok {
 		id = full
 	}

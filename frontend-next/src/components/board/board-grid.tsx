@@ -12,6 +12,7 @@ import { GroupLabel } from '@/components/ui/group-label';
 import { Icon } from '@/components/ui/icon';
 import { CELL_PAD, drawnIndices, LANE_GAP, laneLayout, nextTarget, PITCH, shownRows, visibleRange, type NavLane } from '@/lib/board';
 import { interaction, type InteractionId } from '@/lib/interactions';
+import type { Row } from '@/lib/live-store';
 import { boardPlaces, keyOf, targetOf, useBoardFocus } from '@/lib/use-board-focus';
 import { useFold } from '@/lib/use-fold';
 
@@ -91,6 +92,31 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   );
   const ids = useMemo(() => cells.map((lane) => lane.map((rows) => rows.map((row) => row.id))), [cells]);
   const nav: NavLane[] = lanes.map((lane, l) => ({ head: lane.heading ? `#${lane.key}` : null, open: isOpen[l]!, cells: ids[l]! }));
+
+  // Picked lanes that are all folded: the first one opens, as after a reload of the same address.
+  const shownLanes = lanes.map((lane) => lane.key).join('\n');
+  useEffect(() => {
+    if (lanes[0]?.heading && !isOpen.some(Boolean)) folds.setOpen(lanes[0].key, true);
+  }, [shownLanes]);
+
+  // Cards and lane heads are memoized, so a scroll step or a key renders only what changed. The menu entries of an item are made
+  // once per `menu`, and a toggle keeps its identity per lane.
+  const actionsOf = useMemo(() => {
+    const made = new Map<Row, ReturnType<typeof menu>>();
+    return (row: Row) => {
+      let actions = made.get(row);
+      if (!actions) made.set(row, (actions = menu(row)));
+      return actions;
+    };
+  }, [menu]);
+  const latestToggle = useRef((_key: string) => {});
+  latestToggle.current = (key) => folds.setOpen(key, !folds.expanded.has(key));
+  const toggles = useRef(new Map<string, () => void>());
+  const toggleOf = (key: string) => {
+    let toggle = toggles.current.get(key);
+    if (!toggle) toggles.current.set(key, (toggle = () => latestToggle.current(key)));
+    return toggle;
+  };
 
   const focus = useBoardFocus(box, nav, openId);
   const { stop, setCurrent } = focus;
@@ -215,8 +241,8 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                     laneKey={lane.key}
                     open={isOpen[l]!}
                     tabbable={stop === `#${lane.key}`}
-                    onToggle={() => folds.setOpen(lane.key, !isOpen[l])}
-                    actions={item && menu(item)}
+                    onToggle={toggleOf(lane.key)}
+                    actions={item && actionsOf(item)}
                     current={item !== undefined && item.id === openId}
                     width={view.width - 16}
                   />
@@ -246,7 +272,7 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                                     parent={row.parentId === lane.key ? undefined : parentOf(row)}
                                     open={row.id === openId}
                                     tabbable={row.id === stop}
-                                    actions={menu(row)}
+                                    actions={actionsOf(row)}
                                     onOpen={onOpen}
                                     index={i}
                                     of={rows.length}
@@ -259,6 +285,7 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                           {total > lane.cells[c]!.cap && (
                             <div className={heading ? 'flex h-11 items-center px-1' : 'flex flex-col items-start gap-1 px-1 py-2'}>
                               <BoardFoot
+                                cell={`${status.name}${heading ? ` in “${heading.label}”` : ''}`}
                                 shown={rows.length}
                                 total={total}
                                 open={more.has(id)}

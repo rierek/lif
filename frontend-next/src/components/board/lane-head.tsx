@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { memo } from 'react';
 import { ItemMenu } from '@/components/item/item-menu';
 import { PriorityLabel } from '@/components/item/priority-label';
 import { StatusLabel } from '@/components/item/status-label';
@@ -32,8 +33,10 @@ interface LaneHeadProps {
  * The head of a lane of the Board, of fixed height: the fold button with the name and the count of cards, then for a container its
  * status, its progress and its item menu. It stays at the left while the columns scroll.
  */
-export function LaneHead({ heading: { label, item, priority, type, count, done, total }, laneKey, open, tabbable, onToggle, actions, current = false, width }: LaneHeadProps) {
+export const LaneHead = memo(function LaneHead({ heading: { label, item, priority, type, count, done, total }, laneKey, open, tabbable, onToggle, actions, current = false, width }: LaneHeadProps) {
   const name = `${label}, ${count} ${count === 1 ? 'card' : 'cards'}`;
+  // Beside an open drawer the box is narrow: the status is its glyph and the bar goes, so the title stays.
+  const narrow = width !== undefined && width > 0 && width < 400;
   return (
     <div data-board-item={item?.id} data-board-key={`#${laneKey}`} className="scroll-mt-10 border-t border-border" style={{ height: `${LANE_HEAD}rem` }}>
       <div className="sticky left-0 flex h-full w-fit min-w-0 items-center gap-3 px-1" style={{ maxWidth: width }}>
@@ -60,14 +63,14 @@ export function LaneHead({ heading: { label, item, priority, type, count, done, 
         {item && (
           // Only the title gives way: a status name with a hyphen would break.
           <span className="flex shrink-0">
-            <StatusLabel status={item.status} />
+            <StatusLabel status={item.status} glyphOnly={narrow} />
           </span>
         )}
-        <span className="flex w-24 shrink-0">
+        <span className={narrow ? 'sr-only' : 'flex w-24 shrink-0'}>
           <ProgressBar done={done} total={total} label={`${label}: ${done} of ${total} done`} />
         </span>
         <Text variant="meta" nowrap>
-          {done}/{total} done
+          {done}/{total}{narrow ? '' : ' done'}
         </Text>
         {item && actions && (
           <span className="flex shrink-0">
@@ -77,4 +80,4 @@ export function LaneHead({ heading: { label, item, priority, type, count, done, 
       </div>
     </div>
   );
-}
+});

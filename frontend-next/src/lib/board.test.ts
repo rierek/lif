@@ -119,6 +119,11 @@ describe('lanes', () => {
     expect(laneCards(b)).toEqual([['e-go', ['t-deep', 'f']]]);
     expect({ picked: b.picked, total: b.total, cards: b.cards, hidden: b.hidden }).toEqual({ picked: ['e-go'], total: 2, cards: 5, hidden: 3 });
     expect(board(rows, rows, { group: 'epic', lanes: ['no-such-lane'] }).lanes).toHaveLength(5);
+    // Nor does a lane whose cards all stand in hidden columns, or a priority no card has now, turn into all lanes.
+    const hidden = board(rows, rows, { group: 'epic', lanes: ['e-go'], hiddenColumns: ['in-progress', 'todo', 'draft', 'completed', 'scrapped'].filter((name) => rows.some((r) => r.status === name)) });
+    expect([hidden.picked, hidden.lanes.map((lane) => lane.key)]).toEqual([['e-go'], ['e-go']]);
+    const gone = board([row('n', { priority: 'normal' })], undefined, { group: 'priority', lanes: ['high'] });
+    expect([gone.picked, gone.lanes.length]).toEqual([['high'], 0]);
     // A picked lane that the filters leave empty is still picked: nothing shows, not every lane.
     const none = board(rows, [rows[7]!], { group: 'epic', lanes: ['e-go'] });
     expect({ lanes: none.lanes.length, hidden: none.hidden }).toEqual({ lanes: 0, hidden: 1 });

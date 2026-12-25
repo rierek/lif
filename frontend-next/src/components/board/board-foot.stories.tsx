@@ -1,12 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { boardStatus } from '@/testing/board';
 import { BoardFoot } from './board-foot';
 
 const meta = {
   title: 'Molecules/BoardFoot',
   component: BoardFoot,
   parameters: { layout: 'padded' },
-  args: { shown: 20, total: 214, onShowAll: fn() }
+  args: { cell: boardStatus.completed, shown: 20, total: 214, onShowAll: fn() }
 } satisfies Meta<typeof BoardFoot>;
 export default meta;
 
@@ -26,7 +27,7 @@ export const Default: Story = {
 export const varLaneCell: Story = {
   args: { shown: 3, total: 9, open: false, onToggle: fn() },
   play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: '6 more', expanded: false }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: /^6 more, /, expanded: false }));
     await expect(args.onToggle).toHaveBeenCalled();
   }
 };
@@ -35,6 +36,6 @@ export const varLaneCell: Story = {
 export const stateCellOpen: Story = {
   args: { shown: 9, total: 9, open: true, onToggle: fn() },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Show fewer', expanded: true })).toBeInTheDocument();
+    await expect(within(canvasElement).getByRole('button', { name: /^Show fewer, /, expanded: true })).toBeInTheDocument();
   }
 };

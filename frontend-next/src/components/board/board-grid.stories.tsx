@@ -173,9 +173,9 @@ export const interactionLanes: Story = {
     const done = canvas.getByRole('list', { name: new RegExp(`^${boardStatus.completed} in “Board view”, `) });
     const total = Number(done.getAttribute('aria-label')!.match(/(\d+) cards$/)![1]);
     await expect(cardsIn(done)).toHaveLength(3);
-    await userEvent.click(canvas.getByRole('button', { name: `${total - 3} more` }));
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(`^${total - 3} more, `) }));
     await expect(within(done).getAllByRole('listitem')[0]).toHaveAttribute('aria-setsize', String(total));
-    await userEvent.click(canvas.getByRole('button', { name: 'Show fewer' }));
+    await userEvent.click(canvas.getByRole('button', { name: /^Show fewer, / }));
     await expect(cardsIn(done)).toHaveLength(3);
   }
 };

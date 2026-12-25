@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemMenu } from '@/components/item/item-menu';
 import { PriorityLabel } from '@/components/item/priority-label';
@@ -35,7 +36,7 @@ interface BoardCardProps {
  * One card of the Board, a list item of fixed height: the type glyph, the title as the button that opens the item (its press area
  * is the whole card) and the item menu, then the ID, the parent, a priority that is not the default and the blocked mark.
  */
-export function BoardCard({ row, parent, open, tabbable, actions, onOpen, index, of, placed = false }: BoardCardProps) {
+export const BoardCard = memo(function BoardCard({ row, parent, open, tabbable, actions, onOpen, index, of, placed = false }: BoardCardProps) {
   const workflow = useWorkflow();
   const blocked = useBlocked(row.id);
   const priority = row.priority && row.priority !== workflow.defaults.priority ? row.priority : undefined;
@@ -101,4 +102,4 @@ export function BoardCard({ row, parent, open, tabbable, actions, onOpen, index,
       </div>
     </li>
   );
-}
+});

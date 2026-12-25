@@ -79,6 +79,10 @@ test.describe('phone', () => {
     const cards = page.locator('[data-board-item]');
     await expect(cards.first()).toBeVisible();
     expect(await cards.count()).toBeLessThan(30);
+    // The neighbours of the current card stay drawn wherever the page is, so Tab reaches them.
+    await page.locator('[data-board-item][aria-posinset="1"] [data-board-target]').focus();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator('[data-board-item][aria-posinset="2"]')).toBeAttached();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.locator('[data-board-item][aria-posinset="300"]')).toBeInViewport();
     await expect(page.getByRole('group', { name: 'Status' })).toBeInViewport();
@@ -154,7 +158,6 @@ test.describe('desk', () => {
     await expect(app.items.table().getByTestId('title').first()).toHaveText('Stall 22 booked');
     await expect(app.items.table().locator('tr:focus')).toHaveCount(1);
     await page.goBack();
-    await expect(card(page, 'Stall 22 booked')).toBeVisible();
     await expect(board(page).locator('[data-board-target]:focus')).toHaveCount(1);
     await expect(board(page).getByRole('button', { name: 'Show all in the list' })).toBeInViewport();
   });

@@ -174,6 +174,7 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
             {total > cell.cap && (
               <Stack align="start" gap={1}>
                 <BoardFoot
+                  cell={`${status}${heading ? ` in “${heading.label}”` : ''}`}
                   shown={rows.length}
                   total={total}
                   open={more.has(id)}
@@ -185,7 +186,7 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
           </Stack>
         );
         return heading ? (
-          <Section key={key} title={heading.label} count={total}>
+          <Section key={key} title={heading.label} count={total} level="view">
             {cards}
           </Section>
         ) : (

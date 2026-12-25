@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   Section["Section (Molecule)"]:::self
   BoardList["BoardList (Molecule)"]
-  Section --> BoardList
+  Section -->|"level=view"| BoardList
   HelpDialog["HelpDialog (Organism)"]
   Section -->|"title=Type, the icon before a title, title=Status, the glyph in its column, title=Priority, the symbol before a name"| HelpDialog
   ItemContent["ItemContent (Organism)"]

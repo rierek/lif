@@ -31,7 +31,7 @@ flowchart LR
   Button["Button (Atom)"]
   Button -->|"label=More statuses, appearance=outline"| BoardList
   Section["Section (Molecule)"]
-  Section --> BoardList
+  Section -->|"level=view"| BoardList
   Stack["Stack (Layout)"]
   Stack -->|"align=start"| BoardList
   Text["Text (Atom)"]

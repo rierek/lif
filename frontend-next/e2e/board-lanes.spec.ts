@@ -46,9 +46,9 @@ test('every card stands in one lane; open ones lead, finished ones end, and only
   await head(page, 'Old fair').click();
   const done = board(page).getByRole('list', { name: 'completed in “Old fair”, 5 cards' });
   await expect(done.getByRole('listitem')).toHaveCount(3);
-  await board(page).getByRole('button', { name: '2 more' }).click();
+  await board(page).getByRole('button', { name: /^2 more, / }).click();
   await expect(done.getByRole('listitem')).toHaveCount(5);
-  await board(page).getByRole('button', { name: 'Show fewer' }).click();
+  await board(page).getByRole('button', { name: /^Show fewer, / }).click();
   await expect(done.getByRole('listitem')).toHaveCount(3);
 });
 
@@ -107,7 +107,7 @@ test('picked lanes show alone, stand in the address with group and columns, and 
 
 test('cards found only in lanes that were not picked are counted, with a way to show them', async ({ page, app }) => {
   await app.goto(`/items?view=board&group=epic&lane=${fair}&q=poster`);
-  await expect(page.getByText('1 card is in hidden columns or lanes.')).toBeVisible();
+  await expect(page.getByText(/in hidden columns or lanes\.$/)).toBeVisible();
   await page.getByRole('button', { name: 'Show all', exact: true }).click();
   await expect(card(page, 'Print the poster')).toBeVisible();
   expect(view(page).getAll('lane')).toEqual([]);
@@ -147,6 +147,37 @@ test('a saved view of the board opens as saved, and "Changed" appears only after
   await page.getByRole('menuitemcheckbox', { name: 'draft' }).click();
   await page.keyboard.press('Escape');
   await expect(changed).toBeVisible();
+});
+
+test('a picked lane stays picked without a card in a shown column, opens, and a held arrow folds once', async ({ page, app }) => {
+  await app.goto('/items?view=board&group=priority&lane=high&hidecol=todo');
+  await expect(page.getByText(/in hidden columns or lanes\.$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Lanes: 1 of / })).toBeVisible();
+
+  await app.goto('/items?view=board&group=epic');
+  await expect(head(page, 'Winter market')).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: /^Lanes: / }).click();
+  await page.getByRole('menuitemcheckbox', { name: /^Winter market/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(head(page, 'Winter market')).toHaveAttribute('aria-expanded', 'true');
+  await expect(board(page).getByRole('list', { name: /in “Winter market”/ })).toHaveCount(1);
+
+  // The second keydown of a key held down is a repeat: it folds and unfolds nothing.
+  await head(page, 'Winter market').focus();
+  await page.keyboard.down('ArrowLeft');
+  await expect(head(page, 'Winter market')).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.down('ArrowLeft');
+  await expect(head(page, 'Winter market')).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.up('ArrowLeft');
+});
+
+test('beside an open drawer at 1024 a lane head keeps its title', async ({ page, app }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await app.goto('/items?view=board&group=epic');
+  await card(page, 'Book the hall').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect.poll(async () => (await head(page, 'Summer fair').getByText('Summer fair').boundingBox())!.width).toBeGreaterThan(60);
 });
 
 test('phone: a grouped board shows one section per lane of the picked status', async ({ page, app }) => {

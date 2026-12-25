@@ -215,8 +215,13 @@ export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[],
 
   const listed = laneOrder(all, workflow, group, stats, settings.filtering);
   // A picked lane the filters leave empty is still picked; a key no lane of the project has is ignored.
-  const known = new Set(laneOrder(all, workflow, group, stats, false));
-  const picked = group === null ? [] : settings.lanes.filter((key) => known.has(key));
+  // A lane is known when the project has that container, priority or type, whether or not it has a card in a shown column: a
+  // saved pick never turns into all lanes.
+  const known = (key: string) =>
+    group === 'priority' || group === 'type'
+      ? stats.has(key) || (group === 'priority' ? workflow.priorities : workflow.types).some((entry) => entry.name === key)
+      : key === NO_CONTAINER || all.get(key)?.type === group;
+  const picked = group === null ? [] : settings.lanes.filter(known);
   const isPicked = (key: string) => picked.length === 0 || picked.includes(key);
   const keys = listed.filter(isPicked);
 

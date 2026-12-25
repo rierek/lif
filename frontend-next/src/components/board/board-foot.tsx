@@ -2,6 +2,8 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 
 interface BoardFootProps {
+  /** What the cell holds, as "completed in “Summer fair”": the name of its button, so many cells do not all say "3 more". */
+  cell: string;
   /** How many cards the cell shows. */
   shown: number;
   /** How many it holds. */
@@ -15,9 +17,9 @@ interface BoardFootProps {
 }
 
 /** The foot of a cell of the Board that is cut: in a lane the rest opens in place, else the List shows all of the column. */
-export function BoardFoot({ shown, total, open = false, onToggle, onShowAll }: BoardFootProps) {
+export function BoardFoot({ cell, shown, total, open = false, onToggle, onShowAll }: BoardFootProps) {
   return onToggle ? (
-    <Button appearance="link" aria-expanded={open} onClick={onToggle}>
+    <Button appearance="link" aria-label={`${open ? 'Show fewer' : `${total - shown} more`}, ${cell}`} aria-expanded={open} onClick={onToggle}>
       {open ? 'Show fewer' : `${total - shown} more`}
     </Button>
   ) : (

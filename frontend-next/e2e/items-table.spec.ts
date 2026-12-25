@@ -158,17 +158,18 @@ test.describe('items table', () => {
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
   });
 
-  test('beside the drawer at 1024 px the status and the row menu stay inside the list', async ({ page, lif, app }) => {
+  test('beside a drawer and a spine at 1110 px the status and the row menu stay inside the list', async ({ page, lif, app }) => {
     const blocker = await lif.create('Comes first');
-    await lif.create('A rather long title that has to give its room to the columns', { status: 'in-progress', blockedBy: blocker });
-    await page.setViewportSize({ width: 1024, height: 768 });
+    const long = await lif.create('A rather long title that has to give its room to the columns', { status: 'in-progress', blockedBy: blocker });
+    await page.setViewportSize({ width: 1110, height: 768 });
     await app.goto('/items');
     const title = /A rather long title/;
     const status = app.items.domRow('A rather long').getByRole('img', { name: 'in-progress' });
     // With the room for it the status has its name.
     await expect(app.items.domRow('A rather long')).toContainText('in-progress');
-    await app.items.row(title).click();
-    await expect(app.items.drawer()).toBeVisible();
+    // Two steps are a spine and a sheet: the list keeps under 22 rem, where the status has room for its glyph alone.
+    await app.goto(`/items?item=${blocker}&item=${long}`);
+    await expect(app.items.drawerTitle('A rather long title that has to give its room to the columns')).toBeVisible();
     await expect(status).toBeVisible();
     await expect(app.items.domRow('A rather long').locator('[data-slot=status-name]')).toHaveCount(0);
     await expect.poll(() => scroller(page).evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
@@ -189,7 +190,7 @@ test.describe('items table', () => {
     const blocked = app.items.domRow('A rather long');
     await expect(blocked.getByRole('img', { name: 'Blocked' })).toBeVisible();
     if (await page.evaluate(() => !matchMedia('(pointer: coarse)').matches)) expect(Math.round((await blocked.boundingBox())!.height)).toBe(38);
-    // The menu of the head sorts, by keyboard. The page orders by status itself, so the table draws no arrow here (the kit's story does).
+    // The menu of the head sorts, by keyboard; the arrow of the sort takes the place of the glyph and the column stays as wide.
     await sorter.press('Enter');
     await page.getByRole('menuitemradio', { name: 'Ascending' }).click();
     await expect(page).toHaveURL(/sort=status/);
@@ -220,10 +221,12 @@ test.describe('items table', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width);
     }
 
-    // A narrower tablet, the drawer still beside the list: no sideways scroll either.
+    // A narrower tablet: the drawer is the sheet over the list, which has no sideways scroll behind it or after it.
     await app.bulk.clear().click();
     await page.setViewportSize({ width: 820, height: 1180 });
-    await expect(app.items.drawer()).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Item' })).toHaveCount(0);
+    await app.items.closeButton().click();
+    await app.items.closeButton().click();
     await expect.poll(() => scroller(page).evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
   });
 

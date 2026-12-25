@@ -15,6 +15,21 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('item drawer', () => {
+  test('the drawer docks only while the list keeps its width beside it (beans-ugtn)', async ({ page, app, lif }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a phone has the sheet at every width');
+    await lif.create('Narrow item');
+    await page.setViewportSize({ width: 820, height: 900 });
+    await app.goto('/items');
+    await app.items.row('Narrow item').click();
+    const modal = page.locator('[role="dialog"][data-swipe-direction]');
+    const column = page.getByRole('complementary', { name: 'Item' });
+    await expect(modal).toBeVisible();
+    await expect(column).toHaveCount(0);
+    // Room again: the same open item moves beside the list.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(column.getByRole('heading', { name: 'Narrow item' })).toBeVisible();
+  });
+
   test('under a coarse pointer the column heads and the drawer controls take a 44 px hit area (beans-ph9f)', async ({ page, app, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'touch only');
     const id = await lif.create('Touch item');

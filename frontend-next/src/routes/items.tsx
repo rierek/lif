@@ -31,7 +31,7 @@ import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
-import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
+import { docksBeside, sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
@@ -69,7 +69,13 @@ const ROADMAP_ORDER = 'roadmap order';
 export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: '/items' });
-  const sheet = useItemSheet();
+  // The page area is the list and the side column together (the frame of the list): it says whether the drawer docks beside the list.
+  const [area, setArea] = useState<HTMLElement | null>(null);
+  const areaRem = useWidthRem(area?.parentElement ?? null);
+  // The list needs its width beside the drawer; the Roadmap and Waves have layouts of their own for a narrow column. An area that is not
+  // drawn yet (0) docks: its width says otherwise before the first paint.
+  const page = readPage(search);
+  const sheet = useItemSheet(page.view !== 'list' || areaRem === 0 || docksBeside(areaRem));
   // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
   const closed = sheet.path.length === 0;
   useEffect(() => {
@@ -84,12 +90,10 @@ export function ItemsPage() {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
-  const [area, setArea] = useState<HTMLElement | null>(null);
   const narrow = useNarrowArea(area);
-  // The page area is the list and the side column together (the frame of the list): two full drawers need room for both and a readable list.
-  const sheets = sheetsFor(sheet.shown.length, useWidthRem(area?.parentElement ?? null));
+  // Two full drawers need room for both and a readable list.
+  const sheets = sheetsFor(sheet.shown.length, areaRem);
   const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
-  const page = readPage(search);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
@@ -330,8 +334,8 @@ export function ItemsPage() {
             <ItemDetails
               path={sheet.shown}
               sheets={sheets}
-              open={sheet.path.length > 0 && (!sheet.desk || sheet.dock !== null)}
-              docked={sheet.desk}
+              open={sheet.path.length > 0 && (!sheet.docks || sheet.dock !== null)}
+              docked={sheet.docks}
               dock={sheet.dock}
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}

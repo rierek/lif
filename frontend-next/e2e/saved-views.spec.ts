@@ -501,7 +501,7 @@ test.describe('desk', () => {
 
   test('"Changed" does not depend on the width of the list: a docked drawer brings and takes nothing', async ({ page, lif, app }) => {
     writeViews(lif.lifPath, [DOING]);
-    await page.setViewportSize({ width: 1100, height: 720 });
+    await page.setViewportSize({ width: 1150, height: 720 });
     // The columns a narrow list hides anyway, said in the address: a change at any width.
     await app.goto('/items?f.status=in-progress&hide=type&hide=blocked&hide=priority&hide=id&hide=tags&saved=doing');
     await expect(changed(page)).toBeVisible();

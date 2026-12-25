@@ -6,7 +6,7 @@ const meta = {
   title: 'Atoms/CountMark',
   component: CountMark,
   parameters: { layout: 'padded' },
-  argTypes: { placement: { control: 'radio', options: ['row', 'glyph'] } },
+  argTypes: { placement: { control: 'radio', options: ['row', 'glyph', 'tab'] } },
   args: { count: 3 }
 } satisfies Meta<typeof CountMark>;
 export default meta;

@@ -43,7 +43,7 @@ export function NavigationList({ destinations, density, collapsed = false, label
             {atGlyph && count > 0 ? (
               <span className="relative flex">
                 <Icon glyph={d.glyph} />
-                <CountMark count={count} placement="glyph" />
+                <CountMark count={count} placement={density === 'tab' ? 'tab' : 'glyph'} />
               </span>
             ) : (
               <Icon glyph={d.glyph} />

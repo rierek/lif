@@ -54,6 +54,9 @@ test.describe('problems page', () => {
     put(lif, 'demo-b', { title: 'Rate limit', blocked_by: '[demo-x9]', blocking: '[demo-x8]' });
     await expect(link(page)).toHaveAccessibleName('Problems, 2 errors');
     await expect(link(page).locator('[data-count-mark]')).toHaveAttribute('data-count-mark', '2');
+    // On the bottom bar of a phone the mark stands inside the bar.
+    const bar = page.getByTestId('bottom-navigation');
+    if (await bar.isVisible()) expect((await link(page).locator('[data-count-mark]').boundingBox())!.y).toBeGreaterThanOrEqual((await bar.boundingBox())!.y);
   });
 
   test('findings are grouped, errors first; a title opens the drawer and closing it returns there', async ({ lif, app, page }) => {

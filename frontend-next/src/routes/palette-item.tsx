@@ -46,6 +46,9 @@ const noItem = (typed: boolean) => {
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
+/** Why the item takes no write now: one is on its way, or its open drawer holds a change. */
+export const heldBack = (id: string) => (itemWriter.view(id).state === 'saving' ? 'Saving…' : (itemOffs.get(id) ?? (itemWriter.unsaved(id) ? FORM_FIRST : undefined)));
+
 type PaletteItemProps = {
   /** What the palette acts on; fixed while it is open. */
   target: ActionTarget;
@@ -142,9 +145,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const saving = sent?.id === id ? sent.row : null;
   // While a write is out the writer holds an unsaved change: that is no form of the person. The palette's own shows on its row,
   // any other (an Undo, the status menu of the drawer) as the one line above.
-  const writing = useSyncExternalStore(itemWriter.subscribe, () => id !== '' && itemWriter.view(id).state === 'saving');
-  const form = itemOffs.get(id) ?? (id && itemWriter.unsaved(id) ? FORM_FIRST : undefined);
-  const unsaved = saving ? undefined : writing ? 'Saving…' : form;
+  const taken = useSyncExternalStore(itemWriter.subscribe, () => (id ? heldBack(id) : undefined));
+  const unsaved = saving ? undefined : taken;
   const blocked = connection !== 'live' ? WRITES_OFF[connection] : unsaved;
   const archived = item ? workflow.status(item.status).archive : false;
   const facts: ItemFacts = { status: item?.status ?? '', archived, container: scopableIds(all.values()).has(id) };

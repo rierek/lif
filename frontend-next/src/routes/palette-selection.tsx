@@ -1,5 +1,5 @@
 import { CircleCheckBig, CircleX, Copy, Pencil, Tag, Trash2 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { bulkChanges, onItems, previewText, type BulkField } from '@/components/bulk/bulk-model';
 import { tagOptions } from '@/components/find/facet-state';
 import { typesOf } from '@/components/item-picker/model';
@@ -10,10 +10,11 @@ import type { ItemFilter } from '@/graphql/writes/generated';
 import type { BulkSelection } from '@/lib/bulk-selection';
 import { interaction } from '@/lib/interactions';
 import { matches } from '@/lib/palette';
+import { itemWriter } from '@/lib/use-item-write';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
-import { FIELD_GLYPH, type Entry, type ItemStep, type PaletteItem } from './palette-item';
+import { FIELD_GLYPH, heldBack, type Entry, type ItemStep, type PaletteItem } from './palette-item';
 
 const SHOWN_PARENTS = 50;
 const ONE_AT_A_TIME = 'Works on one item at a time.';
@@ -59,9 +60,12 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
     close();
     void selection?.write(field, value).then(keepFocus);
   };
+  // One checked row that takes no write holds back all of them: the change is one call.
+  const held = useSyncExternalStore(itemWriter.subscribe, () => rows.map((row) => heldBack(row.id)).find(Boolean));
+  const reason = selection?.off ?? (selection ? held : undefined);
   // With nothing checked any more there is nothing to write, and the rows say so.
   const NONE_LEFT = 'Nothing is selected any more.';
-  const off = selection ? !!selection.off : NONE_LEFT;
+  const off = selection ? !!reason : NONE_LEFT;
   /** A row that writes: off while nothing can be written (the reason stands once above) and when it would change nothing. */
   const writes = (entry: Entry, field: BulkField, value: string): Entry => {
     const n = changes(field, value);
@@ -84,7 +88,8 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
 
   const actions: Entry[] = (['status', 'type', 'priority', 'parent', 'tags'] as const).map((next) => {
     const entry = interaction(`item.${next}`);
-    return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={FIELD_GLYPH[next]} />, off, onRun: () => setStep(next) };
+    // Off and found by its name, it holds the active place: Enter must not run a lesser match in its stead.
+    return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={FIELD_GLYPH[next]} />, off, hold: !!off, onRun: () => setStep(next) };
   });
 
   /** The actions of one item, found by name so that typing one says why it is not here. */
@@ -129,7 +134,7 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
           name: `Remove “${tag}”`,
           icon: <Icon glyph={Tag} />,
           detail: onItems(changes('removeTags', tag)),
-          off: !!selection.off,
+          off,
           onRun: () => write('removeTags', tag)
         })
       );
@@ -169,7 +174,7 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
           </Text>
           <Text variant="label">{count}</Text>
         </Stack>
-        {selection.off && <Text variant="meta">{selection.off}</Text>}
+        {reason && <Text variant="meta">{reason}</Text>}
       </>
     ),
     view,

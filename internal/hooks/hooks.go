@@ -35,7 +35,7 @@ type Dispatcher struct {
 
 	stateMu sync.Mutex      // guards the three fields below and the load in prepare
 	runMu   sync.Mutex      // hook tasks run one at a time: lif serve handles requests in parallel
-	warned  bool            // the not-allowed warning was printed
+	warned  string          // the printed line that says why project hooks or gates are off; "" none
 	shadow  map[string]bool // global gates that a project hook of the same name tried to replace, warned about
 	key, fp string          // trust key and fingerprint of cfg; set on first use
 	trust0  string          // trust entry of key at the first use ("" none)
@@ -313,11 +313,11 @@ func (d *Dispatcher) changedOnDisk(fp string) bool {
 // warnChanged prints, once per Dispatcher, that the project config changed
 // after this process read it.
 func (d *Dispatcher) warnChanged() {
-	if d.warned {
+	if d.warned != "" {
 		return
 	}
-	d.warned = true
-	fmt.Fprintf(d.warn, "warning: %s changed since this process started; its gates block their changes and its after hooks do not run until you restart\n", d.configPath())
+	d.warned = fmt.Sprintf("%s changed since this process started; its gates block their changes and its after hooks do not run until you restart", d.configPath())
+	fmt.Fprintf(d.warn, "warning: %s\n", d.warned)
 }
 
 // Status says in one line whether the project hooks of d run, for the startup
@@ -365,28 +365,9 @@ func (d *Dispatcher) warnShadow(name string) {
 // warnNotAllowed prints, once per Dispatcher, that the project hooks do not
 // run. It counts the gates, because a gate that is off is a policy that is off.
 func (d *Dispatcher) warnNotAllowed() {
-	if d.warned {
+	if d.warned != "" {
 		return
 	}
-	d.warned = true
-	fmt.Fprintf(d.warn, "warning: %s\n", d.notAllowed())
-}
-
-// Warnings returns the line that warnNotAllowed printed, for the JSON answer
-// of a write, or nil when no call of d found the project hooks not allowed.
-func (d *Dispatcher) Warnings() []string {
-	if d == nil {
-		return nil
-	}
-	d.stateMu.Lock()
-	defer d.stateMu.Unlock()
-	if !d.warned {
-		return nil
-	}
-	return []string{d.notAllowed()}
-}
-
-func (d *Dispatcher) notAllowed() string {
 	gates := 0
 	for _, h := range d.cfg.Hooks {
 		if h.IsGate() {
@@ -399,7 +380,22 @@ func (d *Dispatcher) notAllowed() string {
 	} else if gates > 1 {
 		note = fmt.Sprintf(" (%d gates not enforced)", gates)
 	}
-	return fmt.Sprintf("hooks in %s are not allowed%s; run 'lif hooks allow' to enable them", d.configPath(), note)
+	d.warned = fmt.Sprintf("hooks in %s are not allowed%s; run 'lif hooks allow' to enable them", d.configPath(), note)
+	fmt.Fprintf(d.warn, "warning: %s\n", d.warned)
+}
+
+// Warnings returns the line that warnNotAllowed or warnChanged printed, for
+// the JSON answer of a write, or nil when neither did.
+func (d *Dispatcher) Warnings() []string {
+	if d == nil {
+		return nil
+	}
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	if d.warned == "" {
+		return nil
+	}
+	return []string{d.warned}
 }
 
 // run plans and runs the task of h for m; stdout and stderr go to out. A

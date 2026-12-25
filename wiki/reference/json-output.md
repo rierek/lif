@@ -104,6 +104,7 @@ Project hooks and gates run only after [`lif hooks allow`](../configuration/hook
 
 - The item object carries the key. With several IDs, every item of the array carries it. The error envelope carries it too.
 - The key is absent when all is well. The same line stays on stderr.
+- If `.lif.yml` changes while a command runs, the project gates block their changes and the after hooks stay off. `warnings` then carries the line about the change: `<path> changed since this process started; its gates block their changes and its after hooks do not run until you restart`.
 - `delete`, `archive` and `order` run no hooks. `lif graphql` answers carry no `warnings`.
 
 ## Error payload and codes

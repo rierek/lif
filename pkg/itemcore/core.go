@@ -1172,7 +1172,12 @@ func (c *Core) Create(b *item.Item, opts ...UpdateOption) error {
 			return err
 		}
 	} else {
-		// Mark as dirty (runtime-only change)
+		// Runtime-only: the etag tells two copies of it apart, as in Update.
+		content, err := b.Render()
+		if err != nil {
+			return err
+		}
+		b.SetContentETag(content)
 		c.dirty[b.ID] = true
 	}
 

@@ -217,7 +217,7 @@ async function reparent(item: Row, parent: string | null): Promise<Said> {
   const written = await holdUntilListed(item.id, () => writeItem(itemWriter, item, { parent: parent ?? '' }));
   if (!('version' in written)) return { message: written.again ? `Nothing was changed. ${quoted(item.title)} changed on disk. Try again.` : written.message };
   return {
-    message: parent === null ? movedOut(item.title, await titleOf(item.parentId!)) : `Moved ${quoted(item.title)} to ${quoted(await titleOf(parent))}.`,
+    message: parent === null ? movedOut(item.title, await titleOf(item.parentId!), item.parentId!) : `Moved ${quoted(item.title)} to ${quoted(await titleOf(parent))}.`,
     undo: async () => ({ message: await holdUntilListed(item.id, () => undoWrite(itemWriter, written, liveStore.getSnapshot().rows.get(item.id))) })
   };
 }
@@ -226,8 +226,9 @@ async function reparent(item: Row, parent: string | null): Promise<Said> {
 export const titleOf = async (id: string): Promise<string> =>
   liveStore.getSnapshot().rows.get(id)?.title ?? (await client.query(ItemStateDocument, { id }).toPromise()).data?.item?.title ?? id;
 
-/** What the message says of an item taken out of `parent`. */
-export const movedOut = (title: string, parent: string) => `Moved ${quoted(title)} out of ${quoted(parent)}.`;
+/** What the message says of an item taken out of the parent `parentId`; `parent` is what `titleOf` found for it: the ID where no such item exists. */
+export const movedOut = (title: string, parent: string, parentId: string) =>
+  parent === parentId ? `Removed the parent of ${quoted(title)}.` : `Moved ${quoted(title)} out of ${quoted(parent)}.`;
 
 /** One `placeItem`. `undoes` is the version an earlier place left: this one takes it back. */
 async function place(item: Row, to: { position: Placement; anchorId?: string }, config: OrderConfig, shows: Shows, undoes?: string): Promise<Said> {

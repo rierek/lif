@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Placement } from '@/graphql/writes/generated';
-import { archiveItems, fixItem, moveItem, removeLinks, unarchiveItem } from './item-commands';
+import { archiveItems, fixItem, moveItem, movedOut, removeLinks, unarchiveItem } from './item-commands';
 import { holdUntilListed } from './held-back';
 import { commandsRunning, itemOffs } from './item-off';
 import type { Row } from './live-store';
@@ -272,6 +272,11 @@ it('holds an item until the list has the version its write left', async () => {
   listed();
   expect(await done).toBe('written');
   expect(commandsRunning.size).toBe(0);
+});
+
+it('quotes no ID as the title of a parent that does not exist', () => {
+  expect(movedOut('Login', 'Auth', 'demo-a')).toBe('Moved “Login” out of “Auth”.');
+  expect(movedOut('Login', 'demo-x8', 'demo-x8')).toBe('Removed the parent of “Login”.');
 });
 
 describe('a write that landed in part', () => {

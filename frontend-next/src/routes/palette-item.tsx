@@ -360,7 +360,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         if ((to?.id ?? null) === (item.parentId ?? null)) return close();
         const write = (message: string) => change(`parent:${to?.id ?? ''}`, { parent: to?.id ?? '' }, message);
         if (to) return write(`Moved “${shortTitle(item.title)}” to “${shortTitle(to.title)}”.`);
-        void titleOf(item.parentId!).then((from) => write(movedOut(item.title, from)));
+        void titleOf(item.parentId!).then((from) => write(movedOut(item.title, from, item.parentId!)));
       };
       const rows = found.slice(0, SHOWN_PARENTS).map((other) =>
         writes({

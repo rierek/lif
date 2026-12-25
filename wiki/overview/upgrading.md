@@ -19,7 +19,13 @@ Review the [Releases](../../releases/) pages for the version you are upgrading t
 
 ## Upgrade guide: breaking changes
 
-Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.15 changes are the latest; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.23 change is the latest, then come the 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+
+### Go package `pkg/itemcore`: `WithExpectedETag` removed (0.23)
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| `Core.Update` without If-Match wrote over a newer state of the item; `WithExpectedETag(etag)` added a check | `Core.Update` without If-Match checks the etag of the item it is given and returns `ETagMismatchError` for an outdated copy; the option is gone | Remove the option. On the error, read the item again and apply the change to it. Only Go programs that import the package are affected. |
 
 ### lif-serve network defaults (0.15)
 

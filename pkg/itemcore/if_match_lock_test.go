@@ -354,7 +354,7 @@ func TestUpdateOfAReplacedCopyFails(t *testing.T) {
 			}
 			second := first.Clone()
 			first.Tags = []string{"one"}
-			if err := c.Update(first, nil); err != nil {
+			if err := c.Update(first, nil, WithPersist(persist)); err != nil {
 				t.Fatal(err)
 			}
 			second.Tags = []string{"two"}

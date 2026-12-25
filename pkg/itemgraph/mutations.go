@@ -3,6 +3,7 @@ package itemgraph
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sort"
 
@@ -512,9 +513,8 @@ func (r *CoreResolver) ArchiveItem(ctx context.Context, id string) (bool, error)
 // A write without an If-Match fails with an implicit ETagMismatchError when
 // another write, of this or another process, replaced the item after it was
 // read; write then runs again on the item reloaded from disk, so neither change
-// is lost. A caller's
-// own If-Match is never retried. After a hook ran, the item is reloaded first:
-// the hook task may have written it through another process.
+// is lost. A caller's own If-Match is never retried. After a hook ran, the item
+// is reloaded first: the hook task may have written it through another process.
 func (r *CoreResolver) retryStale(id string, ifMatch *string, write func() (*item.Item, error)) (*item.Item, error) {
 	if ifMatch != nil && *ifMatch != "" {
 		return write()
@@ -531,8 +531,11 @@ func (r *CoreResolver) retryStale(id string, ifMatch *string, write func() (*ite
 	for attempt := 0; ; attempt++ {
 		b, err := write()
 		var mismatch *itemcore.ETagMismatchError
-		if !errors.As(err, &mismatch) || !mismatch.Implicit || attempt >= staleRetries {
+		if !errors.As(err, &mismatch) || !mismatch.Implicit {
 			return b, err
+		}
+		if attempt == staleRetries {
+			return nil, fmt.Errorf("%s kept changing while it was written, gave up after %d attempts: %w", id, attempt+1, err)
 		}
 		if err := r.Core.ReloadItem(id); err != nil {
 			return nil, err
@@ -540,6 +543,8 @@ func (r *CoreResolver) retryStale(id string, ifMatch *string, write func() (*ite
 	}
 }
 
-// staleRetries bounds retryStale. Every failed attempt means another writer
-// succeeded in between, so the bound is the number of concurrent writers.
-const staleRetries = 100
+// staleRetries bounds retryStale, and with it how often the gates of one write
+// can run. Every failed attempt means another write succeeded in between, so it
+// is also the number of concurrent writers of one item that are all sure to get
+// through.
+const staleRetries = 20

@@ -126,10 +126,12 @@ func tokenGet(router http.Handler, target string, mod func(*http.Request)) *http
 	return rec
 }
 
-// A restart with the same token file gives the same token, so the cookie a
-// browser got from the first start still opens the server.
+// A restart with the same token file gives the same token and the same device
+// list, so the session a browser got from the first start still opens the
+// server.
 func TestPersistentTokenKeepsTheBrowserSession(t *testing.T) {
-	opts := serveOptions{requireToken: true, tokenFile: filepath.Join(t.TempDir(), "token")}
+	t.Setenv("HOME", t.TempDir())
+	opts := serveOptions{requireToken: true, tokenFile: filepath.Join(t.TempDir(), "token"), storeRoot: t.TempDir()}
 
 	first := mustAccessOpts(t, "127.0.0.1", opts)
 	rec := tokenGet(tokenRouter(first), "/page?token="+first.token, nil)

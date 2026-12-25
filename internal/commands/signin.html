@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<base href="{{.Root}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#11161d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="lif">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Sign in - lif</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --canvas: #ffffff; --text: #1b2635; --muted: #3f4c5f; --edge: #6b7a8f;
+  --brand: #2f5489; --brand-text: #ffffff; --danger: #b0232e; --danger-soft: #fdeaea;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #11161d; --text: #e6ebf2; --muted: #b2bdcd; --edge: #8190a5;
+    --brand: #8fb0e3; --brand-text: #0f1722; --danger: #ff9097; --danger-soft: #3d1b1f;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 12vh 1.25rem 2rem; background: var(--canvas); color: var(--text);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 24rem; margin: 0 auto; }
+.product { margin: 0; color: var(--muted); font-weight: 600; }
+h1 { margin: 0 0 1.5rem; font-size: 1.5rem; line-height: 1.25; }
+label { display: block; margin: 1.25rem 0 .375rem; font-weight: 600; }
+input {
+  width: 100%; min-height: 2.75rem; padding: .5rem .75rem; font: inherit; color: inherit;
+  background: transparent; border: 1px solid var(--edge); border-radius: .5rem;
+}
+#code { font-variant-numeric: tabular-nums; }
+.hint { margin: .375rem 0 0; color: var(--muted); font-size: .875rem; }
+.error {
+  margin: 0; padding: .625rem .75rem; color: var(--danger); background: var(--danger-soft);
+  border-radius: .5rem; overflow-wrap: anywhere;
+}
+button {
+  width: 100%; min-height: 2.75rem; margin-top: 1.75rem; font: inherit; font-weight: 600; cursor: pointer;
+  color: var(--brand-text); background: var(--brand); border: 0; border-radius: .5rem;
+}
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+<p class="product">lif</p>
+<h1>Sign in to this server</h1>
+{{- if .Error}}
+<p class="error" id="error" role="alert">{{.Error}}</p>
+{{- end}}
+<form method="post" action="signin">
+<label for="code">Pairing code</label>
+<input id="code" name="code" value="{{.Code}}" required autofocus inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" aria-describedby="{{if .Error}}error {{end}}hint"{{if .CodeWrong}} aria-invalid="true"{{end}}>
+<p class="hint" id="hint">On your computer: App settings, Devices, Pair a phone. Or paste the access token.</p>
+<label for="name">Name of this device</label>
+<input id="name" name="name" value="{{.Name}}" maxlength="60" autocomplete="off">
+<input type="hidden" name="next" value="{{.Next}}">
+<button>Sign in</button>
+</form>
+</main>
+</body>
+</html>

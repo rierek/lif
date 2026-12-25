@@ -60,6 +60,7 @@ type serveProcess struct {
 	scheme  string      // "https" when the server was started with --tls-cert, else "http"
 	home    string      // HOME of the process: worktrees live under it
 	project string      // the project directory, with the store in .lif
+	stop    func()
 }
 
 var (
@@ -78,8 +79,6 @@ func startServeProcess(t *testing.T, args ...string) *serveProcess {
 // the project and the home directory before the server starts.
 func startServeProcessWith(t *testing.T, setup func(project, home string), args ...string) *serveProcess {
 	t.Helper()
-	bin := serveTestBinary(t)
-
 	project := t.TempDir()
 	store := filepath.Join(project, ".lif")
 	if err := os.MkdirAll(store, 0755); err != nil {
@@ -98,6 +97,21 @@ func startServeProcessWith(t *testing.T, setup func(project, home string), args 
 	if setup != nil {
 		setup(project, home)
 	}
+	return runServeProcess(t, project, home, args...)
+}
+
+// restart stops the server and starts it again on the same store and home,
+// with args and on another port.
+func (p *serveProcess) restart(t *testing.T, args ...string) *serveProcess {
+	t.Helper()
+	p.stop()
+	return runServeProcess(t, p.project, p.home, args...)
+}
+
+func runServeProcess(t *testing.T, project, home string, args ...string) *serveProcess {
+	t.Helper()
+	bin := serveTestBinary(t)
+	store := filepath.Join(project, ".lif")
 
 	var out syncBuffer
 	pr, pw, err := os.Pipe()
@@ -113,10 +127,11 @@ func startServeProcessWith(t *testing.T, setup func(project, home string), args 
 	}
 	pw.Close()
 	go func() { _, _ = io.Copy(&out, pr) }()
-	t.Cleanup(func() {
+	stop := sync.OnceFunc(func() {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 	})
+	t.Cleanup(stop)
 
 	deadline := time.Now().Add(30 * time.Second)
 	for !strings.Contains(out.String(), "[lif] Terminal: ") {
@@ -126,7 +141,7 @@ func startServeProcessWith(t *testing.T, setup func(project, home string), args 
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	p := &serveProcess{out: &out, log: out.String(), scheme: "http", home: home, project: project}
+	p := &serveProcess{out: &out, log: out.String(), scheme: "http", home: home, project: project, stop: stop}
 	if slices.Contains(args, "--tls-cert") {
 		p.scheme = "https"
 	}
@@ -409,8 +424,8 @@ func TestServeOnTheNetworkNeedsTheTokenAndHasNoTerminal(t *testing.T) {
 	}
 
 	status, _, header := p.do(t, "GET", "/playground?token="+p.token, "", "", "")
-	if status != http.StatusSeeOther || !strings.Contains(header.Get("Set-Cookie"), fmt.Sprintf("lif_token_%d=", p.port)) {
-		t.Errorf("the printed address: status %d, Set-Cookie %q; want a 303 that sets the cookie", status, header.Get("Set-Cookie"))
+	if status != http.StatusSeeOther || !strings.HasPrefix(header.Get("Set-Cookie"), "lif_session_") || strings.Contains(header.Get("Set-Cookie"), p.token) {
+		t.Errorf("the printed address: status %d, Set-Cookie %q; want a 303 that sets a session without the token", status, header.Get("Set-Cookie"))
 	}
 
 	status, body, _ := p.do(t, "GET", "/api/terminal", p.token, "http://"+p.host, "")

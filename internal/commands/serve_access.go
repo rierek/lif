@@ -5,7 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -35,8 +34,9 @@ import (
 //
 // Any other listener is reachable from the network. There those checks prove
 // nothing, because a script sends whatever headers it likes, so every client
-// must present a token generated at startup. The terminal, a shell as the
-// server user, is served there only when the operator asks for it.
+// must present the access token or the session of a signed-in device (see
+// signIn). The terminal, a shell as the server user, is served there only when
+// the operator asks for it.
 //
 // A proxy in front of a loopback listener puts it on the network too, and the
 // listener cannot see that: every request comes from loopback. The operator
@@ -49,14 +49,16 @@ type serveAccess struct {
 	requireToken        bool // --require-token, or implied by --public-url
 	allowRemoteTerminal bool
 	allowRemoteAgent    bool
-	filesOnly           bool   // agent.enabled is false: the hub is off, the allow flags have no effect
-	token               string // empty unless the server is remote
-	tokenSource         string // where a token the operator brought comes from; empty for a random one
-	tokenDerived        bool   // token is derived from the one in tokenSource (see deriveToken)
-	publicBase          string // --public-url without a trailing slash; empty without one
-	publicOrigin        string // scheme://host[:port] of publicBase
-	scheme              string // "https" when the server speaks TLS itself, else "http"
-	tailnetName         string // MagicDNS name of this machine under --host tailscale; empty otherwise
+	filesOnly           bool    // agent.enabled is false: the hub is off, the allow flags have no effect
+	token               string  // empty unless the server is remote
+	tokenSource         string  // where a token the operator brought comes from; empty for a random one
+	tokenDerived        bool    // token is derived from the one in tokenSource (see deriveToken)
+	publicBase          string  // --public-url without a trailing slash; empty without one
+	publicOrigin        string  // scheme://host[:port] of publicBase
+	publicPath          string  // the path of publicBase, escaped; "/" without one
+	scheme              string  // "https" when the server speaks TLS itself, else "http"
+	tailnetName         string  // MagicDNS name of this machine under --host tailscale; empty otherwise
+	signIn              *signIn // nil without a token
 }
 
 // serveOptions are the access choices of the operator. Every one of them is a
@@ -73,6 +75,7 @@ type serveOptions struct {
 	publicURL           *url.URL // nil unless --public-url
 	tailnetName         string   // set by --host tailscale: the MagicDNS name of this machine
 	uiDir               string   // --ui-dir
+	storeRoot           string   // the lif store served; its device list lies under ~/.lif
 }
 
 // parsePublicURL checks the value of --public-url: the address of the server
@@ -108,6 +111,7 @@ func newServeAccess(addr net.Addr, opts serveOptions) (serveAccess, error) {
 		allowRemoteAgent:    opts.allowRemoteAgent,
 		filesOnly:           opts.filesOnly,
 		scheme:              "http",
+		publicPath:          "/",
 		tailnetName:         opts.tailnetName,
 	}
 	if opts.tlsCert != "" {
@@ -116,6 +120,7 @@ func newServeAccess(addr net.Addr, opts serveOptions) (serveAccess, error) {
 	if u := opts.publicURL; u != nil {
 		a.publicBase = u.String()
 		a.publicOrigin = u.Scheme + "://" + u.Host
+		a.publicPath = cmp.Or(u.EscapedPath(), "/")
 	}
 	if a.remote() {
 		token, source, err := loadToken(opts.tokenFile, opts.envToken)
@@ -130,6 +135,9 @@ func newServeAccess(addr net.Addr, opts serveOptions) (serveAccess, error) {
 			a.tokenDerived = true
 		}
 		a.token, a.tokenSource = token, source
+		if a.signIn, err = newSignIn(a, opts.storeRoot); err != nil {
+			return serveAccess{}, err
+		}
 	}
 	return a, nil
 }
@@ -250,7 +258,7 @@ func (a serveAccess) agentEnabled() bool {
 	return !a.filesOnly && (!a.remote() || a.allowRemoteAgent)
 }
 
-// secure reports whether the token travels encrypted: the server speaks TLS
+// secure reports whether the credentials travel encrypted: the server speaks TLS
 // itself, or the public URL of the proxy in front of it is an https one. The
 // cookie then carries the Secure flag, and the log drops the clear-text
 // warning.
@@ -304,10 +312,11 @@ func (a serveAccess) middleware(checker *cors.Checker) []gin.HandlerFunc {
 	if !a.remote() {
 		guards = append(guards, proxyGuard())
 	}
-	if a.token != "" {
-		guards = append(guards, tokenGuard(a.token, a.addr.Port, a.secure()))
+	guards = append(guards, originGuard(checker, a.loopback), corsGuard(checker))
+	if a.signIn != nil {
+		guards = append(guards, a.signIn.guard)
 	}
-	return append(guards, originGuard(checker, a.loopback))
+	return guards
 }
 
 // proxyHeaders are the request headers a proxy in front of the server adds:
@@ -341,7 +350,8 @@ func proxyGuard() gin.HandlerFunc {
 // refused when its Origin header is neither in the list nor the server's own
 // origin (see cors.Checker.CheckOriginFunc). Browsers send Origin on all of
 // them. Requests without Origin, such as curl and scripts, pass here; on the
-// network the token is what stops them.
+// network the token is what stops them. A person at the sign-in page gets that
+// page with the reason.
 func originGuard(checker *cors.Checker, checkHost bool) gin.HandlerFunc {
 	originAllowed := checker.CheckOriginFunc()
 	return func(c *gin.Context) {
@@ -351,6 +361,10 @@ func originGuard(checker *cors.Checker, checkHost bool) gin.HandlerFunc {
 			return
 		}
 		if origin := r.Header.Get("Origin"); origin != "" && changesState(r) && !originAllowed(r) {
+			if r.URL.Path == signInPath && acceptsHTML(r) {
+				serveSignInPage(c, http.StatusForbidden, signInPage{Error: "This address is not set up for lif. Start lif-serve with --public-url and this address."})
+				return
+			}
 			deny(c, http.StatusForbidden, fmt.Sprintf("lif-serve: origin %q is not allowed (see --cors-origin)", origin))
 			return
 		}
@@ -366,52 +380,33 @@ func changesState(r *http.Request) bool {
 	return true
 }
 
-// tokenGuard refuses every request that does not carry the token: as
-// "Authorization: Bearer <token>" (scripts), or in a cookie. The browser gets
-// the cookie by opening the address printed at startup once, which ends in
-// ?token=<token>; the guard then redirects to the same address without the
-// token, by a relative Location: a proxy in front of the server may have
-// stripped a prefix this server does not know, and "./" leads back to the
-// same place under any prefix. The cookie name carries the port, because
-// cookies do not separate servers on one host. The cookie is Secure when the
-// token travels encrypted (see serveAccess.secure).
-func tokenGuard(token string, port int, secure bool) gin.HandlerFunc {
-	cookieName := "lif_token_" + strconv.Itoa(port)
-	valid := func(got string) bool {
-		return subtle.ConstantTimeCompare([]byte(got), []byte(token)) == 1
-	}
+// corsGuard lets the pages of the listed origins read the answers, and answers
+// their preflights. A preflight carries no credentials, so it is answered
+// before the sign-in is asked for; it only says that the request itself may be
+// sent, which then needs the token in its Authorization header. A preflight of
+// any other origin is refused.
+func corsGuard(checker *cors.Checker) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		r := c.Request
-		if h := r.Header.Get("Authorization"); len(h) > len("Bearer ") && strings.EqualFold(h[:len("Bearer ")], "Bearer ") && valid(h[len("Bearer "):]) {
+		origin := r.Header.Get("Origin")
+		allowed := checker.CORSOrigin(origin)
+		if allowed != "" {
+			c.Header("Access-Control-Allow-Origin", allowed)
+			if allowed != "*" {
+				c.Header("Vary", "Origin")
+			}
+		}
+		if r.Method != http.MethodOptions || origin == "" || r.Header.Get("Access-Control-Request-Method") == "" {
 			c.Next()
 			return
 		}
-		if ck, err := r.Cookie(cookieName); err == nil && valid(ck.Value) {
-			c.Next()
+		if allowed == "" {
+			deny(c, http.StatusForbidden, fmt.Sprintf("lif-serve: origin %q is not allowed (see --cors-origin)", origin))
 			return
 		}
-		if q := r.URL.Query(); valid(q.Get("token")) {
-			http.SetCookie(c.Writer, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode})
-			if r.Method != http.MethodGet || isWebSocketUpgrade(r) {
-				c.Next()
-				return
-			}
-			q.Del("token")
-			// Only the last segment of the path stays, behind "./": the target
-			// can neither name another host ("//host") nor read as a scheme.
-			path := r.URL.EscapedPath()
-			target := "./" + path[strings.LastIndex(path, "/")+1:]
-			if len(q) > 0 {
-				target += "?" + q.Encode()
-			}
-			// Not c.Redirect: http.Redirect turns a relative target absolute,
-			// against the path as this server sees it, without the prefix.
-			c.Header("Location", target)
-			c.AbortWithStatus(http.StatusSeeOther)
-			return
-		}
-		c.Header("WWW-Authenticate", "Bearer")
-		deny(c, http.StatusUnauthorized, "lif-serve: access token required. Open the address printed at startup; it ends in ?token=<token>.")
+		c.Header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		c.AbortWithStatus(http.StatusNoContent)
 	}
 }
 
@@ -491,8 +486,8 @@ func (a serveAccess) startupLines(origins []string, interfaceAddrs []net.Addr) [
 		add("Starting server at %s/", serverURL)
 		add("GraphQL Playground: %s/playground", serverURL)
 	} else {
-		// Every request needs the token, so the first address a person opens
-		// carries it. Without it the server answers 401.
+		// The first address a person opens carries the token and signs the
+		// browser in. Without it the server shows the sign-in page.
 		serverURL := cmp.Or(a.publicBase, a.scheme+"://"+net.JoinHostPort(a.networkHost(interfaceAddrs), port))
 		warning := "WARNING: anyone who can reach this port and has the access token can read and change items."
 		if a.agentEnabled() {

@@ -190,6 +190,7 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 		return fmt.Errorf("server error: %w", err)
 	}
 	defer ln.Close()
+	opts.storeRoot = core.Root()
 	access, err := newServeAccess(ln.Addr(), opts)
 	if err != nil {
 		return err
@@ -216,10 +217,13 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 
 	// Create Gin router
 	router := gin.New()
+	// gin would answer /playground/ with a redirect before any guard runs, to a
+	// path without the prefix a proxy stripped.
+	router.RedirectTrailingSlash = false
 
 	// Add middleware
 	router.Use(accessLog(gin.DefaultWriter))
-	router.Use(gin.Recovery())
+	router.Use(recoverPanic)
 
 	// Access guards come first: a refused request takes no WebSocket slot and
 	// reaches no handler.
@@ -233,23 +237,8 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	router.Use(maxBodyMiddleware(maxRequestBodyBytes))
 	router.Use(newConnLimiter(maxWebSocketConnections).Middleware())
 
-	// CORS middleware
-	router.Use(func(c *gin.Context) {
-		origin := c.GetHeader("Origin")
-		if allowed := checker.CORSOrigin(origin); allowed != "" {
-			c.Header("Access-Control-Allow-Origin", allowed)
-			if allowed != "*" {
-				c.Header("Vary", "Origin")
-			}
-		}
-		c.Header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Content-Type")
-		if c.Request.Method == "OPTIONS" {
-			c.AbortWithStatus(204)
-			return
-		}
-		c.Next()
-	})
+	registerSignIn(router, access)
+
 	projectRoot := filepath.Dir(core.Root())
 	h, err := startHub(access, projectRoot)
 	if err != nil {

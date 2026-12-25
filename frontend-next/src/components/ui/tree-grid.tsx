@@ -18,6 +18,8 @@ type TreeGridProps = {
   children: ReactNode;
   /** The keys of the rows (`useTreeKeys`). */
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
+  /** What a list without columns belongs to, as `data-of`. */
+  of?: string;
 };
 
 /**
@@ -25,10 +27,10 @@ type TreeGridProps = {
  * id, the status name and the percentage of its cells give way to the title as it gets narrower, whatever the window. Without `columns`
  * it is a flat list of rows (`role="grid"`, no header row), such as the children of an item.
  */
-export function TreeGrid({ label, columns, children, onKeyDown }: TreeGridProps) {
+export function TreeGrid({ label, of, columns, children, onKeyDown }: TreeGridProps) {
   if (!columns) {
     return (
-      <div role="grid" aria-label={label} className="@container">
+      <div role="grid" aria-label={label} data-of={of} className="@container">
         <div role="rowgroup">{children}</div>
       </div>
     );

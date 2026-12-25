@@ -42,8 +42,11 @@ function focusStart(start: HTMLElement, id: string | null): HTMLElement | null {
 export function focusList(id: string | null): HTMLElement | null {
   const start = document.querySelector<HTMLElement>('[data-start-view]');
   if (start) return focusStart(start, id);
+  // A phone shows one status: where its last card left, the pressed one of the strip stands for it.
   const onBoard =
-    (id && document.querySelector<HTMLElement>(`[data-board-item="${CSS.escape(id)}"] [data-board-target]`)) || document.querySelector<HTMLElement>('[data-board] [data-board-target][tabindex="0"]');
+    (id && document.querySelector<HTMLElement>(`[data-board-item="${CSS.escape(id)}"] [data-board-target]`)) ||
+    document.querySelector<HTMLElement>('[data-board] [data-board-target][tabindex="0"]') ||
+    document.querySelector<HTMLElement>('[data-board] [aria-pressed="true"]');
   if (onBoard) {
     onBoard.focus();
     return onBoard;

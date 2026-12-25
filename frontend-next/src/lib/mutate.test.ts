@@ -1,6 +1,7 @@
 import { CombinedError, type Client } from 'urql';
 import { describe, expect, it, vi } from 'vitest';
 import type { ItemRowFragment } from '@/graphql/generated';
+import { Placement } from '@/graphql/writes/generated';
 import { StaleError } from '@/lib/connection';
 import { BatchError, ConflictError, NoAnswerError, WriteError, createMutator, raise, type Mutator } from '@/lib/mutate';
 
@@ -44,6 +45,7 @@ const calls: Record<Writes, (m: Mutator, etag: string) => Promise<unknown>> = {
   completeItem: (m, etag) => m.completeItem('x-1', etag, { summary: 'done', commit: 'HEAD' }),
   scrapItem: (m, etag) => m.scrapItem('x-1', etag, 'not needed'),
   setParent: (m, etag) => m.setParent('x-1', etag, 'x-2'),
+  placeItem: (m, etag) => m.placeItem('x-1', etag, Placement.Up),
   deleteItem: (m, etag) => m.deleteItem('x-1', etag),
   addBlocking: (m, etag) => m.addBlocking('x-1', etag, 'x-2'),
   removeBlocking: (m, etag) => m.removeBlocking('x-1', etag, 'x-2'),

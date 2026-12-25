@@ -8,6 +8,7 @@ import { useProgress } from '@/lib/progress';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
+import { parentAction, type MoveVerbs } from '@/lib/move-actions';
 import { openParentIds, scopableIds } from '@/lib/scope';
 import { isFiltered } from '@/components/find/facet-state';
 import type { Found } from '@/lib/use-find';
@@ -41,7 +42,7 @@ interface BoardViewProps {
   onShowAll: (status: string) => void;
   onNewItem: () => void;
   /** What the menu of a card asks of the page. */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create'>;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create'> & Pick<MoveVerbs, 'moveToParent'>;
 }
 
 /** The Board view of the items page: one column per status, under the toolbar of the page. It loads on its first use. */
@@ -81,15 +82,18 @@ export default function BoardView({ state, onChange, found, settings, onSettings
 
   const scopable = useMemo(() => scopableIds(all.values()), [all]);
   const openParents = useMemo(() => openParentIds(all.values(), workflow), [all, workflow]);
+  const { moveToParent, ...common } = verbs;
   const menu = (row: Row) =>
     itemActions(row.id, {
-      ...verbs,
+      ...common,
       open: onOpen,
       childless: !openParents.has(row.id),
       scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
       waves: scopable.has(row.id) ? verbs.waves : undefined,
       finished: workflow.status(row.status).archive,
       create: workflow.type(row.type).childTypes?.length === 0 ? undefined : verbs.create,
+      // No "Move": the board does not show the hand order. The way to another parent stands alone.
+      move: [parentAction(row.id, row, workflow.types, moveToParent)],
       connection
     });
 

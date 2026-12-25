@@ -27,7 +27,7 @@ export interface ItemListEntry {
   chips?: readonly RowChip[];
   /** A container's numbers (`useProgress`): the row then shows bar and "61/94". */
   progress?: ComponentProps<typeof ItemRow>['progress'];
-  /** The actions of the item menu. */
+  /** The item menu of the row (`itemActions`). */
   actions?: ComponentProps<typeof ItemRow>['actions'];
   cause?: ItemCause;
 }
@@ -35,6 +35,8 @@ export interface ItemListEntry {
 type ItemListProps = {
   /** The accessible name of the list ("Children", "Blocked by"). */
   label: string;
+  /** The item whose list this is (`data-of`): a move asks whether it is on screen. */
+  of?: string;
   /** The items, in order. */
   entries: readonly ItemListEntry[];
   /** The address of an item: each title is a link, so a click with a modifier or the middle button opens the item in a new tab. */
@@ -58,10 +60,10 @@ type ItemListProps = {
  * Items as a stacked list of ItemRows (list mode: no level, no toggle): type, title, ID, status and the blocked glyph, the
  * cells of the item tables. It is a container: the ID gives way below 24rem, the status name below 48rem. The whole row opens the item.
  */
-export function ItemList({ label, entries, href, current, wrap, stale, tabStop, onOpen }: ItemListProps) {
+export function ItemList({ label, of, entries, href, current, wrap, stale, tabStop, onOpen }: ItemListProps) {
   const stop = (key: string) => (tabStop === undefined ? undefined : tabStop === key);
   return (
-    <TreeGrid label={label}>
+    <TreeGrid label={label} of={of}>
       {entries.map(({ row, chips, progress, actions, cause }) => (
         <Fragment key={row.id}>
           <ItemRow row={row} chips={chips} progress={progress} actions={actions} wrap={wrap} joined={cause !== undefined} href={href?.(row.id)} current={current === row.id} stale={stale} tabbable={stop(row.id)} onOpen={onOpen} />

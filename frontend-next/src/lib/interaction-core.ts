@@ -1,3 +1,4 @@
+import type { Glyph } from './glyphs';
 import { WRITES_OFF, type ConnectionState } from './connection';
 
 /**
@@ -102,8 +103,10 @@ export function allowed(id: string, { status, finished, container, archived = fa
 
 /** An entry of the item menu. */
 export interface ItemAction {
-  id: ItemActionId | CopyId;
+  id: ItemActionId | CopyId | MoveId;
   label: string;
+  /** The glyph of an entry the menu does not know itself. */
+  glyph?: Glyph;
   /** The keys that do the same outside the menu, as the row shows them. */
   keys?: string;
   /** The menu draws a separator before it: a new group starts. */
@@ -117,6 +120,9 @@ export interface ItemAction {
   /** `trigger` is the button that opened the menu: a dialog the action opens gives the focus back to it. */
   run: (trigger: HTMLElement | null) => void;
 }
+
+/** The entries of "Move" and "Move to parent…" (`move-actions.ts`). */
+export type MoveId = 'item.move' | 'item.first' | 'item.up' | 'item.down' | 'item.last' | 'item.unparent' | 'item.parent';
 
 /** The actions of the item menu. */
 export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette' | 'go.start' | 'item.new' | CopyId>;
@@ -146,6 +152,8 @@ export interface ItemActionVerbs {
   unarchive?: (id: string, trigger: HTMLElement | null, title?: string) => void;
   /** Open the form of a new item with this one as parent. Pass it only when the item's type can hold another (the workflow's `childTypes`). */
   create?: (id: string) => void;
+  /** "Move" and "Move to parent…" of this item (`moveActions`): a live item on a host that shows the hand order. */
+  move?: readonly ItemAction[];
   /** Copy the items in a format (`copyItems` of src/lib/copy.ts). */
   copy?: (ids: readonly string[], format: CopyId) => void;
   /** The checked items in list order, when the item is one of several checked: "Copy" then copies all of them. */
@@ -163,12 +171,12 @@ export interface ItemActionVerbs {
 }
 
 /**
- * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", "Show waves", Complete, Scrap, "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
+ * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", "Show waves", Complete, Scrap, "Move", "Move to parent…", "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
  * last (owner pick, beans-o0w9). "Copy N selected", about the checked items, is a group of its own before Delete. An action the rules refuse is left out: Complete and Scrap never stand beside Archive,
  * and an archived item has Show waves, Copy and Unarchive. Every write action is off with the reason while `connection` forbids writes; Complete, Scrap and the moves also while `itemOff` names
  * a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { open, edit, scope, waves, complete, scrap, remove, archive, unarchive, create, copy, selected, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { open, edit, scope, waves, complete, scrap, move, remove, archive, unarchive, create, copy, selected, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const closeOff = off ?? itemOff?.(id);
   // The verbs `scope` and `waves` are there only for an item with children; the menu shows no status name.
@@ -184,6 +192,7 @@ export function itemActions(id: string, { open, edit, scope, waves, complete, sc
   add('go.waves', waves && (() => waves(id)));
   add('item.complete', complete && ((trigger) => complete(id, trigger)), closeOff);
   add('item.scrap', scrap && ((trigger) => scrap(id, trigger)), closeOff);
+  if (move) actions.push(...move.map((entry) => ({ ...entry, disabled: closeOff ?? entry.disabled })));
   const ids = selected ?? [id];
   const copying: ItemAction | undefined = copy && {
     id: 'item.copy',

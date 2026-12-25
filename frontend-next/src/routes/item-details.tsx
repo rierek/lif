@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { ItemContent } from '@/components/item-detail/item-content';
 import type { ItemNav } from '@/components/item-detail/item-link';
 import { ItemSideSheet, type ItemSideSheetProps } from '@/components/item-detail/item-side-sheet';
@@ -8,6 +8,8 @@ import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DrawerSpine } from '@/components/ui/drawer-spine';
 import { SheetStack } from '@/components/ui/sheet-stack';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
+import { moveActions, type MoveVerbs } from '@/lib/move-actions';
+import { orderConfig, siblingGroup, siblingPlaces, type Place } from '@/lib/order';
 import { openParentIds, scopableIds } from '@/lib/scope';
 import { layoutSteps } from '@/lib/sheet-stack';
 import { useItemEdit } from '@/lib/use-item-edit';
@@ -21,8 +23,10 @@ export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'edit
   sheets: 1 | 2;
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
-  /** What the item menu of a sheet asks of the page: Complete, Scrap, Delete (the page opens their dialogs), Archive, Unarchive and "New child". */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'unarchive' | 'create'>;
+  /** What the item menus of a sheet (its head, its child rows) ask of the page: Complete, Scrap, Delete (the page opens their dialogs), Archive, Unarchive, the moves and "New child". */
+  verbs: Pick<ItemActionVerbs, 'copy' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'unarchive' | 'create' | 'itemOff'> & MoveVerbs;
+  /** "Edit" of a child row of step `from`. */
+  onEdit: (id: string, from: number) => void;
   /** The item whose edit form is open, or `null`; only the top step shows a form. */
   editing: string | null;
   /** The pencil of a sheet opens its form (`id`); Save, Discard or Cancel close it (`null`). */
@@ -47,7 +51,7 @@ const clip = (title: string) => (title.length > 30 ? `${title.slice(0, 29)}…` 
  * It holds the edit session of the top step, so the typed values stay when the sheets mount anew (the window crosses the tablet breakpoint).
  * Beside the list the form opens at the whole width; when it closes, the width is as before, unless the person chose one meanwhile.
  */
-export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, editing, onEditingChange, onClose, onKeep, onStep, ...sheet }: ItemDetailsProps) {
+export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, onEdit, editing, onEditingChange, onClose, onKeep, onStep, ...sheet }: ItemDetailsProps) {
   const router = useRouter();
   const { rows } = useSnapshot();
   const connection = useConnectionState();
@@ -72,6 +76,31 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
       before.current = null;
     }
   }, [formOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- once per opening and closing of the form
+  const config = useMemo(() => orderConfig(workflow), [workflow]);
+  // Once per change of the store, not once per row.
+  const scopable = useMemo(() => scopableIds(rows.values()), [rows]);
+  const openParents = useMemo(() => openParentIds(rows.values(), workflow), [rows, workflow]);
+  const { place, unparent, moveToParent, ...common } = verbs;
+  /** The item menu of the head and of each child row. `row`: the live row, or the answer about an archived item. */
+  const menu = (
+    id: string,
+    row: { type: string; status: string; title: string; parentId?: string | null; archived?: boolean; children?: readonly unknown[] } | undefined,
+    at: Place | undefined,
+    more?: Partial<ItemActionVerbs>
+  ) =>
+    itemActions(id, {
+      ...common,
+      ...more,
+      // An archived item has no child in the list: the answer about it says whether it has some.
+      waves: scopable.has(id) || (row?.archived && row.children?.length) ? verbs.waves : undefined,
+      unarchive: verbs.unarchive && ((target, trigger) => verbs.unarchive!(target, trigger, row?.title)),
+      move: row && !row.archived ? moveActions(id, row, at, workflow.types, { place, unparent, moveToParent }) : undefined,
+      create: workflow.type(row?.type ?? '').childTypes?.length === 0 ? undefined : verbs.create,
+      childless: !openParents.has(id),
+      finished: workflow.status(row?.status ?? '').archive,
+      archived: row?.archived,
+      connection
+    });
   const nav = (from: number): ItemNav => ({
     href: (to) => router.buildLocation({ to: '.', search: (prev) => ({ ...prev, item: [to] }) }).href,
     open: (to) => onStep(to, from),
@@ -81,19 +110,10 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
     <ItemSideSheet
       {...sheet}
       id={path[index]}
-      actions={(row) =>
-        itemActions(path[index], {
-          ...verbs,
-          // An archived item has no child in the list: the answer about it says whether it has some.
-          waves: scopableIds(rows.values()).has(path[index]) || (row?.archived && row.children?.length) ? verbs.waves : undefined,
-          unarchive: verbs.unarchive && ((id, trigger) => verbs.unarchive!(id, trigger, row?.title)),
-          create: workflow.type(row?.type ?? '').childTypes?.length === 0 ? undefined : verbs.create,
-          childless: !openParentIds(rows.values(), workflow).has(path[index]),
-          finished: workflow.status(row?.status ?? '').archive,
-          archived: row?.archived,
-          connection
-        })
-      }
+      actions={(row) => {
+        const live = rows.get(path[index]);
+        return menu(path[index], row, live && siblingPlaces(siblingGroup(rows, live, config)).get(live.id));
+      }}
       edit={index === top ? edit : undefined}
       // The host makes the sheet of an older step the newest first: only the top step holds a form.
       onEditingChange={(open) => onEditingChange(open ? path[index] : null)}
@@ -108,7 +128,21 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
       trail={trail}
       onClose={(how) => (how === 'button' ? onKeep(index) : onClose())}
     >
-      {(detail) => <ItemContent key={path[index]} id={path[index]} nav={nav(index)} detail={detail} />}
+      {(detail) => (
+        <ItemContent
+          key={path[index]}
+          id={path[index]}
+          nav={nav(index)}
+          detail={detail}
+          childMenu={(row, at) =>
+            menu(row.id, row, at, {
+              open: nav(index).open,
+              edit: (id) => onEdit(id, index),
+              scope: scopable.has(row.id) ? onScope : undefined
+            })
+          }
+        />
+      )}
     </ItemSideSheet>
   );
   const back = (index: number) => () => onKeep(index + 1);

@@ -100,7 +100,7 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
             <Button appearance="ghost" size="small" icon={expanded ? Minimize2 : Maximize2} label={expanded ? 'Collapse' : 'Expand'} onClick={() => onExpandedChange(!expanded)} />
             <DrawerClose render={<Button appearance="ghost" size="small" icon={X} label="Close" />} />
           </div>
-          <DrawerTitle ref={heading} tabIndex={-1} className={`mt-1 wrap-break-word ${HEADING}`}>
+          <DrawerTitle ref={heading} tabIndex={-1} data-sheet-title="" className={`mt-1 wrap-break-word ${HEADING}`}>
             {title}
           </DrawerTitle>
           {meta && <div className="mt-1">{meta}</div>}

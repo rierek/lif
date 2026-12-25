@@ -79,6 +79,25 @@ const indexIn = (list: readonly string[], value: string) => {
   return at < 0 ? list.length : at;
 };
 
+/**
+ * Whether the Roadmap without a sort draws two siblings of one status in different groups, by the rank of their types or in a set of
+ * leaves: a move of one past the other then changes no row.
+ */
+export function roadmapApart(rows: ReadonlyMap<string, Row>, workflow: Workflow): (a: Row, b: Row) => boolean {
+  const t = traitsOf(workflow);
+  const parents = new Set<string>();
+  for (const row of rows.values()) if (row.parentId) parents.add(row.parentId);
+  const inSets = (row: Row) => row.type !== t.defaultType && t.rank(row.type) === LEAF_RANK && !parents.has(row.id);
+  /** The type of the set a row stands in (`leafSets`), else nothing. */
+  const set = (row: Row) => {
+    if (!inSets(row)) return '';
+    let count = 0;
+    for (const other of rows.values()) if (other.parentId === row.parentId && other.type === row.type && inSets(other)) count++;
+    return count > 1 ? row.type : '';
+  };
+  return (a, b) => t.rank(a.type) !== t.rank(b.type) || set(a) !== set(b);
+}
+
 /** Higher-rank types first (epics before features before work), then lif's own order: status, manual order, priority, title. */
 function naturalOf(t: Traits) {
   return (a: RoadmapNode, b: RoadmapNode): number => {

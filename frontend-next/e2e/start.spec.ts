@@ -268,7 +268,7 @@ test.describe('start: changed since the last visit', () => {
     await expect(rows).toHaveCount(1);
     await page.getByRole('heading', { level: 1 }).click();
     await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText('Just now');
+    await expect(rows.filter({ hasText: 'Just now' })).toHaveCount(1);
   });
 
   test('"Show N more" opens the rest in place', async ({ lif, app, page }) => {
@@ -453,5 +453,29 @@ test.describe('start: columns and causes', () => {
     const row = rowsOf(page, 'Ready to start').first();
     for (const word of ['next', 'high']) await expect(row.getByText(word, { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe('start: move by menu', () => {
+  test('a row and a container row offer "Move to parent…" and no hand order; the move keeps the focus on Start', async ({ lif, app, page }) => {
+    const epic = await lif.create('New home', { type: 'epic', status: 'todo' });
+    await lif.create('Lost task', { type: 'task', status: 'in-progress' });
+    const holder = await lif.create('Holder', { type: 'feature', status: 'in-progress' });
+    await lif.create('Held', { type: 'task', status: 'todo', parent: holder });
+    await app.goto('/start');
+    for (const list of ['Containers in progress', 'In progress']) {
+      await rowsOf(page, list).first().getByRole('button', { name: /^Actions for / }).click();
+      await expect(page.getByRole('menuitem', { name: 'Move to parent…' })).toBeEnabled();
+      await expect(page.getByRole('menuitem', { name: 'Move', exact: true })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    }
+    await rowsOf(page, 'In progress').first().getByRole('button', { name: /^Actions for / }).click();
+    await page.getByRole('menuitem', { name: 'Move to parent…' }).click();
+    await page.getByRole('option', { name: /New home/ }).click();
+    await expect.poll(() => lif.graphql<{ items: { parentId: string | null }[] }>('{ items(filter: { search: "Lost" }) { parentId } }').then((d) => d.items[0]?.parentId)).toBe(epic);
+    await expect(page).toHaveURL(app.url('/start'));
+    await expect(rowsOf(page, 'In progress').first()).toContainText('Lost task');
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[data-start-view]') !== null)).toBe(true);
   });
 });

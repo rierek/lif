@@ -59,6 +59,11 @@ describe('ancestors', () => {
 });
 
 describe('children', () => {
+  it('puts a hand order before the title, within a status', () => {
+    const rows = store(row('a', { parentId: 'p', title: 'Alpha', order: 'b' }), row('b', { parentId: 'p', title: 'Zulu', order: 'a' }));
+    expect(children(rows, 'p', config).map((r) => r.id)).toEqual(['b', 'a']);
+  });
+
   it('returns the direct children only, in the default order', () => {
     const rows = store(
       row('p'),

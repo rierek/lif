@@ -17,6 +17,7 @@ import { useBreakpoint } from '@/lib/breakpoints';
 import { shareChecked } from '@/lib/bulk-selection';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
+import { parentAction, type MoveVerbs } from '@/lib/move-actions';
 import { sortItems } from '@/lib/order';
 import { useProgress } from '@/lib/progress';
 import { useRowActions } from '@/lib/row-actions';
@@ -48,7 +49,7 @@ interface StartViewProps {
   /** "Scope to this item" of a row menu: the list of Items. */
   onScope: (id: string) => void;
   /** What the menu of a row asks of the page. */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create'>;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create' | 'itemOff'> & Pick<MoveVerbs, 'moveToParent'>;
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -70,7 +71,8 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   const finished = useMemo(() => (workflow.ready ? workflow.statuses.filter((s) => s.archive).map((s) => s.name) : undefined), [workflow]);
   const blockers = useBlockers(finished);
   const rowActions = useRowActions(all, verbs, onScope, connection);
-  const actions = (row: Row) => itemActions(row.id, rowActions(row));
+  // "Move to parent…" without the submenu "Move": Start does not show the hand order.
+  const actions = (row: Row) => itemActions(row.id, { ...rowActions(row), move: [parentAction(row.id, row, workflow.types, verbs.moveToParent)] });
   useReturnFocus(itemId, held);
   // No row is checked here: keys and palette act on the focused row or the open item.
   useEffect(() => shareChecked([]), []);

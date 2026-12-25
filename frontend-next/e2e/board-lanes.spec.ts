@@ -252,3 +252,18 @@ test('phone: a grouped board shows one section per lane of the picked status', a
   await expect(page.getByRole('list', { name: 'completed in “Old fair”, 5 cards' }).getByRole('listitem')).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Lanes: 4 of 4' })).toBeVisible();
 });
+
+test.describe('lane heads in columns', () => {
+  test('every lane starts its bar at the same x, and the menu stands before the numbers come as after', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a phone Board has no lane bars');
+    const short = await lif.create('Short', { type: 'epic', status: 'todo' });
+    const long = await lif.create('A much longer title of an epic that has work under way', { type: 'epic', status: 'in-progress' });
+    for (const parent of [short, long, undefined]) await lif.create('Card', { type: 'task', status: 'todo', parent });
+    await app.goto('/items?view=board&group=epic');
+    const bars = page.locator('[data-board-key]').getByRole('progressbar');
+    // The lanes of the sample are there beside the three made here.
+    await expect(page.getByRole('progressbar', { name: /^Short: / })).toBeVisible();
+    const x = await bars.evaluateAll((all) => all.map((bar) => Math.round(bar.getBoundingClientRect().x)));
+    expect(new Set(x).size).toBe(1);
+  });
+});

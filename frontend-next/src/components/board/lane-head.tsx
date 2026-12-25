@@ -6,6 +6,7 @@ import { StatusLabel } from '@/components/item/status-label';
 import { TypeGlyph } from '@/components/item/type-glyph';
 import { Button } from '@/components/ui/button';
 import { ProgressBar } from '@/components/ui/progress-bar';
+import { cn } from '@/lib/utils';
 import { Text } from '@/components/ui/text';
 import { LANE_HEAD, type LaneHeading } from '@/lib/board';
 import type { ItemAction } from '@/lib/interaction-core';
@@ -50,7 +51,7 @@ export const LaneHead = memo(function LaneHead({ heading: { label, item, priorit
           title={label}
           tabIndex={tabbable ? 0 : -1}
           onClick={onToggle}
-          className="min-w-0 shrink justify-start px-1 text-text aria-[current]:bg-inset"
+          className={cn('min-w-0 shrink justify-start px-1 text-text aria-[current]:bg-inset', !narrow && 'w-80')}
         >
           {item && <TypeGlyph type={item.type} decorative />}
           {type !== undefined && <TypeGlyph type={type} decorative />}
@@ -61,23 +62,21 @@ export const LaneHead = memo(function LaneHead({ heading: { label, item, priorit
           {/* The words of the visible name stay apart, so the accessible name holds them. */}{' '}
           <Text variant="description">{count}</Text>
         </Button>
-        {item && (
+        {/* Wide, every head keeps the same slots, also those without a status or a menu: the bars stand in one column. */}
+        {(item || !narrow) && (
           // Only the title gives way: a status name with a hyphen would break.
-          <span className="flex shrink-0">
-            <StatusLabel status={item.status} glyphOnly={narrow} />
-          </span>
+          <span className={cn('flex shrink-0', !narrow && 'w-28')}>{item && <StatusLabel status={item.status} glyphOnly={narrow} />}</span>
         )}
         <span className={narrow ? 'sr-only' : 'flex w-24 shrink-0'}>
           {total ? <ProgressBar done={done!} total={total} label={`${label}: ${done} of ${total} done`} /> : null}
         </span>
-        <Text variant="meta" nowrap>
-          {total === 0 ? '–' : total !== undefined && `${done}/${total}${narrow ? '' : ' done'}`}
-        </Text>
-        {item && actions && (
-          <span className="flex shrink-0">
-            <ItemMenu title={label} actions={actions} size="small" tabbable={tabbable} />
-          </span>
-        )}
+        {/* Its width is there before the numbers, so the menu does not move when they come. */}
+        <span className={cn('flex shrink-0', !narrow && 'w-20')}>
+          <Text variant="meta" nowrap>
+            {total === 0 ? '–' : total !== undefined && `${done}/${total}${narrow ? '' : ' done'}`}
+          </Text>
+        </span>
+        {((item && actions) || !narrow) && <span className="flex w-6 shrink-0">{item && actions && <ItemMenu title={label} actions={actions} size="small" tabbable={tabbable} />}</span>}
       </div>
     </div>
   );

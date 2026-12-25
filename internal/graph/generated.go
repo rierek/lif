@@ -15,6 +15,7 @@ import (
 
 	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/introspection"
+	"github.com/rierek/lif/pkg/integrity"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
@@ -153,6 +154,20 @@ type ComplexityRoot struct {
 		LinkType func(childComplexity int) int
 	}
 
+	Integrity struct {
+		Findings     func(childComplexity int) int
+		IssueCount   func(childComplexity int) int
+		WarningCount func(childComplexity int) int
+	}
+
+	IntegrityFinding struct {
+		Fixable func(childComplexity int) int
+		ItemIDs func(childComplexity int) int
+		Rule    func(childComplexity int) int
+		Text    func(childComplexity int) int
+		Warning func(childComplexity int) int
+	}
+
 	Item struct {
 		ActiveBlockers     func(childComplexity int) int
 		Attachments        func(childComplexity int) int
@@ -258,6 +273,7 @@ type ComplexityRoot struct {
 		FileChanges           func(childComplexity int, path *string) int
 		FileDiff              func(childComplexity int, filePath string, staged bool, path *string) int
 		HasDirtyItems         func(childComplexity int) int
+		Integrity             func(childComplexity int) int
 		IsRunning             func(childComplexity int, workspaceID string) int
 		Item                  func(childComplexity int, id string) int
 		ItemIds               func(childComplexity int, filter *model.ItemFilter) int
@@ -313,6 +329,7 @@ type ComplexityRoot struct {
 	Subscription struct {
 		ActiveAgentStatuses func(childComplexity int) int
 		AgentSessionChanged func(childComplexity int, itemID string) int
+		IntegrityChanged    func(childComplexity int) int
 		ItemChanged         func(childComplexity int, includeInitial *bool, includeArchived *bool) int
 		ItemCountsChanged   func(childComplexity int, filters []*model.ItemFilter) int
 		ItemIdsChanged      func(childComplexity int, filter *model.ItemFilter) int
@@ -460,6 +477,7 @@ type QueryResolver interface {
 	CopyText(ctx context.Context, ids []string, format model.CopyFormat) (string, error)
 	Waves(ctx context.Context, id string) (*model.Waves, error)
 	Progress(ctx context.Context) ([]*roadmap.Progress, error)
+	Integrity(ctx context.Context) (*integrity.Report, error)
 }
 type SubscriptionResolver interface {
 	ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error)
@@ -470,6 +488,7 @@ type SubscriptionResolver interface {
 	ItemIdsChanged(ctx context.Context, filter *model.ItemFilter) (<-chan []string, error)
 	ItemCountsChanged(ctx context.Context, filters []*model.ItemFilter) (<-chan []*int, error)
 	ProgressChanged(ctx context.Context) (<-chan []*roadmap.Progress, error)
+	IntegrityChanged(ctx context.Context) (<-chan *integrity.Report, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
@@ -882,6 +901,56 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.IncomingLink.LinkType(childComplexity), true
+
+	case "Integrity.findings":
+		if e.ComplexityRoot.Integrity.Findings == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Integrity.Findings(childComplexity), true
+	case "Integrity.issueCount":
+		if e.ComplexityRoot.Integrity.IssueCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Integrity.IssueCount(childComplexity), true
+	case "Integrity.warningCount":
+		if e.ComplexityRoot.Integrity.WarningCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Integrity.WarningCount(childComplexity), true
+
+	case "IntegrityFinding.fixable":
+		if e.ComplexityRoot.IntegrityFinding.Fixable == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IntegrityFinding.Fixable(childComplexity), true
+	case "IntegrityFinding.itemIds":
+		if e.ComplexityRoot.IntegrityFinding.ItemIDs == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IntegrityFinding.ItemIDs(childComplexity), true
+	case "IntegrityFinding.rule":
+		if e.ComplexityRoot.IntegrityFinding.Rule == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IntegrityFinding.Rule(childComplexity), true
+	case "IntegrityFinding.text":
+		if e.ComplexityRoot.IntegrityFinding.Text == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IntegrityFinding.Text(childComplexity), true
+	case "IntegrityFinding.warning":
+		if e.ComplexityRoot.IntegrityFinding.Warning == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IntegrityFinding.Warning(childComplexity), true
 
 	case "Item.activeBlockers":
 		if e.ComplexityRoot.Item.ActiveBlockers == nil {
@@ -1642,6 +1711,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.HasDirtyItems(childComplexity), true
+	case "Query.integrity":
+		if e.ComplexityRoot.Query.Integrity == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.Integrity(childComplexity), true
 
 	case "Query.isRunning":
 		if e.ComplexityRoot.Query.IsRunning == nil {
@@ -1911,6 +1986,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Subscription.AgentSessionChanged(childComplexity, args["itemId"].(string)), true
+	case "Subscription.integrityChanged":
+		if e.ComplexityRoot.Subscription.IntegrityChanged == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Subscription.IntegrityChanged(childComplexity), true
 	case "Subscription.itemChanged":
 		if e.ComplexityRoot.Subscription.ItemChanged == nil {
 			break
@@ -2500,6 +2581,34 @@ func (ec *executionContext) childFields_IncomingLink(ctx context.Context, field 
 		return ec.fieldContext_IncomingLink_item(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type IncomingLink", field.Name)
+}
+
+func (ec *executionContext) childFields_Integrity(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "issueCount":
+		return ec.fieldContext_Integrity_issueCount(ctx, field)
+	case "warningCount":
+		return ec.fieldContext_Integrity_warningCount(ctx, field)
+	case "findings":
+		return ec.fieldContext_Integrity_findings(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Integrity", field.Name)
+}
+
+func (ec *executionContext) childFields_IntegrityFinding(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "rule":
+		return ec.fieldContext_IntegrityFinding_rule(ctx, field)
+	case "itemIds":
+		return ec.fieldContext_IntegrityFinding_itemIds(ctx, field)
+	case "text":
+		return ec.fieldContext_IntegrityFinding_text(ctx, field)
+	case "fixable":
+		return ec.fieldContext_IntegrityFinding_fixable(ctx, field)
+	case "warning":
+		return ec.fieldContext_IntegrityFinding_warning(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type IntegrityFinding", field.Name)
 }
 
 func (ec *executionContext) childFields_Item(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -5583,6 +5692,199 @@ func (ec *executionContext) fieldContext_IncomingLink_item(_ context.Context, fi
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _Integrity_issueCount(ctx context.Context, field graphql.CollectedField, obj *integrity.Report) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Integrity_issueCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.IssueCount(), nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Integrity_issueCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Integrity", field, true, false, "Int")
+}
+
+func (ec *executionContext) _Integrity_warningCount(ctx context.Context, field graphql.CollectedField, obj *integrity.Report) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Integrity_warningCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WarningCount(), nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Integrity_warningCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Integrity", field, true, false, "Int")
+}
+
+func (ec *executionContext) _Integrity_findings(ctx context.Context, field graphql.CollectedField, obj *integrity.Report) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Integrity_findings(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Findings, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []integrity.Finding) graphql.Marshaler {
+			return ec.marshalNIntegrityFinding2ᚕgithubᚗcomᚋrierekᚋlifᚋpkgᚋintegrityᚐFindingᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Integrity_findings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Integrity",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_IntegrityFinding(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _IntegrityFinding_rule(ctx context.Context, field graphql.CollectedField, obj *integrity.Finding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IntegrityFinding_rule(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Rule, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IntegrityFinding_rule(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IntegrityFinding", field, false, false, "String")
+}
+
+func (ec *executionContext) _IntegrityFinding_itemIds(ctx context.Context, field graphql.CollectedField, obj *integrity.Finding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IntegrityFinding_itemIds(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ItemIDs, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNID2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IntegrityFinding_itemIds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IntegrityFinding", field, false, false, "ID")
+}
+
+func (ec *executionContext) _IntegrityFinding_text(ctx context.Context, field graphql.CollectedField, obj *integrity.Finding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IntegrityFinding_text(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Text, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IntegrityFinding_text(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IntegrityFinding", field, false, false, "String")
+}
+
+func (ec *executionContext) _IntegrityFinding_fixable(ctx context.Context, field graphql.CollectedField, obj *integrity.Finding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IntegrityFinding_fixable(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Fixable, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IntegrityFinding_fixable(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IntegrityFinding", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _IntegrityFinding_warning(ctx context.Context, field graphql.CollectedField, obj *integrity.Finding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IntegrityFinding_warning(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Warning, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IntegrityFinding_warning(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IntegrityFinding", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _Item_id(ctx context.Context, field graphql.CollectedField, obj *item.Item) (ret graphql.Marshaler) {
@@ -9298,6 +9600,38 @@ func (ec *executionContext) fieldContext_Query_progress(_ context.Context, field
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_integrity(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_integrity(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().Integrity(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *integrity.Report) graphql.Marshaler {
+			return ec.marshalNIntegrity2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋintegrityᚐReport(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_integrity(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Integrity(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query___type(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -10045,6 +10379,38 @@ func (ec *executionContext) fieldContext_Subscription_progressChanged(_ context.
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_ContainerProgress(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Subscription_integrityChanged(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
+	return graphql.ResolveFieldStream(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Subscription_integrityChanged(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Subscription().IntegrityChanged(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *integrity.Report) graphql.Marshaler {
+			return ec.marshalNIntegrity2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋintegrityᚐReport(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Subscription_integrityChanged(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Subscription",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Integrity(ctx, field)
 		},
 	}
 	return fc, nil
@@ -13471,6 +13837,102 @@ func (ec *executionContext) _IncomingLink(ctx context.Context, sel ast.Selection
 	return out
 }
 
+var integrityImplementors = []string{"Integrity"}
+
+func (ec *executionContext) _Integrity(ctx context.Context, sel ast.SelectionSet, obj *integrity.Report) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, integrityImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Integrity")
+		case "issueCount":
+			out.Values[i] = ec._Integrity_issueCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "warningCount":
+			out.Values[i] = ec._Integrity_warningCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "findings":
+			out.Values[i] = ec._Integrity_findings(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var integrityFindingImplementors = []string{"IntegrityFinding"}
+
+func (ec *executionContext) _IntegrityFinding(ctx context.Context, sel ast.SelectionSet, obj *integrity.Finding) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, integrityFindingImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("IntegrityFinding")
+		case "rule":
+			out.Values[i] = ec._IntegrityFinding_rule(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "itemIds":
+			out.Values[i] = ec._IntegrityFinding_itemIds(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "text":
+			out.Values[i] = ec._IntegrityFinding_text(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "fixable":
+			out.Values[i] = ec._IntegrityFinding_fixable(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "warning":
+			out.Values[i] = ec._IntegrityFinding_warning(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var itemImplementors = []string{"Item"}
 
 func (ec *executionContext) _Item(ctx context.Context, sel ast.SelectionSet, obj *item.Item) graphql.Marshaler {
@@ -14296,6 +14758,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_progress(ctx, field)
 				})
+		case "integrity":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_integrity(ctx, field)
+				})
 		case "__type":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___type(ctx, field)
@@ -14571,6 +15039,8 @@ func (ec *executionContext) _Subscription(ctx context.Context, sel ast.Selection
 		return ec._Subscription_itemCountsChanged(ctx, fields[0])
 	case "progressChanged":
 		return ec._Subscription_progressChanged(ctx, fields[0])
+	case "integrityChanged":
+		return ec._Subscription_integrityChanged(ctx, fields[0])
 	default:
 		panic("unknown field " + strconv.Quote(fields[0].Name))
 	}
@@ -15706,6 +16176,34 @@ func (ec *executionContext) marshalNInt2ᚕᚖint(ctx context.Context, sel ast.S
 	ret := make(graphql.Array, len(v))
 	for i := range v {
 		ret[i] = ec.marshalOInt2ᚖint(ctx, sel, v[i])
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNIntegrity2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋintegrityᚐReport(ctx context.Context, sel ast.SelectionSet, v *integrity.Report) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "Integrity!")
+		return graphql.Null
+	}
+	return ec._Integrity(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNIntegrityFinding2githubᚗcomᚋrierekᚋlifᚋpkgᚋintegrityᚐFinding(ctx context.Context, sel ast.SelectionSet, v integrity.Finding) graphql.Marshaler {
+	return ec._IntegrityFinding(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNIntegrityFinding2ᚕgithubᚗcomᚋrierekᚋlifᚋpkgᚋintegrityᚐFindingᚄ(ctx context.Context, sel ast.SelectionSet, v []integrity.Finding) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNIntegrityFinding2githubᚗcomᚋrierekᚋlifᚋpkgᚋintegrityᚐFinding(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
 	}
 
 	return ret

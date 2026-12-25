@@ -170,7 +170,7 @@ func TestCheckFindingsOfAStore(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("findings = %+v\nwant %+v", got, want)
 	}
-	if issues, warnings := report.Counts(); issues != 4 || warnings != 1 {
-		t.Errorf("Counts() = %d, %d, want 4 issues and 1 warning", issues, warnings)
+	if issues, warnings := report.IssueCount(), report.WarningCount(); issues != 4 || warnings != 1 {
+		t.Errorf("counts = %d, %d, want 4 issues and 1 warning", issues, warnings)
 	}
 }

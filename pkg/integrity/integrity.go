@@ -19,7 +19,7 @@ import (
 
 // Rule is the stable name of one check. Names are part of the API: add new ones,
 // do not rename.
-type Rule string
+type Rule = string
 
 // The rules on the configuration and on the fields of items.
 const (
@@ -98,17 +98,18 @@ func (r Report) Texts(rules ...Rule) []string {
 	return out
 }
 
-// Counts returns the number of issues, which make `lif check` fail, and of
-// warnings.
-func (r Report) Counts() (issues, warnings int) {
+// IssueCount is the number of findings that make `lif check` fail.
+func (r Report) IssueCount() int { return len(r.Findings) - r.WarningCount() }
+
+// WarningCount is the number of policy findings.
+func (r Report) WarningCount() int {
+	n := 0
 	for _, f := range r.Findings {
 		if f.Warning {
-			warnings++
-		} else {
-			issues++
+			n++
 		}
 	}
-	return issues, warnings
+	return n
 }
 
 // Check judges the store of core under cfg. Commit hashes are looked up in the

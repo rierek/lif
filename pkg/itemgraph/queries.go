@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/rierek/lif/internal/gitutil"
+	"github.com/rierek/lif/pkg/integrity"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph/model"
@@ -193,4 +194,12 @@ func (r *CoreResolver) MainBranch(ctx context.Context, projectRoot string) (stri
 // roadmap.ContainerProgress), from one read of the store.
 func (r *CoreResolver) Progress() []*roadmap.Progress {
 	return roadmap.ContainerProgress(r.validationConfig(), r.Core.All())
+}
+
+// Integrity runs the rules of `lif check` on the store (see integrity.Check),
+// with commit hashes looked up in the project's repository.
+func (r *CoreResolver) Integrity() *integrity.Report {
+	cfg := r.validationConfig()
+	report := integrity.Check(r.Core, cfg, cfg.ConfigDir())
+	return &report
 }

@@ -197,6 +197,46 @@ type Query {
   `lif progress` and `lif milestones`; see ContainerProgress.
   """
   progress: [ContainerProgress!]!
+
+  """
+  What `lif check` finds in the configuration, the links, the attachments and
+  the field policy. It only reads: repairs stay with `lif check --fix`. The
+  warnings about legacy store names are not part of it.
+  """
+  integrity: Integrity!
+}
+
+"""
+The findings of one check of the store.
+"""
+type Integrity {
+  "Findings that make `lif check` fail"
+  issueCount: Int!
+  "Policy findings, which make `lif check` fail only with --strict"
+  warningCount: Int!
+  "In the order `lif check` reports them"
+  findings: [IntegrityFinding!]!
+}
+
+type IntegrityFinding {
+  """
+  Stable name of the broken rule. On the configuration and item fields:
+  default-type, unknown-type, unknown-status, unknown-priority, invalid-tag,
+  invalid-parent, file-id-mismatch, duplicate-id, default-effort, theme,
+  default-priority, default-tags, status-color, type-color,
+  prefix-consistency. On links and attachments: broken-link, self-link, cycle,
+  attachment-orphan. Warnings: required-field, commit-not-found,
+  commit-unverified, redundant-edge, parentless. Later versions may add names.
+  """
+  rule: String!
+  "The items concerned; empty for a finding on the configuration or the store as a whole"
+  itemIds: [ID!]!
+  "The finding as `lif check` words it"
+  text: String!
+  "`lif check --fix` repairs it"
+  fixable: Boolean!
+  "A policy finding, counted in warningCount"
+  warning: Boolean!
 }
 
 """
@@ -391,6 +431,14 @@ type Subscription {
   whole list again whenever a change alters it (once per change batch at most).
   """
   progressChanged: [ContainerProgress!]!
+
+  """
+  Subscribe to what the query integrity returns: the current report first, then
+  a new one whenever a change to the items alters it (once per change batch at
+  most). A change outside the item files, to an attachment directory or the
+  git history, shows with the next item change.
+  """
+  integrityChanged: Integrity!
 }
 
 """

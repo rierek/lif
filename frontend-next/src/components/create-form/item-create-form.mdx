@@ -7,7 +7,7 @@ import * as Stories from './item-create-form.stories';
 
 ## Purpose
 
-The form of a new item: the fields of the edit form with Status and the ID prefix, and a foot with the state line, Cancel, "Create another" and "Create". It holds no write: the host gives the values and creates the item with all of them in one `createItem`.
+The form of a new item: the fields of the edit form with Status and the ID prefix, and a foot with the state line, "Create another", Cancel and "Create". It holds no write: the host gives the values and creates the item with all of them in one `createItem`.
 
 ## Preview
 
@@ -35,7 +35,7 @@ flowchart LR
   ItemFormFields["ItemFormFields (Organism)"]
   ItemFormFields --> ItemCreateForm
   Stack["Stack (Layout)"]
-  Stack -->|"align=start"| ItemCreateForm
+  Stack -->|"direction=row, align=start"| ItemCreateForm
   Text["Text (Atom)"]
   Text -->|"variant=meta, tone=danger"| ItemCreateForm
   TextField["TextField (Atom)"]
@@ -87,7 +87,7 @@ None recorded.
 
 #### Decisions & Information
 
-The line above the fields names the item and opens it. It is a live region that is there before it has text, so the text is announced; the fields mount anew below it and the title takes the focus.
+The line above the fields names the item and opens it. A refused create or a lost answer takes it away until the next create, so that it is not read as that one. It is a live region that is there before it has text, so the text is announced; the fields mount anew below it and the title takes the focus.
 
 ### Refused
 

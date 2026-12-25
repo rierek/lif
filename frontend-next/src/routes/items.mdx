@@ -361,6 +361,12 @@ A series of new items with "Create another": the next form keeps type, priority,
 
 <Canvas of={Stories.interactionCreateAnother} />
 
+In such a series a changed carried field asks before leaving, and a start from outside is a new form with the box off:
+
+<Canvas of={Stories.interactionCreateAnotherLeave} />
+
+<Canvas of={Stories.interactionCreateAnotherOutside} />
+
 ## URL and data
 
 - `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the stack of open items (`item=<id>&item=<id>`, the first step first; one `item` is the old single link).

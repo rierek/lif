@@ -131,8 +131,8 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
             round={session.round}
             another={session.another}
             onAnotherChange={session.setAnother}
-            created={start.previous}
-            onOpenCreated={() => void openItem(start.previous!.id)}
+            created={session.created}
+            onOpenCreated={() => void openItem(session.created!.id)}
             label={label}
             values={session.values}
             parent={session.parent}

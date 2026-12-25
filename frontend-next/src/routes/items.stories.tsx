@@ -347,3 +347,73 @@ export const interactionCreateAnother: Story = {
     await expect(screen.queryByRole('dialog', { name: 'Discard changes?' })).toBeNull();
   }
 };
+
+/** The form of a series after its first item, with the box ticked and the carried tag "design". */
+const secondOfSeries = async () => {
+  const form = await screen.findByRole('form', { name: 'New item' }, LAZY);
+  const title = () => within(form).getByRole('textbox', { name: 'Title' });
+  const another = () => within(form).getByRole('checkbox', { name: 'Create another' });
+  await userEvent.click(another());
+  await userEvent.click(within(form).getByRole('button', { name: 'Add tag' }));
+  await userEvent.type(await screen.findByRole('combobox', { name: 'Add a tag' }), 'design');
+  await userEvent.click(await screen.findByRole('option', { name: 'design' }));
+  await userEvent.type(title(), 'First of a series{Enter}');
+  await waitFor(() => expect(title()).toHaveValue(''), LAZY);
+  return { form, title, another };
+};
+
+/** A change of a carried field is typed input and leaving asks; taken back, it is not. */
+export const interactionCreateAnotherLeave: Story = {
+  parameters: { app: { url: '/items?new=1' } },
+  play: async () => {
+    const { form } = await secondOfSeries();
+    const cancel = () => userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    const asks = async () => {
+      await cancel();
+      const ask = await screen.findByRole('dialog', { name: 'Discard changes?' });
+      await userEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Discard changes?' })).toBeNull());
+    };
+    const addTag = async () => {
+      await userEvent.click(within(form).getByRole('button', { name: 'Add tag' }));
+      await userEvent.type(await screen.findByRole('combobox', { name: 'Add a tag' }), 'design');
+      await userEvent.click(await screen.findByRole('option', { name: 'design' }));
+    };
+    const pickPriority = async (name: string) => {
+      await userEvent.click(within(form).getByRole('button', { name: /^Priority: / }));
+      await userEvent.click(await screen.findByRole('menuitemradio', { name }));
+    };
+
+    await userEvent.click(within(form).getByRole('button', { name: 'Remove tag design' }));
+    await asks();
+    await addTag();
+    const { priority } = workflow.createDefaults;
+    await pickPriority(workflow.priorities.at(-1)!.name);
+    await asks();
+    await pickPriority(priority);
+    await cancel();
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'New item' })).toBeNull());
+    await expect(screen.queryByRole('dialog', { name: 'Discard changes?' })).toBeNull();
+  }
+};
+
+/** A start from outside ("add:" of the palette) into the open form of a series is a new form: box off, "More" closed, no line. */
+export const interactionCreateAnotherOutside: Story = {
+  parameters: { app: { url: '/items?new=1' } },
+  play: async () => {
+    const { form, title, another } = await secondOfSeries();
+    const more = () => within(form).getByRole('button', { name: 'More' });
+    await userEvent.click(more());
+    await expect(more()).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.keyboard('{Control>}k{/Control}');
+    const palette = await screen.findByRole('dialog', { name: 'Find an item or action' }, LAZY);
+    await userEvent.type(within(palette).getByRole('combobox'), 'add: Outside');
+    await within(palette).findByRole('option', { name: /Outside/ });
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(title()).toHaveValue('Outside'), LAZY);
+    await expect(another()).not.toBeChecked();
+    await expect(more()).toHaveAttribute('aria-expanded', 'false');
+    await expect(within(form).queryByRole('button', { name: 'Remove tag design' })).toBeNull();
+    await expect(form.querySelector('[aria-live="polite"][aria-atomic]')).toBeEmptyDOMElement();
+  }
+};

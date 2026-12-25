@@ -44,6 +44,8 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   const { rows } = useSnapshot();
   const [patch, setPatch] = useState<ItemPatch>(() => typedBy(start));
   const [another, setAnother] = useState(() => start.previous !== undefined);
+  // A create of this start failed: the line about the item before goes, so that it is not read as this one, until the next start.
+  const [failed, setFailed] = useState(false);
   const [prefix, setPrefix] = useState('');
   const [added, setAdded] = useState<readonly string[]>([]);
   const [sending, setSending] = useState(false);
@@ -178,6 +180,7 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
       setAsked(null);
       setUnanswered(unknown);
       setError(message);
+      setFailed(true);
       setAttention((n) => n + 1);
       return false;
     } finally {
@@ -215,6 +218,7 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     setAdded([]);
     setSending(false);
     setError(null);
+    setFailed(false);
     setUnanswered(false);
     setAsked(null);
   };
@@ -222,6 +226,8 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   return {
     another,
     setAnother,
+    /** The item the form names as created just before, if it still should. */
+    created: failed ? undefined : previous,
     refused,
     values,
     parent,

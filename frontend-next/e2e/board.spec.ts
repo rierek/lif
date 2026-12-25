@@ -134,7 +134,8 @@ test.describe('desk', () => {
     await (await new ItemToolbarPage(page).openSearch()).fill('hall');
     await expect(card(page, 'Stalls')).toHaveCount(0);
     await card(page, 'Book the hall').click();
-    await expect(drawer(page)).toBeVisible();
+    // The drawer takes the focus on opening; focusing the card earlier would lose Escape to it.
+    await expect(drawer(page).locator(':focus')).toHaveCount(1);
     await card(page, 'Book the hall').focus();
     await page.keyboard.press('Escape');
     await expect(new ItemToolbarPage(page).search()).toHaveValue('');

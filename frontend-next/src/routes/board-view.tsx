@@ -1,10 +1,13 @@
 import { CircleDashed } from 'lucide-react';
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ColumnArchive } from '@/components/board/board-list';
 import { ItemBoard } from '@/components/board/item-board';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { FoundNothing } from '@/components/find/found-nothing';
 import { Toast } from '@/components/ui/toast';
 import { AppOverlaysContext } from '@/lib/app-overlays';
+import { WRITES_OFF } from '@/lib/connection';
+import { heldBack } from '@/lib/held-back';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { buildBoard, groupChoices, groupingOf, type Board, type LaneOption } from '@/lib/board';
 import { useBreakpoint } from '@/lib/breakpoints';
@@ -50,6 +53,8 @@ interface BoardViewProps {
       /** Open the dialog; `onEnd` hears whether it closed the item. */
       complete: (id: string, opener: HTMLElement | null, onEnd?: (done: boolean) => void) => void;
       scrap: (id: string, opener: HTMLElement | null, onEnd?: (done: boolean) => void) => void;
+      /** Archive several items at once, without a question. */
+      archiveAll: (ids: readonly string[], opener: HTMLElement | null) => void;
     };
 }
 
@@ -99,7 +104,18 @@ export default function BoardView({ state, onChange, found, settings, onSettings
 
   const scopable = useMemo(() => scopableIds(all.values()), [all]);
   const openParents = useMemo(() => openParentIds(all.values(), workflow), [all, workflow]);
-  const { moveToParent, ...common } = verbs;
+  const { moveToParent, archiveAll, ...common } = verbs;
+  const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
+  // "Archive all" of one column that is on its way: its button says so until the page no longer holds the items.
+  const [archiving, setArchiving] = useState<readonly string[]>([]);
+  const archive: ColumnArchive = {
+    off: (rows) => writesOff ?? rows.map((row) => heldBack(row.id)).find(Boolean),
+    busy: (rows) => archiving.length > 0 && rows.some((row) => archiving.includes(row.id) && verbs.itemOff?.(row.id) === 'Saving…'),
+    run: (ids, opener) => {
+      setArchiving(ids);
+      archiveAll(ids, opener);
+    }
+  };
   const menu = (row: Row) =>
     itemActions(row.id, {
       ...common,
@@ -132,6 +148,7 @@ export default function BoardView({ state, onChange, found, settings, onSettings
       movable={connection === 'live'}
       onMove={(drop) => void cards.move(drop)}
       onSetStatus={setStatus}
+      archive={archive}
       loading={!workflow.ready || !loaded}
       items={all.size}
       total={board.cards}

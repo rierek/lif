@@ -24,6 +24,7 @@ The Board view (`src/components/board/`, `src/lib/use-card-move.ts`, `moveTarget
 7. Refused targets: another lane, a status that is not configured, Complete or Scrap for a finished card. Nothing is written and a message says why, with a way out where there is one.
 8. A write that did not go through returns the card and says so in a banner above the board. A card that changed meanwhile offers "Apply again".
 9. Escape ends a drag and nothing else: the drawer and the search stay. So do a resize of the window and a hidden tab.
+10. "Archive" on a finished card and "Archive all" on a finished column ask nothing: the message offers Undo.
 
 ## Exceptions
 
@@ -35,10 +36,11 @@ The story `Molecules/BoardGrid` `Drag` is shown here; `DragRefused` is a refusin
 
 <Canvas of={BoardStories.interactionDrag} />
 
-The spec `e2e/board-move.spec.ts` (mouse, finger, keys, menu, dialogs, refusals, conflict, Undo); `e2e/board-timing.spec.ts` (frames of a drag over 2,000 items).
+The spec `e2e/board-move.spec.ts` (mouse, finger, keys, menu, dialogs, refusals, conflict, Undo, archive); `e2e/board-timing.spec.ts` (frames of a drag over 2,000 items).
 
 ## Components
 
 - `BoardGrid` (`Molecules/BoardGrid`): the drag, the dimmed columns and the line under the card.
 - `BoardCard` (`Molecules/BoardCard`): the grip and the place a lifted card left.
+- `ArchiveAll` (`Molecules/ArchiveAll`): the button of a finished column.
 - `Toast` and `Alert`: the message with Undo and the refusal.

@@ -15,9 +15,10 @@ import {
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { ArchiveAll } from '@/components/board/archive-all';
 import { BoardCard } from '@/components/board/board-card';
 import { BoardFoot } from '@/components/board/board-foot';
-import type { BoardListProps } from '@/components/board/board-list';
+import { columnRows, type BoardListProps } from '@/components/board/board-list';
 import { LaneHead } from '@/components/board/lane-head';
 import { StatusLabel } from '@/components/item/status-label';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
@@ -135,7 +136,7 @@ const GAP = 0.5;
  * or lane head; the arrows, Home and End move it, also to a card that was not drawn, and the focus stays on the item when the board
  * changes.
  */
-export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, menu, openId, onOpen, onShowAll, expanded, locked, picked, onEscape, movable, onMove, onSetStatus }: BoardGridProps) {
+export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, menu, openId, onOpen, onShowAll, archive, expanded, locked, picked, onEscape, movable, onMove, onSetStatus }: BoardGridProps) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const workflow = useWorkflow();
   const [held, setHeld] = useState<Held | null>(null);
@@ -440,8 +441,9 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
         {/* A wider board keeps room at its end, so the last card scrolls clear of the hints. */}
         <div className={`flex min-h-full flex-col px-1.5 ${wide ? 'pb-11' : 'pb-1.5'}`} style={{ minWidth: `${columns.length * COLUMN + (columns.length - 1) * GAP + 0.75}rem` }}>
           <div className="sticky top-0 z-40 grid shrink-0 items-stretch gap-x-2 bg-canvas" style={{ ...template, height: `${HEAD}rem` }}>
-            {columns.map(({ status, count }) => {
+            {columns.map(({ status, count }, c) => {
               const spot = { lane: null, status: status.name };
+              const finished = archive && status.archive && count > 0 ? columnRows(lanes, c) : undefined;
               return (
                 <DropSpot
                   key={status.name}
@@ -449,7 +451,7 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
                   verdict={verdict(spot)}
                   over={isOver(spot)}
                   data-testid="board-head"
-                  className="flex min-w-0 items-center rounded-md px-2"
+                  className="flex min-w-0 items-center justify-between gap-2 rounded-md px-2"
                   title={status.known ? undefined : 'This status is not configured.'}
                 >
                   <span className="min-w-0 truncate">
@@ -458,6 +460,11 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
                     </GroupLabel>
                   </span>
                   {!status.known && <span className="sr-only">This status is not configured.</span>}
+                  {finished && (
+                    <span className="shrink-0">
+                      <ArchiveAll status={status.name} count={count} off={archive!.off(finished)} busy={archive!.busy(finished)} onArchive={(opener) => archive!.run(finished.map((row) => row.id), opener)} />
+                    </span>
+                  )}
                 </DropSpot>
               );
             })}

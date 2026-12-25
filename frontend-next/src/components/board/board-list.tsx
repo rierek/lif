@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { ArchiveAll } from '@/components/board/archive-all';
 import { BoardCard } from '@/components/board/board-card';
 import { BoardFoot } from '@/components/board/board-foot';
 import { Button } from '@/components/ui/button';
@@ -29,7 +30,19 @@ export interface BoardListProps {
   onOpen: (id: string) => void;
   /** "Show all in the list" of a capped column. */
   onShowAll: (status: string) => void;
+  /** "Archive all" of a finished column with cards; without it there is none. */
+  archive?: ColumnArchive;
 }
+
+/** What "Archive all" asks of the page about the cards of one column. */
+export interface ColumnArchive {
+  off: (rows: readonly Row[]) => string | undefined;
+  busy: (rows: readonly Row[]) => boolean;
+  run: (ids: readonly string[], opener: HTMLElement) => void;
+}
+
+/** The cards of a column in all shown lanes, those behind the cap too: what the head counts. */
+export const columnRows = (lanes: readonly BoardLane[], column: number): Row[] => lanes.flatMap((lane) => lane.cells[column]!.rows);
 
 interface WindowedCardsProps {
   /** The name of the list. */
@@ -78,7 +91,7 @@ function WindowedCards({ label, rows, pinned, card }: WindowedCardsProps) {
  * The Board on a phone: one status at a time. A strip of all statuses with their counts picks one, at first the first with a
  * card; its cards stand below in full width, in a section per lane. The page scrolls; nothing is dragged.
  */
-export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onShowAll }: BoardListProps) {
+export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onShowAll, archive }: BoardListProps) {
   const [address] = useState(() => window.location.search);
   const [picked, setPicked] = useState(() => boardPlaces.get(address)?.status ?? columns.find((column) => column.count > 0)?.status.name);
   // The keys of the lanes whose cell of the picked status shows all its cards.
@@ -117,6 +130,7 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
     return i < 0 ? [] : [rows[i - 1]?.id, rows[i]!.id, rows[i + 1]?.id];
   });
   const empty = columns[at]?.count === 0;
+  const finished = archive && !empty && columns[at]?.status.archive ? columnRows(lanes, at) : undefined;
   const other = columns.find((column) => column.count > 0)?.status.name;
   const show = (name: string) => {
     flushSync(() => setPicked(name));
@@ -205,6 +219,11 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
           <div key={key}>{cards}</div>
         );
       })}
+      {finished && (
+        <Stack align="start" gap={1}>
+          <ArchiveAll status={status} count={finished.length} off={archive!.off(finished)} busy={archive!.busy(finished)} onArchive={(opener) => archive!.run(finished.map((row) => row.id), opener)} />
+        </Stack>
+      )}
     </div>
   );
 }

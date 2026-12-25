@@ -95,8 +95,10 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
           ? `${title} changed since.`
           : `${title} changed on disk. Try again.`
         : withoutAdvice(failure?.message ?? (error as Error).message);
+    // Of several refused items the first is named; the others are counted.
+    const more = error instanceof BatchError && error.failures.length > 1 ? ` And ${error.failures.length - 1} more.` : '';
     // A write that failed after others went through: those moved, and they can be taken back.
-    if (error instanceof BatchError && error.written.length > 0) return await moved(error.written, ` ${reason}`);
+    if (error instanceof BatchError && error.written.length > 0) return await moved(error.written, ` ${reason}${more}`);
     // A refused Undo of an Archive: where the item is, said only when the server confirms it.
     const still =
       done === 'Restored' &&
@@ -105,7 +107,7 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
       (await client.query(ItemStateDocument, { id: target.id }, { requestPolicy: 'network-only' }).toPromise()).data?.item?.archived === true;
     return {
       // `PARTIAL_WRITE`: the file is written and a later step failed, so the server's reason stands alone.
-      message: `${taken || failure?.code === 'PARTIAL_WRITE' ? '' : `${no} `}${reason}${still ? ' It is still archived.' : ''}`,
+      message: `${taken || failure?.code === 'PARTIAL_WRITE' ? '' : `${no} `}${reason}${more}${still ? ' It is still archived.' : ''}`,
       detail: taken,
       open: still ? { label: 'Open', item: target.id } : undefined
     };

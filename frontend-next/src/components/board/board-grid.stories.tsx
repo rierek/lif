@@ -84,6 +84,16 @@ export const varLanes: Story = {
   }
 };
 
+const archiveRun = fn();
+/** A finished column takes all its cards to the archive at once. */
+export const varArchiveAll: Story = {
+  args: { archive: { off: () => undefined, busy: () => false, run: archiveRun } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Archive all 26 completed cards' }));
+    await expect(archiveRun).toHaveBeenCalled();
+  }
+};
+
 /** A status the configuration lacks gets a dim column of its own behind the configured ones. */
 export const stateStatusUnknown: Story = {
   parameters: { rows: [...boardRows, { ...boardRows[5]!, id: 'bd-x1', status: 'waiting', title: 'Wait for the print shop' }] },

@@ -224,6 +224,7 @@ export function ItemsPage() {
     scrap: asking('scrap'),
     remove: asking('delete'),
     archive: (id: string, opener: HTMLElement | null) => setAsk({ kind: 'archive', ids: [id], opener }),
+    archiveAll: (ids: readonly string[], opener: HTMLElement | null) => setAsk({ kind: 'archive', ids, opener }),
     unarchive: (id: string, opener: HTMLElement | null, title?: string) => setAsk({ kind: 'unarchive', id, title, opener }),
     create: newItem,
     place: (id: string, position: Placement, opener: HTMLElement | null) => setAsk({ kind: 'place', id, position, opener }),

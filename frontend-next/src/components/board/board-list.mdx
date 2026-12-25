@@ -24,6 +24,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   BoardList["BoardList (Molecule)"]:::self
+  ArchiveAll["ArchiveAll (Molecule)"]
+  ArchiveAll --> BoardList
   BoardCard["BoardCard (Molecule)"]
   BoardCard -->|"tabbable=true, placed=true"| BoardList
   BoardFoot["BoardFoot (Molecule)"]
@@ -38,6 +40,8 @@ flowchart LR
   Text -->|"variant=body"| BoardList
   ToggleGroup["ToggleGroup (Molecule)"]
   ToggleGroup -->|"label=Status"| BoardList
+  BoardGrid["BoardGrid (Molecule)"]
+  BoardList --> BoardGrid
   ItemBoard["ItemBoard (Organism)"]
   BoardList --> ItemBoard
   classDef self stroke-width:3px

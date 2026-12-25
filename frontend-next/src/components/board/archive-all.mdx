@@ -1,0 +1,82 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './archive-all.stories';
+
+<Meta of={Stories} />
+
+# ArchiveAll
+
+## Purpose
+
+The button of a finished column of the Board that takes all its cards to the archive, in the grid and in the phone list.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ArchiveAll["ArchiveAll (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, size=small"| ArchiveAll
+  BoardGrid["BoardGrid (Molecule)"]
+  ArchiveAll --> BoardGrid
+  BoardList["BoardList (Molecule)"]
+  ArchiveAll --> BoardList
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+It asks nothing: the message offers Undo. It names the number, so the person knows what it takes. Above 5,000 cards it is off, because one Undo brings back at most that many.
+
+## Variants
+
+None.
+
+## States
+
+### Busy
+
+#### Purpose
+
+The cards are on their way.
+
+#### Preview
+
+<Canvas of={Stories.stateBusy} />
+
+#### Decisions & Information
+
+None recorded.
+
+### TooMany
+
+#### Purpose
+
+More cards than one call takes.
+
+#### Preview
+
+<Canvas of={Stories.stateTooMany} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The name says the number and the status. A reason why it is off is its title.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

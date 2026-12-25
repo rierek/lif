@@ -1,9 +1,9 @@
 import type { CDPSession, Page } from '@playwright/test';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './app';
 
-// Moving a card on the Board (drag, keys, menu, touch) .
+// Moving a card on the Board (drag, keys, menu, touch) and taking finished cards to the archive.
 
 const cardOf = (page: Page, title: string) => page.locator('[data-board-item]', { has: page.getByRole('button', { name: new RegExp(`^${title}, `) }) });
 const title = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, `) });
@@ -304,6 +304,70 @@ test.describe('touch on the desk board', () => {
     await expect(hand(page)).toContainText('Set status to in-progress');
     await touch(cdp, 'touchEnd');
     await expect.poll(() => statusOf(lif, id)).toBe('in-progress');
+  });
+});
+
+test.describe('archive', () => {
+  /** A finished item written as a file, older than one the CLI creates. */
+  const finished = (lif: Lif, count: number) => {
+    for (let at = 0; at < count; at++) {
+      const id = `demo-done${String(at).padStart(2, '0')}`;
+      writeFileSync(join(lif.lifPath, `${id}--done.md`), `---\n# ${id}\ntitle: Done ${String(at).padStart(2, '0')}\nstatus: completed\ntype: task\ncreated_at: 2026-01-01T00:00:00Z\nupdated_at: 2026-01-01T00:00:${String(at).padStart(2, '0')}Z\n---\n`);
+    }
+  };
+  const archived = (lif: Lif) => {
+    try {
+      return readdirSync(join(lif.lifPath, 'archive')).filter((file) => file.endsWith('.md')).length;
+    } catch {
+      return 0;
+    }
+  };
+  /** The button of the completed column; a phone shows that status first. */
+  const openCompleted = async (page: Page, phone: boolean, count: number) => {
+    if (phone) await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: `completed ${count}` }).click();
+    return page.getByRole('button', { name: `Archive all ${count} completed cards` });
+  };
+
+  test('a finished card leaves by its menu without a question, and Undo brings it back', async ({ lif, app, page }, testInfo) => {
+    await lif.create('Alpha', { status: 'completed' });
+    await lif.create('Bravo', { status: 'completed' });
+    await app.goto('/items?view=board');
+    if (testInfo.project.name === 'phone') await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'completed 2' }).click();
+    await page.getByRole('button', { name: 'Actions for Alpha', exact: true }).click();
+    await expect(page.getByRole('menuitem').filter({ hasText: /^(Archive|Delete)$/ })).toHaveText(['Archive', 'Delete']);
+    await entry(page, 'Archive').click();
+    await expect(said(page, 'Archived “Alpha”.')).toBeVisible();
+    await expect(title(page, 'Alpha')).toHaveCount(0);
+    await expect(title(page, 'Bravo')).toBeFocused();
+    await undo(page).click();
+    await expect(title(page, 'Alpha')).toBeVisible();
+  });
+
+  test('"Archive all" takes every card of the column, also behind the cap, and Undo brings all back', async ({ lif, app, page }, testInfo) => {
+    finished(lif, 23);
+    await lif.waitCount(23);
+    await app.goto('/items?view=board');
+    const button = await openCompleted(page, testInfo.project.name === 'phone', 23);
+    await button.click();
+    await expect(said(page, 'Archived 23 items.')).toBeVisible();
+    await expect(page.locator('[data-board-item]')).toHaveCount(0);
+    expect(archived(lif)).toBe(23);
+    await undo(page).click();
+    await expect(said(page, 'Restored 23 items.')).toBeVisible();
+    await expect.poll(() => archived(lif)).toBe(0);
+  });
+
+  test('a refused batch names the item and moves nothing', async ({ lif, app, page }, testInfo) => {
+    finished(lif, 3);
+    await lif.waitCount(3);
+    // A folder where the archive would put the file of one of them.
+    mkdirSync(join(lif.lifPath, 'archive', 'demo-done01--done.md'), { recursive: true });
+    await app.goto('/items?view=board');
+    const button = await openCompleted(page, testInfo.project.name === 'phone', 3);
+    await button.click();
+    await expect(said(page, '“Done 01” was not archived')).toBeVisible();
+    await expect(page.locator('[data-board-item]')).toHaveCount(3);
+    expect(readdirSync(join(lif.lifPath, 'archive'))).toEqual(['demo-done01--done.md']);
   });
 });
 

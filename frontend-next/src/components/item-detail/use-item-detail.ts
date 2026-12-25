@@ -22,6 +22,11 @@ export function useItemDetail(id: string, editing = false) {
   const [{ data, error }, refetch] = useItemBody(id, seen && !stored && !editing ? 'gone' : 'here');
   const item = data?.item ?? undefined;
   const row: Row | undefined = stored ?? item;
+  // The answer of an archived item that is in the list again: its file moved without a new version, so nothing else asks.
+  const movedBack = stored !== undefined && item?.archived === true;
+  useEffect(() => {
+    if (movedBack) refetch();
+  }, [movedBack, refetch]);
 
   const chain = useMemo(() => ancestors(rows, id, row?.parentId), [rows, id, row?.parentId]);
   // The store changes that the body answer goes by, but the item's own etag does not: the blocked set, another item's link to

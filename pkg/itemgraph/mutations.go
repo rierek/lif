@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"time"
@@ -307,11 +308,55 @@ func (r *CoreResolver) applyUpdate(id string, input model.UpdateItemInput) (*pen
 }
 
 func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.UpdateItemInput, skip map[string]bool, opts ...itemcore.UpdateOption) (*item.Item, error) {
+	if input.Archived != nil {
+		return r.moveItem(id, input)
+	}
 	p, err := r.applyUpdate(id, input)
 	if err != nil {
 		return nil, err
 	}
 	return r.writeUpdate(p.prev, p.b, input.IfMatch, r.removedEdges(p.b.ID, input), skip, p.reslug, withInputExtras(input.SetExtra, input.UnsetExtra, opts))
+}
+
+// moveItem is updateItem for a change with archived: the file moves into or out
+// of the archive, unchanged, so no gate runs.
+func (r *CoreResolver) moveItem(id string, input model.UpdateItemInput) (*item.Item, error) {
+	if err := r.checkMoveInput(input); err != nil {
+		return nil, err
+	}
+	move := r.Core.Unarchive
+	if *input.Archived {
+		move = r.Core.Archive
+	}
+	if err := move(id, input.IfMatch); err != nil {
+		return nil, err
+	}
+	return r.Core.Get(id)
+}
+
+// checkMoveInput holds what a change with archived needs of its input.
+func (r *CoreResolver) checkMoveInput(input model.UpdateItemInput) error {
+	rest := input
+	rest.Archived, rest.IfMatch = nil, nil
+	if !reflect.ValueOf(rest).IsZero() {
+		return itemcore.Invalid("archived goes alone: remove the other fields from the update")
+	}
+	return r.requireETag(input.IfMatch)
+}
+
+// checkMove judges a change with archived like moveItem, short of the move.
+func (r *CoreResolver) checkMove(id string, input model.UpdateItemInput) error {
+	if err := r.checkMoveInput(input); err != nil {
+		return err
+	}
+	b, err := r.Core.Get(id)
+	if err != nil || itemcore.IsArchivedPath(b.Path) == *input.Archived {
+		return err
+	}
+	if err := r.Core.CheckArchive(b.ID, *input.Archived); err != nil {
+		return err
+	}
+	return r.validateETag(b, input.IfMatch)
 }
 
 // writeUpdate is the one write of an update that takes prev to b, for
@@ -594,7 +639,7 @@ func (r *CoreResolver) removeBlockedBy(ctx context.Context, id string, targetID 
 
 // ArchiveItem archives an item.
 func (r *CoreResolver) ArchiveItem(ctx context.Context, id string) (bool, error) {
-	if err := r.Core.Archive(id); err != nil {
+	if err := r.Core.Archive(id, nil); err != nil {
 		return false, err
 	}
 	return true, nil

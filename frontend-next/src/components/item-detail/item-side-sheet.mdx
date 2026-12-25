@@ -28,10 +28,12 @@ flowchart LR
   ItemSideSheet["ItemSideSheet (Organism)"]:::self
   Alert["Alert (Molecule)"]
   Alert -->|"appearance=banner, heading=This item left the list (deleted or archived on disk). Your changes were not saved."| ItemSideSheet
+  Badge["Badge (Molecule)"]
+  Badge -->|"appearance=outline"| ItemSideSheet
   BlockedGlyph["BlockedGlyph (Molecule)"]
   BlockedGlyph --> ItemSideSheet
   Button["Button (Atom)"]
-  Button -->|"size=small, label=Edit item"| ItemSideSheet
+  Button -->|"size=small, label=Edit item, appearance=outline"| ItemSideSheet
   ConflictBanner["ConflictBanner (Molecule)"]
   ConflictBanner --> ItemSideSheet
   CopyButton["CopyButton (Molecule)"]
@@ -75,7 +77,9 @@ flowchart LR
 
 ### Information
 
-Loading (the store is empty), the item, an item the store does not hold (the title is its ID), an item that left the store (the content asks the server again).
+Loading (the store is empty), the item, an archived item (the head comes from the server's answer: title, type, priority, ID, status, "Archived" and "Unarchive"), an item nothing knows (the title is its ID), an item that left the store (the content asks the server again).
+
+`actions` is a function of the row: only the sheet knows the row of an archived item. The buttons of the head run the menu entries of the same name, so one rule says when they are off; "Archive" is a button on the phone alone (D113).
 
 ## Variants
 
@@ -111,6 +115,34 @@ An item the store does not hold: the title is its ID, and the content asks the s
 #### Decisions & Information
 
 None recorded.
+
+### Archived
+
+#### Purpose
+
+An archived item: the head names it from the server's answer, with its status, the mark "Archived" and "Unarchive", and no control that edits it.
+
+#### Preview
+
+<Canvas of={Stories.stateArchived} />
+
+#### Decisions & Information
+
+- Read only (O8): no status menu, no pencil; the menu holds Copy and Unarchive, with Show waves where it has children.
+
+### FinishedPhone
+
+#### Purpose
+
+The phone's sheet of a finished item, with the button "Archive" beside the status.
+
+#### Preview
+
+<Canvas of={Stories.stateFinishedPhone} />
+
+#### Decisions & Information
+
+- D113: on the phone the move is a button too; a larger window has the menu entry only.
 
 ## Accessibility
 

@@ -121,7 +121,7 @@ func TestSubscriptionsStopOnContextCancel(t *testing.T) {
 		sr := resolver.Subscription()
 		ctx, cancel := context.WithCancel(context.Background())
 
-		ch, err := sr.ItemChanged(ctx, nil, nil)
+		ch, err := sr.ItemChanged(ctx, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("ItemChanged() error = %v", err)
 		}
@@ -177,19 +177,19 @@ func TestItemChangedResyncsAfterOverflow(t *testing.T) {
 	// itemcore, 64 in the resolver).
 	const itemCount = 200
 	for i := range itemCount {
-		createTestItem(t, core, fmt.Sprintf("overflow-%03d", i), fmt.Sprintf("Bean %d", i), "todo")
+		createTestItem(t, core, fmt.Sprintf("overflow-%03d", i), fmt.Sprintf("Bean %d", i), "completed")
 	}
 
 	// includeArchived: the test archives every item, and the resync snapshot
 	// of a plain subscriber would rightly be empty.
-	ch, err := sr.ItemChanged(ctx, nil, new(true))
+	ch, err := sr.ItemChanged(ctx, nil, new(true), nil)
 	if err != nil {
 		t.Fatalf("ItemChanged() error = %v", err)
 	}
 
 	// Produce events without reading any of them.
 	for i := range itemCount {
-		if err := core.Archive(fmt.Sprintf("overflow-%03d", i)); err != nil {
+		if err := core.Archive(fmt.Sprintf("overflow-%03d", i), nil); err != nil {
 			t.Fatalf("Archive() error = %v", err)
 		}
 	}
@@ -230,9 +230,9 @@ func TestItemIdsChanged(t *testing.T) {
 	}
 	defer core.Unwatch()
 
-	createTestItem(t, core, "t1", "Todo one", "todo")
+	createTestItem(t, core, "t1", "Todo one", "completed")
 	excludeArchived := true
-	filter := &model.ItemFilter{Status: []string{"todo"}, ExcludeArchived: &excludeArchived}
+	filter := &model.ItemFilter{Status: []string{"todo", "completed"}, ExcludeArchived: &excludeArchived}
 
 	ch, err := resolver.Subscription().ItemIdsChanged(ctx, filter)
 	if err != nil {
@@ -247,18 +247,18 @@ func TestItemIdsChanged(t *testing.T) {
 	// The create above may still be in flight through the watcher; it must not
 	// send a second copy of the initial set.
 	// A change outside the filter leaves the set alone.
-	createTestItem(t, core, "d1", "Done one", "completed")
+	createTestItem(t, core, "d1", "Started one", "in-progress")
 	noValueWithin(t, ch, 300*time.Millisecond, "set for a change outside the filter")
 
 	// A change inside the filter sends the new ordered set.
 	createTestItem(t, core, "t2", "Todo two", "todo")
 	got, _ = recvWithin(t, ch, time.Second, "the set after a matching create")
-	if !slices.Equal(got, []string{"t1", "t2"}) {
-		t.Fatalf("set after create = %v, want [t1 t2]", got)
+	if !slices.Equal(got, []string{"t2", "t1"}) {
+		t.Fatalf("set after create = %v, want [t2 t1]", got)
 	}
 
 	// Moving an item out of the filter shrinks the set.
-	if err := core.Archive("t1"); err != nil {
+	if err := core.Archive("t1", nil); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = recvWithin(t, ch, time.Second, "the set after an archive")
@@ -344,7 +344,7 @@ func TestItemCountsChanged(t *testing.T) {
 		t.Fatalf("first numbers = %q, want %q", text(got), "1 1 - 1")
 	}
 
-	createTestItem(t, core, "d1", "Done one", "completed")
+	createTestItem(t, core, "d1", "Started one", "in-progress")
 	noValueWithin(t, ch, 300*time.Millisecond, "numbers for a change no filter counts")
 
 	createTestItem(t, core, "t2", "Zebra two", "todo")

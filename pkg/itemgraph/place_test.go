@@ -25,7 +25,7 @@ func placeStore(t *testing.T) *CoreResolver {
 		{ID: "beans-b", Title: "B", Status: "todo", Type: "task", Parent: "beans-p", Priority: "high"},
 		{ID: "beans-c", Title: "C", Status: "todo", Type: "task", Parent: "beans-p"},
 		{ID: "beans-busy", Title: "Busy", Status: "in-progress", Type: "task", Parent: "beans-p"},
-		{ID: "beans-old", Title: "Old", Status: "todo", Type: "task", Parent: "beans-p", Priority: "critical"},
+		{ID: "beans-old", Title: "Old", Status: "completed", Type: "task", Parent: "beans-p", Priority: "critical"},
 		{ID: "beans-top", Title: "Top", Status: "todo", Type: "task"},
 	} {
 		b.Slug = item.Slugify(b.Title)
@@ -33,8 +33,18 @@ func placeStore(t *testing.T) *CoreResolver {
 			t.Fatalf("create %s: %v", b.ID, err)
 		}
 	}
-	if err := r.Core.Archive("beans-old"); err != nil {
+	if err := r.Core.Archive("beans-old", nil); err != nil {
 		t.Fatalf("archive: %v", err)
+	}
+	// An open item in the archive, which only a change in place makes: the
+	// status of its siblings, so that the archive alone leaves it out.
+	old, err := r.Core.Get("beans-old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Status = "todo"
+	if err := r.Core.Update(old, nil); err != nil {
+		t.Fatalf("reopen: %v", err)
 	}
 	return r
 }

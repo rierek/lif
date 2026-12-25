@@ -444,6 +444,8 @@ type UpdateItemInput struct {
 	SetExtra []*ExtraKeyInput `json:"setExtra,omitempty"`
 	// Extra keys to remove; a key the item lacks is ignored. A key must not be in setExtra too
 	UnsetExtra []string `json:"unsetExtra,omitempty"`
+	// true moves the item into the archive, false back; goes alone
+	Archived *bool `json:"archived,omitempty"`
 	// ETag for optimistic concurrency control (optional)
 	IfMatch *string `json:"ifMatch,omitempty"`
 }

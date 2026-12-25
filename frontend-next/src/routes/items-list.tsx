@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { Suspense, useEffect, useMemo } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
@@ -6,18 +7,19 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
-import { useBlockedIds } from '@/lib/blocked';
+import { useOrderConfig } from '@/lib/use-order-config';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { shareChecked } from '@/lib/bulk-selection';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
-import { orderRows, type OrderConfig } from '@/lib/order';
+import { orderRows } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
 import { openParentIds, scopableIds } from '@/lib/scope';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
+import { searchToView, viewToSearch } from '@/lib/view-url';
 
 const FoundNothing = lazyPart(() => import('@/components/find/found-nothing').then((m) => m.FoundNothing));
 
@@ -30,8 +32,8 @@ interface ItemsListProps {
   itemId: string | null;
   held: boolean;
   onOpen: (id: string) => void;
-  /** What the menu of a row asks of the page: Edit, Complete, Scrap, Delete. */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'create'>;
+  /** What the menu of a row asks of the page: Edit, Complete, Scrap, Archive, Delete. */
+  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create'>;
   /** "New item" of the list of a store without any item. */
   onNewItem: () => void;
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). */
@@ -46,19 +48,9 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   const connection = useConnectionState();
   const live = connection === 'live';
   const loaded = useStoreLoaded();
+  const navigate = useNavigate();
   const phone = useBreakpoint() === 'phone';
-  const blocked = useBlockedIds();
-
-  const config = useMemo<OrderConfig>(
-    () => ({
-      statuses: workflow.statuses.map((e) => e.name),
-      priorities: workflow.priorities.map((e) => e.name),
-      types: workflow.types.map((e) => e.name),
-      defaultPriority: workflow.defaults.priority,
-      blocked
-    }),
-    [workflow, blocked]
-  );
+  const config = useOrderConfig();
   const searching = state.search.trim() !== '';
   const rows = useMemo(() => orderRows(found, state.sort, searching, config), [found, state.sort, searching, config]);
 
@@ -80,7 +72,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       childless: !openParents.has(row.id),
       scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
       waves: scopable.has(row.id) ? verbs.waves : undefined,
-      archived: workflow.status(row.status).archive,
+      finished: workflow.status(row.status).archive,
       create: workflow.type(row.type).childTypes?.length === 0 ? undefined : verbs.create,
       connection
     });
@@ -97,7 +89,14 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       empty={
         filtered ? (
           <Suspense fallback={null}>
-            <FoundNothing state={state} total={all.size} onChange={onChange} />
+            <FoundNothing
+              state={state}
+              total={all.size}
+              onChange={onChange}
+              onSearchArchive={(text) =>
+                void navigate({ to: '/archive', search: viewToSearch({ ...searchToView({}, phone), search: text }, phone, {}), state: { arrive: true } })
+              }
+            />
           </Suspense>
         ) : (
           <EmptyState

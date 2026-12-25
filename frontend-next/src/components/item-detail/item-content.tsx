@@ -16,17 +16,15 @@ import { useWorkflow } from '@/lib/workflow';
 import { ConflictError } from '@/lib/mutate';
 import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
 import type { OrderConfig } from '@/lib/order';
-import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemList } from '@/components/item/item-list';
-import { StatusLabel } from '@/components/item/status-label';
 import { blockers, children as childRows, extraEntries, relations } from './item-detail-model';
 import { GatedMarkdown } from './gated-markdown';
 import type { ItemDetail } from './use-item-detail';
 import { ItemLink, type ItemNav } from './item-link';
-import { ItemMeta } from './item-meta';
 import { setTaskError, useTaskError } from './task-error';
 import { TaskNote } from './task-note';
 import { toggleTask } from './task-toggle';
+import { ARCHIVED_REASON } from '@/lib/interaction-core';
 
 // The whole description opens in a dialog that stays out of the first load.
 const DescriptionModal = lazyPart(() => import('./description-modal').then((m) => m.DescriptionModal));
@@ -43,7 +41,7 @@ const TASK_LINE = /^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]/m;
 type Ticked = { on: string; body: string; etag?: string };
 
 /** The task boxes of the read view: the body to show, the click on a box and what to say under the text. A tick is one write. */
-function useTaskBoxes(id: string, title: string | undefined, item: { body: string; etag: string } | undefined, refetch: () => void) {
+function useTaskBoxes(id: string, title: string | undefined, item: { body: string; etag: string; archived: boolean } | undefined, refetch: () => void) {
   const write = useItemWrite(id);
   const [ticked, setTicked] = useState<Ticked>();
   const error = useTaskError(id);
@@ -52,7 +50,8 @@ function useTaskBoxes(id: string, title: string | undefined, item: { body: strin
   const running = write.view.state === 'saving' || (mine !== undefined && mine.etag === undefined);
   // The shown body is not the newest version of the file. Not asked while a write runs: a box that goes off loses the focus.
   const older = !running && (mine?.etag ?? item?.etag) !== itemWriter.version(id);
-  const off = write.disabledReason;
+  // The place of the item beats any state of the connection: its boxes stay off until it is unarchived.
+  const off = item?.archived ? 'archived' : write.disabledReason;
 
   const toggle = (from: number) => {
     if (running || !item) return;
@@ -75,7 +74,7 @@ function useTaskBoxes(id: string, title: string | undefined, item: { body: strin
     body,
     onToggle: off || older ? undefined : toggle,
     error,
-    off: off && TASK_LINE.test(body) ? `Task boxes are off. ${DISABLED_TEXT[off]}` : undefined
+    off: off && TASK_LINE.test(body) ? `Task boxes are off. ${off === 'archived' ? ARCHIVED_REASON : DISABLED_TEXT[off]}` : undefined
   };
 }
 
@@ -95,7 +94,7 @@ type ItemContentProps = {
  */
 export function ItemContent({ id, nav, detail }: ItemContentProps) {
   const workflow = useWorkflow();
-  const { stored, rows, data, error, item, row, chain, loaded, load } = detail;
+  const { rows, data, error, item, row, chain, loaded, load } = detail;
   const missing = data?.item === null; // a request that failed as a whole answers no `data` at all
 
   const config = useMemo<OrderConfig>(
@@ -107,9 +106,12 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
     }),
     [workflow]
   );
-  const kids = useMemo(() => childRows(rows, id, config), [rows, id, config]);
+  // An archived item's children are mostly archived too, so in no list: they come from the answer about it.
+  const kids = useMemo(() => (item?.archived ? relations(item.children, [], rows) : childRows(rows, id, config)), [item, rows, id, config]);
   const extra = useMemo(() => (item ? extraEntries(item.extra) : []), [item]);
   const parent = chain.at(-1);
+  // A parent the list does not hold (archived) keeps its title, from the answer about this item.
+  const parentTitle = parent?.row?.title ?? (item?.parent && item.parent.id === parent?.id ? item.parent.title : undefined);
   const implicit = item?.implicitStatus ? rows.get(item.implicitStatusFrom ?? '') : undefined;
 
   // Blocked by: the links of the item, then the active blockers it inherits from an ancestor.
@@ -132,20 +134,13 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
   return (
     <DetailGrid
       data-testid="details"
-      lead={!stored && item && <ItemMeta key="header" id={id} row={row} title={item.title} />}
       side={
-        // The status of a live item is the drawer head's menu; Properties names it only for an archived one (that head shows no menu).
-        ((!stored && row) || item?.implicitStatus || (row?.parentId && parent) || extra.length > 0) && (
+        (item?.implicitStatus || (row?.parentId && parent) || extra.length > 0) && (
           <Section title="Properties">
             <DescriptionList>
-              {!stored && row && (
-                <DescriptionItem label="Status">
-                  <StatusLabel status={row.status} size="large" /> <BlockedGlyph id={id} />
-                </DescriptionItem>
-              )}
               {item?.implicitStatus && (
                 <DescriptionItem label="Inherited" testId="implicit-status">
-                  {item.implicitStatus} from {implicit?.title ?? item.implicitStatusFrom}
+                  {item.implicitStatus} from {implicit?.title ?? (item.implicitStatusFrom === parent?.id ? parentTitle : undefined) ?? item.implicitStatusFrom}
                 </DescriptionItem>
               )}
               {row?.parentId && parent && (
@@ -156,9 +151,9 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
                       items={chain.slice(0, -1).map((a) => (a.row ? { id: a.id, label: a.row.title, onSelect: () => nav.scope(a.id) } : { id: a.id, label: a.id }))}
                     />
                   )}
-                  {parent.row ? (
-                    <ItemLink nav={nav} id={parent.id} title={parent.row.title}>
-                      {parent.row.title}
+                  {parentTitle !== undefined ? (
+                    <ItemLink nav={nav} id={parent.id} title={parentTitle}>
+                      {parentTitle}
                     </ItemLink>
                   ) : (
                     <Text variant="id">{parent.id}</Text>

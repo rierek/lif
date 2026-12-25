@@ -42,6 +42,8 @@ flowchart LR
   Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
   TypeGlyph["TypeGlyph (Molecule)"]
   TypeGlyph --> ItemTable
+  ArchiveView["ArchiveView (Page)"]
+  ItemTable -->|"filtered=true"| ArchiveView
   ItemsList["ItemsList (Page)"]
   ItemTable --> ItemsList
   classDef self stroke-width:3px

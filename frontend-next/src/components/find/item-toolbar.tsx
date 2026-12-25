@@ -31,6 +31,8 @@ export interface ItemToolbarProps {
   defaultOrder: string;
   /** A search orders the list by relevance where no sort key does: without one the button is named "Sort: relevance" and the menu says the best match comes first. */
   relevance?: boolean;
+  /** The quick filter Ready; off for a list where nothing can be ready (the archive). Default true. */
+  ready?: boolean;
   /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after Ready. */
   views?: ReactNode;
   /** The "View settings" cog (`ViewSettingsMenu`); it comes after the view switch. */
@@ -78,7 +80,7 @@ const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, ready = true, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -126,7 +128,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         scopes={rooted ? undefined : scopes}
         cover={cover}
         groups={[
-          <ReadyToggle on={state.ready} onChange={(ready) => change({ ...shown, ready })} />,
+          ready && <ReadyToggle on={state.ready} onChange={(on) => change({ ...shown, ready: on })} />,
           views,
           <>
             {settings}

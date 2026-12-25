@@ -28,8 +28,6 @@ flowchart LR
   ItemContent["ItemContent (Organism)"]:::self
   Alert["Alert (Molecule)"]
   Alert -->|"appearance=banner"| ItemContent
-  BlockedGlyph["BlockedGlyph (Molecule)"]
-  BlockedGlyph --> ItemContent
   Breadcrumb["Breadcrumb (Molecule)"]
   Breadcrumb -->|"label=Ancestors"| ItemContent
   Button["Button (Atom)"]
@@ -48,14 +46,10 @@ flowchart LR
   ItemLink --> ItemContent
   ItemList["ItemList (Organism)"]
   ItemList -->|"label=Children, label=Blocked by, label=Blocking"| ItemContent
-  ItemMeta["ItemMeta (Molecule)"]
-  ItemMeta --> ItemContent
   List["List (Molecule)"]
   List --> ItemContent
   Section["Section (Molecule)"]
   Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
-  StatusLabel["StatusLabel (Molecule)"]
-  StatusLabel -->|"size=large"| ItemContent
   TaskNote["TaskNote (Molecule)"]
   TaskNote -->|"ground=bg-drawer, ground=bg-modal"| ItemContent
   Text["Text (Atom)"]

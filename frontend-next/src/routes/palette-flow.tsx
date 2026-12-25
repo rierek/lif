@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, Waves } from 'lucide-react';
+import { Archive, CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, Waves } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
@@ -16,9 +16,11 @@ import { WRITES_OFF } from '@/lib/connection';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { targetAt } from '@/lib/action-target';
-import { interaction, type ActionTarget, type InteractionId } from '@/lib/interactions';
+import { ARCHIVED_REASON, interaction, type ActionTarget, type InteractionId } from '@/lib/interactions';
 import type { NewItemStart } from '@/lib/new-item';
-import { byName, matches, orderHits, parseAdd } from '@/lib/palette';
+import { byName, hitRank, matches, orderHits, parseAdd } from '@/lib/palette';
+import { useArchivedTarget } from '@/lib/use-archived-target';
+import { fetchEveryItemId } from '@/lib/item-ids';
 import { childAllowed, startNewItem } from '@/lib/start-new-item';
 import { openSearch, sameList } from '@/lib/saved-views';
 import { openStep } from '@/lib/use-item-sheet';
@@ -102,6 +104,8 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const workflow = useWorkflow();
   const location = useRouterState({ select: (state) => state.location });
   const onItems = location.pathname.endsWith('/items');
+  // The Archive view is the items page with another body: its drawer, edit form and search field work as there.
+  const onPage = onItems || location.pathname.endsWith('/archive');
   const search = location.search as Parameters<typeof readPage>[0] & { item?: readonly string[] };
   const { rows } = useSnapshot();
   const connection = useConnectionState();
@@ -125,7 +129,11 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   // "add:" shows its one create row alone: the server is not asked.
   const add = step ? null : parseAdd(text);
   const query = step || !ask.open || add ? '' : text.trim();
-  const found = useItemSearch(query ? { search: query } : undefined);
+  // The archived items are in the answer too: the rows below leave them out, but the one whose ID is the text is shown.
+  const found = useItemSearch(query ? { search: query } : undefined, fetchEveryItemId);
+  /** The hit whose ID is the text (any letter case) and that no list holds: an archived item, or one still on its way. */
+  const unlisted = (ids: readonly string[], text: string) => ids.find((id) => !rows.has(id) && hitRank({ id, title: '' }, text) === 0);
+  const exact = useArchivedTarget((found.text === query && unlisted(found.ids, query)) || '');
   const [message, setMessage] = useState<(Said & { count: number }) | null>(null);
   const tell = useCallback((next: Said) => setMessage((last) => ({ ...next, count: (last?.count ?? 0) + 1 })), []);
   const [asked, setAsked] = useState<ItemAsk | null>(null);
@@ -158,12 +166,16 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     step: themeStep || target.kind === 'selection' ? null : step,
     setStep,
     // On a phone an item's drawer covers the list and stays open: the focus goes there.
-    focusMain: phone && onItems && search.item?.length ? focusDrawer : focusMain,
+    focusMain: phone && onPage && search.item?.length ? focusDrawer : focusMain,
     close,
     leave: go,
-    ask: (kind, id) => setAsked({ kind, id, opener: ask.from as HTMLElement | null }),
+    ask: (kind, id, title) => {
+      const opener = ask.from as HTMLElement | null;
+      setAsked(kind === 'archive' ? { kind, ids: [id], opener } : kind === 'unarchive' ? { kind, id, title, opener } : { kind, id, opener });
+    },
     say: tell,
     onItems,
+    onPage,
     search,
     phone
   });
@@ -180,9 +192,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const item = target.kind === 'selection' ? many : single;
   const openItem = (id: string) =>
     // Its drawer is open already: nothing to navigate, the focus goes into it.
-    onItems && search.item?.at(-1) === id
+    onPage && search.item?.at(-1) === id
       ? go(() => {}, focusDrawer)
-      : go(() => navigate(onItems ? { to: '.', ...openStep(search.item ?? [], id) } : { to: '/items', ...openStep([], id) }));
+      : go(() => navigate(onPage ? { to: '.', ...openStep(search.item ?? [], id) } : { to: '/items', ...openStep([], id) }));
 
   const action = (id: InteractionId, glyph: Glyph, onRun: () => void, more?: Partial<Entry>): Entry => {
     const entry = interaction(id);
@@ -202,9 +214,10 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     ...(view && view !== 'list' ? [action('go.as-list', Table2, switchView('list'))] : []),
     ...(view && view !== 'board' ? [action('go.as-board', SquareKanban, switchView('board'))] : []),
     ...(view !== 'waves' && scoped ? [action('go.as-waves', Waves, switchView('waves'))] : []),
-    ...(onItems ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
+    ...(onPage ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
     ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),
+    action('go.archive', Archive, () => go(() => navigate({ to: '/archive' }), focusMain)),
     action('go.trash', Trash2, () => go(() => navigate({ to: '/trash' }), focusMain))
   ];
   const appRows: Entry[] = [
@@ -223,14 +236,14 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   });
   const newItemRow = newRow(interaction('item.new').label, writesOff);
   const aimed = target.kind === 'item' ? rows.get(target.id) : undefined;
-  const childVerdict = aimed ? (writesOff ?? childAllowed(aimed, workflow)) : noItem(true);
+  const childVerdict = aimed ? (writesOff ?? childAllowed(aimed, workflow)) : item.archived ? ARCHIVED_REASON : noItem(true);
   const childRow = action(
     'item.create',
     Plus,
     () => start(aimed!.id),
     childVerdict === true
       ? // `c` acts on the open item only: no hint when the palette aims at a row.
-        { keyHint: onItems && search.item?.at(-1) === aimed!.id ? interaction('item.create').keys![0] : undefined }
+        { keyHint: onPage && search.item?.at(-1) === aimed!.id ? interaction('item.create').keys![0] : undefined }
       : { off: childVerdict, keyHint: undefined, hold: true }
   );
   const createRows = aimed ? [newItemRow, childRow] : [newItemRow];
@@ -317,8 +330,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
           <StatusLabel status={hit.status} />
         </>
       ),
-      // Hits of the text before stay in sight until the answer is there, and cannot be opened.
-      waiting: !fresh,
+      // Hits of the text before stay in sight until the answer is there, and cannot be opened; so do those of a text that is the ID
+      // of an archived item until the server has named it, which then stands first.
+      waiting: !fresh || exact.line === 'Loading',
       onRun: () => openItem(hit.id)
     }));
     if (hits.length > SHOWN) {
@@ -332,25 +346,52 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       ...(foundViews.length ? [{ id: 'views', heading: 'Views', rows: foundViews }] : []),
       ...(items.length || !fresh || found.error !== undefined ? [{ id: 'items', heading, note, rows: items }] : [])
     ];
-    if (!groups.length) {
-      empty = `Nothing matches “${query}”.`;
-      // The text as the title of a new item.
-      groups = [{ id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff, { title: query })] }];
-    }
+    // The archive is not searched here: the way to search it stands for every text.
+    const search = viewToSearch({ ...searchToView({}, phone), search: query }, phone, {});
+    const archive = {
+      id: 'archive',
+      heading: 'Archive',
+      rows: [{ id: 'search.archive', name: `Search the archive for “${query}”`, icon: <Icon glyph={Archive} />, onRun: () => go(() => navigate({ to: '/archive', search }), focusMain) }]
+    };
+    const named = fresh ? exact.item : undefined;
+    if (named) {
+      const row: CommandPaletteRow = {
+        id: `item:${named.id}`,
+        name: named.title,
+        icon: <Icon glyph={Archive} />,
+        meta: (
+          <>
+            {!phone && <Text variant="meta">{named.id}</Text>}
+            <StatusLabel status={named.status} />
+          </>
+        ),
+        onRun: () => openItem(named.id)
+      };
+      groups = [{ id: 'archived', heading: 'Archived item', rows: [row] }, ...groups, archive];
+    } else if (!groups.length) {
+      // Nothing live. With an archived hit in the answer, Enter searches the archive before it starts a second item of that title;
+      // else the text is new, and "New item" stands first.
+      const held = found.ids.some((id) => !rows.has(id));
+      const create = { id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff, { title: query })] };
+      empty = held ? `No item outside the archive matches “${query}”.` : `Nothing matches “${query}”.`;
+      groups = held ? [archive, create] : [create, archive];
+    } else if (fresh) groups = [...groups, archive];
     if (!fresh) result = 'Searching';
     else if (note !== undefined) result = note;
-    else if (!empty) result = count(actions.length + foundViews.length + hits.length, 'result');
+    else if (!empty) result = count(actions.length + foundViews.length + hits.length + (named ? 1 : 0), 'result');
   }
   const said = useAfterPause(ask.open ? result : '');
 
   useEffect(() => {
     if (!waiting.current || !query || found.text !== query) return;
     waiting.current = false;
-    const first = orderHits(
-      found.ids.flatMap((id) => rows.get(id) ?? []),
-      found.text
-    )[0];
-    if (first) openItem(first.id);
+    const first =
+      unlisted(found.ids, found.text) ??
+      orderHits(
+        found.ids.flatMap((id) => rows.get(id) ?? []),
+        found.text
+      )[0]?.id;
+    if (first) openItem(first);
   }, [found]); // eslint-disable-line react-hooks/exhaustive-deps -- on each answer
 
   return (

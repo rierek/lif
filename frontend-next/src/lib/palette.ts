@@ -23,9 +23,13 @@ export function byName<T extends { name: string }>(entries: readonly T[], text: 
  * in the title, then the rest, each in the order of the server.
  */
 export function orderHits(hits: readonly Row[], text: string): Row[] {
+  return [...hits].sort((a, b) => hitRank(a, text) - hitRank(b, text));
+}
+
+/** 0: the text is the item's ID; 1: the title holds every typed word; 2: a weak hit, found somewhere else in the item. */
+export function hitRank({ id, title }: Pick<Row, 'id' | 'title'>, text: string): 0 | 1 | 2 {
   const typed = text.trim().toLowerCase();
-  const rank = ({ id, title }: Row) => (id.toLowerCase() === typed || id.toLowerCase().endsWith(`-${typed}`) ? 0 : matches(text, title) ? 1 : 2);
-  return [...hits].sort((a, b) => rank(a) - rank(b));
+  return id.toLowerCase() === typed || id.toLowerCase().endsWith(`-${typed}`) ? 0 : matches(text, title) ? 1 : 2;
 }
 
 /** What "add: …" asks for: the type it names (`add:bug`), or `null`, and the title, without the quotes around it. */

@@ -51,6 +51,13 @@ func TestPresentGraphQLErrorBatch(t *testing.T) {
 		t.Errorf("written = %v, want none", w)
 	}
 
+	taken := presentGraphQLError(ctx, &itemgraph.BatchError{Failures: []itemgraph.BatchFailure{
+		{ID: "t-1", Err: itemcore.Invalid("cannot archive t-1: %w", &itemcore.NameTakenError{Path: "archive/t-1--x.md"})},
+	}})
+	if f := taken.Extensions["failures"].([]map[string]any)[0]; f["takenPath"] != "archive/t-1--x.md" || f["message"] != "cannot archive t-1: archive/t-1--x.md exists already" {
+		t.Errorf("name taken: failure = %v", f)
+	}
+
 	blocked := &hooks.BlockedError{Hook: "g", ItemID: "t-2", Message: "no"}
 	stopped := &itemgraph.BatchError{
 		Failures: []itemgraph.BatchFailure{{ID: "t-2", Err: blocked}},

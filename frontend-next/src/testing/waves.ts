@@ -92,6 +92,7 @@ const row = (f: Fixture): ItemRowFragment => ({
   updatedAt: '2026-12-01T09:00:00Z',
   order: f.id,
   etag: `etag-${f.id}`,
+  archived: false,
   parentId: 'demo-w00',
   blockingIds: [],
   blockedByIds: [],

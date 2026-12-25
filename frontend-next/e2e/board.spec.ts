@@ -221,6 +221,17 @@ test.describe('desk', () => {
     await expect(await waves()).toBeVisible();
   });
 
+  test('the card of a finished item archives it and the focus stays on the board', async ({ page, lif, app }) => {
+    await lif.create('Stack the chairs', { status: 'completed' });
+    await lif.create('Sweep the hall', { status: 'completed' });
+    await app.goto('/items?view=board');
+    await board(page).getByRole('button', { name: 'Actions for Stack the chairs' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Unarchive' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Archive', exact: true }).click();
+    await expect(card(page, 'Stack the chairs')).toHaveCount(0);
+    await expect(board(page).locator('[data-board-target]:focus')).toHaveCount(1);
+  });
+
   test('a narrow window names the columns outside and leads to them; hidden columns and marks say what they are', async ({ page, lif, app }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     const hall = await lif.create('Book the hall', { priority: 'high' });

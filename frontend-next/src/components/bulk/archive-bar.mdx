@@ -1,0 +1,57 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './archive-bar.stories';
+
+<Meta of={Stories} />
+
+# ArchiveBar
+
+## Purpose
+
+The bulk bar of the Archive view: "Unarchive" of the checked items, what it did and Undo.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ArchiveBar["ArchiveBar (Organism)"]:::self
+  BulkArchiveButton["BulkArchiveButton (Molecule)"]
+  BulkArchiveButton -->|"unarchive=true"| ArchiveBar
+  BulkPanel["BulkPanel (Molecule)"]
+  BulkPanel -->|"reasonInLine=true"| ArchiveBar
+  Items["Items (Page)"]
+  ArchiveBar --> Items
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- An archived item takes no other change, so the bar has no menus of fields.
+- The command palette is not told of these rows.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+The bar is a region named "Bulk changes"; its keys are those of BulkPanel.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

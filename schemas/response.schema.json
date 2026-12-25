@@ -109,6 +109,22 @@
       "title": "Item",
       "description": "An item as printed by show, create, update, list and the other item verbs."
     },
+    "Refusal": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "required": [
+        "id",
+        "error"
+      ],
+      "description": "Refusal names one item of a command over many that was left as it is, with the reason."
+    },
     "Response": {
       "properties": {
         "success": {
@@ -143,6 +159,12 @@
         },
         "path": {
           "type": "string"
+        },
+        "refused": {
+          "items": {
+            "$ref": "#/$defs/Refusal"
+          },
+          "type": "array"
         }
       },
       "type": "object",

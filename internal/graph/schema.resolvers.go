@@ -41,6 +41,11 @@ func (r *itemResolver) WorktreeID(ctx context.Context, obj *item.Item) (*string,
 	return r.CoreResolver.ItemWorktreeID(ctx, obj)
 }
 
+// Archived is the resolver for the archived field.
+func (r *itemResolver) Archived(ctx context.Context, obj *item.Item) (bool, error) {
+	return r.CoreResolver.ItemArchived(ctx, obj)
+}
+
 // ParentID is the resolver for the parentId field.
 func (r *itemResolver) ParentID(ctx context.Context, obj *item.Item) (*string, error) {
 	return r.CoreResolver.ItemParentID(ctx, obj)
@@ -1132,10 +1137,10 @@ func (r *queryResolver) Integrity(ctx context.Context) (*integrity.Report, error
 }
 
 // ItemChanged is the resolver for the itemChanged field.
-func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error) {
+func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool, onlyArchived *bool) (<-chan *model.ItemChangeEvent, error) {
 	// Subscribe to item events from itemcore
 	eventCh, unsubscribe := r.Core.Subscribe()
-	filter := newArchiveFilter(includeArchived != nil && *includeArchived)
+	filter := newArchiveFilter(includeArchived != nil && *includeArchived, onlyArchived != nil && *onlyArchived)
 
 	// Create buffered output channel for GraphQL to reduce backpressure on the
 	// subscriber channel. Without buffering, the resolver blocks on sends to gqlgen's

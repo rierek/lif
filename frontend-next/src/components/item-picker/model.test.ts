@@ -17,7 +17,8 @@ const row = (id: string, type = 'task'): Row => ({
   etag: `e-${id}`,
   parentId: null,
   blockingIds: [],
-  blockedByIds: []
+  blockedByIds: [],
+  archived: false
 });
 const store = (rows: Row[]) => new Map(rows.map((r) => [r.id, r]));
 

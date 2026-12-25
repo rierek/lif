@@ -1,5 +1,5 @@
-subscription ItemChanged {
-  itemChanged(includeInitial: true, includeArchived: false) {
+subscription ItemChanged($onlyArchived: Boolean = false) {
+  itemChanged(includeInitial: true, includeArchived: false, onlyArchived: $onlyArchived) {
     type
     itemId
     item {

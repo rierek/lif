@@ -6,7 +6,7 @@ import { MENU_SURFACE } from '@/components/ui/menu-surface';
 import { Popover } from '@/components/ui/popover';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
-import { failureText, sharedFailure, type BulkOutcome, type Created } from './bulk-model';
+import { failureText, sharedFailure, undoFailureText, type BulkOutcome, type Created } from './bulk-model';
 
 type BulkPanelProps = {
   /** How many items are checked; with none the bar keeps only what the last change did, and Clear is "Close". */
@@ -29,6 +29,10 @@ type BulkPanelProps = {
   onDismiss: () => void;
   /** The menus of the fields, in their order; the last ones go into "More" when the row is too narrow for all. */
   menus?: readonly ReactNode[];
+  /** With this, a change that archived items offers "Open archive" beside its line, at the row of `id`. */
+  onOpenArchive?: (id: string) => void;
+  /** Why the changes are off stands in the line of the bar, which has the room, in place of a note over the list and its head. */
+  reasonInLine?: boolean;
 };
 
 const items = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
@@ -46,7 +50,7 @@ function headline(outcome: Exclude<BulkOutcome, { kind: 'done' | 'undone' }>): s
     case 'refused':
       return 'Nothing was changed.';
     case 'undo-refused':
-      return 'Nothing was undone.';
+      return outcome.still ? `Nothing was undone. ${outcome.still}` : 'Nothing was undone.';
     case 'partial': {
       const [did, not] = outcome.undo ? ['Undone', 'undone'] : ['Changed', 'changed'];
       return `${did} ${items(outcome.changed)}, then stopped. ${items(outcome.notChanged)} not ${not}.`;
@@ -73,7 +77,7 @@ function coveredRow(over: HTMLElement): boolean {
  * needs more than that line lies over the list: a refusal or a stop, the parent a change created, and why changes are off. Escape
  * closes the report or the note before anything else. A pick hands the focus to Undo, and so does a control of the bar that goes away.
  */
-export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo, outcome, titleOf, onAgain, onDismiss, menus = [] }: BulkPanelProps) {
+export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo, outcome, titleOf, onAgain, onDismiss, menus = [], onOpenArchive, reasonInLine = false }: BulkPanelProps) {
   const section = useRef<HTMLElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const over = useRef<HTMLDivElement>(null);
@@ -163,9 +167,17 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
     return () => document.removeEventListener('keydown', escape, true);
   }, [close]);
 
+  const archived = outcome?.kind === 'done' ? outcome.archived : undefined;
+  const openArchive = archived !== undefined && onOpenArchive && (
+    <Button appearance="link" size="small" className="shrink-0 pointer-coarse:min-h-11" onClick={() => onOpenArchive(archived)}>
+      Open archive
+    </Button>
+  );
+  const note = reasonInLine && done === '' && !fit.tight ? reason : null;
   const off = reason ?? (busy ? BUSY : null);
   const failures = !problem || problem.kind === 'error' ? [] : problem.kind === 'partial' ? [problem.stoppedAt] : problem.failures;
-  const shared = sharedFailure(failures);
+  const textOf = problem?.kind === 'undo-refused' ? undoFailureText : failureText;
+  const shared = sharedFailure(failures, textOf);
 
   return (
     <section
@@ -207,10 +219,16 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
         {/* Tight, it takes no room at all: `relative` or a least width beside `sr-only` would win over it. */}
         <div className={fit.tight ? 'sr-only' : cn('relative flex-1 self-stretch', count > 0 && 'min-w-28')}>
           {/* Out of the flow: the height of its two lines folds no menu. */}
-          <div className="absolute inset-0 flex items-center leading-tight">
+          <div className="absolute inset-0 flex items-center gap-3 leading-tight">
             <Text ref={line} variant="meta" clamp role="status" data-testid="bulk-done">
               {done}
             </Text>
+            {note !== null && (
+              <Text variant="meta" clamp data-testid="bulk-blocked">
+                {note}
+              </Text>
+            )}
+            {!fit.tight && !tightLine && openArchive}
           </div>
         </div>
         <div className="ml-auto flex items-center gap-0.5">
@@ -222,7 +240,7 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
           )}
         </div>
       </div>
-      {(problem || created || reason !== null || tightLine) && (
+      {(problem || created || (reason !== null && note === null) || tightLine) && (
         <div ref={over} className={cn('absolute inset-x-0 top-full z-20 mt-1 grid gap-1 wrap-anywhere', MENU_SURFACE, problem && !folded ? 'gap-2 p-3' : 'px-2')}>
           {(tightLine || created) && (
             <div className="flex items-center justify-between gap-3">
@@ -238,12 +256,13 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
                   </Text>
                 )}
               </div>
+              {tightLine && openArchive}
               <Button size="small" onClick={() => setSeen(outcome)}>
                 Dismiss
               </Button>
             </div>
           )}
-          {reason !== null && !folded && (
+          {reason !== null && note === null && !folded && (
             <Text variant="meta" data-testid="bulk-blocked">
               {reason}
             </Text>
@@ -283,7 +302,7 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
                             {failure.id}
                           </Text>{' '}
                           {titleOf(failure.id)}
-                          {shared === null && `: ${failureText(failure)}`}
+                          {shared === null && `: ${textOf(failure)}`}
                         </li>
                       ))}
                     </ul>

@@ -1,6 +1,7 @@
-import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
+import { useNavigate, useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark, Plus } from 'lucide-react';
 import { createElement, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ArchiveCount } from '@/routes/archive-view';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import type { ItemDetailsProps } from '@/routes/item-details';
 import ItemsList from '@/routes/items-list';
@@ -35,7 +36,7 @@ import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { docksBeside, sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
-import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
+import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings, type ViewSearch } from '@/lib/view-url';
 import { focusMain } from '@/lib/use-return-focus';
 import { groupByStatus, useWorkflow } from '@/lib/workflow';
 import { WRITES_OFF } from '@/lib/connection';
@@ -44,6 +45,7 @@ import { FLAT_ORDER } from '@/lib/order';
 // The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
 // Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
 const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => m.BulkBar));
+const ArchiveBar = lazyPart(() => import('@/components/bulk/archive-bar').then((m) => m.ArchiveBar));
 const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
 const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewHeader));
 const ItemDetails = lazyPart(
@@ -59,6 +61,7 @@ const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m
 const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));
 const BoardView = lazyPart(() => import('@/routes/board-view').then((m) => m.default));
 const LaneMenu = lazyPart(() => import('@/components/board/lane-menu').then((m) => m.LaneMenu));
+const ArchiveView = lazyPart(() => import('@/routes/archive-view').then((m) => m.default));
 
 const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
@@ -66,24 +69,31 @@ const SHORT_TITLE_REM = 40;
 
 // How the list is ordered while no sort key is set is `FLAT_ORDER`; a search in the list orders by relevance.
 const ROADMAP_ORDER = 'roadmap order';
+const ARCHIVE_ORDER = 'last changed first';
+const NO_ARCHIVE: ArchiveCount = { rows: [], total: 0, all: new Map() };
 
 /**
  * The items page: one header and one search, filter and sort bar over the same items in four views, List (the table with its
  * status sections), Roadmap (the tree by line), Board (one column per status) and Waves (the children of the scope by what blocks
  * what). The bar is the page's, so it stands while a view loads. The view and the settings of the views live in the URL beside the
  * data view (`lib/view-url.ts`); an open item shows in the side sheet.
+ *
+ * At `/archive` the same page shows the archived items: one list with its search, filters, sort and columns, and no view, scope or
+ * "New item".
  */
 export function ItemsPage() {
   const navigate = useNavigate();
-  const search = useSearch({ from: '/items' });
+  const search = useSearch({ strict: false }) as ViewSearch;
+  const archive = useRouterState({ select: (s) => s.location.pathname.endsWith('/archive') });
   // The page area is the list and the side column together (the frame of the list): it says whether the drawer docks beside the list.
   const [area, setArea] = useState<HTMLElement | null>(null);
   const areaRem = useWidthRem(area?.parentElement ?? null);
-  // The list needs its width beside the drawer; the Roadmap and Waves have layouts of their own for a narrow column. An area that is not
-  // drawn yet (0) does not say.
-  const page = readPage(search);
+  // The view and its saved view belong to `/items`: the archive is always the list.
+  const page = archive ? { ...readPage(search), view: 'list' as const, saved: null } : readPage(search);
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it.
   const [editing, setEditing] = useState<string | null>(null);
+  // The list needs its width beside the drawer; the Roadmap, the Board and Waves have layouts of their own for a narrow column. An area
+  // that is not drawn yet (0) does not say.
   const sheet = useItemSheet(areaRem === 0 ? null : page.view !== 'list' || docksBeside(areaRem), editing !== null);
   // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
   const closed = sheet.path.length === 0;
@@ -102,7 +112,10 @@ export function ItemsPage() {
   const narrow = useNarrowArea(area);
   // Two full drawers need room for both and a readable list.
   const sheets = sheetsFor(sheet.shown.length, areaRem);
-  const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
+  const state = useMemo(() => {
+    const view = searchToView(search, narrow);
+    return archive ? { ...view, scope: null, ready: false } : view;
+  }, [search, narrow, archive]);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
@@ -138,14 +151,17 @@ export function ItemsPage() {
   const list = page.view === 'list';
   // In Waves the scope is the root of the board, not a filter: the board says itself what an unknown root is. The board holds archived
   // children, so its search finds them too.
-  const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]), waves);
+  const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]), waves || archive);
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.
   const [counted, setCounted] = useState<(RoadmapCount & { redundant?: number; group?: BoardCount['group']; lanes?: BoardCount['lanes'] }) | null>(null);
-  const count = (!list && counted) || { rows: found.rows, total: all.size };
+  // The archive counts its own store; until its view has reported, it holds nothing.
+  const [archived, setArchived] = useState<ArchiveCount>(NO_ARCHIVE);
+  const count = archive ? archived : (!list && counted) || { rows: found.rows, total: all.size };
   const blocked = useBlockedIds();
   const blocking = useMemo(() => blockingIds([...all.values()], (status) => workflow.status(status).archive), [all, workflow]);
-  const columns = useMemo(() => findColumns(workflow, tagOptions(all.values()), { blocked, blocking }), [workflow, all, blocked, blocking]);
+  const tagged = archive ? archived.all : all;
+  const columns = useMemo(() => findColumns(workflow, tagOptions(tagged.values()), { blocked, blocking }), [workflow, tagged, blocked, blocking]);
   const scopes = useMemo(
     () =>
       [...scopableIds(all.values())]
@@ -163,16 +179,18 @@ export function ItemsPage() {
   // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
   const [keepBar, setKeepBar] = useState(false);
   // Opening another view starts with no row checked.
-  const [opened, setOpened] = useState(page.saved);
-  if (opened !== page.saved) {
-    setOpened(page.saved);
+  const shownList = archive ? 'archive' : page.saved;
+  const [opened, setOpened] = useState(shownList);
+  if (opened !== shownList) {
+    setOpened(shownList);
     setChecked(NONE);
   }
 
-  // Complete, Scrap and Delete: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog, and after a delete offers Undo.
+  // Complete, Scrap, Delete, Archive and Unarchive: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog or writes,
+  // and offers Undo after a delete or a move.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
-  const asking = (kind: ItemAsk['kind']) => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
-  // Why an open item takes no Complete or Scrap now (its conflict, its form with changes): its sheet says, both menus read it.
+  const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
+  // Why an item takes no Complete, Scrap or move now (its conflict, its form with changes, a move on its way): its sheet and the flow say, the menus read it.
   const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
   const reportOff = useCallback(
     (id: string, off: string | null) =>
@@ -197,7 +215,17 @@ export function ItemsPage() {
       {!short && 'New item'}
     </Button>
   );
-  const verbs = { copy: copyItems, waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)), complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
+  const verbs = {
+    copy: copyItems,
+    waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)),
+    complete: asking('complete'),
+    scrap: asking('scrap'),
+    remove: asking('delete'),
+    archive: (id: string, opener: HTMLElement | null) => setAsk({ kind: 'archive', ids: [id], opener }),
+    unarchive: (id: string, opener: HTMLElement | null, title?: string) => setAsk({ kind: 'unarchive', id, title, opener }),
+    create: newItem,
+    itemOff: (id: string) => offs.get(id)
+  };
   // The edit form goes when the top step changes to another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
   const [editNext, setEditNext] = useState<string | null>(null);
@@ -238,15 +266,32 @@ export function ItemsPage() {
       main={
         <Stack gap={3}>
           {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
-          <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle end={newButton} />}>
-            <SavedViewHeader narrow={narrow} end={newButton} />
-          </Suspense>
+          {archive ? (
+            <PageHeader title="Archive" keepTitle />
+          ) : (
+            <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle end={newButton} />}>
+              <SavedViewHeader narrow={narrow} end={newButton} />
+            </Suspense>
+          )}
           <ItemToolbar
+            ready={!archive}
             cover={
               (checked.size > 0 || keepBar) &&
               sheet.desk && (
                 <Suspense fallback={null}>
-                  <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={!list} onKeep={setKeepBar} />
+                  {archive ? (
+                    <ArchiveBar checked={checked} onCheckedChange={setChecked} rows={archived.rows} onKeep={setKeepBar} />
+                  ) : (
+                    <BulkBar
+                      view={page.saved}
+                      checked={checked}
+                      onCheckedChange={setChecked}
+                      rows={found.rows}
+                      hidden={!list}
+                      onKeep={setKeepBar}
+                      onOpenArchive={(id) => void navigate({ to: '/archive', state: { reveal: id } })}
+                    />
+                  )}
                 </Suspense>
               )
             }
@@ -256,29 +301,31 @@ export function ItemsPage() {
             rows={count.rows}
             total={count.total}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
-            scopes={scopes}
+            scopes={archive ? undefined : scopes}
             rooted={waves}
             sortable={!board}
             unit={board ? 'card' : undefined}
-            defaultOrder={roadmap ? ROADMAP_ORDER : FLAT_ORDER}
+            defaultOrder={archive ? ARCHIVE_ORDER : roadmap ? ROADMAP_ORDER : FLAT_ORDER}
             relevance={!roadmap && !board && state.search.trim() !== ''}
             error={found.error}
             views={
-              <>
-                <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />
-                {/* A phone has no room for it in the toolbar row: there the View settings hold the columns. */}
-                {board && sheet.desk && statusColumns.some(({ id }) => page.hiddenColumns.includes(id)) && (
-                  <ViewSettingsMenu
-                    text={`${statusColumns.filter(({ id }) => !page.hiddenColumns.includes(id)).length} of ${statusColumns.length} columns`}
-                    columns={{ columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }}
-                  />
-                )}
-                {board && counted?.lanes && (
-                  <Suspense fallback={null}>
-                    <LaneMenu {...counted.lanes} phone={!sheet.desk} onPick={(lanes) => setSettings({ lanes })} />
-                  </Suspense>
-                )}
-              </>
+              !archive && (
+                <>
+                  <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />
+                  {/* A phone has no room for it in the toolbar row: there the View settings hold the columns. */}
+                  {board && sheet.desk && statusColumns.some(({ id }) => page.hiddenColumns.includes(id)) && (
+                    <ViewSettingsMenu
+                      text={`${statusColumns.filter(({ id }) => !page.hiddenColumns.includes(id)).length} of ${statusColumns.length} columns`}
+                      columns={{ columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }}
+                    />
+                  )}
+                  {board && counted?.lanes && (
+                    <Suspense fallback={null}>
+                      <LaneMenu {...counted.lanes} phone={!sheet.desk} onPick={(lanes) => setSettings({ lanes })} />
+                    </Suspense>
+                  )}
+                </>
+              )
             }
             settings={
               <ViewSettingsMenu
@@ -314,7 +361,22 @@ export function ItemsPage() {
             }
             help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
           />
-          {waves ? (
+          {archive ? (
+            <Suspense fallback={null}>
+              <ArchiveView
+                state={state}
+                onChange={change}
+                found={found.ids}
+                itemId={sheet.itemId}
+                held={sheet.held}
+                onOpen={sheet.open}
+                verbs={verbs}
+                onCount={setArchived}
+                checked={checked}
+                onCheckedChange={sheet.desk ? setChecked : undefined}
+              />
+            </Suspense>
+          ) : waves ? (
             <Suspense fallback={null}>
               <WavesView
                 state={state}
@@ -393,7 +455,7 @@ export function ItemsPage() {
           <Announce>{checked.size > 0 && `${checked.size} selected`}</Announce>
           {ask && (
             <Suspense fallback={null}>
-              <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} />
+              <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} onItemOff={reportOff} />
             </Suspense>
           )}
         </Stack>
@@ -417,7 +479,12 @@ export function ItemsPage() {
               dock={sheet.dock}
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}
-              onScope={(scope) => change({ ...state, scope }, true)}
+              // The archive has no scope: scoping to an item opened there goes to the Items list.
+            onScope={(scope) =>
+              archive
+                ? void navigate({ to: '/items', search: (prev) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: prev.item }) })
+                : change({ ...state, scope }, true)
+            }
               verbs={verbs}
               editing={editing}
               onEditingChange={(id) => (id === null ? setEditing(null) : edit(id))}

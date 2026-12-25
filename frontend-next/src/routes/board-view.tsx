@@ -40,7 +40,7 @@ interface BoardViewProps {
   onShowAll: (status: string) => void;
   onNewItem: () => void;
   /** What the menu of a card asks of the page. */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'create'>;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create'>;
 }
 
 /** The Board view of the items page: one column per status, under the toolbar of the page. It loads on its first use. */
@@ -85,7 +85,7 @@ export default function BoardView({ state, onChange, found, settings, onSettings
       childless: !openParents.has(row.id),
       scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
       waves: scopable.has(row.id) ? verbs.waves : undefined,
-      archived: workflow.status(row.status).archive,
+      finished: workflow.status(row.status).archive,
       create: workflow.type(row.type).childTypes?.length === 0 ? undefined : verbs.create,
       connection
     });

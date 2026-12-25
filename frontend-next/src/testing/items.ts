@@ -22,6 +22,7 @@ function row(f: Fixture): ItemRowFragment {
     parentId: null,
     blockingIds: [],
     blockedByIds: [],
+    archived: false,
     ...f
   };
 }

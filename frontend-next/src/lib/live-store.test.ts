@@ -15,6 +15,7 @@ const row = (id: string, title = id): ItemRowFragment => ({
   updatedAt: '2026-01-01T00:00:00Z',
   order: 'a0',
   etag: `e-${title}`,
+  archived: false,
   parentId: null,
   blockingIds: [],
   blockedByIds: []
@@ -117,7 +118,9 @@ test('a snapshot drops events queued before it', () => {
 
 test('the subscription asks for row fields only and leaves archived items out', () => {
   const doc = print(ItemChangedDocument);
-  expect(doc).toContain('itemChanged(includeInitial: true, includeArchived: false)');
+  expect(doc.replace(/\s+/g, ' ')).toContain('itemChanged( includeInitial: true includeArchived: false onlyArchived: $onlyArchived )');
+  // The main feed leaves the variable out or sends false: it carries no archived row.
+  expect(doc).toContain('$onlyArchived: Boolean = false');
   expect(doc).not.toMatch(/\b(body|extra)\b/);
 });
 

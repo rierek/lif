@@ -33,7 +33,7 @@ test.describe('search', () => {
     await expect(find(page).search()).toHaveValue('');
   });
 
-  test('shows an empty state with a headline, the text, the number of items searched and one button that clears the text', async ({ page, lif }) => {
+  test('shows an empty state with a headline, the text, the number of items searched, a button that clears the text and one to the archive', async ({ page, lif }) => {
     await lif.create('Something');
     await lif.create('Else');
     await page.goto(`${lif.baseURL}/items`);
@@ -41,8 +41,8 @@ test.describe('search', () => {
     const empty = page.getByTestId('found-nothing');
     await expect(empty.getByRole('heading', { level: 2, name: 'No items found' })).toBeVisible();
     await expect(empty).toContainText('Nothing in 2 items matches zzzqqq.');
-    await expect(empty.getByRole('button')).toHaveCount(1);
-    // A search alone is cleared in its field: no chip, so no Clear all row beside the one action.
+    await expect(empty.getByRole('button')).toHaveText(['Clear search', 'Search the archive']);
+    // A search alone is cleared in its field: no chip, so no Clear all row beside the way out.
     await expect(find(page).clearAll()).toHaveCount(0);
     await expect(page.getByTestId('clear-search')).toHaveText('Clear search');
     await page.getByTestId('clear-search').click();
@@ -50,7 +50,7 @@ test.describe('search', () => {
     await expect(find(page).search()).toHaveValue('');
   });
 
-  test('with text and filters the empty state has one button for the text; the filters-only state then offers Clear all', async ({ page, lif }) => {
+  test('with text and filters the empty state has the buttons for the text; the filters-only state then offers Clear all', async ({ page, lif }) => {
     await lif.create('Something', { status: 'todo' });
     await lif.create('Else', { status: 'draft' });
     await page.goto(`${lif.baseURL}/items`);
@@ -60,7 +60,7 @@ test.describe('search', () => {
     await (await find(page).openSearch()).fill('zzzqqq');
     await expect(page.getByTestId('found-nothing')).toBeVisible();
     await expect(find(page).clearAll()).toBeVisible();
-    await expect(page.getByTestId('found-nothing').getByRole('button')).toHaveText(['Clear search']);
+    await expect(page.getByTestId('found-nothing').getByRole('button')).toHaveText(['Clear search', 'Search the archive']);
 
     await page.getByTestId('clear-search').click();
     await expect(find(page).search()).toHaveValue('');

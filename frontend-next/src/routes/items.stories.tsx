@@ -6,6 +6,8 @@ import { CARD_NAME_A11Y } from '@/testing/waves';
 // Every item closed: the first archive status of the sample workflow is done work, the closed ones keep theirs.
 const archive = workflow.statuses.filter((s) => s.archive).map((s) => s.name);
 const allDone = items.map((row) => ({ ...row, status: archive.includes(row.status) ? row.status : archive[0]! }));
+// Every finished item of the sample lies in the archive.
+const withArchive = items.map((row) => ({ ...row, archived: archive.includes(row.status) }));
 // The Roadmap view loads lazily: the first story to show it waits for its chunk.
 const LAZY = { timeout: 10000 };
 
@@ -163,7 +165,7 @@ export const stateNoMatches: Story = {
     const empty = await canvas.findByTestId('found-nothing');
     await expect(within(empty).getByRole('heading', { level: 2, name: 'No items found' })).toBeVisible();
     await expect(empty).toHaveTextContent(`Nothing in ${items.length} items matches zzz-nothing.`);
-    await expect(within(empty).getAllByRole('button')).toHaveLength(1);
+    await expect(within(empty).getAllByRole('button').map((button) => button.textContent)).toEqual(['Clear search', 'Search the archive']);
   }
 };
 
@@ -239,6 +241,24 @@ export const statePaletteSelection: Story = {
 };
 
 /** The view switch: Roadmap, then List again; the search stays. */
+export const stateArchive: Story = {
+  parameters: { app: { url: '/archive', rows: withArchive } },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Archive' })).toBeVisible();
+    const count = withArchive.filter((row) => row.archived).length;
+    await waitFor(() => expect(canvas.getAllByTestId('title')).toHaveLength(count), LAZY);
+    await expect(canvas.queryByRole('button', { name: 'New item' })).toBeNull();
+  }
+};
+
+/** The Archive view before anything was archived. */
+export const stateArchiveEmpty: Story = {
+  parameters: { app: { url: '/archive', rows: items } },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('heading', { name: 'No archived items' }, LAZY)).toBeVisible();
+  }
+};
+
 export const interactionSwitchView: Story = {
   parameters: { app: { url: '/items?q=drawer' } },
   play: async ({ canvas }) => {

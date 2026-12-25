@@ -154,7 +154,7 @@ func TestHandleChangesArchivedReslugKeepsItem(t *testing.T) {
 	for i := range 20 {
 		id := fmt.Sprintf("y%d", i)
 		createTestItem(t, core, id, "before", "completed")
-		if err := core.Archive(id); err != nil {
+		if err := core.Archive(id, nil); err != nil {
 			t.Fatal(err)
 		}
 		oldPath := filepath.Join(core.Root(), ArchiveDir, id+"--before.md")
@@ -175,7 +175,7 @@ func TestHandleChangesDeletedArchivedItemIsDropped(t *testing.T) {
 	core, _ := startedCore(t)
 
 	createTestItem(t, core, "x1", "before", "completed")
-	if err := core.Archive("x1"); err != nil {
+	if err := core.Archive("x1", nil); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(core.Root(), ArchiveDir, "x1--before.md")
@@ -206,7 +206,7 @@ func TestArchiveKeepsItemWhileWatching(t *testing.T) {
 	createTestItem(t, core, "ar1", "before", "completed")
 	time.Sleep(3 * debounceDelay)
 	drainEvents(ch)
-	if err := core.Archive("ar1"); err != nil {
+	if err := core.Archive("ar1", nil); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(3 * debounceDelay) // the watcher sees the old path go
@@ -383,7 +383,7 @@ func TestWatcherMovedArchiveDirDropsItsItems(t *testing.T) {
 
 	createTestItem(t, core, "mv1", "before", "completed")
 	createTestItem(t, core, "mv2", "before", "todo")
-	if err := core.Archive("mv1"); err != nil {
+	if err := core.Archive("mv1", nil); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(3 * debounceDelay)

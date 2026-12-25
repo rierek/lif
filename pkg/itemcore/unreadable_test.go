@@ -189,21 +189,23 @@ func TestMovesRefuseAnUnreadableMainFileOfALinkedItem(t *testing.T) {
 		archived bool
 		move     func(c *Core, id string) error
 	}{
-		"archive":   {false, func(c *Core, id string) error { return c.Archive(id) }},
-		"unarchive": {true, func(c *Core, id string) error { return c.Unarchive(id) }},
-		"load and unarchive": {true, func(c *Core, id string) error {
-			_, err := c.LoadAndUnarchive(id)
-			return err
-		}},
+		"archive":   {false, func(c *Core, id string) error { return c.Archive(id, nil) }},
+		"unarchive": {true, func(c *Core, id string) error { return c.Unarchive(id, nil) }},
 	}
 	for name, tc := range moves {
 		t.Run(name, func(t *testing.T) {
 			c, id, mainFile, _ := linkedItem(t)
 			if tc.archived {
-				if err := c.Archive(id); err != nil {
+				// Archive refuses a linked item, so the main file moves by hand.
+				rel := filepath.Join(ArchiveDir, filepath.Base(mainFile))
+				if err := os.MkdirAll(filepath.Join(c.Root(), ArchiveDir), 0o755); err != nil {
 					t.Fatal(err)
 				}
-				mainFile = filepath.Join(c.Root(), ArchiveDir, filepath.Base(mainFile))
+				if err := os.Rename(mainFile, filepath.Join(c.Root(), rel)); err != nil {
+					t.Fatal(err)
+				}
+				c.items[id].Path, c.mainPaths[id] = rel, rel
+				mainFile = filepath.Join(c.Root(), rel)
 			}
 			conflictFile(t, mainFile)
 

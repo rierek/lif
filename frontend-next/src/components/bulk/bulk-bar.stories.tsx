@@ -3,8 +3,11 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { connection } from '@/lib/client';
 import { startLiveStore } from '@/lib/live';
 import { reset } from '@/testing/fake-client';
-import { items } from '@/testing/items';
+import { items, workflow } from '@/testing/items';
 import { BulkBar } from './bulk-bar';
+
+// The first status of the sample workflow that is done work.
+const finished = workflow.statuses.find((entry) => entry.archive)!.name;
 
 const meta = {
   title: 'Organisms/BulkBar',
@@ -32,6 +35,15 @@ export const Default: Story = {
     for (const name of ['Status', 'Type', 'Priority', 'Tags', 'Parent', 'Blocked by', 'Blocking']) await expect(canvas.getByRole('button', { name })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
     await expect(args.onCheckedChange).toHaveBeenCalledWith(new Set());
+  }
+};
+
+/** One of the two checked items is finished: "Archive" says how many it takes. */
+export const varSomeFinished: Story = {
+  args: { rows: items.map((row) => (row.id === 'demo-t006' ? { ...row, status: finished } : row)) },
+  play: async ({ canvasElement }) => {
+    const button = await within(canvasElement).findByRole('button', { name: 'Archive 1 of 2' });
+    await expect(button).not.toHaveAttribute('aria-disabled');
   }
 };
 

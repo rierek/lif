@@ -4,16 +4,22 @@ import type { RefObject } from 'react';
 /** The least a table scrolls in, so a tall facet bar never leaves it a sliver. */
 const LEAST = 192;
 
-/** The room from the top of `el` to the end of the page's main area: the window height, less the top and the bottom padding of `main`; `least` at the least. */
+const paddingBelow = (el: Element) => parseFloat(getComputedStyle(el).paddingBottom) || 0;
+
+/**
+ * The room from the top of `el` to the end of the page's main area: the window height, less the top, the bottom padding of `main` and
+ * that of its column (on a phone the room of the bottom bar, which lies over the page); `least` at the least.
+ */
 function roomBelow(el: HTMLElement, least = LEAST): number {
-  const reserve = parseFloat(getComputedStyle(el.closest('main') ?? document.body).paddingBottom) || 0;
+  const main = el.closest('main');
+  const reserve = main ? paddingBelow(main) + paddingBelow(main.parentElement!) : paddingBelow(document.body);
   const top = el.getBoundingClientRect().top + window.scrollY;
   return Math.max(least, Math.floor(window.innerHeight - top - reserve));
 }
 
 /**
  * The `maxHeight` that lets the table's scroll box (the parent of its grid inside `root`) end where the page's main
- * area ends: the window height, less the box's top and less the bottom padding of `main`. `fallback` holds until the box is drawn.
+ * area ends: the window height, less the box's top and less the padding under `main`. `fallback` holds until the box is drawn.
  * It re-measures after every render and on window resize; a box that grows the page cannot change its own top.
  */
 export function useFillHeight(root: RefObject<HTMLElement | null>, fallback: string): string {

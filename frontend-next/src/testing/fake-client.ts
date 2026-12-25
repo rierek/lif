@@ -68,13 +68,13 @@ function waitPath(from: string, goal: string, seen = new Set<string>()): string[
 
 const fail = (kind: string, name: string) => new Error(`fake client: no answer for ${kind} "${name}"; add it to src/testing/fake-client.ts`);
 
-const archived = new Set(workflow.statuses.filter((s) => s.archive).map((s) => s.name));
+const finished = new Set(workflow.statuses.filter((s) => s.archive).map((s) => s.name));
 const byId = (id: string) => rows.find((r) => r.id === id);
-const ref = ({ id, title, status }: ItemRowFragment) => ({ id, title, status });
+const ref = ({ id, title, status, type }: ItemRowFragment) => ({ id, title, status, type });
 
 /** The blockers of a row that are not in an archive status. */
 function activeBlockers(r: ItemRowFragment): ItemRowFragment[] {
-  return r.blockedByIds.flatMap((id) => byId(id) ?? []).filter((b) => !archived.has(b.status));
+  return r.blockedByIds.flatMap((id) => byId(id) ?? []).filter((b) => !finished.has(b.status));
 }
 /** The row or an ancestor has an active blocker. */
 function isBlocked(r: ItemRowFragment): boolean {
@@ -85,14 +85,14 @@ function isBlocked(r: ItemRowFragment): boolean {
 /** The row has an ancestor in an archive status (`excludeImplicitTerminal`). */
 function hasDoneAncestor(r: ItemRowFragment): boolean {
   const parent = r.parentId === null ? undefined : byId(r.parentId);
-  return parent !== undefined && (archived.has(parent.status) || hasDoneAncestor(parent));
+  return parent !== undefined && (finished.has(parent.status) || hasDoneAncestor(parent));
 }
 
 const containers = new Set(workflow.types.filter((t) => t.rank !== null && t.rank !== undefined && t.rank >= 1 && t.rank <= 3).map((t) => t.name));
 
 /** The rule of `ready: true` on the server (`ApplyReadyFilter`): not blocked (an ancestor's blocker counts), not in progress, draft or archived, no done ancestor, no container type. */
 function isReady(r: ItemRowFragment): boolean {
-  return !isBlocked(r) && !['in-progress', 'draft'].includes(r.status) && !archived.has(r.status) && !hasDoneAncestor(r) && !containers.has(r.type);
+  return !isBlocked(r) && !['in-progress', 'draft'].includes(r.status) && !finished.has(r.status) && !hasDoneAncestor(r) && !containers.has(r.type);
 }
 
 // ponytail: the search is a case-insensitive substring of the title, and of the other fields only `ready` is honoured; the server's Bleve syntax and the facets are not reproduced.
@@ -165,7 +165,7 @@ function answer(name: string, variables: Record<string, unknown>): object {
       const of = filter.eligibleParentFor ?? [];
       if (of.length === 0) return { itemIds: ids };
       // ponytail: an eligible parent is a container type (rank 1 to 3) outside the archive and not one of the items; the server's type rule and the descendant check are not reproduced.
-      return { itemIds: ids.filter((id) => !of.includes(id) && containers.has(byId(id)!.type) && !archived.has(byId(id)!.status)) };
+      return { itemIds: ids.filter((id) => !of.includes(id) && containers.has(byId(id)!.type) && !finished.has(byId(id)!.status)) };
     }
     case 'UpdateItem': {
       const { id, input } = variables as { id: string; input: { ifMatch: string; title?: string; status?: string; type?: string; priority?: string; parent?: string; addTags?: string[]; removeTags?: string[] } };
@@ -227,6 +227,10 @@ function answer(name: string, variables: Record<string, unknown>): object {
       setRows(rows.map((o) => (o.id === id ? next : !add && o.id === targetId ? { ...o, blockingIds: o.blockingIds.filter((other) => other !== id) } : o)));
       return { [add ? 'addBlockedBy' : 'removeBlockedBy']: next };
     }
+    case 'ItemState': {
+      const r = byId(variables.id as string);
+      return { item: r ? { id: r.id, title: r.title, status: r.status, etag: r.etag, archived: r.archived, children: rows.filter((o) => o.parentId === r.id).map(({ id }) => ({ id })) } : null };
+    }
     case 'Waves': {
       const id = variables.id as string;
       return { root: byId(id), waves: boardOf(rows, id) };
@@ -244,6 +248,8 @@ function answer(name: string, variables: Record<string, unknown>): object {
           attachments: [],
           implicitStatus: null,
           implicitStatusFrom: null,
+          parent: r.parentId === null ? null : (rows.filter((o) => o.id === r.parentId).map(ref)[0] ?? null),
+          children: rows.filter((o) => o.parentId === r.id).map(ref),
           blockedBy: r.blockedByIds.flatMap((id) => byId(id) ?? []).map(ref),
           blockedItems: rows.filter((o) => o.blockedByIds.includes(r.id) || r.blockingIds.includes(o.id)).map(ref),
           activeBlockers: active.map(ref)
@@ -283,7 +289,9 @@ export const wsClient = {
     const name = /^\s*subscription\s+(\w+)/m.exec(payload.query)?.[1] ?? '';
     let send: () => void;
     if (name === 'ItemChanged') {
-      send = () => sink.next({ data: { itemChanged: { type: ChangeType.InitialSnapshot, itemId: '', item: null, items: rows } } });
+      // The feed of the app carries no archived item, the feed of the Archive view those alone.
+      const archived = payload.variables?.onlyArchived === true;
+      send = () => sink.next({ data: { itemChanged: { type: ChangeType.InitialSnapshot, itemId: '', item: null, items: rows.filter((r) => r.archived === archived) } } });
     } else if (name === 'ItemIdsChanged') {
       send = () => sink.next({ data: { itemIdsChanged: matching(payload.variables?.filter as ItemFilter | undefined) } });
     } else if (name === 'ItemCountsChanged') {

@@ -94,7 +94,7 @@ export const stateRefusedAlike: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('bulk-shared')).toHaveTextContent('Refused for these 2 items: This item changed on disk since you opened it.');
+    await expect(canvas.getByTestId('bulk-shared')).toHaveTextContent('Refused for these 2 items: It changed since.');
     await expect(canvas.getAllByTestId('bulk-failure').map((item) => item.textContent)).toEqual(['demo-t010 Render the token table', 'demo-t013 Group the facets']);
   }
 };

@@ -45,7 +45,7 @@ export function startNewItem(router: AnyRouter, parent?: string, start: NewItemS
 
 /** `true`, or why `row` takes no child: it is finished, or an item of its type can hold nothing (`childTypes`, the server's rule). */
 export function childAllowed(row: Row, workflow: Workflow): true | string {
-  const verdict = allowed('item.create', { status: row.status, archived: workflow.status(row.status).archive, container: false });
+  const verdict = allowed('item.create', { status: row.status, finished: workflow.status(row.status).archive, container: false });
   if (verdict === true && workflow.type(row.type).childTypes?.length === 0) return `An item of type ${row.type} has no children.`;
   return verdict;
 }

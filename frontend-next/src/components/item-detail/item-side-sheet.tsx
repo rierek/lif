@@ -1,4 +1,4 @@
-import { Pencil } from 'lucide-react';
+import { Archive, ArchiveRestore, Pencil } from 'lucide-react';
 import { Fragment, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { tagOptions } from '@/components/find/facet-state';
 import { ConflictBanner } from '@/components/item-edit/conflict-banner';
@@ -10,6 +10,7 @@ import { ItemMenu } from '@/components/item/item-menu';
 import { StatusLabel } from '@/components/item/status-label';
 import { TagList } from '@/components/item/tag-list';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/ui/copy-button';
 import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog';
@@ -17,10 +18,12 @@ import { SideSheet, type SideSheetProps } from '@/components/ui/side-sheet';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { ValueMenu } from '@/components/ui/value-menu';
+import { useBreakpoint } from '@/lib/breakpoints';
 import type { ItemAction } from '@/lib/interaction-core';
 import { applyPatch } from '@/lib/item-write';
 import { searchItems } from '@/lib/item-refs';
 import { lazyPart } from '@/lib/lazy-part';
+import type { Row } from '@/lib/live-store';
 import type { ItemEdit } from '@/lib/use-item-edit';
 import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
 import { FORM_FIRST, itemOffs } from '@/lib/item-off';
@@ -35,11 +38,17 @@ const ItemEditForm = lazyPart(() => import('@/components/item-edit/item-edit-for
 const DescriptionField = lazyPart(() => import('@/components/item-edit/description-field').then((m) => m.DescriptionField));
 const ExtraKeysField = lazyPart(() => import('@/components/item-edit/extra-keys-field').then((m) => m.ExtraKeysField));
 
+/** What the head shows: the row of the list, or what the server says of an item the list does not hold (then with its children). */
+export type SheetRow = Row & { children?: readonly unknown[] };
+
 export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'lead' | 'meta' | 'children'> & {
   /** The item the sheet shows; it stays while the sheet leaves. */
   id: string;
-  /** The actions of the item (`itemActions`): the item menu stands right of the ID. No menu without actions. */
-  actions?: readonly ItemAction[];
+  /**
+   * The actions of the item (`itemActions`) for its row, which only the sheet knows of an archived item: the item menu stands right of
+   * the ID. No menu without actions. The buttons "Archive" (phone) and "Unarchive" in the head run the entry of that name.
+   */
+  actions?: (row: SheetRow) => readonly ItemAction[];
   /** The pencil opens the form (`true`). Without it the sheet has no pencil. */
   onEditingChange?: (editing: boolean) => void;
   /**
@@ -47,7 +56,7 @@ export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'lead' | 'meta' 
    * place of the content. The host calls it, so the typed values outlive the sheet.
    */
   edit?: ItemEdit;
-  /** The sheet tells why the item takes no Complete or Scrap now (its conflict, not in the list, its form with changes), `null` when it does; the host's menus read it. */
+  /** The sheet tells why the item takes no Complete, Scrap or move now (its conflict, not in the list, its form with changes), `null` when it does; the host's menus read it. */
   onItemOff?: (id: string, off: string | null) => void;
   /** The content of the item (`ItemContent` with the navigation of the host), with what the sheet asked about the item. */
   children: (detail: ItemDetail) => ReactNode;
@@ -58,10 +67,12 @@ export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'lead' | 'meta' 
  * menu; under it the status as a one-click menu, which saves at once, and the tags; then the content the host passes. The pencil opens the
  * edit form in place of the content; the head then names the form and keeps the status menu. A conflict or a refused write shows above the
  * content, in the form above the fields. It holds no routing: the host sets `open` and answers `onClose`. An archived item is not in the
- * store: the sheet shows its ID, and the content shows the head itself.
+ * store: the head shows what the server says of it, with the mark "Archived" and "Unarchive" in place of every control that edits.
  */
-export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemOff, children, ...sheet }: ItemSideSheetProps) {
+export function ItemSideSheet({ id, actions, edit, onEditingChange, onItemOff, children, ...sheet }: ItemSideSheetProps) {
   const workflow = useWorkflow();
+  // A narrow tablet has the modal sheet too, so "not docked" does not say phone.
+  const phone = useBreakpoint() === 'phone';
   const loaded = useStoreLoaded();
   const { rows } = useSnapshot();
   const write = useItemWrite(id);
@@ -77,6 +88,10 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
   const shown = gone ? applyPatch(lastRow.current!, write.pending) : write.shown;
   const detail = useItemDetail(id, editing);
   const form = editing && shown;
+  // Not in the list: what the server says the item is, an archived one or one the list does not hold yet.
+  const outside = item ? undefined : (detail.item ?? undefined);
+  const head: SheetRow | undefined = shown ?? outside;
+  const archived = outside?.archived === true;
   // A tick refused while the form is open is told here; the read view tells it under the description.
   const tickError = useTaskError(id, sheet.open);
   useEffect(() => {
@@ -115,7 +130,8 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
   const reasonCode = gone ? 'not-live' : (connectionReason ?? (editing && edit?.text?.conflict ? 'conflict' : null));
   const reason = reasonCode && DISABLED_TEXT[reasonCode];
   const blocked = write.disabledReason === 'conflict' || write.disabledReason === 'not-live' || write.disabledReason === 'waiting';
-  const itemOff = blocked ? DISABLED_TEXT[write.disabledReason!] : dirty ? FORM_FIRST : null;
+  // An archived item is in no list, and that is no reason against "Unarchive".
+  const itemOff = archived ? null : blocked ? DISABLED_TEXT[write.disabledReason!] : dirty ? FORM_FIRST : null;
   useEffect(() => {
     // The command palette reads it too.
     const report = (off: string | null) => {
@@ -190,8 +206,16 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
     </ValueMenu>
   );
   const writesOff = write.disabledReason !== null && write.disabledReason !== 'conflict';
-  const pencil = onEditingChange && (
+  const pencil = shown && onEditingChange && (
     <Button icon={Pencil} size="small" label="Edit item" disabled={writesOff} title={writesOff ? reason! : 'Edit item'} onClick={() => onEditingChange(true)} />
+  );
+  const entries = (head && actions?.(head)) || [];
+  // The one move the head offers as a button: back out of the archive at every width, into it on a phone alone (D113).
+  const move = entries.find((entry) => entry.id === (archived ? 'item.unarchive' : phone ? 'item.archive' : undefined));
+  const moveButton = move && (
+    <Button appearance="outline" size="small" icon={archived ? ArchiveRestore : Archive} disabled={move.disabled !== undefined} title={move.disabled} onClick={(event) => move.run(event.currentTarget)}>
+      {move.label}
+    </Button>
   );
   return (
     <>
@@ -202,9 +226,9 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
         focusKey={`${id}:${resolved}`}
         // Escape takes the form back; a press outside or a swipe (the phone sheet) closes like Close.
         onClose={(how) => (edit?.editing ? (how === 'escape' ? edit.cancel() : edit.closeSheet()) : sheet.onClose(how))}
-        title={form ? 'Edit item' : (item?.title ?? (loaded ? id : 'Loading'))}
+        title={form ? 'Edit item' : ((item ?? outside)?.title ?? (loaded ? id : 'Loading'))}
         lead={
-          shown &&
+          head &&
           (form ? (
             <Stack direction="row" justify="between" align="center" gap={2} wrap>
               {status}
@@ -213,25 +237,33 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
           ) : (
             <ItemMeta
               id={id}
-              row={shown}
+              row={head}
               menu={
                 <>
                   {pencil}
-                  {actions.length > 0 && <ItemMenu title={shown.title} actions={actions} size="small" />}
+                  {entries.length > 0 && <ItemMenu title={head.title} actions={entries} size="small" />}
                 </>
               }
             />
           ))
         }
         meta={
-          shown &&
+          head &&
           (form ? (
             <Text variant="description">{item?.title ?? lastRow.current?.title}</Text>
           ) : (
-            <Stack direction="row" gap={2} align="center">
-              {status}
-              <BlockedGlyph id={id} />
-              {shown.tags.length > 0 && <TagList tags={shown.tags} />}
+            <Stack gap={1}>
+              <Stack direction="row" gap={2} align="center" wrap>
+                {status || <StatusLabel status={head.status} />}
+                {archived && <Badge appearance="outline">Archived</Badge>}
+                <BlockedGlyph id={id} />
+                {!archived && moveButton}
+                {head.tags.length > 0 && <TagList tags={head.tags} />}
+                {archived && moveButton}
+              </Stack>
+              {archived && <Text variant="description">Archived. Unarchive it to change it.</Text>}
+              {/* Touch has no hover: the reason of the grey button stands under it on a phone and on every other touch screen. */}
+              {move?.disabled && (phone || window.matchMedia('(pointer: coarse)').matches) && <Text variant="description">{move.disabled}</Text>}
             </Stack>
           ))
         }

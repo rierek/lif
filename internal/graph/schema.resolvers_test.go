@@ -1115,7 +1115,7 @@ func TestSubscriptionItemChanged(t *testing.T) {
 	t.Run("includeInitial=true sends INITIAL_SNAPSHOT with all beans", func(t *testing.T) {
 		sr := resolver.Subscription()
 		includeInitial := true
-		ch, err := sr.ItemChanged(ctx, &includeInitial, nil)
+		ch, err := sr.ItemChanged(ctx, &includeInitial, nil, nil)
 		if err != nil {
 			t.Fatalf("ItemChanged() error = %v", err)
 		}
@@ -1144,7 +1144,7 @@ func TestSubscriptionItemChanged(t *testing.T) {
 	t.Run("includeInitial=false skips initial beans", func(t *testing.T) {
 		sr := resolver.Subscription()
 		includeInitial := false
-		ch, err := sr.ItemChanged(ctx, &includeInitial, nil)
+		ch, err := sr.ItemChanged(ctx, &includeInitial, nil, nil)
 		if err != nil {
 			t.Fatalf("ItemChanged() error = %v", err)
 		}
@@ -3410,7 +3410,7 @@ func TestItemIncomingLinks(t *testing.T) {
 	core.Create(&item.Item{ID: "inc-blocker", Title: "Blocker", Status: "todo", Type: "task", Blocking: []string{"inc-target"}})
 	core.Create(&item.Item{ID: "inc-waiter", Title: "Waiter", Status: "todo", Type: "task", BlockedBy: []string{"inc-target"}})
 	core.Create(&item.Item{ID: "inc-archived", Title: "Archived", Status: "completed", Type: "task", Parent: "inc-target"})
-	if err := core.Archive("inc-archived"); err != nil {
+	if err := core.Archive("inc-archived", nil); err != nil {
 		t.Fatal(err)
 	}
 

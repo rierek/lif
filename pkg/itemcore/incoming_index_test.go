@@ -116,18 +116,18 @@ func TestIncomingIndexStaysConsistent(t *testing.T) {
 	t.Run("archive and unarchive", func(t *testing.T) {
 		core, _ := setupTestCore(t)
 		createTestItem(t, core, "target", "Target", "todo")
-		linker := &item.Item{ID: "linker", Slug: "linker", Title: "Linker", Status: "todo", Parent: "target"}
+		linker := &item.Item{ID: "linker", Slug: "linker", Title: "Linker", Status: "completed", Parent: "target"}
 		if err := core.Create(linker); err != nil {
 			t.Fatalf("Create(): %v", err)
 		}
 		warmIncoming(core, "target")
 
-		if err := core.Archive("linker"); err != nil {
+		if err := core.Archive("linker", nil); err != nil {
 			t.Fatalf("Archive(): %v", err)
 		}
 		assertIncomingConsistent(t, core, "target")
 
-		if err := core.Unarchive("linker"); err != nil {
+		if err := core.Unarchive("linker", nil); err != nil {
 			t.Fatalf("Unarchive(): %v", err)
 		}
 		assertIncomingConsistent(t, core, "target")

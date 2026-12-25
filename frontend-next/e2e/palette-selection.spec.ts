@@ -36,7 +36,7 @@ test.describe('command palette: checked rows', () => {
   test('acts on all checked rows; a value is one write of the bulk bar with its Undo', async ({ page, lif, app }) => {
     const ids = await two(lif, app, page);
     await expect(palette(page)).toHaveAccessibleDescription(/Acts on 2 selected items/);
-    await expect(palette(page).getByRole('group', { name: 'Item' }).getByRole('option')).toHaveText([/^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/, /^Copy/]);
+    await expect(palette(page).getByRole('group', { name: 'Item' }).getByRole('option')).toHaveText([/^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/, /^Archive/, /^Copy/]);
     await option(page, /^Set status/).click();
     await expect(option(page, /^draft/)).toContainText('changes 1 · already 1');
     await pick(page, /^in-progress/);
@@ -59,7 +59,7 @@ test.describe('command palette: checked rows', () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('Control+k');
     await expect(palette(page)).toHaveAccessibleDescription(/Acts on 2 selected items.*Save or cancel the changes of the form first\./);
-    await expect(palette(page).getByRole('group', { name: 'Item' }).getByRole('option', { disabled: true })).toHaveCount(5);
+    await expect(palette(page).getByRole('group', { name: 'Item' }).getByRole('option', { disabled: true })).toHaveCount(6);
     await field(page).fill('in-progress');
     await expect(option(page, 'Set status: in-progress')).toHaveAttribute('aria-disabled', 'true');
   });

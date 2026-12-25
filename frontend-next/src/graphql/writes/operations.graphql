@@ -75,6 +75,26 @@ mutation ScrapItem($id: ID!, $reason: String!, $ifMatch: String!) {
   }
 }
 
+# What an item that is not in the list is, asked once: an archived item gets no live event.
+# Every item and the ones outside the archive: what is in the first alone lies in the archive.
+query ArchivedIds {
+  all: itemIds
+  live: itemIds(filter: { excludeArchived: true })
+}
+
+query ItemState($id: ID!) {
+  item(id: $id) {
+    id
+    title
+    status
+    etag
+    archived
+    children {
+      id
+    }
+  }
+}
+
 # What a delete of the item changes, asked once when the delete dialog opens: the etag is what the delete sends as ifMatch.
 query ItemDeleteInfo($id: ID!) {
   item(id: $id) {
@@ -180,6 +200,13 @@ query ItemBody($id: ID!) {
     attachments
     implicitStatus
     implicitStatusFrom
+    # A parent or child in the archive is in no list: the title comes from here.
+    parent {
+      ...ItemRef
+    }
+    children {
+      ...ItemRef
+    }
     blockedBy {
       ...ItemRef
     }

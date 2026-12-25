@@ -1288,7 +1288,7 @@ func TestArchive(t *testing.T) {
 	originalFilename := filepath.Base(b.Path)
 
 	// Archive the item
-	err := core.Archive("arc1")
+	err := core.Archive("arc1", nil)
 	if err != nil {
 		t.Fatalf("Archive() error = %v", err)
 	}
@@ -1323,10 +1323,10 @@ func TestArchiveIdempotent(t *testing.T) {
 	createTestItem(t, core, "arc1", "To Archive", "completed")
 
 	// Archive twice should not error
-	if err := core.Archive("arc1"); err != nil {
+	if err := core.Archive("arc1", nil); err != nil {
 		t.Fatalf("first Archive() error = %v", err)
 	}
-	if err := core.Archive("arc1"); err != nil {
+	if err := core.Archive("arc1", nil); err != nil {
 		t.Fatalf("second Archive() error = %v", err)
 	}
 }
@@ -1334,7 +1334,7 @@ func TestArchiveIdempotent(t *testing.T) {
 func TestArchiveNotFound(t *testing.T) {
 	core, _ := setupTestCore(t)
 
-	err := core.Archive("nonexistent")
+	err := core.Archive("nonexistent", nil)
 	if err != ErrNotFound {
 		t.Errorf("Archive() error = %v, want ErrNotFound", err)
 	}
@@ -1347,12 +1347,12 @@ func TestUnarchive(t *testing.T) {
 	originalFilename := filepath.Base(b.Path)
 
 	// Archive first
-	if err := core.Archive("una1"); err != nil {
+	if err := core.Archive("una1", nil); err != nil {
 		t.Fatalf("Archive() error = %v", err)
 	}
 
 	// Unarchive
-	err := core.Unarchive("una1")
+	err := core.Unarchive("una1", nil)
 	if err != nil {
 		t.Fatalf("Unarchive() error = %v", err)
 	}
@@ -1385,7 +1385,7 @@ func TestUnarchiveIdempotent(t *testing.T) {
 	createTestItem(t, core, "una1", "To Unarchive", "completed")
 
 	// Unarchive non-archived item should not error
-	if err := core.Unarchive("una1"); err != nil {
+	if err := core.Unarchive("una1", nil); err != nil {
 		t.Fatalf("Unarchive() on non-archived bean error = %v", err)
 	}
 }
@@ -1402,7 +1402,7 @@ func TestIsArchived(t *testing.T) {
 	})
 
 	// Archive the item
-	if err := core.Archive("isa1"); err != nil {
+	if err := core.Archive("isa1", nil); err != nil {
 		t.Fatalf("Archive() error = %v", err)
 	}
 
@@ -1425,7 +1425,7 @@ func TestArchivedItemsAlwaysLoaded(t *testing.T) {
 	// Create items and archive one
 	createTestItem(t, core, "act1", "Active Bean", "todo")
 	createTestItem(t, core, "arc1", "Archived Bean", "completed")
-	if err := core.Archive("arc1"); err != nil {
+	if err := core.Archive("arc1", nil); err != nil {
 		t.Fatalf("Archive() error = %v", err)
 	}
 
@@ -1546,69 +1546,6 @@ Test bean content.
 	}
 }
 
-func TestLoadAndUnarchive(t *testing.T) {
-	core, itemsDir := setupTestCore(t)
-
-	createTestItem(t, core, "lau1", "Load And Unarchive", "completed")
-	if err := core.Archive("lau1"); err != nil {
-		t.Fatalf("Archive() error = %v", err)
-	}
-
-	// Create a new core - archived items are now always loaded
-	core2 := New(itemsDir, config.Default())
-	core2.SetWarnWriter(nil)
-	if err := core2.Load(); err != nil {
-		t.Fatalf("Load() error = %v", err)
-	}
-
-	// Item should be accessible (archived items are always loaded)
-	b, err := core2.Get("lau1")
-	if err != nil {
-		t.Fatalf("Get() error = %v", err)
-	}
-	if !core2.IsArchived("lau1") {
-		t.Error("bean should be identified as archived before LoadAndUnarchive")
-	}
-
-	// Load and unarchive should move the file
-	unarchived, err := core2.LoadAndUnarchive("lau1")
-	if err != nil {
-		t.Fatalf("LoadAndUnarchive() error = %v", err)
-	}
-	if unarchived == nil {
-		t.Fatal("LoadAndUnarchive() returned nil")
-	}
-	if unarchived.ID != b.ID {
-		t.Errorf("LoadAndUnarchive returned different bean: got %q, want %q", unarchived.ID, b.ID)
-	}
-
-	// Item should no longer be archived
-	if core2.IsArchived("lau1") {
-		t.Error("bean should not be archived after LoadAndUnarchive")
-	}
-
-	// File should be in main directory, not archive
-	mainPath := filepath.Join(itemsDir, "lau1--load-and-unarchive.md")
-	if _, err := os.Stat(mainPath); os.IsNotExist(err) {
-		t.Error("bean file should exist in main directory after LoadAndUnarchive")
-	}
-
-	// File should NOT be in archive directory
-	archivePath := filepath.Join(itemsDir, "archive", "lau1--load-and-unarchive.md")
-	if _, err := os.Stat(archivePath); !os.IsNotExist(err) {
-		t.Error("bean file should not exist in archive directory after LoadAndUnarchive")
-	}
-}
-
-func TestLoadAndUnarchiveNotFound(t *testing.T) {
-	core, _ := setupTestCore(t)
-
-	_, err := core.LoadAndUnarchive("nonexistent")
-	if err != ErrNotFound {
-		t.Errorf("LoadAndUnarchive() error = %v, want ErrNotFound", err)
-	}
-}
-
 func TestArchiveShortID(t *testing.T) {
 	// Create a core with a configured prefix
 	tmpDir := t.TempDir()
@@ -1627,7 +1564,7 @@ func TestArchiveShortID(t *testing.T) {
 	createTestItem(t, core, "beans-xyz1", "Test", "completed")
 
 	// Archive by short ID (without prefix)
-	err := core.Archive("xyz1")
+	err := core.Archive("xyz1", nil)
 	if err != nil {
 		t.Fatalf("Archive() error = %v", err)
 	}

@@ -1,11 +1,14 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/spf13/cobra"
 )
 
@@ -20,7 +23,12 @@ Archived items are preserved for project memory and remain visible in all querie
 The archive keeps the main .lif directory tidy while preserving project history.
 A project that still uses the legacy name .beans has its archive in .beans/archive/.
 
-Relationships (parent, blocking) are preserved in archived items.`,
+Relationships (parent, blocking) are preserved in archived items.
+
+An item that cannot move (a file of its name is in the archive already, a
+worktree holds a version of it, it cannot be read) stays where it is: the
+others are archived, each refused one is named with the reason, and the command
+exits with an error.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		allItems := core.All()
 
@@ -28,7 +36,7 @@ Relationships (parent, blocking) are preserved in archived items.`,
 		var archiveItems []*item.Item
 		archiveSet := make(map[string]bool)
 		for _, b := range allItems {
-			if cfg.IsArchiveStatus(b.Status) {
+			if cfg.IsArchiveStatus(b.Status) && !itemcore.IsArchivedPath(b.Path) {
 				archiveItems = append(archiveItems, b)
 				archiveSet[b.ID] = true
 			}
@@ -45,25 +53,39 @@ Relationships (parent, blocking) are preserved in archived items.`,
 		// Sort items for consistent display
 		cfg.Sorter().Sort(archiveItems, item.SortDefault, false)
 
-		// Archive all items with archive status
-		var archived []string
+		// Archive all items with archive status, past those that are refused.
+		var refused []output.Refusal
+		code := output.ErrValidation
 		for _, b := range archiveItems {
-			if err := core.Archive(b.ID); err != nil {
-				if archiveJSON {
-					return output.Error(output.ErrFileError, fmt.Sprintf("failed to archive item %s: %s", b.ID, err.Error()))
+			if err := core.Archive(b.ID, nil); err != nil {
+				var invalid *itemcore.ValidationError
+				if !errors.As(err, &invalid) {
+					code = output.ErrFileError
 				}
-				return fmt.Errorf("failed to archive item %s: %w", b.ID, err)
+				refused = append(refused, output.Refusal{ID: b.ID, Error: err.Error()})
 			}
-			archived = append(archived, b.ID)
 		}
 
-		archiveDir := filepath.Base(core.Root()) + "/archive/"
+		archived := len(archiveItems) - len(refused)
+		done := fmt.Sprintf("Archived %d item(s) to %s", archived, filepath.Base(core.Root())+"/archive/")
+		if len(refused) == 0 {
+			if archiveJSON {
+				return output.SuccessMessage(done)
+			}
+			fmt.Println(done)
+			return nil
+		}
+
+		lines := make([]string, len(refused))
+		for i, r := range refused {
+			lines[i] = fmt.Sprintf("failed to archive item %s: %s", r.ID, r.Error)
+		}
+		failed := strings.Join(lines, "\n")
 		if archiveJSON {
-			return output.SuccessMessage(fmt.Sprintf("Archived %d item(s) to %s", len(archived), archiveDir))
+			return output.Refused(archived, done, failed, code, refused)
 		}
-
-		fmt.Printf("Archived %d item(s) to %s\n", len(archived), archiveDir)
-		return nil
+		fmt.Println(done)
+		return errors.New(failed)
 	},
 }
 

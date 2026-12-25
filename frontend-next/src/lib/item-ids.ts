@@ -8,9 +8,12 @@ export type FetchIds = (filter: ItemFilter, signal?: AbortSignal) => Promise<rea
 /** The server refused the filter (an unknown ID, a search text it cannot read); any other error is that no answer came. */
 export class FilterRefused extends Error {}
 
-/** Asks the server once. A filter it refuses (an unknown ID, a search text it cannot read) throws its message. */
-export const fetchItemIds: FetchIds = async (filter, signal) => {
-  const query = client.query(ItemIdsDocument, { filter: unarchived(filter) }, { requestPolicy: 'network-only' });
+/** Asks the server once, without the archived items, which no list holds. A filter it refuses (an unknown ID, a search text it cannot read) throws its message. */
+export const fetchItemIds: FetchIds = (filter, signal) => fetchEveryItemId(unarchived(filter), signal);
+
+/** `fetchItemIds` with the archived items in the answer: for a search that can lead to one. */
+export const fetchEveryItemId: FetchIds = async (filter, signal) => {
+  const query = client.query(ItemIdsDocument, { filter }, { requestPolicy: 'network-only' });
   // urql puts its own signal on the fetch: only ending the subscription stops the request.
   const { data, error } = await new Promise<Awaited<ReturnType<typeof query.toPromise>>>((resolve, reject) => {
     signal?.throwIfAborted();

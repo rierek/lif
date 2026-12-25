@@ -149,6 +149,15 @@ func (e *ValidationError) Error() string { return e.Err.Error() }
 
 func (e *ValidationError) Unwrap() error { return e.Err }
 
+// NameTakenError refuses a move into or out of the archive: a file stands
+// where the item would go.
+type NameTakenError struct {
+	// Path is that file, relative to the store root, with slashes.
+	Path string
+}
+
+func (e *NameTakenError) Error() string { return e.Path + " exists already" }
+
 // Invalid returns a ValidationError with the given message. A %w verb in
 // format keeps its operand in the error chain.
 func Invalid(format string, args ...any) error {
@@ -1811,7 +1820,7 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 	}
 
 	if ifMatch != nil && *ifMatch != "" {
-		if err := c.checkDeleteETag(targetID, backing, *ifMatch); err != nil {
+		if err := c.checkMoveETag(targetID, backing, *ifMatch); err != nil {
 			return "", err
 		}
 	}
@@ -1848,15 +1857,16 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 	return targetID, nil
 }
 
-// checkDeleteETag compares ifMatch with the etag of the item file under the
-// lock on that file, as Update does.
+// checkMoveETag compares ifMatch with the etag of the item file under the lock
+// on that file, as Update does, for a delete or a move into or out of the
+// archive.
 //
 // ponytail: the lock ends before the files move, because Windows cannot rename
 // a file that is open. Another process can write the file between this check
-// and the move, and that write travels into the trash; c.mu still holds back
+// and the move, and that write travels with the file; c.mu still holds back
 // every writer of this process. Close the gap with a verify after the move if
-// two processes ever delete and edit the same item.
-func (c *Core) checkDeleteETag(id, path, ifMatch string) error {
+// two processes ever move and edit the same item.
+func (c *Core) checkMoveETag(id, path, ifMatch string) error {
 	lock, err := filelock.Acquire(path, itemLockTimeout)
 	switch {
 	case err == nil:
@@ -1865,7 +1875,7 @@ func (c *Core) checkDeleteETag(id, path, ifMatch string) error {
 	case errors.Is(err, filelock.ErrTimeout):
 		return fmt.Errorf("item %s is locked by another process (waited %s): %w", id, itemLockTimeout, err)
 	default:
-		return fmt.Errorf("locking item %s: %w", id, err)
+		return fmt.Errorf("locking item %s: %w", id, pathless(err))
 	}
 	defer lock.Release()
 	content, err := lock.ReadFile(path)
@@ -1873,7 +1883,7 @@ func (c *Core) checkDeleteETag(id, path, ifMatch string) error {
 		return &ETagMismatchError{Provided: ifMatch}
 	}
 	if err != nil {
-		return fmt.Errorf("reading item %s: %w", id, err)
+		return fmt.Errorf("reading item %s: %w", id, pathless(err))
 	}
 	if current := item.ETagOf(content); current != ifMatch {
 		return &ETagMismatchError{Provided: ifMatch, Current: current}
@@ -1881,100 +1891,122 @@ func (c *Core) checkDeleteETag(id, path, ifMatch string) error {
 	return nil
 }
 
-// Archive moves an item to the archive directory.
-// Supports short IDs (without prefix) if a prefix is configured.
-func (c *Core) Archive(id string) error {
-	c.mu.Lock()
+// Archive moves the file of an item with an archive status into the archive
+// directory. The content stays as it is, and so does the etag. An item that is
+// archived already is left alone, without an error. A short ID resolves under
+// any allowed prefix.
+//
+// The move is refused, and nothing changes, when the item has another status,
+// has a version in a worktree, has no saved file, has a file that cannot be
+// read, or when the archive holds a file of that name. A non-empty ifMatch must
+// be the etag of the item file.
+func (c *Core) Archive(id string, ifMatch *string) error {
+	return c.move(id, true, ifMatch)
+}
 
-	// Find the item
-	targetItem, targetID, err := c.findItemLocked(id)
-	if err != nil {
-		c.mu.Unlock()
+// Unarchive moves the file of an archived item back into the store directory,
+// under the rules of Archive, the status one excepted. An item that is not
+// archived is left alone, without an error.
+func (c *Core) Unarchive(id string, ifMatch *string) error {
+	return c.move(id, false, ifMatch)
+}
+
+// CheckArchive reports why Archive (archived true) or Unarchive (false) would
+// refuse the item, without moving it. The etag is not part of it.
+func (c *Core) CheckArchive(id string, archived bool) error {
+	defer c.lockForWrite()()
+	_, _, err := c.checkMoveLocked(id, archived)
+	return err
+}
+
+// move is Archive and Unarchive.
+func (c *Core) move(id string, archived bool, ifMatch *string) error {
+	// Deferred first, so it runs after the unlock.
+	var events []ItemEvent
+	defer func() { c.fanOut(events) }()
+	defer c.lockForWrite()()
+
+	stored, newRelPath, err := c.checkMoveLocked(id, archived)
+	if err != nil || newRelPath == "" {
 		return err
 	}
-
-	// Check if already archived
-	if IsArchivedPath(targetItem.Path) {
-		c.mu.Unlock()
-		return nil // Already archived, nothing to do
+	oldPath := filepath.Join(c.root, stored.Path)
+	if ifMatch != nil && *ifMatch != "" {
+		if err := c.checkMoveETag(stored.ID, oldPath, *ifMatch); err != nil {
+			var mismatch *ETagMismatchError
+			if errors.As(err, &mismatch) {
+				// checkMoveLocked refused an unreadable file already.
+				events, _ = c.refreshLocked(stored)
+			}
+			return err
+		}
 	}
 
-	if err := c.movableLocked(targetItem); err != nil {
-		c.mu.Unlock()
-		return err
-	}
-
-	// Ensure archive directory exists
-	archivePath := filepath.Join(c.root, ArchiveDir)
-	if err := os.MkdirAll(archivePath, 0755); err != nil {
-		c.mu.Unlock()
-		return fmt.Errorf("creating archive directory: %w", err)
-	}
-
-	// Move the file
-	oldPath := filepath.Join(c.root, targetItem.Path)
-	newRelPath := filepath.Join(ArchiveDir, filepath.Base(targetItem.Path))
 	newPath := filepath.Join(c.root, newRelPath)
-
+	if err := os.MkdirAll(filepath.Dir(newPath), 0755); err != nil {
+		return fmt.Errorf("creating archive directory: %w", pathless(err))
+	}
 	if err := os.Rename(oldPath, newPath); err != nil {
-		c.mu.Unlock()
-		return fmt.Errorf("moving item to archive: %w", err)
+		way := "from"
+		if archived {
+			way = "to"
+		}
+		return fmt.Errorf("moving item %s archive: %w", way, pathless(err))
 	}
 
-	// Update item's path in store and notify subscribers
-	targetItem.Path = newRelPath
-	c.setItemLocked(targetID, targetItem)
-	c.mainPaths[targetID] = newRelPath
+	stored.Path = newRelPath
+	c.setItemLocked(stored.ID, stored)
+	c.mainPaths[stored.ID] = newRelPath
 	// Copy while the write lock is still held: fanOut runs unlocked, so a
 	// copy taken there would race the writers it exists to protect.
-	eventItem := targetItem.Clone()
-	c.mu.Unlock()
-
-	c.fanOut([]ItemEvent{{
-		Type:   EventUpdated,
-		Item:   eventItem,
-		ItemID: targetID,
-	}})
-
+	events = []ItemEvent{{Type: EventUpdated, Item: stored.Clone(), ItemID: stored.ID}}
 	return nil
 }
 
-// Unarchive moves an item from the archive directory back to the main directory.
-// Supports short IDs (without prefix) if a prefix is configured.
-func (c *Core) Unarchive(id string) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	// Find the item
-	targetItem, targetID, err := c.findItemLocked(id)
-	if err != nil {
-		return err
+// checkMoveLocked holds the rules of both moves. newRelPath is where the file
+// of stored goes, "" when the item is already where archived says.
+func (c *Core) checkMoveLocked(id string, archived bool) (stored *item.Item, newRelPath string, err error) {
+	stored, id, err = c.findItemLocked(id)
+	if err != nil || IsArchivedPath(stored.Path) == archived {
+		return stored, "", err
 	}
-
-	// Check if not archived
-	if !IsArchivedPath(targetItem.Path) {
-		return nil // Not archived, nothing to do
+	if err := c.movableLocked(stored); err != nil {
+		return nil, "", err
 	}
-
-	if err := c.movableLocked(targetItem); err != nil {
-		return err
+	if archived && c.config != nil && !c.config.IsArchiveStatus(stored.Status) {
+		return nil, "", Invalid("only finished items can be archived: %s has status %s", id, stored.Status)
 	}
-
-	// Move the file back to main directory
-	oldPath := filepath.Join(c.root, targetItem.Path)
-	newRelPath := filepath.Base(targetItem.Path)
-	newPath := filepath.Join(c.root, newRelPath)
-
-	if err := os.Rename(oldPath, newPath); err != nil {
-		return fmt.Errorf("moving item from archive: %w", err)
+	if wt := c.worktreeLinks[id]; wt != "" {
+		return nil, "", Invalid("cannot move %s: it has changes in worktree %s, merge or remove that worktree first", id, filepath.Base(wt))
 	}
+	if c.dirty[id] || stored.Path == "" {
+		return nil, "", Invalid("cannot move %s: it has not been saved to a file", id)
+	}
+	verb, newRelPath := "unarchive", filepath.Base(stored.Path)
+	if archived {
+		verb, newRelPath = "archive", filepath.Join(ArchiveDir, newRelPath)
+	}
+	switch _, err := os.Lstat(filepath.Join(c.root, newRelPath)); {
+	case err == nil:
+		return nil, "", Invalid("cannot %s %s: %w", verb, id, &NameTakenError{Path: filepath.ToSlash(newRelPath)})
+	case !errors.Is(err, fs.ErrNotExist):
+		return nil, "", fmt.Errorf("cannot %s %s: %s: %w", verb, id, filepath.ToSlash(newRelPath), pathless(err))
+	}
+	return stored, newRelPath, nil
+}
 
-	// Update item's path
-	targetItem.Path = newRelPath
-	c.setItemLocked(targetID, targetItem)
-	c.mainPaths[targetID] = newRelPath
-
-	return nil
+// pathless is err without the paths a file operation puts into it: they are
+// absolute paths of the server, and the message reaches its clients.
+func pathless(err error) error {
+	var file *fs.PathError
+	if errors.As(err, &file) {
+		return file.Err
+	}
+	var link *os.LinkError
+	if errors.As(err, &link) {
+		return link.Err
+	}
+	return err
 }
 
 // IsArchived returns true if the item with the given ID is in the archive.
@@ -2006,44 +2038,6 @@ func (c *Core) findItemLocked(id string) (*item.Item, string, error) {
 		return nil, "", err
 	}
 	return c.items[full], full, nil
-}
-
-// LoadAndUnarchive finds an item in the archive, loads it, unarchives it,
-// and adds it to the in-memory store. Returns the item or ErrNotFound.
-func (c *Core) LoadAndUnarchive(id string) (*item.Item, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	// Find the item (always loaded since we now include archived items)
-	b, targetID, err := c.findItemLocked(id)
-	if err != nil {
-		return nil, err
-	}
-
-	// If already in main directory, just return it
-	if !IsArchivedPath(b.Path) {
-		return b.Clone(), nil
-	}
-
-	if err := c.movableLocked(b); err != nil {
-		return nil, err
-	}
-
-	// Move file from archive to main directory
-	oldPath := filepath.Join(c.root, b.Path)
-	newRelPath := filepath.Base(b.Path)
-	newPath := filepath.Join(c.root, newRelPath)
-
-	if err := os.Rename(oldPath, newPath); err != nil {
-		return nil, fmt.Errorf("moving item from archive: %w", err)
-	}
-
-	// Update item's path
-	b.Path = newRelPath
-	c.mainPaths[targetID] = newRelPath
-	c.setItemLocked(targetID, b)
-
-	return b.Clone(), nil
 }
 
 // Init creates the items directory if it doesn't exist, and writes a

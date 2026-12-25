@@ -525,6 +525,10 @@ func presentBatchError(out *gqlerror.Error, e *itemgraph.BatchError) {
 	failures := make([]map[string]any, len(e.Failures))
 	for i, f := range e.Failures {
 		failures[i] = map[string]any{"id": f.ID, "code": mutationErrorCode(f.Err), "message": f.Err.Error()}
+		var taken *itemcore.NameTakenError
+		if errors.As(f.Err, &taken) {
+			failures[i]["takenPath"] = taken.Path
+		}
 	}
 	written := make([]map[string]any, len(e.Written))
 	for i, b := range e.Written {

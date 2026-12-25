@@ -3,16 +3,23 @@ import { liveStore } from '@/lib/live-store';
 /** How long an item may take to reach the list before what waits for it goes on without it. */
 const ARRIVE_MS = 2000;
 
-/** Resolves when the live store holds `id`: after a create or a restore the server answers before the list has the item. */
-export function arrived(id: string): Promise<void> {
+/** Resolves when `there` holds of the live store, or after two seconds. */
+function settled(there: (rows: ReadonlyMap<string, unknown>) => boolean): Promise<void> {
+  const holds = () => there(liveStore.getSnapshot().rows);
   return new Promise((resolve) => {
-    if (liveStore.getSnapshot().rows.has(id)) return resolve();
+    if (holds()) return resolve();
     const done = () => {
       clearTimeout(timer);
       stop();
       resolve();
     };
     const timer = setTimeout(done, ARRIVE_MS);
-    const stop = liveStore.subscribe(() => liveStore.getSnapshot().rows.has(id) && done());
+    const stop = liveStore.subscribe(() => holds() && done());
   });
 }
+
+/** Resolves when the live store holds `id`: after a create or a restore the server answers before the list has the item. */
+export const arrived = (id: string): Promise<void> => settled((rows) => rows.has(id));
+
+/** Resolves when the live store holds none of `ids`: after a move into the archive. */
+export const departed = (ids: readonly string[]): Promise<void> => settled((rows) => !ids.some((id) => rows.has(id)));

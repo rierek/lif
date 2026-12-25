@@ -184,6 +184,7 @@ type ComplexityRoot struct {
 
 	Item struct {
 		ActiveBlockers     func(childComplexity int) int
+		Archived           func(childComplexity int) int
 		Attachments        func(childComplexity int) int
 		BlockedBy          func(childComplexity int, filter *model.ItemFilter) int
 		BlockedByIds       func(childComplexity int) int
@@ -344,7 +345,7 @@ type ComplexityRoot struct {
 		ActiveAgentStatuses func(childComplexity int) int
 		AgentSessionChanged func(childComplexity int, itemID string) int
 		IntegrityChanged    func(childComplexity int) int
-		ItemChanged         func(childComplexity int, includeInitial *bool, includeArchived *bool) int
+		ItemChanged         func(childComplexity int, includeInitial *bool, includeArchived *bool, onlyArchived *bool) int
 		ItemCountsChanged   func(childComplexity int, filters []*model.ItemFilter) int
 		ItemIdsChanged      func(childComplexity int, filter *model.ItemFilter) int
 		ProgressChanged     func(childComplexity int) int
@@ -409,6 +410,7 @@ type ComplexityRoot struct {
 type ItemResolver interface {
 	IsDirty(ctx context.Context, obj *item.Item) (bool, error)
 	WorktreeID(ctx context.Context, obj *item.Item) (*string, error)
+	Archived(ctx context.Context, obj *item.Item) (bool, error)
 	ParentID(ctx context.Context, obj *item.Item) (*string, error)
 	BlockingIds(ctx context.Context, obj *item.Item) ([]string, error)
 	BlockedByIds(ctx context.Context, obj *item.Item) ([]string, error)
@@ -494,7 +496,7 @@ type QueryResolver interface {
 	Integrity(ctx context.Context) (*integrity.Report, error)
 }
 type SubscriptionResolver interface {
-	ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error)
+	ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool, onlyArchived *bool) (<-chan *model.ItemChangeEvent, error)
 	WorktreesChanged(ctx context.Context) (<-chan []*model.Worktree, error)
 	AgentSessionChanged(ctx context.Context, itemID string) (<-chan *model.AgentSession, error)
 	ActiveAgentStatuses(ctx context.Context) (<-chan []*model.ActiveAgentStatus, error)
@@ -1039,6 +1041,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Item.ActiveBlockers(childComplexity), true
+	case "Item.archived":
+		if e.ComplexityRoot.Item.Archived == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Item.Archived(childComplexity), true
 	case "Item.attachments":
 		if e.ComplexityRoot.Item.Attachments == nil {
 			break
@@ -2083,7 +2091,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Subscription.ItemChanged(childComplexity, args["includeInitial"].(*bool), args["includeArchived"].(*bool)), true
+		return e.ComplexityRoot.Subscription.ItemChanged(childComplexity, args["includeInitial"].(*bool), args["includeArchived"].(*bool), args["onlyArchived"].(*bool)), true
 	case "Subscription.itemCountsChanged":
 		if e.ComplexityRoot.Subscription.ItemCountsChanged == nil {
 			break
@@ -2754,6 +2762,8 @@ func (ec *executionContext) childFields_Item(ctx context.Context, field graphql.
 		return ec.fieldContext_Item_isDirty(ctx, field)
 	case "worktreeId":
 		return ec.fieldContext_Item_worktreeId(ctx, field)
+	case "archived":
+		return ec.fieldContext_Item_archived(ctx, field)
 	case "parentId":
 		return ec.fieldContext_Item_parentId(ctx, field)
 	case "blockingIds":
@@ -4195,6 +4205,14 @@ func (ec *executionContext) field_Subscription_itemChanged_args(ctx context.Cont
 		return nil, err
 	}
 	args["includeArchived"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "onlyArchived",
+		func(ctx context.Context, v any) (*bool, error) {
+			return ec.unmarshalOBoolean2ᚖbool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["onlyArchived"] = arg2
 	return args, nil
 }
 
@@ -6624,6 +6642,29 @@ func (ec *executionContext) _Item_worktreeId(ctx context.Context, field graphql.
 }
 func (ec *executionContext) fieldContext_Item_worktreeId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Item", field, true, true, "String")
+}
+
+func (ec *executionContext) _Item_archived(ctx context.Context, field graphql.CollectedField, obj *item.Item) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Item_archived(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Item().Archived(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Item_archived(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Item", field, true, true, "Boolean")
 }
 
 func (ec *executionContext) _Item_parentId(ctx context.Context, field graphql.CollectedField, obj *item.Item) (ret graphql.Marshaler) {
@@ -10461,7 +10502,7 @@ func (ec *executionContext) _Subscription_itemChanged(ctx context.Context, field
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Subscription().ItemChanged(ctx, fc.Args["includeInitial"].(*bool), fc.Args["includeArchived"].(*bool))
+			return ec.Resolvers.Subscription().ItemChanged(ctx, fc.Args["includeInitial"].(*bool), fc.Args["includeArchived"].(*bool), fc.Args["onlyArchived"].(*bool))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.ItemChangeEvent) graphql.Marshaler {
@@ -13315,7 +13356,7 @@ func (ec *executionContext) unmarshalInputUpdateItemInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"title", "status", "type", "priority", "tags", "addTags", "removeTags", "body", "bodyMod", "parent", "addBlocking", "removeBlocking", "addBlockedBy", "removeBlockedBy", "order", "setExtra", "unsetExtra", "ifMatch"}
+	fieldsInOrder := [...]string{"title", "status", "type", "priority", "tags", "addTags", "removeTags", "body", "bodyMod", "parent", "addBlocking", "removeBlocking", "addBlockedBy", "removeBlockedBy", "order", "setExtra", "unsetExtra", "archived", "ifMatch"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -13441,6 +13482,13 @@ func (ec *executionContext) unmarshalInputUpdateItemInput(ctx context.Context, o
 				return it, err
 			}
 			it.UnsetExtra = data
+		case "archived":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("archived"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Archived = data
 		case "ifMatch":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("ifMatch"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
@@ -14479,6 +14527,12 @@ func (ec *executionContext) _Item(ctx context.Context, sel ast.SelectionSet, obj
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Item_worktreeId(ctx, field, obj)
+				})
+		case "archived":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Item_archived(ctx, field, obj)
 				})
 		case "parentId":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,

@@ -29,7 +29,7 @@ func TestArchiveFilter(t *testing.T) {
 	moved := &item.Item{ID: "live", Path: "archive/live--a.md"}
 
 	t.Run("without includeArchived", func(t *testing.T) {
-		f := newArchiveFilter(false)
+		f := newArchiveFilter(false, false)
 		if got := f.snapshot([]*item.Item{live, arch}); len(got) != 1 || got[0].ID != "live" {
 			t.Fatalf("snapshot = %v, want only the live item", got)
 		}
@@ -70,8 +70,34 @@ func TestArchiveFilter(t *testing.T) {
 		}
 	})
 
+	t.Run("with onlyArchived", func(t *testing.T) {
+		f := newArchiveFilter(true, true) // includeArchived is ignored
+		if got := f.snapshot([]*item.Item{live, arch}); len(got) != 1 || got[0].ID != "arch" {
+			t.Fatalf("snapshot = %v, want only the archived item", got)
+		}
+		for _, ev := range []itemcore.ItemEvent{
+			{Type: itemcore.EventUpdated, Item: live, ItemID: "live"},
+			{Type: itemcore.EventDeleted, ItemID: "live"},
+		} {
+			if got, ok := f.event(ev); ok {
+				t.Errorf("%v event of a live item passed: %+v", ev.Type, got)
+			}
+		}
+
+		// An item moved into the archive is new to the subscriber.
+		got, ok := f.event(itemcore.ItemEvent{Type: itemcore.EventUpdated, Item: moved, ItemID: "live"})
+		if !ok || got.Type != model.ChangeTypeCreated || got.Item != moved {
+			t.Fatalf("archive = %+v, %v; want CREATED with the item", got, ok)
+		}
+		// Moved out again, it disappears.
+		got, ok = f.event(itemcore.ItemEvent{Type: itemcore.EventUpdated, Item: live, ItemID: "live"})
+		if !ok || got.Type != model.ChangeTypeDeleted || got.ItemID != "live" || got.Item != nil {
+			t.Fatalf("unarchive = %+v, %v; want DELETED live", got, ok)
+		}
+	})
+
 	t.Run("with includeArchived", func(t *testing.T) {
-		f := newArchiveFilter(true)
+		f := newArchiveFilter(true, false)
 		if got := f.snapshot([]*item.Item{live, arch}); len(got) != 2 {
 			t.Fatalf("snapshot has %d items, want 2", len(got))
 		}
@@ -90,20 +116,24 @@ func TestArchiveFilter(t *testing.T) {
 func TestItemChangedArchive(t *testing.T) {
 	resolver, core := setupTestResolver(t)
 	createTestItem(t, core, "keep", "Keep", "todo")
-	createTestItem(t, core, "gone", "Gone", "todo")
+	createTestItem(t, core, "gone", "Gone", "completed")
 	createTestItem(t, core, "old", "Old", "completed")
-	if err := core.Archive("old"); err != nil {
+	if err := core.Archive("old", nil); err != nil {
 		t.Fatal(err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	sr := resolver.Subscription()
-	plain, err := sr.ItemChanged(ctx, new(true), nil)
+	plain, err := sr.ItemChanged(ctx, new(true), nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	full, err := sr.ItemChanged(ctx, new(true), new(true))
+	full, err := sr.ItemChanged(ctx, new(true), new(true), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	only, err := sr.ItemChanged(ctx, new(true), nil, new(true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,8 +152,11 @@ func TestItemChangedArchive(t *testing.T) {
 	if ev, _ := recvWithin(t, full, 5*time.Second, "full snapshot"); ids(ev) != "gone,keep,old" {
 		t.Errorf("snapshot with includeArchived = %q, want gone,keep,old", ids(ev))
 	}
+	if ev, _ := recvWithin(t, only, 5*time.Second, "archive snapshot"); ids(ev) != "old" {
+		t.Errorf("snapshot with onlyArchived = %q, want old", ids(ev))
+	}
 
-	if err := core.Archive("gone"); err != nil {
+	if err := core.Archive("gone", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -134,6 +167,21 @@ func TestItemChangedArchive(t *testing.T) {
 	ev, _ = recvWithin(t, full, 5*time.Second, "UPDATED for the archived item")
 	if ev.Type != model.ChangeTypeUpdated || ev.ItemID != "gone" {
 		t.Errorf("full subscriber got %v %s, want UPDATED gone", ev.Type, ev.ItemID)
+	}
+	ev, _ = recvWithin(t, only, 5*time.Second, "CREATED for the archived item")
+	if ev.Type != model.ChangeTypeCreated || ev.ItemID != "gone" {
+		t.Fatalf("archive subscriber got %v %s, want CREATED gone", ev.Type, ev.ItemID)
+	}
+	if archived, err := resolver.Item().Archived(ctx, ev.Item); err != nil || !archived {
+		t.Errorf("Item.archived = %v, %v; want true", archived, err)
+	}
+
+	if err := core.Unarchive("gone", nil); err != nil {
+		t.Fatal(err)
+	}
+	ev, _ = recvWithin(t, only, 5*time.Second, "DELETED for the unarchived item")
+	if ev.Type != model.ChangeTypeDeleted || ev.ItemID != "gone" {
+		t.Errorf("archive subscriber got %v %s, want DELETED gone", ev.Type, ev.ItemID)
 	}
 }
 

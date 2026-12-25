@@ -12,7 +12,7 @@ import { createLiveStore, type Row } from '@/lib/live-store';
 import { orderRows, sortItems } from '@/lib/order';
 import { narrow } from '@/lib/query-ids';
 import { useOrderConfig } from '@/lib/use-order-config';
-import { useReturnFocus } from '@/lib/use-return-focus';
+import { focusList, useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 
@@ -20,6 +20,8 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     /** The item whose row the Archive view marks and focuses when it opens (`Open archive`). */
     reveal?: string;
+    /** The control that led here is gone with its page: the view takes the focus to its first row, else to its search field. */
+    arrive?: boolean;
   }
 }
 
@@ -69,6 +71,14 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
   }, [all, found, state.sort, searching, config]);
   useEffect(() => onCount({ rows, total: all.size, all }), [rows, all, onCount]);
   useReturnFocus(itemId, held);
+  const arrive = useRouterState({ select: (s) => s.location.state.arrive });
+  // Once the rows of the archive and of the search are there, so that the focused row is not narrowed away.
+  const settled = arrive === true && loaded && (!searching || found !== undefined);
+  useEffect(() => {
+    if (!settled) return;
+    const frame = requestAnimationFrame(() => focusList(null));
+    return () => cancelAnimationFrame(frame);
+  }, [settled]);
   // "Open archive" names the row just archived: it is marked, which scrolls the list to it, and takes the focus once it is drawn.
   const reveal = useRouterState({ select: (s) => s.location.state.reveal });
   const there = reveal !== undefined && all.has(reveal);

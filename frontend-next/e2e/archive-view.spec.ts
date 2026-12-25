@@ -168,6 +168,11 @@ test.describe('archive view', () => {
     await expect(row).toBeFocused();
     await expect(row).toBeInViewport();
     await expect(row).toHaveAttribute('aria-current', 'true');
+    // On a phone the bottom bar lies over the page: the row ends above it.
+    if (page.viewportSize()!.width < 768) {
+      const bar = (await app.shell.bottomBar().boundingBox())!;
+      await expect.poll(async () => (await row.boundingBox())!.y + (await row.boundingBox())!.height).toBeLessThanOrEqual(bar.y);
+    }
   });
 
   const palette = (page: Page) => page.getByRole('dialog', { name: 'Find an item or action' });
@@ -196,6 +201,13 @@ test.describe('archive view', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/archive/);
     await expect(titles(page)).toHaveText(['Rent the string lights']);
+
+    // A title that exists nowhere: "New item" stays first, the archive last.
+    await app.goto('/items');
+    await expect(app.items.domRow('Book the market square')).toBeVisible();
+    await type(page, 'zzqx');
+    await expect(palette(page).getByText('Nothing matches “zzqx”.')).toBeVisible();
+    await expect(palette(page).getByRole('option')).toHaveText([/^New item “zzqx”/, 'Search the archive for “zzqx”']);
   });
 
   test('an exact archived ID, in any letter case, leads the palette and opens the item, also when a live title names it', async ({ lif, app, page }) => {
@@ -213,6 +225,28 @@ test.describe('archive view', () => {
       await expect(page).toHaveURL(/\/items\?/);
       await app.items.closeButton().click();
     }
+  });
+
+  test('until the server has named the archived item of the ID, no live hit can be opened', async ({ lif, app, page }) => {
+    const gone = await lif.create('Poster draft', { status: 'completed' });
+    await archive(lif, gone);
+    await lif.create(`Follow up ${gone}`);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(
+      (url) => url.pathname.endsWith('/api/graphql'),
+      async (route) => {
+        if (`${route.request().url()}${route.request().postData()}`.includes('ItemState')) await held;
+        await route.fallback();
+      }
+    );
+    await app.goto('/items');
+    await type(page, gone);
+    const hit = palette(page).getByRole('option', { name: /^Follow up/ });
+    await expect(hit).toHaveAttribute('aria-disabled', 'true');
+    release();
+    await expect(lead(page)).toHaveText(/^Poster draft/);
+    await expect(hit).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   test('the palette keeps the drawer of the Archive view: a hit opens there, and Edit opens its form there', async ({ lif, app, page }) => {
@@ -247,6 +281,7 @@ test.describe('archive view', () => {
     await page.getByRole('button', { name: 'Search the archive' }).click();
     await expect(page).toHaveURL(/\/archive\?q=poster/);
     await expect(titles(page)).toHaveText(['Poster draft']);
+    await expect(page.locator('[data-archive-view] tbody tr')).toBeFocused();
   });
 
   test.describe('a touch tablet', () => {

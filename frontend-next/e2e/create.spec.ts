@@ -572,7 +572,7 @@ test.describe('the command palette starts a new item', () => {
   test('when nothing matches, the text becomes the title of a new item', async ({ page, app }) => {
     await app.goto('/items');
     await find(page, 'zzqx plan');
-    await expect(palette(page).getByText('No item outside the archive matches “zzqx plan”.')).toBeVisible();
+    await expect(palette(page).getByText('Nothing matches “zzqx plan”.')).toBeVisible();
     await expect(option(page, /^New item “zzqx plan”/)).not.toHaveAttribute('aria-keyshortcuts');
     await option(page, /^New item “zzqx plan”/).click();
     await expect(title(app)).toHaveValue('zzqx plan');

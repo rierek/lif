@@ -358,8 +358,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
           <StatusLabel status={hit.status} />
         </>
       ),
-      // Hits of the text before stay in sight until the answer is there, and cannot be opened.
-      waiting: !fresh,
+      // Hits of the text before stay in sight until the answer is there, and cannot be opened; so do those of a text that is the ID
+      // of an archived item until the server has named it, which then stands first.
+      waiting: !fresh || exact.line === 'Loading',
       onRun: () => openItem(hit.id)
     }));
     if (hits.length > SHOWN) {
@@ -396,9 +397,12 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       };
       groups = [{ id: 'archived', heading: 'Archived item', rows: [row] }, ...groups, archive];
     } else if (!groups.length) {
-      // Nothing live: the text may be of an archived item, so Enter searches there before it starts a new one with this title.
-      empty = `No item outside the archive matches “${query}”.`;
-      groups = [archive, { id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff, { title: query })] }];
+      // Nothing live. With an archived hit in the answer, Enter searches the archive before it starts a second item of that title;
+      // else the text is new, and "New item" stands first.
+      const held = found.ids.some((id) => !rows.has(id));
+      const create = { id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff, { title: query })] };
+      empty = held ? `No item outside the archive matches “${query}”.` : `Nothing matches “${query}”.`;
+      groups = held ? [archive, create] : [create, archive];
     } else if (fresh) groups = [...groups, archive];
     if (!fresh) result = 'Searching';
     else if (note !== undefined) result = note;

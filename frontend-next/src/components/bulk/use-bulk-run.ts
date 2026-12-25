@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ItemStateDocument } from '@/graphql/writes/generated';
+import { ArchivedIdsDocument } from '@/graphql/writes/generated';
 import { client } from '@/lib/client';
 import { liveStore, type Row } from '@/lib/live-store';
 import { BatchError, type ItemChange } from '@/lib/mutate';
@@ -176,16 +176,12 @@ export function useBulkRun(rows: readonly Row[]) {
       const failed = undoOutcome(error);
       // A refused Undo of an Archive: where the items are is said only when none is in the list and the server confirms the named ones.
       if (failed.kind === 'undo-refused' && changes.every((change) => change.patch.archived === false)) {
-        const live = liveStore.getSnapshot().rows;
-        const archived = await Promise.all(
-          failed.failures.map(({ id }) =>
-            client
-              .query(ItemStateDocument, { id }, { requestPolicy: 'network-only' })
-              .toPromise()
-              .then((answer) => answer.data?.item?.archived === true)
-          )
-        );
-        if (archived.every(Boolean) && !changes.some((change) => live.has(change.id))) failed.still = changes.length === 1 ? 'It is still archived.' : 'They are still archived.';
+        const rows = liveStore.getSnapshot().rows;
+        const { data } = await client.query(ArchivedIdsDocument, {}, { requestPolicy: 'network-only' }).toPromise();
+        const all = new Set(data?.all);
+        const live = new Set(data?.live);
+        if (data && failed.failures.every(({ id }) => all.has(id) && !live.has(id)) && !changes.some((change) => rows.has(change.id)))
+          failed.still = changes.length === 1 ? 'It is still archived.' : 'They are still archived.';
       }
       setOutcome({ ...failed, created });
     } finally {

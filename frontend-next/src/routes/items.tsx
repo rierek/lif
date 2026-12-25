@@ -283,94 +283,96 @@ export function ItemsPage() {
               <SavedViewHeader narrow={narrow} end={newButton} />
             </Suspense>
           )}
-          {!start && <ItemToolbar
-            ready={!archive}
-            cover={
-              (checked.size > 0 || keepBar) &&
-              sheet.desk && (
-                <Suspense fallback={null}>
-                  {archive ? (
-                    <ArchiveBar checked={checked} onCheckedChange={setChecked} rows={archived.rows} onKeep={setKeepBar} />
-                  ) : (
-                    <BulkBar
-                      view={page.saved}
-                      checked={checked}
-                      onCheckedChange={setChecked}
-                      rows={found.rows}
-                      hidden={!list}
-                      onKeep={setKeepBar}
-                      onOpenArchive={(id) => void navigate({ to: '/archive', state: { reveal: id } })}
-                    />
-                  )}
-                </Suspense>
-              )
-            }
-            state={state}
-            onChange={change}
-            columns={columns}
-            rows={count.rows}
-            total={count.total}
-            scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
-            scopes={archive ? undefined : scopes}
-            rooted={waves}
-            sortable={!board}
-            unit={board ? 'card' : undefined}
-            defaultOrder={archive ? ARCHIVE_ORDER : roadmap ? ROADMAP_ORDER : FLAT_ORDER}
-            relevance={!roadmap && !board && state.search.trim() !== ''}
-            error={found.error}
-            views={
-              !archive && (
-                <>
-                  <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />
-                  {/* A phone has no room for it in the toolbar row: there the View settings hold the columns. */}
-                  {board && sheet.desk && statusColumns.some(({ id }) => page.hiddenColumns.includes(id)) && (
-                    <ViewSettingsMenu
-                      text={`${statusColumns.filter(({ id }) => !page.hiddenColumns.includes(id)).length} of ${statusColumns.length} columns`}
-                      columns={{ columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }}
-                    />
-                  )}
-                  {board && counted?.lanes && (
-                    <Suspense fallback={null}>
-                      <LaneMenu {...counted.lanes} phone={!sheet.desk} onPick={(lanes) => setSettings({ lanes })} />
-                    </Suspense>
-                  )}
-                </>
-              )
-            }
-            settings={
-              <ViewSettingsMenu
-                // Another group has other lanes: the picked ones go.
-                choice={board && counted?.group ? { label: 'Group by', ...counted.group, onPick: (value) => setSettings({ group: value || null, lanes: [] }) } : undefined}
-                columns={
-                  list
-                    ? { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }
-                    : board
-                    ? { columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }
-                    : undefined
-                }
-                options={
-                  waves
-                    ? [
-                        { label: 'Critical path', checked: page.path, onChange: (on) => setSettings({ path: on }) },
-                        // A list has no arrows to draw.
-                        ...(sheet.desk && (page.redundant || counted?.redundant)
-                          ? [{ label: `Redundant dependencies (${counted?.redundant ?? 0})`, checked: page.redundant, onChange: (on: boolean) => setSettings({ redundant: on }) }]
-                          : [])
-                      ]
-                    : roadmap
-                    ? [
-                        { label: 'Hide done', checked: page.hideDone, onChange: (on) => setSettings({ hideDone: on }) },
-                        { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) },
-                        { label: 'Progress', checked: page.progress, onChange: (on) => setSettings({ progress: on }) }
-                      ]
-                    : board
-                    ? [{ label: 'Show containers', checked: page.containers, onChange: (on) => setSettings({ containers: on }) }]
-                    : undefined
-                }
-              />
-            }
-            help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
-          />}
+          {!start && (
+            <ItemToolbar
+              ready={!archive}
+              cover={
+                (checked.size > 0 || keepBar) &&
+                sheet.desk && (
+                  <Suspense fallback={null}>
+                    {archive ? (
+                      <ArchiveBar checked={checked} onCheckedChange={setChecked} rows={archived.rows} onKeep={setKeepBar} />
+                    ) : (
+                      <BulkBar
+                        view={page.saved}
+                        checked={checked}
+                        onCheckedChange={setChecked}
+                        rows={found.rows}
+                        hidden={!list}
+                        onKeep={setKeepBar}
+                        onOpenArchive={(id) => void navigate({ to: '/archive', state: { reveal: id } })}
+                      />
+                    )}
+                  </Suspense>
+                )
+              }
+              state={state}
+              onChange={change}
+              columns={columns}
+              rows={count.rows}
+              total={count.total}
+              scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
+              scopes={archive ? undefined : scopes}
+              rooted={waves}
+              sortable={!board}
+              unit={board ? 'card' : undefined}
+              defaultOrder={archive ? ARCHIVE_ORDER : roadmap ? ROADMAP_ORDER : FLAT_ORDER}
+              relevance={!roadmap && !board && state.search.trim() !== ''}
+              error={found.error}
+              views={
+                !archive && (
+                  <>
+                    <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />
+                    {/* A phone has no room for it in the toolbar row: there the View settings hold the columns. */}
+                    {board && sheet.desk && statusColumns.some(({ id }) => page.hiddenColumns.includes(id)) && (
+                      <ViewSettingsMenu
+                        text={`${statusColumns.filter(({ id }) => !page.hiddenColumns.includes(id)).length} of ${statusColumns.length} columns`}
+                        columns={{ columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }}
+                      />
+                    )}
+                    {board && counted?.lanes && (
+                      <Suspense fallback={null}>
+                        <LaneMenu {...counted.lanes} phone={!sheet.desk} onPick={(lanes) => setSettings({ lanes })} />
+                      </Suspense>
+                    )}
+                  </>
+                )
+              }
+              settings={
+                <ViewSettingsMenu
+                  // Another group has other lanes: the picked ones go.
+                  choice={board && counted?.group ? { label: 'Group by', ...counted.group, onPick: (value) => setSettings({ group: value || null, lanes: [] }) } : undefined}
+                  columns={
+                    list
+                      ? { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }
+                      : board
+                      ? { columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }
+                      : undefined
+                  }
+                  options={
+                    waves
+                      ? [
+                          { label: 'Critical path', checked: page.path, onChange: (on) => setSettings({ path: on }) },
+                          // A list has no arrows to draw.
+                          ...(sheet.desk && (page.redundant || counted?.redundant)
+                            ? [{ label: `Redundant dependencies (${counted?.redundant ?? 0})`, checked: page.redundant, onChange: (on: boolean) => setSettings({ redundant: on }) }]
+                            : [])
+                        ]
+                      : roadmap
+                      ? [
+                          { label: 'Hide done', checked: page.hideDone, onChange: (on) => setSettings({ hideDone: on }) },
+                          { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) },
+                          { label: 'Progress', checked: page.progress, onChange: (on) => setSettings({ progress: on }) }
+                        ]
+                      : board
+                      ? [{ label: 'Show containers', checked: page.containers, onChange: (on) => setSettings({ containers: on }) }]
+                      : undefined
+                  }
+                />
+              }
+              help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
+/>
+          )}
           {start ? (
             <Suspense
               fallback={

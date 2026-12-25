@@ -1,4 +1,4 @@
-// The progress of every item that holds work, as the core counts it (query `progress`), live. One subscription for the whole
+// The progress of every item that holds work, as the core counts it (subscription `progressChanged`), live. One subscription for the whole
 // app, open while somebody shows numbers; the last answer stays while the connection is away. Only lazy code imports it.
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { stringifyDocument } from 'urql';

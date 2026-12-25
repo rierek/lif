@@ -1,7 +1,7 @@
 // The roadmap: release lines with their work, grouped and ordered from the rows of the live store and the traits of the
 // workflow. No status or type name is written here: the fixed ranks of the schema say which type is a line (rank 1), which
 // types hold work (ranks 1 to 3, the leaf rank is 4) and how siblings rank; `archive` says what is closed; `roadmap: false`
-// on a container rank hides the type and everything under it (on the leaf rank it is inert, as in pkg/roadmap). The first archive status in config order is done work (it counts); a later one is dropped (it does not).
+// on a container rank hides the type and everything under it (on the leaf rank it is inert, as in pkg/roadmap). The first archive status in config order is done work (it counts); a later one is dropped work. No progress is counted here: the numbers are the core's (`progress.ts`).
 import type { Row } from './live-store';
 import type { OrderConfig, SortKey } from './order';
 import { orderRows } from './order';
@@ -184,7 +184,6 @@ export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapMo
     })
   );
 
-  const top = [...open, ...groups];
   return {
     rows,
     open,
@@ -293,7 +292,7 @@ export function flatten(model: RoadmapModel, workflow: Workflow, view: RoadmapVi
       if (leaves.length < 2) continue;
       const kept = visible.filter((k) => leaves.includes(k));
       if (!kept.length) continue;
-      // The label counts what the set holds now, so it agrees with its fraction under a filter.
+      // The label counts what the set holds now, also under a filter.
       const openCount = kept.filter((k) => !t.closed(k.status)).length;
       result.push({ ...folded(leavesKey(n, type), 'leaves', `${capital(type)}s · ${kept.length} (${openCount} open)`, runs(kept), null, type), parent: n });
     }

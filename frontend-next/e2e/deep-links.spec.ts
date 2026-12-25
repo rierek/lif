@@ -35,7 +35,7 @@ test.describe('deep links behind a stripping proxy under /lif', () => {
     expect(seen.some((u) => u.includes(`${PREFIX}/assets/`))).toBe(true);
 
     await app.goto('/');
-    await expect(page).toHaveURL(app.url('/items'));
+    await expect(page).toHaveURL(app.url('/start'));
     expect(bad).toEqual([]);
   });
 

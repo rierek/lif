@@ -50,7 +50,7 @@ export async function toggleHome(id: string): Promise<void> {
   const was = currentState().home === id;
   try {
     await writeViews((set) => ({ views: set.views, home: was ? null : id }));
-    say(was ? 'The web UI now opens with Items.' : `The web UI now opens with “${view.name}”.`);
+    say(was ? 'The web UI now opens with Start.' : `The web UI now opens with “${view.name}”.`);
   } catch (error) {
     notDone(error, view.name, was ? 'removed as home page' : 'set as home page');
   }
@@ -80,7 +80,7 @@ export async function remove(router: AnyRouter, id: string, onDeleted?: () => vo
     if (left !== null) openAs(router, id);
     return notDone(error, view.name, 'deleted');
   }
-  say(`Deleted “${view.name}”.${home ? ' The web UI now opens with Items.' : ''}`, () => void restore(router, view, at, home, left));
+  say(`Deleted “${view.name}”.${home ? ' The web UI now opens with Start.' : ''}`, () => void restore(router, view, at, home, left));
 }
 
 /** Undo of "Delete": name, place, saved list and home mark come back. */

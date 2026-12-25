@@ -12,6 +12,16 @@ subscription ItemCountsChanged($filters: [ItemFilter!]!) {
   itemIdsChanged: itemCountsChanged(filters: $filters)
 }
 
+# The blocked items of Start with what keeps each one blocked (src/lib/use-blockers.ts).
+query BlockedCauses($finished: [String!]!) {
+  items(filter: { isBlocked: true, excludeStatus: $finished }) {
+    id
+    activeBlockers {
+      id
+    }
+  }
+}
+
 # The progress of every item that holds work (src/lib/progress.ts); the same trick as above for the same store.
 subscription ProgressChanged {
   itemIdsChanged: progressChanged {

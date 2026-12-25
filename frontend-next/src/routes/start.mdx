@@ -1,0 +1,135 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './start.stories';
+
+<Meta of={Stories} />
+
+# Start
+
+## Purpose
+
+The home page: what is in progress, what is blocked and why, and what is ready to start. The route `/start`; `/` leads here while no saved view is the home page.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Another body of the Items page (beans-rxww): drawer, edit form, dialogs and Back are those of Items.
+- "Ready to start" is the server's ready list in its order (`lif next`); "Blocked" is the server's rule with the blockers it names.
+- Two columns from 60rem of page area, one below.
+
+## States
+
+### Loading
+
+#### Purpose
+
+The server has not answered.
+
+#### Preview
+
+<Canvas of={Stories.stateLoading} />
+
+#### Decisions & Information
+
+None.
+
+### EmptyStore
+
+#### Purpose
+
+No item in the project.
+
+#### Preview
+
+<Canvas of={Stories.stateEmptyStore} />
+
+#### Decisions & Information
+
+None.
+
+### AllDone
+
+#### Purpose
+
+Every item is finished.
+
+#### Preview
+
+<Canvas of={Stories.stateAllDone} />
+
+#### Decisions & Information
+
+None.
+
+### SectionsEmpty
+
+#### Purpose
+
+Nothing in any section.
+
+#### Preview
+
+<Canvas of={Stories.stateSectionsEmpty} />
+
+#### Decisions & Information
+
+None.
+
+### BlockersRefused
+
+#### Purpose
+
+The server refuses the blockers.
+
+#### Preview
+
+<Canvas of={Stories.stateBlockersRefused} />
+
+#### Decisions & Information
+
+None.
+
+### ItemPreview
+
+#### Purpose
+
+An item open beside Start.
+
+#### Preview
+
+<Canvas of={Stories.stateItemPreview} />
+
+#### Decisions & Information
+
+None.
+
+### Phone
+
+#### Purpose
+
+One column and the bottom tabs.
+
+#### Preview
+
+<Canvas of={Stories.varPhone} />
+
+#### Decisions & Information
+
+None.
+
+## Accessibility
+
+`h1` "Start", each section an `h2`, "Containers" an `h3`. Each section is one tab stop; the arrows, `j`, `k`, `Home` and `End` move over the rows, `Enter` opens, `Escape` closes the item.
+
+<Canvas of={Stories.interactionKeys} />
+
+## URL and data
+
+`/start` with `item`, `new` and `parent`. In progress and Changed come from the live feed; ready from `itemIdsChanged(filter: {ready: true})`, blocked from `items(filter: {isBlocked: true})` with `activeBlockers`, the figures from `progressChanged`.

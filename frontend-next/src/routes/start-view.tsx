@@ -1,0 +1,239 @@
+// The body of `/start`: what is in progress, what is blocked and why, and what is ready to start. The rules are the server's
+// (ready, blocked, progress, the status `lif start` sets); this view picks, orders and draws.
+import { useNavigate } from '@tanstack/react-router';
+import { CirclePlay, Plus } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type FocusEvent, type KeyboardEvent } from 'react';
+import { toTableView, type DataViewState } from '@/components/data-view/data-view';
+import { ItemList, type ItemListEntry } from '@/components/item/item-list';
+import type { RowChip } from '@/components/item/item-row';
+import { StartSection } from '@/components/start/start-section';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Section } from '@/components/ui/section';
+import { SectionGrid } from '@/components/ui/section-grid';
+import { Stack } from '@/components/ui/stack';
+import { Text } from '@/components/ui/text';
+import { blockedEntries } from '@/lib/blocked-causes';
+import { useBreakpoint } from '@/lib/breakpoints';
+import { shareChecked } from '@/lib/bulk-selection';
+import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
+import type { Row } from '@/lib/live-store';
+import { sortItems } from '@/lib/order';
+import { useProgress } from '@/lib/progress';
+import { useRowActions } from '@/lib/row-actions';
+import { useBlockers } from '@/lib/use-blockers';
+import type { Found } from '@/lib/use-find';
+import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
+import { useOrderConfig } from '@/lib/use-order-config';
+import { startRowKey, useReturnFocus } from '@/lib/use-return-focus';
+import { searchToView, viewToSearch } from '@/lib/view-url';
+import { useWorkflow } from '@/lib/workflow';
+
+/** Rows a section shows before its foot; containers in progress come below the work. */
+const LIMIT = 5;
+const CONTAINERS = 3;
+
+interface StartViewProps {
+  /** What the server finds for `ready`, in the order of `lif next`. */
+  found: Found;
+  /** The open item, and how a row opens it and the sheet closes. */
+  itemId: string | null;
+  held: boolean;
+  onOpen: (id: string) => void;
+  onClose: () => void;
+  onNewItem: () => void;
+  /** "Scope to this item" of a row menu: the list of Items. */
+  onScope: (id: string) => void;
+  /** What the menu of a row asks of the page. */
+  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create'>;
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export default function StartView({ found, itemId, held, onOpen, onClose, onNewItem, onScope, verbs }: StartViewProps) {
+  const { rows: all } = useSnapshot();
+  const loaded = useStoreLoaded();
+  const workflow = useWorkflow();
+  const connection = useConnectionState();
+  const stale = connection === 'stale';
+  const phone = useBreakpoint() === 'phone';
+  const navigate = useNavigate();
+  const config = useOrderConfig();
+  const figures = useProgress();
+  const ready = loaded && workflow.ready;
+  const finished = useMemo(() => (workflow.ready ? workflow.statuses.filter((s) => s.archive).map((s) => s.name) : undefined), [workflow]);
+  const blockers = useBlockers(finished);
+  const rowActions = useRowActions(all, verbs, onScope, connection);
+  const actions = (row: Row) => itemActions(row.id, rowActions(row));
+  useReturnFocus(itemId, held);
+  // No row is checked here: keys and palette act on the focused row or the open item.
+  useEffect(() => shareChecked([]), []);
+
+  const started = workflow.statuses.find((s) => s.started)?.name;
+  const { work, containers } = useMemo(() => {
+    const parents = new Set([...all.values()].map((row) => row.parentId));
+    const rows = sortItems(
+      [...all.values()].filter((row) => row.status === started),
+      'default',
+      false,
+      config
+    );
+    const holds = (row: Row) => parents.has(row.id) || (figures?.get(row.id)?.total ?? 0) > 0;
+    return { work: rows.filter((row) => !holds(row)), containers: rows.filter(holds) };
+  }, [all, started, config, figures]);
+  const blocked = useMemo(() => (blockers.items ? blockedEntries(blockers.items, all) : undefined), [blockers.items, all]);
+
+  /** The list of Items with this on top of the plain list. */
+  const showList = (change: Partial<DataViewState>) => {
+    const plain = searchToView({}, phone);
+    void navigate({ to: '/items', search: viewToSearch({ ...plain, ...change, hidden: toTableView(plain).hidden }, phone, {}) });
+  };
+
+  const root = useRef<HTMLDivElement>(null);
+  // Where the focus was last: when live updates take that row away, the next one of its section takes the focus.
+  const last = useRef<{ row: HTMLElement; section: Element; at: number } | null>(null);
+  useEffect(() => {
+    const forget = () => (last.current = null);
+    window.addEventListener('pointerdown', forget, true);
+    return () => window.removeEventListener('pointerdown', forget, true);
+  }, []);
+  useLayoutEffect(() => {
+    const was = last.current;
+    if (!was || was.row.isConnected || document.activeElement !== document.body) return;
+    const rows = was.section.isConnected ? was.section.querySelectorAll<HTMLElement>('[role="row"]') : [];
+    const next = rows[was.at] ?? rows[was.at - 1] ?? root.current?.querySelector<HTMLElement>('[role="row"]');
+    if (next) return next.focus();
+    const title = document.querySelector<HTMLElement>('main h1');
+    if (title) title.tabIndex = -1;
+    title?.focus();
+  });
+
+  const onFocus = (event: FocusEvent) => {
+    const row = event.target.closest<HTMLElement>('[role="row"]');
+    const section = row?.closest('[data-start-section]');
+    if (row && section) last.current = { row, section, at: [...section.querySelectorAll('[role="row"]')].indexOf(row) };
+  };
+  // A row opens: which one, so that the focus comes back to it.
+  const open = (id: string) => {
+    if (root.current) root.current.dataset.opened = startRowKey(document.activeElement?.closest('[role="row"]')) ?? '';
+    onOpen(id);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const row = event.target as HTMLElement;
+    if (row.getAttribute('role') !== 'row' || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 'Escape') {
+      if (itemId) onClose();
+      return;
+    }
+    const rows = [...root.current!.querySelectorAll<HTMLElement>('[role="row"]')];
+    const at = rows.indexOf(row);
+    const to = { ArrowDown: at + 1, j: at + 1, ArrowUp: at - 1, k: at - 1, Home: 0, End: rows.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    rows[to]?.focus();
+  };
+
+  const list = (label: string, entries: readonly ItemListEntry[], tabStop: string | undefined) => (
+    <ItemList label={label} entries={entries} current={itemId} stale={stale} tabStop={tabStop ?? ''} onOpen={open} />
+  );
+  const entry = (row: Row, more?: Partial<ItemListEntry>): ItemListEntry => ({ row, actions: actions(row), ...more });
+
+  const working = work.length + containers.length;
+  const inProgress = (
+    <StartSection
+      title="In progress"
+      total={ready ? working : undefined}
+      keys={[...work.slice(0, LIMIT), ...containers.slice(0, CONTAINERS)].map((row) => row.id)}
+      loading={!ready}
+      empty={working === 0 ? 'Nothing is in progress.' : undefined}
+      foot={work.length > LIMIT || containers.length > CONTAINERS ? { label: `Show all ${working} in the list`, onClick: () => showList({ facets: { status: { include: [started!], exclude: [] } } }) } : undefined}
+    >
+      {(tabStop) => (
+        <>
+          {work.length > 0 && list('In progress', work.slice(0, LIMIT).map((row) => entry(row)), tabStop)}
+          {containers.length > 0 && (
+            <Section title="Containers">
+              {list(
+                'Containers in progress',
+                containers.slice(0, CONTAINERS).map((row) => entry(row, { progress: figures?.get(row.id) })),
+                tabStop
+              )}
+            </Section>
+          )}
+        </>
+      )}
+    </StartSection>
+  );
+
+  const causes: ItemListEntry[] = (blocked ?? []).slice(0, LIMIT).map(({ id, blockers: [first, ...others], below }) => {
+    const title = (of: string) => all.get(of)?.title ?? of;
+    return entry(all.get(id)!, { cause: { id: first!, title: title(first!), status: all.get(first!)?.status, more: others.map(title), below } });
+  });
+  const blockedSection = (
+    <StartSection
+      title="Blocked"
+      total={ready ? blocked?.length : undefined}
+      keys={causes.flatMap(({ row }) => [row.id, `cause:${row.id}`])}
+      loading={!ready || !blocked}
+      error={blockers.error && `The blocked items could not be loaded: ${blockers.error}`}
+      onRetry={blockers.retry}
+      empty={blocked?.length === 0 ? 'Nothing is blocked.' : undefined}
+      // The list also holds the items that wait through an ancestor, so the foot names no number.
+      foot={(blockers.items?.length ?? 0) > causes.length ? { label: 'Show all blocked items in the list', onClick: () => showList({ facets: { blocked: { include: ['Yes'], exclude: [] }, status: { include: [], exclude: finished! } } }) } : undefined}
+    >
+      {(tabStop) => causes.length > 0 && list('Blocked', causes, tabStop)}
+    </StartSection>
+  );
+
+  const readyRows = found.ids ? found.rows : [];
+  const chips = (row: Row, at: number): RowChip[] => [
+    ...(at === 0 ? [{ label: 'next', icon: CirclePlay }] : []),
+    ...(row.priority && row.priority !== workflow.defaults.priority ? [row.priority] : [])
+  ];
+  const waiting = blockers.items?.length;
+  const readySection = (
+    <StartSection
+      title="Ready to start"
+      total={ready && found.ids ? readyRows.length : undefined}
+      keys={readyRows.slice(0, LIMIT).map((row) => row.id)}
+      loading={!ready || !found.ids}
+      error={found.error && `The ready items could not be loaded: ${found.error}`}
+      empty={readyRows.length === 0 ? `Nothing is ready to start.${waiting ? ` ${count(waiting, 'item is', 'items are')} blocked.` : ''}` : undefined}
+      foot={readyRows.length > LIMIT ? { label: `Show all ${readyRows.length} in the list`, onClick: () => showList({ ready: true }) } : undefined}
+    >
+      {(tabStop) => readyRows.length > 0 && list('Ready to start', readyRows.slice(0, LIMIT).map((row, at) => entry(row, { chips: chips(row, at) })), tabStop)}
+    </StartSection>
+  );
+
+  const empty = loaded && all.size === 0;
+  const done = ready && !empty && [...all.values()].every((row) => workflow.status(row.status).archive);
+  if (empty)
+    return (
+      <EmptyState
+        title="No items yet"
+        message="Items you create show here."
+        // While nothing can be written there is no way out to offer.
+        actions={
+          connection === 'live' && (
+            <>
+              <Button appearance="primary" icon={Plus} onClick={onNewItem}>
+                New item
+              </Button>
+              {!phone && <Text variant="meta">or press n</Text>}
+            </>
+          )
+        }
+      />
+    );
+
+  return (
+    <Stack gap={4}>
+      {done && <EmptyState title="Everything is done" message={`All ${count(all.size, 'item is', 'items are')} finished.`} />}
+      <SectionGrid ref={root} data-start-view="" onKeyDown={onKeyDown} onFocus={onFocus}>
+        {!done && inProgress}
+        {!done && blockedSection}
+        {!done && readySection}
+      </SectionGrid>
+    </Stack>
+  );
+}

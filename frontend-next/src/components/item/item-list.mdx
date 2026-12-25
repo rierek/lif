@@ -24,12 +24,20 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemList["ItemList (Organism)"]:::self
+  Badge["Badge (Molecule)"]
+  Badge -->|"appearance=outline"| ItemList
+  GridRow["GridRow (Molecule)"]
+  GridRow --> ItemList
   ItemRow["ItemRow (Organism)"]
   ItemRow --> ItemList
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel --> ItemList
   TreeGrid["TreeGrid (Molecule)"]
   TreeGrid --> ItemList
   ItemContent["ItemContent (Organism)"]
   ItemList -->|"label=Children, label=Blocked by, label=Blocking"| ItemContent
+  StartView["StartView (Page)"]
+  ItemList --> StartView
   WaveList["WaveList (Organism)"]
   ItemList --> WaveList
   classDef self stroke-width:3px

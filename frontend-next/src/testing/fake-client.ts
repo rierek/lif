@@ -40,9 +40,18 @@ export function resetViews(views: SavedViewsAllFragment['views'] = STARTER, { ho
   unreadable = error;
 }
 
+/** Operations the server does not answer as it should: refused with a text, or never (`null`). `reset` takes them back. */
+const broken = new Map<string, string | null>();
+/** Questions held back: `reset` lets them go, or urql would share the hanging one with the next story. */
+let held: (() => void)[] = [];
+export const breakOperation = (name: string, refusal: string | null = null) => void broken.set(name, refusal);
+
 /** Replaces the rows and sends every open subscription its new first answer (an INITIAL_SNAPSHOT for the feed). The trash starts over too. */
 export function reset(next: readonly ItemRowFragment[] = items): void {
   resetViews();
+  broken.clear();
+  held.forEach((release) => release());
+  held = [];
   trash = [...DELETED_EARLIER];
   setRows(next);
 }
@@ -111,6 +120,11 @@ function answer(name: string, variables: Record<string, unknown>): object {
     case 'SetViews':
       saved = { views: variables.views as SavedViewsAllFragment['views'], home: (variables.home as string | null) ?? null, version: String(Number(saved.version) + 1) };
       return { setViews: saved };
+    case 'BlockedCauses': {
+      // `activeBlockers`: the row's own unfinished blockers and those of its ancestors.
+      const chain = (r: ItemRowFragment | undefined): ItemRowFragment[] => (r ? [...activeBlockers(r), ...chain(r.parentId === null ? undefined : byId(r.parentId))] : []);
+      return { items: rows.filter((r) => !finished.has(r.status) && isBlocked(r)).map((r) => ({ id: r.id, activeBlockers: [...new Set(chain(r).map((b) => b.id))].map((id) => ({ id })) })) };
+    }
     case 'BlockedIds':
       return { items: rows.filter(isBlocked).map(({ id }) => ({ id })) };
     case 'ItemDeleteInfo': {
@@ -269,6 +283,9 @@ const fakeFetch: typeof fetch = async (_url, init) => {
     if (operationName === 'Views' && unreadable !== null) return new Response(JSON.stringify({ errors: [{ message: unreadable }] }), { headers: { 'content-type': 'application/json' } });
     if (operationName === 'Waves' && !byId(variables!.id as string))
       return new Response(JSON.stringify({ errors: [{ message: `${variables!.id}: item not found` }] }), { headers: { 'content-type': 'application/json' } });
+    const refusal = broken.get(operationName);
+    if (refusal === null) await new Promise<void>((release) => held.push(release));
+    if (refusal !== undefined) return new Response(JSON.stringify({ errors: [{ message: refusal }] }), { headers: { 'content-type': 'application/json' } });
     const data = answer(operationName, variables ?? {});
     return new Response(JSON.stringify({ data }), { headers: { 'content-type': 'application/json' } });
   } catch (error) {
@@ -279,7 +296,7 @@ const fakeFetch: typeof fetch = async (_url, init) => {
 };
 
 interface Sink {
-  next(result: { data: object }): void;
+  next(result: { data?: object; errors?: { message: string }[] }): void;
   error(error: unknown): void;
   complete(): void;
 }
@@ -301,7 +318,13 @@ export const wsClient = {
       send = () => sink.next({ data: { itemIdsChanged: progressOf(rows) } });
     } else throw fail('subscription', name);
     let live = true;
-    const push = () => live && send();
+    const push = () => {
+      if (!live) return;
+      // Only an ID set is broken on purpose: the feed always answers.
+      const refusal = name === 'ItemIdsChanged' ? broken.get(name) : undefined;
+      if (refusal === undefined) send();
+      else if (refusal !== null) sink.next({ errors: [{ message: refusal }] });
+    };
     open.add(push);
     queueMicrotask(push); // like a socket: the first answer comes after the call returns
     return () => {

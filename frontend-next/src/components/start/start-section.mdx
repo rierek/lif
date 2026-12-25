@@ -1,0 +1,103 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './start-section.stories';
+
+<Meta of={Stories} />
+
+# StartSection
+
+## Purpose
+
+One section of Start: what it holds, how many, and the way to the rest.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  StartSection["StartSection (Molecule)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert --> StartSection
+  Button["Button (Atom)"]
+  Button -->|"appearance=link"| StartSection
+  Section["Section (Molecule)"]
+  Section -->|"level=view"| StartSection
+  Stack["Stack (Layout)"]
+  Stack -->|"align=start"| StartSection
+  Text["Text (Atom)"]
+  Text -->|"variant=description, role=status"| StartSection
+  StartView["StartView (Page)"]
+  StartSection -->|"title=In progress, title=Blocked, title=Ready to start"| StartView
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The section holds its tab stop: the rows are given the key of the one row that has it (beans-rxww).
+- An item can stand in several sections, so the Roadmap's tree keys, which need unique keys, do not fit; Start moves the focus over the rows itself.
+
+## Variants
+
+None.
+
+## States
+
+### Loading
+
+#### Purpose
+
+Before the content is known.
+
+#### Preview
+
+<Canvas of={Stories.stateLoading} />
+
+#### Decisions & Information
+
+None.
+
+### Empty
+
+#### Purpose
+
+Nothing to show.
+
+#### Preview
+
+<Canvas of={Stories.stateEmpty} />
+
+#### Decisions & Information
+
+None.
+
+### Error
+
+#### Purpose
+
+The content could not be loaded.
+
+#### Preview
+
+<Canvas of={Stories.stateError} />
+
+#### Decisions & Information
+
+None.
+
+## Accessibility
+
+A region named by its `h2`. The rows are one tab stop; then the open row's menu, then the foot.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

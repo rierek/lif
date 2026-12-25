@@ -28,6 +28,8 @@ flowchart LR
   GridRow["GridRow (Molecule)"]:::self
   Button["Button (Atom)"]
   Button -->|"size=small"| GridRow
+  ItemList["ItemList (Organism)"]
+  GridRow --> ItemList
   ItemRoadmap["ItemRoadmap (Organism)"]
   GridRow -->|"tone=faint"| ItemRoadmap
   ItemRow["ItemRow (Organism)"]

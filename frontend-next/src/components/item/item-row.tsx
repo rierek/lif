@@ -37,6 +37,8 @@ interface ItemRowProps {
   current?: boolean;
   /** Shown as the way to a match of a filter, not as a match: it recedes further. */
   context?: boolean;
+  /** The connection is lost and this is the last content: the row recedes. */
+  stale?: boolean;
   /** A top row of a tree that heads a section (a release line). */
   section?: boolean;
   /** Its place among its shown siblings, in a tree that does not show them all. */
@@ -58,13 +60,13 @@ interface ItemRowProps {
 /**
  * One item as a row of a list or a tree grid: type, title, ID, status with its name, the blocked glyph, for a container its progress (bar,
  * percentage, done of all), and its menu; in a tree also the toggle and the guide lines (GridRow). Render it inside
- * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows no progress cells, and no menu cell
- * without actions.
+ * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows progress cells only with `progress`,
+ * without the percentage, and no menu cell without actions.
  */
-export function ItemRow({ row, level, progress, showProgress = true, chips = [], expanded, onToggle, current, context, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
+export function ItemRow({ row, level, progress, showProgress = true, chips = [], expanded, onToggle, current, context, stale, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
   const workflow = useWorkflow();
   const status = workflow.status(row.status);
-  const dim = status.archive || context === true;
+  const dim = status.archive || context === true || stale === true;
   const bar = progress && progress.total > 0 ? progress : undefined;
   const tree = level !== undefined;
   return (
@@ -74,7 +76,7 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
       onToggle={onToggle}
       toggleLabel={`${expanded ? 'Collapse' : 'Expand'} ${row.title}`}
       current={current}
-      tone={context ? 'faint' : status.archive ? 'dim' : 'default'}
+      tone={context ? 'faint' : status.archive || stale ? 'dim' : 'default'}
       section={section}
       position={position}
       tabbable={tabbable}
@@ -113,10 +115,11 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
       <GridCell width="flag">
         <BlockedGlyph id={row.id} dim={dim} />
       </GridCell>
-      {tree && showProgress && (
+      {/* A list row has the cells only when it is given numbers, and no percentage. */}
+      {showProgress && (tree || progress) && (
         <>
           <GridCell width="bar">{bar && <ProgressBar done={bar.completed} total={bar.total} label="Work done" dim={dim} />}</GridCell>
-          <GridCell width="percent">{bar && `${bar.percent}%`}</GridCell>
+          {tree && <GridCell width="percent">{bar && `${bar.percent}%`}</GridCell>}
           <GridCell width="count" title={bar ? `${bar.completed} of ${bar.total} items done, archived ones included` : progress && 'No items yet'}>
             {bar ? `${bar.completed}/${bar.total}` : progress && '–'}
           </GridCell>

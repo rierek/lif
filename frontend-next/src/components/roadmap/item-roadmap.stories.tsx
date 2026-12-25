@@ -70,17 +70,6 @@ const manyOdd = [
   ...['The toggle of a row has no hover wash', 'A long title of a row truncates before the id and keeps its tooltip with the whole of it', 'The help lists a key twice', 'A filter chip loses its value on reload'].map((title, i) => ({ ...odd, id: `demo-b10${i}`, title }))
 ];
 
-/** Before the server's first answer: the progress columns stand, their cells are empty, so nothing moves when the numbers come. */
-export const stateNoNumbersYet: Story = {
-  parameters: { counted: false },
-  play: async ({ canvasElement }) => {
-    const grid = within(within(canvasElement).getByRole('treegrid', { name: 'Roadmap' }));
-    await expect(grid.getByRole('columnheader', { name: 'Progress' })).toBeInTheDocument();
-    await expect(grid.getByRole('columnheader', { name: 'Done' })).toBeInTheDocument();
-    await expect(grid.queryAllByRole('progressbar')).toHaveLength(0);
-  }
-};
-
 /** Progress off in the View settings: the tree has no bar, percentage or done-of-all column, in the header or in a row. */
 export const varNoProgress: Story = {
   args: { progress: false },
@@ -100,6 +89,17 @@ export const varLeafSets: Story = {
     const sets = within(grid).getAllByTestId('roadmap-group').filter((r) => / · 5 \(5 open\)/.test(r.textContent ?? ''));
     await expect(sets).toHaveLength(1);
     await expect(within(grid).queryByTitle(odd.title)).toBeNull();
+  }
+};
+
+/** Before the server's first answer: the progress columns stand, their cells are empty, so nothing moves when the numbers come. */
+export const stateNoNumbersYet: Story = {
+  parameters: { counted: false },
+  play: async ({ canvasElement }) => {
+    const grid = within(within(canvasElement).getByRole('treegrid', { name: 'Roadmap' }));
+    await expect(grid.getByRole('columnheader', { name: 'Progress' })).toBeInTheDocument();
+    await expect(grid.getByRole('columnheader', { name: 'Done' })).toBeInTheDocument();
+    await expect(grid.queryAllByRole('progressbar')).toHaveLength(0);
   }
 };
 

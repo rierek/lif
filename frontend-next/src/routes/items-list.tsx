@@ -15,7 +15,7 @@ import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { orderRows } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
-import { openParentIds, scopableIds } from '@/lib/scope';
+import { useRowActions } from '@/lib/row-actions';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
@@ -61,20 +61,13 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   const selected = useMemo(() => rows.filter((row) => checked.has(row.id)), [rows, checked]);
   useEffect(() => shareChecked(selected), [selected]);
 
-  const scopable = useMemo(() => scopableIds(all.values()), [all]);
-  const openParents = useMemo(() => openParentIds(all.values(), workflow), [all, workflow]);
+  const rowActions = useRowActions(all, verbs, (id) => onChange({ ...state, scope: id }), connection);
   const actions = (row: Row) =>
     itemActions(row.id, {
-      ...verbs,
+      ...rowActions(row),
       // While rows are checked a click toggles a row, so the menu offers the way in.
       open: checked.size > 0 ? onOpen : undefined,
-      selected: selected.length > 1 && checked.has(row.id) ? selected.map((entry) => entry.id) : undefined,
-      childless: !openParents.has(row.id),
-      scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
-      waves: scopable.has(row.id) ? verbs.waves : undefined,
-      finished: workflow.status(row.status).archive,
-      create: workflow.type(row.type).childTypes?.length === 0 ? undefined : verbs.create,
-      connection
+      selected: selected.length > 1 && checked.has(row.id) ? selected.map((entry) => entry.id) : undefined
     });
 
   const filtered = isFiltered(state);

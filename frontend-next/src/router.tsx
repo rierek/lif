@@ -10,13 +10,15 @@ const rootRoute = createRootRoute({ component: Root });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  // The home page is a saved view, when one is set. Not a static import: the views come with their own chunk, after the first paint.
+  // The home page is a saved view, when one is set, else Start. Not a static import: the views come with their own chunk, after the
+  // first paint. Start's chunk loads meanwhile; a failure is the page's to say.
   beforeLoad: async () => {
+    void import('@/routes/start-view').catch(() => {});
     const search = await import('@/components/saved-views').then(
       (m) => m.homeSearch(),
-      () => ({})
+      () => null
     );
-    throw redirect({ to: '/items', search, replace: true });
+    throw redirect(search ? { to: '/items', search, replace: true } : { to: '/start', replace: true });
   }
 });
 const validateSearch = (search: Record<string, unknown>): ViewSearch => ({
@@ -30,6 +32,9 @@ const validateSearch = (search: Record<string, unknown>): ViewSearch => ({
 // The view state of the items page is the query string as the data-view codec writes it, plus `item` (the open drawer) and `new` (the form
 // of a new item); see `lib/view-url.ts`.
 const itemsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'items', component: ItemsPage, validateSearch });
+
+// Start is the items page with another body too.
+const startRoute = createRoute({ getParentRoute: () => rootRoute, path: 'start', component: ItemsPage, validateSearch });
 
 // The Archive view is the items page with another body, as Waves is: drawer, dialogs, palette and Back come with it.
 const archiveRoute = createRoute({ getParentRoute: () => rootRoute, path: 'archive', component: ItemsPage, validateSearch });
@@ -48,7 +53,7 @@ const roadmapRoute = createRoute({
 });
 
 // Exported for the page stories, which build their own router on a memory history.
-export const routeTree = rootRoute.addChildren([indexRoute, itemsRoute, archiveRoute, trashRoute, roadmapRoute]);
+export const routeTree = rootRoute.addChildren([indexRoute, startRoute, itemsRoute, archiveRoute, trashRoute, roadmapRoute]);
 
 // basepath comes from document.baseURI, which lif-serve sets per request.
 export const router = createRouter({ routeTree, basepath, parseSearch, stringifySearch });

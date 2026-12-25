@@ -1,6 +1,7 @@
 import { useNavigate, useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark, Plus } from 'lucide-react';
 import { createElement, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ItemFilter } from '@/graphql/generated';
 import type { ArchiveCount } from '@/routes/archive-view';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import type { ItemDetailsProps } from '@/routes/item-details';
@@ -62,6 +63,9 @@ const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.def
 const BoardView = lazyPart(() => import('@/routes/board-view').then((m) => m.default));
 const LaneMenu = lazyPart(() => import('@/components/board/lane-menu').then((m) => m.LaneMenu));
 const ArchiveView = lazyPart(() => import('@/routes/archive-view').then((m) => m.default));
+const StartView = lazyPart(() => import('@/routes/start-view').then((m) => m.default));
+/** Start asks the server for what is ready, as `lif next` orders it. */
+const READY: ItemFilter = { ready: true };
 
 const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
@@ -79,17 +83,18 @@ const NO_ARCHIVE: ArchiveCount = { rows: [], total: 0, all: new Map() };
  * data view (`lib/view-url.ts`); an open item shows in the side sheet.
  *
  * At `/archive` the same page shows the archived items: one list with its search, filters, sort and columns, and no view, scope or
- * "New item".
+ * "New item". At `/start` it shows Start (`start-view.tsx`): no toolbar, no saved view and no bulk bar.
  */
 export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as ViewSearch;
   const archive = useRouterState({ select: (s) => s.location.pathname.endsWith('/archive') });
+  const start = useRouterState({ select: (s) => s.location.pathname.endsWith('/start') });
   // The page area is the list and the side column together (the frame of the list): it says whether the drawer docks beside the list.
   const [area, setArea] = useState<HTMLElement | null>(null);
   const areaRem = useWidthRem(area?.parentElement ?? null);
-  // The view and its saved view belong to `/items`: the archive is always the list.
-  const page = archive ? { ...readPage(search), view: 'list' as const, saved: null } : readPage(search);
+  // The view and its saved view belong to `/items`: the archive is always the list, and Start has neither.
+  const page = archive || start ? { ...readPage(search), view: 'list' as const, saved: null } : readPage(search);
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it.
   const [editing, setEditing] = useState<string | null>(null);
   // The list needs its width beside the drawer; the Roadmap, the Board and Waves have layouts of their own for a narrow column. An area
@@ -151,7 +156,8 @@ export function ItemsPage() {
   const list = page.view === 'list';
   // In Waves the scope is the root of the board, not a filter: the board says itself what an unknown root is. The board holds archived
   // children, so its search finds them too.
-  const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]), waves || archive);
+  const asked = useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]);
+  const found = useFound(start ? READY : asked, waves || archive);
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.
   const [counted, setCounted] = useState<(RoadmapCount & { redundant?: number; group?: BoardCount['group']; lanes?: BoardCount['lanes'] }) | null>(null);
@@ -179,7 +185,7 @@ export function ItemsPage() {
   // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
   const [keepBar, setKeepBar] = useState(false);
   // Opening another view starts with no row checked.
-  const shownList = archive ? 'archive' : page.saved;
+  const shownList = archive ? 'archive' : start ? 'start' : page.saved;
   const [opened, setOpened] = useState(shownList);
   if (opened !== shownList) {
     setOpened(shownList);
@@ -253,6 +259,10 @@ export function ItemsPage() {
     sheet.keep(count);
   };
 
+  /** The plain list of Items, scoped to `scope`, with the open item. */
+  const scopeList = (scope: string) =>
+    void navigate({ to: '/items', search: (prev: ViewSearch) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: prev.item }) });
+
   const { openHelp, preloadHelp } = useContext(AppOverlaysContext);
   return (
     <SplitView
@@ -266,14 +276,14 @@ export function ItemsPage() {
       main={
         <Stack gap={3}>
           {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
-          {archive ? (
-            <PageHeader title="Archive" keepTitle />
+          {archive || start ? (
+            <PageHeader title={archive ? 'Archive' : 'Start'} keepTitle />
           ) : (
             <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle end={newButton} />}>
               <SavedViewHeader narrow={narrow} end={newButton} />
             </Suspense>
           )}
-          <ItemToolbar
+          {!start && <ItemToolbar
             ready={!archive}
             cover={
               (checked.size > 0 || keepBar) &&
@@ -360,8 +370,27 @@ export function ItemsPage() {
               />
             }
             help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
-          />
-          {archive ? (
+          />}
+          {start ? (
+            <Suspense
+              fallback={
+                <Text variant="body" role="status">
+                  Loading
+                </Text>
+              }
+            >
+              <StartView
+                found={found}
+                itemId={sheet.itemId}
+                held={sheet.held}
+                onOpen={sheet.open}
+                onClose={sheet.close}
+                onNewItem={() => newItem()}
+                onScope={scopeList}
+                verbs={{ ...verbs, edit }}
+              />
+            </Suspense>
+          ) : archive ? (
             <Suspense fallback={null}>
               <ArchiveView
                 state={state}
@@ -479,12 +508,8 @@ export function ItemsPage() {
               dock={sheet.dock}
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}
-              // The archive has no scope: scoping to an item opened there goes to the Items list.
-            onScope={(scope) =>
-              archive
-                ? void navigate({ to: '/items', search: (prev) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: prev.item }) })
-                : change({ ...state, scope }, true)
-            }
+              // The archive and Start have no scope: scoping to an item opened there goes to the Items list.
+              onScope={(scope) => (archive || start ? scopeList(scope) : change({ ...state, scope }, true))}
               verbs={verbs}
               editing={editing}
               onEditingChange={(id) => (id === null ? setEditing(null) : edit(id))}

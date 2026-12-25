@@ -145,6 +145,12 @@ func statusValues(cfg *config.Config) []*model.ConfigValue {
 			Short:       new(cfg.ShortOfStatus(s.Name)),
 			Description: new(s.Description),
 		}
+		switch s.Name {
+		case itemgraph.StatusCompleted:
+			out[i].ClosedBy = new(model.CloseVerbComplete)
+		case itemgraph.StatusScrapped:
+			out[i].ClosedBy = new(model.CloseVerbScrap)
+		}
 	}
 	return out
 }

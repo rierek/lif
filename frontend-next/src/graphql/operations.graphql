@@ -21,6 +21,7 @@ fragment WorkflowValue on ConfigValue {
   name
   color
   archive
+  closedBy
   short
   symbol
   description

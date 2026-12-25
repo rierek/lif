@@ -46,6 +46,8 @@ export interface BatchFailure {
   id: string;
   code: string;
   message: string;
+  /** The file that stands where a move into or out of the archive wants to put the item, relative to the items folder. */
+  takenPath?: string;
 }
 
 /**

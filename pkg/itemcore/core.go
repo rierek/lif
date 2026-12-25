@@ -135,6 +135,15 @@ func (e *ValidationError) Error() string { return e.Err.Error() }
 
 func (e *ValidationError) Unwrap() error { return e.Err }
 
+// NameTakenError refuses a move into or out of the archive: a file stands
+// where the item would go.
+type NameTakenError struct {
+	// Path is that file, relative to the store root, with slashes.
+	Path string
+}
+
+func (e *NameTakenError) Error() string { return e.Path + " exists already" }
+
 // Invalid returns a ValidationError with the given message. A %w verb in
 // format keeps its operand in the error chain.
 func Invalid(format string, args ...any) error {
@@ -1932,7 +1941,7 @@ func (c *Core) checkMoveLocked(id string, archived bool) (stored *item.Item, new
 	}
 	switch _, err := os.Lstat(filepath.Join(c.root, newRelPath)); {
 	case err == nil:
-		return nil, "", Invalid("cannot %s %s: %s exists already", verb, id, filepath.ToSlash(newRelPath))
+		return nil, "", Invalid("cannot %s %s: %w", verb, id, &NameTakenError{Path: filepath.ToSlash(newRelPath)})
 	case !errors.Is(err, fs.ErrNotExist):
 		return nil, "", fmt.Errorf("cannot %s %s: %w", verb, id, err)
 	}

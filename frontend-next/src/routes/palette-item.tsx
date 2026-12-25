@@ -76,6 +76,8 @@ export interface PaletteItem {
   rows: Entry[];
   /** The rows a typed text may find: the actions, and the values of status, type and priority from two letters on. */
   findable: (query: string) => Entry[];
+  /** The item in front of the person is archived: no list holds it. */
+  archived?: boolean;
   /** What the rows act on, under the field. */
   context?: ReactNode;
   notice?: ReactNode;
@@ -385,6 +387,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
 
   return {
     rows: line ? [{ id: 'item:none', name: line, off: true }] : kept ? readOnly : actions,
+    archived: kept !== undefined,
     findable,
     context,
     notice,

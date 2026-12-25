@@ -16,7 +16,7 @@ import { WRITES_OFF } from '@/lib/connection';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { targetAt } from '@/lib/action-target';
-import { interaction, type ActionTarget, type InteractionId } from '@/lib/interactions';
+import { ARCHIVED_REASON, interaction, type ActionTarget, type InteractionId } from '@/lib/interactions';
 import type { NewItemStart } from '@/lib/new-item';
 import { byName, matches, orderHits, parseAdd } from '@/lib/palette';
 import { childAllowed, startNewItem } from '@/lib/start-new-item';
@@ -254,7 +254,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   });
   const newItemRow = newRow(interaction('item.new').label, writesOff);
   const aimed = target.kind === 'item' ? rows.get(target.id) : undefined;
-  const childVerdict = aimed ? (writesOff ?? childAllowed(aimed, workflow)) : noItem(true);
+  const childVerdict = aimed ? (writesOff ?? childAllowed(aimed, workflow)) : item.archived ? ARCHIVED_REASON : noItem(true);
   const childRow = action(
     'item.create',
     Plus,

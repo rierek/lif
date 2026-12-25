@@ -249,13 +249,18 @@ export function ItemSideSheet({ id, actions, edit, onEditingChange, onItemOff, c
           (form ? (
             <Text variant="description">{item?.title ?? lastRow.current?.title}</Text>
           ) : (
-            <Stack direction="row" gap={2} align="center" wrap>
-              {status || <StatusLabel status={head.status} />}
-              {archived && <Badge appearance="outline">Archived</Badge>}
-              <BlockedGlyph id={id} />
-              {!archived && moveButton}
-              {head.tags.length > 0 && <TagList tags={head.tags} />}
-              {archived && moveButton}
+            <Stack gap={1}>
+              <Stack direction="row" gap={2} align="center" wrap>
+                {status || <StatusLabel status={head.status} />}
+                {archived && <Badge appearance="outline">Archived</Badge>}
+                <BlockedGlyph id={id} />
+                {!archived && moveButton}
+                {head.tags.length > 0 && <TagList tags={head.tags} />}
+                {archived && moveButton}
+              </Stack>
+              {archived && <Text variant="description">Archived. Unarchive it to change it.</Text>}
+              {/* Touch has no hover: on a phone the reason of the grey button stands under it. */}
+              {!sheet.docked && move?.disabled && <Text variant="description">{move.disabled}</Text>}
             </Stack>
           ))
         }

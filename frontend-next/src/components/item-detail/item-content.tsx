@@ -23,6 +23,7 @@ import { ItemLink, type ItemNav } from './item-link';
 import { setTaskError, useTaskError } from './task-error';
 import { TaskNote } from './task-note';
 import { toggleTask } from './task-toggle';
+import { ARCHIVED_REASON } from '@/lib/interaction-core';
 
 // The whole description opens in a dialog that stays out of the first load.
 const DescriptionModal = lazyPart(() => import('./description-modal').then((m) => m.DescriptionModal));
@@ -39,7 +40,7 @@ const TASK_LINE = /^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]/m;
 type Ticked = { on: string; body: string; etag?: string };
 
 /** The task boxes of the read view: the body to show, the click on a box and what to say under the text. A tick is one write. */
-function useTaskBoxes(id: string, title: string | undefined, item: { body: string; etag: string } | undefined, refetch: () => void) {
+function useTaskBoxes(id: string, title: string | undefined, item: { body: string; etag: string; archived: boolean } | undefined, refetch: () => void) {
   const write = useItemWrite(id);
   const [ticked, setTicked] = useState<Ticked>();
   const error = useTaskError(id);
@@ -48,7 +49,8 @@ function useTaskBoxes(id: string, title: string | undefined, item: { body: strin
   const running = write.view.state === 'saving' || (mine !== undefined && mine.etag === undefined);
   // The shown body is not the newest version of the file. Not asked while a write runs: a box that goes off loses the focus.
   const older = !running && (mine?.etag ?? item?.etag) !== itemWriter.version(id);
-  const off = write.disabledReason;
+  // The place of the item beats any state of the connection: its boxes stay off until it is unarchived.
+  const off = item?.archived ? 'archived' : write.disabledReason;
 
   const toggle = (from: number) => {
     if (running || !item) return;
@@ -71,7 +73,7 @@ function useTaskBoxes(id: string, title: string | undefined, item: { body: strin
     body,
     onToggle: off || older ? undefined : toggle,
     error,
-    off: off && TASK_LINE.test(body) ? `Task boxes are off. ${DISABLED_TEXT[off]}` : undefined
+    off: off && TASK_LINE.test(body) ? `Task boxes are off. ${off === 'archived' ? ARCHIVED_REASON : DISABLED_TEXT[off]}` : undefined
   };
 }
 

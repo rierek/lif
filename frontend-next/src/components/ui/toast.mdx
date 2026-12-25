@@ -29,7 +29,7 @@ flowchart LR
   Button["Button (Atom)"]
   Button -->|"appearance=link, size=small, label=Dismiss"| Toast
   Text["Text (Atom)"]
-  Text -->|"variant=body"| Toast
+  Text -->|"variant=body, variant=meta"| Toast
   ToastRegion["ToastRegion (Layout)"]
   ToastRegion --> Toast
   CopyFlow["CopyFlow (Page)"]
@@ -79,6 +79,20 @@ A message with no way back: only Dismiss.
 #### Decisions & Information
 
 None recorded.
+
+### DetailAndAction
+
+#### Purpose
+
+A second line, such as a file path, and one way to look at what the message speaks of.
+
+#### Preview
+
+<Canvas of={Stories.varDetailAndAction} />
+
+#### Decisions & Information
+
+The buttons wrap under the sentence where the message has no room for them beside it.
 
 ## States
 

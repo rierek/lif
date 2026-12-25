@@ -1,5 +1,7 @@
 // The ways into Waves. Loaded with the first of them, so they stay out of the first load.
 import type { AnyRouter } from '@tanstack/react-router';
+import { ItemStateDocument } from '@/graphql/writes/generated';
+import { client } from '@/lib/client';
 import { liveStore } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
 import { scopableIds } from '@/lib/scope';
@@ -25,6 +27,12 @@ export function itemAt(from: Element | null): string | null {
   return row?.querySelector('[data-id]')?.getAttribute('data-id') ?? row?.getAttribute('data-key') ?? null;
 }
 
+/** Asked of the server, for an item the list does not hold. Without an answer the board opens and says itself what it cannot show. */
+async function hasChildren(id: string): Promise<boolean> {
+  const { data, error } = await client.query(ItemStateDocument, { id }, { requestPolicy: 'network-only' }).toPromise();
+  return error !== undefined || (data?.item?.children.length ?? 0) > 0;
+}
+
 /** The key or menu that asked leaves with the old view: once the board is there, its current card takes the focus nothing else took. */
 function focusCard(tries = 60) {
   requestAnimationFrame(() => {
@@ -37,12 +45,12 @@ function focusCard(tries = 60) {
 
 /**
  * Opens the waves of item `id`: the Items page with the view Waves and the item as its root, search and filters gone. One step of the
- * history, so Back returns to the view before. An item without children has no waves: a notice says so. Of an archived item, which is
- * in no list, the menu that asks knows the children; the board shows them.
+ * history, so Back returns to the view before. An item without children has no waves: a notice says so. An item that is in no list
+ * (archived) has children in none either: the server says whether it has some, and the board shows them.
  */
-export function showWaves(router: AnyRouter, id: string): Promise<void> | void {
+export async function showWaves(router: AnyRouter, id: string): Promise<void> {
   const { rows } = liveStore.getSnapshot();
-  if (rows.has(id) && !scopableIds(rows.values()).has(id)) return addNotice('This item has no children.');
+  if (!scopableIds(rows.values()).has(id) && (rows.has(id) || !(await hasChildren(id)))) return addNotice('This item has no children.');
   return router.navigate({ to: '/items', search: (prev: ViewSearch) => ({ ...wavesSearch(prev, id), item: prev.item }), state: () => ({}) }).then(() => focusCard());
 }
 

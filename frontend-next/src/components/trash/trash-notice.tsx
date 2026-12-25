@@ -5,8 +5,8 @@ import { lostLinksText, restoreItem, trashFailure } from '@/lib/trash';
 import { focusList } from '@/lib/use-return-focus';
 
 type TrashNoticeProps = {
-  /** The item that was just moved into the trash. */
-  item: { id: string; title: string };
+  /** The item that was just moved into the trash. `failed`: what the server says of a later step of the delete, shown instead of the plain sentence. */
+  item: { id: string; title: string; failed?: string };
   /** The time is up, or Dismiss was pressed. */
   onClose: () => void;
   /** Undo failed after another message had taken the place of this one: the host says it. */
@@ -49,7 +49,7 @@ export function TrashNotice({ item, onClose, onFailed }: TrashNoticeProps) {
   };
 
   return result === null ? (
-    <Toast message={`Moved “${item.title}” to the trash.`} onUndo={undo} undoing={busy} onDismiss={onClose} />
+    <Toast message={item.failed ?? `Moved “${item.title}” to the trash.`} onUndo={undo} undoing={busy} onDismiss={onClose} />
   ) : (
     <Toast message={result} onDismiss={onClose} />
   );

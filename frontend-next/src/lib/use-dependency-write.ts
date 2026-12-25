@@ -200,7 +200,11 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
           const way = [...new Set(loop.path)].map((id) => `“${titleOf(id)}”`).join(', ');
           no(`“${a}” already waits for “${b}” (${way}). Remove one of these links first.${loop.note ? ` Note: ${loop.note}.` : ''}`, { path: loop.path, back: b });
         }
-        else no((error as Error).message);
+        else {
+          no((error as Error).message);
+          // Written in part: the next try needs what the files hold now.
+          if (mayBeWritten(error)) await now.current.refresh();
+        }
       }
     } finally {
       busy.current = false;

@@ -18,6 +18,7 @@ describe('formState', () => {
     ['conflict', { ...all, saving: false, reason: 'conflict' }, 'Changed on disk, not saved.', true, true],
     ['the save got no answer', { ...all, saving: false, unanswered: true }, 'No answer from the server.', false, true],
     ['the server refused the save', { ...all, saving: false }, 'Not saved.', false, true],
+    ['the save is written and a later step failed', { ...all, saving: false, inPart: true }, 'Saved, but a later step failed.', false, true],
     ['blank title', { titleEmpty: true, textLoading: true, dirty: true, saved: true }, 'The title is empty.', true, false],
     ['the new text on disk still loads', { textLoading: true, dirty: true, saved: true }, 'Loading the current text', true, false],
     ['changes', { dirty: true, saved: true }, 'Not saved', false, false],

@@ -1,6 +1,7 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { CircleQuestionMark, ListTodo, Map, Palette, Search, Table2, Trash2 } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
 import { StatusLabel } from '@/components/item/status-label';
 import { TypeGlyph } from '@/components/item/type-glyph';
@@ -9,13 +10,13 @@ import { useThemeChoice, writeThemeChoice } from '@/components/theme-control/the
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
-import { ToastRegion } from '@/components/ui/toast-region';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { readSelection, useSelection } from '@/lib/bulk-selection';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { interaction, targetOf, type ActionTarget, type InteractionId } from '@/lib/interactions';
 import { byName, matches, orderHits } from '@/lib/palette';
+import { openSearch } from '@/lib/saved-views';
 import { openStep } from '@/lib/use-item-sheet';
 import { focusList } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
@@ -28,9 +29,6 @@ import { usePaletteSelection } from './palette-selection';
 
 // The dialogs of the item menus, the same as a row's.
 const ItemActionFlow = lazyPart(() => import('./item-action-flow').then((m) => m.default));
-
-/** How long a message stays, in milliseconds. */
-const SHOWN_MS = 10_000;
 
 const SHOWN = 8;
 /** How long the typing rests before the result is said. */
@@ -161,11 +159,6 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const found = useItemSearch(query ? { search: query } : undefined);
   const [message, setMessage] = useState<(Said & { count: number }) | null>(null);
   const tell = useCallback((next: Said) => setMessage((last) => ({ ...next, count: (last?.count ?? 0) + 1 })), []);
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(null), SHOWN_MS);
-    return () => clearTimeout(timer);
-  }, [message]);
   const [asked, setAsked] = useState<ItemAsk | null>(null);
   // A row that ran and moved the focus elsewhere: the palette then does not give it back to where it was.
   const moved = useRef(false);
@@ -242,6 +235,24 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     // The dialog opens after the palette gave the focus back, so that it returns there too.
     action('app.help', CircleQuestionMark, () => (close(), setTimeout(onHelp, 50)))
   ];
+  // The saved views, in the order of the sidebar; none while they load or cannot be read (the sidebar says why).
+  const saved = useOpenView();
+  const counts = useViewCounts(saved.views);
+  const look = useViewLook();
+  const viewRows: Entry[] = (saved.views ?? []).map((entry, at) => {
+    const { glyph, tone } = look(entry);
+    return {
+      id: `view:${entry.id}`,
+      name: entry.name,
+      other: 'view saved open',
+      icon: <Icon glyph={glyph} tone={tone} />,
+      meta: counts[at] == null ? undefined : <Text variant="meta">{counts[at]}</Text>,
+      // The digit that opens it from any page; views from the tenth on have none.
+      keyHint: at < 9 ? String(at + 1) : undefined,
+      current: entry.id === saved.view?.id,
+      onRun: () => go(() => navigate({ to: '/items', search: { view: openSearch(entry) } }), focusMain)
+    };
+  });
   const themeRow = ([choice, label]: (typeof THEMES)[number], name: string): Entry => ({
     id: `theme:${choice}`,
     name,
@@ -266,6 +277,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   } else if (!query) {
     groups = [
       { id: 'item', heading: 'Item', rows: item.rows },
+      ...(viewRows.length ? [{ id: 'views', heading: 'Views', rows: viewRows }] : []),
       { id: 'go', heading: 'Go to', rows: goTo },
       { id: 'app', heading: 'App', rows: appRows }
     ];
@@ -274,6 +286,10 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     const values = query.length < 2 ? [] : THEMES.map((value) => themeRow(value, `${interaction('app.theme').label}: ${value[1]}`));
     const actions = byName(
       [...item.findable(query), ...goTo, ...appRows, ...values].filter((row) => matches(query, row.name, row.other)),
+      query
+    );
+    const foundViews = byName(
+      viewRows.filter((row) => matches(query, row.name, row.other)),
       query
     );
     const fresh = found.key === searchKey({ search: query });
@@ -303,12 +319,13 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     if (fresh && found.retry) items.push({ id: 'retry', name: 'Try again', onRun: found.retry });
     groups = [
       ...(actions.length ? [{ id: 'actions', heading: 'Actions', rows: actions }] : []),
+      ...(foundViews.length ? [{ id: 'views', heading: 'Views', rows: foundViews }] : []),
       ...(items.length || !fresh || found.error !== undefined ? [{ id: 'items', heading, note, rows: items }] : [])
     ];
     if (!groups.length) empty = `Nothing matches “${query}”.`;
     if (!fresh) result = 'Searching';
     else if (note !== undefined) result = note;
-    else if (!empty) result = count(actions.length + hits.length, 'result');
+    else if (!empty) result = count(actions.length + foundViews.length + hits.length, 'result');
   }
   const said = useAfterPause(ask.open ? result : '');
 
@@ -324,29 +341,27 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
 
   return (
     <>
-    {/* The messages of the palette, in this one place. Mounted with it and empty at first, so that what arrives is announced. */}
-    <ToastRegion>
-      {asked && (
-        <Suspense fallback={null}>
-          <ItemActionFlow ask={asked} path={search.item ?? []} onKeep={(keep) => void navigate({ to: '.', search: (prev) => ({ ...prev, item: keep > 0 ? search.item!.slice(0, keep) : undefined }) })} />
-        </Suspense>
-      )}
-      {message && (
-        <Toast
-          key={message.count}
-          message={message.message}
-          onUndo={
-            message.undo &&
-            (() => {
-              const undo = message.undo!;
-              setMessage(null);
-              undo();
-            })
-          }
-          onDismiss={() => setMessage(null)}
-        />
-      )}
-    </ToastRegion>
+    {asked && (
+      <Suspense fallback={null}>
+        <ItemActionFlow ask={asked} path={search.item ?? []} onKeep={(keep) => void navigate({ to: '.', search: (prev) => ({ ...prev, item: keep > 0 ? search.item!.slice(0, keep) : undefined }) })} />
+      </Suspense>
+    )}
+    {/* The message of the palette, in this one place; it stands in the region of the app and keeps its own time. */}
+    {message && (
+      <Toast
+        key={message.count}
+        message={message.message}
+        onUndo={
+          message.undo &&
+          (() => {
+            const undo = message.undo!;
+            setMessage(null);
+            undo();
+          })
+        }
+        onDismiss={() => setMessage(null)}
+      />
+    )}
     <CommandPalette
       open={ask.open}
       onOpenChange={(open) => !open && close()}

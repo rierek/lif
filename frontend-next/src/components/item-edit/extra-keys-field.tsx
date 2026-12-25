@@ -95,25 +95,37 @@ export function ExtraKeysField({ rows, error, disabled = false, busy = false, on
 
   return (
     <FormField label="Extra keys">
-      <div ref={box} className="grid w-full gap-3">
+      {/* One column that never grows past the field: a wide child would push every ✕ out of the side column. */}
+      <div ref={box} className="grid w-full grid-cols-[minmax(0,1fr)] gap-3">
         {rows === null && <Text variant="meta">{error ? `Could not load: ${error}` : 'Loading'}</Text>}
         {rows?.map((row, at) => {
           const boxId = `${id}-${at}`;
           const hint = row.kind === 'value' ? row.hint : row.kind === 'nested' ? EXTRA_HINTS.nested : null;
           const stored = row.kind === 'nested' || row.stored !== undefined;
           return (
-            <div key={row.key} data-row={row.key} data-testid="extra-row" className="grid gap-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 wrap-anywhere">
-                  {row.kind === 'value' ? (
-                    <label htmlFor={boxId}>
-                      <Text variant="meta">{row.key}</Text>
-                    </label>
-                  ) : (
+            <div key={row.key} data-row={row.key} data-testid="extra-row" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
+              <div className="col-start-1 row-start-1 min-w-0 wrap-anywhere">
+                {row.kind === 'value' ? (
+                  <label htmlFor={boxId}>
                     <Text variant="meta">{row.key}</Text>
-                  )}
+                  </label>
+                ) : (
+                  <Text variant="meta">{row.key}</Text>
+                )}
+              </div>
+              {row.kind === 'value' && (
+                <div className="col-span-2 grid">
+                  <TextField id={boxId} grow value={row.value} disabled={disabled} aria-describedby={hint ? `${boxId}-hint` : undefined} onValueChange={(value) => onChange(row.key, value, row.stored)} />
                 </div>
-                {row.kind !== 'removed' && (
+              )}
+              {row.kind === 'nested' && (
+                <div className="col-span-2">
+                  <NestedValue name={row.key} lines={row.lines} />
+                </div>
+              )}
+              {/* After the value in the Tab order (design 4.1), placed at the end of the name's line. */}
+              {row.kind !== 'removed' && (
+                <div className="col-start-2 row-start-1">
                   <Button
                     icon={X}
                     size="small"
@@ -124,18 +136,13 @@ export function ExtraKeysField({ rows, error, disabled = false, busy = false, on
                       onRemove(row.key, stored);
                     }}
                   />
-                )}
-              </div>
-              {row.kind === 'value' && (
-                <TextField id={boxId} grow value={row.value} disabled={disabled} aria-describedby={hint ? `${boxId}-hint` : undefined} onValueChange={(value) => onChange(row.key, value, row.stored)} />
+                </div>
               )}
-              {row.kind === 'nested' && <NestedValue name={row.key} lines={row.lines} />}
               {row.kind === 'removed' && (
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="col-span-2 flex flex-wrap items-baseline justify-between gap-2">
                   <Text variant="meta">{EXTRA_HINTS.removed}</Text>
                   <Button
                     appearance="link"
-                    size="small"
                     label={`Keep key ${row.key}`}
                     disabled={disabled || busy}
                     onClick={() => {
@@ -148,9 +155,11 @@ export function ExtraKeysField({ rows, error, disabled = false, busy = false, on
                 </div>
               )}
               {hint && (
-                <Text variant="meta" id={`${boxId}-hint`}>
-                  {hint}
-                </Text>
+                <div className="col-span-2">
+                  <Text variant="meta" id={`${boxId}-hint`}>
+                    {hint}
+                  </Text>
+                </div>
               )}
             </div>
           );
@@ -158,7 +167,7 @@ export function ExtraKeysField({ rows, error, disabled = false, busy = false, on
         {rows !== null &&
           (adding && !disabled && !busy ? (
             <div className="flex items-center gap-1" onKeyDown={onKeyDown}>
-              <div className="w-56 max-w-full">
+              <div className="min-w-0 flex-1">
                 <Combobox<KeyOffer<ExtraKeyUse>>
                   aria-label="Add a key"
                   autoFocus

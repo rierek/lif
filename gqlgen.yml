@@ -25,6 +25,11 @@ models:
   # Bind schema type Item to the item package's Item type
   Item:
     model: github.com/rierek/lif/pkg/item.Item
+  # A saved view is the views.yml entry as is, read and written
+  SavedView:
+    model: github.com/rierek/lif/pkg/views.View
+  SavedViewInput:
+    model: github.com/rierek/lif/pkg/views.View
   RestoreResult:
     model: github.com/rierek/lif/pkg/itemgraph.RestoreResult
   TrashedItem:

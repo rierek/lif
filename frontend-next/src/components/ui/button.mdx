@@ -39,7 +39,9 @@ flowchart LR
   ConflictBanner["ConflictBanner (Molecule)"]
   Button -->|"appearance=outline"| ConflictBanner
   CopyButton["CopyButton (Molecule)"]
-  Button -->|"appearance=link, size=small"| CopyButton
+  Button -->|"size=small"| CopyButton
+  DescriptionField["DescriptionField (Molecule)"]
+  Button -->|"appearance=outline"| DescriptionField
   DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
   Button -->|"appearance=danger"| DiscardChangesDialog
   Disclosure["Disclosure (Molecule)"]
@@ -63,7 +65,7 @@ flowchart LR
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]
   Button -->|"appearance=danger"| ItemDeleteDialog
   ItemEditForm["ItemEditForm (Organism)"]
-  Button -->|"appearance=link, size=small, type=submit"| ItemEditForm
+  Button -->|"appearance=link, type=submit, appearance=primary"| ItemEditForm
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
   Items["Items (Page)"]
@@ -84,6 +86,18 @@ flowchart LR
   Button -->|"label=Ready"| ReadyToggle
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
+  SavedViewBar["SavedViewBar (Molecule)"]
+  Button -->|"appearance=outline"| SavedViewBar
+  SavedViewHeader["SavedViewHeader (Organism)"]
+  Button -->|"appearance=outline, aria-haspopup=dialog"| SavedViewHeader
+  SavedViewList["SavedViewList (Molecule)"]
+  Button -->|"appearance=outline, size=small"| SavedViewList
+  SavedViewMenu["SavedViewMenu (Molecule)"]
+  Button -->|"size=small"| SavedViewMenu
+  SavedViewNameBox["SavedViewNameBox (Molecule)"]
+  Button -->|"appearance=outline"| SavedViewNameBox
+  SavedViewNav["SavedViewNav (Molecule)"]
+  Button -->|"label=Views, aria-haspopup=dialog"| SavedViewNav
   SearchBox["SearchBox (Molecule)"]
   Button -->|"appearance=outline, aria-keyshortcuts=Control+K Meta+K :"| SearchBox
   SideSheet["SideSheet (Molecule)"]
@@ -114,7 +128,7 @@ flowchart LR
 - No pressed state of its own: a composer that needs one sets `aria-pressed` and a `data-pressed` look through `className` (ReadyToggle).
 - A native `<button>`, not Base UI Button: Base UI added about 2 KB gzip to the first load (review of wave 5).
 - Compact on a fine pointer, 44 px under a coarse pointer (owner pick 2026-12-19, DESIGN.md Layout).
-- A `link` button is text: no box, the height of its line, wrapped lines flush left (wave 6d: Show more, the ancestor steps, the copy id). At `size="small"` it has no enlarged hit area: it sits between lines of text, and the area would cover the rows beside it.
+- A `link` button is text: no box, the height of its line, wrapped lines flush left (wave 6d: Show more, the ancestor steps, the copy id). At `size="small"` it sits inside text and has no enlarged hit area: the area would cover the rows beside it. In the default size it is an action on its own (Show message, Undo): underlined, with a hit area of the control height.
 
 ### Information
 

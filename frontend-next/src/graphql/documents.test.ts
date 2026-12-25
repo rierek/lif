@@ -8,12 +8,12 @@ const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
 
 /**
- * Every root field the UI may send. Item class only: reading items and their enums, writing items, the item feed.
+ * Every root field the UI may send. Item class only: reading items and their enums, writing items, the item feed, the saved views.
  * Worktree, agent, terminal, file-change and editor operations are absent on purpose; a new root field needs a line here,
  * made on purpose.
  */
 const ALLOWED = {
-  query: ['item', 'items', 'itemIds', 'statuses', 'types', 'priorities', 'createDefaults', 'trashedItems', 'extraKeys'],
+  query: ['item', 'items', 'itemIds', 'statuses', 'types', 'priorities', 'createDefaults', 'views', 'trashedItems', 'extraKeys'],
   /** Each with the way it carries `ifMatch`: an argument of its own, or a field of the input. `updateItems` takes one `input` with it per change (the `changes` argument). `createItem` takes none. `deleteItem` takes it as an argument. The two trash verbs take none: a restore names an ID in the trash (no file to compare) and emptying is global. */
   mutation: {
     updateItem: 'input',
@@ -27,10 +27,11 @@ const ALLOWED = {
     removeBlocking: 'argument',
     addBlockedBy: 'argument',
     removeBlockedBy: 'argument',
+    setViews: 'argument',
     restoreItem: 'none',
     emptyTrash: 'none'
   },
-  subscription: ['itemChanged', 'itemIdsChanged']
+  subscription: ['itemChanged', 'itemIdsChanged', 'itemCountsChanged']
 } as const;
 
 const documents = files(src).filter((f) => f.endsWith('.graphql'));

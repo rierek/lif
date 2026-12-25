@@ -72,6 +72,27 @@ test.describe('extra keys', () => {
     else expect(description.y).toBeGreaterThan(first.y);
   });
 
+  test('with "Add key" open in two columns every ✕ and value box stays inside the side column', async ({ page, lif, app, viewport }) => {
+    test.skip(viewport!.width < SIZES.tablet.width, 'one column on a phone');
+    const id = await seed(lif, 'Narrow column');
+    await open(app, id);
+    await addKey(app).click();
+    await expect(keyName(page)).toBeVisible();
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 768 });
+      const outside = await form(app).evaluate((element) =>
+        [...element.querySelectorAll('button[aria-label^="Remove key"], button[aria-label="Cancel adding a key"], [data-testid="extra-row"] textarea')]
+          .filter((part) => {
+            let column = part.parentElement!;
+            while (!/auto|scroll/.test(getComputedStyle(column).overflowY)) column = column.parentElement!;
+            return part.getBoundingClientRect().right > column.getBoundingClientRect().right;
+          })
+          .map((part) => part.getAttribute('aria-label') ?? part.id)
+      );
+      expect(outside).toEqual([]);
+    }
+  });
+
   test('one Save writes two changed keys, a removed one and the title in one write; the others stay, a number still a number', async ({ page, lif, app }) => {
     const id = await seed(lif, 'One write');
     const writes: string[] = [];
@@ -84,6 +105,8 @@ test.describe('extra keys', () => {
     await box(app, 'goal').press('End');
     await box(app, 'goal').press('Enter'); // a line break, not a Save
     await box(app, 'goal').pressSequentially('and small');
+    await box(app, 'goal').press('Tab'); // the value first, then its ✕
+    await expect(remove(app, 'goal')).toBeFocused();
     await box(app, 'done').fill('true');
     await expect(row(app, 'done')).toContainText('Saved as text.');
     await remove(app, 'owner').click();
@@ -170,13 +193,15 @@ test.describe('extra keys', () => {
     const id = await seed(lif, 'Refused name');
     await open(app, id);
     await box(app, 'goal').fill('typed');
+    // The list takes it, the server does not: one byte over its limit.
+    const long = 'k'.repeat(257);
     await addKey(app).click();
-    await keyName(page).fill('status');
-    await app.edit.option('Create key status').click();
-    await box(app, 'status').fill('mine');
+    await keyName(page).fill(long);
+    await app.edit.option(`Create key ${long}`).click();
+    await box(app, long).fill('mine');
     await app.edit.save().click();
-    await expect(form(app).getByRole('alert')).toContainText('invalid extra key "status": it is a reserved front matter field');
-    await expect(box(app, 'status')).toHaveValue('mine');
+    await expect(form(app).getByRole('alert')).toContainText('257 bytes exceeds the limit of 256');
+    await expect(box(app, long)).toHaveValue('mine');
     await expect(box(app, 'goal')).toHaveValue('typed');
     expect(stored(lif, id).goal).toBe('fast');
   });
@@ -201,13 +226,16 @@ test.describe('extra keys', () => {
     expect(stored(lif, id)).not.toHaveProperty('retries');
   });
 
-  test('an item deleted under typed keys: the notice shows each key by name with its value, a removed one as removed', async ({ lif, app }) => {
+  test('an item deleted under typed keys: the form keeps each key with its value, a removed one as removed', async ({ page, lif, app }) => {
     const id = await seed(lif, 'Deleted under keys');
     await open(app, id);
     await box(app, 'goal').fill('words to copy');
     await remove(app, 'owner').click();
     lif.run(['delete', '-f', id]);
-    await expect(app.items.drawer().getByTestId('gone-change')).toHaveText(['goal: words to copy', 'owner: removed']);
+    await expect(page.getByTestId('gone-banner')).toBeVisible();
+    await expect(box(app, 'goal')).toHaveValue('words to copy');
+    await expect(box(app, 'goal')).toHaveAttribute('aria-disabled', 'true');
+    await expect(form(app)).toContainText('Removed when you save.');
   });
 
   test('after the file is put back to an earlier version the form shows what the file holds', async ({ lif, app }) => {

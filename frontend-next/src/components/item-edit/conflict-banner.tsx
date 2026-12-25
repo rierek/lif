@@ -16,6 +16,8 @@ type ConflictBannerProps = {
   onShowDifferences: () => void;
   /** Keep mine: the change overwrites the file. */
   onKeepMine: () => void;
+  /** Keep mine is off for now. */
+  keepMineOff?: boolean;
 };
 
 // The difference view loads when it is first asked for: most conflicts end with a click on Reload or Keep mine.
@@ -26,7 +28,7 @@ const DifferenceList = lazyPart(() => import('./difference-list').then((m) => m.
  * differences open under the buttons, the value on disk above the person's (owner pick, conflict A). It knows only what it shows:
  * texts, differences and the three actions, no draft, no etag, no field.
  */
-export function ConflictBanner({ texts, differences, onReload, onShowDifferences, onKeepMine }: ConflictBannerProps) {
+export function ConflictBanner({ texts, differences, onReload, onShowDifferences, onKeepMine, keepMineOff = false }: ConflictBannerProps) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   const toggle = () => {
@@ -47,7 +49,7 @@ export function ConflictBanner({ texts, differences, onReload, onShowDifferences
           <Button appearance="outline" aria-expanded={open} aria-controls={listId} onClick={toggle}>
             {open ? texts.hideDifferences : texts.showDifferences}
           </Button>
-          <Button appearance="outline" onClick={onKeepMine}>
+          <Button appearance="outline" disabled={keepMineOff} onClick={onKeepMine}>
             {texts.keepMine}
           </Button>
         </>

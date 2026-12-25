@@ -1,0 +1,66 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-menu.stories';
+
+<Meta of={Stories} />
+
+# SavedViewMenu
+
+## Purpose
+
+The three dots of one saved view: rename, move up or down, home page, delete.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewMenu["SavedViewMenu (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"size=small"| SavedViewMenu
+  SavedViewMenuItems["SavedViewMenuItems (Molecule)"]
+  SavedViewMenuItems --> SavedViewMenu
+  SavedViewList["SavedViewList (Molecule)"]
+  SavedViewMenu --> SavedViewList
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Delete acts at once and asks nothing; the message offers Undo (view sheet).
+- A rule the client knows hides an entry: no "Move up" on the first view, no "Move down" on the last.
+- The menu and everything it does load on the first focus, hover or press of the dots, as in `ItemMenu`.
+
+### Information
+
+The entries are `SavedViewMenuItems` (`Molecules/SavedViewMenuItems`).
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+The button is named "Actions for `name of the view`" and stands in the tab order after the link of its view. Escape closes the menu and gives the focus back to the button.
+
+<Canvas of={Stories.interactionEntries} />
+
+<Canvas of={Stories.interactionDelete} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

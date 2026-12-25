@@ -100,9 +100,13 @@ export function keysToOffer<T extends { name: string }>(uses: readonly T[], carr
   return lookalike && keyProblem(typed, carried) === null ? [...offered, { name: typed, create: true }] : offered;
 }
 
+// The front matter fields of an item (`reservedKeyFlags` in pkg/item): the server takes none of them as an extra key.
+const FIELDS = ['title', 'status', 'type', 'priority', 'tags', 'created_at', 'updated_at', 'order', 'parent', 'blocking', 'blocked_by'];
+
 /** Why the typed text is no new key of this item, or `null` when it may be created. */
 export function keyProblem(text: string, carried: readonly string[]): string | null {
   if (carried.includes(text)) return `This item already has the key ${text}.`;
+  if (FIELDS.includes(text)) return `${text} is a field of the item; pick another name.`;
   return /^[A-Za-z0-9_-]+$/.test(text) ? null : 'Letters, digits, "_" and "-" are allowed.';
 }
 
@@ -122,7 +126,11 @@ export function extraDifferences(stored: Extra, ops: ExtraOps) {
     .sort(([a], [b]) => byKey(a, b))
     .flatMap(([key, value]) => {
       const known = Object.hasOwn(stored, key);
-      const same = value === null ? !known : known && shown(stored[key]) === value;
-      return same ? [] : [{ key: `extra:${key}`, label: key, disk: known ? shown(stored[key]) : 'Not set', pending: value ?? 'Removed' }];
+      const alike = value === null ? !known : known && shown(stored[key]) === value;
+      // The same characters of another kind (the file holds a number, the person typed text): the banner says which is which.
+      const otherKind = alike && value !== null && typeof stored[key] !== 'string';
+      if (alike && !otherKind) return [];
+      const disk = known ? shown(stored[key]) : 'Not set';
+      return [{ key: `extra:${key}`, label: key, disk: otherKind ? `${disk} (${typeof stored[key]})` : disk, pending: otherKind ? `${value} (text)` : (value ?? 'Removed') }];
     });
 }

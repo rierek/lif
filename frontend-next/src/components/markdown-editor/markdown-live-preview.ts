@@ -137,6 +137,8 @@ class CheckboxWidget extends WidgetType {
     const box = document.createElement("input")
     box.type = "checkbox"
     box.className = "size-4 cursor-pointer align-middle accent-brand disabled:cursor-default"
+    // Out of the Tab order: Tab leaves the text to what follows the editor, and the text itself switches a box from the keyboard.
+    box.tabIndex = -1
     box.checked = this.checked
     box.disabled = this.readOnly
     box.setAttribute("aria-label", this.label)

@@ -15,6 +15,7 @@ import (
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/views"
 )
 
 //go:generate go tool gqlgen generate
@@ -163,6 +164,35 @@ func typeValues(cfg *config.Config) []*model.ConfigValue {
 			v.AllowedParents = append([]string{}, t.Parents...)
 		}
 		out[i] = v
+	}
+	return out
+}
+
+// setViews writes the views of the store. It lives here because the
+// generated SetViews names its argument `views`, which hides the package.
+func (r *Resolver) setViews(list []*views.View, home *string, ifMatch string) (*model.SavedViews, error) {
+	next := make([]views.View, len(list))
+	for i, v := range list {
+		next[i] = *v
+	}
+	homeID := ""
+	if home != nil {
+		homeID = *home
+	}
+	set, err := views.Write(r.Core.Root(), next, homeID, ifMatch)
+	if err != nil {
+		return nil, err
+	}
+	return savedViewsModel(set), nil
+}
+
+func savedViewsModel(set views.Set) *model.SavedViews {
+	out := &model.SavedViews{Views: make([]*views.View, len(set.Views)), Version: set.Version}
+	for i := range set.Views {
+		out.Views[i] = &set.Views[i]
+	}
+	if set.Home != "" {
+		out.Home = &set.Home
 	}
 	return out
 }

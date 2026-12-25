@@ -2,8 +2,8 @@ import { Text } from '@/components/ui/text';
 import type { ConflictBannerTexts, ConflictDifference } from './conflict-banner-model';
 import { lineDiff, type LineOp } from './line-diff';
 
-const MARK: Record<LineOp['kind'], string> = { same: ' ', removed: '−', added: '+' };
-const TONE: Record<LineOp['kind'], string> = { same: '', removed: 'bg-status-danger-soft', added: 'bg-status-success-soft' };
+const MARK: Record<LineOp['kind'], string> = { same: ' ', removed: '−', added: '+', fold: '⋯' };
+const TONE: Record<LineOp['kind'], string> = { same: '', removed: 'bg-status-danger-soft', added: 'bg-status-success-soft', fold: 'text-text-muted' };
 
 type DifferenceListProps = {
   /** The changed fields: a label, the value on disk and the value the person wants. */
@@ -29,13 +29,17 @@ export function DifferenceList({ differences, texts }: DifferenceListProps) {
             </dt>
             {diff ? (
               <dd className="grid gap-1">
+                {/* Says which side the red and the green lines are. */}
+                <Text variant="meta">
+                  − {texts.disk}&ensp;+ {texts.pending}
+                </Text>
                 <ul className="grid rounded-sm border border-border bg-canvas">
                   {diff.ops.map((op, index) => (
                     <li key={index} className={`flex gap-2 px-2 py-0.5 ${TONE[op.kind]}`}>
                       <Text variant="code" aria-hidden>
                         {MARK[op.kind]}
                       </Text>
-                      <span className="min-w-0 wrap-anywhere">
+                      <span className="min-w-0 whitespace-pre-wrap wrap-anywhere">
                         <Text variant="code">{op.text}</Text>
                       </span>
                     </li>
@@ -45,13 +49,13 @@ export function DifferenceList({ differences, texts }: DifferenceListProps) {
               </dd>
             ) : (
               <>
-                <dd className="wrap-anywhere">
+                <dd className="whitespace-pre-wrap wrap-anywhere">
                   <Text variant="description">{texts.disk}: </Text>
                   <Text variant="description" data-testid="difference-disk">
                     {difference.disk}
                   </Text>
                 </dd>
-                <dd className="wrap-anywhere">
+                <dd className="whitespace-pre-wrap wrap-anywhere">
                   <Text variant="label">{texts.pending}: </Text>
                   <Text variant="body" data-testid="difference-pending">
                     {difference.pending}

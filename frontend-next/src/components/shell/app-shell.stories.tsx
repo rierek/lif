@@ -43,7 +43,7 @@ export const Default: Story = {
   globals: { viewport: { value: 'desktop' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(sidebarWidth(canvasElement)).toBe(224);
+    await expect(sidebarWidth(canvasElement)).toBe(256);
     await expect(canvas.getByRole('complementary')).toHaveAttribute('id', 'app-navigation');
     await expect(canvas.queryByTestId('bottom-navigation')).toBeNull();
     await expect(canvas.getByRole('main')).toHaveTextContent('Story-only page content.');
@@ -72,12 +72,12 @@ export const varTablet: Story = {
   }
 };
 
-/** A tablet with the navigation expanded: the Sidebar with names in 224 px. */
+/** A tablet with the navigation expanded: the Sidebar with names in 256 px. */
 export const varTabletExpanded: Story = {
   globals: { viewport: { value: 'tablet' } },
   args: { variant: 'tablet' },
   play: async ({ canvasElement }) => {
-    await expect(sidebarWidth(canvasElement)).toBe(224);
+    await expect(sidebarWidth(canvasElement)).toBe(256);
   }
 };
 

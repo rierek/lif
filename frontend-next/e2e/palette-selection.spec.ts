@@ -131,7 +131,7 @@ test.describe('command palette: checked rows', () => {
     await expect(palette(page)).toContainText('Other actions work on one item at a time.');
     for (const name of ['delete', 'complete', 'scrap', 'copy']) {
       await field(page).fill(name);
-      await expect(palette(page).getByRole('option', { name: new RegExp(`^${name}`, 'i') })).toHaveAccessibleDescription('Other actions work on one item at a time.');
+      await expect(palette(page).getByRole('option', { name: new RegExp(`^${name}`, 'i') })).toHaveAccessibleDescription('Works on one item at a time.');
       await page.keyboard.press('Enter');
       await expect(palette(page)).toBeVisible();
       await expect(page).toHaveURL(/\/items/);

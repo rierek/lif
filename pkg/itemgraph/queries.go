@@ -77,6 +77,43 @@ func (r *CoreResolver) ItemIDs(ctx context.Context, filter *model.ItemFilter) ([
 	return ids, nil
 }
 
+// ItemCounts returns for each filter the number of items ItemIDs would list,
+// in the order of filters; nil for a filter that cannot be answered. Filters
+// are counted search text by search text, so the items are read and each text
+// is searched once, and only one list of them is held at a time.
+func (r *CoreResolver) ItemCounts(filters []*model.ItemFilter) []*int {
+	bySearch := map[string][]int{}
+	for i, filter := range filters {
+		if r.checkFilterIDs(filter) != nil {
+			continue
+		}
+		var search string
+		if filter.Search != nil {
+			search = *filter.Search
+		}
+		bySearch[search] = append(bySearch[search], i)
+	}
+	counts := make([]*int, len(filters))
+	for search, of := range bySearch {
+		var items []*item.Item
+		if search == "" {
+			items = r.Core.All()
+		} else {
+			found, err := r.Core.Search(search)
+			if err != nil {
+				continue
+			}
+			items = found
+		}
+		// ApplyFilter only reads the items, so one list serves every filter.
+		for _, i := range of {
+			n := len(ApplyFilter(items, filters[i], r.Core))
+			counts[i] = &n
+		}
+	}
+	return counts
+}
+
 // filtered returns the items matching filter, unsorted. searched reports
 // that filter.Search was set, so the order is the search relevance order.
 func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, searched bool, err error) {

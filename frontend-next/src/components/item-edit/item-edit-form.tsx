@@ -30,6 +30,8 @@ export type ItemEditFormProps = {
   onChange: (patch: ItemPatch) => void;
   /** A new parent, created on Save, of the first eligible type. */
   onCreateParent: (title: string, type: string) => void;
+  /** The description (`DescriptionField`): in the column of the title. */
+  description?: ReactNode;
   /** The extra keys (`ExtraKeysField`), under Parent. */
   extraKeys?: ReactNode;
   /** What stands above the fields: the conflict banner, the message of a refused write. */
@@ -57,12 +59,12 @@ export type ItemEditFormProps = {
 const CALM: Omit<FormFacts, 'titleEmpty'> = { reason: null, saving: false, refused: false, dirty: false, saved: false };
 
 /**
- * The form of an item (owner pick D): title, type, priority, tags, parent and a place for the description. From a wide container the title
+ * The form of an item (owner pick D): title, type, priority, tags, parent and the description. From a wide container the title
  * and the description stand left and the other fields right, else all in one column in that order. The foot, which stays in view, holds one
  * line that says how the form stands, Cancel and Save (the filled button). It holds no write: the host gives the values, takes each change
  * and saves all of them as one write, so a New item form can use it too.
  */
-export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, onCreateParent, extraKeys, banner, bannerFocus, facts = CALM, onShowMessage, onSaveStay, disabled = null, edge, onSave, onCancel, fetchIds }: ItemEditFormProps) {
+export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, onCreateParent, description, extraKeys, banner, bannerFocus, facts = CALM, onShowMessage, onSaveStay, disabled = null, edge, onSave, onCancel, fetchIds }: ItemEditFormProps) {
   const workflow = useWorkflow();
   const type = workflow.type(values.type);
   const state = formState({ ...facts, titleEmpty: values.title.trim() === '' });
@@ -84,7 +86,7 @@ export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, 
         <>
           <Text variant="meta">{state.line}</Text>
           {state.message && (
-            <Button appearance="link" size="small" onClick={onShowMessage}>
+            <Button appearance="link" onClick={onShowMessage}>
               Show message
             </Button>
           )}
@@ -147,13 +149,10 @@ export function ItemEditForm({ values, parent, parentFor, tagOptions, onChange, 
               />
             </FormField>
             {extraKeys}
-          </Stack>
+            </Stack>
         }
-        main={
-          <FormField label="Description">
-            <Text variant="description">The description is edited in the file for now; its editor comes later.</Text>
-          </FormField>
-        }
+        main={description}
+        fill
       />
     </Form>
   );

@@ -18,8 +18,8 @@ export type HostState = {
 
 export type HostAction =
   | { type: 'typed'; text: string }
-  /** `item` is the loaded item, `rowEtag` the newest etag the live list knows for it. */
-  | { type: 'server'; item: Version; rowEtag: string }
+  /** `item` is the loaded item, `rowEtag` the newest etag the live list knows for it, `mine` that a write of this app made it. */
+  | { type: 'server'; item: Version; rowEtag: string; mine?: boolean }
   /** The editor shows `value`. */
   | { type: 'shown'; value: string }
   /** A save starts; `sent` as in `saved`. */
@@ -43,8 +43,10 @@ const lf = (v: Version): Version => ({ ...v, body: v.body.replace(/\r\n?/g, '\n'
 // The store drops one trailing newline of a body it is sent.
 const isStored = (body: string, sent: string) => body === sent || body === sent.replace(/\n$/, '');
 
-function receive(state: HostState, item: Version): HostState {
+function receive(state: HostState, item: Version, mine = false): HostState {
   if (item.etag === state.base.etag) return state;
+  // A write of this app that left the text alone (a status, a title): the draft goes on from the new version.
+  if (mine && item.body === state.base.body) return { ...state, base: item };
   // The echo of an own save moves base only: draft may hold newer typing.
   if (state.own.some((sent) => isStored(item.body, sent))) return { ...state, base: item, conflict: false };
   // Any other version is newer than the own saves: they were overwritten or will be refused.
@@ -61,7 +63,7 @@ export function reduce(state: HostState | null, action: HostAction): HostState |
     const item = lf(action.item);
     if (!state) return { base: item, draft: item.body, conflict: false, deleted: false, unseen: false, own: [] };
     // The item exists, also when the version is the one `base` already has.
-    return receive(state.deleted ? { ...state, deleted: false } : state, item);
+    return receive(state.deleted ? { ...state, deleted: false } : state, item, action.mine);
   }
   if (action.type === 'deleted') return state ? { ...state, deleted: true } : GONE;
   if (!state) return state;

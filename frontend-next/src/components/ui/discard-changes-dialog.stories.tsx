@@ -6,7 +6,7 @@ const meta = {
   title: 'Molecules/DiscardChangesDialog',
   component: DiscardChangesDialog,
   parameters: { layout: 'padded' },
-  args: { open: true, onKeep: fn(), onDiscard: fn() }
+  args: { open: true, title: 'Rate limit per token', onKeep: fn(), onDiscard: fn() }
 } satisfies Meta<typeof DiscardChangesDialog>;
 export default meta;
 
@@ -16,6 +16,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ args }) => {
     const dialog = await screen.findByRole('dialog', { name: 'Discard changes?' }, { timeout: 10000 });
+    await expect(dialog).toHaveAccessibleDescription('Your changes to “Rate limit per token” are not saved.');
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Keep editing' })).toHaveFocus());
     await userEvent.click(within(dialog).getByRole('button', { name: 'Discard' }));
     await expect(args.onDiscard).toHaveBeenCalled();

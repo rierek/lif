@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Surface } from '@/components/ui/surface';
 import { NAVIGATION_ID } from '@/lib/use-navigation-collapsed';
 import { cn } from '@/lib/utils';
+import { ToastRegion } from '@/components/ui/toast-region';
 
 type AppShellProps = {
   /** The width class of the window (`useBreakpoint()`): `desktop` and `tablet` a navigation column, `phone` a bottom bar and touch targets in the top bar. */
@@ -50,6 +51,8 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
         </Surface>
         <main className="flex-1 p-4">{main}</main>
         {footer}
+        {/* The one place of the messages of every page: in this column, so it stands over the content, not over the navigation. */}
+        <ToastRegion />
       </div>
       {bottom && <Surface level="shell" render={<div className="fixed inset-x-0 bottom-0 z-10 border-t border-border" />}>{bottomNavigation}</Surface>}
       {overlays}

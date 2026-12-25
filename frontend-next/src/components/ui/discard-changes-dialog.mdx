@@ -26,6 +26,8 @@ flowchart LR
   DiscardChangesDialog["DiscardChangesDialog (Molecule)"]:::self
   Button["Button (Atom)"]
   Button -->|"appearance=danger"| DiscardChangesDialog
+  Text["Text (Atom)"]
+  Text -->|"variant=body"| DiscardChangesDialog
   ItemSideSheet["ItemSideSheet (Organism)"]
   DiscardChangesDialog -->|"open=true"| ItemSideSheet
   classDef self stroke-width:3px
@@ -48,7 +50,7 @@ None.
 
 ## Accessibility
 
-A modal dialog named "Discard changes?", described by its line.
+A modal dialog named "Discard changes?", described by its line, which names what loses the changes (`title`).
 
 ## Properties
 

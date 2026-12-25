@@ -1,0 +1,13 @@
+# The saved views of the project (views.yml). Its own module: the sidebar loads it after the first paint, and the list never
+# waits for it. The write (setViews) is in writes/operations.graphql and shares SavedViewsAll.
+query Views {
+  views {
+    ...SavedViewsAll
+  }
+}
+
+# The numbers beside the views: one subscription for all of them. It answers under the name of the ID set subscription, so the same
+# store (`createIdSetStore`) holds it.
+subscription ItemCountsChanged($filters: [ItemFilter!]!) {
+  itemIdsChanged: itemCountsChanged(filters: $filters)
+}

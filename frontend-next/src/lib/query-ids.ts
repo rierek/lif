@@ -6,26 +6,26 @@ export const SEARCH_DEBOUNCE_MS = 200;
 
 const RETRY_MS = [250, 500, 1_000, 2_000];
 
-/** What a subscription sink gets; a subset of graphql-ws `Sink<ExecutionResult>`. */
-export interface IdsSink {
-  next(result: { data?: { itemIdsChanged: string[] } | null; errors?: readonly { message: string }[] }): void;
+/** What a subscription sink gets; a subset of graphql-ws `Sink<ExecutionResult>`. `V`: the item IDs, or the numbers of the views. */
+export interface IdsSink<V = string> {
+  next(result: { data?: { itemIdsChanged: V[] } | null; errors?: readonly { message: string }[] }): void;
   error(error: unknown): void;
   complete(): void;
 }
 
-/** Opens `itemIdsChanged(filter)`; returns the stop. */
-export type SubscribeIds = (filter: ItemFilter, sink: IdsSink) => () => void;
+/** Opens `itemIdsChanged(filter)`, or another list the server keeps current for `F`; returns the stop. */
+export type SubscribeIds<F = ItemFilter, V = string> = (filter: F, sink: IdsSink<V>) => () => void;
 
-export interface IdSet {
+export interface IdSet<V = string> {
   /** The IDs the server selects, in its order. `undefined`: no filter is on, or nothing has arrived yet. */
-  ids: readonly string[] | undefined;
+  ids: readonly V[] | undefined;
   /** The server's error for the current filter. `ids` then still holds the last good result. */
   error: string | undefined;
   /** A filter is on and the server has not answered it yet. */
   pending: boolean;
 }
 
-function sameIds(a: readonly string[] | undefined, b: readonly string[]): boolean {
+function sameIds<V>(a: readonly V[] | undefined, b: readonly V[]): boolean {
   return a !== undefined && a.length === b.length && a.every((id, i) => id === b[i]);
 }
 
@@ -39,15 +39,15 @@ function sameIds(a: readonly string[] | undefined, b: readonly string[]): boolea
  * - A transport end (closed socket, completed stream) is retried with a short back-off; graphql-ws itself
  *   resubscribes after a retriable close, this covers what it ends.
  */
-export function createIdSetStore(subscribeIds: SubscribeIds) {
-  let state: IdSet = { ids: undefined, error: undefined, pending: false };
+export function createIdSetStore<F = ItemFilter, V = string>(subscribeIds: SubscribeIds<F, V>) {
+  let state: IdSet<V> = { ids: undefined, error: undefined, pending: false };
   let key: string | undefined;
   let debounce: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let cancel = () => {};
   const listeners = new Set<() => void>();
 
-  function set(next: Partial<IdSet>): void {
+  function set(next: Partial<IdSet<V>>): void {
     const merged = { ...state, ...next };
     if (merged.ids === state.ids && merged.error === state.error && merged.pending === state.pending) return;
     state = merged;
@@ -60,7 +60,7 @@ export function createIdSetStore(subscribeIds: SubscribeIds) {
     cancel = () => {};
   }
 
-  function run(filter: ItemFilter, attempt: number): void {
+  function run(filter: F, attempt: number): void {
     let open = true;
     let stop = () => {};
     cancel = () => {
@@ -98,7 +98,7 @@ export function createIdSetStore(subscribeIds: SubscribeIds) {
     if (!open) stop();
   }
 
-  function apply(filter: ItemFilter | undefined, next: string | undefined): void {
+  function apply(filter: F | undefined, next: string | undefined): void {
     key = next;
     close();
     if (!filter) set({ ids: undefined, error: undefined, pending: false });
@@ -109,7 +109,7 @@ export function createIdSetStore(subscribeIds: SubscribeIds) {
   }
 
   return {
-    getState: (): IdSet => state,
+    getState: (): IdSet<V> => state,
     subscribe(fn: () => void): () => void {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -118,7 +118,7 @@ export function createIdSetStore(subscribeIds: SubscribeIds) {
      * Selects the filter; `undefined` shows everything. The same filter again changes nothing. `delayMs` waits that
      * long for a newer call first (the search box); no filter and `0` apply at once.
      */
-    setFilter(filter: ItemFilter | undefined, delayMs = 0): void {
+    setFilter(filter: F | undefined, delayMs = 0): void {
       clearTimeout(debounce);
       const next = filter && JSON.stringify(filter);
       if (next === key) return;

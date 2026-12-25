@@ -6,10 +6,12 @@ import { GatedMarkdown, type ItemLinks } from './gated-markdown';
 
 const source = '## Story-only notes\n\nAn image from another origin:\n\n![A sample chart](https://example.org/chart.png)\n';
 
+type StatefulProps = { source: string; readingWidth?: boolean; itemLinks?: ItemLinks; onTaskToggle?: (from: number) => void };
+
 /** Holds the loaded embeds, as the item content does. */
-function Stateful({ source: text, readingWidth, itemLinks }: { source: string; readingWidth?: boolean; itemLinks?: ItemLinks }) {
+function Stateful({ source: text, ...props }: StatefulProps) {
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
-  return <GatedMarkdown source={text} loaded={loaded} onLoad={(key) => setLoaded((prev) => new Set(prev).add(key))} readingWidth={readingWidth} itemLinks={itemLinks} />;
+  return <GatedMarkdown source={text} loaded={loaded} onLoad={(key) => setLoaded((prev) => new Set(prev).add(key))} {...props} />;
 }
 
 const meta = {
@@ -49,6 +51,29 @@ export const varItemLinks: Story = {
     await expect(links[0]).toHaveAttribute('title', items.find((row) => row.id === 'demo-t007')!.title);
     await userEvent.click(links[0]!);
     await expect(open).toHaveBeenCalledWith('demo-t007');
+  }
+};
+
+const tasks = '- [ ] Order the pump\r\n- [ ] Order the pump\r\n\r\n```\r\n- [ ] code, no box\r\n```\r\n\r\n1. [x] Send the drawing\r\n';
+const toggle = fn();
+
+/** With a handler the task boxes take a click on their line; each is named by its task and reports where its marker stands. */
+export const varTaskBoxes: Story = {
+  render: () => <Stateful source={tasks} onTaskToggle={toggle} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('checkbox')).toHaveLength(3);
+    await expect(canvas.getByRole('checkbox', { name: 'Send the drawing' })).toBeChecked();
+    await userEvent.click(canvas.getAllByRole('checkbox', { name: 'Order the pump' })[1]!);
+    await expect(toggle).toHaveBeenCalledWith(tasks.indexOf('[', tasks.indexOf('[') + 1));
+  }
+};
+
+/** Without a handler the boxes are off. */
+export const stateTaskBoxesOff: Story = {
+  render: () => <Stateful source={tasks} />,
+  play: async ({ canvasElement }) => {
+    for (const box of within(canvasElement).getAllByRole('checkbox')) await expect(box).toBeDisabled();
   }
 };
 

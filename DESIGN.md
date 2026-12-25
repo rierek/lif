@@ -42,7 +42,7 @@ Details open beside the list, as an overlay at phone width. An item opened from 
 
 Dialogs: the main action is the one filled Button (`appearance="primary"`, the brand colour); a destructive action uses the danger style (framed in the danger colour), Cancel is quiet and has the focus first. A result the person can take back (a delete) shows as a small message in the bottom corner for a few seconds with Undo; it does not move the page. The Trash is a place of its own in the navigation (owner picks of 2026-12-21, `Drafts/ItemDialogs` and `Drafts/Trash`, beans-o0w9).
 
-Editing an item: the drawer head is read only except a one-click status menu that saves at once. A pencil in the head, or Edit first in the row menu, opens one form in the drawer; beside the list it takes the whole width and gives it back when it closes, unless the person chose a width meanwhile. Wide, title and description stand left and the other fields right; else one column. Save writes every change as one write and closes, Mod+S writes and stays; a line at the foot says how the form stands. A form with changes asks "Discard changes?" before it closes or the person leaves the item. A conflict shows a banner at the top of the form (owner pick D, `Drafts/DrawerEdit`, beans-o0w9; width, `Drafts/EditForm`, beans-rx6c).
+Editing an item: the drawer head is read only except a one-click status menu that saves at once. A pencil in the head, or Edit first in the row menu, opens one form in the drawer; beside the list it takes the whole width and gives it back when it closes, unless the person chose a width meanwhile. Wide, title and description stand left and the other fields right; else one column. Wide, the description fills the height above the foot and the fields scroll by themselves. The description is the Markdown editor, which loads when the form opens; until then and when it does not load, a plain text area holds the text. Escape in it never closes the form. Save writes every change as one write and closes, Mod+S writes and stays; a line at the foot says how the form stands. A form with changes asks "Discard changes?" before it closes or the person leaves the item. A conflict shows a banner at the top of the form (owner pick D, `Drafts/DrawerEdit`, beans-o0w9; width, `Drafts/EditForm`, beans-rx6c).
 
 ## Motion
 
@@ -85,4 +85,5 @@ Exception: the tags of an item are round pills (Badge `appearance="pill"`, TagLi
 ## Conventions
 
 - [Open an item from a list](frontend-next/src/design/conventions/open-item-from-list.mdx): how the item list opens, switches and closes the preview.
+- [Open and save a view](frontend-next/src/design/conventions/open-and-save-view.mdx): saved views as places and titles: opening, saving, managing and what stays when something changes elsewhere.
 - [Toolbar](frontend-next/src/design/conventions/toolbar.mdx): one compact toolbar on every list page, its fixed control order, the view settings cog and the one reset.

@@ -1,9 +1,7 @@
 import { CornerLeftUp, CornerUpRight } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyPart } from '@/lib/lazy-part';
-import { useBlocked, useBlockedSettled } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
-import { useItem, useSnapshot } from '@/lib/use-items';
 import { Alert } from '@/components/ui/alert';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DescriptionItem, DescriptionList } from '@/components/ui/description-list';
@@ -14,15 +12,20 @@ import { Section } from '@/components/ui/section';
 import { Text } from '@/components/ui/text';
 import { Timestamp } from '@/components/ui/timestamp';
 import { useWorkflow } from '@/lib/workflow';
+import { ConflictError } from '@/lib/mutate';
+import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
 import type { OrderConfig } from '@/lib/order';
 import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemList } from '@/components/item/item-list';
 import { StatusLabel } from '@/components/item/status-label';
-import { ancestors, blockers, children as childRows, extraEntries, linkedTo, nextAsk, relations, type Asked } from './item-detail-model';
+import { blockers, children as childRows, extraEntries, relations } from './item-detail-model';
 import { GatedMarkdown } from './gated-markdown';
-import { useItemBody } from './use-item-body';
+import type { ItemDetail } from './use-item-detail';
 import { ItemLink, type ItemNav } from './item-link';
 import { ItemMeta } from './item-meta';
+import { setTaskError, useTaskError } from './task-error';
+import { TaskNote } from './task-note';
+import { toggleTask } from './task-toggle';
 
 // The whole description opens in a dialog that stays out of the first load.
 const DescriptionModal = lazyPart(() => import('./description-modal').then((m) => m.DescriptionModal));
@@ -31,46 +34,68 @@ const DescriptionModal = lazyPart(() => import('./description-modal').then((m) =
 const OTHER_SIDE = { label: 'on the other item', icon: CornerUpRight };
 const FROM_PARENT = { label: 'from a parent', icon: CornerLeftUp };
 
+const CHANGED = 'The description changed meanwhile; it now shows the current text.';
+/** A line of a task list: where a body has none, there are no boxes to explain. */
+const TASK_LINE = /^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]/m;
+
+/** A ticked box as it shows until the item is read again: the body it was ticked on (`on`, its etag) and, once written, the new etag. */
+type Ticked = { on: string; body: string; etag?: string };
+
+/** The task boxes of the read view: the body to show, the click on a box and what to say under the text. A tick is one write. */
+function useTaskBoxes(id: string, title: string | undefined, item: { body: string; etag: string } | undefined, refetch: () => void) {
+  const write = useItemWrite(id);
+  const [ticked, setTicked] = useState<Ticked>();
+  const error = useTaskError(id);
+  const mine = item && ticked?.on === item.etag ? ticked : undefined;
+  const body = write.pending.body ?? mine?.body ?? item?.body ?? '';
+  const running = write.view.state === 'saving' || (mine !== undefined && mine.etag === undefined);
+  // The shown body is not the newest version of the file. Not asked while a write runs: a box that goes off loses the focus.
+  const older = !running && (mine?.etag ?? item?.etag) !== itemWriter.newest(id);
+  const off = write.disabledReason;
+
+  const toggle = (from: number) => {
+    if (running || !item) return;
+    const tick = { on: item.etag, body: toggleTask(body, from) };
+    setTaskError(id);
+    setTicked(tick);
+    write.edit({ body: tick.body });
+    write.save({ dropOnFailure: true }).then(
+      (etag) => setTicked(etag ? { ...tick, etag } : undefined),
+      (failure: Error) => {
+        setTicked(undefined);
+        const conflict = failure instanceof ConflictError;
+        setTaskError(id, { message: conflict ? CHANGED : failure.message, from: mine?.etag ?? item.etag, body: conflict ? undefined : body }, title);
+        refetch();
+      }
+    );
+  };
+
+  return {
+    body,
+    onToggle: off || older ? undefined : toggle,
+    error,
+    off: off && TASK_LINE.test(body) ? `Task boxes are off. ${DISABLED_TEXT[off]}` : undefined
+  };
+}
+
 type ItemContentProps = {
   /** The open item. The host mounts the content anew for another item (`key={id}`), so no state of one item leaks into the next. */
   id: string;
   /** Where a related item opens and what scoping the list means. */
   nav: ItemNav;
+  /** What the host's `useItemDetail` of the item knows: the host asks, so the edit form reads the same answer. */
+  detail: ItemDetail;
 };
 
 /**
- * The whole item, read only; the host gives the navigation and shows the title in its own header. One column in reading order (also the
- * DOM and Tab order): properties, children, dependencies, description, attachments, file. From a wide container the properties and the
- * file move to the side column (DetailGrid).
+ * The whole item, read only but for the task boxes of the description; the host gives the navigation and shows the title in its own
+ * header. One column in reading order (also the DOM and Tab order): properties, children, dependencies, description, attachments, file.
+ * From a wide container the properties and the file move to the side column (DetailGrid).
  */
-export function ItemContent({ id, nav }: ItemContentProps) {
-  const stored = useItem(id);
-  const { rows } = useSnapshot();
+export function ItemContent({ id, nav, detail }: ItemContentProps) {
   const workflow = useWorkflow();
-  const blocked = useBlocked(id);
-  // The first query goes at once, so the drawer also fills without a live connection. Only the refetch below waits for the snapshot and the
-  // first blocked answer: both change the key, and a refetch before them would ask twice.
-  const ready = useBlockedSettled();
-  // The body and the other single-item fields are not row fields: one query with the open item, again when it changes.
-  const [{ data, error }, refetch] = useItemBody(id);
-  const item = data?.item ?? undefined;
-  const missing = data !== undefined && data.item === null;
-  // The store holds no archived item; its row fields come with the answer.
-  const row: Row | undefined = stored ?? item;
-
-  const chain = useMemo(() => ancestors(rows, id, row?.parentId), [rows, id, row?.parentId]);
-  const linked = useMemo(() => linkedTo(rows, id), [rows, id]);
-  // What the answer depends on besides the item's own etag: the server's blocked state, links that point here, the status and links of
-  // every ancestor (a blocker of an ancestor blocks this item; a finished one is inherited) and the status of each blocker the answer names.
-  const outer = `${blocked}|${linked}|${chain.map((a) => `${a.id}:${a.row?.status}:${a.row?.blockedByIds}:${a.row?.blockingIds}`).join(';')}`;
-  const active = item ? item.activeBlockers.map((b) => `${b.id}:${rows.get(b.id)?.status}`).join(';') : null;
-  // One stored change is one ask at most: `nextAsk` holds the rule (beans-badv).
-  const asked = useRef<Asked | null>(null);
-  useEffect(() => {
-    const { ask, last } = nextAsk(asked.current, { ready, outer, active, etag: stored?.etag, answer: item, answerEtag: item?.etag });
-    asked.current = last;
-    if (ask) refetch();
-  }, [ready, stored?.etag, item, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { stored, rows, data, error, item, row, chain, loaded, load } = detail;
+  const missing = data?.item === null; // a request that failed as a whole answers no `data` at all
 
   const config = useMemo<OrderConfig>(
     () => ({
@@ -98,9 +123,8 @@ export function ItemContent({ id, nav }: ItemContentProps) {
   const blocking = item ? relations(item.blockedItems, row?.blockingIds ?? [], rows).map((r) => ({ row: r, chips: r.here ? undefined : [OTHER_SIDE] })) : [];
   // IDs of the description that are items open like the rows above.
   const itemLinks = { rows, selfId: id, nav };
-  // The embeds a person loaded, shared by the preview and the dialog; the dialog returns the focus to its button.
-  const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
-  const load = useCallback((key: string) => setLoaded((prev) => new Set(prev).add(key)), []);
+  const tasks = useTaskBoxes(id, row?.title ?? item?.title, item, detail.refetch);
+  // The dialog returns the focus to its button.
   const [reading, setReading] = useState(false);
   const readAll = useRef<HTMLButtonElement>(null);
 
@@ -195,11 +219,22 @@ export function ItemContent({ id, nav }: ItemContentProps) {
             ) : (
               <>
                 <Disclosure form="preview" openLabel="Read full description" onOpen={() => setReading(true)} openRef={readAll}>
-                  <GatedMarkdown source={item.body} loaded={loaded} onLoad={load} itemLinks={itemLinks} />
+                  <GatedMarkdown source={tasks.body} loaded={loaded} onLoad={load} itemLinks={itemLinks} onTaskToggle={tasks.onToggle} />
                 </Disclosure>
+                <TaskNote error={tasks.error} off={tasks.off} ground="bg-drawer" />
                 {reading && (
                   <Suspense fallback={null}>
-                    <DescriptionModal title={row?.title ?? item.title} source={item.body} loaded={loaded} onLoad={load} itemLinks={itemLinks} onClose={() => setReading(false)} returnTo={readAll} />
+                    <DescriptionModal
+                      title={row?.title ?? item.title}
+                      source={tasks.body}
+                      loaded={loaded}
+                      onLoad={load}
+                      itemLinks={itemLinks}
+                      onTaskToggle={tasks.onToggle}
+                      note={<TaskNote error={tasks.error} off={tasks.off} ground="bg-modal" />}
+                      onClose={() => setReading(false)}
+                      returnTo={readAll}
+                    />
                   </Suspense>
                 )}
               </>

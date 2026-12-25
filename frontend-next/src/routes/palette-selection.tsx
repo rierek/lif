@@ -16,7 +16,8 @@ import { useWorkflow } from '@/lib/workflow';
 import { FIELD_GLYPH, type Entry, type ItemStep, type PaletteItem } from './palette-item';
 
 const SHOWN_PARENTS = 50;
-const ONE_AT_A_TIME = 'Other actions work on one item at a time.';
+const ONE_AT_A_TIME = 'Works on one item at a time.';
+const OTHERS_ONE_AT_A_TIME = 'Other actions work on one item at a time.';
 
 type PaletteSelectionProps = {
   /** The checked rows while the palette acts on them; `null` otherwise, and once none is checked. */
@@ -159,7 +160,7 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
   return {
     rows: selection ? actions : [{ id: 'item:none', name: NONE_LEFT, off: true }],
     findable,
-    foot: selection ? ONE_AT_A_TIME : undefined,
+    foot: selection ? OTHERS_ONE_AT_A_TIME : undefined,
     context: selection && (
       <>
         <Stack direction="row" gap={2} align="center">

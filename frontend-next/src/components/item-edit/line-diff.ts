@@ -4,8 +4,29 @@ export const MAX_COMPARED_CHARS = 20_000;
 export const MAX_COMPARED_LINES = 1_000;
 
 export interface LineOp {
-  kind: 'same' | 'removed' | 'added';
+  /** `fold`: unchanged lines left out, `text` says how many. */
+  kind: 'same' | 'removed' | 'added' | 'fold';
   text: string;
+}
+
+/** A longer run of unchanged lines folds to one row, with `KEPT` of them on each side. */
+const FOLD_OVER = 6;
+const KEPT = 3;
+
+function folded(ops: LineOp[]): LineOp[] {
+  const out: LineOp[] = [];
+  for (let from = 0; from < ops.length; ) {
+    let to = from;
+    while (to < ops.length && ops[to].kind === 'same') to++;
+    if (to === from) out.push(ops[from++]);
+    else {
+      const run = ops.slice(from, to);
+      const folded = run.length - 2 * KEPT;
+      out.push(...(run.length > FOLD_OVER ? [...run.slice(0, KEPT), { kind: 'fold', text: `${folded} unchanged ${folded === 1 ? 'line' : 'lines'}` } as const, ...run.slice(-KEPT)] : run));
+      from = to;
+    }
+  }
+  return out;
 }
 
 export interface LineDiff {
@@ -58,5 +79,5 @@ export function lineDiff(disk: string, pending: string): LineDiff {
     }
   }
   for (const text of a.lines.slice(endA)) ops.push({ kind: 'same', text });
-  return { ops, cut: a.cut || b.cut };
+  return { ops: folded(ops), cut: a.cut || b.cut };
 }

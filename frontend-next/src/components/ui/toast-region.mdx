@@ -7,9 +7,9 @@ import * as Stories from './toast-region.stories';
 
 ## Purpose
 
-Where the messages of a page appear: a live region fixed at the foot of the page.
+Where messages appear: a live region fixed at the foot of the page.
 
-A page mounts it empty from the start and renders its messages (`Toast`) into it. It takes no room and no clicks itself.
+`AppShell` holds the one region, empty from the start; every `Toast` places itself in it, and the next one takes its place. It takes no room and no clicks itself.
 
 ## Preview
 
@@ -26,12 +26,10 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ToastRegion["ToastRegion (Layout)"]:::self
-  ItemDetails["ItemDetails (Page)"]
-  ToastRegion --> ItemDetails
-  Items["Items (Page)"]
-  ToastRegion --> Items
-  PaletteFlow["PaletteFlow (Page)"]
-  ToastRegion --> PaletteFlow
+  AppShell["AppShell (Layout)"]
+  ToastRegion --> AppShell
+  Toast["Toast (Molecule)"]
+  ToastRegion --> Toast
   classDef self stroke-width:3px
 ```
 
@@ -39,12 +37,13 @@ flowchart LR
 
 ## Decisions & Information
 
-- A screen reader announces text only in a live region that was there before the text, so the page keeps the region always mounted and puts the message in later (beans-sig8 review).
-- On a desktop it keeps the left edge it has in the page, so it follows the navigation whether that is 224 px or 56 px wide; on a phone it spans the width above the bottom bar.
+- A screen reader announces text only in a live region that was there before the text, so the region is always mounted and the message comes in later (beans-sig8 review).
+- One region for the app, not one per page: a view is deleted from the sidebar on any page, and two places would let two messages lie on each other (beans-72in review).
+- On a desktop it keeps the left edge it has in the page, so it follows the navigation whether that is 256 px or 56 px wide; on a phone it spans the width above the bottom bar.
 
 ### Information
 
-One look. It has no props of its own besides its children.
+One look. It has no props.
 
 ## Variants
 

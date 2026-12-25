@@ -9,7 +9,7 @@ import * as Stories from './toast.stories';
 
 A small message in the bottom corner of the page that says what happened and may offer Undo.
 
-Use it for a result the person can take back at once (a delete). The host decides how long it stays; it is no place for an error that needs a decision.
+Use it for a result the person can take back at once (a delete). It asks its host to take it away after ten seconds; the time stands still while the pointer or the focus is on it, and the rest runs on after. It is no place for an error that needs a decision.
 
 ## Preview
 
@@ -30,10 +30,16 @@ flowchart LR
   Button -->|"appearance=link, size=small, label=Dismiss"| Toast
   Text["Text (Atom)"]
   Text -->|"variant=body"| Toast
-  ItemDetails["ItemDetails (Page)"]
-  Toast --> ItemDetails
+  ToastRegion["ToastRegion (Layout)"]
+  ToastRegion --> Toast
+  ItemActionFlow["ItemActionFlow (Page)"]
+  Toast -->|"waits=first"| ItemActionFlow
   PaletteFlow["PaletteFlow (Page)"]
   Toast --> PaletteFlow
+  Root["Root (Page)"]
+  Toast -->|"waits=true"| Root
+  SavedViewMessage["SavedViewMessage (Molecule)"]
+  Toast -->|"waits=true"| SavedViewMessage
   TrashNotice["TrashNotice (Organism)"]
   Toast --> TrashNotice
   classDef self stroke-width:3px
@@ -43,12 +49,16 @@ flowchart LR
 
 ## Decisions & Information
 
-- Owner pick (beans-o0w9, `Drafts/Trash`): a small message in the bottom corner, a few seconds, the list does not move, with Undo. It stands in the `ToastRegion` of the page, a fixed live region, so nothing in the page shifts.
+- Owner pick (beans-o0w9, `Drafts/Trash`): a small message in the bottom corner, a few seconds, the list does not move, with Undo. It stands in the `ToastRegion` of the app, a fixed live region, so nothing in the page shifts.
 - The surface is the menu surface of the shell step with a hairline border and a small shadow (DESIGN.md, Elevation & Depth). The region puts it above the bottom bar on a phone and at the left edge of the page on a desktop.
 
 ### Information
 
 The live region is the `ToastRegion`, not the Toast: it must be in the page before the text. A Toast takes no focus and is no modal.
+
+- One message at a time: a Toast places itself in the region and dismisses the one that stood there, so no part has to know the others (beans-72in review).
+- A message the person did not ask for (`waits`) lets one that offers Undo, holds the focus or was not asked for either end first. The message of an own action shows at once; the one it takes the place of comes back after it. So a late refusal is never replaced unseen (beans-rx6c review).
+- The ten seconds live here, so they start when the message shows, and again when it comes back.
 
 ## Variants
 

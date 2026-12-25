@@ -247,14 +247,14 @@ test.describe('edit form', () => {
     expect(metaOf(lif, id)()).not.toContain('parent:');
   });
 
-  test('an item that leaves the list under a pending change says so and shows the change as text', async ({ lif, app }) => {
+  test('an item that leaves the list under a pending change says so and keeps the change in the form', async ({ page, lif, app }) => {
     const id = await open(lif, app, 'Form gone');
     await app.edit.pencil().click();
     await app.edit.title().fill('Lost words');
     lif.run(['delete', '-f', id]);
-    await expect(app.edit.notice()).toContainText('This item left the list (deleted or archived on disk). Your change was not saved.');
-    const change = app.edit.notice().getByTestId('gone-change');
-    await expect(change).toContainText('Lost words');
-    await expect(change).toHaveCSS('user-select', 'text');
+    await expect(page.getByTestId('gone-banner')).toContainText('This item left the list (deleted or archived on disk). Your changes were not saved.');
+    await expect(app.edit.save()).toBeDisabled();
+    await expect(app.edit.title()).toHaveValue('Lost words');
+    await expect(app.edit.title()).toHaveAttribute('readonly', '');
   });
 });

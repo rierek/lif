@@ -163,6 +163,44 @@ type Query {
   match somewhere in the file path. Used for @-mention autocomplete.
   """
   listFiles(workspaceId: ID, prefix: String!, limit: Int): [FileEntry!]!
+
+  """
+  The saved views of the project, from views.yml in the store directory.
+  Without the file: the starter views Ready, In progress, To review (the two
+  status views when their status is configured) and Roadmap. An unparsable file
+  is an error.
+  """
+  views: SavedViews!
+}
+
+"""
+The saved views of the project as one versioned whole.
+"""
+type SavedViews {
+  "In sidebar order"
+  views: [SavedView!]!
+  "The view `/` opens; null for none"
+  home: ID
+  "Hash of the file content; setViews takes it as ifMatch"
+  version: String!
+}
+
+"""
+A named view of the items list.
+"""
+type SavedView {
+  "Letters, digits, '-' and '_'; at most 64"
+  id: ID!
+  "Unique in the project, case-insensitive; at most 100 characters"
+  name: String!
+  "The view part of the items URL as the web codec writes it, without '?'; at most 4096 bytes"
+  query: String!
+}
+
+input SavedViewInput {
+  id: ID!
+  name: String!
+  query: String!
 }
 
 """
@@ -290,6 +328,15 @@ type Subscription {
   most). A change that leaves the set as it was emits nothing.
   """
   itemIdsChanged(filter: ItemFilter): [ID!]!
+
+  """
+  Subscribe to the number of items each of filters selects, in their order:
+  how many IDs itemIdsChanged would list for it. Emits the numbers first, then
+  new ones whenever a change alters one of them (once per change batch at
+  most). null stands for a filter that cannot be answered, such as a
+  descendantsOf root that does not exist.
+  """
+  itemCountsChanged(filters: [ItemFilter!]!): [Int]!
 }
 
 """
@@ -526,6 +573,14 @@ type Mutation {
   project root. For worktrees, opens the worktree directory.
   """
   openInEditor(workspaceId: ID!): Boolean!
+
+  """
+  Replace the saved views of the project with views and home. ifMatch is the
+  version the client read; a stale one fails with CONFLICT and changes
+  nothing. A home that names a view this write deletes is cleared. The first
+  write creates views.yml; an unparsable file is never overwritten.
+  """
+  setViews(views: [SavedViewInput!]!, home: ID, ifMatch: String!): SavedViews!
 }
 
 """

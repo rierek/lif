@@ -29,7 +29,7 @@ flowchart LR
   ItemContent["ItemContent (Organism)"]
   DetailGrid --> ItemContent
   ItemEditForm["ItemEditForm (Organism)"]
-  DetailGrid --> ItemEditForm
+  DetailGrid -->|"fill=true"| ItemEditForm
   classDef self stroke-width:3px
 ```
 
@@ -42,7 +42,7 @@ flowchart LR
 
 ### Information
 
-One column or two, by the width of its container (`@3xl`).
+One column or two, by the width of its container (`@columns`, 43rem).
 
 ## Variants
 

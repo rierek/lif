@@ -34,6 +34,8 @@ flowchart LR
   Alert --> BulkPanel
   ConflictBanner["ConflictBanner (Molecule)"]
   Alert -->|"appearance=banner, tone=warning"| ConflictBanner
+  DescriptionField["DescriptionField (Molecule)"]
+  Alert --> DescriptionField
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   Alert --> ItemCloseDialog
   ItemContent["ItemContent (Organism)"]
@@ -41,11 +43,15 @@ flowchart LR
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]
   Alert --> ItemDeleteDialog
   ItemSideSheet["ItemSideSheet (Organism)"]
-  Alert --> ItemSideSheet
+  Alert -->|"appearance=banner, heading=This item left the list (deleted or archived on disk). Your changes were not saved."| ItemSideSheet
   ItemToolbar["ItemToolbar (Organism)"]
   Alert --> ItemToolbar
   PaletteItem["PaletteItem (Page)"]
   Alert -->|"appearance=banner"| PaletteItem
+  SavedViewList["SavedViewList (Molecule)"]
+  Alert --> SavedViewList
+  TaskNote["TaskNote (Molecule)"]
+  Alert -->|"appearance=banner"| TaskNote
   WriteNotice["WriteNotice (Molecule)"]
   Alert -->|"appearance=banner, heading=This item left the list (deleted or archived on disk). Your change was not saved."| WriteNotice
   classDef self stroke-width:3px

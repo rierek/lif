@@ -60,9 +60,9 @@ test.describe('command palette: one item', () => {
     await app.goto('/items');
     await expect(app.items.row('Alpha')).toBeVisible();
     await page.keyboard.press('Control+k');
-    await expect(group(page).getByRole('option')).toHaveText([info.project.name === 'phone' ? 'Open an item or check rows to act on them.' : 'Open an item or put the focus on a row to act on it.']);
+    await expect(group(page).getByRole('option')).toHaveText([info.project.name === 'phone' ? 'Open an item to act on it.' : 'Open an item or put the focus on a row to act on it.']);
     await field(page).fill('delete');
-    await expect(option(page, /^Delete/)).toHaveAccessibleDescription(info.project.name === 'phone' ? 'Open an item or check rows first.' : 'Open an item or put the focus on a row first.');
+    await expect(option(page, /^Delete/)).toHaveAccessibleDescription(info.project.name === 'phone' ? 'Open an item to act on it.' : 'Open an item or put the focus on a row first.');
     await escape(page);
 
     await openOnRow(page, 'Alpha');
@@ -256,7 +256,8 @@ test.describe('command palette: one item, after the fact', () => {
     await openOnRow(page, 'Alpha');
     await pick(page, /^Edit$/);
     await app.edit.title().fill('Alpha typed');
-    await page.getByRole('button', { name: 'Undo' }).click();
+    // The editor of the description has an Undo of its own.
+    await page.locator('#messages').getByRole('button', { name: 'Undo' }).click();
     await expect(toast(page, 'Nothing was changed. Save or cancel the changes of the form first.')).toBeVisible();
     await expect(app.edit.title()).toHaveValue('Alpha typed');
     expect(await read(lif, id)).toEqual({ title: 'Alpha', status: 'draft' });

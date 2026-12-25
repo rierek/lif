@@ -254,3 +254,17 @@ describe('body editor host, random runs', () => {
     }
   });
 });
+
+describe('a version of this app\'s own write', () => {
+  const dirty = () => reduce(reduce(null, { type: 'server', item: { body: 'a', etag: 'e1' }, rowEtag: 'e1' }), { type: 'typed', text: 'a mine' });
+
+  it('is no conflict while it leaves the text alone, and the draft goes on from it', () => {
+    const next = reduce(dirty(), { type: 'server', item: { body: 'a', etag: 'e2' }, rowEtag: 'e2', mine: true });
+    expect(next).toMatchObject({ base: { body: 'a', etag: 'e2' }, draft: 'a mine', conflict: false });
+  });
+
+  it('keeps the conflict for a foreign version and for an own one that changed the text', () => {
+    expect(reduce(dirty(), { type: 'server', item: { body: 'a', etag: 'e2' }, rowEtag: 'e2' })?.conflict).toBe(true);
+    expect(reduce(dirty(), { type: 'server', item: { body: 'b', etag: 'e2' }, rowEtag: 'e2', mine: true })?.conflict).toBe(true);
+  });
+});

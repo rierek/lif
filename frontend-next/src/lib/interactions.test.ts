@@ -91,6 +91,6 @@ describe('interaction map', () => {
   });
 
   it('writes a key as the keyboard of the person has it', () => {
-    expect([keyText('Mod+k', true), keyText('Mod+k', false), keyText('ArrowDown'), keyText(' ')]).toEqual(['⌘K', 'Ctrl K', '↓', 'Space']);
+    expect([keyText('Mod+k', true), keyText('Mod+k', false), keyText('ArrowDown'), keyText(' '), keyText('Mod+Shift+c', false), keyText('Alt+ArrowUp', true)]).toEqual(['⌘K', 'Ctrl K', '↓', 'Space', 'Ctrl Shift C', '⌥↑']);
   });
 });

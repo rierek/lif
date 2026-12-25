@@ -29,12 +29,13 @@ export interface ItemWrite {
   pending: ItemPatch;
   disabledReason: DisabledReason;
   edit: (patch: ItemPatch) => void;
-  save: (options?: SaveOptions) => Promise<void>;
-  write: (patch: ItemPatch) => Promise<void>;
+  /** The writes answer the version of the file they made, or nothing when it did not go through. */
+  save: (options?: SaveOptions) => Promise<string | undefined>;
+  write: (patch: ItemPatch) => Promise<string | undefined>;
   reload: () => void;
   drop: (keys: readonly (keyof ItemPatch)[]) => void;
   forgetExtra: (key: string) => void;
-  keepMine: () => Promise<void>;
+  keepMine: (options?: SaveOptions) => Promise<string | undefined>;
   dismiss: () => void;
 }
 
@@ -62,7 +63,7 @@ export function useItemWrite(id: string): ItemWrite {
       reload: () => itemWriter.reload(id),
       drop: (keys: readonly (keyof ItemPatch)[]) => itemWriter.drop(id, keys),
       forgetExtra: (key: string) => itemWriter.forgetExtra(id, key),
-      keepMine: () => itemWriter.keepMine(id),
+      keepMine: (options?: SaveOptions) => itemWriter.keepMine(id, options),
       dismiss: () => itemWriter.dismiss(id)
     }),
     [id]

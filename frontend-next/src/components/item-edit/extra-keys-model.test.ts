@@ -29,6 +29,7 @@ describe('the keys "Add key" offers', () => {
     expect(keyProblem('a b', [])).toBe('Letters, digits, "_" and "-" are allowed.');
     expect(keyProblem('ä', [])).toBe('Letters, digits, "_" and "-" are allowed.');
     expect(keyProblem('goal', ['goal'])).toBe('This item already has the key goal.');
+    expect(keyProblem('status', [])).toBe('status is a field of the item; pick another name.');
   });
 });
 
@@ -68,6 +69,10 @@ it('lists a changed key with its value on disk and the person’s, by name', () 
     { key: 'extra:new', label: 'new', disk: 'Not set', pending: 'n' }
   ]);
   expect(applyExtra(stored, ops)).toEqual({ a: 'mine', same: 'x', new: 'n' });
+});
+
+it('says which is which when the file holds a number and the person typed the same as text', () => {
+  expect(extraDifferences({ retries: 4 }, { setExtra: [{ key: 'retries', value: '4' }] })).toEqual([{ key: 'extra:retries', label: 'retries', disk: '4 (number)', pending: '4 (text)' }]);
 });
 
 it('knows the changes the stored values already hold', () => {

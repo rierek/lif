@@ -1,0 +1,123 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './saved-view-header.stories';
+
+<Meta of={Stories} />
+
+# SavedViewHeader
+
+## Purpose
+
+The title line of the items page: the name of the open view (without one "Items"), whether the list differs from it, and saving. On a phone it also holds the way to the views.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SavedViewHeader["SavedViewHeader (Organism)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, aria-haspopup=dialog"| SavedViewHeader
+  PageHeader["PageHeader (Layout)"]
+  PageHeader -->|"keepTitle=true"| SavedViewHeader
+  SavedViewActions["SavedViewActions (Organism)"]
+  SavedViewActions --> SavedViewHeader
+  SavedViewsSheet["SavedViewsSheet (Organism)"]
+  SavedViewsSheet --> SavedViewHeader
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- "Differs" means search, filters, Ready, scope, sort, columns, List or Roadmap and the Roadmap settings; the open item does not count. Lists compare without their order.
+- Saving is `SavedViewActions`, which loads with the first list that differs.
+- A status, type or priority the project no longer has leaves the list, and the view shows as changed, so one Save repairs it; a tag stays.
+- The messages stand in the message region of the page for ten seconds.
+
+### Information
+
+An address that names no view is the plain list with its filters.
+
+## Variants
+
+### Phone
+
+#### Purpose
+
+The phone line: name, "Views", and the buttons below.
+
+#### Preview
+
+<Canvas of={Stories.varPhone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Changed
+
+#### Purpose
+
+The list differs from the open view.
+
+#### Preview
+
+<Canvas of={Stories.stateChanged} />
+
+#### Decisions & Information
+
+None recorded.
+
+### NotSaved
+
+#### Purpose
+
+No view is open and the list is narrowed.
+
+#### Preview
+
+<Canvas of={Stories.stateNotSaved} />
+
+#### Decisions & Information
+
+None recorded.
+
+### ValueGone
+
+#### Purpose
+
+The view names a status that is gone.
+
+#### Preview
+
+<Canvas of={Stories.stateValueGone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The name is the `h1`. After a save or Discard the focus is on the list; after Cancel it is on the button that opened the box.
+
+<Canvas of={Stories.interactionSave} />
+
+<Canvas of={Stories.interactionNewView} />
+
+<Canvas of={Stories.interactionCancel} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

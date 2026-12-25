@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Maximize2, Minimize2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
+import { cn } from '@/lib/utils';
 
 export interface SideSheetProps {
   /** The sheet is shown; the host owns it and answers `onClose`. */
@@ -32,6 +33,8 @@ export interface SideSheetProps {
   meta?: ReactNode;
   /** The content under the heading; it scrolls while the heading stays. */
   children: ReactNode;
+  /** The content takes the height left under the head and scrolls by itself (a `Form` with a foot). */
+  fill?: boolean;
 }
 
 // Docked, the sheet takes the height of its column (`--dock-h`, set by the SplitView) instead of the FEK default of the window height
@@ -39,6 +42,8 @@ export interface SideSheetProps {
 const DOCKED = 'h-(--dock-h) max-h-(--dock-h) data-expanded:[--drawer-px:max(1rem,calc((100cqw-76rem)/2))]';
 // On a phone the sheet rises from the bottom edge to just under the top bar, so the list stays in view above it.
 const PHONE = 'h-[calc(100dvh-3rem)]';
+// With `fill` the panel and the box around its content are columns, so the last part of the content can take the height left.
+const FILL = 'flex flex-col *:flex *:min-h-0 *:flex-1 *:flex-col';
 // The heading takes the focus by script; it shows the ring only for keyboard focus.
 const HEADING = 'not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 
@@ -57,7 +62,7 @@ function pressUnder(event: Event): boolean {
 }
 
 /** A panel of details at the side of the page: docked in a column beside the list (desk) or modal at the edge (phone). It can expand to the whole width. */
-export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onClose, onClosed, title, autoFocus = true, focusKey, trail, lead, meta, children }: SideSheetProps) {
+export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onClose, onClosed, title, autoFocus = true, focusKey, trail, lead, meta, children, fill = false }: SideSheetProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   // A sheet that was beside the one in use and becomes the one in use (the steps right of it went), or that shows another thing, takes the focus.
   const last = useRef({ autoFocus, focusKey });
@@ -80,7 +85,7 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
       }}
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
-      <DrawerContent container={dock ?? undefined} className={dock ? DOCKED : PHONE} initialFocus={autoFocus ? heading : false} finalFocus={false}>
+      <DrawerContent container={dock ?? undefined} className={cn(dock ? DOCKED : PHONE, fill && FILL)} initialFocus={autoFocus ? heading : false} finalFocus={false}>
         {/* The head is this sheet's own markup, not the FEK DrawerHeader: the DOM order is the visual order (the lead with its copy button, Expand,
             Close, the heading, the meta), so Tab goes the way the eye does. It stays at the top while the content scrolls. */}
         <div

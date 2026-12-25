@@ -84,6 +84,10 @@ function setup() {
     current = applyPatch({ ...current, etag: `e${++version}` }, call.patch);
     call.resolve(current);
   }
+  /** Refuses the oldest write. */
+  function refuse(): void {
+    pending.shift()!.reject(new Error('refused'));
+  }
   /** The server's file changes outside the UI; its live event reaches the store. */
   function foreign(over: Partial<ItemRowFragment>, etag = `e${++version}`): void {
     current = { ...current, ...over, etag };
@@ -95,7 +99,7 @@ function setup() {
     store.push({ type: ChangeType.Updated, itemId: 'x-1', item: current });
     flush();
   }
-  return { store, drafts, writer, updateItem, answer, foreign, live, flush };
+  return { store, drafts, writer, updateItem, answer, refuse, foreign, live, flush };
 }
 
 describe('writer', () => {
@@ -259,6 +263,74 @@ describe('writer', () => {
     await again;
   });
 
+  it.each([
+    ['a conflict', new ConflictError('etag mismatch')],
+    ['a refusal', new WriteError('not allowed')]
+  ])('drops the change on %s when asked to, rejects with it and leaves nothing to show', async (_, error) => {
+    const t = setup();
+    t.updateItem.mockRejectedValueOnce(error);
+    t.writer.edit('x-1', { body: 'ticked' });
+    await expect(t.writer.save('x-1', { dropOnFailure: true })).rejects.toBe(error);
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+    expect(t.drafts.get('x-1')).toBeUndefined();
+    expect(t.writer.pending('x-1')).toEqual({});
+  });
+
+  it('does not hand the failure of the edit waiting behind to the caller who asked to drop', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { body: 'ticked' });
+    const tick = t.writer.save('x-1', { dropOnFailure: true });
+    void t.writer.write('x-1', { status: 'done' });
+    t.updateItem.mockRejectedValueOnce(new WriteError('no such status'));
+    t.answer();
+    await expect(tick).resolves.toBe('e2');
+    await vi.waitFor(() => expect(t.writer.view('x-1')).toEqual({ state: 'failed', message: 'no such status' }));
+  });
+
+  it('drops only its own change when refused: a status clicked meanwhile is still sent, a typed title stays typed', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { body: 'ticked' });
+    const tick = t.writer.save('x-1', { dropOnFailure: true });
+    void t.writer.write('x-1', { status: 'done' });
+    t.writer.edit('x-1', { title: 'typed' });
+    t.refuse();
+    await expect(tick).rejects.toThrow('refused');
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e1', { status: 'done' });
+    t.refuse(); // the status too: the typed title is not taken with it
+    await vi.waitFor(() => expect(t.writer.view('x-1')).toEqual({ state: 'failed', message: 'refused' }));
+    expect(t.drafts.get('x-1')?.patch).toEqual({ title: 'typed' });
+  });
+
+  it('sends a click behind a taken tick alone and keeps what was typed', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { body: 'ticked' });
+    const tick = t.writer.save('x-1', { dropOnFailure: true });
+    void t.writer.write('x-1', { status: 'done' });
+    t.writer.edit('x-1', { title: 'typed' });
+    t.answer();
+    await expect(tick).resolves.toBe('e2');
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e2', { status: 'done' });
+    t.answer();
+    await vi.waitFor(() => expect(t.drafts.get('x-1')).toMatchObject({ baseEtag: 'e3', patch: { title: 'typed' } }));
+  });
+
+  it('counts a running tick as nothing unsaved, and dismiss leaves it running', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { body: 'ticked' });
+    const tick = t.writer.save('x-1', { dropOnFailure: true });
+    expect(t.writer.unsaved('x-1')).toBe(false);
+    void t.writer.write('x-1', { status: 'done' });
+    expect(t.writer.unsaved('x-1')).toBe(false);
+    t.writer.edit('x-1', { title: 'typed' });
+    expect(t.writer.unsaved('x-1')).toBe(true);
+    t.writer.dismiss('x-1');
+    expect(t.writer.unsaved('x-1')).toBe(false);
+    expect(t.writer.pending('x-1')).toEqual({ body: 'ticked', status: 'done' });
+    t.answer();
+    await tick;
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e2', { status: 'done' });
+  });
+
   it('drops the draft on another error and says why until the next edit or dismiss', async () => {
     const t = setup();
     t.updateItem.mockRejectedValueOnce(new WriteError('no such status'));
@@ -407,6 +479,61 @@ describe('writer', () => {
     await write;
     expect(t.drafts.get('x-1')).toBeUndefined();
     expect(t.updateItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds a left item until the whole save job has ended, not only while its update is in flight', async () => {
+    const t = setup();
+    const left = { state: 'saving', left: true };
+    // The job creates a parent first: no update is in flight yet when the person leaves.
+    const release = t.writer.job('x-1');
+    t.writer.abandon('x-1');
+    expect(t.writer.view('x-1')).toEqual(left);
+    const done = t.writer.write('x-1', { status: 'done' });
+    expect(t.writer.view('x-1')).toEqual(left);
+    t.answer();
+    await done;
+    expect(t.writer.view('x-1')).toEqual(left);
+    release();
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+  });
+
+  it('sends a save of the form after the write in flight, on the version that one made', async () => {
+    const t = setup();
+    const pick = t.writer.write('x-1', { status: 'done' });
+    t.writer.edit('x-1', { title: 'typed' });
+    const form = t.writer.save('x-1', { keepOnRefusal: true });
+    t.answer();
+    await pick;
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e2', { title: 'typed' });
+    t.answer();
+    await expect(form).resolves.toBe('e3');
+  });
+
+  it('keeps the change of the form when the write before it is refused, and sends it only when asked again', async () => {
+    const t = setup();
+    const pick = t.writer.write('x-1', { status: 'done' });
+    t.writer.edit('x-1', { title: 'typed' });
+    const form = t.writer.save('x-1', { keepOnRefusal: true });
+    t.refuse();
+    await pick;
+    await expect(form).resolves.toBeUndefined();
+    expect(t.updateItem).toHaveBeenCalledTimes(1);
+    expect(t.drafts.get('x-1')?.patch).toEqual({ title: 'typed' });
+    expect(t.writer.view('x-1').state).toBe('failed');
+    const again = t.writer.save('x-1', { keepOnRefusal: true });
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', 'e1', { title: 'typed' });
+    t.answer();
+    await expect(again).resolves.toBe('e2');
+  });
+
+  it('takes only its own change with a refused write, not what was typed meanwhile', async () => {
+    const t = setup();
+    const pick = t.writer.write('x-1', { status: 'done' });
+    t.writer.edit('x-1', { title: 'typed' });
+    t.refuse();
+    await pick;
+    expect(t.drafts.get('x-1')?.patch).toEqual({ title: 'typed' });
+    expect(t.writer.view('x-1').state).toBe('failed');
   });
 
   it('returns the same view object while nothing changed', () => {

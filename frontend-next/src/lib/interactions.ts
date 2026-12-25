@@ -52,6 +52,23 @@ export const INTERACTIONS = [
   { id: 'palette.run', label: 'Run the row', group: 'Palette', scope: 'palette', keys: ['Enter'] },
   { id: 'palette.close', label: 'Close; in a step, go back', group: 'Palette', scope: 'palette', keys: ['Escape'] },
   { id: 'palette.back', label: 'In a step with an empty field, go back', group: 'Palette', scope: 'palette', keys: ['Backspace'] },
+  // The description in the edit form: the editor's own keys; a test holds them together with `markdown-commands.ts`.
+  { id: 'editor.link', label: 'Link an item', group: 'Editor', scope: 'editor', keys: ['[['] },
+  { id: 'editor.insert', label: 'Insert a block', group: 'Editor', scope: 'editor', keys: ['/'] },
+  { id: 'editor.bold', label: 'Bold', group: 'Editor', scope: 'editor', keys: ['Mod+b'] },
+  { id: 'editor.italic', label: 'Italic', group: 'Editor', scope: 'editor', keys: ['Mod+i'] },
+  { id: 'editor.task', label: 'Task line', group: 'Editor', scope: 'editor', keys: ['Mod+l'] },
+  { id: 'editor.code', label: 'Inline code', group: 'Editor', scope: 'editor', keys: ['Mod+Shift+c'] },
+  { id: 'editor.code-block', label: 'Code block', group: 'Editor', scope: 'editor', keys: ['Alt+Shift+c'] },
+  { id: 'editor.indent', label: 'Indent a list line', group: 'Editor', scope: 'editor', keys: ['Tab', 'Mod+Alt+Shift+ArrowRight'] },
+  { id: 'editor.outdent', label: 'Outdent a list line', group: 'Editor', scope: 'editor', keys: ['Shift+Tab', 'Mod+Alt+Shift+ArrowLeft'] },
+  { id: 'editor.next', label: 'Continue the list or quote', group: 'Editor', scope: 'editor', keys: ['Enter'] },
+  // The saved views in the sidebar.
+  { id: 'view.open', label: 'Open the view at that place', group: 'Views', scope: 'views', keys: ['1–9'] },
+  { id: 'view.rename', label: 'Rename the focused view', group: 'Views', scope: 'views', keys: ['F2'] },
+  { id: 'view.up', label: 'Move the focused view up', group: 'Views', scope: 'views', keys: ['Alt+ArrowUp'] },
+  { id: 'view.down', label: 'Move the focused view down', group: 'Views', scope: 'views', keys: ['Alt+ArrowDown'] },
+  { id: 'view.delete', label: 'Delete the focused view', group: 'Views', scope: 'views', keys: ['Delete'] },
   { id: 'tree.escape', label: 'Clear the search, else close the item', group: 'Tree', scope: 'roadmap', keys: ['Escape'] },
   { id: 'tree.down', label: 'Move down', group: 'Tree', scope: 'roadmap', keys: ['j', 'ArrowDown'] },
   { id: 'tree.up', label: 'Move up', group: 'Tree', scope: 'roadmap', keys: ['k', 'ArrowUp'] },
@@ -73,9 +90,11 @@ const KEY_NAMES: Record<string, string> = { ' ': 'Space', Escape: 'Esc', ArrowUp
 
 /** A key as a person reads it on their keyboard. */
 export function keyText(key: string, mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)): string {
-  if (key.startsWith('Shift+')) return `${mac ? '⇧' : 'Shift '}${keyText(key.slice(6), mac)}`;
-  if (key.startsWith('Mod+')) return mac ? `⌘${key.slice(4).toUpperCase()}` : `Ctrl ${key.slice(4).toUpperCase()}`;
-  return KEY_NAMES[key] ?? key;
+  const held = key.match(/^(?:(?:Mod|Alt|Shift)\+)*/)![0];
+  const last = key.slice(held.length);
+  const names = held.split('+').slice(0, -1).map((name) => (name === 'Mod' ? (mac ? '⌘' : 'Ctrl') : mac ? (name === 'Shift' ? '⇧' : '⌥') : name));
+  const shown = KEY_NAMES[last] ?? (names.length && last.length === 1 ? last.toUpperCase() : last);
+  return mac ? `${names.join('')}${shown}` : [...names, shown].join(' ');
 }
 
 /**

@@ -24,12 +24,16 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   TextField["TextField (Atom)"]:::self
+  DescriptionField["DescriptionField (Molecule)"]
+  TextField -->|"fill=true, aria-label=Description"| DescriptionField
   ExtraKeysField["ExtraKeysField (Molecule)"]
   TextField -->|"grow=true"| ExtraKeysField
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   TextField --> ItemCloseDialog
   ItemEditForm["ItemEditForm (Organism)"]
   TextField -->|"autoFocus=true"| ItemEditForm
+  SavedViewNameBox["SavedViewNameBox (Molecule)"]
+  TextField -->|"autoFocus=true"| SavedViewNameBox
   classDef self stroke-width:3px
 ```
 

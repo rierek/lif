@@ -25,7 +25,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   DifferenceList["DifferenceList (Molecule)"]:::self
   Text["Text (Atom)"]
-  Text -->|"variant=label, variant=code, aria-hidden=true"| DifferenceList
+  Text -->|"variant=label, variant=meta, variant=code"| DifferenceList
   ConflictBanner["ConflictBanner (Molecule)"]
   DifferenceList --> ConflictBanner
   classDef self stroke-width:3px

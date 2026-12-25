@@ -17,6 +17,7 @@ import { startWays, waysToWaves } from '@/lib/new-item';
 import { dropNotice, useNotices } from '@/lib/notices';
 import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 import { dialogOpen, useShortcuts } from '@/lib/use-shortcuts';
+import { readPage, type ViewSearch } from '@/lib/view-url';
 
 // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of a Help button, or on `?`.
 const loadHelp = () => import('@/components/shell/help-dialog');
@@ -144,7 +145,7 @@ export function Root() {
       bottomNavigation={DESTINATIONS.length > 1 && <BottomNavigation />}
       overlays={
         <Suspense fallback={null}>
-          {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} />}
+          {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} waves={readPage(router.state.location.search as ViewSearch).view === 'waves'} />}
           {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} />}
           {copy && <copy.CopyHost />}
         </Suspense>

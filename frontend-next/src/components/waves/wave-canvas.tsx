@@ -1,4 +1,4 @@
-import { Handle, MarkerType, Position, ReactFlow, ViewportPortal, type Edge, type Node, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
+import { BaseEdge, Handle, MarkerType, Position, ReactFlow, ViewportPortal, type Edge, type EdgeProps, type Node, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type Ref } from 'react';
 import '@/styles/waves.css';
 import { ItemCard, type ItemCardProps } from '@/components/item/item-card';
@@ -6,7 +6,7 @@ import { Text } from '@/components/ui/text';
 import { useBlockedIds } from '@/lib/blocked';
 import { useSnapshot } from '@/lib/use-items';
 import { useWaveKeys, type WaveKey } from '@/lib/use-wave-keys';
-import { boardBounds, CARD, cardName, cardPosition, edgeName, firstView, fitView, intoView, keptCard, LANE_PAD, loopEdges, move, wavesOf, type Board, type WaveEdge } from '@/lib/waves';
+import { blockedFromOutside, boardBounds, CARD, cardName, cardPosition, edgeName, FIRST_VIEW, fitView, gapPath, inRow, intoView, keptCard, LANE_PAD, loopEdges, loopsOf, MIN_ZOOM, move, wavesOf, type Board, type WaveEdge } from '@/lib/waves';
 import { useWorkflow } from '@/lib/workflow';
 
 /** What the zoom buttons above the board call. */
@@ -37,7 +37,7 @@ export interface WaveCanvasProps {
   redundant: boolean;
   /** Opens a card in the drawer (click, Enter, Space). */
   onOpen: (id: string) => void;
-  /** Shows the waves of a card with children (double click, `o`). */
+  /** Shows the waves of a card with children (`o`). */
   onInto: (id: string) => void;
   /** Shows the waves of the parent (Backspace). */
   onUp: () => void;
@@ -59,7 +59,13 @@ function CardNode({ data }: NodeProps<CardNodeType>) {
   );
 }
 
+/** An arrow along one row that would run behind the cards: it takes the gap below them (`gapPath`). */
+function GapEdge({ id, sourceX, sourceY, targetX, targetY, data, style, markerEnd, interactionWidth }: EdgeProps<Edge<{ lane: number }, 'gap'>>) {
+  return <BaseEdge id={id} path={gapPath(sourceX, sourceY, targetX, targetY, data!.lane)} style={style} markerEnd={markerEnd} interactionWidth={interactionWidth} />;
+}
+
 const NODE_TYPES = { card: CardNode };
+const EDGE_TYPES = { gap: GapEdge };
 const SIZE = { width: CARD.width, height: CARD.height };
 
 // The library texts speak of moving and deleting; nothing points to them, and they say the truth all the same.
@@ -72,6 +78,16 @@ const stroke = (color: string, width: number, dash?: string) => ({
 });
 
 const cardOf = (from: EventTarget | null) => (from instanceof Element ? (from.closest('[data-wave-card]')?.getAttribute('data-wave-card') ?? null) : null);
+
+/** The last value while `same` says the new one holds the same, so that what hangs on it is not built anew. */
+function useSame<T>(next: T, same: (kept: T, next: T) => boolean): T {
+  const kept = useRef(next);
+  if (!same(kept.current, next)) kept.current = next;
+  return kept.current;
+}
+
+const sameMap = <V,>(a: ReadonlyMap<string, V>, b: ReadonlyMap<string, V>) => a.size === b.size && [...a].every(([key, value]) => b.get(key) === value);
+const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((value) => b.has(value));
 
 /**
  * The Waves board: cards at the places the server gave them, an arrow from each blocker to the item that waits, a lane per wave.
@@ -91,11 +107,19 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
   const [shown, setShown] = useState(board);
   if (shown !== board && !dragging) setShown(board);
 
-  const childCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const row of rows.values()) if (row.parentId) counts.set(row.parentId, (counts.get(row.parentId) ?? 0) + 1);
-    return counts;
-  }, [rows]);
+  // What the cards take from the other rows of the store: the same object until it says something else about a card.
+  const childCounts = useSame(
+    useMemo(() => {
+      const counts = new Map(shown.nodes.map((node) => [node.item.id, 0]));
+      for (const row of rows.values()) if (row.parentId && counts.has(row.parentId)) counts.set(row.parentId, counts.get(row.parentId)! + 1);
+      return counts;
+    }, [shown, rows]),
+    sameMap
+  );
+  const elsewhere = useSame(
+    useMemo(() => blockedFromOutside(shown, rows, (status) => workflow.status(status).archive), [shown, rows, workflow]),
+    sameSet
+  );
 
   const [current, setCurrent] = useState(() => {
     const on = new Set(board.nodes.map((node) => node.item.id));
@@ -152,37 +176,45 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
 
   const loops = useMemo(() => loopEdges(shown), [shown]);
   const baseNodes = useMemo(() => {
-    const status = new Map(shown.nodes.map((node) => [node.item.id, node.item.status]));
-    const looped = new Set([...loops].flatMap((edge) => [edge.from, edge.to]));
+    const looped = new Set(loopsOf(shown).flat());
+    // Direct links: what only items inside two cards say does not count.
+    const waitsFor = new Map<string, number>();
+    const blocks = new Map<string, number>();
+    for (const edge of shown.edges) {
+      if (edge.lifted) continue;
+      waitsFor.set(edge.to, (waitsFor.get(edge.to) ?? 0) + 1);
+      blocks.set(edge.from, (blocks.get(edge.from) ?? 0) + 1);
+    }
     return wavesOf(shown).flatMap((wave) =>
       wave.nodes.map((node): CardNodeType => {
-        const { id, status: own } = node.item;
-        const waitsFor = shown.edges.filter((edge) => edge.to === id);
-        const outside = blocked.has(id) && !waitsFor.some((edge) => !workflow.status(status.get(edge.from)!).archive);
+        const { id, status } = node.item;
+        const outside = blocked.has(id) && elsewhere.has(id);
         const onPath = critical && node.critical;
         const matches = !matched || matched.has(id);
         const open = openId === id;
+        const loop = looped.has(id);
         return {
           id,
           type: 'card',
           position: cardPosition(node),
           ...SIZE,
           measured: SIZE,
-          data: { item: node.item, childCount: childCounts.get(id), outside, open, critical: onPath, loop: looped.has(id), dim: !matches || workflow.status(own).archive },
+          data: { item: node.item, childCount: childCounts.get(id), outside, open, critical: onPath, loop, filtered: !matches, dim: workflow.status(status).archive },
           ariaRole: 'button',
-          ariaLabel: cardName(node, { wave: wave.loose ? 'Not linked' : wave.title, waitsFor: waitsFor.length, blocks: shown.edges.filter((edge) => edge.from === id).length, critical: onPath, outside, matches }),
+          ariaLabel: cardName(node, { wave: wave.loose ? 'Not linked' : wave.title, waitsFor: waitsFor.get(id) ?? 0, blocks: blocks.get(id) ?? 0, critical: onPath, loop, outside, matches }),
           // The attributes of the node are the button of the card: nothing sits inside another button.
           domAttributes: { tabIndex: -1, 'data-wave-card': id, 'aria-roledescription': 'card', 'aria-describedby': hintId, 'aria-current': open || undefined } as CardNodeType['domAttributes']
         };
       })
     );
-  }, [shown, loops, blocked, workflow, critical, matched, openId, childCounts, hintId]);
+  }, [shown, blocked, elsewhere, workflow, critical, matched, openId, childCounts, hintId]);
   // Only the current card is a tab stop; the others keep their object, so 300 cards are not drawn anew for one move.
   const nodes = useMemo(() => baseNodes.map((node) => (node.id === current ? { ...node, domAttributes: { ...node.domAttributes, tabIndex: 0 } } : node)), [baseNodes, current]);
 
   const hot = hovered ?? focused;
   const baseEdges = useMemo(() => {
-    const titles = new Map(shown.nodes.map((node) => [node.item.id, node.item.title]));
+    const byId = new Map(shown.nodes.map((node) => [node.item.id, node]));
+    const titleOf = (id: string) => byId.get(id)?.item.title ?? id;
     const look = (edge: WaveEdge, own: boolean) => {
       const loop = loops.has(edge);
       if (loop) return stroke('var(--status-danger)', 3, '8 4');
@@ -193,14 +225,15 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
     return shown.edges
       .filter((edge) => redundant || !edge.hidden || loops.has(edge))
       .map((edge) => {
+        const source = byId.get(edge.from)!;
         const base: Edge = {
           id: `${edge.from}>${edge.to}`,
           source: edge.from,
           target: edge.to,
-          interactionWidth: 20,
-          ariaRole: 'button',
-          ariaLabel: edgeName(edge, (id) => titles.get(id) ?? id, loops.has(edge)),
-          domAttributes: { tabIndex: -1, 'aria-roledescription': 'dependency' },
+          // The lane by the wave of the blocker: arrows from neighbouring waves do not lie on each other.
+          ...(inRow(source, byId.get(edge.to)!) && { type: 'gap', data: { lane: source.column % 3 } }),
+          ariaLabel: edgeName(edge, titleOf, loops.has(edge)),
+          domAttributes: { 'aria-roledescription': 'dependency' },
           ...look(edge, false)
         };
         return { base, own: { ...base, ...look(edge, true) } };
@@ -236,7 +269,7 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
         onOpen(current);
         return true;
       case 'waves.into':
-        if (!current || !childCounts.has(current)) return false;
+        if (!current || !childCounts.get(current)) return false;
         onInto(current);
         return true;
       case 'waves.parent':
@@ -278,11 +311,13 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
         onInit={(instance) => {
           flow.current = instance;
-          void instance.setViewport(firstView(shown, size())).then(() => {
-            reveal(openId);
-            // After a way up or down inside Waves the card takes the focus the removed button or card had.
+          void instance.setViewport(FIRST_VIEW).then(() => {
+            // The open card, after a way up or down inside Waves the one the person came from.
+            reveal(openId ?? (from !== null ? current : null));
+            // There the card takes the focus the removed button or card had.
             if (from !== null && document.activeElement === document.body) requestAnimationFrame(() => focusCard(current));
           });
         }}
@@ -299,15 +334,12 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
         autoPanOnNodeFocus={false}
         zoomOnDoubleClick={false}
         panOnScroll
-        minZoom={0.05}
+        minZoom={MIN_ZOOM}
         maxZoom={2}
         ariaLabelConfig={ARIA}
         onNodeClick={(_, node) => {
           setCurrent(node.id);
           onOpen(node.id);
-        }}
-        onNodeDoubleClick={(_, node) => {
-          if (childCounts.has(node.id)) onInto(node.id);
         }}
         onNodeMouseEnter={(_, node) => setHovered(node.id)}
         onNodeMouseLeave={() => setHovered(null)}

@@ -31,7 +31,7 @@ flowchart LR
   Breadcrumb["Breadcrumb (Molecule)"]
   Breadcrumb -->|"label=Above this item, nowrap=true"| ItemWaves
   Button["Button (Atom)"]
-  Button -->|"label=Zoom out, label=Zoom in, label=Fit"| ItemWaves
+  Button -->|"appearance=outline, label=Zoom out, label=Zoom in"| ItemWaves
   EmptyState["EmptyState (Molecule)"]
   EmptyState -->|"title=Choose an item, message=Waves shows the children of one item., title=This item does not exist."| ItemWaves
   ItemPicker["ItemPicker (Molecule)"]
@@ -39,7 +39,7 @@ flowchart LR
   Stack["Stack (Layout)"]
   Stack --> ItemWaves
   Text["Text (Atom)"]
-  Text -->|"variant=title, truncate=true, variant=body"| ItemWaves
+  Text -->|"variant=title, truncate=true"| ItemWaves
   ValueMenu["ValueMenu (Molecule)"]
   ValueMenu -->|"field=Waves of"| ItemWaves
   WaveCanvas["WaveCanvas (Molecule)"]
@@ -48,6 +48,8 @@ flowchart LR
   WaveLine --> ItemWaves
   WaveList["WaveList (Organism)"]
   WaveList --> ItemWaves
+  WaveLoading["WaveLoading (Molecule)"]
+  WaveLoading --> ItemWaves
   WavesView["WavesView (Page)"]
   ItemWaves --> WavesView
   classDef self stroke-width:3px
@@ -59,7 +61,9 @@ flowchart LR
 
 - The server lays out; the page only draws (`src/lib/waves.ts`, `pkg/waves/layout.go`).
 - A later read that fails keeps the last board and says so: nothing a person was reading goes away.
-- No skeleton cards: after one second the text "Loading waves".
+- No skeleton cards: after one second the text "Loading waves", for the read and for the code of the board.
+- A loop warning names the items of each loop (three at most) and the way out.
+- On a board where nothing matches a search, the line offers "Clear all"; with a filter chip the toolbar already does.
 
 ## Variants
 

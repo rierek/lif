@@ -1,0 +1,62 @@
+import { Meta, Canvas, Controls, ArgTypes } from '@storybook/addon-docs/blocks';
+import * as Stories from './wave-legend.stories';
+
+<Meta of={Stories} />
+
+# WaveLegend
+
+## Purpose
+
+The marks of the Waves board and what they say.
+
+Use it in the help of the board. The keys of the board are in the list of keys, from the interaction map.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  WaveLegend["WaveLegend (Molecule)"]:::self
+  DescriptionList["DescriptionList (Molecule)"]
+  DescriptionList --> WaveLegend
+  Icon["Icon (Atom)"]
+  Icon --> WaveLegend
+  Stack["Stack (Layout)"]
+  Stack -->|"direction=row, align=center"| WaveLegend
+  Text["Text (Atom)"]
+  Text -->|"variant=body"| WaveLegend
+  HelpDialog["HelpDialog (Organism)"]
+  WaveLegend --> HelpDialog
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Each sample draws the look of the card or arrow it stands for (beans-hr5l, build contract `waves-graph.md` section 9).
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+The samples are hidden from a screen reader; the text beside them names the look.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

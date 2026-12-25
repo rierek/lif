@@ -89,7 +89,7 @@ flowchart LR
   ItemTable["ItemTable (Organism)"]
   Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
   ItemWaves["ItemWaves (Organism)"]
-  Text -->|"variant=title, truncate=true, variant=body"| ItemWaves
+  Text -->|"variant=title, truncate=true"| ItemWaves
   PaletteFlow["PaletteFlow (Page)"]
   Text -->|"variant=meta"| PaletteFlow
   PaletteItem["PaletteItem (Page)"]
@@ -132,8 +132,12 @@ flowchart LR
   Text -->|"variant=description, variant=id, tone=dim"| TrashList
   WaveCanvas["WaveCanvas (Molecule)"]
   Text -->|"variant=label, variant=meta"| WaveCanvas
+  WaveLegend["WaveLegend (Molecule)"]
+  Text -->|"variant=body"| WaveLegend
   WaveLine["WaveLine (Molecule)"]
   Text -->|"variant=meta, truncate=true"| WaveLine
+  WaveLoading["WaveLoading (Molecule)"]
+  Text -->|"variant=body, role=status"| WaveLoading
   WriteNotice["WriteNotice (Molecule)"]
   Text -->|"variant=description"| WriteNotice
   classDef self stroke-width:3px

@@ -1,5 +1,5 @@
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
-import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useRef, useState, type ReactNode } from 'react';
 import { ItemPicker } from '@/components/item-picker/item-picker';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
 import { Alert } from '@/components/ui/alert';
@@ -11,19 +11,20 @@ import { Text } from '@/components/ui/text';
 import { ValueMenu } from '@/components/ui/value-menu';
 import { WaveLine } from '@/components/waves/wave-line';
 import { WaveList } from '@/components/waves/wave-list';
+import { WaveLoading } from '@/components/waves/wave-loading';
 import type { WaveCanvasHandle } from '@/components/waves/wave-canvas';
 import { fetchItemIds, type FetchIds } from '@/lib/item-ids';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useSnapshot } from '@/lib/use-items';
 import type { WavesData, WavesProblem } from '@/lib/use-waves';
-import { loopEdges, summary } from '@/lib/waves';
+import { loopsOf, loopWarning, summary } from '@/lib/waves';
 
 // The board and React Flow load with the first board that is shown, never on a phone.
 const WaveCanvas = lazyPart(() => import('@/components/waves/wave-canvas').then((m) => m.WaveCanvas));
 
-/** A read that takes longer says so; a faster one only shows its board. */
-const SLOW_MS = 1000;
+/** The least the board takes, so a low window (a phone on its side) does not scroll the page. */
+const LEAST_BOARD = 96;
 
 export interface ItemWavesProps {
   /** The item whose children the board shows; `null`: none is chosen yet. */
@@ -40,6 +41,8 @@ export interface ItemWavesProps {
   matched: ReadonlySet<string> | null;
   /** What the list says when the filter leaves no card. */
   nothing: ReactNode;
+  /** "Clear all" above a board on which nothing matches; none while the toolbar has one. */
+  onClear?: () => void;
   /** The item open in the drawer. */
   openId: string | null;
   /** The root the board had before this one: after "up one level" its card is the current one. */
@@ -63,21 +66,12 @@ export interface ItemWavesProps {
 }
 
 /** The Waves view of one item in every state: the line above the board, then the board (a list on a phone) or what stands in its place. */
-export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothing, openId, from, critical, redundant, onTogglePath, onRoot, onOpen, onEscape, onNewChild, newChildOff }: ItemWavesProps) {
+export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothing, onClear, openId, from, critical, redundant, onTogglePath, onRoot, onOpen, onEscape, onNewChild, newChildOff }: ItemWavesProps) {
   const { rows } = useSnapshot();
-  const [slow, setSlow] = useState(false);
   const [area, setArea] = useState<HTMLDivElement | null>(null);
-  const room = useRoomBelow(area);
+  const room = useRoomBelow(area, LEAST_BOARD);
   const canvas = useRef<WaveCanvasHandle>(null);
   const loading = root !== null && !data && !problem;
-  useEffect(() => {
-    if (!loading) return;
-    const timer = setTimeout(() => setSlow(true), SLOW_MS);
-    return () => {
-      clearTimeout(timer);
-      setSlow(false);
-    };
-  }, [loading, root]);
 
   const parents = scopableIds(rows.values());
   // The picker offers only items with children: the server selects by text, the store knows who has children.
@@ -100,13 +94,19 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
   const board = data?.board;
   const empty = board?.nodes.length === 0;
   const cards = board && matched ? board.nodes.filter((node) => matched.has(node.item.id)).length : null;
+  const onPath = board && critical ? board.nodes.filter((node) => node.critical).length : 0;
+  const titles = new Map(board?.nodes.map((node) => [node.item.id, node.item.title]));
+  const loops = board ? loopsOf(board) : [];
+  // A phone shows only the way up: its line has no room for the whole trail.
+  const above = phone ? trail.slice(-1) : trail;
 
   const drawn = board && !empty && !phone;
 
   return (
     <Stack gap={2}>
       <WaveLine
-        trail={trail.length > 0 && <Breadcrumb label="Above this item" items={trail} nowrap />}
+        trail={above.length > 0 && <Breadcrumb label="Above this item" items={above} nowrap />}
+        keepTrail={phone}
         root={
           siblings.length > 1 ? (
             <ValueMenu field="Waves of" value={root} choices={siblings.map((row) => ({ value: row.id, label: row.title }))} onPick={onRoot}>
@@ -121,6 +121,16 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
           )
         }
         note={board && !empty ? summary(board) : undefined}
+        path={onPath ? `Critical path: ${onPath} ${onPath === 1 ? 'item' : 'items'}` : undefined}
+        clear={
+          drawn &&
+          cards === 0 &&
+          onClear && (
+            <Button appearance="outline" onClick={onClear}>
+              Clear all
+            </Button>
+          )
+        }
         zoom={
           drawn && (
             <>
@@ -131,11 +141,7 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
         }
         fit={drawn && <Button icon={Maximize} label="Fit" aria-keyshortcuts="f" onClick={() => canvas.current?.fit()} />}
       />
-      {loading && slow && (
-        <Text variant="body" role="status">
-          Loading waves
-        </Text>
-      )}
+      {loading && <WaveLoading key={root} />}
       {problem === 'unreachable' && !board && (
         <Alert appearance="banner" data-testid="waves-failed" actions={<Button appearance="outline" onClick={onRetry}>Try again</Button>}>
           The waves could not be loaded.
@@ -146,9 +152,9 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
           The waves may be out of date.
         </Alert>
       )}
-      {board && loopEdges(board).size > 0 && (
+      {loops.length > 0 && (
         <Alert appearance="banner" tone="warning" data-testid="waves-loop">
-          Some items block each other in a loop.
+          {loops.map((loop) => loopWarning(loop.map((id) => titles.get(id)!))).join(' ')}
         </Alert>
       )}
       {empty ? (
@@ -171,7 +177,7 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
         // The canvas fills the rest of the window, so the page does not scroll.
         <Stack ref={setArea}>
           {room && (
-            <Suspense fallback={null}>
+            <Suspense fallback={<WaveLoading />}>
               <WaveCanvas
                 key={root}
                 ref={canvas}

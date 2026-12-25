@@ -49,12 +49,137 @@ export function loopEdges(board: Board): Set<WaveEdge> {
   return new Set(board.edges.filter((edge) => edge.hidden && column.get(edge.to)! <= column.get(edge.from)!));
 }
 
+/** How many links another chain already says: the hidden ones that close no loop. */
+export const redundantCount = (board: Board) => board.edges.filter((edge) => edge.hidden).length - loopEdges(board).size;
+
 /** The line beside the root: "4 waves · 1 redundant", or "No dependencies yet". */
 export function summary(board: Board): string {
   if (board.edges.length === 0) return 'No dependencies yet';
   const waves = wavesOf(board).filter((wave) => !wave.loose).length;
-  const redundant = board.edges.filter((edge) => edge.hidden).length - loopEdges(board).size;
+  const redundant = redundantCount(board);
   return `${waves} ${waves === 1 ? 'wave' : 'waves'}${redundant ? ` · ${redundant} redundant` : ''}`;
+}
+
+/**
+ * The loops of the board: each a set of cards that all block each other over some chain of links (a strongly connected component),
+ * or one card that blocks itself. Cards and loops are in board order.
+ */
+export function loopsOf({ nodes, edges }: Board): string[][] {
+  const next = new Map<string, string[]>();
+  const self = new Set<string>();
+  for (const { from, to } of edges) {
+    if (from === to) self.add(from);
+    const list = next.get(from);
+    if (list) list.push(to);
+    else next.set(from, [to]);
+  }
+  // Tarjan: the second number of a card is the earliest one still on the stack that it reaches.
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: string[] = [];
+  const stacked = new Set<string>();
+  const group = new Map<string, number>();
+  let groups = 0;
+  const visit = (id: string) => {
+    index.set(id, index.size);
+    low.set(id, index.get(id)!);
+    stack.push(id);
+    stacked.add(id);
+    for (const to of next.get(id) ?? []) {
+      if (!index.has(to)) {
+        visit(to);
+        low.set(id, Math.min(low.get(id)!, low.get(to)!));
+      } else if (stacked.has(to)) low.set(id, Math.min(low.get(id)!, index.get(to)!));
+    }
+    if (low.get(id) !== index.get(id)) return;
+    const members = stack.splice(stack.indexOf(id));
+    for (const member of members) stacked.delete(member);
+    if (members.length > 1 || self.has(id)) {
+      for (const member of members) group.set(member, groups);
+      groups++;
+    }
+  };
+  for (const node of nodes) if (!index.has(node.item.id)) visit(node.item.id);
+  const loops = new Map<number, string[]>();
+  for (const { item } of nodes) {
+    const at = group.get(item.id);
+    if (at === undefined) continue;
+    const loop = loops.get(at);
+    if (loop) loop.push(item.id);
+    else loops.set(at, [item.id]);
+  }
+  return [...loops.values()];
+}
+
+/** What the warning says about one loop: its items by name (three at most) and the way out. */
+export function loopWarning(titles: readonly string[]): string {
+  const names = titles.slice(0, 3).map((title) => `“${title}”`);
+  if (titles.length === 1) return `${names[0]} blocks itself in a loop. Remove this link.`;
+  const last = titles.length > 3 ? `${titles.length - 3} more` : names.pop()!;
+  return `${names.join(', ')} and ${last} block each other in a loop. Remove one of these links.`;
+}
+
+interface Linked {
+  id: string;
+  parentId?: string | null;
+  status: string;
+  blockedByIds: readonly string[];
+  blockingIds: readonly string[];
+}
+
+/**
+ * The cards with an unfinished blocker outside the board: a blocker of the card, or of an item above the board, that is neither a
+ * card nor inside one. `rows` holds the items; a card the store does not hold (an archived one) counts with its own links.
+ */
+export function blockedFromOutside({ nodes }: Board, rows: ReadonlyMap<string, Linked>, finished: (status: string) => boolean): Set<string> {
+  const cards = new Map<string, Linked>(nodes.map((node) => [node.item.id, node.item]));
+  const find = (id: string) => rows.get(id) ?? cards.get(id);
+  /** The item and the items above it; the set ends a parent cycle in the files. */
+  const chain = (id: string | null | undefined) => {
+    const seen = new Set<string>();
+    while (id && !seen.has(id)) {
+      seen.add(id);
+      id = find(id)?.parentId;
+    }
+    return seen;
+  };
+  const above = chain(nodes[0]?.item.parentId);
+  const out = new Set<string>();
+  let all = false;
+  const link = (from: string, to: string) => {
+    if (!cards.has(to) && !above.has(to)) return;
+    const blocker = find(from);
+    if (!blocker || finished(blocker.status) || [...chain(from)].some((id) => cards.has(id))) return;
+    if (cards.has(to)) out.add(to);
+    else all = true;
+  };
+  for (const items of [rows.values(), [...cards.values()].filter((card) => !rows.has(card.id))]) {
+    for (const item of items) {
+      for (const from of item.blockedByIds) link(from, item.id);
+      for (const to of item.blockingIds) link(item.id, to);
+    }
+  }
+  return all ? new Set(cards.keys()) : out;
+}
+
+/** An arrow along one row that jumps over a wave or runs backward: it goes through the gap below its row, not behind the cards. */
+export const inRow = (from: Pick<WaveNode, 'column' | 'row'>, to: Pick<WaveNode, 'column' | 'row'>) =>
+  from.row === to.row && (to.column > from.column + 1 || to.column <= from.column);
+
+/**
+ * The SVG path of such an arrow from the right side of one card (`sx`, `sy`) to the left side of another (`tx`, `ty`). `lane`
+ * (0 to 2) sets the arrows of one gap apart.
+ */
+export function gapPath(sx: number, sy: number, tx: number, ty: number, lane: number): string {
+  const r = 8;
+  const out = sx + 12;
+  const into = tx - 20;
+  const gap = sy + CARD.height / 2 + 4 + lane * 4;
+  const step = into > out ? r : -r;
+  return (
+    `M${sx},${sy} H${out - r} Q${out},${sy} ${out},${sy + r} V${gap - r} Q${out},${gap} ${out + step},${gap}` +
+    ` H${into - step} Q${into},${gap} ${into},${gap - r} V${ty + r} Q${into},${ty} ${into + r},${ty} H${tx}`
+  );
 }
 
 /** The node of `column` whose row is nearest to `row`; of two as near, the upper one. */
@@ -98,7 +223,7 @@ interface Pane {
 }
 
 const EDGE = 16;
-const MIN_ZOOM = 0.05;
+export const MIN_ZOOM = 0.05;
 
 /** The lanes of the board in board coordinates. */
 export function boardBounds({ nodes }: Board) {
@@ -114,11 +239,8 @@ export function fitView(board: Board, pane: Pane): Viewport {
   return { zoom, x: (pane.width - bounds.width * zoom) / 2 - bounds.x * zoom, y: (pane.height - bounds.height * zoom) / 2 - bounds.y * zoom };
 }
 
-/** The first look at a board: all of it while it stays readable (zoom 0.6 or more), else its top left corner at 0.8. */
-export function firstView(board: Board, pane: Pane): Viewport {
-  const fit = fitView(board, pane);
-  return fit.zoom >= 0.6 ? fit : { zoom: 0.8, x: EDGE + LANE_PAD * 0.8, y: EDGE };
-}
+/** The first look at a board: its top left corner at full size, so the text is read; Fit shows the whole board. */
+export const FIRST_VIEW: Viewport = { x: EDGE + LANE_PAD, y: EDGE, zoom: 1 };
 
 /**
  * The view that brings a card into the pane at the same zoom: an axis on which the card is cut centres it, the other stays where it
@@ -133,9 +255,9 @@ export function intoView(node: Pick<WaveNode, 'column' | 'row'>, { x, y, zoom }:
 }
 
 /** What a card says to a screen reader: the card, its wave, its direct links and what marks it. */
-export function cardName(node: WaveNode, facts: { wave: string; waitsFor: number; blocks: number; critical: boolean; outside: boolean; matches: boolean }): string {
+export function cardName(node: WaveNode, facts: { wave: string; waitsFor: number; blocks: number; critical: boolean; loop: boolean; outside: boolean; matches: boolean }): string {
   const { id, title, status } = node.item;
-  const marks = [facts.critical && 'critical path', facts.outside && 'blocked from outside', !facts.matches && 'does not match the filter'].filter(Boolean);
+  const marks = [facts.critical && 'critical path', facts.loop && 'in a loop', facts.outside && 'blocked from outside', !facts.matches && 'does not match the filter'].filter(Boolean);
   return [`${id}: ${title} (${status})`, facts.wave.toLowerCase(), `waits for ${facts.waitsFor}`, `blocks ${facts.blocks}`, ...marks].join(', ');
 }
 

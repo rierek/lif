@@ -1,0 +1,19 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { WaveLegend } from './wave-legend';
+
+const meta = {
+  title: 'Molecules/WaveLegend',
+  component: WaveLegend,
+  parameters: { layout: 'padded' }
+} satisfies Meta<typeof WaveLegend>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** The marks of the board, each beside its meaning. */
+export const Default: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Red frame and dashed red line: these items block each other.')).toBeVisible();
+  }
+};

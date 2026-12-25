@@ -51,7 +51,7 @@ type Story = StoryObj<typeof meta>;
 /** The waves of an item: the line with its title and the count, and the board. */
 export const Default: Story = {
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText('4 waves · 1 redundant')).toBeVisible();
+    await expect(await canvas.findByTitle('4 waves · 1 redundant · Critical path: 4 items')).toBeVisible();
     await expect(await canvas.findByText('Send the invitations')).toBeInTheDocument();
   }
 };
@@ -101,11 +101,13 @@ export const stateStale: Story = {
   }
 };
 
-/** The files hold a loop: the board is drawn and a warning names it. */
+/** The files hold a loop: the board is drawn and a warning names its items and the way out. */
 export const stateLoop: Story = {
   args: { data: { root, board: loop } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Some items block each other in a loop.');
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      '“Sign up the food stalls”, “Draw the floor plan with every stall, the stage and the two exits”, “Send the invitations” and 1 more block each other in a loop. Remove one of these links.'
+    );
   }
 };
 
@@ -121,7 +123,7 @@ export const stateNoChildren: Story = {
 
 /** Children without any link between them: the waves as the server sends them. */
 export const stateNoDependencies: Story = {
-  args: { data: { root, board: { nodes: board.nodes, edges: [] } } },
+  args: { data: { root, board: { nodes: board.nodes.map((node) => ({ ...node, critical: false })), edges: [] } } },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('No dependencies yet')).toBeVisible();
   }

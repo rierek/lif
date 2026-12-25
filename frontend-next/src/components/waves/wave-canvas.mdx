@@ -40,7 +40,10 @@ flowchart LR
 ## Decisions & Information
 
 - Positions come from the server; the library only pans, zooms and draws the arrows. Cards cannot be moved.
-- First view: all of it when that needs zoom 0.6 or more, else 0.8 from the top left. A new layout or an opened drawer keeps zoom and place and only brings the open or focused card into view.
+- First view: full size from the top left, so the text is read; Fit shows all. A new layout or an opened drawer keeps zoom and place and only brings the open or focused card into view.
+- An arrow along one row that jumps over a wave or runs backward goes through the gap below the row (`inRow`, `gapPath`); all others are the default curves.
+- A click opens the card. There is no double click: the drawer moves or covers the card after the first one. `o`, `W`, the item menu and the palette go into it.
+- "Waits for" and "blocks" count direct links; a link that only items inside two cards say does not count.
 - A layout that arrives during a drag waits for the drop.
 - The credit link of React Flow stays.
 
@@ -55,6 +58,20 @@ Redundant dependencies are drawn, dashed.
 #### Preview
 
 <Canvas of={Stories.varRedundant} />
+
+#### Decisions & Information
+
+None.
+
+### AlongRow
+
+#### Purpose
+
+An arrow along one row that jumps over a wave, below the cards.
+
+#### Preview
+
+<Canvas of={Stories.varAlongRow} />
 
 #### Decisions & Information
 
@@ -80,7 +97,7 @@ None.
 
 #### Purpose
 
-A loop in the files.
+A loop in the files: every card of it has the danger frame and says "in a loop".
 
 #### Preview
 
@@ -120,7 +137,7 @@ None.
 
 ## Accessibility
 
-The board is one tab stop, the current card; arrows move between cards, Home and End jump, Enter or Space opens, `o` goes into a card, Backspace goes up, `f` fits and `c` switches the critical path. The board is named "Waves of" and the title; a card names its wave, direct links and marks; an arrow says what blocks what. Lanes are hidden from a screen reader.
+The board is one tab stop, the current card; arrows move between cards, Home and End jump, Enter or Space opens, `o` goes into a card, Backspace goes up, `f` fits and `c` switches the critical path. The board is named "Waves of" and the title; a card names its wave, direct links and marks; an arrow says what blocks what and takes no focus. Lanes are hidden from a screen reader.
 
 ## Properties
 

@@ -4,11 +4,11 @@ import type { RefObject } from 'react';
 /** The least a table scrolls in, so a tall facet bar never leaves it a sliver. */
 const LEAST = 192;
 
-/** The room from the top of `el` to the end of the page's main area: the window height, less the top and the bottom padding of `main`. */
-function roomBelow(el: HTMLElement): number {
+/** The room from the top of `el` to the end of the page's main area: the window height, less the top and the bottom padding of `main`; `least` at the least. */
+function roomBelow(el: HTMLElement, least = LEAST): number {
   const reserve = parseFloat(getComputedStyle(el.closest('main') ?? document.body).paddingBottom) || 0;
   const top = el.getBoundingClientRect().top + window.scrollY;
-  return Math.max(LEAST, Math.floor(window.innerHeight - top - reserve));
+  return Math.max(least, Math.floor(window.innerHeight - top - reserve));
 }
 
 /**
@@ -31,11 +31,11 @@ export function useFillHeight(root: RefObject<HTMLElement | null>, fallback: str
 }
 
 /** The height from the top of `el` (the column of the drawer) to the end of the main area, so a panel in it ends inside the window. `null` until `el` is drawn. */
-export function useRoomBelow(el: HTMLElement | null): string | null {
+export function useRoomBelow(el: HTMLElement | null, least?: number): string | null {
   const [px, setPx] = useState<number | null>(null);
   const fit = useCallback(() => {
-    if (el) setPx(roomBelow(el));
-  }, [el]);
+    if (el) setPx(roomBelow(el, least));
+  }, [el, least]);
   useLayoutEffect(fit);
   useEffect(() => {
     window.addEventListener('resize', fit);

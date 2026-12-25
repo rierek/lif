@@ -55,11 +55,29 @@ test.describe('waves on a desktop', () => {
     await expect(card(page, ids.thanks)).toHaveAttribute('aria-label', `${ids.thanks}: Thank the volunteers (todo), not linked, waits for 0, blocks 0`);
     await expect(card(page, ids.stalls)).toContainText('Sign up the stalls');
     await expect(card(page, ids.stalls)).toContainText(ids.stalls);
-    // Critical path: width and colour, on arrows and cards.
-    await expect(arrow(page, 'Sign up the stalls blocks Draw the floor plan').locator('.react-flow__edge-path')).toHaveCSS('stroke-width', '3px');
-    await expect(arrow(page, 'Book the hall blocks Order the chairs').locator('.react-flow__edge-path')).toHaveCSS('stroke-width', '1.5px');
+    // Critical path: width and colour, on arrows and cards, and named on the line.
+    const critical = arrow(page, 'Sign up the stalls blocks Draw the floor plan').locator('.react-flow__edge-path');
+    const plain = arrow(page, 'Book the hall blocks Order the chairs').locator('.react-flow__edge-path');
+    await expect(critical).toHaveCSS('stroke-width', '3px');
+    await expect(plain).toHaveCSS('stroke-width', '1.5px');
     await expect(card(page, ids.plan).locator('[data-card]')).toHaveCSS('border-top-width', '2px');
     await expect(card(page, ids.chairs).locator('[data-card]')).toHaveCSS('border-top-width', '1px');
+    const brand = await card(page, ids.plan).locator('[data-card]').evaluate((el) => getComputedStyle(el).borderTopColor);
+    await expect(critical).toHaveCSS('stroke', brand);
+    await expect(plain).not.toHaveCSS('stroke', brand);
+    await expect(page.getByTestId('wave-line')).toContainText(/Critical path: \d items/);
+    // An arrow is no button and takes no focus.
+    await expect(page.locator('.react-flow__edge[role="button"], .react-flow__edge[tabindex]')).toHaveCount(0);
+    // The arrows of the hovered card stand out, also those off the path.
+    await card(page, ids.chairs).hover();
+    await expect(plain).toHaveCSS('stroke-width', '2px');
+    await page.mouse.move(0, 0);
+    await expect(plain).toHaveCSS('stroke-width', '1.5px');
+    await card(page, ids.chairs).focus();
+    await expect(plain).toHaveCSS('stroke-width', '2px');
+    await card(page, ids.chairs).blur();
+    // The board starts at full size.
+    expect(await transform(page)).toContain('scale(1)');
     // The redundant link is not drawn.
     await expect(page.locator('.react-flow__edge')).toHaveCount(4);
     await expect(page.getByRole('button', { name: 'View: Waves' })).toBeVisible();
@@ -159,6 +177,8 @@ test.describe('waves on a desktop', () => {
     await expect.poll(() => focusedId(page)).toBe(lower);
     await page.keyboard.press('ArrowUp');
     await expect.poll(() => focusedId(page)).toBe(upper);
+    // The last wave lies past the right edge at full size: the key brings its card into view.
+    await expect(card(page, ids.invite)).not.toBeInViewport({ ratio: 1 });
     await page.keyboard.press('End');
     await expect.poll(() => focusedId(page)).toBe(ids.invite);
     await expect(card(page, ids.invite)).toBeInViewport({ ratio: 1 });
@@ -186,6 +206,8 @@ test.describe('waves on a desktop', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.keyboard.press('?');
     await expect(page.getByRole('heading', { name: 'Keys of Waves' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Waves', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText('Red frame and dashed red line');
   });
 
   test('the board is one tab stop between the line and the drawer; the drawer takes the focus and Escape closes a menu first', async ({ lif, app, page }) => {
@@ -253,11 +275,83 @@ test.describe('waves on a desktop', () => {
     await expect(card(page, ids.plan)).toHaveAttribute('aria-label', /does not match the filter$/);
     await expect(card(page, ids.chairs)).not.toHaveAttribute('aria-label', /does not match/);
     await expect(card(page, ids.plan).locator('[data-card]')).toHaveClass(/text-text-dim/);
+    // On the critical path too: a card that does not match loses its frame.
+    await expect(card(page, ids.plan)).toHaveAttribute('aria-label', /critical path/);
+    await expect(card(page, ids.plan).locator('[data-card]')).toHaveCSS('border-top-width', '1px');
     await expect(page.locator(`.react-flow__node[data-id="${ids.plan}"]`)).toHaveAttribute('style', before!);
     await expect(page.locator('[data-slot="result"]').first()).toHaveText('1 of 6');
     await card(page, ids.plan).focus();
     await page.keyboard.press('Escape');
     await expect(card(page, ids.plan)).not.toHaveAttribute('aria-label', /does not match/);
+
+    // Nothing matches: one button takes the search away and keeps the board.
+    await app.goto(waves(ids.fair, '&q=zzzz'));
+    await expect(page.locator('[data-slot="result"]').first()).toHaveText('0 of 6');
+    await page.getByRole('button', { name: 'Clear all' }).click();
+    await expect(card(page, ids.plan)).not.toHaveAttribute('aria-label', /does not match/);
+    expect(new URL(page.url()).searchParams.get('q')).toBeNull();
+    expect(new URL(page.url()).searchParams.get('scope')).toBe(ids.fair);
+  });
+
+  test('an archived card is matched and counted like any other', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await lif.stopServer();
+    lif.run(['archive']);
+    await lif.startServer();
+    await app.goto(waves(ids.fair, '&q=hall'));
+    await expect(card(page, ids.plan)).toHaveAttribute('aria-label', /does not match the filter$/);
+    await expect(card(page, ids.hall)).not.toHaveAttribute('aria-label', /does not match/);
+    await expect(page.locator('[data-slot="result"]').first()).toHaveText('1 of 6');
+  });
+
+  test('a card that waits for an item off the board says so, also when a card blocks it too', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    const permit = await lif.create('Get the permit');
+    lif.run(['update', ids.plan, '--blocked-by', permit]);
+    await app.goto(waves(ids.fair));
+    await expect(card(page, ids.plan)).toHaveAttribute('aria-label', /blocked from outside/);
+    await expect(card(page, ids.plan).getByTestId('blocked')).toBeVisible();
+    // Sign up the stalls waits for a finished card only, Send the invitations for a card on the board.
+    await expect(card(page, ids.invite)).not.toHaveAttribute('aria-label', /blocked from outside/);
+    await expect(card(page, ids.invite).getByTestId('blocked')).toHaveCount(0);
+  });
+
+  test('a layout that arrives while the board is dragged waits for the drop', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await app.goto(waves(ids.fair));
+    await expect(card(page, ids.chairs)).toHaveAttribute('aria-label', /wave 2/);
+    const pane = (await canvas(page).boundingBox())!;
+    await page.mouse.move(pane.x + 40, pane.y + pane.height - 60);
+    await page.mouse.down();
+    await page.mouse.move(pane.x + 80, pane.y + pane.height - 80, { steps: 4 });
+    lif.run(['update', ids.chairs, '--blocked-by', ids.invite]);
+    // The line shows that the new layout is here; the cards stay as they were.
+    await expect(page.getByTestId('wave-line')).toContainText('5 waves');
+    await expect(card(page, ids.chairs)).toHaveAttribute('aria-label', /wave 2/);
+    await page.mouse.up();
+    await expect(card(page, ids.chairs)).toHaveAttribute('aria-label', /wave 5/);
+  });
+
+  test('a low window, a phone on its side, does not scroll the page', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await app.goto(waves(ids.fair));
+    await expect(card(page, ids.invite)).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0);
+  });
+
+  test('says that it loads while the code of the board is on its way', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    let arrive = () => {};
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route(/wave-canvas-[\w-]+\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await app.goto(waves(ids.fair));
+    await expect(page.getByRole('status').filter({ hasText: 'Loading waves' })).toBeVisible();
+    arrive();
+    await expect(card(page, ids.invite)).toBeVisible();
   });
 
   test('a changed file moves the board without a reload, with the focus on the same item', async ({ lif, app, page }) => {
@@ -338,12 +432,20 @@ test.describe('waves on a phone', () => {
     await app.goto(waves(ids.fair));
     const list = page.getByTestId('wave-list');
     await expect(list.getByRole('heading')).toHaveText(['Wave 1(1)', 'Wave 2(2)', 'Wave 3(1)', 'Wave 4(1)', 'Not linked(1)']);
-    await expect(list.getByRole('row', { name: /Sign up the stalls/ })).toContainText('Critical path');
+    // In words, not as an icon alone.
+    await expect(list.getByRole('row', { name: /Sign up the stalls/ }).getByText('Critical path')).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(scripts.filter((path) => path.includes('wave-canvas'))).toEqual([]);
     await expect(page.getByRole('button', { name: 'Zoom in' })).toHaveCount(0);
     await list.getByRole('row', { name: /Order the chairs/ }).click();
     await expect(page.getByRole('dialog')).toContainText('Order the chairs');
+  });
+
+  test('the line links to the parent, also after a deep link', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await app.goto(waves(ids.stalls));
+    await page.getByRole('navigation', { name: 'Above this item' }).getByRole('button', { name: 'Spring fair' }).click();
+    await expect(page.getByTestId('wave-list').getByRole('row', { name: /Sign up the stalls/ })).toBeVisible();
   });
 });
 
@@ -356,7 +458,7 @@ test.describe('waves settings', () => {
     await expect(page.locator('.react-flow__edge')).toHaveCount(4);
     const setting = (name: string) => page.getByRole('menuitemcheckbox', { name });
     await page.getByRole('button', { name: 'View settings' }).click();
-    await setting('Redundant dependencies').click();
+    await setting('Redundant dependencies (1)').click();
     const redundant = arrow(page, 'Book the hall blocks Draw the floor plan, redundant');
     await expect(redundant.locator('.react-flow__edge-path')).toHaveCSS('stroke-dasharray', '6px, 4px');
     await expect.poll(() => page.url()).toContain('redundant=1');
@@ -369,5 +471,11 @@ test.describe('waves settings', () => {
     await expect(page.locator('.react-flow__edge')).toHaveCount(5);
     await page.reload();
     await expect(page.locator('.react-flow__edge')).toHaveCount(5);
+    // A board without a redundant link offers no switch for it.
+    await app.goto(waves(ids.stalls));
+    await expect(card(page, ids.bakery)).toBeVisible();
+    await page.getByRole('button', { name: 'View settings' }).click();
+    await expect(setting('Critical path')).toBeVisible();
+    await expect(setting('Redundant dependencies')).toHaveCount(0);
   });
 });

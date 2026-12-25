@@ -11,7 +11,7 @@ export interface ItemCardProps {
   item: { id: string; title: string; type: string; status: string };
   /** How many children it has; none shown without one or while the store does not know them. */
   childCount?: number;
-  /** It is blocked and no unfinished card beside it says by what. */
+  /** It is blocked by an item that is not on the board. */
   outside?: boolean;
   /** Open in the drawer. */
   open?: boolean;
@@ -19,28 +19,34 @@ export interface ItemCardProps {
   critical?: boolean;
   /** Part of a loop of links. */
   loop?: boolean;
-  /** Done, or not matched by a search or filter: it recedes by colour. */
+  /** Done: it recedes by colour, its frame only off the critical path. */
   dim?: boolean;
+  /** Not matched by a search or filter: it recedes, also on the critical path. */
+  filtered?: boolean;
 }
 
-// The frame and ground of a card: the first that holds wins (beans-hr5l, build contract section 2). No look uses opacity.
-const frame = ({ loop, open, critical, dim }: Omit<ItemCardProps, 'item'>) =>
+const QUIET = 'border border-border bg-group';
+
+// The frame and ground of a card: the first that holds wins (beans-hr5l, build contract sections 2 and 9). No look uses opacity.
+const frame = ({ loop, open, filtered, critical, dim }: Omit<ItemCardProps, 'item'>) =>
   loop
     ? 'border-2 border-status-danger bg-group'
     : open
       ? 'border-2 border-text-dim bg-inset'
-      : critical
-        ? 'border-2 border-brand bg-group'
-        : dim
-          ? 'border border-border bg-group'
-          : 'border border-border-strong bg-group hover:bg-tile';
+      : filtered
+        ? QUIET
+        : critical
+          ? 'border-2 border-brand bg-group'
+          : dim
+            ? QUIET
+            : 'border border-border-strong bg-group hover:bg-tile';
 
 /** One item as a card of 240 by 80 px: type, ID and status, then two lines of title. It is no button itself; its host is. */
-export function ItemCard({ item, childCount, outside = false, open = false, critical = false, loop = false, dim = false }: ItemCardProps) {
+export function ItemCard({ item, childCount, outside = false, open = false, critical = false, loop = false, dim = false, filtered = false }: ItemCardProps) {
   // A loop or the open card keeps its normal text.
-  const faded = dim && !loop && !open;
+  const faded = (dim || filtered) && !loop && !open;
   return (
-    <div data-card={item.id} className={cn('flex h-20 w-60 flex-col justify-center overflow-hidden rounded-md px-2 text-left', frame({ loop, open, critical, dim }), faded && 'text-text-dim')}>
+    <div data-card={item.id} className={cn('flex h-20 w-60 flex-col justify-center overflow-hidden rounded-md px-2 text-left', frame({ loop, open, filtered, critical, dim }), faded && 'text-text-dim')}>
       <div className="flex h-5 items-center gap-1.5">
         <TypeGlyph type={item.type} dim={faded} />
         <Text variant="id" tone="dim">

@@ -102,7 +102,7 @@ export function ItemsPage() {
   const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]));
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.
-  const [counted, setCounted] = useState<RoadmapCount | null>(null);
+  const [counted, setCounted] = useState<(RoadmapCount & { redundant?: number }) | null>(null);
   const count = ((roadmap || waves) && counted) || { rows: found.rows, total: all.size };
   const blocked = useBlockedIds();
   const blocking = useMemo(() => blockingIds([...all.values()], (status) => workflow.status(status).archive), [all, workflow]);
@@ -231,7 +231,9 @@ export function ItemsPage() {
                     ? [
                         { label: 'Critical path', checked: page.path, onChange: (on) => setSettings({ path: on }) },
                         // A list has no arrows to draw.
-                        ...(sheet.desk ? [{ label: 'Redundant dependencies', checked: page.redundant, onChange: (on: boolean) => setSettings({ redundant: on }) }] : [])
+                        ...(sheet.desk && (page.redundant || counted?.redundant)
+                          ? [{ label: `Redundant dependencies (${counted?.redundant ?? 0})`, checked: page.redundant, onChange: (on: boolean) => setSettings({ redundant: on }) }]
+                          : [])
                       ]
                     : roadmap
                     ? [
@@ -250,7 +252,7 @@ export function ItemsPage() {
               <WavesView
                 state={state}
                 onChange={change}
-                found={found.rows}
+                found={found.ids}
                 settings={page}
                 onSettings={setSettings}
                 itemId={sheet.itemId}

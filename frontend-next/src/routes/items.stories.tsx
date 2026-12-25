@@ -47,7 +47,7 @@ export const varWaves: Story = {
   parameters: { app: { url: '/items?view=waves&scope=demo-e002' }, a11y: CARD_NAME_A11Y },
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole('button', { name: 'View: Waves' }, LAZY)).toBeInTheDocument();
-    await expect(await canvas.findByText('2 waves', {}, LAZY)).toBeVisible();
+    await expect(await canvas.findByText(/^2 waves/, {}, LAZY)).toBeVisible();
     await expect(await canvas.findByText('Search and facets', {}, LAZY)).toBeInTheDocument();
     await expect(canvas.queryByTestId('scope')).toBeNull();
     await expect(canvas.queryByRole('button', { name: /^Sort/ })).toBeNull();

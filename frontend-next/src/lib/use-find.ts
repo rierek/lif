@@ -14,6 +14,8 @@ const idSets = createIdSetStore((filter, sink) =>
 export interface Found {
   /** The rows to show: the live rows the server's ID set names, in its order; all rows while no filter is on. */
   rows: readonly Row[];
+  /** That ID set, which also names items the store does not hold (archived ones); none while no filter is on or answered. */
+  ids: readonly string[] | undefined;
   /** The server's error for the current filter; `rows` is the last good result. */
   error: string | undefined;
   /** A filter is on and the server has not answered yet. */
@@ -39,5 +41,5 @@ export function useFound(filter: ItemFilter | undefined): Found {
   }, [key]);
   useEffect(() => () => idSets.stop(), []);
   const rows = useMemo(() => (ids ? narrow(all, ids) : [...all.values()]), [all, ids]);
-  return { rows, error, pending };
+  return { rows, ids, error, pending };
 }

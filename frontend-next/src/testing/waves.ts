@@ -75,9 +75,10 @@ export function boardOf(rows: readonly ItemRowFragment[], root: string, critical
 
 /**
  * For stories with the board: the accessible name of a card is "<id>: <title> (<status>)" and its marks, as the build contract of
- * beans-hr5l sets it, while the card shows ID, status, title in that order. Axe wants the shown text in one piece.
+ * beans-hr5l sets it, while the card shows ID, status, title in that order. Axe wants the shown text in one piece, so its rule
+ * leaves out the cards, and only them.
  */
-export const CARD_NAME_A11Y = { test: 'error', config: { rules: [{ id: 'label-content-name-mismatch', enabled: false }] } };
+export const CARD_NAME_A11Y = { test: 'error', config: { rules: [{ id: 'label-content-name-mismatch', selector: '*:not([data-wave-card])' }] } };
 
 type Fixture = Partial<ItemRowFragment> & Pick<ItemRowFragment, 'id' | 'title'>;
 

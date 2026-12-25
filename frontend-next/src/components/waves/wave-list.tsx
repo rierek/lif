@@ -1,4 +1,3 @@
-import { Route } from 'lucide-react';
 import { ItemList } from '@/components/item/item-list';
 import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
@@ -15,7 +14,8 @@ interface WaveListProps {
   onOpen: (id: string) => void;
 }
 
-const CRITICAL = [{ label: 'Critical path', icon: Route }];
+// In words, also on a narrow row: nothing else on a phone says what the path is.
+const CRITICAL = ['Critical path'];
 
 /** The waves of an item as a list, for a window without room for the board: one section per wave, "Not linked" last. */
 export function WaveList({ board, matched, critical, onOpen }: WaveListProps) {

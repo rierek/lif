@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boardOf, fair, FAIR, manyCards } from '@/testing/waves';
-import { cardName, edgeName, firstView, fitView, hasLoose, intoView, keptCard, loopEdges, move, summary, wavesOf } from './waves';
+import { blockedFromOutside, cardName, edgeName, FIRST_VIEW, fitView, gapPath, hasLoose, inRow, intoView, keptCard, loopEdges, loopsOf, loopWarning, move, redundantCount, summary, wavesOf, type Board, type WaveNode } from './waves';
 
 const board = boardOf(fair, FAIR);
 const ids = (nodes: { item: { id: string } }[]) => nodes.map((node) => node.item.id);
@@ -58,19 +58,106 @@ it('tells a link that closes a loop (cut as the server cuts it) from a redundant
   expect([...loopEdges(board)]).toEqual([]);
 });
 
-it('fits a small board into the pane and shows a large one from its top left corner at 0.8', () => {
+it('starts at full size at the top left; Fit shows all, and a far card comes into view at the same zoom', () => {
   const pane = { width: 1152, height: 600 };
-  const small = firstView(board, pane);
-  expect(small).toEqual(fitView(board, pane));
-  expect(small.zoom).toBeGreaterThanOrEqual(0.6);
+  expect(FIRST_VIEW.zoom).toBe(1);
+  const small = fitView(board, pane);
   for (const node of board.nodes) expect(intoView(node, small, pane)).toBeNull();
   const large = boardOf(manyCards(), 'demo-big');
-  expect(firstView(large, pane).zoom).toBe(0.8);
   expect(fitView(large, pane).zoom).toBeLessThan(0.6);
   const far = large.nodes.at(-1)!;
-  const moved = intoView(far, firstView(large, pane), pane)!;
-  expect(moved.zoom).toBe(0.8);
+  const moved = intoView(far, FIRST_VIEW, pane)!;
+  expect(moved.zoom).toBe(1);
   expect(intoView(far, moved, pane)).toBeNull();
+});
+
+/** A board of cards `a b c …` with one link per pair of letters; columns in letter order. */
+function linked(names: string, links: string[]): Board {
+  const node = (id: string, column: number) => ({ column, row: 0, critical: false, item: { ...board.nodes[0]!.item, id } });
+  return { nodes: [...names].map(node), edges: links.map(([from, to]) => ({ from: from!, to: to!, hidden: false, lifted: false, critical: false })) };
+}
+
+describe('loops', () => {
+  it('finds none in a chain with a shortcut', () => {
+    expect(loopsOf(linked('abc', ['ab', 'bc', 'ac']))).toEqual([]);
+    expect(loopsOf(board)).toEqual([]);
+  });
+
+  it('names every card of a loop, also one no backward arrow touches, and nothing else of the chain around it', () => {
+    expect(loopsOf(linked('abcde', ['ab', 'bc', 'cd', 'db', 'de']))).toEqual([['b', 'c', 'd']]);
+  });
+
+  it('keeps two loops apart, also when one waits for the other', () => {
+    expect(loopsOf(linked('abcde', ['ab', 'ba', 'bc', 'de', 'ed']))).toEqual([['a', 'b'], ['d', 'e']]);
+  });
+
+  it('takes a card that blocks itself for a loop', () => {
+    expect(loopsOf(linked('ab', ['aa', 'ab']))).toEqual([['a']]);
+  });
+
+  it('names three items and counts the rest', () => {
+    expect(loopWarning(['A', 'B'])).toBe('“A” and “B” block each other in a loop. Remove one of these links.');
+    expect(loopWarning(['A', 'B', 'C'])).toBe('“A”, “B” and “C” block each other in a loop. Remove one of these links.');
+    expect(loopWarning(['A', 'B', 'C', 'D', 'E'])).toBe('“A”, “B”, “C” and 2 more block each other in a loop. Remove one of these links.');
+    expect(loopWarning(['A'])).toBe('“A” blocks itself in a loop. Remove this link.');
+  });
+});
+
+describe('blocked from outside', () => {
+  const item = (id: string, more: Partial<{ parentId: string | null; status: string; blockedByIds: string[]; blockingIds: string[] }> = {}) => ({
+    ...board.nodes[0]!.item,
+    id,
+    parentId: 'root',
+    status: 'todo',
+    blockedByIds: [],
+    blockingIds: [],
+    ...more
+  });
+  const run = (rows: WaveNode['item'][], cards = ['a', 'b']) => {
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const nodes = cards.map((id, column) => ({ column, row: 0, critical: false, item: byId.get(id) ?? item(id, { blockedByIds: ['out'] }) }));
+    return [...blockedFromOutside({ nodes, edges: [] }, byId, (status) => status === 'completed')].sort();
+  };
+  const root = item('root', { parentId: null });
+
+  it('marks a card with an unfinished blocker elsewhere, also when a card blocks it too', () => {
+    const rows = [root, item('a'), item('b', { blockedByIds: ['a', 'out'] }), item('out', { parentId: null })];
+    expect(run(rows)).toEqual(['b']);
+  });
+
+  it('leaves out a blocker that is a card, sits inside one or is finished', () => {
+    const rows = [root, item('a'), item('inner', { parentId: 'a', blockingIds: ['b'] }), item('b', { blockedByIds: ['a', 'done'] }), item('done', { parentId: null, status: 'completed' })];
+    expect(run(rows)).toEqual([]);
+  });
+
+  it('marks every card when the board itself waits for something, and a card the store does not hold by its own links', () => {
+    const out = item('out', { parentId: null });
+    expect(run([{ ...root, blockedByIds: ['out'] }, item('a'), item('b'), out])).toEqual(['a', 'b']);
+    expect(run([root, item('a'), out])).toEqual(['b']);
+  });
+});
+
+describe('arrows along one row', () => {
+  it('go below the row only when they jump over a wave or run backward', () => {
+    const at = (column: number, row = 0) => ({ column, row });
+    expect(inRow(at(1), at(2))).toBe(false);
+    expect(inRow(at(1), at(3))).toBe(true);
+    expect(inRow(at(3), at(1))).toBe(true);
+    expect(inRow(at(2), at(2))).toBe(true);
+    expect(inRow(at(1), at(3, 1))).toBe(false);
+  });
+
+  it('run in the gap under the cards, three lanes apart', () => {
+    // A card from y 40 to 120, the next row starts at 136.
+    for (const [lane, y] of [[0, 124], [1, 128], [2, 132]] as const) {
+      expect(gapPath(240, 80, 608, 80, lane)).toContain(`Q252,${y} 260,${y} H580`);
+      expect(gapPath(848, 80, 304, 80, lane)).toContain(`Q860,${y} 852,${y} H292`);
+    }
+  });
+
+  it('counts the redundant links, not those of a loop', () => {
+    expect(redundantCount(board)).toBe(1);
+  });
 });
 
 it('moves only the axis on which a card is cut', () => {
@@ -80,8 +167,8 @@ it('moves only the axis on which a card is cut', () => {
 
 it('names a card and an arrow for a screen reader', () => {
   const node = board.nodes.find((entry) => entry.item.id === 'demo-w02')!;
-  expect(cardName(node, { wave: 'Wave 2', waitsFor: 1, blocks: 1, critical: true, outside: false, matches: false })).toBe(
-    'demo-w02: Sign up the food stalls (in-progress), wave 2, waits for 1, blocks 1, critical path, does not match the filter'
+  expect(cardName(node, { wave: 'Wave 2', waitsFor: 1, blocks: 1, critical: true, loop: true, outside: false, matches: false })).toBe(
+    'demo-w02: Sign up the food stalls (in-progress), wave 2, waits for 1, blocks 1, critical path, in a loop, does not match the filter'
   );
   const hidden = board.edges.find((edge) => edge.hidden)!;
   expect(edgeName(hidden, (id) => id, false)).toBe('demo-w01 blocks demo-w04, redundant');

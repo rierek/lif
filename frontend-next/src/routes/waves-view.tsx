@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { DataViewState } from '@/components/data-view/data-view';
-import { isFiltered } from '@/components/find/facet-state';
+import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import { FoundNothing } from '@/components/find/found-nothing';
 import { ItemWaves } from '@/components/waves/item-waves';
 import type { RoadmapCount } from '@/routes/roadmap-view';
@@ -9,13 +9,19 @@ import type { Found } from '@/lib/use-find';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useWaves } from '@/lib/use-waves';
 import type { PageSettings } from '@/lib/view-url';
+import { redundantCount } from '@/lib/waves';
+
+/** What the board counts for the page: the cards a search matches, all cards, and the redundant links its setting offers. */
+export interface WavesCount extends RoadmapCount {
+  redundant: number;
+}
 
 interface WavesViewProps {
   /** The data view of the page: the scope is the root of the board; search and filters make cards recede. */
   state: DataViewState;
   onChange: (next: DataViewState, replace?: boolean) => void;
-  /** What the page found for the search and filters. */
-  found: Found['rows'];
+  /** The IDs the server found for the search and filters; none without one, and until it has answered. */
+  found: Found['ids'];
   /** The page settings: Critical path and Redundant dependencies are the ones this view reads. */
   settings: PageSettings;
   onSettings: (next: Partial<PageSettings>) => void;
@@ -24,8 +30,8 @@ interface WavesViewProps {
   held: boolean;
   onOpen: (id: string) => void;
   onClose: () => void;
-  /** Called with what the board counts, for the toolbar of the page; `null` when the view leaves. */
-  onCount: (count: RoadmapCount | null) => void;
+  /** Called with what the board counts, for the toolbar and the settings of the page; `null` when the view leaves. */
+  onCount: (count: WavesCount | null) => void;
   /** "New child" of a root without children, and why it is off. */
   onNewChild: (parent: string) => void;
   newChildOff: string | undefined;
@@ -40,14 +46,15 @@ export default function WavesView({ state, onChange, found, settings, onSettings
   const { data, problem, retry } = useWaves(root);
   const phone = useBreakpoint() === 'phone';
   const filtering = isFiltered({ ...state, scope: null });
-  const matched = useMemo(() => (filtering ? new Set(found.map((row) => row.id)) : null), [filtering, found]);
+  // By the server's IDs, not the rows of the store: an archived card matches and counts like any other.
+  const matched = useMemo(() => (filtering && found ? new Set(found) : null), [filtering, found]);
 
   // The toolbar counts the cards of the board, not what sits below them.
   const count = useMemo(() => {
     if (!data) return null;
-    const cards = new Set(data.board.nodes.map((node) => node.item.id));
-    return { rows: found.filter((row) => cards.has(row.id)), total: cards.size };
-  }, [data, found]);
+    const cards = data.board.nodes.map((node) => node.item);
+    return { rows: matched ? cards.filter((card) => matched.has(card.id)) : cards, total: cards.length, redundant: redundantCount(data.board) };
+  }, [data, matched]);
   useEffect(() => {
     onCount(count);
     return () => onCount(null);
@@ -75,6 +82,8 @@ export default function WavesView({ state, onChange, found, settings, onSettings
       phone={phone}
       matched={matched}
       nothing={<FoundNothing state={state} total={count?.total ?? 0} onChange={(next) => onChange({ ...next, scope: root })} />}
+      // With a filter chip the toolbar has "Clear all"; a search or Ready alone has none there.
+      onClear={Object.keys(state.facets).length === 0 ? () => onChange({ ...clearFilters(state), scope: root }) : undefined}
       openId={itemId}
       from={roots.before}
       critical={settings.path}

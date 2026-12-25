@@ -102,6 +102,8 @@ test.describe('problems page', () => {
     put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9, demo-a]' });
     put(lif, 'demo-a', { title: 'Build' });
     await lif.waitCount(2);
+    // lif writes the file once, so that it stands in the form the server writes.
+    await lif.graphql('mutation { updateItem(id: "demo-t", input: { priority: "high" }) { id } }');
     const sent = writes(page);
     await open(app);
     const before = read(lif, 'demo-t');
@@ -110,10 +112,11 @@ test.describe('problems page', () => {
     await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
     expect(sent).toEqual(['UpdateItem']);
-    const after = read(lif, 'demo-t');
-    expect(after).not.toContain('demo-x9');
-    expect(after).toContain('demo-a');
-    expect(after.match(/^title:.*$/m)![0]).toBe(before.match(/^title:.*$/m)![0]);
+    // Byte for byte the same, but for the link and the time of the change.
+    const rest = (content: string) => content.replace(/^updated_at:.*\n/m, '').replace(/^ *- demo-x9\n/m, '');
+    expect(before).toContain('demo-x9');
+    expect(read(lif, 'demo-t')).not.toContain('demo-x9');
+    expect(rest(read(lif, 'demo-t'))).toBe(rest(before));
   });
 
   test('a tag that is not allowed, and a parent on a type that takes none, are removed', async ({ lif, app, page }) => {

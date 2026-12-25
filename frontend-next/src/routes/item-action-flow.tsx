@@ -5,7 +5,7 @@ import { ItemCloseDialog } from '@/components/item-detail/item-close-dialog';
 import { ItemDeleteDialog } from '@/components/item-detail/item-delete-dialog';
 import { TrashNotice } from '@/components/trash/trash-notice';
 import { Toast } from '@/components/ui/toast';
-import { focusBack } from '@/lib/focus-back';
+import { focusReturn } from '@/lib/focus-back';
 import { heldBack } from '@/lib/held-back';
 import { archiveItems, moveItem, unarchiveItem, type Said } from '@/lib/item-commands';
 import { orderConfig } from '@/lib/order';
@@ -51,7 +51,8 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
   // `count` numbers the deletes: the message of a second delete of the same item (after an Undo) is a new message with a new time.
   const [trashed, setTrashed] = useState<{ id: string; title: string; count: number } | null>(null);
   const afterDelete = useRef<string | null>(null);
-  const fromDrawer = useRef(false);
+  // The focus of a delete that left a sheet open goes back into it.
+  const fromDrawer = useRef<ReturnType<typeof focusReturn>>(null);
 
   const [seen, setSeen] = useState(ask);
   if (seen !== ask) {
@@ -84,12 +85,12 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     // The focus goes to the list once the row has left it; the delete of a child of an open sheet leaves that sheet its focus.
     const inDrawer = !closeSheetOf([item.id]) && path.length > 0;
     afterDelete.current = item.id;
-    fromDrawer.current = inDrawer;
+    fromDrawer.current = inDrawer ? focusReturn(ask.opener) : null;
   };
   useEffect(() => {
     if (afterDelete.current !== null && !rows.has(afterDelete.current)) {
       afterDelete.current = null;
-      if (fromDrawer.current) focusBack('', null, true);
+      if (fromDrawer.current) fromDrawer.current.back('', true);
       else focusList(null);
     }
   }, [rows]);
@@ -99,20 +100,20 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
   const failed = useCallback((text: string) => setFailure((last) => ({ id: (last?.id ?? 0) + 1, text })), []);
 
   // What the last command said about `ids`; `count` numbers them, as above.
-  const [said, setSaid] = useState<(Said & { ids: readonly string[]; count: number }) | null>(null);
+  const [said, setSaid] = useState<(Said & { ids: readonly string[]; count: number; focus: ReturnType<typeof focusReturn> }) | null>(null);
   const [undoing, setUndoing] = useState(false);
   // The command runs once it has ended on a later render: with the newest path and stack.
   const latest = useRef({ closeSheetOf, path });
   latest.current = { closeSheetOf, path };
 
   /** Runs a command on `ids`; the menus hold their entries of these items until it has ended. */
-  const run = async (ids: readonly string[], command: () => Promise<Said>) => {
+  const run = async (ids: readonly string[], focus: ReturnType<typeof focusReturn>, command: () => Promise<Said>) => {
     // An item that was held before keeps its own reason.
     const busy = ids.filter((id) => !heldBack(id));
     busy.forEach((id) => onItemOff?.(id, 'Saving…'));
     const result = await command();
     busy.forEach((id) => onItemOff?.(id, null));
-    setSaid((last) => ({ ...result, ids, count: (last?.count ?? 0) + 1 }));
+    setSaid((last) => ({ ...result, ids, focus, count: (last?.count ?? 0) + 1 }));
     return result;
   };
 
@@ -128,22 +129,23 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
         : ask.kind === 'unarchive'
           ? () => unarchiveItem(ask.id, ask.title)
           : () => moveItem(ask.id, ask.kind === 'place' ? { position: ask.position } : { parent: null }, orderConfig(workflow), showsOrder(ask.id));
-    void run(ids, command).then((result) => {
+    const focus = focusReturn(ask.opener);
+    void run(ids, focus, command).then((result) => {
       // A refusal leaves the item, and its sheet, where they are.
       const closed = result.undo !== undefined && ask.kind === 'archive' && latest.current.closeSheetOf(ids);
-      focusBack(ids[0]!, closed ? null : ask.opener, !closed && latest.current.path.length > 0);
+      focus.back(ids[0]!, !closed && latest.current.path.length > 0, closed ? null : ask.opener);
     });
   }, [ask]); // eslint-disable-line react-hooks/exhaustive-deps -- once per ask
 
   const undo = async () => {
     if (!said?.undo || undoing) return;
     const id = said.ids[0]!;
-    const parent = liveStore.getSnapshot().rows.get(id)?.parentId;
     setUndoing(true);
-    await run(said.ids, said.undo);
+    await run(said.ids, said.focus, said.undo);
     setUndoing(false);
-    // The Undo button is gone with this render: into the drawer that stayed open, else to the row of the item.
-    focusBack(id, null, latest.current.path.includes(id) || (!!parent && latest.current.path.includes(parent)));
+    // The Undo button is gone with this render: into the drawer that stayed open (the parent the Undo gave back), else to the row of the item.
+    const parent = liveStore.getSnapshot().rows.get(id)?.parentId;
+    said.focus.back(id, latest.current.path.includes(id) || (!!parent && latest.current.path.includes(parent)), null);
   };
 
   return (

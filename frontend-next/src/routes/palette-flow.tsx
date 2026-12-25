@@ -1,6 +1,6 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, Table2, Trash2, Waves } from 'lucide-react';
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
 import { StatusLabel } from '@/components/item/status-label';
@@ -13,7 +13,7 @@ import { Toast } from '@/components/ui/toast';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { useSelection } from '@/lib/bulk-selection';
 import { WRITES_OFF } from '@/lib/connection';
-import { drawerTitle, focusBack } from '@/lib/focus-back';
+import { focusReturn } from '@/lib/focus-back';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { targetAt } from '@/lib/action-target';
@@ -168,6 +168,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const [message, setMessage] = useState<(Said & { count: number }) | null>(null);
   const tell = useCallback((next: Said) => setMessage((last) => ({ ...next, count: (last?.count ?? 0) + 1 })), []);
   const [asked, setAsked] = useState<ItemAsk | null>(null);
+  // Taken at the opening, while the menu button of a step still stands in its sheet.
+  const opener = ask.from as HTMLElement | null;
+  const focus = useMemo(() => focusReturn(opener), [opener]);
   // A row that ran and moved the focus elsewhere: the palette then does not give it back to where it was.
   const moved = useRef(false);
   // Enter before the answer: the first hit of the present text opens when it arrives.
@@ -202,7 +205,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     leave: go,
     ask: (asked) => setAsked({ ...asked, opener: ask.from as HTMLElement | null }),
     // Asked from a menu: its button gets the focus back, or the drawer's title once the row has left.
-    onMoved: ask.at && ((id) => afterPalette(() => focusBack(id, ask.from as HTMLElement | null, !!search.item?.length))),
+    onMoved: ask.at && ((id) => afterPalette(() => focus.back(id, !!search.item?.length))),
     say: tell,
     onItems,
     search,
@@ -440,7 +443,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       // Only while the answer is still out: later answers (a new connection) open nothing.
       onEnterWithoutRow={() => (waiting.current = query !== '' && found.key !== searchKey({ search: query }))}
       onRowMove={() => (waiting.current = false)}
-      finalFocus={ask.at ? () => ((ask.from as HTMLElement | null)?.isConnected ? (ask.from as HTMLElement) : (drawerTitle() ?? true)) : () => !moved.current}
+      finalFocus={ask.at ? () => (opener?.isConnected ? opener : (focus.title() ?? true)) : () => !moved.current}
       labels={{ name: interaction('app.palette').label, placeholder: interaction('app.palette').label }}
     />
     </>

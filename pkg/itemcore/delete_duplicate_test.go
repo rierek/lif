@@ -107,3 +107,25 @@ func TestDeleteOfADuplicateIDIsRefusedWhenTheOtherFileIsUnreadable(t *testing.T)
 		t.Errorf("trash = %v, %v, want it empty", entries, err)
 	}
 }
+
+// The deletes of one run share one list of the files; each finds its own.
+func TestDeleteRunShowsTheOtherFileOfEachID(t *testing.T) {
+	c, root := setupTestCore(t)
+	for _, name := range []string{"x-1--a.md", "x-1--b.md", "x-11--a.md", "x-2--a.md", "sub/x-2--b.md"} {
+		putFile(t, root, name, "title: "+filepath.Base(name)+"\nstatus: todo\n", "")
+	}
+	if err := c.Load(); err != nil {
+		t.Fatal(err)
+	}
+	var run DeleteRun
+	for _, id := range []string{"x-1", "x-2", "x-11"} {
+		if err := c.DeleteIn(&run, id, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// In path order sub/ comes before x-2--a.md, so that one was shown.
+	wantFiles(t, root, "x-1--a.md", "sub/x-2--b.md")
+	if a, b := mustGet(t, c, "x-1").Title, mustGet(t, c, "x-2").Title; a != "x-1--a.md" || b != "x-2--b.md" {
+		t.Errorf("shown are %q and %q, want the files that are left", a, b)
+	}
+}

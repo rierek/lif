@@ -359,7 +359,7 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 		}
 	}
 
-	var onDisk map[string][]string // read once, and only when an item lost its file
+	var onDisk []string // read once, and only when an item lost its file
 	for _, path := range gone {
 		id, _ := item.ParseFilename(filepath.Base(path))
 		rel, err := filepath.Rel(c.root, path)
@@ -373,9 +373,9 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 		// Another file carries the ID: a second one, or this one moved to a
 		// folder that is as new as the move, and so not watched.
 		if onDisk == nil {
-			onDisk = c.itemFilesByID()
+			onDisk = c.itemFiles()
 		}
-		if taken, ok := c.takeOverLocked(id, onDisk[id]); ok {
+		if taken, ok := c.takeOverLocked(id, filesOf(onDisk, id)); ok {
 			events = append(events, taken...)
 			continue
 		}

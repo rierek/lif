@@ -515,24 +515,37 @@ func (c *Core) walkItemFiles(visit func(path string) error) error {
 	})
 }
 
-// itemFilesByID maps each ID to the files of the store that carry it, in the
-// order a load reads them: the last one holds the item. It reads every folder,
-// so it is for the rare case that the known file of an item is gone or is about
-// to go.
-func (c *Core) itemFilesByID() map[string][]string {
-	files := make(map[string][]string, len(c.items))
+// itemFiles lists the item files of the store in the order a load reads them. It
+// reads every folder, so it is for the rare case that the known file of an item
+// is gone or is about to go.
+func (c *Core) itemFiles() []string {
+	var files []string
 	_ = c.walkItemFiles(func(path string) error {
-		id, _ := item.ParseFilename(filepath.Base(path))
-		files[id] = append(files[id], path)
+		files = append(files, path)
 		return nil
 	})
 	return files
 }
 
+// filesOf returns those of files that carry id. The last one holds the item.
+func filesOf(files []string, id string) []string {
+	var out []string
+	for _, path := range files {
+		name := filepath.Base(path)
+		if !strings.HasPrefix(name, id) {
+			continue
+		}
+		if found, _ := item.ParseFilename(name); found == id {
+			out = append(out, path)
+		}
+	}
+	return out
+}
+
 // movedFile is where the file of the item id is now that it is no longer where
 // the store knows it, "" when it is gone.
 func (c *Core) movedFile(id string) string {
-	files := c.itemFilesByID()[id]
+	files := filesOf(c.itemFiles(), id)
 	if len(files) == 0 {
 		return ""
 	}
@@ -1784,9 +1797,22 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 // DELETED. The links and the attachments belong to the ID, so they stay. When
 // none of the others can be read, the delete is refused.
 func (c *Core) Delete(id string, ifMatch *string) error {
+	return c.DeleteIn(&DeleteRun{}, id, ifMatch)
+}
+
+// DeleteRun is a series of deletes, one command or one request, that reads the
+// folders of the store only once. A file with the ID of a later delete that
+// another process adds during the run is not seen by it. The zero value is ready.
+type DeleteRun struct {
+	files []string // the item files at the first delete
+	read  bool
+}
+
+// DeleteIn is Delete as part of run.
+func (c *Core) DeleteIn(run *DeleteRun, id string, ifMatch *string) error {
 	c.mu.Lock()
 	events := c.dropGoneWorktreesLocked()
-	deleted, err := c.deleteLocked(id, ifMatch)
+	deleted, err := c.deleteLocked(run, id, ifMatch)
 	events = append(events, c.takeVanishedLocked()...)
 	var mismatch *ETagMismatchError
 	if errors.As(err, &mismatch) {
@@ -1801,10 +1827,10 @@ func (c *Core) Delete(id string, ifMatch *string) error {
 	return err
 }
 
-// deleteLocked is Delete with c.mu held for writing. It returns the event to
+// deleteLocked is DeleteIn with c.mu held for writing. It returns the event to
 // publish once the file has left the store, also when removing the links failed
 // afterwards.
-func (c *Core) deleteLocked(id string, ifMatch *string) ([]ItemEvent, error) {
+func (c *Core) deleteLocked(run *DeleteRun, id string, ifMatch *string) ([]ItemEvent, error) {
 	targetID, err := c.resolveIDLocked(id)
 	if err != nil {
 		return nil, err
@@ -1833,7 +1859,7 @@ func (c *Core) deleteLocked(id string, ifMatch *string) ([]ItemEvent, error) {
 		}
 		targetItem = trashedItem
 	}
-	next, err := c.nextFileLocked(targetID, path)
+	next, err := c.nextFileLocked(run, targetID, path)
 	if err != nil {
 		return nil, err
 	}
@@ -1894,14 +1920,16 @@ func (c *Core) deleteLocked(id string, ifMatch *string) ([]ItemEvent, error) {
 // nextFileLocked is the file that takes over the item id once path, the one it
 // has now, is gone: the last readable one of the others, as in a load, or ""
 // without another. It is an error when there are others and none can be read.
-func (c *Core) nextFileLocked(id, path string) (string, error) {
+func (c *Core) nextFileLocked(run *DeleteRun, id, path string) (string, error) {
+	if !run.read {
+		run.files, run.read = c.itemFiles(), true
+	}
 	own, _ := os.Stat(path)
 	next := ""
 	var unreadable error
-	for _, other := range c.itemFilesByID()[id] {
+	for _, other := range filesOf(run.files, id) {
 		// One file can answer to two names, on a disk that ignores case.
-		info, err := os.Stat(other)
-		if err != nil || own != nil && os.SameFile(own, info) {
+		if info, _ := os.Stat(other); !exists(other) || own != nil && os.SameFile(own, info) {
 			continue
 		}
 		if err := c.checkOverwrite(other, ""); err != nil {

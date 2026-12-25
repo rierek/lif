@@ -10,6 +10,7 @@ import (
 	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
+	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/spf13/cobra"
 )
 
@@ -44,11 +45,12 @@ The delete fails and changes nothing when an item changed on disk after lif read
 for example while the prompt was open.`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx := context.Background()
+		ctx := itemgraph.WithDeleteRun(context.Background())
 		resolver := newResolver()
 
 		// Collect all items and their incoming links upfront (validate before deleting)
 		var targets []itemWithLinks
+		duplicates := core.DuplicateIDs()
 		for _, id := range args {
 			b, err := resolver.Item(ctx, id)
 			if err != nil {
@@ -56,6 +58,11 @@ for example while the prompt was open.`,
 			}
 			if b == nil {
 				return cmdError(deleteJSON, output.ErrNotFound, "item not found: %s", id)
+			}
+			if duplicates[b.ID] != nil {
+				// Another file takes over the ID, and keeps its links and attachments.
+				targets = append(targets, itemWithLinks{item: b, etag: b.ETag()})
+				continue
 			}
 			atts, err := core.AttachmentNames(b.ID)
 			if err != nil {
@@ -85,10 +92,7 @@ for example while the prompt was open.`,
 				return cmdError(deleteJSON, mutationErrorCode(err), "failed to delete item %s: %v", target.item.ID, err)
 			}
 			deleted = append(deleted, target.item)
-			// Another file with the ID keeps the links.
-			if _, err := core.Get(target.item.ID); err != nil {
-				totalLinksRemoved += len(target.links)
-			}
+			totalLinksRemoved += len(target.links)
 		}
 
 		// Output results

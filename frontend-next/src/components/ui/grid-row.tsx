@@ -94,7 +94,7 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
       onClick={onOpen}
       onKeyDown={onKeyDown}
       className={cn(
-        'group/row relative flex min-w-0 items-center gap-2 overflow-hidden border-b border-hairline pr-3 text-sm',
+        'group/row relative flex min-w-0 items-center gap-2 @max-xs:gap-1 overflow-hidden border-b border-hairline pr-3 @max-xs:pr-1 text-sm',
         // A hovered section row sits on tile, where faint text fails AA (lif-theme.css): it lifts faint text to dim.
         section
           ? 'h-[max(2.5rem,var(--row-height))] border-border bg-group not-first:mt-2 not-first:border-t hover:bg-tile data-[tone=faint]:hover:text-text-dim hover:[&_.text-text-faint]:text-text-dim'
@@ -150,7 +150,7 @@ const WIDTH = {
   meter: 'flex shrink-0 items-center w-16',
   bar: 'flex shrink-0 items-center w-35 @max-2xl:w-16 @max-md:hidden',
   percent: 'flex shrink-0 items-center justify-end w-10 text-xs tabular-nums text-text-muted group-data-[tone]/row:text-current @max-xl:hidden',
-  count: 'flex shrink-0 items-center justify-end w-16 font-mono text-id tabular-nums text-text-muted group-data-[tone]/row:text-current',
+  count: 'flex shrink-0 items-center justify-end w-16 @max-xs:w-10 font-mono text-id tabular-nums text-text-muted group-data-[tone]/row:text-current',
   menu: 'flex shrink-0 items-center size-6 justify-center'
 } as const;
 

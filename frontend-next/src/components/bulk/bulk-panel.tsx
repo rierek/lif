@@ -198,13 +198,14 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
             title={off ?? undefined}
             aria-disabled={off !== null || undefined}
             onClick={off === null ? onUndo : undefined}
-          >
-            Undo
-          </Button>
+            // Tight, its glyph alone: the count, Clear, Undo and "More" then fit one line.
+            {...(fit.tight ? { label: 'Undo', title: off ?? 'Undo' } : { children: 'Undo' })}
+          />
         )}
         {/* Always there, so its text is announced when it arrives. It takes the room left over, at least that of a short line, in up to two
             lines: no menu moves whatever it says. What does not fit is shown whole over the list. */}
-        <div className={cn('relative flex-1 self-stretch', count > 0 && 'min-w-28', fit.tight && 'sr-only')}>
+        {/* Tight, it takes no room at all: `relative` or a least width beside `sr-only` would win over it. */}
+        <div className={fit.tight ? 'sr-only' : cn('relative flex-1 self-stretch', count > 0 && 'min-w-28')}>
           {/* Out of the flow: the height of its two lines folds no menu. */}
           <div className="absolute inset-0 flex items-center leading-tight">
             <Text ref={line} variant="meta" clamp role="status" data-testid="bulk-done">

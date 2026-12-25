@@ -305,6 +305,8 @@ function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data, qui
         tabIndex={tabIndex}
         className={cn(
           "grid size-8 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset",
+          // Under a coarse pointer the hit area is 44 by 44 px: down into the 45 px row and into the cell's padding, moving nothing.
+          "pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:top-0 pointer-coarse:after:-bottom-3 pointer-coarse:after:-left-2 pointer-coarse:after:-right-1",
           // Quiet: only on a hovered row, a row with focus inside, the open row, or while its menu is open. Where nothing hovers (touch) it stays.
           quiet && "[@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-aria-[current=true]/row:opacity-100 data-popup-open:opacity-100",
           FOCUS

@@ -183,6 +183,24 @@ test.describe('roadmap', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Loading' })).toHaveCount(0);
   });
 
+  test('beside the drawer at 1024 px no header and no "Unscheduled" is cut', async ({ lif, app, page }) => {
+    await lif.create('Narrow loose task', { status: 'todo' });
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await app.goto('/items?view=roadmap');
+    await app.roadmap.row('Unscheduled').click();
+    await app.roadmap.row('Narrow loose task').click();
+    await expect(app.items.drawer()).toBeVisible();
+    await expect(app.roadmap.grid()).toBeVisible();
+    // Every text on screen in the header and in the group row has the width it needs.
+    const cut = () =>
+      app.roadmap.grid().evaluate((grid) =>
+        [...grid.querySelectorAll<HTMLElement>('[role="columnheader"] span, [title="Unscheduled"], [title="Unscheduled"] span')]
+          .filter((el) => el.clientWidth > 1 && el.scrollWidth > el.clientWidth)
+          .map((el) => el.textContent)
+      );
+    await expect.poll(cut).toEqual([]);
+  });
+
   test('an old /roadmap link lands on the Roadmap view with its search keys; layout=list lands on List', async ({ lif, app, page }) => {
     await seed(lif);
     await app.goto('/roadmap?hidedone=1&q=Task');

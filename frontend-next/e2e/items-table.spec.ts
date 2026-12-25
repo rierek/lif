@@ -149,8 +149,29 @@ test.describe('items table', () => {
       const box = (await part.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(room.x + room.width);
     }
-    await app.items.rowMenu('A rather long').click();
+    const menu = app.items.rowMenu('A rather long');
+    // On touch the menu takes a press anywhere in 44 by 44 px of its row.
+    if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+      const hit = await menu.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const x = box.x + box.width / 2 - 2;
+        return [[-21, 1], [21, 1], [-21, 43], [21, 43]].every(([dx, dy]) => el.contains(document.elementFromPoint(x + dx!, box.y + dy!)));
+      });
+      expect(hit).toBe(true);
+    }
+    await menu.click();
     await expect(app.items.menuEntry('Edit')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // With a row checked, every control of the bulk bar stays inside it: none wraps over the column header.
+    await app.bulk.box('A rather long title that has to give its room to the columns').check();
+    await expect(app.bulk.more()).toBeVisible();
+    const bar = (await app.bulk.bar().boundingBox())!;
+    for (const control of [app.bulk.clear(), app.bulk.more()]) {
+      const box = (await control.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(bar.y + bar.height);
+      expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width);
+    }
   });
 
   test('a status section is a fold button: the items go, the count stays, keys h and l', async ({ page, lif }) => {

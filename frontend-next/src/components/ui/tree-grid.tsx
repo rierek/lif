@@ -36,7 +36,7 @@ export function TreeGrid({ label, columns, children, onKeyDown }: TreeGridProps)
   return (
     <div role="treegrid" aria-label={label} className="@container">
       <div role="rowgroup" className="sticky top-0 z-[1] bg-canvas max-md:sr-only">
-        <div role="row" className="flex h-8 items-center gap-2 border-b border-border pr-3 pl-2 text-xs font-medium tracking-wide text-text-faint uppercase">
+        <div role="row" className="flex h-8 items-center gap-2 border-b border-border pr-3 pl-2 text-xs font-medium tracking-wide text-text-faint uppercase @max-xs:gap-1 @max-xs:pr-1">
           <GridCell width="toggle" header>
             <span className="sr-only">Fold</span>
           </GridCell>
@@ -45,7 +45,8 @@ export function TreeGrid({ label, columns, children, onKeyDown }: TreeGridProps)
           </GridCell>
           {columns.map((column, index) => (
             <GridCell key={index} width={column.width} header>
-              <span className={column.hidden ? 'sr-only' : 'truncate'}>{column.label}</span>
+              {/* A narrow status or flag cell is one glyph wide: its word would be cut, so only a screen reader hears it. */}
+              <span className={column.hidden ? 'sr-only' : column.width === 'status' || column.width === 'flag' ? 'truncate @max-3xl:sr-only' : 'truncate'}>{column.label}</span>
             </GridCell>
           ))}
           <GridCell width="menu" header>

@@ -392,6 +392,33 @@ test.describe('an empty store, short title lines and the row of a new item', () 
     await expect(page.getByText('No items yet')).toHaveCount(0);
   });
 
+  test('"New item" has its words where the title line has room, else the plus alone with its key in the tooltip', async ({ page, lif, app, viewport }) => {
+    test.skip(viewport!.width < SIZES.tablet.width, 'a desktop window of several widths');
+    const id = await lif.create('One row');
+    const button = page.getByRole('button', { name: 'New item', exact: true });
+    await app.goto('/items');
+    await expect(button).toHaveText('New item');
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await expect(button).toHaveText('New item');
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('One row')).toBeVisible();
+    await expect(button).toHaveText('');
+    await expect(button).toHaveAttribute('title', 'New item (n)');
+  });
+
+  test('the actions of a changed view take the whole second row of a short title line, under "New item"', async ({ page, lif, app, viewport }) => {
+    test.skip(viewport!.width < SIZES.tablet.width, 'the line of a phone has its own order');
+    await page.setViewportSize({ width: 1024, height: 800 });
+    const id = await lif.create('A bug', { type: 'bug' });
+    await app.goto(`/items?saved=ready&ready=1&f.type=bug&item=${id}`);
+    const at = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+    await expect(page.getByRole('button', { name: 'Discard' })).toBeVisible();
+    const [add, save, discard] = [await at('New item'), await at('Save'), await at('Discard')];
+    expect(save.y).toBeGreaterThanOrEqual(add.y + add.height);
+    expect(discard.y).toBe(save.y);
+    expect(discard.x + discard.width).toBeCloseTo(add.x + add.width, 0);
+  });
+
 });
 
 test.describe('a project with its own types, statuses and prefix', () => {

@@ -45,6 +45,8 @@ const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.d
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 
 const NONE: ReadonlySet<string> = new Set();
+/** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
+const SHORT_TITLE_REM = 40;
 
 // How the list is ordered while no sort key is set (`orderRows`, the roadmap's own order); a search in the list orders by relevance.
 const LIST_ORDER = 'status, manual order, priority, type, title';
@@ -142,15 +144,16 @@ export function ItemsPage() {
       }),
     []
   );
-  // The ways to a new item: "New item" in the title line, "New child" in the menus. Off with the reason like the other writes. A narrow
-  // list shows it as "+", so that the title line keeps one row beside a changed view.
+  // The ways to a new item: "New item" in the title line, "New child" in the menus. Off with the reason like the other writes. A short
+  // title line (as wide as the list) shows it as "+".
   const router = useRouter();
   const connection = useConnectionState();
   const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
   const newItem = (parent?: string) => void startWays().then((m) => m.startNewItem(router, parent));
+  const short = useNarrowArea(area, SHORT_TITLE_REM);
   const newButton = (
-    <Button appearance="primary" icon={Plus} label="New item" aria-keyshortcuts="n" disabled={!!writesOff} title={writesOff} onClick={() => newItem()}>
-      {!narrow && 'New item'}
+    <Button appearance="primary" icon={Plus} label="New item" aria-keyshortcuts="n" disabled={!!writesOff} title={writesOff ?? (short ? 'New item (n)' : undefined)} onClick={() => newItem()}>
+      {!short && 'New item'}
     </Button>
   );
   const verbs = { complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };

@@ -23,8 +23,10 @@ export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'edit
   sheets: 1 | 2;
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
-  /** What the item menu of a sheet asks of the page: Complete, Scrap, Delete (the page opens their dialogs), Archive, Unarchive, the moves and "New child". */
+  /** What the item menus of a sheet (its head, its child rows) ask of the page: Complete, Scrap, Delete (the page opens their dialogs), Archive, Unarchive, the moves and "New child". */
   verbs: Pick<ItemActionVerbs, 'copy' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'unarchive' | 'create' | 'itemOff'> & MoveVerbs;
+  /** "Edit" of a child row of step `from`. */
+  onEdit: (id: string, from: number) => void;
   /** The item whose edit form is open, or `null`; only the top step shows a form. */
   editing: string | null;
   /** The pencil of a sheet opens its form (`id`); Save, Discard or Cancel close it (`null`). */
@@ -49,7 +51,7 @@ const clip = (title: string) => (title.length > 30 ? `${title.slice(0, 29)}…` 
  * It holds the edit session of the top step, so the typed values stay when the sheets mount anew (the window crosses the tablet breakpoint).
  * Beside the list the form opens at the whole width; when it closes, the width is as before, unless the person chose one meanwhile.
  */
-export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, editing, onEditingChange, onClose, onKeep, onStep, ...sheet }: ItemDetailsProps) {
+export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, onEdit, editing, onEditingChange, onClose, onKeep, onStep, ...sheet }: ItemDetailsProps) {
   const router = useRouter();
   const { rows } = useSnapshot();
   const connection = useConnectionState();
@@ -75,17 +77,20 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
     }
   }, [formOpen]); // eslint-disable-line react-hooks/exhaustive-deps -- once per opening and closing of the form
   const config = useMemo(() => orderConfig(workflow), [workflow]);
+  // Once per change of the store, not once per row.
   const scopable = useMemo(() => scopableIds(rows.values()), [rows]);
   const openParents = useMemo(() => openParentIds(rows.values(), workflow), [rows, workflow]);
   const { place, unparent, moveToParent, ...common } = verbs;
-  /** The item menu of the head. `row`: the live row, or the answer about an archived item. */
+  /** The item menu of the head and of each child row. `row`: the live row, or the answer about an archived item. */
   const menu = (
     id: string,
     row: { type: string; status: string; title: string; parentId?: string | null; archived?: boolean; children?: readonly unknown[] } | undefined,
-    at: Place | undefined
+    at: Place | undefined,
+    more?: Partial<ItemActionVerbs>
   ) =>
     itemActions(id, {
       ...common,
+      ...more,
       // An archived item has no child in the list: the answer about it says whether it has some.
       waves: scopable.has(id) || (row?.archived && row.children?.length) ? verbs.waves : undefined,
       unarchive: verbs.unarchive && ((target, trigger) => verbs.unarchive!(target, trigger, row?.title)),
@@ -123,7 +128,21 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
       trail={trail}
       onClose={(how) => (how === 'button' ? onKeep(index) : onClose())}
     >
-      {(detail) => <ItemContent key={path[index]} id={path[index]} nav={nav(index)} detail={detail} />}
+      {(detail) => (
+        <ItemContent
+          key={path[index]}
+          id={path[index]}
+          nav={nav(index)}
+          detail={detail}
+          childMenu={(row, at) =>
+            menu(row.id, row, at, {
+              open: nav(index).open,
+              edit: (id) => onEdit(id, index),
+              scope: scopable.has(row.id) ? onScope : undefined
+            })
+          }
+        />
+      )}
     </ItemSideSheet>
   );
   const back = (index: number) => () => onKeep(index + 1);

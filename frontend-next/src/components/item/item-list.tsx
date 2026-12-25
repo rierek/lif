@@ -6,6 +6,8 @@ import { ItemRow, type RowChip } from './item-row';
 export interface ItemListEntry {
   row: ComponentProps<typeof ItemRow>['row'];
   chips?: readonly RowChip[];
+  /** The item menu of the row (`itemActions`). */
+  actions?: ComponentProps<typeof ItemRow>['actions'];
 }
 
 type ItemListProps = {
@@ -26,8 +28,8 @@ type ItemListProps = {
 export function ItemList({ label, entries, href, onOpen }: ItemListProps) {
   return (
     <TreeGrid label={label}>
-      {entries.map(({ row, chips }) => (
-        <ItemRow key={row.id} row={row} chips={chips} href={href?.(row.id)} onOpen={onOpen} />
+      {entries.map(({ row, chips, actions }) => (
+        <ItemRow key={row.id} row={row} chips={chips} actions={actions} href={href?.(row.id)} onOpen={onOpen} />
       ))}
     </TreeGrid>
   );

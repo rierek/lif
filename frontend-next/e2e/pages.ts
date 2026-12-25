@@ -101,7 +101,8 @@ export class ItemsPage {
   /** The menu button of a row of the table (the DOM table: the modal drawer hides the list from the accessibility tree). */
   rowMenu = (title: string) => this.domRow(title).getByRole('button', { name: /Row actions/ });
   /** The item menu of the open drawer, right of the ID. */
-  drawerMenu = () => this.drawer().getByRole('button', { name: /^Actions for / });
+  /** The menu of the head; the child rows have menus of their own below it. */
+  drawerMenu = () => this.drawer().getByRole('button', { name: /^Actions for / }).first();
   /** An entry of the open menu. */
   menuEntry = (name: string | RegExp) => this.page.getByRole('menuitem', { name });
   /** Escape on an open row or item menu: only once the focus is in it, else the key reaches the drawer too. */

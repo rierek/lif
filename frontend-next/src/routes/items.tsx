@@ -187,12 +187,14 @@ export function ItemsPage() {
     setEditing(top !== null && (top === editNext || top === editing) ? top : null);
     setEditNext(null);
   }
-  const edit = (id: string) => {
+  /** `from`: the step of the sheet the item is listed in; the form then opens behind it. */
+  const edit = (id: string, from?: number) => {
     if (id === top) return setEditing(id);
     setEditNext(id);
     const at = sheet.path.lastIndexOf(id);
     if (at >= 0) sheet.keep(at + 1);
-    else sheet.open(id);
+    else if (from === undefined) sheet.open(id);
+    else sheet.openFrom(id, from);
   };
   const editLatest = useRef(edit);
   editLatest.current = edit;
@@ -344,6 +346,7 @@ export function ItemsPage() {
               onExpandedChange={sheet.setExpanded}
               onScope={(scope) => change({ ...state, scope }, true)}
               verbs={verbs}
+              onEdit={edit}
               editing={editing}
               onEditingChange={(id) => (id === null ? setEditing(null) : edit(id))}
               onClose={sheet.close}

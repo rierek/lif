@@ -1,4 +1,4 @@
-import { Tag } from 'lucide-react';
+import { CircleCheckBig, CircleX, Copy, Pencil, Tag, Trash2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { bulkChanges, onItems, previewText, type BulkField } from '@/components/bulk/bulk-model';
 import { tagOptions } from '@/components/find/facet-state';
@@ -87,9 +87,17 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
   });
 
   /** The actions of one item, found by name so that typing one says why it is not here. */
-  const single: Entry[] = (['item.delete', 'item.complete', 'item.scrap', 'item.edit', 'copy.id'] as const).map((id) => {
+  const single: Entry[] = (
+    [
+      ['item.delete', Trash2],
+      ['item.complete', CircleCheckBig],
+      ['item.scrap', CircleX],
+      ['item.edit', Pencil],
+      ['copy.id', Copy]
+    ] as const
+  ).map(([id, glyph]) => {
     const entry = interaction(id);
-    return { id, name: entry.label, other: entry.other, off: ONE_AT_A_TIME, hold: true };
+    return { id, name: entry.label, other: entry.other, icon: <Icon glyph={glyph} />, off: ONE_AT_A_TIME, hold: true };
   });
 
   const findable = (query: string): Entry[] => [

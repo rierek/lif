@@ -895,9 +895,13 @@ test.describe('create several items in a row', () => {
     // Narrow: "Cancel" and "Create again" stay one pair, the box above them.
     const size = page.viewportSize()!;
     await page.setViewportSize({ width: 320, height: 568 });
-    const [box, back, go] = await Promise.all([another(app), cancel(app), create(app)].map(async (part) => (await part.boundingBox())!));
-    expect(back!.y).toBe(go!.y);
-    expect(box!.y).toBeLessThan(go!.y);
+    // The column becomes the sheet of a phone: the form mounts anew with its values and slides in, so its boxes are read until they hold.
+    await expect(page.locator('[role="dialog"][data-swipe-direction]')).toBeVisible();
+    await expect(async () => {
+      const [box, back, go] = await Promise.all([another(app), cancel(app), create(app)].map(async (part) => (await part.boundingBox())!));
+      expect(back!.y).toBe(go!.y);
+      expect(box!.y).toBeLessThan(go!.y);
+    }).toPass();
     await page.setViewportSize(size);
 
     // The line does not come back for the send, only with the next item.

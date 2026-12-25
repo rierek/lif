@@ -68,7 +68,10 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
   const offOf = (owner: string, other?: string) =>
     (rows.has(owner) ? (unread(owner) ?? heldBack(owner)) : `${quoted(owner)} is archived. Unarchive it to change it.`) ?? (other === undefined ? undefined : unread(other));
 
-  const run = (key: string, ids: readonly string[], command: () => Promise<Said>) => {
+  // The row an Undo brings back: a new object for each Undo.
+  const [restored, setRestored] = useState<{ key: string }>();
+  /** `row`: the key of the row that the focus returns to after an Undo. */
+  const run = (key: string, ids: readonly string[], command: () => Promise<Said>, row = key) => {
     setSaving((now) => new Set(now).add(key));
     const free = () =>
       setSaving((now) => {
@@ -76,7 +79,21 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
         next.delete(key);
         return next;
       });
-    ask({ kind: 'fix', ids, command: () => command().finally(() => setTimeout(free, AGAIN_MS)), opener: document.activeElement as HTMLElement | null });
+    const withReturn = async (): Promise<Said> => {
+      const said = await command().finally(() => setTimeout(free, AGAIN_MS));
+      const { undo } = said;
+      return {
+        ...said,
+        undo:
+          undo &&
+          (() => {
+            // The restored row must not come back with its button still off.
+            free();
+            return undo().finally(() => setRestored({ key: row }));
+          })
+      };
+    };
+    ask({ kind: 'fix', ids, command: withReturn, opener: document.activeElement as HTMLElement | null });
   };
 
   const fix = (key: string, what: Fix) => {
@@ -108,13 +125,18 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
       const one = unlinkPatch(link);
       for (const side of ['patch', 'back'] as const) for (const [field, ids] of Object.entries(one[side]) as [string, string[]][]) change[side][field] = [...(change[side][field] ?? []), ...ids];
     }
-    run('all', [...changes.keys()], () =>
-      removeLinks(
-        [...changes].flatMap(([id, change]) => {
-          const row = rows.get(id);
-          return row ? [{ row, ...change }] : [];
-        })
-      )
+    const first = problems!.find((problem) => problem.way?.kind === 'unlink' && problem.way.link === links[0])!.key;
+    run(
+      'all',
+      [...changes.keys()],
+      () =>
+        removeLinks(
+          [...changes].flatMap(([id, change]) => {
+            const row = rows.get(id);
+            return row ? [{ row, ...change }] : [];
+          })
+        ),
+      first
     );
   };
 
@@ -148,6 +170,7 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
         writesOff={writesOff}
         offOf={offOf}
         saving={saving}
+        restored={restored}
         onFix={fix}
         onRemoveAll={removeAll}
         drawerOpen={sheet.path.length > 0}

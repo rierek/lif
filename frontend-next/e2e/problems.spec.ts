@@ -169,6 +169,7 @@ test.describe('problems page', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(said(page, '“Deploy” waits for “Build”.')).toBeVisible();
     await expect(row(page, 'This also holds')).toBeVisible();
+    await expect(row(page, 'This also holds').getByRole('button', { name: /^Remove link/ })).toBeFocused();
     expect(read(lif, 'demo-c')).toContain('demo-a');
   });
 
@@ -185,6 +186,7 @@ test.describe('problems page', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(said(page, 'Restored 2 links.')).toBeVisible();
     await expect(page.locator('[data-problem]')).toHaveCount(2);
+    await expect(page.locator('[data-problem]').first().getByRole('button', { name: /^Remove link/ })).toBeFocused();
     expect(sent).toEqual(['UpdateItems', 'UpdateItems']);
   });
 
@@ -260,6 +262,20 @@ test.describe('problems page', () => {
     await link(page).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeVisible();
     await expect(said(page, '1 selected')).toHaveCount(0);
+  });
+
+  test('after Undo the restored row is on screen with the focus, however far down it stood', async ({ lif, app, page }) => {
+    for (let n = 1; n <= 9; n++) put(lif, `demo-t${n}`, { title: `Waiting ${n}`, blocked_by: '[demo-x9]' });
+    chain(lif);
+    await lif.waitCount(12);
+    await page.setViewportSize({ width: 800, height: 400 });
+    await open(app);
+    const button = row(page, 'This also holds').getByRole('button', { name: /^Remove link/ });
+    await button.press('Enter');
+    await expect(button).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(button).toBeFocused();
+    await expect(button).toBeInViewport();
   });
 
   test('a change on disk since the page read the item: nothing is written and the page says so', async ({ lif, app, page }) => {

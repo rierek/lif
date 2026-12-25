@@ -147,13 +147,9 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     willLeave(said.ids);
     await run(said.ids, said.undo);
     setUndoing(false);
-    // The Undo button is gone with this render. On the Problems page there is no list: the title of the page.
-    const title = document.querySelector<HTMLElement>('[data-problems] h1');
-    if (title) {
-      title.tabIndex = -1;
-      return title.focus();
-    }
-    // Into the drawer that stayed open, else to the row of the item.
+    // The Problems page brings the focus back itself, once the row is there again.
+    if (document.querySelector('[data-problems]')) return;
+    // The Undo button is gone with this render: into the drawer that stayed open, else to the row of the item.
     focusBack(id, null, latest.current.path.includes(id));
   };
 

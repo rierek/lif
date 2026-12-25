@@ -10,6 +10,9 @@ import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { grouped, nextKey, type Link, type Problem } from '@/lib/problems';
 
+/** How long an undone row may take to come back before the page title takes the focus. */
+const RESTORE_MS = 2_000;
+
 type ProblemListProps = {
   /** The findings in the order of the server; `undefined` before the first report. */
   problems: readonly Problem[] | undefined;
@@ -25,6 +28,8 @@ type ProblemListProps = {
   offOf: (owner: string, other?: string) => string | undefined;
   /** The keys of the rows whose write is on the way; `all` for "Remove all". */
   saving: ReadonlySet<string>;
+  /** An Undo brought this row back (a new object each time): its button takes the focus, else the page title. */
+  restored?: { key: string };
   /** A row asks for its fix. */
   onFix: (key: string, fix: Fix) => void;
   /** "Remove all" was pressed, with the links it counts. */
@@ -37,7 +42,7 @@ type ProblemListProps = {
  * The findings by errors and warnings, then by group, with every state of the page: checking, nothing wrong, the check not run, writes
  * off. A group shows its first rows and more on a press. The focus goes to the next row when the one it is on leaves.
  */
-export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, saving, onFix, onRemoveAll, drawerOpen }: ProblemListProps) {
+export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, saving, restored, onFix, onRemoveAll, drawerOpen }: ProblemListProps) {
   const root = useRef<HTMLDivElement>(null);
   // Where the person was: the row, the control in it and the order the rows stood in then.
   const last = useRef<{ key: string; control: HTMLElement; order: string[] } | null>(null);
@@ -58,10 +63,33 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
     const next = now.has(was.key) ? was.key : nextKey(was.order, new Set(now.keys()), was.key);
     const target = next === undefined ? undefined : now.get(next)!.querySelector<HTMLElement>('button:not(:disabled)') ?? now.get(next)!.querySelector<HTMLElement>('a');
     if (target) return target.focus();
+    focusTitle();
+  };
+
+  const focusTitle = () => {
     const title = document.querySelector<HTMLElement>('main h1');
     if (title) title.tabIndex = -1;
     title?.focus();
   };
+
+  // The restored row comes with the next report, its button a moment later: looked for after every render until then.
+  const wanted = useRef<{ key: string }>(undefined);
+  useEffect(() => {
+    if (!restored) return;
+    wanted.current = restored;
+    const timer = setTimeout(() => {
+      if (wanted.current !== restored) return;
+      wanted.current = undefined;
+      if (document.activeElement === document.body) focusTitle();
+    }, RESTORE_MS);
+    return () => clearTimeout(timer);
+  }, [restored]);
+  useEffect(() => {
+    const button = wanted.current && root.current && rows().get(wanted.current.key)?.querySelector<HTMLElement>('button:not(:disabled)');
+    if (!button) return;
+    wanted.current = undefined;
+    button.focus();
+  });
 
   const open = useRef(drawerOpen);
   useEffect(() => {

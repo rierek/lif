@@ -547,17 +547,18 @@ func (c *Core) CheckAllLinks() *LinkCheckResult {
 func (c *Core) RemoveLinksTo(targetID string) (int, error) {
 	c.mu.Lock()
 	events := c.dropGoneWorktreesLocked()
-	n, err := c.removeLinksToLocked(targetID)
+	n, _, err := c.removeLinksToLocked(targetID)
 	events = append(events, c.takeVanishedLocked()...)
 	c.mu.Unlock()
 	c.fanOut(events)
 	return n, err
 }
 
-// removeLinksToLocked is RemoveLinksTo with c.mu held for writing.
-func (c *Core) removeLinksToLocked(targetID string) (int, error) {
+// removeLinksToLocked is RemoveLinksTo with c.mu held for writing. found holds,
+// for each item without a worktree it went through, the links its files held.
+func (c *Core) removeLinksToLocked(targetID string) (removed int, found map[string]map[linkRef]bool, err error) {
 	isTarget := func(id string) bool { return id == targetID }
-	removed := 0
+	found = map[string]map[linkRef]bool{}
 	for id, b := range c.items {
 		// Of a linked item, the main file can name the target when memory does not.
 		if c.worktreeLinks[id] == "" && len(linkKinds(b, targetID)) == 0 {
@@ -580,13 +581,16 @@ func (c *Core) removeLinksToLocked(targetID string) (int, error) {
 		done, err := c.editLinksOrWarnLocked(id, drop)
 		if done {
 			removed += len(gone)
+			if c.worktreeLinks[id] == "" {
+				found[id] = gone
+			}
 		}
 		if err != nil {
-			return removed, err
+			return removed, found, err
 		}
 	}
 
-	return removed, nil
+	return removed, found, nil
 }
 
 // HandRenamed returns the items whose file name gives another ID than the

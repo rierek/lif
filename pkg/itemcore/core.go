@@ -1713,7 +1713,9 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 //
 // The files move first and the links go second. The trash record names every
 // link before the move, so a failure while the links go leaves a delete that
-// Restore repairs.
+// Restore repairs. Once they are gone the record says what the files of the
+// linking items held, which another process may have changed since this one
+// read them.
 func (c *Core) Delete(id string, ifMatch *string) error {
 	c.mu.Lock()
 	events := c.dropGoneWorktreesLocked()
@@ -1795,7 +1797,11 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 		}
 	}
 
-	if _, err := c.removeLinksToLocked(targetID); err != nil {
+	_, found, err := c.removeLinksToLocked(targetID)
+	if werr := trashed.correctLinks(found); werr != nil {
+		c.logWarn("failed to update the trash record of %s: %v", targetID, werr)
+	}
+	if err != nil {
 		return targetID, fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)
 	}
 	return targetID, nil

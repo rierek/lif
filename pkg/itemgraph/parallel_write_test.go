@@ -2,8 +2,11 @@ package itemgraph
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -76,5 +79,63 @@ func TestParallelWritesWithoutIfMatchKeepEveryChange(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A title change renames the file while other writes are on their way: the
+// store keeps one file, and a write that succeeded is in it.
+func TestWritesBesideATitleChange(t *testing.T) {
+	const writers, rounds = 4, 50
+	ctx := context.Background()
+	for _, withIfMatch := range []bool{false, true} {
+		t.Run("ifMatch "+strconv.FormatBool(withIfMatch), func(t *testing.T) {
+			r := newTestResolver(t)
+			twoFiles, lost := 0, 0
+			for round := range rounds {
+				id := "beans-tc-" + strconv.Itoa(round)
+				createTyped(t, r, id, "task", "")
+				before, err := r.Core.Get(id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var ifMatch *string
+				if withIfMatch {
+					etag := before.ETag()
+					ifMatch = &etag
+				}
+				errs := make([]error, writers)
+				var wg sync.WaitGroup
+				wg.Go(func() {
+					title := "zz renamed"
+					_, _ = r.UpdateItem(ctx, id, model.UpdateItemInput{Title: &title})
+				})
+				for i := range writers {
+					wg.Go(func() {
+						_, errs[i] = r.UpdateItem(ctx, id, model.UpdateItemInput{AddTags: []string{"t" + strconv.Itoa(i)}, IfMatch: ifMatch})
+					})
+				}
+				wg.Wait()
+				files, err := filepath.Glob(filepath.Join(r.Core.Root(), id+"*.md"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(files) != 1 {
+					twoFiles++
+					continue
+				}
+				data, err := os.ReadFile(files[0])
+				if err != nil {
+					t.Fatal(err)
+				}
+				for i := range writers {
+					if errs[i] == nil && !strings.Contains(string(data), "- t"+strconv.Itoa(i)+"\n") {
+						lost++
+					}
+				}
+			}
+			if twoFiles+lost > 0 {
+				t.Errorf("%d of %d rounds left two files, %d writes were lost without an error", twoFiles, rounds, lost)
+			}
+		})
 	}
 }

@@ -278,6 +278,62 @@ export function intoView(node: Pick<WaveNode, 'column' | 'row'>, { x, y, zoom }:
   return next.x === x && next.y === y ? null : next;
 }
 
+/** A link of the board, from the blocker to the item that waits. */
+export interface Arrow {
+  from: string;
+  to: string;
+}
+
+export const arrowId = ({ from, to }: Arrow) => `${from}>${to}`;
+
+/** The cards `id` waits for, directly or not, over all arrows: a link from `id` to one of them would close a loop. */
+export function blockersOf({ edges }: Board, id: string): Set<string> {
+  const found = new Set<string>();
+  const next = [id];
+  while (next.length > 0) {
+    const to = next.pop()!;
+    for (const edge of edges) {
+      if (edge.to !== to || edge.from === id || found.has(edge.from)) continue;
+      found.add(edge.from);
+      next.push(edge.from);
+    }
+  }
+  return found;
+}
+
+/** The arrows of card `id` in the order of a walk: into it by the row of the blocker, then out of it by the row of the target. */
+export function arrowsOf({ nodes, edges }: Board, id: string): WaveEdge[] {
+  const at = new Map(nodes.map((node) => [node.item.id, node]));
+  const by = (end: 'from' | 'to') => (a: WaveEdge, b: WaveEdge) => at.get(a[end])!.row - at.get(b[end])!.row || at.get(a[end])!.column - at.get(b[end])!.column;
+  return [...edges.filter((edge) => edge.to === id).sort(by('from')), ...edges.filter((edge) => edge.from === id).sort(by('to'))];
+}
+
+/** The arrow one `step` on from `at` in a walk, round at the ends; from none of them the first, or the last on the way back. */
+export function walk(arrows: readonly WaveEdge[], at: Arrow | null, step: 1 | -1): WaveEdge | undefined {
+  const index = arrows.findIndex((edge) => edge.from === at?.from && edge.to === at.to);
+  if (index < 0) return arrows.at(step === 1 ? 0 : -1);
+  return arrows[(index + step + arrows.length) % arrows.length];
+}
+
+/** The arrows of the board between two items that follow each other in the path of a refused loop, whichever way they run. */
+export function pathArrows({ edges }: Board, path: readonly string[]): Set<WaveEdge> {
+  const pairs = new Set(path.slice(1).flatMap((id, at) => [arrowId({ from: path[at]!, to: id }), arrowId({ from: id, to: path[at]! })]));
+  return new Set(edges.filter((edge) => pairs.has(arrowId(edge))));
+}
+
+/** The path of a refused loop on the board: each item as the card that holds it; one inside no card stays as it is. */
+export function cardsOfPath({ nodes }: Board, path: readonly string[], parentOf: (id: string) => string | null | undefined): string[] {
+  const on = new Set(nodes.map((node) => node.item.id));
+  return path.map((id) => {
+    const seen = new Set<string>();
+    for (let at: string | null | undefined = id; at && !seen.has(at); at = parentOf(at)) {
+      if (on.has(at)) return at;
+      seen.add(at);
+    }
+    return id;
+  });
+}
+
 /** What a card says to a screen reader: the card, its wave, its direct links and what marks it. */
 export function cardName(node: WaveNode, facts: { wave: string; waitsFor: number; blocks: number; critical: boolean; loop: boolean; outside: boolean; matches: boolean }): string {
   const { id, title, status } = node.item;

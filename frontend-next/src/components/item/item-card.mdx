@@ -45,7 +45,7 @@ flowchart LR
 
 ## Decisions & Information
 
-- The frame says one thing, the first that holds: loop, open, filtered out, critical path, done, normal. A card that a search or filter does not match recedes also on the critical path. No look uses opacity (`DESIGN.md`).
+- The frame says one thing, the first that holds: loop, picked (one of the two cards of a dependency being drawn: dashed, brand), open, filtered out, critical path, done, normal. A card a link would close a loop with recedes like one a filter leaves out. A card that a search or filter does not match recedes also on the critical path. No look uses opacity (`DESIGN.md`).
 - The card is no button: the node of the board that holds it is, so nothing sits inside another button and there is no menu in it (the drawer and the palette have it).
 - The blocked glyph shows when an unfinished blocker is not on the board, also when a card on the board blocks too (beans-hr5l, build contract `waves-graph.md` section 9).
 

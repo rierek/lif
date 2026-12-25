@@ -13,7 +13,7 @@ import { Text } from '@/components/ui/text';
 import type { ItemFilter } from '@/graphql/writes/generated';
 import { WRITES_OFF } from '@/lib/connection';
 import { requestEdit } from '@/lib/edit-request';
-import { FORM_FIRST, itemOffs } from '@/lib/item-off';
+import { heldBack } from '@/lib/held-back';
 import { allowed, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
@@ -47,9 +47,6 @@ export const noItem = (typed: boolean) => {
 };
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-
-/** Why the item takes no write now: one is on its way, or its open drawer holds a change. */
-export const heldBack = (id: string) => (itemWriter.view(id).state === 'saving' ? 'Saving…' : (itemOffs.get(id) ?? (itemWriter.unsaved(id) ? FORM_FIRST : undefined)));
 
 type PaletteItemProps = {
   /** What the palette acts on; fixed while it is open. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boardOf, fair, FAIR, manyCards } from '@/testing/waves';
-import { blockedFromOutside, cardName, cutEdges, edgeName, FIRST_VIEW, fitView, gapPath, hasLoose, inRow, intoView, keptCard, loopEdges, loopsOf, loopWarning, move, mutualNote, redundantCount, summary, wavesOf, type Board, type WaveNode } from './waves';
+import { arrowsOf, blockedFromOutside, blockersOf, cardName, cardsOfPath, pathArrows, walk, cutEdges, edgeName, FIRST_VIEW, fitView, gapPath, hasLoose, inRow, intoView, keptCard, loopEdges, loopsOf, loopWarning, move, mutualNote, redundantCount, summary, wavesOf, type Board, type WaveNode } from './waves';
 
 const board = boardOf(fair, FAIR);
 const ids = (nodes: { item: { id: string } }[]) => nodes.map((node) => node.item.id);
@@ -193,4 +193,34 @@ it('names a card and an arrow for a screen reader', () => {
   expect(edgeName(hidden, (id) => id, 'redundant')).toBe('demo-w01 blocks demo-w04, redundant');
   expect(edgeName(hidden, (id) => id, 'loop')).toBe('demo-w01 blocks demo-w04, closes a loop');
   expect(edgeName({ ...hidden, lifted: true }, (id) => id)).toBe('demo-w01 blocks demo-w04, through items inside them');
+});
+
+describe('drawing a dependency', () => {
+  const names = (edges: { from: string; to: string }[]) => edges.map((edge) => `${edge.from}>${edge.to}`);
+
+  it('dims every card the blocker waits for, directly or not, over hidden arrows too', () => {
+    expect([...blockersOf(board, 'demo-w05')].sort()).toEqual(['demo-w01', 'demo-w02', 'demo-w04']);
+    expect(blockersOf(board, 'demo-w01').size).toBe(0);
+    // A loop in the files ends the walk, and the card itself is not one it waits for.
+    const loop = boardOf(fair.map((row) => (row.id === 'demo-w01' ? { ...row, blockedByIds: ['demo-w05'] } : row)), FAIR);
+    expect([...blockersOf(loop, 'demo-w05')].sort()).toEqual(['demo-w01', 'demo-w02', 'demo-w04']);
+  });
+
+  it('walks the arrows of a card: into it by the row of the blocker, then out by the row of the target, round at the ends', () => {
+    const arrows = arrowsOf(board, 'demo-w04');
+    // The hidden (redundant) arrow from w01 takes part.
+    expect(names(arrows)).toEqual(['demo-w01>demo-w04', 'demo-w02>demo-w04', 'demo-w04>demo-w05']);
+    expect(walk(arrows, null, 1)).toBe(arrows[0]);
+    expect(walk(arrows, null, -1)).toBe(arrows[2]);
+    expect(walk(arrows, arrows[2]!, 1)).toBe(arrows[0]);
+    expect(walk(arrows, arrows[0]!, -1)).toBe(arrows[2]);
+    expect(walk([], null, 1)).toBeUndefined();
+  });
+
+  it('marks the items of a refused loop on the board, also one that sits inside a card', () => {
+    const cards = cardsOfPath(board, ['demo-w05', 'inside-w02', 'demo-w02', 'demo-w05'], (id) => (id === 'inside-w02' ? 'demo-w04' : null));
+    expect(cards).toEqual(['demo-w05', 'demo-w04', 'demo-w02', 'demo-w05']);
+    // The arrows between neighbours of the path, whichever way they run; the refused one is not on the board.
+    expect(names([...pathArrows(board, cards)])).toEqual(['demo-w02>demo-w04', 'demo-w04>demo-w05']);
+  });
 });

@@ -20,7 +20,7 @@ const BOARD_MARKS = [
   ['Loop', line('border-dashed border-status-danger'), 'Red frame and dashed red line: these items block each other.'],
   ['Redundant', line('border-dashed border-border-strong'), 'Dashed grey line: another chain of links says this already.'],
   ['Blocked mark', blocked, 'It waits for an item that is not on this board.'],
-  ['Grey card', <span key="grey" aria-hidden className="inline-block h-4 w-6 shrink-0 rounded-sm border border-border bg-group" />, 'Done, or no match for the search or filter.']
+  ['Grey card', <span key="grey" aria-hidden className="inline-block h-4 w-6 shrink-0 rounded-sm border border-border bg-group" />, 'Done, or no match for the search or filter. While you draw: a link to it would make a loop.']
 ] as const;
 
 // A phone shows rows: the badge, the blocked glyph of every list and done rows in grey.

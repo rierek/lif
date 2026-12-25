@@ -4,9 +4,10 @@ import '@/styles/waves.css';
 import { ItemCard, type ItemCardProps } from '@/components/item/item-card';
 import { Text } from '@/components/ui/text';
 import { useBlockedIds } from '@/lib/blocked';
+import type { WaveEditing } from '@/lib/use-dependency-write';
 import { useSnapshot } from '@/lib/use-items';
 import { useWaveKeys, type WaveKey } from '@/lib/use-wave-keys';
-import { blockedFromOutside, boardBounds, CARD, cardName, cardPosition, cutEdges, edgeName, FIRST_VIEW, fitView, gapPath, inRow, intoView, keptCard, LANE_PAD, loopEdges, loopsOf, MIN_ZOOM, move, wavesOf, type Board, type WaveEdge } from '@/lib/waves';
+import { arrowId, arrowsOf, blockedFromOutside, blockersOf, boardBounds, CARD, cardName, cardPosition, cardsOfPath, cutEdges, edgeName, FIRST_VIEW, fitView, gapPath, inRow, intoView, keptCard, LANE_PAD, loopEdges, loopsOf, MIN_ZOOM, move, pathArrows, walk, wavesOf, type Arrow, type Board, type WaveEdge } from '@/lib/waves';
 import { useWorkflow } from '@/lib/workflow';
 
 /** What the zoom buttons above the board call. */
@@ -45,6 +46,8 @@ export interface WaveCanvasProps {
   onTogglePath: () => void;
   /** Escape: `true` when there was something to leave. */
   onEscape: () => boolean;
+  /** Drawing and removing dependencies; none: the board only reads. */
+  edit?: WaveEditing;
 }
 
 type CardNodeType = Node<ItemCardProps & Record<string, unknown>, 'card'>;
@@ -52,9 +55,9 @@ type CardNodeType = Node<ItemCardProps & Record<string, unknown>, 'card'>;
 function CardNode({ data }: NodeProps<CardNodeType>) {
   return (
     <>
-      <Handle type="target" position={Position.Left} isConnectable={false} aria-hidden />
+      <Handle id="in" type="target" position={Position.Left} isConnectable={false} aria-hidden />
       <ItemCard {...data} />
-      <Handle type="source" position={Position.Right} isConnectable={false} aria-hidden />
+      <Handle id="out" type="source" position={Position.Right} isConnectable={false} aria-hidden />
     </>
   );
 }
@@ -77,6 +80,9 @@ const stroke = (color: string, width: number, dash?: string) => ({
   markerEnd: { type: MarkerType.ArrowClosed, color, width: 12, height: 12, markerUnits: 'userSpaceOnUse' }
 });
 
+/** The link being aimed at or stored: not one of the board yet. */
+const PREVIEW = { id: 'preview', domAttributes: { 'aria-hidden': true }, ariaRole: 'presentation' as const, zIndex: 1, ...stroke('var(--brand)', 2, '6 4') };
+
 const cardOf = (from: EventTarget | null) => (from instanceof Element ? (from.closest('[data-wave-card]')?.getAttribute('data-wave-card') ?? null) : null);
 
 /** The last value while `same` says the new one holds the same, so that what hangs on it is not built anew. */
@@ -93,7 +99,7 @@ const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b
  * The Waves board: cards at the places the server gave them, an arrow from each blocker to the item that waits, a lane per wave.
  * It is one tab stop, the current card. It alone uses React Flow and is loaded on the first open of Waves.
  */
-export function WaveCanvas({ ref, board, title, height, openId, from, matched, critical, redundant, onOpen, onInto, onUp, onTogglePath, onEscape }: WaveCanvasProps) {
+export function WaveCanvas({ ref, board, title, height, openId, from, matched, critical, redundant, onOpen, onInto, onUp, onTogglePath, onEscape, edit }: WaveCanvasProps) {
   const { rows } = useSnapshot();
   const blocked = useBlockedIds();
   const workflow = useWorkflow();
@@ -176,8 +182,12 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
 
   const cut = useMemo(() => cutEdges(shown), [shown]);
   const loops = useMemo(() => loopEdges(shown), [shown]);
+  // The cards of a refused loop: what would close it is marked like a loop in the files, and the critical path rests meanwhile.
+  const refusedPath = edit?.loop;
+  const refused = useMemo(() => (refusedPath ? cardsOfPath(shown, refusedPath, (id) => rows.get(id)?.parentId) : undefined), [shown, refusedPath, rows]);
+  const marked = critical && !refused;
   const baseNodes = useMemo(() => {
-    const looped = new Set(loopsOf(shown).broken.flat());
+    const looped = new Set([...loopsOf(shown).broken.flat(), ...(refused ?? [])]);
     // Direct links: what only items inside two cards say does not count.
     const waitsFor = new Map<string, number>();
     const blocks = new Map<string, number>();
@@ -190,7 +200,7 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
       wave.nodes.map((node): CardNodeType => {
         const { id, status } = node.item;
         const outside = blocked.has(id) && elsewhere.has(id);
-        const onPath = critical && node.critical;
+        const onPath = marked && node.critical;
         const matches = !matched || matched.has(id);
         const open = openId === id;
         const loop = looped.has(id);
@@ -208,41 +218,74 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
         };
       })
     );
-  }, [shown, blocked, elsewhere, workflow, critical, matched, openId, childCounts, hintId]);
+  }, [shown, blocked, elsewhere, workflow, marked, refused, matched, openId, childCounts, hintId]);
+  // While drawing: the two cards are picked, and each card the blocker waits for recedes, as a link to it would close a loop.
+  const drawingFrom = edit?.drawing?.from;
+  const over = edit?.drawing?.over;
+  const closing = useMemo(() => (drawingFrom ? blockersOf(shown, drawingFrom) : undefined), [shown, drawingFrom]);
   // Only the current card is a tab stop; the others keep their object, so 300 cards are not drawn anew for one move.
-  const nodes = useMemo(() => baseNodes.map((node) => (node.id === current ? { ...node, domAttributes: { ...node.domAttributes, tabIndex: 0 } } : node)), [baseNodes, current]);
+  const nodes = useMemo(
+    () =>
+      baseNodes.map((node) => {
+        const picked = node.id === drawingFrom || node.id === over;
+        const loop = !!closing?.has(node.id);
+        const tab = node.id === current;
+        if (!picked && !loop && !tab) return node;
+        return {
+          ...node,
+          data: picked || loop ? { ...node.data, picked, filtered: node.data.filtered || loop } : node.data,
+          ariaLabel: loop ? `${node.ariaLabel}, would make a loop` : node.ariaLabel,
+          domAttributes: tab ? { ...node.domAttributes, tabIndex: 0 } : node.domAttributes
+        };
+      }),
+    [baseNodes, current, drawingFrom, over, closing]
+  );
 
   const hot = hovered ?? focused;
+  const selectedId = edit?.selected ? arrowId(edit.selected) : undefined;
   const baseEdges = useMemo(() => {
     const byId = new Map(shown.nodes.map((node) => [node.item.id, node]));
     const titleOf = (id: string) => byId.get(id)?.item.title ?? id;
     // A link the server cut to break a cycle is hidden like a redundant one, but it says something no other link does.
     const redundantLink = (edge: WaveEdge) => edge.hidden && !cut.has(edge);
+    const closed = refused ? pathArrows(shown, refused) : undefined;
     const look = (edge: WaveEdge, own: boolean) => {
-      if (loops.has(edge)) return stroke('var(--status-danger)', 3, '8 4');
       const dash = redundantLink(edge) ? '6 4' : edge.lifted ? '2 4' : undefined;
-      if (critical && edge.critical) return stroke('var(--brand)', 3, dash);
+      if (arrowId(edge) === selectedId) return stroke('var(--text)', 3, dash);
+      if (loops.has(edge) || closed?.has(edge)) return stroke('var(--status-danger)', 3, '8 4');
+      if (marked && edge.critical) return stroke('var(--brand)', 3, dash);
       return own ? stroke('var(--text)', 2, dash) : stroke('var(--border-strong)', 1.5, dash);
     };
+    // A redundant arrow that is hidden is drawn while it is selected or part of a refused loop.
     return shown.edges
-      .filter((edge) => redundant || !redundantLink(edge))
+      .filter((edge) => redundant || !redundantLink(edge) || arrowId(edge) === selectedId || closed?.has(edge))
       .map((edge) => {
         const source = byId.get(edge.from)!;
+        const id = arrowId(edge);
         const base: Edge = {
-          id: `${edge.from}>${edge.to}`,
+          id,
           source: edge.from,
           target: edge.to,
+          sourceHandle: 'out',
+          targetHandle: 'in',
           // The lane by the wave of the blocker: arrows from neighbouring waves do not lie on each other.
           ...(inRow(source, byId.get(edge.to)!) && { type: 'gap', data: { lane: source.column % 3 } }),
           ariaLabel: edgeName(edge, titleOf, loops.has(edge) ? 'loop' : redundantLink(edge) ? 'redundant' : undefined),
-          domAttributes: { 'aria-roledescription': 'dependency' },
+          ariaRole: 'button',
+          domAttributes: { tabIndex: -1, 'aria-roledescription': 'dependency' },
+          zIndex: id === selectedId ? 1 : 0,
           ...look(edge, false)
         };
         return { base, own: { ...base, ...look(edge, true) } };
       });
-  }, [shown, cut, loops, critical, redundant]);
+  }, [shown, cut, loops, marked, redundant, refused, selectedId]);
+  const preview = edit?.preview;
   // The arrows of the focused or hovered card stand out, also where they run behind another card.
-  const edges = useMemo(() => baseEdges.map(({ base, own }) => (base.source === hot || base.target === hot ? own : base)), [baseEdges, hot]);
+  const edges = useMemo(() => {
+    const drawn = baseEdges.map(({ base, own }) => (base.source === hot || base.target === hot ? own : base));
+    if (!preview || drawn.some((edge) => edge.id === arrowId(preview))) return drawn;
+    return [...drawn, { ...PREVIEW, source: preview.from, target: preview.to, sourceHandle: 'out', targetHandle: 'in' }];
+  }, [baseEdges, hot, preview?.from, preview?.to]);
 
   const lanes = useMemo(() => wavesOf(shown), [shown]);
   const bounds = boardBounds(shown);
@@ -257,25 +300,58 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
     [shown, box] // eslint-disable-line react-hooks/exhaustive-deps -- `size` reads `box`
   );
 
-  useWaveKeys(box, (id: WaveKey, key) => {
+  /** The focus goes to an arrow once it is drawn: a hidden one appears with the selection. */
+  const focusArrow = (arrow: Arrow) =>
+    requestAnimationFrame(() => box?.querySelector<SVGElement>(`.react-flow__edge[data-id="${CSS.escape(arrowId(arrow))}"]`)?.focus({ preventScroll: true }));
+
+  useWaveKeys(box, (id: WaveKey, key, at) => {
+    const drawing = edit?.drawing;
+    // On an arrow, a move or a walk starts from the card its walk began at.
+    const here = at === 'arrow' && edit?.selected ? edit.selected.card : current;
     switch (id) {
       case 'waves.wave':
       case 'waves.across':
       case 'waves.ends':
-        if (!current) return false;
+        if (!here) return false;
         // The first key from the page lands on the current card.
-        focusCard(focused || key === 'Home' || key === 'End' ? move(shown, current, key) : current);
+        focusCard(at === 'arrow' || focused || key === 'Home' || key === 'End' ? move(shown, here, key) : here);
         return true;
       case 'waves.open':
-        if (!current) return false;
-        onOpen(current);
+        if (at === 'arrow') document.querySelector<HTMLElement>('[data-dependency-bar] [data-bar-primary]')?.focus();
+        else if (!current) return false;
+        else if (drawing) edit.pick(current);
+        else onOpen(current);
         return true;
       case 'waves.into':
+        if (drawing) return true;
         if (!current || !childCounts.get(current)) return false;
         onInto(current);
         return true;
+      case 'waves.draw':
+        if (!edit || at === 'arrow' || !current) return false;
+        if (drawing) edit.pick(current);
+        else {
+          focusCard(current);
+          edit.start(current);
+        }
+        return true;
+      case 'waves.arrow-previous':
+      case 'waves.arrow-next': {
+        if (!edit || !here) return false;
+        if (drawing) return true;
+        const next = walk(arrowsOf(shown, here), at === 'arrow' ? edit.selected : null, id === 'waves.arrow-next' ? 1 : -1);
+        if (next) {
+          edit.select(next, here);
+          focusArrow(next);
+        }
+        return true;
+      }
+      case 'waves.remove':
+        if (!edit?.selected || (at !== 'arrow' && at !== 'bar')) return false;
+        edit.remove();
+        return true;
       case 'waves.parent':
-        onUp();
+        if (!drawing) onUp();
         return true;
       case 'waves.fit':
         void flow.current?.setViewport(fitView(shown, size()));
@@ -293,6 +369,9 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
     if (!id) return;
     setCurrent(id);
     setFocused(id);
+    // The card with the focus is the one aimed at while drawing; else the person has left the arrow.
+    if (edit?.drawing) edit.point(id);
+    else edit?.select(null);
     // A click keeps the board where it is: moving it under the pointer would lose the click.
     if (event.target.matches(':focus-visible')) reveal(id);
   };
@@ -341,9 +420,14 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
         ariaLabelConfig={ARIA}
         onNodeClick={(_, node) => {
           setCurrent(node.id);
-          onOpen(node.id);
+          if (edit?.drawing) edit.pick(node.id);
+          else onOpen(node.id);
         }}
-        onNodeMouseEnter={(_, node) => setHovered(node.id)}
+        onPaneClick={() => (edit?.drawing ? edit.cancel() : edit?.select(null))}
+        onNodeMouseEnter={(_, node) => {
+          setHovered(node.id);
+          if (edit?.drawing) edit.point(node.id);
+        }}
         onNodeMouseLeave={() => setHovered(null)}
         onMoveStart={(event) => {
           if (event && event.type !== 'wheel') setDragging(true);

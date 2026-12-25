@@ -19,39 +19,63 @@ interface WaveLineProps {
   zoom?: ReactNode;
   /** The Fit button. */
   fit?: ReactNode;
+  /**
+   * What a person does to a dependency: it takes the place of the titles. `null`: nothing now, but the region that announces it
+   * stands, so its first words are heard. Left out: a board that changes no dependency.
+   */
+  bar?: ReactNode;
+  /** How to draw the first dependency, after the note; a line under 48rem leaves it out. */
+  hint?: string;
 }
 
 /**
  * The row above the Waves board: where the board is, what it holds and how close it is seen. It keeps one height, so nothing below it
  * jumps, and never wraps: below 30rem only the root and Fit stay.
  */
-export function WaveLine({ trail, keepTrail = false, root, note, critical = false, clear, zoom, fit }: WaveLineProps) {
+export function WaveLine({ trail, keepTrail = false, root, note, critical = false, clear, zoom, fit, bar, hint }: WaveLineProps) {
+  const drawing = !!bar;
   return (
     <div data-testid="wave-line" className="@container">
       <div className="flex h-10 min-w-0 items-center gap-3 overflow-hidden px-0.5 pointer-coarse:h-11">
-        {/* The titles give way, each with an ellipsis; the count and the name of the critical path keep their full width. */}
-        {trail && <div className={cn('-mr-2 min-w-16 shrink-[100]', !keepTrail && '@max-[30rem]:hidden')}>{trail}</div>}
-        <div className="min-w-12 shrink-[100] *:max-w-full">{root}</div>
-        {note && (
-          <div className="shrink-0 whitespace-nowrap @max-[30rem]:hidden">
-            <Text variant="meta" title={note}>
-              {note}
-            </Text>
+        {bar !== undefined && (
+          <div role="status" className={drawing ? 'flex min-w-0 flex-1 items-center' : 'sr-only'}>
+            {bar}
           </div>
         )}
-        {critical && (
-          <div className="-ml-2 flex shrink-0 whitespace-nowrap @max-[30rem]:hidden">
-            <Text variant="meta">
-              {'· '}
-              <span aria-hidden className="mr-1 inline-block w-4 border-t-3 border-brand align-middle" />
-              Critical path
-            </Text>
-          </div>
+        {!drawing && (
+          <>
+            {/* The titles give way, each with an ellipsis; the count and the name of the critical path keep their full width. */}
+            {trail && <div className={cn('-mr-2 min-w-16', !keepTrail && '@max-[30rem]:hidden')}>{trail}</div>}
+            <div className="min-w-12 *:max-w-full">{root}</div>
+            {note && (
+              // Beside "Clear all" a narrow line has no room for the counts; the toolbar says how many match.
+              <div className={cn('flex shrink-0 gap-1 whitespace-nowrap', clear ? '@max-[40rem]:hidden' : '@max-[34rem]:hidden')}>
+                <Text variant="meta" title={note}>
+                  {note}
+                </Text>
+                {hint && (
+                  <span className="@max-[48rem]:hidden">
+                    <Text variant="meta">· {hint}</Text>
+                  </span>
+                )}
+              </div>
+            )}
+            {critical && (
+              <div className={cn('-ml-2 flex shrink-0 whitespace-nowrap', clear ? '@max-[40rem]:hidden' : '@max-[30rem]:hidden')}>
+                <Text variant="meta">
+                  {'· '}
+                  <span aria-hidden className="mr-1 inline-block w-4 border-t-3 border-brand align-middle" />
+                  Critical path
+                </Text>
+              </div>
+            )}
+          </>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {clear}
           {zoom && <div className="flex gap-1 @max-[30rem]:hidden">{zoom}</div>}
-          {fit}
+          {/* Beside the bar a narrow line keeps only what it needs: its buttons. */}
+          {drawing ? <div className="flex @max-[30rem]:hidden">{fit}</div> : fit}
         </div>
       </div>
     </div>

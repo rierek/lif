@@ -3,11 +3,26 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { client } from '@/lib/client';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
+import type { WaveEditing } from '@/lib/use-dependency-write';
 import { reset } from '@/testing/fake-client';
 import { boardOf, CARD_NAME_A11Y, fair, FAIR, manyCards } from '@/testing/waves';
 import { WaveCanvas } from './wave-canvas';
 
 const big = manyCards();
+/** A board a person may change, with nothing under way; the calls are what the story checks. */
+const editing = (more: Partial<WaveEditing> = {}): WaveEditing => ({
+  editable: true,
+  drawing: null,
+  selected: null,
+  preview: null,
+  start: fn(),
+  point: fn(),
+  pick: fn(),
+  cancel: fn(),
+  select: fn(),
+  remove: fn(),
+  ...more
+});
 const loop = fair.map((row) => (row.id === 'demo-w01' ? { ...row, blockedByIds: ['demo-w05'] } : row));
 
 const meta = {
@@ -127,5 +142,53 @@ export const stateNarrow: Story = {
       expect(at.right).toBeLessThanOrEqual(pane.getBoundingClientRect().right);
     });
     await expect(card(canvasElement, 'demo-w05')).toHaveAttribute('aria-current', 'true');
+  }
+};
+
+/** Drawing from the floor plan: the cards it waits for recede, both cards of the link are picked and the link is drawn dashed. */
+export const stateDrawing: Story = {
+  args: { edit: editing({ drawing: { from: 'demo-w04', over: 'demo-w03' }, preview: { from: 'demo-w04', to: 'demo-w03' } }) },
+  play: async ({ canvasElement, args }) => {
+    for (const id of ['demo-w01', 'demo-w02'])
+      await waitFor(() => expect(card(canvasElement, id)).toHaveAttribute('aria-label', expect.stringContaining('would make a loop')));
+    await expect(card(canvasElement, 'demo-w03')!.getAttribute('aria-label')).not.toContain('would make a loop');
+    for (const id of ['demo-w04', 'demo-w03']) await expect(card(canvasElement, id)!.querySelector('[data-card]')).toHaveClass('border-dashed');
+    await waitFor(() => expect(canvasElement.querySelector('.react-flow__edge[data-id="preview"]')).not.toBeNull());
+    await userEvent.click(card(canvasElement, 'demo-w05')!);
+    await expect(args.edit!.pick).toHaveBeenCalledWith('demo-w05');
+    await expect(args.onOpen).not.toHaveBeenCalled();
+  }
+};
+
+/** A selected arrow is drawn strongly, a hidden one appears for it. */
+export const stateSelected: Story = {
+  args: { edit: editing({ selected: { from: 'demo-w01', to: 'demo-w04', card: 'demo-w04' } }) },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(arrows(canvasElement)).toContain('Book the town hall blocks Draw the floor plan with every stall, the stage and the two exits, redundant'));
+    await expect(canvasElement.querySelector('[data-id="demo-w01>demo-w04"] .react-flow__edge-path')).toHaveStyle({ strokeWidth: '3px' });
+  }
+};
+
+/** A refused loop: its cards and arrows take the danger look, the critical path rests. */
+export const stateRefused: Story = {
+  args: { edit: editing({ loop: ['demo-w02', 'demo-w05', 'demo-w04', 'demo-w02'] }) },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(card(canvasElement, 'demo-w02')!.querySelector('[data-card]')).toHaveClass('border-status-danger'));
+    await expect(card(canvasElement, 'demo-w05')!.querySelector('[data-card]')).toHaveClass('border-status-danger');
+    await expect(card(canvasElement, 'demo-w01')!.querySelector('[data-card]')).not.toHaveClass('border-status-danger');
+    await expect(card(canvasElement, 'demo-w05')!.getAttribute('aria-label')).not.toContain('critical path');
+  }
+};
+
+/** `b` draws from the current card and `]` walks its arrows. */
+export const interactionKeys: Story = {
+  args: { edit: editing() },
+  play: async ({ canvasElement, args }) => {
+    await waitFor(() => expect(arrows(canvasElement)).toHaveLength(4));
+    card(canvasElement, 'demo-w04')!.focus();
+    await userEvent.keyboard('b');
+    await expect(args.edit!.start).toHaveBeenCalledWith('demo-w04');
+    await userEvent.keyboard(']');
+    await expect(args.edit!.select).toHaveBeenCalledWith(expect.objectContaining({ from: 'demo-w01', to: 'demo-w04' }), 'demo-w04');
   }
 };

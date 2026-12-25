@@ -8,17 +8,20 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { Toast } from '@/components/ui/toast';
 import { ValueMenu } from '@/components/ui/value-menu';
 import { WaveLine } from '@/components/waves/wave-line';
 import { WaveList } from '@/components/waves/wave-list';
+import { DependencyBar } from '@/components/waves/dependency-bar';
 import { WaveLoading } from '@/components/waves/wave-loading';
 import type { WaveCanvasHandle } from '@/components/waves/wave-canvas';
 import { fetchItemIds, type FetchIds } from '@/lib/item-ids';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
+import { useDependencyWrite } from '@/lib/use-dependency-write';
 import { useSnapshot } from '@/lib/use-items';
 import type { WavesData, WavesProblem } from '@/lib/use-waves';
-import { loopsOf, loopWarning, mutualNote, summary } from '@/lib/waves';
+import { loopsOf, loopWarning, mutualNote, summary, type Board } from '@/lib/waves';
 
 // The board and React Flow load with the first board that is shown, never on a phone.
 const WaveCanvas = lazyPart(() => import('@/components/waves/wave-canvas').then((m) => m.WaveCanvas));
@@ -33,8 +36,8 @@ export interface ItemWavesProps {
   data?: WavesData;
   /** Why the last read gave nothing. */
   problem?: WavesProblem;
-  /** Reads again. */
-  onRetry: () => void;
+  /** Reads again ("Try again", and after a change of a dependency) and answers with the board. */
+  onRefresh: () => Promise<Board | undefined>;
   /** The window has no room for the board (below 48rem): the waves as a list. */
   phone: boolean;
   /** The IDs a search or filter matches; `null`: no filter. */
@@ -66,12 +69,15 @@ export interface ItemWavesProps {
 }
 
 /** The Waves view of one item in every state: the line above the board, then the board (a list on a phone) or what stands in its place. */
-export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothing, onClear, openId, from, critical, redundant, onTogglePath, onRoot, onOpen, onEscape, onNewChild, newChildOff }: ItemWavesProps) {
+export function ItemWaves({ root, data, problem, onRefresh, phone, matched, nothing, onClear, openId, from, critical, redundant, onTogglePath, onRoot, onOpen, onEscape, onNewChild, newChildOff }: ItemWavesProps) {
   const { rows } = useSnapshot();
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   const room = useRoomBelow(area, LEAST_BOARD);
   const canvas = useRef<WaveCanvasHandle>(null);
   const loading = root !== null && !data && !problem;
+  // A phone has no board: its dependencies change in the item form.
+  const dependencies = useDependencyWrite({ root: phone ? null : root, board: data?.board, refresh: onRefresh });
+  const { editing, bar, refusal, said } = dependencies;
 
   const parents = scopableIds(rows.values());
   // The picker offers only items with children: the server selects by text, the store knows who has children.
@@ -121,7 +127,9 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
           )
         }
         note={board && !empty ? summary(board) : undefined}
-        critical={critical && board?.nodes.some((node) => node.critical)}
+        critical={critical && !editing.loop && board?.nodes.some((node) => node.critical)}
+        bar={drawn ? bar && <DependencyBar state={bar} {...dependencies.barActions} /> || null : undefined}
+        hint={drawn && editing.editable && board.edges.length === 0 ? 'Press b on a card to draw one.' : undefined}
         clear={
           drawn &&
           cards === 0 &&
@@ -143,12 +151,12 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
       />
       {loading && <WaveLoading key={root} />}
       {problem === 'unreachable' && !board && (
-        <Alert appearance="banner" data-testid="waves-failed" actions={<Button appearance="outline" onClick={onRetry}>Try again</Button>}>
+        <Alert appearance="banner" data-testid="waves-failed" actions={<Button appearance="outline" onClick={() => void onRefresh()}>Try again</Button>}>
           The waves could not be loaded.
         </Alert>
       )}
       {problem === 'unreachable' && board && (
-        <Alert appearance="banner" tone="warning" data-testid="waves-stale" actions={<Button appearance="outline" onClick={onRetry}>Try again</Button>}>
+        <Alert appearance="banner" tone="warning" data-testid="waves-stale" actions={<Button appearance="outline" onClick={() => void onRefresh()}>Try again</Button>}>
           The waves may be out of date.
         </Alert>
       )}
@@ -162,6 +170,29 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
           {loops.mutual.map((cards) => mutualNote(namesOf(cards))).join(' ')}
         </Text>
       )}
+      {refusal && (
+        <Alert
+          appearance="banner"
+          tone={refusal.tone}
+          heading={refusal.heading}
+          data-testid="waves-refusal"
+          actions={
+            <>
+              {refusal.again && (
+                <Button appearance="outline" onClick={refusal.again}>
+                  Apply again
+                </Button>
+              )}
+              <Button appearance="outline" onClick={dependencies.dismiss}>
+                Dismiss
+              </Button>
+            </>
+          }
+        >
+          {refusal.message}
+        </Alert>
+      )}
+      {said && <Toast key={said.id} message={said.message} onUndo={said.undo} undoing={dependencies.saving} onDismiss={dependencies.quiet} />}
       {empty ? (
         <EmptyState
           data-testid="waves-empty"
@@ -198,7 +229,8 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
                 onInto={onRoot}
                 onUp={() => item?.parentId && onRoot(item.parentId)}
                 onTogglePath={onTogglePath}
-                onEscape={onEscape}
+                onEscape={() => dependencies.escape() || onEscape()}
+                edit={editing}
               />
             </Suspense>
           )}

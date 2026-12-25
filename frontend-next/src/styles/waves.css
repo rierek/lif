@@ -24,3 +24,13 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+
+/* An arrow takes the focus by the walk and by a click: the ring colour and more width, over its own inline stroke. */
+.react-flow__edge:focus {
+  outline: none;
+}
+
+.react-flow__edge:focus-visible .react-flow__edge-path {
+  stroke: var(--focus-ring) !important;
+  stroke-width: 4 !important;
+}

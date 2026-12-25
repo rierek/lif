@@ -47,6 +47,9 @@ flowchart LR
 - A loop is an error only over direct links: red frames, "in a loop" and the dashed red arrow. An arrow the server cut from a cycle with a lifted link is always drawn, in its own look.
 - A layout that arrives during a drag waits for the drop.
 - The credit link of React Flow stays.
+- With `edit` the board draws and removes dependencies (beans-8gjn). While drawing, the two cards are picked (dashed frame), every card the blocker waits for recedes, and the link is drawn dashed. A click or `b` picks the second card.
+- A selected arrow is drawn strongly; a hidden (redundant) one appears with the selection. The walk goes into the card by the row of the blocker, then out by the row of the target, and wraps.
+- A refused loop marks its cards and arrows like a loop in the files; the critical path rests while the refusal stands.
 
 ## Variants
 
@@ -136,9 +139,53 @@ Beside the open drawer.
 
 None.
 
+### Drawing
+
+#### Purpose
+
+A link is being drawn.
+
+#### Preview
+
+<Canvas of={Stories.stateDrawing} />
+
+#### Decisions & Information
+
+None.
+
+### Selected
+
+#### Purpose
+
+A selected arrow, here a hidden one.
+
+#### Preview
+
+<Canvas of={Stories.stateSelected} />
+
+#### Decisions & Information
+
+None.
+
+### Refused
+
+#### Purpose
+
+A link that would close a loop was refused.
+
+#### Preview
+
+<Canvas of={Stories.stateRefused} />
+
+#### Decisions & Information
+
+None.
+
 ## Accessibility
 
-The board is one tab stop, the current card; arrows move between cards, Home and End jump, Enter or Space opens, `o` goes into a card, Backspace goes up, `f` fits and `c` switches the critical path. The board is named "Waves of" and the title; a card names its wave, direct links and marks; an arrow says what blocks what and takes no focus. Lanes are hidden from a screen reader.
+The board is one tab stop, the current card; arrows move between cards, Home and End jump, Enter or Space opens, `o` goes into a card, Backspace goes up, `f` fits and `c` switches the critical path. `b` draws from the card, the next `b`, Enter or Space on another card draws to it. `[` and `]`, or Shift with up and down, walk the arrows of the card; on an arrow Delete or Backspace removes and Enter goes to "Remove". Escape goes one step back. The board is named "Waves of" and the title; a card names its wave, direct links and marks; an arrow is a button that says what blocks what, outside the tab order. Lanes are hidden from a screen reader.
+
+<Canvas of={Stories.interactionKeys} />
 
 ## Properties
 

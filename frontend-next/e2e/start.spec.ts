@@ -265,3 +265,31 @@ test.describe('start: changed since the last visit', () => {
     await expect(rowsOf(page, 'Changed')).toHaveCount(8);
   });
 });
+
+test.describe('start: quick capture', () => {
+  test('one tap on "New item" opens the form on Start with the focus in the title; Back and Cancel return to Start', async ({ lif, app, page }, testInfo) => {
+    await lif.create('Already there', { type: 'task', status: 'todo' });
+    await app.goto('/start');
+    const button = page.getByRole('button', { name: 'New item', exact: true });
+    const press = () => (testInfo.project.name === 'phone' ? button.tap() : button.click());
+    const title = page.getByRole('dialog').getByRole('textbox', { name: 'Title' });
+
+    await press();
+    await expect(title).toBeFocused();
+    expect(new URL(page.url()).pathname).toBe('/lif/start');
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page).toHaveURL(app.url('/start'));
+
+    await press();
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page).toHaveURL(app.url('/start'));
+
+    await press();
+    await title.fill('Caught in passing');
+    await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Caught in passing' })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe('/lif/start');
+  });
+});

@@ -2,7 +2,8 @@
 //   1. the sum is above `budgetBytes` of size-baseline.json (200 KB gzip),
 //   2. the sum grew over `bytes` + `allowedStepBytes` (the stored baseline), or
 //   3. `.vite/` sits in the served folder, or
-//   4. a part that loads on demand (`lazyBudgets`: the chunk name, its script and style sheet) is over its budget.
+//   4. a part that loads on demand (`lazyBudgets`: the chunk name) is over its budget: its script and style sheet and every chunk
+//      its script imports, less what the entry and the chunk that loads it hold already.
 // (The editor and the graph must load on demand: the build itself fails when a module matching
 // `forbiddenModules` is in the static closure of the entry; see first-load-guard.ts.)
 // The sum: fresh Chromium context (empty cache), every .js requested until the network is
@@ -31,11 +32,29 @@ const gzipped = (file) => Number(execFileSync('sh', ['-c', 'gzip -9 -c "$1" | wc
 
 // The files of a chunk are `<name>-<hash>.js` and `.css` under assets/. A name that finds none is a failure: the check must not pass empty.
 const assets = existsSync(join(dist, 'assets')) ? readdirSync(join(dist, 'assets')) : [];
+const scripts = new Map(assets.filter((file) => file.endsWith('.js')).map((file) => [file, readFileSync(join(dist, 'assets', file), 'utf8')]));
+
+/** The scripts and everything they import statically (`from"./x.js"`, `import"./x.js"`; a dynamic `import(` is not followed). */
+function closure(files) {
+  const seen = new Set(files);
+  for (const file of seen) for (const [, next] of scripts.get(file).matchAll(/\b(?:from|import)\s*["'`]\.\/([^"'`]+\.js)/g)) seen.add(next);
+  return seen;
+}
+
+const entry = scripts.size ? [...readFileSync(join(dist, 'index.html'), 'utf8').matchAll(/assets\/([^"]+\.js)"/g)].map((match) => match[1]) : [];
+
 for (const [name, budget] of Object.entries(baseline.lazyBudgets)) {
-  const files = assets.filter((file) => new RegExp(`^${name}-[\\w-]{8}\\.(js|css)$`).test(file));
-  const sum = files.reduce((total, file) => total + gzipped(join(dist, 'assets', file)), 0);
-  console.log(`${String(sum).padStart(8)}  ${name} (lazy, ${files.length} files, <= ${budget}): ${files.length && sum <= budget ? 'PASS' : 'FAIL'}`);
-  if (!files.length) failures.push(`lazy part ${name}: no file in ${join(dist, 'assets')}`);
+  const own = assets.filter((file) => new RegExp(`^${name}-[\\w-]{8}\\.(js|css)$`).test(file));
+  const chunks = own.filter((file) => file.endsWith('.js'));
+  const loaders = [...scripts.keys()].filter((file) => chunks.some((chunk) => new RegExp(`import\\(\\s*["'\`]\\./${chunk}`).test(scripts.get(file))));
+  const loaded = closure([...entry, ...loaders]);
+  const files = [...own.filter((file) => file.endsWith('.css')), ...[...closure(chunks)].filter((file) => !loaded.has(file))];
+  const sizes = files.map((file) => [file, gzipped(join(dist, 'assets', file))]);
+  const sum = sizes.reduce((total, [, size]) => total + size, 0);
+  const found = chunks.length > 0 && loaders.length > 0;
+  for (const [file, size] of sizes) console.log(`${String(size).padStart(8)}    ${file}`);
+  console.log(`${String(sum).padStart(8)}  ${name} (lazy, ${files.length} files, <= ${budget}): ${found && sum <= budget ? 'PASS' : 'FAIL'}`);
+  if (!found) failures.push(`lazy part ${name}: no chunk, or none that loads it, in ${join(dist, 'assets')}`);
   else if (sum > budget) failures.push(`lazy part ${name} is ${sum} B gzip, over its budget of ${budget} B`);
 }
 

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/roadmap"
+	"github.com/rierek/lif/pkg/testhome"
 	"strings"
 	"testing"
 
@@ -863,7 +864,7 @@ func TestExpandAncestorsOfHandlesParentCycle(t *testing.T) {
 // that otherwise survives every OTHER reload path, showToast's own doc
 // comment).
 func TestRepoSwitchClearsToast(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // applyRepoSwitched's best-effort config.SetLastRepo must not touch the real $HOME
+	testhome.Set(t, t.TempDir()) // applyRepoSwitched's best-effort config.SetLastRepo must not touch the real $HOME
 
 	m := fixtureModel(t, fixtureBeans())
 	m, _ = m.showToast(toastError, "Conflict: bean changed externally", "", nil, true)
@@ -1077,7 +1078,7 @@ func TestLoadCmdTagsResultWithItsStore(t *testing.T) {
 }
 
 func TestRepoSwitchDropsStartupItemAndIgnoresLateOldStoreLoads(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	oldStore, newStore := fixtureStore(t), newTestStore(t)
 
 	m := newModel(oldStore, "/tmp/old")

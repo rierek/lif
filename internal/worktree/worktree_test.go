@@ -1178,8 +1178,12 @@ func TestLegacyBranchWorktrees_oneGitCall(t *testing.T) {
 	}
 	binDir := t.TempDir()
 	logPath := filepath.Join(binDir, "calls.log")
-	script := "#!/bin/sh\necho \"$@\" >> " + logPath + "\nexec " + realGit + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(binDir, "git"), []byte(script), 0o755); err != nil {
+	name, script := "git", "#!/bin/sh\necho \"$@\" >> "+logPath+"\nexec "+realGit+" \"$@\"\n"
+	if runtime.GOOS == "windows" {
+		// Windows runs no #! script; a git.cmd on PATH comes before git.exe.
+		name, script = "git.cmd", "@echo %*>> \""+logPath+"\"\r\n@\""+realGit+"\" %*\r\n"
+	}
+	if err := os.WriteFile(filepath.Join(binDir, name), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))

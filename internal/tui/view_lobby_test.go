@@ -15,7 +15,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/rierek/lif/internal/tui/config"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // lobbyFixtureModel builds a model already positioned in the Lobby, with
@@ -25,12 +27,12 @@ import (
 // Settings from disk (bean bt-zhwl's own "lädt Settings.Repos neu, falls
 // seit Start geändert" acceptance wording -- caught missing during this
 // task's own tmux smoke test) -- so repos must be seeded via a REAL,
-// isolated config.yaml (t.Setenv("HOME", ...) + config.SaveUserSettings),
+// isolated config.yaml (testhome.Set(t, ...) + config.SaveUserSettings),
 // not just a direct model-field assignment that openLobby's own reload
 // would immediately clobber.
 func lobbyFixtureModel(t *testing.T, repos []string) model {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	if err := config.SaveUserSettings(repos, "", "", 0); err != nil {
 		t.Fatalf("SaveUserSettings: %v", err)
 	}
@@ -206,7 +208,7 @@ func TestPickerKeyOpensLobbyFromAnyView(t *testing.T) {
 	// openLobby() reloads Settings from disk (its own doc-stamp) -- isolate
 	// HOME so this test never depends on whatever (if anything) happens to
 	// exist at the real dev machine's ~/.config/beans-tui/config.yaml.
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 
 	t.Run("from Ready", func(t *testing.T) {
 		m := fixtureModel(t, beans)

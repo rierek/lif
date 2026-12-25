@@ -17,6 +17,7 @@ import (
 
 	"github.com/rierek/lif/internal/cors"
 	"github.com/rierek/lif/internal/terminal"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 func tcpAddr(ip string, port int) *net.TCPAddr {
@@ -526,7 +527,7 @@ func TestWildcardOriginIsForTheCORSHeaderOnly(t *testing.T) {
 func terminalServer(t *testing.T, access serveAccess, origins []string) *httptest.Server {
 	t.Helper()
 	t.Setenv("SHELL", "/bin/sh")
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	gin.SetMode(gin.TestMode)
 
 	// The listener decides the own origins, as in runServer.

@@ -45,7 +45,7 @@ jobs:
         run: mise test
 
   # Stock Windows: no Git Bash, WSL or zsh, only Git, just and the tools mise.toml
-  # pins. just test joins once the Go tests pass on Windows.
+  # pins.
   windows:
     runs-on: windows-latest
     steps:
@@ -68,6 +68,8 @@ jobs:
         run: pnpm exec playwright install chromium chromium-headless-shell
       - name: Lint
         run: just lint
+      - name: Test
+        run: just test
       - name: Test web
         run: just test-web
       - name: Check web

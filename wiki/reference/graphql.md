@@ -75,6 +75,8 @@ Main fields of `Item`:
 | Links | `hasBlocking`, `noBlocking`, `blockingId`, `hasBlockedBy`, `noBlockedBy`, `blockedById` |
 | Blocked state | `isBlocked`, `isExplicitlyBlocked`, `isImplicitlyBlocked`, `excludeImplicitTerminal` |
 
+`hasBlocking`, `noBlocking` and `blockingId` count a link from either side (`blocking` of the blocker or `blocked_by` of the waiting item) and only blockers that are not completed or scrapped.
+
 Set fields combine with AND; values inside one list are OR. The nested `children`, `blocking` and `blockedBy` fields ignore `search`.
 
 GraphQL has no `ready` argument. `lif next` and `lif list --ready` build "ready" from these fields: `isBlocked: false`, `excludeImplicitTerminal: true`, `excludeStatus` with `in-progress`, `draft` and every archive status, and `excludeType` with every container type (rank 1 to 3). A client that wants the same list sets the same fields.

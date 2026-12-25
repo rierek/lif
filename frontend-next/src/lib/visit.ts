@@ -19,7 +19,9 @@ export interface VisitRecord {
 }
 
 const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isVisit = (value: unknown): value is Visit => isObject(value) && Number.isFinite((value as Visit).at) && isObject((value as Visit).rows);
+/** The latest time a `Date` holds: beyond it the heading of the section could not be written. */
+const LAST_TIME = 8.64e15;
+const isVisit = (value: unknown): value is Visit => isObject(value) && Math.abs((value as Visit).at) <= LAST_TIME && typeof (value as Visit).at === 'number' && isObject((value as Visit).rows);
 
 /** The record as stored; anything else (damaged, another format) is no record. */
 export function parseRecord(text: string | null): VisitRecord | null {

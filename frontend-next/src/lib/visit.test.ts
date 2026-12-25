@@ -27,7 +27,7 @@ describe('the visit rule', () => {
   it('takes a damaged record for none', () => {
     const last = { at: T, rows: first };
     expect(parseRecord(JSON.stringify({ base: null, last }))).toEqual({ base: null, last });
-    for (const damaged of [{ base: { at: T }, last }, { base: 'yesterday', last }, { base: { rows: first }, last }, { base: null, last: { rows: first } }, { base: null, last: { at: T, rows: 'x' } }]) {
+    for (const damaged of [{ base: { at: T }, last }, { base: 'yesterday', last }, { base: { rows: first }, last }, { base: null, last: { rows: first } }, { base: null, last: { at: T, rows: 'x' } }, { base: null, last: { at: 1e300, rows: first } }]) {
       expect(parseRecord(JSON.stringify(damaged)), JSON.stringify(damaged)).toBeNull();
     }
     expect([parseRecord('{'), parseRecord(null)]).toEqual([null, null]);

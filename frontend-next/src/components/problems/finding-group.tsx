@@ -60,7 +60,7 @@ export function FindingGroup({ group, problems, nav, writesOff, offOf, saving, o
         {group === 'Links that are not needed' && removable.length > 1 && (
           <div>
             <Button appearance="outline" disabled={!!writesOff || saving.has('all')} title={writesOff} onClick={() => onRemoveAll(removable)}>
-              {saving.has('all') ? 'Removing…' : `Remove all ${removable.length}`}
+              {saving.has('all') ? 'Removing…' : `Remove all ${removable.length} links`}
             </Button>
           </div>
         )}
@@ -80,7 +80,7 @@ export function FindingGroup({ group, problems, nav, writesOff, offOf, saving, o
         </List>
         {rest > 0 && (
           <div>
-            <Button appearance="link" onClick={more}>
+            <Button appearance="link" aria-label={`${rest > STEP ? `Show ${STEP} more` : `Show all ${problems.length}`} in ${group}`} onClick={more}>
               {rest > STEP ? `Show ${STEP} more` : `Show all ${problems.length}`}
             </Button>
           </div>

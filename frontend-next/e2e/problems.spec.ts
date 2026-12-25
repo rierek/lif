@@ -179,7 +179,7 @@ test.describe('problems page', () => {
     await lif.waitCount(6);
     const sent = writes(page);
     await open(app);
-    await page.getByRole('button', { name: 'Remove all 2' }).click();
+    await page.getByRole('button', { name: 'Remove all 2 links' }).click();
     await expect(said(page, 'Removed 2 links.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
     expect(sent).toEqual(['UpdateItems']);
@@ -196,9 +196,9 @@ test.describe('problems page', () => {
     chain(lif, '3');
     await lif.waitCount(9);
     await open(app);
-    await expect(page.getByRole('button', { name: 'Remove all 3' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove all 3 links' })).toBeVisible();
     writeFileSync(file(lif, 'demo-c2'), read(lif, 'demo-c2').replace('status: todo', '<<<<<<< ours\nstatus: todo\n=======\nstatus: completed\n>>>>>>> theirs'));
-    await expect(page.getByRole('button', { name: 'Remove all 2' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove all 2 links' })).toBeVisible();
     const blocked = row(page, 'demo-c2').filter({ hasText: 'This also holds' });
     await expect(blocked.getByRole('button', { name: /^Remove link/ })).toBeDisabled();
     await expect(blocked).toContainText('cannot be read. Resolve it first, see Files.');
@@ -237,7 +237,7 @@ test.describe('problems page', () => {
     await expect(said(page, 'changed on disk')).toBeVisible();
     await expect(single).toBeEnabled();
     await expect(single).toBeFocused();
-    await page.getByRole('button', { name: 'Remove all 2' }).press('Enter');
+    await page.getByRole('button', { name: 'Remove all 2 links' }).press('Enter');
     await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeFocused();
   });
@@ -314,7 +314,7 @@ test.describe('problems page', () => {
     await lif.waitCount(2);
     await open(app);
     const duplicate = row(page, /demo-b--again\.md/);
-    await duplicate.getByRole('button', { name: 'Copy text' }).click();
+    await duplicate.getByRole('button', { name: /^Copy text: .*demo-b/ }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('demo-b--again.md');
     await page.getByRole('button', { name: 'Check again' }).click();
     await expect(page.getByRole('button', { name: 'Check again' })).toBeEnabled();

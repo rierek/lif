@@ -33,7 +33,7 @@ export const varWarning: Story = { args: { problem: describe(REDUNDANT, context)
 export const varNoWrite: Story = {
   args: { problem: describe(CONFLICTED_FILE, context) },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Copy path' })).toBeEnabled();
+    await expect(within(canvasElement).getByRole('button', { name: /^Copy path: demo-k2--login\.md/ })).toBeEnabled();
   }
 };
 

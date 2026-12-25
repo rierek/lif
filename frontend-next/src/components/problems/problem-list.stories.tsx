@@ -58,7 +58,7 @@ export const stateOneFinding: Story = { args: { problems: problems.slice(1, 2) }
 export const stateManyFindings: Story = {
   args: { problems: many },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Show 100 more' })).toBeVisible();
+    await expect(within(canvasElement).getByRole('button', { name: 'Show 100 more in Links' })).toBeVisible();
   }
 };
 

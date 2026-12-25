@@ -30,9 +30,9 @@ export const Default: Story = {
   play: async ({ args, canvasElement }) => {
     const group = within(canvasElement);
     await expect(group.getAllByRole('listitem')).toHaveLength(10);
-    await userEvent.click(group.getByRole('button', { name: 'Show all 44' }));
+    await userEvent.click(group.getByRole('button', { name: 'Show all 44 in Links that are not needed' }));
     await expect(group.getAllByRole('listitem')).toHaveLength(44);
-    await userEvent.click(group.getByRole('button', { name: 'Remove all 44' }));
+    await userEvent.click(group.getByRole('button', { name: 'Remove all 44 links' }));
     await expect(args.onRemoveAll).toHaveBeenCalled();
   }
 };
@@ -41,6 +41,6 @@ export const Default: Story = {
 export const stateWritesOff: Story = {
   args: { writesOff: 'The server refuses changes.' },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Remove all 44' })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Remove all 44 links' })).toBeDisabled();
   }
 };

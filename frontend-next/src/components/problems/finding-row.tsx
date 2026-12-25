@@ -36,7 +36,7 @@ export function FindingRow({ problem, nav, off, offLink, saving = false, dim = f
   const { sentence, way, finding } = problem;
   const button = () => {
     if (!way) return null;
-    if (way.kind === 'copy') return <CopyButton text={way.text} what={way.what} label={way.what === 'path' ? 'Copy path' : 'Copy text'} />;
+    if (way.kind === 'copy') return <CopyButton text={way.text} what={way.what} label={way.what === 'path' ? 'Copy path' : 'Copy text'} about={plain(sentence)} />;
     if (way.kind === 'loop') {
       const names = new Map(finding.items.map((item) => [item.id, item.title]));
       const of = (id: string) => `“${names.get(id) ?? id}”`;

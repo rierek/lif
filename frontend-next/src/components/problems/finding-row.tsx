@@ -104,7 +104,7 @@ export function FindingRow({ problem, nav, off, offLink, saving = false, dim = f
             </Text>
           )}
           {/* Said where a person reads it: a touch screen shows no tooltip. Writes off as a whole is said once above the rows. */}
-          {off && !dim && <Text variant="meta">{off}</Text>}
+          {off && !dim && !saving && <Text variant="meta">{off}</Text>}
         </div>
       </div>
       {way && <div className="shrink-0 pl-6 @[40rem]:pl-0">{button()}</div>}

@@ -1,6 +1,8 @@
 package web
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"net/http"
 	"net/url"
 	"os"
@@ -211,5 +213,29 @@ func TestHandlerForDirStaysInsideTheDir(t *testing.T) {
 		if rec.Code == http.StatusOK && !strings.Contains(rec.Body.String(), "<base href") {
 			t.Errorf("%s: status 200 with a body that is not the app page", path)
 		}
+	}
+}
+
+// The policy names the inline script of the page by its hash; the SvelteKit
+// build, whose inline scripts change, gets none.
+func TestViteBuildGetsAContentSecurityPolicy(t *testing.T) {
+	const script = "\nvar a = 1;\n"
+	fsys := viteBuild()
+	page := strings.Replace(string(fsys["index.html"].Data), "<head>", "<head>\r\n<script>"+strings.ReplaceAll(script, "\n", "\r\n")+"</script>", 1)
+	fsys["index.html"] = &fstest.MapFile{Data: []byte(page)}
+	h := mustHandler(t, fsys)
+
+	sum := sha256.Sum256([]byte(script))
+	want := "default-src 'none'; script-src 'self' 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'; style-src 'self' 'unsafe-inline'; " +
+		"img-src 'self' data: http: https:; media-src 'self' http: https:; font-src 'self'; connect-src 'self' http: https:; " +
+		"worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	for _, path := range []string{"/", "/items/abc", "/index"} {
+		if got := get(h, path).Header().Get("Content-Security-Policy"); got != want {
+			t.Errorf("GET %s: policy\n%s\nwant\n%s", path, got, want)
+		}
+	}
+
+	if got := get(mustHandler(t, build()), "/workspace/abc").Header().Get("Content-Security-Policy"); got != "" {
+		t.Errorf("the SvelteKit build got the policy %q", got)
 	}
 }

@@ -138,13 +138,31 @@ describe('the fixes of the Problems page', () => {
     itemOffs.set('a', 'Save or cancel the changes of the form first.');
     const said = { message: 'Nothing was changed. Save or cancel the changes of the form first.' };
     expect(await fixItem(alpha, { removeTags: ['x'] }, 'Removed.')).toEqual(said);
-    expect(await removeLinks([{ row: alpha, patch: {}, back: {} }], 1)).toEqual(said);
+    expect(await removeLinks([{ row: alpha, patch: {}, back: {}, links: 1 }])).toEqual(said);
     expect(updateItems).not.toHaveBeenCalled();
   });
 
   it('name the item that changed on disk, and hold nothing afterwards', async () => {
     updateItems.mockRejectedValueOnce(refused('CONFLICT', 'etag mismatch'));
-    expect(await removeLinks([{ row: alpha, patch: {}, back: {} }, { row: beta, patch: {}, back: {} }], 2)).toEqual({ message: 'Nothing was changed. “Alpha” changed on disk. Try again.' });
+    expect(await removeLinks([{ row: alpha, patch: {}, back: {}, links: 1 }, { row: beta, patch: {}, back: {}, links: 1 }])).toEqual({ message: 'Nothing was changed. “Alpha” changed on disk. Try again.' });
     expect(commandsRunning.size).toBe(0);
+  });
+
+  const both = () => [{ row: alpha, patch: {}, back: {}, links: 2 }, { row: beta, patch: {}, back: {}, links: 1 }];
+  const half = () => new BatchError('b: permission denied', 'INTERNAL', [{ id: 'b', code: 'INTERNAL', message: 'permission denied' }], [{ id: 'a', etag: 'a-v2' }], []);
+
+  it('say how many links went when a later write fails, and take those back', async () => {
+    updateItems.mockRejectedValueOnce(half());
+    const said = await removeLinks(both());
+    expect(said.message).toBe('Removed 2 of 3 links. permission denied');
+    expect(await said.undo!()).toEqual({ message: 'Restored 2 links.', undo: undefined });
+    expect((updateItems.mock.calls[1]![0] as ItemChange[]).map(({ id, etag }) => [id, etag])).toEqual([['a', 'a-v2']]);
+  });
+
+  it('say how many links came back when the Undo fails half way', async () => {
+    const said = await removeLinks(both());
+    expect(said.message).toBe('Removed 3 links.');
+    updateItems.mockRejectedValueOnce(half());
+    expect(await said.undo!()).toEqual({ message: 'Restored 2 of 3 links. permission denied', undo: undefined });
   });
 });

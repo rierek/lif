@@ -92,9 +92,10 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
 
   const removeAll = (links: Link[]) => {
     // One change for each file, so an item with two such links is written once.
-    const changes = new Map<string, { patch: Record<string, string[]>; back: Record<string, string[]> }>();
+    const changes = new Map<string, { patch: Record<string, string[]>; back: Record<string, string[]>; links: number }>();
     for (const link of links) {
-      const change = changes.get(link.owner) ?? { patch: {}, back: {} };
+      const change = changes.get(link.owner) ?? { patch: {}, back: {}, links: 0 };
+      change.links++;
       changes.set(link.owner, change);
       const one = unlinkPatch(link);
       for (const side of ['patch', 'back'] as const) for (const [field, ids] of Object.entries(one[side]) as [string, string[]][]) change[side][field] = [...(change[side][field] ?? []), ...ids];
@@ -104,8 +105,7 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
         [...changes].flatMap(([id, change]) => {
           const row = rows.get(id);
           return row ? [{ row, ...change }] : [];
-        }),
-        links.length
+        })
       )
     );
   };

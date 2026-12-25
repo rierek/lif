@@ -74,10 +74,21 @@ const set = (next: Partial<State>) => {
 };
 const say = (text: string) => set({ said: { text, count: ++said } });
 
-/** The title of an item in quotes, or its ID when the list does not hold it. */
+/** The titles named so far: an item deleted meanwhile is still called by its own. */
+const titles = new Map<string, string>();
+
+/** The title of an item in quotes, or its ID when neither the list nor an earlier naming holds it. */
 function named(id: string): string {
   const title = liveStore.getSnapshot().rows.get(id)?.title;
-  return title === undefined ? id : `“${shortTitle(title)}”`;
+  if (title !== undefined) titles.set(id, `“${shortTitle(title)}”`);
+  return titles.get(id) ?? id;
+}
+
+/** Why there is no text, in a sentence: a gone item by its title, else what the server or the browser said. */
+function failure(error: unknown): string {
+  const { message } = error as Error;
+  const gone = /^(.+): item not found$/.exec(message)?.[1];
+  return gone ? `${named(gone)} is gone` : message.replace(/\.$/, '');
 }
 
 /**
@@ -104,6 +115,8 @@ function whatOf(ids: readonly string[], format: CopyId, text: string): string {
  * newer one has `superseded` ends without a word.
  */
 export async function report(ids: readonly string[], format: CopyId, text: Promise<string>, written: Promise<void>, superseded: () => boolean): Promise<void> {
+  // Named at the press: by the time the answer is here, an item may be gone.
+  ids.forEach(named);
   let value: string | undefined;
   let what = '';
   try {
@@ -113,7 +126,7 @@ export async function report(ids: readonly string[], format: CopyId, text: Promi
     if (!superseded()) say(`Copied ${what}.`);
   } catch (error) {
     if (superseded()) return;
-    if (value === undefined) say(`Could not copy: ${(error as Error).message.replace(/\.$/, '')}. The clipboard is unchanged.`);
+    if (value === undefined) say(`Could not copy: ${failure(error)}. The clipboard is unchanged.`);
     else set({ said: undefined, manual: { text: value, what } });
   }
 }
@@ -127,7 +140,7 @@ export function startChord(): void {
   if (document.activeElement?.matches('input:not([type="checkbox"]), textarea, [contenteditable="true"]')) return;
   const open = parseSearch(location.search).item as string[] | undefined;
   const target = targetAt(document.activeElement, open, liveStore.getSnapshot().rows);
-  if (target.kind === 'none') return;
+  if (target.kind === 'none') return say('Open or check an item to copy it.');
   const ids = target.kind === 'item' ? [target.id] : target.ids;
   const entries = formatsFor(ids).map((format) => ({ id: format.id, label: formatName(format.label), second: format.keys[0].slice(2), off: format.off }));
   const register = createShortcutRegister(
@@ -170,7 +183,8 @@ export function startChord(): void {
   window.addEventListener('focusin', away, true);
   window.addEventListener('pointerdown', away, true);
   window.addEventListener('blur', away);
-  set({ chord: { of: ids.length > 1 ? `${ids.length} items` : named(ids[0]!), formats: entries } });
+  // The message of an earlier copy would stand on the hint.
+  set({ said: undefined, chord: { of: ids.length > 1 ? `${ids.length} items` : named(ids[0]!), formats: entries } });
 }
 
 /** What Copy shows over any page: the second keys, the message, the text to copy by hand. */

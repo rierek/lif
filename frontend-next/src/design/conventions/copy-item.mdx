@@ -19,10 +19,10 @@ Items of the store: the menu of a row and of the open item, the command palette 
 1. The formats are those of the TUI yank and one of the web UI's own, in three groups: item (`yy`), front matter (`ym`), front matter and outline (`yt`); ID and title (`yi`), address (`yu`); list with open children (`yl`), open children in full (`yf`).
 2. The server renders every text but the address (`copyText`); the web UI builds none of its own. The two children formats name the direct children that are not done, as the TUI does without a filter. An item without one has both off with the reason "No open children", in the menu, the palette and the key hint.
 3. The item menu holds them in the submenu "Copy", a separator between the groups, each row with its keys; a touch screen prints no keys. Inside the submenu and the key hint the names carry no "Copy". The palette has the row "Copy", which opens the formats, and finds each by its full name ("Copy front matter").
-4. `y` acts on what a single-letter key acts on and names the second keys until one is pressed. Another key, Escape, a moved focus or a press of the pointer cancels. It does nothing in a text field, a dialog, a menu, a popover or over an open form.
+4. `y` acts on what a single-letter key acts on and names the second keys until one is pressed; with nothing open, focused or checked it says "Open or check an item to copy it." Another key, Escape, a moved focus or a press of the pointer cancels. It does nothing in a text field, a dialog, a menu, a popover or over an open form. An earlier copy's message goes when it starts.
 5. With several rows checked, the chord, the palette and the menu of a checked row offer ID and title and the address: one line per item, in the order of the list.
 6. One message says what was copied: the format and the item, or the number of items. For the children formats it counts them: `Copied “API hardening” with 2 open children (1 done left out).`
-7. A browser that refuses the clipboard gets the dialog "Copy by hand" with the text selected. A server that does not answer, or an item that is gone, is said in the message and the clipboard stays as it was.
+7. A browser that refuses the clipboard gets the dialog "Copy by hand" with the text selected, read only. A server that does not answer, or an item that is gone (named by its title), is said in the message and the clipboard stays as it was. A newer copy wins: one still on its way ends without a word.
 
 ## Exceptions
 

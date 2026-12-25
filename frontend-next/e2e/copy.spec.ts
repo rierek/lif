@@ -350,6 +350,23 @@ test.describe('copy', () => {
     await expect(dialog(page)).toHaveCount(0);
   });
 
+  test('`y` says what it needs, and the last message goes when the chord starts', async ({ page, lif, app }, info) => {
+    test.skip(info.project.name === 'phone', 'a phone has no keys');
+    await family(lif);
+    await app.goto('/items');
+    await expect(rowOf(page, 'Parent')).toBeVisible();
+    await page.keyboard.press('y');
+    await expect(message(page, 'Open or check an item to copy it.')).toBeVisible();
+    await expect(hint(page)).toHaveCount(0);
+
+    await copyFromRow(page, 'Parent', 'ID and title');
+    await expect(message(page, 'Copied the ID and title')).toBeVisible();
+    await rowOf(page, 'Parent').focus();
+    await page.keyboard.press('y');
+    await expect(hint(page)).toBeVisible();
+    await expect(message(page, /Copied|Open or check/)).toHaveCount(0);
+  });
+
   test('the message counts the open children and the done ones left out', async ({ page, lif, app }) => {
     const { parent } = await family(lif);
     await lif.create('Second child', { status: 'draft', parent });
@@ -479,9 +496,16 @@ test.describe('copy', () => {
     // The server's own answer for an item that is gone.
     await page.route(isCopy, (route) => route.continue({ url: route.request().url().replaceAll(parent, 'beans-gone') }));
     await copyFromRow(page, 'Parent', 'Front matter');
-    await expect(message(page, 'Could not copy: beans-gone: item not found. The clipboard is unchanged.')).toBeVisible();
+    // An item the page never knew has only its ID.
+    await expect(message(page, 'Could not copy: beans-gone is gone. The clipboard is unchanged.')).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
     expect(await clipboard(page)).toBe(`${parent} - Parent\n`);
+    await page.unrouteAll();
+
+    // A deleted one is named by its title: the server answers for it as it does once the file is gone.
+    await page.route(isCopy, (route) => route.fulfill({ json: { errors: [{ message: `${parent}: item not found` }] } }));
+    await copyFromRow(page, 'Parent', 'Front matter');
+    await expect(message(page, 'Could not copy: “Parent” is gone. The clipboard is unchanged.')).toBeVisible();
     await page.unrouteAll();
 
     await lif.stopServer();

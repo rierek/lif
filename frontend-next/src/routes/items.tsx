@@ -194,7 +194,7 @@ export function ItemsPage() {
   // Complete, Scrap, Delete, Archive, Unarchive and the moves: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog or
   // writes, and offers Undo after a delete or a move.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
-  const { openHelp, preloadHelp, moveToParent } = useContext(AppOverlaysContext);
+  const { openHelp, preloadHelp, openStep } = useContext(AppOverlaysContext);
   const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
   // Why an item takes no Complete, Scrap or move now (its conflict, its form with changes, a move on its way): its sheet and the flow say, the menus read it.
   const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
@@ -232,7 +232,7 @@ export function ItemsPage() {
     create: newItem,
     place: (id: string, position: Placement, opener: HTMLElement | null) => setAsk({ kind: 'place', id, position, opener }),
     unparent: (id: string, opener: HTMLElement | null) => setAsk({ kind: 'unparent', id, opener }),
-    moveToParent,
+    moveToParent: (id: string, opener: HTMLElement | null) => openStep('parent', opener, id),
     itemOff: (id: string) => offs.get(id)
   };
   // The edit form goes when the top step changes to another item (the drawer closes, another item opens).

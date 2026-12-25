@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import type { ItemNav } from '@/components/item-detail/item-link';
 import type { Fix } from '@/components/problems/finding-row';
 import { ProblemList } from '@/components/problems/problem-list';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { AppOverlaysContext } from '@/lib/app-overlays';
 import { WRITES_OFF } from '@/lib/connection';
 import { heldBack } from '@/lib/held-back';
 import { useIntegrity } from '@/lib/integrity-store';
@@ -34,6 +35,7 @@ type ProblemsViewProps = {
 /** The body of `/problems`: the findings of the integrity report with one way out each. The server judges; this only words and writes. */
 export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) {
   const router = useRouter();
+  const { openStep } = useContext(AppOverlaysContext);
   const nav: Pick<ItemNav, 'href' | 'open'> = { href: (to) => router.buildLocation({ to: '.', search: (prev) => ({ ...prev, item: [to] }) }).href, open: sheet.open };
   const { report, error } = useIntegrity();
   const { rows } = useSnapshot();
@@ -100,6 +102,8 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
     if (what.kind === 'edit') return onEdit(what.id);
     // An error forbids the state it names, so the server refuses to write it back: no Undo.
     const { warning } = problems!.find((problem) => problem.key === key)!.finding;
+    // The focus comes back to the button of the row, also when the press was an entry of its menu.
+    if (what.kind === 'step') return openStep(what.step, document.querySelector<HTMLElement>(`[data-problem="${CSS.escape(key)}"] button`), what.id, !warning);
     const id = what.kind === 'unlink' ? what.link.owner : what.id;
     run(key, [id], () => {
       const row = rows.get(id);

@@ -19,10 +19,13 @@ export interface Link {
 export type Way =
   | { kind: 'copy'; what: 'text' | 'path'; text: string }
   | { kind: 'unlink'; link: Link }
-  | { kind: 'loop'; links: Link[] }
+  /** `moves`: the items of the loop that stand under the next one: another parent breaks it too. */
+  | { kind: 'loop'; links: Link[]; moves: string[] }
   | { kind: 'tag'; id: string; tag: string }
   | { kind: 'unparent'; id: string }
-  | { kind: 'edit'; id: string };
+  | { kind: 'edit'; id: string }
+  /** The palette at that step of the item. */
+  | { kind: 'step'; step: 'status' | 'type' | 'priority' | 'parent'; id: string };
 
 export interface Problem {
   /** The same finding keeps its key over reports. */
@@ -102,6 +105,8 @@ export function describe(finding: Finding, context: Context): Problem {
   const row = first === undefined ? undefined : context.rows.get(first);
   const done = (sentence: Part[], way: Way | null = copy): Problem => ({ key: keyOf(finding), finding, group: groupOf(finding), sentence, way: way ?? undefined });
 
+  /** The way out of a bad parent: another one, or none for a type that takes none. */
+  const reparent = (id: string): Way => (row && context.takesNoParent(row.type) ? { kind: 'unparent', id } : { kind: 'step', step: 'parent', id });
   if (rule === 'unreadable-file') {
     const why =
       conflictLine > 0
@@ -123,22 +128,26 @@ export function describe(finding: Finding, context: Context): Problem {
           : ['The parent of ', ...x, ', ', target, ', does not exist.']
         : [...x, field === 'blocking' ? ' blocks ' : ' waits for ', ...(self ? ['itself.'] : [target, ', which does not exist.'])];
     if (!fixable) return done([...sentence, ' Its file was renamed by hand, see Files.'], null);
-    // A new parent is picked in the palette; a type that takes none only loses the one it names.
-    if (field === 'parent') return done(sentence, row && context.takesNoParent(row.type) ? { kind: 'unparent', id: first! } : null);
+    if (field === 'parent') return done(sentence, reparent(first!));
     const other = value || first!;
     const link: Link = field === 'blocking' ? { owner: first!, field: 'blocking', waiting: other, blocker: first! } : { owner: first!, field: 'blockedBy', waiting: first!, blocker: other };
     return done(sentence, { kind: 'unlink', link });
   }
   if (rule === 'cycle') {
     const names = itemIds.flatMap((id, i): Part[] => [...(i ? [', '] : []), ...quote(ref(id))]);
-    const links = loopLinks(context.rows, finding.via.length ? finding.via : itemIds);
-    const way: Way | null = links.length ? { kind: 'loop', links } : null;
+    const path = finding.via.length ? finding.via : itemIds;
+    const links = loopLinks(context.rows, path);
+    // The items that stand under the next one of the loop.
+    const moves = field.includes('parent') ? path.filter((id, i) => context.rows.get(id)?.parentId === path[(i + 1) % path.length]) : [];
+    const way: Way | null = links.length || moves.length ? { kind: 'loop', links, moves } : null;
     if (field === 'parent') return done(['These items are parents of each other: ', ...names, '.'], way);
     const sentence: Part[] = ['These items wait for each other: ', ...names, '.'];
     // A loop through a parent makes sense only with the parent and child that close it: a parent waits for its children.
-    const path = finding.via.length ? finding.via : itemIds;
-    const child = field === 'blocking+parent' ? path.findIndex((id, i) => context.rows.get(id)?.parentId === path[(i + 1) % path.length]) : -1;
-    if (child >= 0) sentence.push(' ', ...quote(ref(path[child]!)), ' stands under ', ...quote(ref(path[(child + 1) % path.length]!)), ', and a parent waits for its children.');
+    const child = field === 'blocking+parent' ? moves[0] : undefined;
+    if (child !== undefined) {
+      const parent = context.rows.get(child)!.parentId!;
+      sentence.push(' ', ...quote(ref(child)), ' stands under ', ...quote(ref(parent)), ', and a parent waits for its children.');
+    }
     return done(sentence, way);
   }
   if (rule === 'redundant-edge' && first !== undefined && second !== undefined) {
@@ -152,14 +161,15 @@ export function describe(finding: Finding, context: Context): Problem {
   if (rule === 'commit-unverified') return done([text], null);
   // The same rules name a setting of the project (no item): the server's words.
   if (first === undefined) return done([text]);
-  if (UNKNOWN.has(rule)) return done([...x, ` has the ${field} “${value}”, which this project lacks.`], null);
+  if (UNKNOWN.has(rule))
+    return done([...x, ` has the ${field} “${value}”, which this project lacks.`], { kind: 'step', step: field as 'status' | 'type' | 'priority', id: first });
   if (rule === 'invalid-tag') return done([...x, ` has the tag “${value}”, which is not allowed.`], { kind: 'tag', id: first, tag: value });
   if (rule === 'invalid-parent') {
     const parent = second === undefined ? undefined : context.rows.get(second);
     const kind = (of: Row | undefined) => (of ? ` (${of.type})` : '');
     return done(
       [...x, `${kind(row)} cannot stand under `, ...quote(ref(second ?? value)), `${kind(parent)}.`],
-      row && context.takesNoParent(row.type) ? { kind: 'unparent', id: first } : null
+      reparent(first)
     );
   }
   if (rule === 'required-field') {
@@ -171,7 +181,7 @@ export function describe(finding: Finding, context: Context): Problem {
   if (rule === 'commit-not-found') return done([...x, ` names the commit ${value} in “${field}”, which this repository does not have.`], { kind: 'edit', id: first });
   if (rule === 'parentless') {
     const allowed = row ? context.allowedParents(row.type) : [];
-    return done([...x, ` has no parent.${allowed.length ? ` Allowed: ${allowed.join(', ')}.` : ''}`], null);
+    return done([...x, ` has no parent.${allowed.length ? ` Allowed: ${allowed.join(', ')}.` : ''}`], { kind: 'step', step: 'parent', id: first });
   }
   return done([text]);
 }

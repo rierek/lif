@@ -6,13 +6,14 @@ import { CopyButton } from '@/components/ui/copy-button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
-import { plain, type Link, type Part, type Problem } from '@/lib/problems';
+import { plain, type Link, type Part, type Problem, type Way } from '@/lib/problems';
 import { cn } from '@/lib/utils';
 
 /** What a press on the button of a row asks for. A copy way is no fix: the button copies by itself. */
-export type Fix = { kind: 'unlink'; link: Link } | { kind: 'tag'; id: string; tag: string } | { kind: 'unparent'; id: string } | { kind: 'edit'; id: string };
+export type Fix = Exclude<Way, { kind: 'copy' } | { kind: 'loop' }>;
 
 const LABEL = { unlink: 'Remove link', tag: 'Remove tag', unparent: 'Remove parent', edit: 'Edit' } as const;
+const STEP_LABEL = { status: 'Set status…', type: 'Set type…', priority: 'Set priority…', parent: 'Move to parent…' } as const;
 
 type FindingRowProps = {
   /** The finding with its sentence and way out. */
@@ -23,6 +24,8 @@ type FindingRowProps = {
   off?: string;
   /** For a loop: why this link of it cannot be removed now. */
   offLink?: (link: Link) => string | undefined;
+  /** For a loop: why this item cannot be moved now. */
+  offMove?: (id: string) => string | undefined;
   /** Its write is on the way. */
   saving?: boolean;
   /** The row recedes: nothing can be written. */
@@ -32,7 +35,7 @@ type FindingRowProps = {
 };
 
 /** One finding: its glyph, one sentence and at most one way out. The button stands at the end; in a narrow list under the sentence. */
-export function FindingRow({ problem, nav, off, offLink, saving = false, dim = false, onFix }: FindingRowProps) {
+export function FindingRow({ problem, nav, off, offLink, offMove, saving = false, dim = false, onFix }: FindingRowProps) {
   const { sentence, detail, way, finding } = problem;
   const button = () => {
     if (!way) return null;
@@ -55,11 +58,17 @@ export function FindingRow({ problem, nav, off, offLink, saving = false, dim = f
                 {`${of(link.waiting)} no longer waits for ${of(link.blocker)}`}
               </DropdownMenuItem>
             ))}
+            {way.moves.map((id) => (
+              <DropdownMenuItem key={id} disabled={offMove?.(id) || undefined} onClick={() => onFix({ kind: 'step', step: 'parent', id })}>
+                {`Move ${of(id)} to another parent…`}
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       );
     }
-    const label = saving && way.kind !== 'edit' ? 'Removing…' : LABEL[way.kind];
+    // A step opens the palette, which says itself that it writes.
+    const label = way.kind === 'step' ? STEP_LABEL[way.step] : saving && way.kind !== 'edit' ? 'Removing…' : LABEL[way.kind];
     return (
       <Button appearance="outline" disabled={!!off || saving} title={off} aria-label={`${label}: ${plain(sentence)}`} onClick={() => onFix(way)}>
         {label}

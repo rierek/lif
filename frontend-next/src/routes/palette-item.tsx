@@ -71,7 +71,9 @@ type PaletteItemProps = {
   leave: (to: () => Promise<void> | void, focus?: () => void) => void;
   /** Ask for what the item menus ask: their flow takes it. */
   ask: (asked: Asked) => void;
-  /** The palette was opened at its parent step: called once the list shows the new parent, and again after its Undo. */
+  /** The step was opened for a finding whose state cannot be written back: no Undo. */
+  noUndo?: boolean;
+  /** The palette was opened at a step: called once the list shows the new parent, and again after its Undo. */
   onMoved?: (id: string) => void;
   say: (said: Said) => void;
   onItems: boolean;
@@ -100,7 +102,7 @@ export interface PaletteItem {
 }
 
 /** The group Item of the palette: what can be done with the one item in front of the person. */
-export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, onMoved, say, onItems, onPage, search, phone }: PaletteItemProps): PaletteItem {
+export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, noUndo, onMoved, say, onItems, onPage, search, phone }: PaletteItemProps): PaletteItem {
   const navigate = useNavigate();
   const router = useRouter();
   const workflow = useWorkflow();
@@ -157,7 +159,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       const undo = () => undoWrite(itemWriter, written, itemWriter.version(id) === undefined ? undefined : latest.current.get(id));
       say({
         message,
-        undo: () =>
+        undo: noUndo ? undefined : () =>
           void (patch.parent === undefined ? undo() : holdUntilListed(id, undo)).then((result) => {
             say({ message: result });
             onMoved?.(id);

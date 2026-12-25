@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { dialogOpen } from '@/lib/use-shortcuts';
 import { grouped, nextKey, type Link, type Problem } from '@/lib/problems';
 
 /** How long an undone row may take to come back before the page title takes the focus. */
@@ -102,8 +103,15 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
   useEffect(() => {
     const was = last.current;
     if (!was || drawerOpen || !root.current || rows().has(was.key)) return;
-    if (document.activeElement === document.body || !document.activeElement?.isConnected) giveBack();
-    last.current = null;
+    let frame = 0;
+    const back = (tries: number) => {
+      // The palette of a step keeps the focus until it has closed.
+      if (dialogOpen(true) && tries > 0) return void (frame = requestAnimationFrame(() => back(tries - 1)));
+      if (document.activeElement === document.body || !document.activeElement?.isConnected) giveBack();
+      last.current = null;
+    };
+    back(60);
+    return () => cancelAnimationFrame(frame);
   }, [problems]);
   // A button lets the focus go while its write is on the way. Once the write has ended (a refusal keeps the row), it comes back.
   useEffect(() => {

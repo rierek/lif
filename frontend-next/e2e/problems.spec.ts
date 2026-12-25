@@ -278,6 +278,60 @@ test.describe('problems page', () => {
     await expect(button).toBeInViewport();
   });
 
+  test.describe('the palette steps', () => {
+    const palette = (page: Page) => page.getByRole('dialog', { name: 'Find an item or action' });
+    const option = (page: Page, name: string | RegExp) => palette(page).getByRole('option', { name });
+
+    test('"Move to parent…" for a missing parent and for a wrong one, without Undo', async ({ lif, app, page }) => {
+      put(lif, 'demo-e', { title: 'Epic', type: 'epic' });
+      put(lif, 'demo-t', { title: 'Rate limit', parent: 'demo-x9' });
+      put(lif, 'demo-u', { title: 'Login' });
+      put(lif, 'demo-v', { title: 'Poster', parent: 'demo-u' });
+      await lif.waitCount(4);
+      await open(app);
+      const missing = row(page, 'demo-x9').getByRole('button', { name: /^Move to parent…/ });
+      await missing.press('Enter');
+      await option(page, /^Epic/).click();
+      await expect(said(page, 'Moved')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+      await expect(missing).toHaveCount(0);
+      expect(read(lif, 'demo-t')).toContain('parent: demo-e');
+      // The focus goes on to the row that is left.
+      const wrong = row(page, 'cannot stand under').getByRole('button', { name: /^Move to parent…/ });
+      await expect(wrong).toBeFocused();
+      await wrong.press('Enter');
+      await page.keyboard.press('Escape');
+      await expect(wrong).toBeFocused();
+    });
+
+    test('"Set status…" and "Set priority…" open the palette at that step', async ({ lif, app, page }) => {
+      put(lif, 'demo-a', { title: 'One', status: 'nowhere' });
+      put(lif, 'demo-b', { title: 'Two', priority: 'urgent-ish' });
+      await lif.waitCount(2);
+      await open(app);
+      await row(page, 'nowhere').getByRole('button', { name: /^Set status…/ }).click();
+      await option(page, /^todo/).click();
+      await expect(row(page, 'nowhere')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+      await row(page, 'urgent-ish').getByRole('button', { name: /^Set priority…/ }).click();
+      await option(page, /^normal/).click();
+      await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
+    });
+
+    test('a loop of parents is broken by "Move to another parent…"', async ({ lif, app, page }) => {
+      put(lif, 'demo-a', { title: 'Alpha', type: 'epic', parent: 'demo-b' });
+      put(lif, 'demo-b', { title: 'Beta', type: 'epic', parent: 'demo-a' });
+      await lif.waitCount(2);
+      await open(app);
+      const loop = row(page, 'parents of each other');
+      await loop.getByRole('button', { name: /^Remove a link/ }).click();
+      await page.getByRole('menuitem', { name: 'Move “Alpha” to another parent…' }).click();
+      await option(page, /^No parent/).click();
+      await expect(loop).toHaveCount(0);
+      expect(read(lif, 'demo-a')).not.toContain('parent:');
+    });
+  });
+
   test('a change on disk since the page read the item: nothing is written and the page says so', async ({ lif, app, page }) => {
     put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
     await lif.waitCount(1);

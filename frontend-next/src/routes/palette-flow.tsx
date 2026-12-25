@@ -32,6 +32,7 @@ import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 import type { ItemAsk } from './item-action-flow';
+import type { PaletteStep } from '@/lib/app-overlays';
 import { noItem, usePaletteItem, type Entry, type ItemStep, type Said } from './palette-item';
 import { usePaletteSelection } from './palette-selection';
 
@@ -96,7 +97,7 @@ type PaletteFlowProps = {
     text: string;
     from: Element | null;
     /** Open at a step of one item (a menu entry asked for it): Escape and the arrow back then close. */
-    at?: { id: string; step: 'parent' };
+    at?: { id: string; step: PaletteStep; noUndo?: boolean };
   };
   onClose: () => void;
   onHelp: () => void;
@@ -184,6 +185,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     leave: go,
     ask: (asked) => setAsked({ ...asked, opener: ask.from as HTMLElement | null }),
     // Asked from a menu: its button gets the focus back, or the drawer's title once the row has left.
+    noUndo: ask.at?.noUndo,
     onMoved: ask.at && ((id) => afterPalette(() => focus.back(id, !!search.item?.length))),
     say: tell,
     onItems,

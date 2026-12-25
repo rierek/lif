@@ -26,9 +26,9 @@ suite('the sentence and way out of each rule', () => {
     expect(self.way).toMatchObject({ kind: 'unlink', link: { waiting: 'demo-a', blocker: 'demo-a' } });
   });
 
-  it('offers to drop a parent only where the type takes none', () => {
+  it('offers another parent, or none where the type takes none', () => {
     const fields = { rule: 'broken-link', ...of, field: 'parent', value: 'demo-x9' } as const;
-    expect(one(fields, context(row('demo-a'))).way).toBeUndefined();
+    expect(one(fields, context(row('demo-a'))).way).toEqual({ kind: 'step', step: 'parent', id: 'demo-a' });
     expect(one(fields, context(row('demo-a', { type: 'milestone' }))).way).toEqual({ kind: 'unparent', id: 'demo-a' });
     expect(one({ ...fields, fixable: false }).way).toBeUndefined();
   });
@@ -46,7 +46,10 @@ suite('the sentence and way out of each rule', () => {
     expect(plain(one({ ...family, field: 'blocking+parent' }, nested).sentence)).toBe(
       'These items wait for each other: “Task”, “Epic”. “Task” stands under “Epic”, and a parent waits for its children.'
     );
-    expect(plain(one({ ...family, field: 'parent' }).sentence)).toBe('These items are parents of each other: “Task”, “Epic”.');
+    expect(one({ ...family, field: 'blocking+parent' }, nested).way).toMatchObject({ kind: 'loop', moves: ['demo-a'] });
+    const each = one({ ...family, field: 'parent' }, context(row('demo-a', { parentId: 'demo-b' }), row('demo-b', { parentId: 'demo-a' })));
+    expect(plain(each.sentence)).toBe('These items are parents of each other: “Task”, “Epic”.');
+    expect(each.way).toEqual({ kind: 'loop', links: [], moves: ['demo-a', 'demo-b'] });
   });
 
   it('writes a link that is not needed on the item whose file declares it', () => {

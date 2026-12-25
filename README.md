@@ -44,6 +44,8 @@ brew install rierek/lif/lif
 curl -fsSL https://raw.githubusercontent.com/rierek/lif/main/install.sh | sh
 ```
 
+Windows: download the `.zip` archive from the [Releases page](https://github.com/rierek/lif/releases/latest).
+
 → [All install options](https://rierek.github.io/lif/overview/installation/) (Nix, `go install`, source build) · → [Upgrading](https://rierek.github.io/lif/overview/upgrading/)
 
 ## Quick start
@@ -99,7 +101,7 @@ Before managing project work, run `lif prime` and follow its project-specific in
 
 ## Resources
 
-[Releases](https://rierek.github.io/lif/releases/) (latest: [v0.14.1](https://rierek.github.io/lif/releases/v0-14-1/)) · [Blog](https://rierek.github.io/lif/blog/) · [Known limitations](https://rierek.github.io/lif/known-limitations/) · [Troubleshooting](https://rierek.github.io/lif/overview/troubleshooting/)
+[Releases](https://rierek.github.io/lif/releases/) ([latest release](https://github.com/rierek/lif/releases/latest)) · [Blog](https://rierek.github.io/lif/blog/) · [Known limitations](https://rierek.github.io/lif/known-limitations/) · [Troubleshooting](https://rierek.github.io/lif/overview/troubleshooting/)
 
 ## Contributing
 

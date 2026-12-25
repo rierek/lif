@@ -15,7 +15,7 @@ Focused pull requests are welcome. Open an issue first; a new feature needs an a
 
 ## Build from source
 
-You need Git and [mise](https://mise.jdx.dev). `mise` installs the toolchain declared in `mise.toml`: Go, Node.js and pnpm. The Go module requires Go 1.26 (`go.mod`). The docs site builds with `npm ci` and `npm run build`, not with pnpm.
+You need Git and [mise](https://mise.jdx.dev). `mise` installs the toolchain declared in `mise.toml`: Go, Node.js and pnpm. The Go module requires Go 1.26 (`go.mod`). The docs site builds with `npm ci` and `npm run build`, not with pnpm. Install [`just`](https://just.systems) separately: `mise.toml` does not list it.
 
 ```sh
 git clone https://github.com/rierek/lif.git
@@ -37,6 +37,8 @@ Then use `just`:
 | `just docs-build` | Generates the command pages and builds the docs site. |
 | `just docs-dev` | Serves the docs site with live reload. |
 
+On Windows, `test-race`, `docs-build`, `docs-dev`, `doc-media` and `nix-hashes` are not available.
+
 TUI screenshots and GIFs are generated, not committed: `just doc-media` needs vhs (v2 or later) and ffmpeg; `just docs-build` runs it, and the docs workflow runs it on every deploy.
 
 ### Nix development shell
@@ -47,11 +49,11 @@ TUI screenshots and GIFs are generated, not committed: `just doc-media` needs vh
 
 `flake.nix` pins hashes of the Go module set (`vendorHash`) and the pnpm dependency set (`pnpmDeps`). A change to `go.mod`, `go.sum` or `frontend/pnpm-lock.yaml` without a hash update breaks `nix profile install`.
 
-Run `just nix-hashes` after such a change, or `just nix-hashes 0.16.0` to also set `version` for an upcoming release. It builds the flake, writes each `got:` hash from a mismatch into `flake.nix` and repeats until the build passes. It uses a local `nix` if present, otherwise the `nixos/nix` Docker image. Commit `flake.nix` with the lockfile change.
+Run `just nix-hashes` after such a change, or `just nix-hashes 0.16.0` to also set `version` for an upcoming release. It builds the flake, writes each `got:` hash from a mismatch into `flake.nix` and repeats until the build passes. It first replaces both hashes with placeholders, so a cached build cannot hide a stale hash. It uses a local `nix` if present, otherwise a pinned version of the `nixos/nix` Docker image. Commit `flake.nix` with the lockfile change.
 
 Three guards catch a forgotten update:
 
-- The `nix` workflow builds the flake on pull requests and on pushes to `main` and `milestone/**` that touch the flake, `go.mod`/`go.sum` or the frontend lockfile.
+- The `nix` workflow builds the flake on pull requests and on pushes to `main`, `milestone/**` and `release/**` that touch the flake, `go.mod`/`go.sum` or the frontend lockfile.
 - The `release` workflow runs the same build, and checks that `version` matches the tag, before goreleaser publishes anything.
 - `just release` refuses to tag when `version` in `flake.nix` differs from the next version.
 

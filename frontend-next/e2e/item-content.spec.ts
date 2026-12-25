@@ -297,7 +297,7 @@ test.describe('item content', () => {
     // Tab stops: links, buttons and the item rows (role=row, the tab stop of their grid). The title link of a row is no stop: the row is.
     const focusable = details.locator('a[href]:not([tabindex="-1"]), button, [role=row][tabindex="0"]');
     const names = await focusable.evaluateAll((els) => els.map((el) => (el.textContent ?? '').trim() || el.getAttribute('aria-label') || ''));
-    const stops = [/^Holder$/, /^Show more$/, /Kid/, /Open blocker/, /^Read full description$/];
+    const stops = [/^Holder$/, /^Show more$/, /Kid/, /^Actions for Kid$/, /Open blocker/, /^Read full description$/];
     expect(names).toHaveLength(stops.length);
     stops.forEach((stop, n) => expect(names[n]).toMatch(stop));
     const ys = await focusable.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
@@ -306,9 +306,9 @@ test.describe('item content', () => {
     await focusable.first().focus();
     for (const stop of stops.slice(1)) {
       await app.page.keyboard.press('Tab');
-      expect(await app.page.evaluate(() => (document.activeElement?.textContent ?? '').trim())).toMatch(stop);
+      expect(await app.page.evaluate(() => (document.activeElement?.textContent ?? '').trim() || document.activeElement?.getAttribute('aria-label'))).toMatch(stop);
     }
-    await focusable.nth(3).focus();
+    await focusable.nth(4).focus();
     await app.page.keyboard.press('Enter');
     await expect(app.page).toHaveURL(new RegExp(`item=${blocker}`));
   });

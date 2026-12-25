@@ -1,6 +1,6 @@
 import { byKey, nestedLines } from '@/components/item-edit/extra-keys-model';
 import type { Row } from '@/lib/live-store';
-import { orderRows, type OrderConfig } from '@/lib/order';
+import { sortItems, type OrderConfig } from '@/lib/order';
 
 /** An item as the relation lists name it: what `ItemRef` carries. */
 export interface Ref {
@@ -58,11 +58,11 @@ export function ancestors(
   return chain;
 }
 
-/** The direct children, in the default order of the list. */
+/** The direct children by status, then hand order, then priority, type and title: the order a move changes. */
 export function children(rows: ReadonlyMap<string, Row>, id: string, config: OrderConfig): Row[] {
   const own: Row[] = [];
   for (const row of rows.values()) if (row.parentId === id) own.push(row);
-  return orderRows(own, [], false, config);
+  return sortItems(own, 'default', false, config);
 }
 
 /** The ids of the rows that list `id` in their own links: when one changes, the relation lists may be out of date. */

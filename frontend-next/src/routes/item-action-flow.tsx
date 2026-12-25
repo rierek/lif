@@ -1,24 +1,32 @@
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Placement } from '@/graphql/writes/generated';
 import { ItemCloseDialog } from '@/components/item-detail/item-close-dialog';
 import { ItemDeleteDialog } from '@/components/item-detail/item-delete-dialog';
 import { TrashNotice } from '@/components/trash/trash-notice';
 import { Toast } from '@/components/ui/toast';
+import { focusReturn } from '@/lib/focus-back';
 import { heldBack } from '@/lib/held-back';
-import { archiveItems, unarchiveItem, type Said } from '@/lib/item-commands';
+import { archiveItems, moveItem, unarchiveItem, type Said, type Shows } from '@/lib/item-commands';
+import { orderConfig } from '@/lib/order';
+import { roadmapApart } from '@/lib/roadmap';
 import { liveStore } from '@/lib/live-store';
 import { useSnapshot } from '@/lib/use-items';
 import { openStep } from '@/lib/use-item-sheet';
 import { focusList, willLeave } from '@/lib/use-return-focus';
+import { readPage, searchToView } from '@/lib/view-url';
+import { useWorkflow } from '@/lib/workflow';
 
 /**
  * One ask of the page: a menu (a row's or the drawer's), a button of the drawer or a row of the palette wants something done with
- * items. Complete, Scrap and Delete open their dialog; Archive and Unarchive write at once. A new object per ask, also for the same item.
+ * items. Complete, Scrap and Delete open their dialog; Archive, Unarchive and the moves write at once. A new object per ask, also for the same item.
  */
 export type ItemAsk = { opener: HTMLElement | null } & (
   | { kind: 'complete' | 'scrap' | 'delete'; id: string }
   | { kind: 'archive'; ids: readonly string[] }
   | { kind: 'unarchive'; id: string; title?: string }
+  | { kind: 'place'; id: string; position: Placement }
+  | { kind: 'unparent'; id: string }
 );
 
 type ItemActionFlowProps = {
@@ -31,35 +39,38 @@ type ItemActionFlowProps = {
   onItemOff?: (id: string, off: string | null) => void;
 };
 
-/** The title of the drawer on top, the place for the focus where the button that asked is gone. */
-const drawerTitle = () => [...document.querySelectorAll<HTMLElement>('[data-swipe-direction] h2')].at(-1);
-
-/** Once the screen shows what the command did: the focus goes to `opener`, else, with `drawer`, to the open drawer's title, else to the list. */
-const focusBack = (id: string, opener: HTMLElement | null, drawer: boolean) =>
-  requestAnimationFrame(() => {
-    const target = opener?.isConnected ? opener : drawer ? drawerTitle() : undefined;
-    if (target) target.focus();
-    else focusList(id);
-  });
-
 /**
  * What follows an ask of an item menu. Complete and Scrap: their dialog, then the focus goes back to the menu button (or to the list when the
  * row moved). Delete: the dialog names what the delete changes and does it, then the message offers Undo and the focus goes to the list.
- * Archive closes the sheet of the item as Delete does, Unarchive leaves it open; both say what happened and offer Undo.
+ * Archive closes the sheet of the item as Delete does, Unarchive and the moves leave it open; all say what happened and offer Undo.
  * The items page loads it on the first ask and keeps it mounted after it, so the message outlives the dialog.
  */
 export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemActionFlowProps) {
   const { rows } = useSnapshot();
+  const workflow = useWorkflow();
+  const router = useRouter();
   const [open, setOpen] = useState<ItemAsk | null>(ask);
   // `count` numbers the deletes: the message of a second delete of the same item (after an Undo) is a new message with a new time.
   const [trashed, setTrashed] = useState<{ id: string; title: string; count: number } | null>(null);
-  const afterDelete = useRef<{ id: string; drawer: boolean } | null>(null);
+  const afterDelete = useRef<{ id: string; drawer: boolean; focus: ReturnType<typeof focusReturn> } | null>(null);
 
   const [seen, setSeen] = useState(ask);
   if (seen !== ask) {
     setSeen(ask);
     setOpen(ask);
   }
+
+  /**
+   * The list of children of the parent is on screen (a folded or covered step draws none), or the view is the Roadmap without a sort and
+   * draws the item on another row than before.
+   */
+  const showsOrder: Shows = (moved, passed) => {
+    if (moved.parentId && document.querySelector(`[data-of="${CSS.escape(moved.parentId)}"]`)) return true;
+    const search = router.state.location.search as Parameters<typeof readPage>[0];
+    if (readPage(search).view !== 'roadmap' || searchToView(search).sort.length > 0) return false;
+    const apart = roadmapApart(liveStore.getSnapshot().rows, workflow);
+    return passed.length === 0 || passed.some((other) => !apart(moved, other));
+  };
 
   // The menu is still open: its button marks itself, and gets the focus back when the dialog closes. A row that moved (a completed item
   // goes to its section) has a new button: the focus goes to the row.
@@ -76,15 +87,15 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
   const deleted = (item: { id: string; title: string }) => {
     setOpen(null);
     setTrashed((last) => ({ ...item, count: (last?.count ?? 0) + 1 }));
-    // The focus moves once the row has left the list: into the drawer that stays, else to the list.
-    afterDelete.current = { id: item.id, drawer: closeSheetOf([item.id]) > 0 };
+    // The focus moves once the row has left the list: into the drawer that stays (that of a child's parent too), else to the list.
+    const stay = closeSheetOf([item.id]);
+    afterDelete.current = { id: item.id, drawer: stay < 0 ? path.length > 0 : stay > 0, focus: focusReturn(ask.opener) };
   };
   useEffect(() => {
     const gone = afterDelete.current;
     if (gone !== null && !rows.has(gone.id)) {
       afterDelete.current = null;
-      if (gone.drawer) focusBack(gone.id, null, true);
-      else focusList(null);
+      gone.focus.back(gone.id, gone.drawer, false);
     }
   }, [rows]);
   const closeNotice = useCallback(() => setTrashed(null), []);
@@ -93,26 +104,25 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
   const failed = useCallback((text: string) => setFailure((last) => ({ id: (last?.id ?? 0) + 1, text })), []);
 
   // What the last command said about `ids`; `count` numbers them, as above.
-  const [said, setSaid] = useState<(Said & { ids: readonly string[]; count: number }) | null>(null);
+  const [said, setSaid] = useState<(Said & { ids: readonly string[]; count: number; focus: ReturnType<typeof focusReturn> }) | null>(null);
   const [undoing, setUndoing] = useState(false);
   // The command runs once it has ended on a later render: with the newest path and stack.
   const latest = useRef({ closeSheetOf, path });
   latest.current = { closeSheetOf, path };
 
   /** Runs a command on `ids`; the menus hold their entries of these items until it has ended. */
-  const run = async (ids: readonly string[], command: () => Promise<Said>) => {
+  const run = async (ids: readonly string[], focus: ReturnType<typeof focusReturn>, command: () => Promise<Said>) => {
     // An item that was held before keeps its own reason.
     const busy = ids.filter((id) => !heldBack(id));
     busy.forEach((id) => onItemOff?.(id, 'Saving…'));
     try {
       const result = await command();
-      setSaid((last) => ({ ...result, ids, count: (last?.count ?? 0) + 1 }));
+      setSaid((last) => ({ ...result, ids, focus, count: (last?.count ?? 0) + 1 }));
       return result;
     } finally {
       busy.forEach((id) => onItemOff?.(id, null));
     }
   };
-  const router = useRouter();
   const openSaid = (open: NonNullable<Said['open']>) => {
     setSaid(null);
     void router.navigate('item' in open ? { to: '.', ...openStep(latest.current.path, open.item) } : { to: '/archive', state: { reveal: open.reveal } });
@@ -120,17 +130,23 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
 
   const ran = useRef<ItemAsk>(undefined);
   useEffect(() => {
-    if ((ask.kind !== 'archive' && ask.kind !== 'unarchive') || ran.current === ask) return;
+    if (ask.kind === 'complete' || ask.kind === 'scrap' || ask.kind === 'delete' || ran.current === ask) return;
     ran.current = ask;
     const { rows: now } = liveStore.getSnapshot();
     const ids = ask.kind === 'archive' ? ask.ids : [ask.id];
-    const command = ask.kind === 'archive' ? () => archiveItems(ask.ids.flatMap((id) => now.get(id) ?? [])) : () => unarchiveItem(ask.id, ask.title);
+    const command =
+      ask.kind === 'archive'
+        ? () => archiveItems(ask.ids.flatMap((id) => now.get(id) ?? []))
+        : ask.kind === 'unarchive'
+          ? () => unarchiveItem(ask.id, ask.title)
+          : () => moveItem(ask.id, ask.kind === 'place' ? { position: ask.position } : { parent: null }, orderConfig(workflow), showsOrder);
+    const focus = focusReturn(ask.opener);
     // Read before the write: once the server has moved the file, the row is gone.
     willLeave(ids);
-    void run(ids, command).then((result) => {
+    void run(ids, focus, command).then((result) => {
       // A refusal leaves the item, and its sheet, where they are.
       const stay = result.undo !== undefined && ask.kind === 'archive' ? latest.current.closeSheetOf(ids) : -1;
-      focusBack(ids[0]!, stay < 0 ? ask.opener : null, stay < 0 ? latest.current.path.length > 0 : stay > 0);
+      focus.back(ids[0]!, stay < 0 ? latest.current.path.length > 0 : stay > 0, stay < 0);
     });
   }, [ask]); // eslint-disable-line react-hooks/exhaustive-deps -- once per ask
 
@@ -139,10 +155,12 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     const id = said.ids[0]!;
     setUndoing(true);
     willLeave(said.ids);
-    await run(said.ids, said.undo);
+    await run(said.ids, said.focus, said.undo);
     setUndoing(false);
-    // The Undo button is gone with this render: into the drawer that stayed open, else to the row of the item.
-    focusBack(id, null, latest.current.path.includes(id));
+    // The Undo button is gone with this render: to the menu button of the row that is back, else into the drawer that stayed open, else to
+    // the row of the item.
+    const parent = liveStore.getSnapshot().rows.get(id)?.parentId;
+    said.focus.back(id, latest.current.path.includes(id) || (!!parent && latest.current.path.includes(parent)));
   };
 
   return (

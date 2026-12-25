@@ -13,12 +13,12 @@
 @layer base {
   * {
     @apply border-border outline-ring;
-    }
+  }
   /* The one focus ring of a control that draws none of its own (a part's `focus-visible:` utilities win over this layer). */
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-focus-ring;
     outline-style: solid;
-    }
+  }
   body {
     @apply bg-background text-foreground;
     }

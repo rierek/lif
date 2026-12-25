@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
 /** Rows the section shows before "Show N more", and at most after it. */
-export const SHOWN = 5;
-const MOST = 100;
+const SHOWN = 5;
+export const MOST = 100;
 
 /**
  * Which of the changed items show, newest first. While the pointer or the focus is in the section (`hold`) its rows stay as

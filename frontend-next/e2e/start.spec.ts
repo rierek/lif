@@ -395,3 +395,20 @@ test.describe('start: one count', () => {
     await expect(section(page, 'Ready to start')).toContainText('Nothing is ready to start. 1 item is blocked.');
   });
 });
+
+test.describe('start: show more', () => {
+  test('"Show N more" of a held section focuses the first row it opens', async ({ lif, app, page }) => {
+    await lif.create('Seen', { type: 'task', status: 'draft' });
+    await app.goto('/start');
+    await expect(rowsOf(page, 'Changed')).toHaveCount(1);
+    await app.goto('/items');
+    await age(page, 31);
+    await lif.create('While away', { type: 'task', status: 'draft' });
+    await app.goto('/start');
+    await rowsOf(page, 'Changed').first().focus();
+    for (let i = 1; i <= 5; i++) await lif.create(`Just now ${i}`, { type: 'task', status: 'draft' });
+    await changed(page).getByRole('button', { name: 'Show 5 more' }).click();
+    await expect(rowsOf(page, 'Changed')).toHaveCount(6);
+    await expect(rowsOf(page, 'Changed').nth(1)).toBeFocused();
+  });
+});

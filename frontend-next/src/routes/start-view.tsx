@@ -22,7 +22,7 @@ import { sortItems } from '@/lib/order';
 import { useProgress } from '@/lib/progress';
 import { useRowActions } from '@/lib/row-actions';
 import { useBlockers } from '@/lib/use-blockers';
-import { SHOWN, useShownChanges } from '@/lib/use-changed';
+import { MOST, useShownChanges } from '@/lib/use-changed';
 import type { Found } from '@/lib/use-find';
 import { useVisit } from '@/lib/use-visit';
 import { changesSince, newestFirst, type Change } from '@/lib/visit';
@@ -248,11 +248,13 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
       foot={
         rest > 0 && !changes.open
           ? {
-              label: `Show ${Math.min(rest, 100 - changes.shown.length)} more`,
+              label: `Show ${Math.min(rest, MOST - changes.shown.length)} more`,
               // The button leaves: the focus goes to the first of the rows it opened.
               onClick: (section) => {
+                // Not always `SHOWN`: a held section can show fewer.
+                const before = changes.shown.length;
                 changes.showAll();
-                requestAnimationFrame(() => section.querySelectorAll<HTMLElement>('[role="row"]')[SHOWN]?.focus());
+                requestAnimationFrame(() => section.querySelectorAll<HTMLElement>('[role="row"]')[before]?.focus());
               }
             }
           : base && changes.over

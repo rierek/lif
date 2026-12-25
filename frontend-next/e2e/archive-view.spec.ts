@@ -50,7 +50,7 @@ test.describe('archive view', () => {
     await expect(app.items.domRow('Poster draft')).toHaveCount(0);
     expect(feed.opened).toHaveLength(0);
     const names = await app.shell.navigation().getByRole('link').allTextContents();
-    expect(names.map((name) => name.trim()).filter(Boolean)).toEqual(['Items', 'Archive', 'Trash']);
+    expect(names.map((name) => name.trim()).filter(Boolean)).toEqual(['Start', 'Items', 'Archive', 'Trash']);
 
     await app.shell.navigation().getByRole('link', { name: 'Archive' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Archive' })).toBeVisible();

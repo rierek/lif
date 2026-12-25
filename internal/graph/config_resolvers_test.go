@@ -203,6 +203,23 @@ func TestConfigValuesMatchProjectFile(t *testing.T) {
 		if s.Rank != nil || s.AllowedParents != nil || s.Emphasis != nil || s.Roadmap != nil || s.Symbol != nil {
 			t.Errorf("status %s carries type-only fields: %+v", s.Name, s)
 		}
+		// By name, not by position: a project can put another status first.
+		if s.Started != (s.Name == "in-progress") {
+			t.Errorf("status %s started = %v", s.Name, s.Started)
+		}
+	}
+	otherTypes, err := resolver.Query().Types(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherPriorities, err := resolver.Query().Priorities(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range slices.Concat(otherTypes, otherPriorities) {
+		if v.Started {
+			t.Errorf("%s started = true, want false outside statuses", v.Name)
+		}
 	}
 	byName := map[string]*model.ConfigValue{}
 	for _, s := range statuses {

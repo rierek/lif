@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { stringifyDocument } from 'urql';
 import { ItemIdsChangedDocument, type ItemFilter } from '@/graphql/generated';
 import { wsClient } from '@/lib/client';
@@ -33,7 +33,8 @@ export function useFound(filter: ItemFilter | undefined, archived = false): Foun
   const key = asked && JSON.stringify(asked);
   const search = useRef<string | undefined>(undefined);
   const started = useRef(false);
-  useEffect(() => {
+  // A layout effect: `pending` is set before the old set is painted under a new filter.
+  useLayoutEffect(() => {
     const next = key ? (JSON.parse(key) as ItemFilter) : undefined;
     // The first filter (a `q` in the opening URL) goes out at once; only typing waits.
     idSets.setFilter(next, started.current && next?.search !== search.current ? SEARCH_DEBOUNCE_MS : 0);

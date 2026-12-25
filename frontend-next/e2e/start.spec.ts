@@ -452,6 +452,10 @@ test.describe('start: columns and causes', () => {
     await app.goto('/start');
     const row = rowsOf(page, 'Ready to start').first();
     for (const word of ['next', 'high']) await expect(row.getByText(word, { exact: true })).toBeVisible();
+    // The labels stand on a line of their own, below a title that has the row's width.
+    const title = row.locator('[role="gridcell"]').filter({ hasText: 'A rather long title' });
+    const [above, below] = [(await title.boundingBox())!, (await row.getByText('next', { exact: true }).boundingBox())!];
+    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 });

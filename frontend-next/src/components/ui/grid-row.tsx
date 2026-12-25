@@ -150,7 +150,7 @@ const WIDTH = {
   wrap: 'min-w-0 flex-1 wrap-anywhere',
   // The title inside a `GridCellGroup`: it keeps 8rem before the labels after it move to a line of their own; on a phone the
   // labels move as soon as they would cut it.
-  lead: 'min-w-0 flex-[1_1_8rem] truncate',
+  lead: 'min-w-0 flex-[1_1_8rem] truncate @max-sm:flex-auto',
   // Small labels after the title ("empty", a count): they keep their width, the title truncates before them.
   chips: 'flex shrink-0 items-center gap-1',
   // In a tree grid the ID gives way below 42rem, where the progress cells need the room; in a flat list it stays down to 24rem.

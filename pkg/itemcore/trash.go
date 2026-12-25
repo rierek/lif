@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -44,6 +45,9 @@ type RemovedLink struct {
 	From string  `json:"from"`
 	Kind string  `json:"kind"`
 	To   *string `json:"to,omitempty"`
+	// In says which files of a worktree-linked item held the link, so that
+	// Restore puts it back there: see linkInBoth.
+	In string `json:"in,omitempty"`
 }
 
 // TrashEntry describes an item in the trash.
@@ -119,7 +123,14 @@ func (c *Core) prepareTrashLocked(b *item.Item) (*pendingTrash, error) {
 	c.rebuildIncomingLocked()
 	links := []RemovedLink{}
 	for _, l := range c.incoming[b.ID] {
-		links = append(links, RemovedLink{From: l.FromItem.ID, Kind: l.LinkType})
+		if c.worktreeLinks[l.FromItem.ID] == "" {
+			links = append(links, RemovedLink{From: l.FromItem.ID, Kind: l.LinkType})
+		}
+	}
+	for _, from := range slices.Sorted(maps.Keys(c.worktreeLinks)) {
+		if from != b.ID {
+			links = append(links, c.linkedIncomingLocked(from, b.ID)...)
+		}
 	}
 	meta, err := json.MarshalIndent(TrashEntry{
 		ID: b.ID, Title: b.Title, Type: b.Type,
@@ -475,9 +486,10 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 }
 
 // readdLinkLocked puts the link l back on its linking item, which points at
-// target, and reports whether it did. A linking item that is gone, that has a
-// different parent now, that cannot hold the link any more (parent type rule,
-// a cycle through the new link) or that cannot be written does not get it.
+// target, in the files that held it, and reports whether it did. A linking item
+// that is gone, that has a different parent now, that cannot hold the link any
+// more (parent type rule, a cycle through the new link) or that cannot be
+// written does not get it.
 func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
 	// A linking item that another process deleted and the watcher has not reported yet: writing it
 	// back here would undo that delete.
@@ -489,9 +501,6 @@ func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
 	switch l.Kind {
 	case "parent":
 		to := c.items[target]
-		if from.Parent != "" && from.Parent != target {
-			return false
-		}
 		if to == nil || !IsValidParent(c.config, from.Type, to.Type) {
 			return false
 		}
@@ -502,19 +511,37 @@ func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
 	if c.detectCycleLocked(from, l.Kind, target) != nil {
 		return false
 	}
-	switch l.Kind {
-	case "parent":
-		from.Parent = target
-	case "blocking":
-		from.AddBlocking(target)
-	case "blocked_by":
-		from.AddBlockedBy(target)
+	added := false
+	add := func(b *item.Item) bool {
+		if l.Kind == "parent" && b.Parent != "" && b.Parent != target {
+			return false
+		}
+		added = true
+		if slices.Contains(linkKinds(b, target), l.Kind) {
+			return false
+		}
+		switch l.Kind {
+		case "parent":
+			b.Parent = target
+		case "blocking":
+			b.AddBlocking(target)
+		case "blocked_by":
+			b.AddBlockedBy(target)
+		}
+		return true
 	}
-	if err := c.saveToDisk(from); err != nil {
+	inMain, inWorktree := add, add
+	if l.In == linkInWorktree {
+		inMain = nil // the main file never had it
+	}
+	if l.In == linkInMainOfLinked {
+		inWorktree = nil // the worktree had taken it away itself
+	}
+	if err := c.editLinksLocked(from.ID, inMain, inWorktree); err != nil {
 		c.logWarn("failed to restore link of %s to %s: %v", from.ID, target, err)
 		return false
 	}
-	return true
+	return added
 }
 
 // dropStaleLinksLocked removes the links of the restored item b that point at

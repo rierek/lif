@@ -131,6 +131,24 @@ test.describe('the form of a new item', () => {
     await expect(app.items.drawerTitle('Wrong prefix')).toBeVisible();
   });
 
+  test('a refused link says so under its field; taking it out takes the message along', async ({ page, lif, app }) => {
+    const other = await lif.create('Both ways');
+    await open(app);
+    await title(app).fill('Circle');
+    for (const label of ['Blocked by', 'Blocking']) {
+      await form(app).getByRole('button', { name: `Add to ${label}` }).click();
+      await page.getByRole('combobox', { name: `Add to ${label}` }).fill('Both ways');
+      await page.getByRole('option', { name: /Both ways/ }).click();
+    }
+    await create(app).click();
+    await expect(message(app).first()).toContainText(other);
+    await form(app).getByRole('button', { name: 'Remove link to Both ways' }).last().click();
+    await expect(message(app)).toHaveCount(0);
+    await create(app).click();
+    await expect(app.items.drawerTitle('Circle')).toBeVisible();
+    expect(await itemsTitled(lif, 'Circle')).toHaveLength(1);
+  });
+
   test('without an answer the values stay and nothing is sent again by itself; only "Create again" sends', async ({ page, lif, app }) => {
     let lose = true;
     // The server writes the item; its answer never reaches the page.

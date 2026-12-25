@@ -99,7 +99,11 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     return () => void (mounted.current = false);
   }, []);
 
-  const change = (next: ItemPatch) => setPatch((last) => typedOnly(mergePatch(last, next), standard));
+  const change = (next: ItemPatch) => {
+    // Taking out a link the server's refusal names takes its message along, as in the edit form.
+    if ([...(next.removeBlockedBy ?? []), ...(next.removeBlocking ?? [])].some((id) => error?.includes(id))) setError(null);
+    setPatch((last) => typedOnly(mergePatch(last, next), standard));
+  };
   const extra = {
     rows: extraRows({}, patch, added) as readonly ExtraRow[],
     add: (key: string) => setAdded((keys) => (keys.includes(key) ? keys : [...keys, key])),

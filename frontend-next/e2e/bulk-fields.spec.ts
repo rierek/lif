@@ -1,5 +1,6 @@
 import { test, expect } from './app';
 import { answerBatchOnce } from './bulk';
+import { holdFeed } from './pages';
 
 // Status, Type and Priority of the checked rows in one step (desk only).
 
@@ -73,6 +74,32 @@ test.describe('bulk field actions', () => {
     await expect(app.bulk.problem()).toBeHidden();
     await expect.poll(metaOf(lif, a)).toContain('status: in-progress');
     await expect.poll(metaOf(lif, b)).toContain('status: in-progress');
+  });
+
+  test('before the list has our write, the next change and its Undo build on it; a foreign change is still refused', async ({ page, lif, app }) => {
+    const a = await lif.create('Fld Q1', { status: 'todo', type: 'task' });
+    const b = await lif.create('Fld Q2', { status: 'todo', type: 'task' });
+    const feed = await holdFeed(page);
+    await app.goto('/items');
+    await app.bulk.box('Fld Q1').check();
+    await app.bulk.box('Fld Q2').check();
+    feed.hold();
+    await app.bulk.action('Status').click();
+    await app.bulk.choice('in-progress').click();
+    await expect.poll(metaOf(lif, b)).toContain('status: in-progress');
+    await app.bulk.action('Type').click();
+    await app.bulk.choice('bug').click();
+    await expect.poll(metaOf(lif, b)).toContain('type: bug');
+    await app.bulk.undo().click();
+    await expect.poll(metaOf(lif, b)).toContain('type: task');
+    expect(metaOf(lif, a)()).toContain('status: in-progress');
+
+    lif.run(['update', a, '--title', 'Fld Q1 from the shell']);
+    await app.bulk.action('Priority').click();
+    await app.bulk.choice('high').click();
+    await expect(app.bulk.failures()).toHaveCount(1);
+    await expect(app.bulk.failures()).toContainText(a);
+    expect(metaOf(lif, b)()).not.toContain('priority: high');
   });
 
   test('the menus and Clear wait until the write is answered', async ({ page, lif, app }) => {

@@ -16,6 +16,7 @@ import { requestEdit } from '@/lib/edit-request';
 import { FORM_FIRST, itemOffs } from '@/lib/item-off';
 import { allowed, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
+import { addNotice } from '@/lib/notices';
 import { matches, shortTitle } from '@/lib/palette';
 import { undoWrite, writeItem } from '@/lib/palette-write';
 import { scopableIds } from '@/lib/scope';
@@ -119,8 +120,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     const left = !isOpen.current || opening.current !== mine;
     setSent((current) => (current === mineSent ? null : current));
     if ('version' in written) return done(written, left);
-    // The person left while the write ran: the refusal is said as a message.
-    if (left) return say({ message: `“${now.title}”: ${written.message}` });
+    // The person left while the write ran: the refusal stays until it is dismissed, so no later message replaces it unseen.
+    if (left) return addNotice(`“${now.title}”: ${written.message}`);
     setRefusal({ message: written.message, again: written.again ? () => void commit(row, patch, done) : undefined });
   };
   // The newest row: a write started from a banner button runs after renders.

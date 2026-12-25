@@ -261,6 +261,13 @@ type ConfigValue {
   rule decide.
   """
   allowedParents: [String!]
+
+  """
+  Types: the types an item of this type may hold, in config order, by the same
+  rule that accepts or refuses a parent; empty means it can have no children.
+  Null for statuses and priorities.
+  """
+  childTypes: [String!]
 }
 
 """
@@ -607,6 +614,8 @@ input CreateItemInput {
   blockedBy: [String!]
   "ID prefix for this item: the configured prefix or an entry of extra_prefixes; any other prefix is refused"
   prefix: String
+  "Extra keys to write; reserved front matter fields are refused"
+  setExtra: [ExtraKeyInput!]
 }
 
 """

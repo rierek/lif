@@ -149,6 +149,35 @@ priorities:
     symbol: "!!"
 `
 
+// childTypes lists what may hang under a type, by the rule that accepts or
+// refuses a parent: the parents list of a type, else the lower ranks.
+func TestTypesCarryTheirChildTypes(t *testing.T) {
+	resolver, cfg := loadFixtureResolver(t, workflowFixture)
+	types, err := resolver.Query().Types(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, parent := range types {
+		want := []string{}
+		for _, child := range cfg.TypeList() {
+			if itemcore.IsValidParent(cfg, child.Name, parent.Name) {
+				want = append(want, child.Name)
+			}
+		}
+		if parent.ChildTypes == nil || !slices.Equal(parent.ChildTypes, want) {
+			t.Errorf("%s childTypes = %#v, want %v", parent.Name, parent.ChildTypes, want)
+		}
+	}
+	got := map[string][]string{}
+	for _, ty := range types {
+		got[ty.Name] = ty.ChildTypes
+	}
+	// story holds no chore: chore names no parent in the file.
+	if !slices.Equal(got["epic"], []string{"story"}) || len(got["story"]) != 0 || len(got["chore"]) != 0 {
+		t.Errorf("childTypes = %v", got)
+	}
+}
+
 // The API carries the fields a view needs to follow the project file, equal
 // to what pkg/config itself reports for every entry, in config order.
 func TestConfigValuesMatchProjectFile(t *testing.T) {

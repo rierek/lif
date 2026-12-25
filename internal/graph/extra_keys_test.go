@@ -250,3 +250,34 @@ func TestHubGateExtraKeysIsAnItemField(t *testing.T) {
 		t.Errorf("Query.extraKeys = %v (classified %v), want itemField", c, ok)
 	}
 }
+
+func TestCreateItemExtraKeys(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	ctx := context.Background()
+	mr := resolver.Mutation()
+
+	got, err := mr.CreateItem(ctx, model.CreateItemInput{Title: "With keys", SetExtra: extra("owner", "erik", "n", "7")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One write: the returned etag is the etag of the file, which holds both.
+	if err := core.Load(); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := core.Get(got.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Extra["owner"] != "erik" || stored.Extra["n"] != "7" || stored.ETag() != got.ETag() {
+		t.Fatalf("stored extra %v, etag %s (returned %s)", stored.Extra, stored.ETag(), got.ETag())
+	}
+
+	// A reserved name refuses the whole create: no file is written.
+	before := len(core.All())
+	if _, err := mr.CreateItem(ctx, model.CreateItemInput{Title: "Refused", SetExtra: extra("status", "x")}); err == nil || !strings.Contains(err.Error(), "reserved") {
+		t.Fatalf("err = %v, want the reserved key refused", err)
+	}
+	if n := len(core.All()); n != before {
+		t.Errorf("items = %d, want %d", n, before)
+	}
+}

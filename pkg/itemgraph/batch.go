@@ -127,7 +127,7 @@ func (r *CoreResolver) checkUpdate(projection *CoreResolver, c ItemChange, ids [
 	if err != nil {
 		return err
 	}
-	if err := r.Core.CheckUpdate(p.prev, p.b, c.Input.IfMatch, withInputExtras(c.Input, opts)...); err != nil {
+	if err := r.Core.CheckUpdate(p.prev, p.b, c.Input.IfMatch, withInputExtras(c.Input.SetExtra, c.Input.UnsetExtra, opts)...); err != nil {
 		return err
 	}
 	projection.Core.Project(p.b)

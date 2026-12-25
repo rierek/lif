@@ -38,7 +38,7 @@ func TestDeleteSkipsAnUnreadableLinkingItem(t *testing.T) {
 
 func TestWritesThatNeedAnUnreadableItemAreRefused(t *testing.T) {
 	ctx := context.Background()
-	title := "new"
+	title, status := "new", "in-progress"
 	tests := []struct {
 		name  string
 		write func(m MutationResolver, etag string) error
@@ -59,9 +59,9 @@ func TestWritesThatNeedAnUnreadableItemAreRefused(t *testing.T) {
 			_, err := m.UpdateItem(ctx, "other", model.UpdateItemInput{RemoveBlocking: []string{"bad"}})
 			return err
 		}},
-		// "other" itself changes, so its gate task would run.
+		// The status of "other" changes too, so its gate task would run.
 		{"removal of its link with a change of the other", func(m MutationResolver, _ string) error {
-			_, err := m.UpdateItem(ctx, "other", model.UpdateItemInput{Title: &title, RemoveBlocking: []string{"bad"}})
+			_, err := m.UpdateItem(ctx, "other", model.UpdateItemInput{Status: &status, RemoveBlocking: []string{"bad"}})
 			return err
 		}},
 		// Also what a placement among siblings writes through: all or nothing.

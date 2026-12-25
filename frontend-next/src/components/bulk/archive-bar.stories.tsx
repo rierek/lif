@@ -7,7 +7,7 @@ const meta = {
   title: 'Organisms/ArchiveBar',
   component: ArchiveBar,
   parameters: { layout: 'padded' },
-  args: { checked: new Set(['demo-t006', 'demo-t007']), rows: items, onCheckedChange: fn(), onKeep: fn(), titleOf: (id: string) => id }
+  args: { checked: new Set(['demo-t006', 'demo-t007']), rows: items, onCheckedChange: fn(), onKeep: fn() }
 } satisfies Meta<typeof ArchiveBar>;
 export default meta;
 

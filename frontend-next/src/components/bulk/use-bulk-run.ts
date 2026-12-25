@@ -55,6 +55,9 @@ export function useBulkRun(rows: readonly Row[]) {
   // The live list may lag behind our own writes: a row still on an etag we wrote on top of is no foreign change, so the next write
   // takes the row we left. An entry ends once the list's row has moved past those etags, so a file put back later counts as it is.
   const own = useRef(new Map<string, Own>());
+  // The titles of the rows it wrote: an Archive takes them out of the list, and a refused Undo still has to name them.
+  const titles = useRef(new Map<string, string>());
+  const titleOf = useCallback((id: string) => titles.current.get(id), []);
   const settle = useCallback(() => {
     const { rows } = liveStore.getSnapshot();
     for (const [id, mine] of own.current) if (!mine.before.includes(rows.get(id)?.etag ?? '')) own.current.delete(id);
@@ -81,6 +84,7 @@ export function useBulkRun(rows: readonly Row[]) {
 
   const write = useCallback(async (build: Build, rows: readonly Row[], created?: Created, said?: Said) => {
     last.current = { build, created, said };
+    for (const row of rows) titles.current.set(row.id, row.title);
     const before = rows.map(newest);
     const changes = build(before, created);
     const was = withLinks(before, linkIndex([...liveStore.getSnapshot().rows.values()].map(newest)));
@@ -171,5 +175,5 @@ export function useBulkRun(rows: readonly Row[]) {
       setBusy(false);
     }
   }, [undoable, keep, forget]);
-  return { busy, outcome, run, again, dismiss, undo: undoable ? undo : null };
+  return { busy, outcome, run, again, dismiss, undo: undoable ? undo : null, titleOf };
 }

@@ -242,7 +242,7 @@ export function ItemsPage() {
               sheet.desk && (
                 <Suspense fallback={null}>
                   {archive ? (
-                    <ArchiveBar checked={checked} onCheckedChange={setChecked} rows={archived.rows} onKeep={setKeepBar} titleOf={(id) => archived.all.get(id)?.title ?? ''} />
+                    <ArchiveBar checked={checked} onCheckedChange={setChecked} rows={archived.rows} onKeep={setKeepBar} />
                   ) : (
                     <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap || waves} onKeep={setKeepBar} />
                   )}

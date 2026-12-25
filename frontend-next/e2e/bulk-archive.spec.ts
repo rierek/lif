@@ -87,6 +87,21 @@ test.describe('bulk archive', () => {
     expect(ids.map((id) => place(lif, id))).toEqual(['archive', 'archive', 'archive']);
   });
 
+  test('Undo of an Archive does nothing once an item changed, and names it', async ({ lif, app, page }) => {
+    const first = await lif.create('Bulk a', { status: 'completed' });
+    const second = await lif.create('Bulk b', { status: 'completed' });
+    await app.goto('/items');
+    await app.bulk.box('Bulk a').check();
+    await app.bulk.box('Bulk b').check();
+    await press(app, page, 'Archive');
+    await expect(app.bulk.done()).toHaveText('Archived 2 items.');
+    lif.run(['update', second, '--priority', 'high']);
+    await app.bulk.undo().click();
+    await expect(app.bulk.problem()).toContainText('Nothing was undone.');
+    await expect(app.bulk.failures()).toContainText(['Bulk b']);
+    expect([place(lif, first), place(lif, second)]).toEqual(['archive', 'archive']);
+  });
+
   test('a file in the way refuses the whole call: nothing moves and the item is named', async ({ lif, app, page }) => {
     const first = await lif.create('Bulk a', { status: 'completed' });
     const second = await lif.create('Bulk b', { status: 'completed' });

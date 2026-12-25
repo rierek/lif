@@ -48,7 +48,7 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
   useLayoutEffect(() => {
     if (rows.length !== checked.size) onCheckedChange(new Set(rows.map((row) => row.id)));
   }, [rows, checked, onCheckedChange]);
-  const { busy, outcome, run, again, dismiss, undo } = useBulkRun(rows);
+  const { busy, outcome, run, again, dismiss, undo, titleOf } = useBulkRun(rows);
   useEffect(() => onKeep(busy || outcome !== null || undo !== null), [onKeep, busy, outcome, undo]);
   useEffect(() => dismiss, [view, dismiss]);
   // The bar and the button that closed it are gone: the focus is on the page then, so it goes to the list.
@@ -106,7 +106,7 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
       }}
       onUndo={undo ?? undefined}
       outcome={outcome}
-      titleOf={(id) => live.get(id)?.title ?? ''}
+      titleOf={(id) => live.get(id)?.title ?? titleOf(id) ?? ''}
       onAgain={again}
       onDismiss={dismiss}
       menus={[

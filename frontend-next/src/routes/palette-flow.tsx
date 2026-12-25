@@ -255,7 +255,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const start = (parent?: string, what?: NewItemStart) => go(() => startNewItem(router, parent, what));
   const newRow = (name: string, off: string | undefined, what?: NewItemStart): Entry => ({
     ...action('item.new', Plus, () => start(undefined, what), off ? { off, hold: true } : undefined),
-    name
+    name,
+    // `n` opens an empty form: a row that carries a title or a type has no key.
+    ...(what && { keyHint: undefined })
   });
   const newItemRow = newRow(interaction('item.new').label, writesOff);
   const aimed = target.kind === 'item' ? rows.get(target.id) : undefined;

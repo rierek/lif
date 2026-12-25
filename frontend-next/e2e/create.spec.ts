@@ -430,6 +430,8 @@ test.describe('the command palette starts a new item', () => {
     await find(page, 'add: “Fix login”');
     await expect(palette(page).getByRole('option')).toHaveCount(1);
     await expect(option(page, /^New item “Fix login”/)).toBeVisible();
+    // `n` would open an empty form, not this one.
+    await expect(option(page, /^New item “Fix login”/)).not.toHaveAttribute('aria-keyshortcuts');
     await page.keyboard.press('Enter');
     await expect(title(app)).toHaveValue('Fix login');
     await expect(app.edit.menuButton('Type')).toHaveAccessibleName('Type: task');
@@ -460,6 +462,7 @@ test.describe('the command palette starts a new item', () => {
     await app.goto('/items');
     await find(page, 'zzqx plan');
     await expect(palette(page).getByText('Nothing matches “zzqx plan”.')).toBeVisible();
+    await expect(option(page, /^New item “zzqx plan”/)).not.toHaveAttribute('aria-keyshortcuts');
     await option(page, /^New item “zzqx plan”/).click();
     await expect(title(app)).toHaveValue('zzqx plan');
   });

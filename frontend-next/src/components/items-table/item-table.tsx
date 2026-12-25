@@ -107,7 +107,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         ) : (
           // `data-id` marks the row for the focus return after the side sheet closes (use-return-focus.ts).
           <>
-            {tight && blockedHidden && <BlockedGlyph id={line.row.id} />}
+            {tight && blockedHidden && <BlockedGlyph id={line.row.id} />}{' '}
             <Text variant="body" title={line.row.title} data-testid="title" data-id={line.row.id}>
               {line.row.title}
             </Text>

@@ -119,6 +119,7 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
   };
 
   const check = () => {
+    if (checking) return;
     setChecking(true);
     // Out of the chunk of the feed, which is there since the first paint: a static import would split that chunk in two.
     void import('@/components/saved-views').then((m) => m.checkIntegrity()).finally(() => setChecking(false));
@@ -132,7 +133,8 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
         actions={
           <>
             {report && <Text variant="meta">{summary(report.issueCount, report.warningCount)}</Text>}
-            <Button appearance="outline" disabled={checking} onClick={check}>
+            {/* Not `disabled`: the focus stays on it while the check runs. */}
+            <Button appearance="outline" aria-disabled={checking || undefined} onClick={check}>
               {checking ? 'Checking…' : 'Check again'}
             </Button>
           </>

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { ItemNav } from '@/components/item-detail/item-link';
 import { FindingRow, type Fix } from '@/components/problems/finding-row';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,12 @@ type FindingGroupProps = {
 export function FindingGroup({ group, problems, nav, writesOff, offOf, saving, onFix, onRemoveAll }: FindingGroupProps) {
   // It stays open until the page is left.
   const [count, setCount] = useState(FIRST);
+  const root = useRef<HTMLDivElement>(null);
+  const more = () => {
+    flushSync(() => setCount(count + STEP));
+    // The button is gone with the last rows: the focus goes to the first of the new ones.
+    if (problems.length <= count + STEP) root.current!.querySelectorAll('[data-problem]')[count]?.querySelector<HTMLElement>('button:not(:disabled), a')?.focus();
+  };
   const rest = problems.length - count;
   const offLink = (link: Link) => offOf(link.owner, link.owner === link.waiting ? link.blocker : link.waiting);
   // A link is removable when the item that declares it is live and both ends take a write.
@@ -47,7 +54,7 @@ export function FindingGroup({ group, problems, nav, writesOff, offOf, saving, o
     return way?.kind === 'tag' || way?.kind === 'unparent' || way?.kind === 'edit' ? offOf(way.id) : undefined;
   };
   return (
-    <div className="@container">
+    <div ref={root} className="@container">
       <Section title={group} count={problems.length}>
         {group === 'Project settings' && <Text variant="description">A change here shows after the server starts again.</Text>}
         {group === 'Links that are not needed' && removable.length > 1 && (
@@ -73,7 +80,7 @@ export function FindingGroup({ group, problems, nav, writesOff, offOf, saving, o
         </List>
         {rest > 0 && (
           <div>
-            <Button appearance="link" onClick={() => setCount(count + STEP)}>
+            <Button appearance="link" onClick={more}>
               {rest > STEP ? `Show ${STEP} more` : `Show all ${problems.length}`}
             </Button>
           </div>

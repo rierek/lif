@@ -341,7 +341,16 @@ test.describe('problems page', () => {
       const mark = (await link(page).locator('[data-count-mark]').boundingBox())!;
       expect(mark.x + mark.width).toBeLessThanOrEqual(rail.x + rail.width - 1);
     }
-    await page.getByRole('button', { name: 'Show 100 more' }).click();
+    await page.getByRole('button', { name: /^Show 100 more/ }).press('Enter');
     await expect(page.locator('[data-problem]')).toHaveCount(110);
+    await expect(page.getByRole('button', { name: /^Show 100 more/ })).toBeFocused();
+    await page.getByRole('button', { name: /^Show 100 more/ }).press('Enter');
+    await page.getByRole('button', { name: /^Show all 300/ }).press('Enter');
+    await expect(page.locator('[data-problem]')).toHaveCount(300);
+    await expect(page.locator('[data-problem]').nth(210).getByRole('link').first()).toBeFocused();
+    const again = page.getByRole('button', { name: 'Check again' });
+    await again.press('Enter');
+    await expect(again).not.toHaveAttribute('aria-disabled');
+    await expect(again).toBeFocused();
   });
 });

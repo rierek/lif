@@ -77,6 +77,7 @@ flowchart LR
 
 The List view, the Roadmap view, an item open, a stack of three drawers, the item at full width, a project without items, and the Roadmap view with no line, every line done, done work hidden and a search without match.
 - The title line ends with "New item" (on a phone "+", named "New item"), also beside the buttons of a changed saved view and while rows are checked. A scoped list preselects its item as parent. While the list may be out of date or the server refuses writes, it is off and says why. An item whose type can hold no other has no "New child"; `c` on it says so.
+- The command palette has a group Create: "New item" and, for the item it acts on, "New child" (off with the reason where that item can have none). A text that begins with "add:" shows one row alone ("add: Fix login", "add:bug Fix login") that carries the title and the type into the form; an unknown type or a missing title leaves the row off and says so. A text that matches nothing offers itself as the title of a new item.
 
 ## States
 

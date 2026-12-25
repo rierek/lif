@@ -28,5 +28,14 @@ export function orderHits(hits: readonly Row[], text: string): Row[] {
   return [...hits].sort((a, b) => rank(a) - rank(b));
 }
 
+/** What "add: …" asks for: the type it names (`add:bug`), or `null`, and the title, without the quotes around it. */
+export function parseAdd(text: string): { type: string | null; title: string } | null {
+  const found = text.trimStart().match(/^add:(\S*)\s*(.*)$/i);
+  if (!found) return null;
+  const [, type, rest] = found;
+  const title = rest!.trim().replace(/^(["'“„])(.*)["'”“]$/, '$2').trim();
+  return { type: type || null, title };
+}
+
 /** A title short enough to stand in a sentence of a message. */
 export const shortTitle = (title: string) => (title.length > 40 ? `${title.slice(0, 39).trimEnd()}…` : title);

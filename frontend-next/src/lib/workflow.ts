@@ -26,7 +26,7 @@ export interface Entry {
   /** Types: the complete set of allowed parent types; null lets the rank rule decide. */
   allowedParents: readonly string[] | null;
   /** Types: the types an item of this type may hold, by the server's rule; empty when it can have no children. Else null. */
-  childTypes: readonly string[] | null;
+  childTypes?: readonly string[] | null;
   known: boolean;
 }
 
@@ -61,7 +61,7 @@ function entry(value: WorkflowValueFragment, order: number): Entry {
     description: value.description ?? '',
     roadmap: value.roadmap ?? true,
     allowedParents: value.allowedParents ?? null,
-    childTypes: value.childTypes ?? null,
+    childTypes: value.childTypes,
     known: true
   };
 }
@@ -80,7 +80,6 @@ function unknownEntry(name: string): Entry {
     description: '',
     roadmap: true,
     allowedParents: null,
-    childTypes: null,
     known: false
   };
 }

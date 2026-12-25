@@ -117,7 +117,7 @@ test.describe('command palette', () => {
     await lif.create('Alpha');
     await app.goto('/items');
     await open(page);
-    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^Ready/, /^In progress/, /^Roadmap/, /^Show as roadmap/, /^Search this list/, /^Items/, /^Trash/, /^Theme/, /^Show keys/]);
+    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^New item/, /^Ready/, /^In progress/, /^Roadmap/, /^Show as roadmap/, /^Search this list/, /^Items/, /^Trash/, /^Theme/, /^Show keys/]);
     await option(page, 'Show as roadmap').click();
     await expect(page).toHaveURL(/roadmap/);
     await expect(app.roadmap.grid()).toBeVisible();
@@ -135,7 +135,7 @@ test.describe('command palette', () => {
     await option(page, 'Trash').click();
     await expect(page).toHaveURL(/\/trash$/);
     await open(page);
-    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^Ready/, /^In progress/, /^Roadmap/, /^Items/, /^Roadmap/, /^Trash/, /^Theme/, /^Show keys/]);
+    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^New item/, /^Ready/, /^In progress/, /^Roadmap/, /^Items/, /^Roadmap/, /^Trash/, /^Theme/, /^Show keys/]);
     await palette(page).getByRole('group', { name: 'Go to' }).getByRole('option', { name: 'Roadmap' }).click();
     await expect(page).toHaveURL(/roadmap/);
 

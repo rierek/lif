@@ -374,3 +374,75 @@ test.describe('a project with its own types, statuses and prefix', () => {
     expect(made!.id).toMatch(/^acme-/);
   });
 });
+
+const palette = (page: Page) => page.getByRole('dialog', { name: 'Find an item or action' });
+const option = (page: Page, name: string | RegExp) => palette(page).getByRole('option', { name, exact: typeof name === 'string' });
+/** Opens the palette by its key, which a modal sheet of a phone lets through; the page has its title by then. */
+async function find(page: Page, text = '') {
+  await expect(page.locator('h1')).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(palette(page).getByRole('combobox')).toBeFocused();
+  if (text) await palette(page).getByRole('combobox').fill(text);
+}
+
+test.describe('the command palette starts a new item', () => {
+  test('"New item" from any page and "New child" of the open item', async ({ page, lif, app }) => {
+    const epic = await lif.create('Sync engine', { type: 'epic' });
+    await app.goto('/trash');
+    await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible();
+    await find(page);
+    await expect(palette(page).getByRole('group', { name: 'Create' }).getByRole('option')).toHaveCount(1);
+    await option(page, /^New item/).click();
+    await expect(title(app)).toBeFocused();
+    await expect(form(app)).toHaveAccessibleName('New item');
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/trash/);
+
+    await app.goto(`/items?item=${epic}`);
+    await expect(app.items.drawerTitle('Sync engine')).toBeVisible();
+    await find(page);
+    await expect(option(page, /^New child/)).toHaveAttribute('aria-keyshortcuts', 'c');
+    await option(page, /^New child/).click();
+    await expect(title(app)).toBeFocused();
+    await expect(parentOf(app)).toContainText('Sync engine');
+  });
+
+  test('"add:" shows one row that carries the title and the type into the form', async ({ page, app }) => {
+    await app.goto('/items');
+    await find(page, 'add: “Fix login”');
+    await expect(palette(page).getByRole('option')).toHaveCount(1);
+    await expect(option(page, /^New item “Fix login”/)).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(title(app)).toHaveValue('Fix login');
+    await expect(app.edit.menuButton('Type')).toHaveAccessibleName('Type: task');
+    // Carried over by name, it counts as typed.
+    await cancel(app).click();
+    await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
+
+    await find(page, 'add:Bug Fix login');
+    await page.keyboard.press('Enter');
+    await expect(title(app)).toHaveValue('Fix login');
+    await expect(app.edit.menuButton('Type')).toHaveAccessibleName('Type: bug');
+  });
+
+  test('"add:" with an unknown type or no title is a row that is off and says what is missing', async ({ page, app }) => {
+    await app.goto('/items');
+    await find(page, 'add:bugg Fix login');
+    await expect(palette(page).getByRole('option')).toHaveCount(1);
+    const row = palette(page).getByRole('option');
+    await expect(row).toHaveAttribute('aria-disabled', 'true');
+    await expect(row).toHaveAccessibleDescription('There is no type “bugg”. Types: milestone, epic, feature, bug, task.');
+    await page.keyboard.press('Enter');
+    await expect(palette(page)).toBeVisible();
+    await palette(page).getByRole('combobox').fill('add:');
+    await expect(row).toHaveAccessibleDescription('Type a title after “add:”.');
+  });
+
+  test('when nothing matches, the text becomes the title of a new item', async ({ page, app }) => {
+    await app.goto('/items');
+    await find(page, 'zzqx plan');
+    await expect(palette(page).getByText('Nothing matches “zzqx plan”.')).toBeVisible();
+    await option(page, /^New item “zzqx plan”/).click();
+    await expect(title(app)).toHaveValue('zzqx plan');
+  });
+});

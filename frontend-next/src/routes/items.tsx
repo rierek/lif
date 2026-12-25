@@ -149,7 +149,7 @@ export function ItemsPage() {
   const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
   const newItem = (parent?: string) => void startWays().then((m) => m.startNewItem(router, parent));
   const newButton = (
-    <Button appearance="primary" icon={Plus} label="New item" aria-keyshortcuts="n" disabled={writesOff !== undefined} title={writesOff} onClick={() => newItem()}>
+    <Button appearance="primary" icon={Plus} label="New item" aria-keyshortcuts="n" disabled={!!writesOff} title={writesOff} onClick={() => newItem()}>
       {!narrow && 'New item'}
     </Button>
   );

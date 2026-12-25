@@ -2,6 +2,7 @@ package itemgraph
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -311,5 +312,74 @@ func TestCycleRulesIgnoreStatus(t *testing.T) {
 			_, err := r.AddBlocking(ctx, "t-b", "t-a", nil)
 			wantRefusal(t, err, "[t-b t-a t-b]", false)
 		})
+	}
+}
+
+// beans-5unw: one write may turn a link around. What it removes does not count
+// for the checks, also when only the file of the other item declares it.
+func TestAWriteTurnsALinkAround(t *testing.T) {
+	ctx := context.Background()
+	for name, tc := range map[string]struct {
+		s, x  item.Item
+		input model.UpdateItemInput
+	}{
+		"blocked by, declared here":  {s: item.Item{BlockedBy: []string{"t-x"}}, input: model.UpdateItemInput{RemoveBlockedBy: []string{"t-x"}, AddBlocking: []string{"t-x"}}},
+		"blocked by, declared there": {x: item.Item{Blocking: []string{"t-s"}}, input: model.UpdateItemInput{RemoveBlockedBy: []string{"t-x"}, AddBlocking: []string{"t-x"}}},
+		"blocking, declared here":    {s: item.Item{Blocking: []string{"t-x"}}, input: model.UpdateItemInput{RemoveBlocking: []string{"t-x"}, AddBlockedBy: []string{"t-x"}}},
+		"blocking, declared there":   {x: item.Item{BlockedBy: []string{"t-s"}}, input: model.UpdateItemInput{RemoveBlocking: []string{"t-x"}, AddBlockedBy: []string{"t-x"}}},
+	} {
+		// The single write and the write of the same change in a batch (`lif update`).
+		for write, apply := range map[string]func(*CoreResolver) error{
+			"update": func(r *CoreResolver) error { _, err := r.UpdateItem(ctx, "t-s", tc.input); return err },
+			"batch": func(r *CoreResolver) error {
+				_, err := r.UpdateItems(ctx, []ItemChange{{ID: "t-s", Input: tc.input}})
+				return err
+			},
+		} {
+			t.Run(name+", "+write, func(t *testing.T) {
+				r := newTestResolver(t)
+				s, x := tc.s, tc.x
+				s.ID, s.Title, s.Type = "t-s", "S", "task"
+				x.ID, x.Title, x.Type = "t-x", "X", "task"
+				createItems(t, r, &s, &x)
+
+				if err := apply(r); err != nil {
+					t.Fatalf("the turned link was refused: %v", err)
+				}
+
+				got, _ := r.Core.Get("t-s")
+				other, _ := r.Core.Get("t-x")
+				wantBlocking, wantBlockedBy := tc.input.AddBlocking, tc.input.AddBlockedBy
+				if !slices.Equal(got.Blocking, wantBlocking) || !slices.Equal(got.BlockedBy, wantBlockedBy) {
+					t.Errorf("t-s blocking %v blocked_by %v, want %v and %v", got.Blocking, got.BlockedBy, wantBlocking, wantBlockedBy)
+				}
+				if len(other.Blocking)+len(other.BlockedBy) != 0 {
+					t.Errorf("t-x still declares blocking %v blocked_by %v", other.Blocking, other.BlockedBy)
+				}
+				if cycles := r.Core.CheckAllLinks().Cycles; len(cycles) != 0 {
+					t.Errorf("cycles after the write: %v", cycles)
+				}
+			})
+		}
+	}
+}
+
+// A refused addition leaves every file as it was, the removals of the same write included.
+func TestARefusedTurnWritesNothing(t *testing.T) {
+	r := newTestResolver(t)
+	createItems(t, r,
+		&item.Item{ID: "t-s", Title: "S", Type: "task"},
+		&item.Item{ID: "t-x", Title: "X", Type: "task", Blocking: []string{"t-s"}},
+		&item.Item{ID: "t-y", Title: "Y", Type: "task", BlockedBy: []string{"t-x"}, Blocking: []string{"t-s"}},
+	)
+
+	// X still blocks S over Y, so S cannot block X.
+	_, err := r.UpdateItem(context.Background(), "t-s", model.UpdateItemInput{RemoveBlockedBy: []string{"t-x"}, AddBlocking: []string{"t-x"}})
+
+	wantRefusal(t, err, "[t-s t-x t-y t-s]", false)
+	x, _ := r.Core.Get("t-x")
+	s, _ := r.Core.Get("t-s")
+	if !slices.Equal(x.Blocking, []string{"t-s"}) || len(s.Blocking) != 0 {
+		t.Errorf("after the refusal t-x blocks %v and t-s blocks %v", x.Blocking, s.Blocking)
 	}
 }

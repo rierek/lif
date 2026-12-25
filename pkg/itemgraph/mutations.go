@@ -268,9 +268,15 @@ func (r *CoreResolver) applyUpdate(id string, input model.UpdateItemInput) (*pen
 		b.Tags = newTags
 	}
 
+	// The links are removed before anything is checked, and the checks judge the
+	// store without them, so one write can turn a link around.
+	r.RemoveBlockingRelationships(b, input.RemoveBlocking)
+	r.RemoveBlockedByRelationships(b, input.RemoveBlockedBy)
+	check := r.withoutRemoved(b.ID, input)
+
 	// Handle parent relationship
 	if input.Parent != nil {
-		if err := r.ValidateAndSetParent(b, *input.Parent); err != nil {
+		if err := check.ValidateAndSetParent(b, *input.Parent); err != nil {
 			return nil, err
 		}
 	}
@@ -278,29 +284,23 @@ func (r *CoreResolver) applyUpdate(id string, input model.UpdateItemInput) (*pen
 	// A type change re-checks the existing hierarchy: the parent only gets
 	// validated above when it changes, and children never.
 	if b.Type != oldType {
-		if err := r.ValidateTypeChange(b); err != nil {
+		if err := check.ValidateTypeChange(b); err != nil {
 			return nil, err
 		}
 	}
 
 	// Handle blocking relationships
 	if input.AddBlocking != nil {
-		if err := r.ValidateAndAddBlocking(b, input.AddBlocking); err != nil {
+		if err := check.ValidateAndAddBlocking(b, input.AddBlocking); err != nil {
 			return nil, err
 		}
-	}
-	if input.RemoveBlocking != nil {
-		r.RemoveBlockingRelationships(b, input.RemoveBlocking)
 	}
 
 	// Handle blocked-by relationships
 	if input.AddBlockedBy != nil {
-		if err := r.ValidateAndAddBlockedBy(b, input.AddBlockedBy); err != nil {
+		if err := check.ValidateAndAddBlockedBy(b, input.AddBlockedBy); err != nil {
 			return nil, err
 		}
-	}
-	if input.RemoveBlockedBy != nil {
-		r.RemoveBlockedByRelationships(b, input.RemoveBlockedBy)
 	}
 
 	return &pendingUpdate{prev: prev, b: b, reslug: reslug}, nil

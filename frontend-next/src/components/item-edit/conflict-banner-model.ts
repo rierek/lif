@@ -62,10 +62,20 @@ export const FIELD_LABELS: Record<string, string> = {
   addTags: 'Add tags',
   removeTags: 'Remove tags',
   parent: 'Parent',
+  blocking: 'Blocking',
+  'blocked by': 'Blocked by',
   body: 'Description'
 };
 
-const toDifference = ({ field, disk, pending }: Difference) => ({ key: field, label: FIELD_LABELS[field] ?? field, disk, pending });
+/** The fields whose values are item IDs. */
+const LINK_FIELDS = new Set(['parent', 'blocking', 'blocked by']);
+
+const toDifference =
+  (titleOf: (id: string) => string) =>
+  ({ field, disk, pending }: Difference) => {
+    const show = (value: string) => (LINK_FIELDS.has(field) && value ? value.split(', ').map(titleOf).join(', ') : value);
+    return { key: field, label: FIELD_LABELS[field] ?? field, disk: show(disk), pending: show(pending) };
+  };
 
 /** The banner of a writer view, or `null` when the view is no conflict. `Show differences` needs no action of the writer. */
 export function conflictBannerProps(
@@ -74,13 +84,15 @@ export function conflictBannerProps(
   /** The changes the writer cannot list: the extra keys and the description. */
   more: readonly ConflictDifference[] = [],
   /** The edit form: whether its description is in conflict, and Keep mine while the text on disk loads. */
-  form?: { conflict: boolean; keepMineOff: boolean }
+  form?: { conflict: boolean; keepMineOff: boolean },
+  /** The title of a linked item, its ID when the store has none. */
+  titleOf: (id: string) => string = (id) => id
 ): ConflictBannerProps | null {
   if (view.state !== 'conflict' && !form?.conflict) return null;
   return {
     texts: form ? FORM_CONFLICT_TEXTS : CONFLICT_TEXTS,
     keepMineOff: form?.keepMineOff,
-    differences: [...(view.state === 'conflict' ? view.differences.map(toDifference) : []), ...more],
+    differences: [...(view.state === 'conflict' ? view.differences.map(toDifference(titleOf)) : []), ...more],
     onReload: actions.reload,
     onShowDifferences: () => undefined,
     onKeepMine: actions.keepMine

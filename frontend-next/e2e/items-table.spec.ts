@@ -172,6 +172,12 @@ test.describe('items table', () => {
       expect(box.y + box.height).toBeLessThanOrEqual(bar.y + bar.height);
       expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width);
     }
+
+    // A narrower tablet, the drawer still beside the list: no sideways scroll either.
+    await app.bulk.clear().click();
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expect(app.items.drawer()).toBeVisible();
+    await expect.poll(() => scroller(page).evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
   });
 
   test('a status section is a fold button: the items go, the count stays, keys h and l', async ({ page, lif }) => {

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import { linkValues, type LinkSource } from './relation-model';
 
-const rows = new Map([['x-2', { title: 'Now' } as Row]]);
+const rows = new Map([['x-2', { title: 'Now' } as Row], ['x-3', { title: 'Just linked' } as Row]]);
 const source = (over: Partial<LinkSource> = {}): LinkSource => ({
   item: 'x-1',
   stored: { blockedBy: [{ id: 'x-2', title: 'Then' }], blockedItems: [{ id: 'x-9', title: 'Archived' }] },
-  own: { blockedByIds: ['x-2'], blockingIds: ['x-3'] },
+  own: { blockedByIds: ['x-2', 'x-gone'], blockingIds: ['x-3'] },
   pending: {},
   rows,
   refusal: null,
@@ -16,10 +16,11 @@ const source = (over: Partial<LinkSource> = {}): LinkSource => ({
 describe('linkValues', () => {
   it('lists the links of both files and the own ones the answer lacks, with the current titles', () => {
     const { blockedBy, blocking } = linkValues(source());
+    // `x-gone` has no row and is not in the answer (archived): the read view does not show it either.
     expect(blockedBy).toEqual([{ id: 'x-2', title: 'Now' }]);
     expect(blocking).toEqual([
       { id: 'x-9', title: 'Archived' },
-      { id: 'x-3', title: 'x-3' }
+      { id: 'x-3', title: 'Just linked' }
     ]);
   });
 

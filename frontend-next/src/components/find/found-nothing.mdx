@@ -30,6 +30,8 @@ flowchart LR
   Button -->|"appearance=outline"| FoundNothing
   EmptyState["EmptyState (Molecule)"]
   EmptyState -->|"title=No items found"| FoundNothing
+  BoardView["BoardView (Page)"]
+  FoundNothing --> BoardView
   ItemsList["ItemsList (Page)"]
   FoundNothing --> ItemsList
   RoadmapView["RoadmapView (Page)"]

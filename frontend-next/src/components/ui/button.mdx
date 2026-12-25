@@ -30,6 +30,10 @@ flowchart LR
   Icon --> Button
   AppSettingsMenu["AppSettingsMenu (Molecule)"]
   Button -->|"label=App settings"| AppSettingsMenu
+  BoardCard["BoardCard (Molecule)"]
+  Button -->|"appearance=link, size=small"| BoardCard
+  BoardGrid["BoardGrid (Molecule)"]
+  Button -->|"appearance=link"| BoardGrid
   Breadcrumb["Breadcrumb (Molecule)"]
   Button -->|"appearance=link, size=small"| Breadcrumb
   BulkPanel["BulkPanel (Molecule)"]
@@ -60,6 +64,8 @@ flowchart LR
   Button -->|"size=small"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
   Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
+  ItemBoard["ItemBoard (Organism)"]
+  Button -->|"appearance=primary, appearance=outline"| ItemBoard
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   Button -->|"type=submit, appearance=primary"| ItemCloseDialog
   ItemCreate["ItemCreate (Page)"]

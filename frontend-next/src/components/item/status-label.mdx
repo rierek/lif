@@ -30,6 +30,8 @@ flowchart LR
   Icon --> StatusLabel
   Text["Text (Atom)"]
   Text --> StatusLabel
+  BoardGrid["BoardGrid (Molecule)"]
+  StatusLabel -->|"decorative=true"| BoardGrid
   ItemCard["ItemCard (Molecule)"]
   StatusLabel --> ItemCard
   ItemContent["ItemContent (Organism)"]

@@ -1,0 +1,71 @@
+import { Plus } from 'lucide-react';
+import { Suspense, type ReactNode } from 'react';
+import type { BoardGridProps } from '@/components/board/board-grid';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Text } from '@/components/ui/text';
+import { lazyPart } from '@/lib/lazy-part';
+
+// The grid is its own chunk: a phone never draws it.
+const BoardGrid = lazyPart(() => import('@/components/board/board-grid').then((m) => m.BoardGrid));
+
+const AND = new Intl.ListFormat('en', { type: 'conjunction' });
+
+export interface ItemBoardProps extends BoardGridProps {
+  /** The workflow or the store is not there yet. */
+  loading: boolean;
+  /** How many items the store holds, of any type. */
+  items: number;
+  /** How many cards the board holds without search and filters. */
+  total: number;
+  /** How many of them the search and filters leave. */
+  found: number;
+  /** The names of the types that are no cards (those with emphasis in the workflow). */
+  containerTypes: readonly string[];
+  /** What stands in place of the grid when the search or filters leave no card. */
+  nothing: ReactNode;
+  /** "New item"; none while nothing can be written. */
+  onNewItem?: () => void;
+  /** "Show containers" of a board that holds containers only. */
+  onShowContainers: () => void;
+}
+
+/** The Board view of the items in each of its states: the grid of cards, or what stands in its place and the way on. */
+export function ItemBoard({ loading, items, total, found, containerTypes, nothing, onNewItem, onShowContainers, ...grid }: ItemBoardProps) {
+  const loadingText = (
+    <Text variant="body" role="status">
+      Loading
+    </Text>
+  );
+  const newItem = onNewItem && (
+    <Button appearance="primary" icon={Plus} onClick={onNewItem}>
+      New item
+    </Button>
+  );
+  const plural = AND.format(containerTypes.map((name) => `${name}s`));
+  return loading ? (
+    loadingText
+  ) : items === 0 ? (
+    <EmptyState data-testid="board-empty" message="No items yet" actions={newItem} />
+  ) : total === 0 ? (
+    <EmptyState
+      data-testid="board-containers"
+      title="No cards yet"
+      message={`The board shows work items. ${plural.charAt(0).toUpperCase()}${plural.slice(1)} are lanes.`}
+      actions={
+        <>
+          {newItem}
+          <Button appearance="outline" onClick={onShowContainers}>
+            Show containers
+          </Button>
+        </>
+      }
+    />
+  ) : found === 0 ? (
+    nothing
+  ) : (
+    <Suspense fallback={loadingText}>
+      <BoardGrid {...grid} />
+    </Suspense>
+  );
+}

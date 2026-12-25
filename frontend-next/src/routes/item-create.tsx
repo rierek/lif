@@ -16,6 +16,7 @@ import { arrived } from '@/lib/arrived';
 import { closeStep } from '@/lib/history';
 import { fetchItemIds } from '@/lib/item-ids';
 import { searchItems } from '@/lib/item-refs';
+import { isCard } from '@/lib/board';
 import { addNotice } from '@/lib/notices';
 import type { NewItemStart } from '@/lib/new-item';
 import { newItemStart, openForm } from '@/lib/start-new-item';
@@ -32,6 +33,8 @@ export type ItemCreateProps = {
   /** The list behind the form: a new item its filters hide is told in the message region. */
   state: DataViewState;
   view: ItemsView;
+  /** Board: items of a type with emphasis are cards too. */
+  containers: boolean;
 };
 
 /**
@@ -40,7 +43,7 @@ export type ItemCreateProps = {
  * the entry of the form becomes the entry of the new item, or of the next form ("Create another"): Back never opens a filled form again. The items page loads it with the first
  * new item.
  */
-export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
+export default function ItemCreate({ sheet, state, view, containers }: ItemCreateProps) {
   const { desk: docked, dock, expanded, setExpanded: onExpandedChange } = sheet;
   const { parent } = useSearch({ strict: false }) as { parent?: string };
   const router = useRouter();
@@ -89,7 +92,10 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
     }
     await openItem(made.id);
     // Told only when the list does not show it.
-    let hidden = (view === 'roadmap' && !workflow.type(made.type).roadmap) || (view === 'waves' && made.parentId !== state.scope);
+    let hidden =
+      (view === 'roadmap' && !workflow.type(made.type).roadmap) ||
+      (view === 'waves' && made.parentId !== state.scope) ||
+      (view === 'board' && !isCard(made, workflow, { containers }));
     if (!hidden && isFiltered(state)) {
       const ids = await fetchItemIds(toItemFilter(state) ?? {}).catch(() => null);
       hidden = ids !== null && !ids.includes(made.id);

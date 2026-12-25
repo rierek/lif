@@ -5,10 +5,16 @@ const SEARCH = 'input[aria-label="Search this list"]';
 
 /**
  * Puts the focus on the row of item `id` in the list, else on the grid's tab stop, else on the table, else on the search box, and
- * returns that element (`null`: none of them is there). In Waves it goes to the card of the item, else to the current card. A list
- * hidden by the expanded sheet takes no focus.
+ * returns that element (`null`: none of them is there). In Waves and on the Board it goes to the card of the item, else to the current
+ * card. A list hidden by the expanded sheet takes no focus.
  */
 export function focusList(id: string | null): HTMLElement | null {
+  const onBoard =
+    (id && document.querySelector<HTMLElement>(`[data-board-item="${CSS.escape(id)}"] [data-board-target]`)) || document.querySelector<HTMLElement>('[data-board] [data-board-target][tabindex="0"]');
+  if (onBoard) {
+    onBoard.focus();
+    return onBoard;
+  }
   const card = (id && document.querySelector<HTMLElement>(`[data-wave-card="${CSS.escape(id)}"]`)) || document.querySelector<HTMLElement>('[data-wave-card][tabindex="0"]');
   if (card) {
     // The canvas brings the card into view itself; a scroll of the browser would move the board under it.

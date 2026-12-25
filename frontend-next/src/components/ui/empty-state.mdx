@@ -30,6 +30,8 @@ flowchart LR
   Text -->|"variant=heading"| EmptyState
   FoundNothing["FoundNothing (Molecule)"]
   EmptyState -->|"title=No items found"| FoundNothing
+  ItemBoard["ItemBoard (Organism)"]
+  EmptyState -->|"message=No items yet, title=No cards yet"| ItemBoard
   ItemsList["ItemsList (Page)"]
   EmptyState -->|"message=No items yet"| ItemsList
   ItemWaves["ItemWaves (Organism)"]

@@ -28,6 +28,7 @@ export const INTERACTIONS = [
   { id: 'go.trash', label: 'Trash', other: 'deleted go to', group: 'Go to', scope: 'app' },
   { id: 'go.as-list', label: 'Show as list', other: 'view list switch', group: 'Go to', scope: 'app' },
   { id: 'go.as-roadmap', label: 'Show as roadmap', other: 'view roadmap switch', group: 'Go to', scope: 'app' },
+  { id: 'go.as-board', label: 'Show as board', other: 'view board kanban columns switch', group: 'Go to', scope: 'app' },
   { id: 'go.as-waves', label: 'Show as waves', other: 'view waves graph dependencies switch', group: 'Go to', scope: 'app' },
   { id: 'app.search', label: 'Search this list', other: 'filter focus filter search items', group: 'Go to', scope: 'app' },
   { id: 'item.status', label: 'Set status', other: 'change state', group: 'Item', scope: 'item' },
@@ -82,6 +83,12 @@ export const INTERACTIONS = [
   { id: 'tree.first', label: 'Go to the first row', group: 'Tree', scope: 'roadmap', keys: ['g', 'Home'] },
   { id: 'tree.last', label: 'Go to the last row', group: 'Tree', scope: 'roadmap', keys: ['G', 'End'] },
   { id: 'tree.page', label: 'Move ten rows', group: 'Tree', scope: 'roadmap', keys: ['PageUp', 'PageDown'] },
+  // The Board (`board-grid.tsx` reads these).
+  { id: 'board.column', label: 'Move to the card above or below', group: 'Board', scope: 'board', keys: ['ArrowUp', 'ArrowDown'] },
+  { id: 'board.across', label: 'Move to the column before or after', group: 'Board', scope: 'board', keys: ['ArrowLeft', 'ArrowRight'] },
+  { id: 'board.ends', label: 'Go to the first or last card', group: 'Board', scope: 'board', keys: ['Home', 'End'] },
+  { id: 'board.open', label: 'Open the item', group: 'Board', scope: 'board', keys: ['Enter', ' '] },
+  { id: 'board.escape', label: 'Clear the search, else close the item', group: 'Board', scope: 'board', keys: ['Escape'] },
   // The Waves board (`use-wave-keys.ts` reads these).
   { id: 'waves.wave', label: 'Move to the card above or below', group: 'Waves', scope: 'waves', keys: ['ArrowUp', 'ArrowDown'] },
   { id: 'waves.across', label: 'Move to the wave before or after', group: 'Waves', scope: 'waves', keys: ['ArrowLeft', 'ArrowRight'] },

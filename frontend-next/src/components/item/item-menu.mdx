@@ -30,6 +30,8 @@ flowchart LR
   Button -->|"appearance=outline"| ItemMenu
   DropdownMenu["DropdownMenu (Molecule)"]
   DropdownMenu --> ItemMenu
+  BoardCard["BoardCard (Molecule)"]
+  ItemMenu -->|"size=small"| BoardCard
   ItemRow["ItemRow (Organism)"]
   ItemMenu -->|"size=small"| ItemRow
   ItemSideSheet["ItemSideSheet (Organism)"]

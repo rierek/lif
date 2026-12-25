@@ -30,6 +30,8 @@ flowchart LR
   Icon -->|"size=small"| PriorityLabel
   Text["Text (Atom)"]
   Text -->|"variant=label, variant=meta"| PriorityLabel
+  BoardCard["BoardCard (Molecule)"]
+  PriorityLabel --> BoardCard
   HelpDialog["HelpDialog (Organism)"]
   PriorityLabel -->|"symbolOnly=true"| HelpDialog
   ItemFormFields["ItemFormFields (Organism)"]

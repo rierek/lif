@@ -1,0 +1,114 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-board.stories';
+
+<Meta of={Stories} />
+
+# ItemBoard
+
+## Purpose
+
+The Board view of the items page in each of its states: the grid, or what stands in its place and the way on. The page brings the toolbar, the drawer and the dialogs.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemBoard["ItemBoard (Organism)"]:::self
+  BoardGrid["BoardGrid (Molecule)"]
+  BoardGrid --> ItemBoard
+  Button["Button (Atom)"]
+  Button -->|"appearance=primary, appearance=outline"| ItemBoard
+  EmptyState["EmptyState (Molecule)"]
+  EmptyState -->|"message=No items yet, title=No cards yet"| ItemBoard
+  Text["Text (Atom)"]
+  Text -->|"variant=body, role=status"| ItemBoard
+  BoardView["BoardView (Page)"]
+  ItemBoard --> BoardView
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+The grid is its own chunk, so a phone does not load it. A store that holds items but no card says why and offers "Show containers": items of a type with emphasis in the workflow are no cards.
+
+## Variants
+
+None.
+
+## States
+
+### BoardLoading
+
+#### Purpose
+
+The workflow or the store is not there yet.
+
+#### Preview
+
+<Canvas of={Stories.stateBoardLoading} />
+
+#### Decisions & Information
+
+As in the Roadmap.
+
+### StoreEmpty
+
+#### Purpose
+
+A store without any item.
+
+#### Preview
+
+<Canvas of={Stories.stateStoreEmpty} />
+
+#### Decisions & Information
+
+"New item" is there only while something can be written.
+
+### ContainersOnly
+
+#### Purpose
+
+A store that holds containers only.
+
+#### Preview
+
+<Canvas of={Stories.stateContainersOnly} />
+
+#### Decisions & Information
+
+The type names come from the workflow.
+
+### NothingFound
+
+#### Purpose
+
+The search or filters leave no card.
+
+#### Preview
+
+<Canvas of={Stories.stateNothingFound} />
+
+#### Decisions & Information
+
+FoundNothing, as in the other views.
+
+## Accessibility
+
+Each state is a heading or a message with buttons; the grid is described in BoardGrid.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

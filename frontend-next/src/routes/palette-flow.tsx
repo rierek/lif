@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, Table2, Trash2, Waves } from 'lucide-react';
+import { CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, Waves } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
@@ -62,7 +62,7 @@ function focusMain(tries = 30) {
   requestAnimationFrame(() => {
     // While the palette is still there it keeps the focus to itself.
     if (dialogOpen(true) && tries > 0) return focusMain(tries - 1);
-    const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"]');
+    const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"], main [data-board-target][tabindex="0"]');
     if (row) {
       row.focus();
       return stay(row, tries);
@@ -229,6 +229,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const goTo: Entry[] = [
     ...(view && view !== 'roadmap' ? [action('go.as-roadmap', Map, switchView('roadmap'))] : []),
     ...(view && view !== 'list' ? [action('go.as-list', Table2, switchView('list'))] : []),
+    ...(view && view !== 'board' ? [action('go.as-board', SquareKanban, switchView('board'))] : []),
     ...(view !== 'waves' && scoped ? [action('go.as-waves', Waves, switchView('waves'))] : []),
     ...(onItems ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),

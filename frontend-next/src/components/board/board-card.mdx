@@ -1,0 +1,118 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './board-card.stories';
+
+<Meta of={Stories} />
+
+# BoardCard
+
+## Purpose
+
+One item as a card of the Board: a list item with the title as its button and the item menu. It is not ItemCard, which is a drawing of fixed width without controls that the Waves canvas wraps in a button of its own.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  BoardCard["BoardCard (Molecule)"]:::self
+  BlockedGlyph["BlockedGlyph (Molecule)"]
+  BlockedGlyph --> BoardCard
+  Button["Button (Atom)"]
+  Button -->|"appearance=link, size=small"| BoardCard
+  ItemMenu["ItemMenu (Molecule)"]
+  ItemMenu -->|"size=small"| BoardCard
+  PriorityLabel["PriorityLabel (Molecule)"]
+  PriorityLabel --> BoardCard
+  Text["Text (Atom)"]
+  Text -->|"variant=id, tone=dim, variant=meta"| BoardCard
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> BoardCard
+  BoardGrid["BoardGrid (Molecule)"]
+  BoardCard -->|"placed=true"| BoardGrid
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+A card is always 5rem high (`PITCH` of `src/lib/board.ts` is that and the gap), so the grid computes which cards are in view without measuring one. The column says the status to the eye, so the card shows none; its name holds it. The parent stands on the card only where no lane head names it. The menu shows on hover, on focus, while it is open and always under a touch screen; its room is kept, so nothing moves.
+
+## Variants
+
+### LongTitle
+
+#### Purpose
+
+A title of more than two lines.
+
+#### Preview
+
+<Canvas of={Stories.varLongTitle} />
+
+#### Decisions & Information
+
+The title ends with an ellipsis; the tooltip and the name hold the whole of it.
+
+### Parent
+
+#### Purpose
+
+A card whose parent the board knows.
+
+#### Preview
+
+<Canvas of={Stories.varParent} />
+
+#### Decisions & Information
+
+None recorded.
+
+### PriorityBlocked
+
+#### Purpose
+
+A priority that is not the default, and a blocked item.
+
+#### Preview
+
+<Canvas of={Stories.varPriorityBlocked} />
+
+#### Decisions & Information
+
+The priority shows as its symbol; a priority without a symbol shows its name. The cause of a block is in the drawer.
+
+## States
+
+### CardOpen
+
+#### Purpose
+
+The item of the card is open in the drawer.
+
+#### Preview
+
+<Canvas of={Stories.stateCardOpen} />
+
+#### Decisions & Information
+
+The inset ground and a ring in the dim text colour, so the mark is not a colour alone.
+
+## Accessibility
+
+The title is a button named “title, status, type ID”, then the priority, “blocked” and the parent where they hold. The card draws its focus ring. Under a coarse pointer the whole card opens the item and the menu keeps a 44 px target.
+
+<Canvas of={Stories.interactionOpen} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

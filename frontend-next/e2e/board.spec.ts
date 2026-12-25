@@ -1,0 +1,177 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { test, expect } from './app';
+import { ItemToolbarPage } from './pages';
+
+// The Board view of the items page against the real server: its columns and cards, the keys and the drawer, live changes and states.
+
+/** Writes item files as an editor or a checkout would: statuses the CLI would not set and times in a chosen order. */
+function writeFiles(lif: { lifPath: string; projectDir: string }, items: { slug: string; title: string; status: string; type?: string; updated?: string }[]) {
+  const prefix = /^\s*prefix:\s*(\S+)/m.exec(readFileSync(join(lif.projectDir, '.lif.yml'), 'utf-8'))![1];
+  for (const { slug, title, status, type = 'task', updated = '2026-11-01T09:00:00Z' } of items) {
+    const id = `${prefix}${slug}`;
+    writeFileSync(join(lif.lifPath, `${id}--${slug}.md`), `---\n# ${id}\ntitle: ${title}\nstatus: ${status}\ntype: ${type}\ncreated_at: ${updated}\nupdated_at: ${updated}\n---\n`);
+  }
+}
+
+const board = (page: Page) => page.getByRole('region', { name: 'Board' });
+const card = (page: Page, title: string) => board(page).getByRole('button', { name: new RegExp(`^${title}, `) });
+const heads = (page: Page) => page.getByTestId('board-head');
+const drawer = (page: Page) => page.getByRole('dialog');
+const viewSwitch = (page: Page) => page.getByRole('button', { name: /^View: / });
+const view = (page: Page) => new URL(page.url()).searchParams;
+
+test.describe('desk', () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'desk only');
+  });
+
+  test('the switch and the palette show the board with the same search, and Back returns', async ({ page, lif, app }) => {
+    await lif.create('Print the poster');
+    await lif.create('Book the hall', { status: 'in-progress' });
+    await app.goto('/items?q=poster');
+    await viewSwitch(page).click();
+    await page.getByRole('menuitemradio', { name: 'Board' }).click();
+    await expect(card(page, 'Print the poster')).toBeVisible();
+    await expect(card(page, 'Book the hall')).toHaveCount(0);
+    await expect(new ItemToolbarPage(page).search()).toHaveValue('poster');
+    await expect(page.locator('[data-slot="result"]')).toHaveText('1 of 2');
+    await page.goBack();
+    await expect(viewSwitch(page)).toHaveAccessibleName('View: List');
+    await expect(page.getByRole('grid', { name: 'Items' })).toBeVisible();
+
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.getByRole('dialog').getByRole('combobox').fill('show as board');
+    await page.keyboard.press('Enter');
+    await expect(card(page, 'Print the poster')).toBeFocused();
+    await expect(new ItemToolbarPage(page).search()).toHaveValue('poster');
+    await page.goBack();
+    await expect(page.getByRole('grid', { name: 'Items' })).toBeVisible();
+  });
+
+  test('one column per status with its cards, the card with parent, priority and blocked mark; containers are no cards until asked', async ({ page, lif, app }) => {
+    const fair = await lif.create('Summer fair', { type: 'epic' });
+    const stalls = await lif.create('Stalls', { type: 'feature', parent: fair });
+    const poster = await lif.create('Print the poster', { priority: 'high', parent: fair });
+    const chairs = await lif.create('Order the chairs', { parent: stalls, blockedBy: poster });
+    writeFiles(lif, [{ slug: 'wait', title: 'Wait for the print shop', status: 'waiting' }]);
+    await lif.waitCount(5);
+    await app.goto('/items?view=board');
+
+    await expect(heads(page)).toHaveText([/^in-progress0$/, /^todo3$/, /^draft0$/, /^completed0$/, /^scrapped0$/, /^waiting1/]);
+    await expect(heads(page).last()).toHaveAttribute('title', 'This status is not configured.');
+    await expect(card(page, 'Print the poster')).toHaveAccessibleName(`Print the poster, todo, task ${poster}, high priority, in “Summer fair”`);
+    await expect(card(page, 'Order the chairs')).toHaveAccessibleName(`Order the chairs, todo, task ${chairs}, blocked, in “Stalls”`);
+    // Priority, then type: the high task before the feature and the normal task.
+    await expect(board(page).getByRole('list', { name: 'todo, 3 cards' }).locator('[data-board-target]')).toHaveText(['Print the poster', 'Stalls', 'Order the chairs']);
+    await expect(card(page, 'Summer fair')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'View settings' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Show containers' }).click();
+    await page.keyboard.press('Escape');
+    await expect(card(page, 'Summer fair')).toBeVisible();
+    expect(view(page).get('containers')).toBe('1');
+  });
+
+  test('a finished column shows its 20 newest cards and leads to all of them in the list, newest first', async ({ page, lif, app }) => {
+    const day = (n: number) => `2026-11-${String(n).padStart(2, '0')}T09:00:00Z`;
+    writeFiles(lif, Array.from({ length: 22 }, (_, i) => ({ slug: `done${i + 1}`, title: `Stall ${i + 1} booked`, status: 'completed', updated: day(i + 1) })));
+    writeFiles(lif, [{ slug: 'other', title: 'Call the baker', status: 'completed', updated: day(28) }]);
+    await lif.waitCount(23);
+    await app.goto('/items?view=board&q=stall');
+    const column = board(page).getByRole('list', { name: 'completed, 22 cards' });
+    await expect(column.locator('[data-board-target]').first()).toHaveText('Stall 22 booked');
+    await expect(board(page).getByText('20 of 22, newest first')).toBeVisible();
+    await board(page).getByRole('button', { name: 'Show all in the list' }).click();
+    await expect(viewSwitch(page)).toHaveAccessibleName('View: List');
+    expect([view(page).get('q'), view(page).get('f.status'), view(page).get('sort')]).toEqual(['stall', 'completed', '-updated']);
+    await expect(app.items.table().getByTestId('title').first()).toHaveText('Stall 22 booked');
+    await page.goBack();
+    await expect(card(page, 'Stall 22 booked')).toBeVisible();
+  });
+
+  test('a card opens the drawer and gets the focus back; keys of the app act on it; Escape clears the search, then closes', async ({ page, lif, app }) => {
+    const stalls = await lif.create('Stalls', { type: 'feature' });
+    await lif.create('Book the hall', { parent: stalls });
+    await app.goto('/items?view=board');
+    await card(page, 'Book the hall').click();
+    await expect(drawer(page).getByText('Book the hall', { exact: true })).toBeVisible();
+    await expect(card(page, 'Book the hall')).toHaveAttribute('aria-current', 'true');
+    await drawer(page).getByRole('button', { name: 'Close' }).click();
+    await expect(card(page, 'Book the hall')).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(drawer(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card(page, 'Book the hall')).toBeFocused();
+
+    await (await new ItemToolbarPage(page).openSearch()).fill('hall');
+    await expect(card(page, 'Stalls')).toHaveCount(0);
+    await card(page, 'Book the hall').click();
+    await expect(drawer(page)).toBeVisible();
+    await card(page, 'Book the hall').focus();
+    await page.keyboard.press('Escape');
+    await expect(new ItemToolbarPage(page).search()).toHaveValue('');
+    await expect(drawer(page)).toBeVisible();
+    await card(page, 'Book the hall').focus();
+    await page.keyboard.press('Escape');
+    await expect(drawer(page)).toBeHidden();
+
+    await card(page, 'Stalls').focus();
+    await page.keyboard.press('Shift+W');
+    await expect(viewSwitch(page)).toHaveAccessibleName('View: Waves');
+    expect(view(page).get('scope')).toBe(stalls);
+  });
+
+  test('a change by another program moves the card and keeps the focus on it; an archived card hands it on', async ({ page, lif, app }) => {
+    const hall = await lif.create('Book the hall');
+    await lif.create('Order the chairs');
+    await app.goto('/items?view=board');
+    await card(page, 'Book the hall').focus();
+    lif.update(hall, { status: 'in-progress' });
+    await expect(card(page, 'Book the hall')).toHaveAccessibleName(/, in-progress, /);
+    await expect(card(page, 'Book the hall')).toBeFocused();
+    lif.update(hall, { status: 'completed' });
+    await expect(card(page, 'Book the hall')).toHaveAccessibleName(/, completed, /);
+    await expect(card(page, 'Book the hall')).toBeFocused();
+    lif.run(['archive']);
+    await expect(card(page, 'Book the hall')).toHaveCount(0);
+    await expect(card(page, 'Order the chairs')).toBeFocused();
+  });
+
+  test('every state without a card says why and leads on', async ({ page, lif, app }) => {
+    await app.goto('/items?view=board');
+    await expect(page.getByText('No items yet')).toBeVisible();
+    await lif.create('Summer fair', { type: 'epic' });
+    await expect(page.getByText('The board shows work items. Milestones and epics are lanes.')).toBeVisible();
+    await lif.create('Book the hall');
+    await expect(card(page, 'Book the hall')).toBeVisible();
+    await (await new ItemToolbarPage(page).openSearch()).fill('lantern');
+    await expect(page.getByText('No items found')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(card(page, 'Book the hall')).toBeVisible();
+  });
+
+  test('a column of 2,000 cards keeps fewer than 100 cards in the DOM with seven columns, also at its end', async ({ page, lif, app }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    lif.writeItems(2000);
+    // Six more columns with cards of their own: the worst case for the count.
+    writeFiles(
+      lif,
+      ['in-progress', 'draft', 'completed', 'scrapped', 'parked', 'waiting'].flatMap((status, c) => Array.from({ length: 30 }, (_, i) => ({ slug: `c${c}i${i}`, title: `Other ${c} ${i}`, status })))
+    );
+    await lif.waitCount(2180, 60_000);
+    await app.goto('/items?view=board');
+    await expect(heads(page)).toHaveCount(7);
+    const drawn = page.locator('[data-board-item]');
+    const column = board(page).getByRole('list', { name: 'todo, 2000 cards' });
+    await expect(column.locator('li').first()).toBeVisible();
+    expect(await drawn.count()).toBeLessThan(100);
+    await page.locator('[data-board]').evaluate((box) => box.scrollTo({ top: box.scrollHeight }));
+    await expect(column.locator('li').last()).toHaveAttribute('aria-posinset', '2000');
+    await expect(column.locator('li').last()).toBeInViewport();
+    expect(await drawn.count()).toBeLessThan(100);
+  });
+});

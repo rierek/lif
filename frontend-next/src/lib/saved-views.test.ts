@@ -66,9 +66,17 @@ it('says what a view filters: one status, Ready, the Roadmap, else the list', ()
   expect(kind('ready=1&view=roadmap')).toBe('ready');
   expect(kind('view=roadmap')).toBe('roadmap');
   expect(kind('view=waves&scope=demo-e002')).toBe('waves');
+  expect(kind('view=board&containers=1')).toBe('board');
   expect(kind('q=a')).toBe('list');
   // Without a status choice a view filters none, also where the project has only one.
   expect(viewKind('q=a', [{ name: 'todo' }])).toBe('list');
+});
+
+describe('a saved board', () => {
+  it('is the same view in any order of its parameters and another one after a setting changed', () => {
+    expect(sameList('view=board&containers=1&f.type=bug', 'f.type=bug&containers=1&view=board&saved=v')).toBe(true);
+    expect(sameList('view=board&containers=1', 'view=board')).toBe(false);
+  });
 });
 
 describe('values the project no longer has', () => {

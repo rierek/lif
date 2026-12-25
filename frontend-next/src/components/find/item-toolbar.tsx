@@ -38,16 +38,20 @@ export interface ItemToolbarProps {
   help?: ReactNode;
   /** The scope is the root of the view, not a filter (Waves): no scope chip, no Scope field, no Sort, and "Clear all" keeps it. */
   rooted?: boolean;
+  /** The view has a sort to choose (default); the Board has a fixed order. A sort in the address stays. */
+  sortable?: boolean;
+  /** What the count counts, in the singular (`item`, the Board: `card`). */
+  unit?: string;
   /** What takes the place of the bar while it holds a `[data-slot=row-cover]` element (the bulk bar); the chips below stay and nothing moves. */
   cover?: ReactNode;
 }
 
-const labelsFor = (filtered: boolean, relevance: boolean): Partial<DataViewToolbarLabels> => ({
+const labelsFor = (filtered: boolean, relevance: boolean, unit: string): Partial<DataViewToolbarLabels> => ({
   search: 'Search this list',
   // The icon button's tooltip and name: "Sort: default order", with keys "Sort: Priority, Title, 2 keys" (the count badge is visible text of the button).
   sortDefault: relevance ? 'relevance' : 'default order',
   ...(relevance && { sortNote: () => 'Best match first.' }),
-  result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
+  result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? unit : `${unit}s`}`)
 });
 
 const keepRoot = (state: DataViewState): DataViewState => ({ ...clearFilters(state), scope: state.scope });
@@ -62,7 +66,7 @@ const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, views, settings, help, cover, rooted = false }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -76,7 +80,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
   // The toolbar offers a filter only for a column that is shown; the page has no table column for most of them, so it never hides one.
   const shown = useMemo(() => ({ ...state, search: text, hidden: [] }), [state, text]);
   const filtered = isFiltered(rooted ? { ...state, scope: null } : state);
-  const labels = useMemo(() => labelsFor(filtered, relevance), [filtered, relevance]);
+  const labels = useMemo(() => labelsFor(filtered, relevance, unit), [filtered, relevance, unit]);
   const change = (next: DataViewState) => {
     const typed = next.search !== text;
     if (typed) {
@@ -105,7 +109,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         defaultOrder={defaultOrder}
         extraChips={scopeChip}
         clear={rooted ? keepRoot : clearFilters}
-        sortable={!rooted}
+        sortable={sortable && !rooted}
         active={filtered}
         scopes={rooted ? undefined : scopes}
         cover={cover}

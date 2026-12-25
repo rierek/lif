@@ -161,8 +161,6 @@ export interface ItemWriter {
   reload(id: string): void;
   /** Sends the draft on top of the stored row, overwriting the foreign change. */
   keepMine(id: string, options?: SaveOptions): Promise<string | undefined>;
-  /** The newest version this writer knows of the item: the file's after its own write, while the row lags behind; else the row's. */
-  newest(id: string): string | undefined;
   /** Takes `keys` out of the draft and out of what waits for the write in flight; the rest of the change stays. */
   drop(id: string, keys: readonly (keyof ItemPatch)[]): void;
   /** Takes the change of one extra key back: the stored value stays, or the one a write in flight holds. */
@@ -179,7 +177,7 @@ export interface ItemWriter {
   missingExtra(id: string, etag: string): ItemPatch;
   /** Drops the draft and the message of a failure or of an item that is gone. */
   dismiss(id: string): void;
-  /** The version the file has: that of our last write until its live event is here, else that of the row. */
+  /** The newest version this writer knows of the item: the file's after its own write, while the row lags behind; else the row's. */
   version(id: string): string | undefined;
 }
 
@@ -426,10 +424,6 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       s.conflicted = false;
       drafts.rebase(id, r.etag); // notifies
       return writer.save(id, options);
-    },
-    newest(id) {
-      const s = slots.get(id);
-      return (s && landedOf(id, s)?.etag) ?? row(id)?.etag;
     },
     version(id) {
       const s = slots.get(id);

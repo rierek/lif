@@ -167,7 +167,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   // `unsaved` also holds for an item that left the list: the typed text is still in the draft, so leaving still asks.
   const textDirty = text !== null && isDirty(text);
   const dirty = editing && (newParent !== null || unsaved || textDirty);
-  const stale = editing && text !== null && write.row !== undefined && text.base.etag !== itemWriter.newest(id);
+  const stale = editing && text !== null && write.row !== undefined && text.base.etag !== itemWriter.version(id);
   // A navigation inside the app that changes the open items (Back, another item, a close from the list) waits for the same question;
   // closing the tab asks the browser's own. `holding` reads the last render: a Discard or Save lets the next navigation through.
   const holding = useRef(false);

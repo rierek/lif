@@ -87,7 +87,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
   // While a write runs, its version is not known as ours yet: what is loaded stays. A first load waits only for a write of the text.
   const waits = write.view.state === 'saving' && (edit?.text !== null || write.pending.body !== undefined);
   useEffect(() => {
-    if (form && edit && detail.item && item && !waits) edit.loadText(detail.item, itemWriter.newest(id)!);
+    if (form && edit && detail.item && item && !waits) edit.loadText(detail.item, itemWriter.version(id)!);
   }, [Boolean(form), detail.item?.etag, item?.etag, waits]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!gone) return;

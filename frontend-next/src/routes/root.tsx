@@ -48,7 +48,7 @@ export function Root() {
   // Once opened (`false` then, not `undefined`), the dialog stays mounted: it animates out and gives the focus back.
   const [help, setHelp] = useState<boolean>();
   const router = useRouter();
-    // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
+  // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
   const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null; at?: { id: string; step: 'parent' } } | null>(null);
   const overlays = useMemo<AppOverlays>(
     () => ({

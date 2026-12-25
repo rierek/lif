@@ -1,6 +1,6 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Archive, ArchiveRestore, ArrowUpDown, Check, CircleCheckBig, CircleDashed, CircleX, Copy, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Waves, Workflow, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { CommandPaletteRow, CommandPaletteStep } from '@/components/command-palette/command-palette';
 import { tagOptions } from '@/components/find/facet-state';
 import { leftOut, typesOf } from '@/components/item-picker/model';
@@ -259,7 +259,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         writes(row('item.delete', Trash2, () => leave(() => ask({ kind: 'delete', id }))))
       ]
     : [];
-  const at = open && item ? siblingPlaces(siblingGroup(all, item, orderConfig(workflow))).get(id) : undefined;
+  const at = useMemo(() => (open && item ? siblingPlaces(siblingGroup(all, item, orderConfig(workflow))).get(id) : undefined), [open, item, all, workflow, id]);
   // The four places are found by typing only: without a text the menu of the item has them.
   const places: Entry[] = item
     ? PLACES.map(([action, , position]) => {

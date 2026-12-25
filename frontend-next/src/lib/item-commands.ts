@@ -91,7 +91,7 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
 export type MoveTo = { position: Placement; anchorId?: string } | { parent: string | null };
 
 /**
- * The one write of a move, for a menu, the palette and a drop. `ordered`: the screen shows the hand order; else the message of a new
+ * The write of a move, for a menu and the typed places of the palette. `ordered`: the screen shows the hand order; else the message of a new
  * place says that it does not.
  */
 export async function moveItem(id: string, to: MoveTo, config: OrderConfig, ordered: boolean): Promise<Said> {

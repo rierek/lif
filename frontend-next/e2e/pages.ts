@@ -100,7 +100,6 @@ export class ItemsPage {
   details = (): Locator => this.page.getByTestId('details');
   /** The menu button of a row of the table (the DOM table: the modal drawer hides the list from the accessibility tree). */
   rowMenu = (title: string) => this.domRow(title).getByRole('button', { name: /Row actions/ });
-  /** The item menu of the open drawer, right of the ID. */
   /** The menu of the head; the child rows have menus of their own below it. */
   drawerMenu = () => this.drawer().getByRole('button', { name: /^Actions for / }).first();
   /** An entry of the open menu. */

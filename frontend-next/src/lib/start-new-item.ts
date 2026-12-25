@@ -4,7 +4,7 @@ import { WRITES_OFF } from '@/lib/connection';
 import { OPENED_HERE } from '@/lib/history';
 import { allowed } from '@/lib/interaction-core';
 import { liveStore, type Row } from '@/lib/live-store';
-import { openForm, type NewItemStart } from '@/lib/new-item';
+import type { NewItemStart } from '@/lib/new-item';
 import { addNotice } from '@/lib/notices';
 import type { ViewSearch } from '@/lib/view-url';
 import { workflowStore, type Workflow } from '@/lib/workflow';
@@ -12,6 +12,12 @@ import { workflowStore, type Workflow } from '@/lib/workflow';
 // The ways to start a new item, behind "New item", "New child", the keys `n` and `c` and the palette. It loads with the first of them.
 
 const place = (router: AnyRouter) => router.state.location as { pathname: string; search: ViewSearch };
+
+/** The open form: a start with values goes into it, after "Discard changes?" when something is typed. `null` without a form. */
+export const openForm: { take: ((what: NewItemStart, parent?: string) => void) | null } = { take: null };
+
+/** The start of the form on this history entry. */
+export const newItemStart = (state: HistoryState): NewItemStart => (state as { newItem?: NewItemStart }).newItem ?? {};
 
 /**
  * Opens the form of a new item on the items page: with `parent` as "New child" of it, else "New item" under the item the list is scoped

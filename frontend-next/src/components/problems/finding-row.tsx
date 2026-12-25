@@ -68,7 +68,13 @@ export function FindingRow({ problem, nav, off, offLink, saving = false, dim = f
   };
   const part = (piece: Part, index: number) => {
     if (typeof piece === 'string') return piece;
-    if (piece.title === undefined) return <Text key={index} variant="id">{piece.id}</Text>;
+    // A missing ID can be any text a file holds: it breaks rather than widen the page.
+    if (piece.title === undefined)
+      return (
+        <Text key={index} variant="code">
+          {piece.id}
+        </Text>
+      );
     return (
       <span key={index}>
         <ItemLink nav={nav} id={piece.id} inline>
@@ -96,7 +102,7 @@ export function FindingRow({ problem, nav, off, offLink, saving = false, dim = f
         <span className={cn('flex h-5 shrink-0 items-center', finding.warning ? 'text-status-warning' : 'text-status-danger')}>
           <Icon glyph={finding.warning ? TriangleAlert : CircleAlert} size="small" label={finding.warning ? 'Warning' : 'Error'} />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 wrap-anywhere">
           <Text variant="body" tone={dim ? 'dim' : undefined} render={<p />}>
             {pieces}
           </Text>

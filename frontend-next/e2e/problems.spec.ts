@@ -238,6 +238,15 @@ test.describe('problems page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeFocused();
   });
 
+  test('a very long missing ID does not widen the page', async ({ lif, app, page }) => {
+    put(lif, 'demo-t', { title: 'Rate limit', blocked_by: `[demo-${'x'.repeat(90)}]` });
+    await lif.waitCount(1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(app);
+    await expect(row(page, 'does not exist')).toBeVisible();
+    expect(await page.evaluate(() => Math.max(...[document.documentElement, ...document.querySelectorAll('main, [data-problems]')].map((el) => el.scrollWidth - el.clientWidth)))).toBeLessThanOrEqual(0);
+  });
+
   test('a change on disk since the page read the item: nothing is written and the page says so', async ({ lif, app, page }) => {
     put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
     await lif.waitCount(1);

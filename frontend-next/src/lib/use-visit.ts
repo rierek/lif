@@ -23,12 +23,14 @@ function write(key: string, record: VisitRecord): void {
 }
 
 /**
- * The visit of Start the list of changes compares with: `undefined` until the rows and the project's name are there, `null`
- * on the first visit of this browser. The name is in the storage key: two projects can use one port one after the other.
+ * The visit of Start the list of changes compares with: `base` is `undefined` until the rows and the project's name are
+ * there, `null` without an earlier visit. `first` while this is the showing that records the first visit of this browser.
+ * The name is in the storage key: two projects can use one port one after the other.
  */
-export function useVisit(rows: ReadonlyMap<string, Row>, loaded: boolean): Visit | null | undefined {
+export function useVisit(rows: ReadonlyMap<string, Row>, loaded: boolean): { base: Visit | null | undefined; first: boolean } {
   const [project, setProject] = useState<string>();
   const [base, setBase] = useState<Visit | null>();
+  const [first, setFirst] = useState(false);
   const latest = useRef(rows);
   latest.current = rows;
   const connection = useConnectionState();
@@ -45,8 +47,11 @@ export function useVisit(rows: ReadonlyMap<string, Row>, loaded: boolean): Visit
     const key = `lif.start:${basepath}:${project}`;
     let seen: Visit | null = null;
     const show = () => {
-      const record = arrive(read(key), versionsOf(latest.current.values()), Date.now());
+      const stored = read(key);
+      const record = arrive(stored, versionsOf(latest.current.values()), Date.now());
       write(key, record);
+      // Sticky: a second run of this effect (or the tab shown again) reads the record this showing wrote.
+      if (record.base === null && record !== stored) setFirst(true);
       seen = record.base;
       setBase(seen);
     };
@@ -63,5 +68,5 @@ export function useVisit(rows: ReadonlyMap<string, Row>, loaded: boolean): Visit
       if (document.visibilityState !== 'hidden') hide();
     };
   }, [project, loaded]);
-  return base;
+  return { base, first };
 }

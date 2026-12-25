@@ -215,6 +215,11 @@ test.describe('start: changed since the last visit', () => {
     await expect(changed(page)).toContainText('This browser has not shown Start before.');
     await expect(rowsOf(page, 'Changed')).toHaveCount(5);
     await expect(rowsOf(page, 'Changed').filter({ hasText: 'new' })).toHaveCount(0);
+    // Recorded now: a reload shows the latest changes without the sentence.
+    await page.reload();
+    await expect(changed(page).getByRole('heading')).toHaveText('Latest changes');
+    await expect(rowsOf(page, 'Changed')).toHaveCount(5);
+    await expect(changed(page)).not.toContainText('has not shown Start before');
   });
 
   test('after 30 minutes away it lists what is new or different, also after a hand edit, and keeps the list for the next half hour', async ({ lif, app, page, context }) => {

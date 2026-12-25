@@ -213,7 +213,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
     </StartSection>
   );
 
-  const base = useVisit(all, loaded);
+  const { base, first } = useVisit(all, loaded);
   const since = useMemo(() => {
     if (base === undefined) return undefined;
     const rows = [...all.values()];
@@ -242,7 +242,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
       total={base ? byId.size : undefined}
       keys={changes.shown}
       loading={!ready || since === undefined}
-      note={base === null ? 'This browser has not shown Start before. The next visit lists what changed since now.' : base && since ? summary() || undefined : undefined}
+      note={first && base === null ? 'This browser has not shown Start before. The next visit lists what changed since now.' : base && since ? summary() || undefined : undefined}
       empty={base && since && byId.size === 0 && since.gone === 0 ? 'Nothing changed since your last visit.' : undefined}
       foot={
         rest > 0 && !changes.open

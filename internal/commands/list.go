@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"sort"
 
 	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/internal/ui"
@@ -276,125 +275,10 @@ exit.`,
 	},
 }
 
-// sortItems orders items in place. desc reverses the finished ordering, so
-// every sort field gains a direction without each branch having to know
-// about one. With sortBy == "order" the reversal also flips the parent
-// groups the order branch builds, not just the items inside them.
+// sortItems orders items in place with the shared pkg/item sorter; see
+// item.Sorter.Sort for the keys and the meaning of desc.
 func sortItems(items []*item.Item, sortBy string, desc bool, cfg *config.Config) {
-	statusNames := cfg.StatusNames()
-	priorityNames := cfg.PriorityNames()
-	typeNames := cfg.TypeNames()
-
-	switch sortBy {
-	case "created":
-		sort.Slice(items, func(i, j int) bool {
-			if items[i].CreatedAt == nil && items[j].CreatedAt == nil {
-				return items[i].ID < items[j].ID
-			}
-			if items[i].CreatedAt == nil {
-				return false
-			}
-			if items[j].CreatedAt == nil {
-				return true
-			}
-			return items[i].CreatedAt.After(*items[j].CreatedAt)
-		})
-	case "updated":
-		sort.Slice(items, func(i, j int) bool {
-			if items[i].UpdatedAt == nil && items[j].UpdatedAt == nil {
-				return items[i].ID < items[j].ID
-			}
-			if items[i].UpdatedAt == nil {
-				return false
-			}
-			if items[j].UpdatedAt == nil {
-				return true
-			}
-			return items[i].UpdatedAt.After(*items[j].UpdatedAt)
-		})
-	case "status":
-		// Build status order from configured statuses
-		statusOrder := make(map[string]int)
-		for i, s := range statusNames {
-			statusOrder[s] = i
-		}
-		sort.Slice(items, func(i, j int) bool {
-			oi, oj := statusOrder[items[i].Status], statusOrder[items[j].Status]
-			if oi != oj {
-				return oi < oj
-			}
-			return items[i].ID < items[j].ID
-		})
-	case "priority":
-		// Build priority order from configured priorities
-		priorityOrder := make(map[string]int)
-		for i, p := range priorityNames {
-			priorityOrder[p] = i
-		}
-		// Find normal priority index for items without priority
-		normalIdx := len(priorityNames)
-		for i, p := range priorityNames {
-			if p == "normal" {
-				normalIdx = i
-				break
-			}
-		}
-		sort.Slice(items, func(i, j int) bool {
-			pi := normalIdx
-			if items[i].Priority != "" {
-				if order, ok := priorityOrder[items[i].Priority]; ok {
-					pi = order
-				}
-			}
-			pj := normalIdx
-			if items[j].Priority != "" {
-				if order, ok := priorityOrder[items[j].Priority]; ok {
-					pj = order
-				}
-			}
-			if pi != pj {
-				return pi < pj
-			}
-			return items[i].ID < items[j].ID
-		})
-	case "id":
-		sort.Slice(items, func(i, j int) bool {
-			return items[i].ID < items[j].ID
-		})
-	case "order":
-		// Order is a fractional index scoped per parent (R-12): two
-		// siblings under different parents can carry the same Order value,
-		// so sorting the flat list by Order alone would interleave
-		// unrelated groups. Group items by Parent first — groups keep the
-		// order in which their first member appears in the input, for
-		// determinism — then sort each group with item.SortByOrder, which
-		// places items without an Order value after every sibling that has
-		// one (AC1/AC2).
-		groupOrder := make([]string, 0)
-		groups := make(map[string][]*item.Item)
-		for _, b := range items {
-			if _, ok := groups[b.Parent]; !ok {
-				groupOrder = append(groupOrder, b.Parent)
-			}
-			groups[b.Parent] = append(groups[b.Parent], b)
-		}
-		result := make([]*item.Item, 0, len(items))
-		for _, p := range groupOrder {
-			group := groups[p]
-			item.SortByOrder(group)
-			result = append(result, group...)
-		}
-		copy(items, result)
-	default:
-		// Default: sort by status order, then priority, then type order, then title (same as TUI)
-		item.SortByStatusPriorityAndType(items, statusNames, priorityNames, typeNames)
-	}
-
-	if desc {
-		for i, j := 0, len(items)-1; i < j; i, j = i+1, j-1 {
-			items[i], items[j] = items[j], items[i]
-		}
-	}
+	cfg.Sorter().Sort(items, sortBy, desc)
 }
 
 // validateWhereKeys checks every --where argument up front: each entry must
@@ -484,7 +368,7 @@ func RegisterListCmd(root *cobra.Command) {
 		listCmd.Flags().BoolVar(&listUnblocked, "unblocked", false, "Filter items with no unresolved blocker")
 		listCmd.Flags().BoolVar(&listReady, "ready", false, "Filter leaf items available to start (not blocked, excludes in-progress/completed/scrapped/draft and container types)")
 		listCmd.Flags().BoolVarP(&listQuiet, "quiet", "q", false, "Only output IDs (one per line)")
-		listCmd.Flags().StringVar(&listSort, "sort", "", "Sort by: created, updated, status, priority, id, order (order is scoped per parent) (default: status, manual order, priority, type, title)")
+		listCmd.Flags().StringVar(&listSort, "sort", "", "Sort by: created, updated, status, priority, title, id, order (order is scoped per parent) (default: status, manual order, priority, type, title)")
 		listCmd.Flags().BoolVar(&listDesc, "desc", false, "Reverse the sort order")
 		listCmd.Flags().BoolVar(&listFull, "full", false, "Include item body in JSON output")
 		listCmd.Flags().StringArrayVar(&listWhere, "where", nil, "Filter by extra front matter key=value (can be repeated, AND logic)")

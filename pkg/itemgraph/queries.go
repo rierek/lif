@@ -37,7 +37,7 @@ func (r *CoreResolver) Items(ctx context.Context, filter *model.ItemFilter) ([]*
 
 	// Sort using the same logic as CLI and TUI
 	cfg := r.Core.Config()
-	item.SortByStatusPriorityAndType(result, cfg.StatusNames(), cfg.PriorityNames(), cfg.TypeNames())
+	cfg.Sorter().Sort(result, item.SortDefault, false)
 
 	return result, nil
 }

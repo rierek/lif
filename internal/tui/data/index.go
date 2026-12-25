@@ -2,8 +2,6 @@ package data
 
 import (
 	"github.com/rierek/lif/pkg/item"
-	"sort"
-	"strings"
 	"sync/atomic"
 
 	"github.com/rierek/lif/pkg/config"
@@ -16,12 +14,12 @@ import (
 // ByID and Children are exported for cheap read access. Consumers MUST NOT
 // mutate the maps, their slices, or the underlying *Bean values -- this is
 // not enforced by the type system, only by convention. All ordering must go
-// through sortBeans; do not re-sort or append to Children entries directly.
+// through sortSiblings; do not re-sort or append to Children entries directly.
 type Index struct {
 	// ByID looks up a bean by its short ID.
 	ByID map[string]*item.Item
 	// Children maps a parent ID to its direct children, sorted
-	// Status -> Priority -> Type -> Title (see sortBeans).
+	// Status -> manual order -> Priority -> Type -> Title (see sortSiblings).
 	Children map[string][]*item.Item
 
 	beans []*item.Item
@@ -46,14 +44,13 @@ func NewIndex(beans []*item.Item) *Index {
 	}
 
 	for parent := range idx.Children {
-		sortBeans(idx.Children[parent])
+		sortSiblings(idx.Children[parent])
 	}
 
 	return idx
 }
 
-// WithTag returns all beans carrying tag, sorted Status -> Priority -> Type
-// -> Title.
+// WithTag returns all beans carrying tag, sorted by SortBeans.
 func (idx *Index) WithTag(tag string) []*item.Item {
 	var tagged []*item.Item
 	for _, b := range idx.beans {
@@ -65,7 +62,7 @@ func (idx *Index) WithTag(tag string) []*item.Item {
 		}
 	}
 
-	sortBeans(tagged)
+	SortBeans(tagged)
 	return tagged
 }
 
@@ -77,13 +74,15 @@ func (idx *Index) WithTag(tag string) []*item.Item {
 // (box_menu_value.go) consume the exported accessors (StatusValues/
 // TypeValues/PriorityValues) instead of hard-coding values.
 type enums struct {
-	cfg                                 *config.Config
-	statuses, types, priorities         []string
-	statusOrder, typeOrder, priorityOrd map[string]int
+	cfg                         *config.Config
+	statuses, types, priorities []string
+	sorter                      *item.Sorter
 }
 
 func newEnums(cfg *config.Config, statuses, types, priorities []string) *enums {
-	return &enums{cfg, statuses, types, priorities, rankMap(statuses), rankMap(types), rankMap(priorities)}
+	e := &enums{cfg: cfg, statuses: statuses, types: types, priorities: priorities}
+	e.sorter = item.NewSorter(statuses, priorities, types, cfg.GetDefaultPriority())
+	return e
 }
 
 // cur is swapped atomically: SetConfig runs on the UI goroutine, sorting may
@@ -170,7 +169,7 @@ func DefaultType() string     { return pick(cur.Load().types, cur.Load().cfg.Get
 func DefaultPriority() string { return defaultPriorityOf(cur.Load()) }
 
 // defaultPriorityOf is DefaultPriority for one enums snapshot, so a caller
-// that already holds the snapshot (sortBeans) reads the same rule.
+// that already holds the snapshot reads the same rule.
 func defaultPriorityOf(e *enums) string {
 	return pick(e.priorities, e.cfg.GetDefaultPriority(), "normal")
 }
@@ -187,16 +186,6 @@ func pick(list []string, want, fallback string) string {
 	return list[0]
 }
 
-// rankMap builds a value->position lookup from an ordered slice (position ==
-// rank).
-func rankMap(vals []string) map[string]int {
-	m := make(map[string]int, len(vals))
-	for i, v := range vals {
-		m[v] = i
-	}
-	return m
-}
-
 // StatusValues returns the status enum in tier order. A defensive copy --
 // callers must not be able to mutate the shared slice through the returned
 // value.
@@ -210,69 +199,23 @@ func TypeValues() []string { return append([]string(nil), cur.Load().types...) }
 // see StatusValues).
 func PriorityValues() []string { return append([]string(nil), cur.Load().priorities...) }
 
-// sortBeans sorts in place by Status -> Priority -> Type -> Title
-// (case-insensitive), matching beans upstream ordering. This is the single
-// place sort order is defined; every Index method reuses it. Empty
-// priority is treated as the configured default priority (normal unless the
-// config says otherwise).
-//
-// Deliberate deviation: sort.SliceStable is used for a deterministic order
-// on full ties (same status/priority/type/title), rather than sort.Slice.
-// Upstream beans sorts with a non-stable sort -- this is not guaranteed to
-// produce byte-for-byte parity with upstream ordering on ties.
-func sortBeans(beans []*item.Item) {
-	e := cur.Load()
-	def := defaultPriorityOf(e) // an unset priority counts as the default
-	sort.SliceStable(beans, func(i, j int) bool {
-		a, b := beans[i], beans[j]
-
-		if ra, rb := rank(e.statusOrder, a.Status), rank(e.statusOrder, b.Status); ra != rb {
-			return ra < rb
-		}
-
-		pa, pb := a.Priority, b.Priority
-		if pa == "" {
-			pa = def
-		}
-		if pb == "" {
-			pb = def
-		}
-		if ra, rb := rank(e.priorityOrd, pa), rank(e.priorityOrd, pb); ra != rb {
-			return ra < rb
-		}
-
-		if ra, rb := rank(e.typeOrder, a.Type), rank(e.typeOrder, b.Type); ra != rb {
-			return ra < rb
-		}
-
-		return strings.ToLower(a.Title) < strings.ToLower(b.Title)
-	})
+// sortSiblings sorts the children of one parent in the default order of
+// pkg/item (status, manual order, priority, type, title). Manual order is a
+// fractional index per parent, so it only compares within one sibling list.
+func sortSiblings(beans []*item.Item) {
+	cur.Load().sorter.Sort(beans, item.SortDefault, false)
 }
 
-// rank returns the sort position of val in order, or len(order) (sorts
-// last) if val is not a recognized value.
-func rank(order map[string]int, val string) int {
-	if r, ok := order[val]; ok {
-		return r
-	}
-	return len(order)
+// SortBeans is the single-source sort for every list across parents (status,
+// priority, type, title, then ID; no manual order) that a consumer OUTSIDE this
+// package assembles itself, e.g. resolved Blocking/BlockedBy IDs (I03): a
+// second, ad-hoc tie-break in the tui package would violate the "single place
+// sort order is defined" contract. An empty priority counts as the configured
+// default priority (normal unless the config says otherwise).
+func SortBeans(beans []*item.Item) {
+	cur.Load().sorter.Sort(beans, item.SortDefaultFlat, false)
 }
 
-// SortBeans is the exported single-source sort (Status -> Priority -> Type ->
-// Title) every consumer OUTSIDE this package must use for bean lists it
-// itself assembles (e.g. resolved Blocking/BlockedBy IDs) -- I03 (bean
-// bt-7jr8 T8-review): a second, ad-hoc tie-break in the tui package would
-// violate the "single place sort order is defined" contract this file
-// already asserts for its own callers.
-func SortBeans(beans []*item.Item) { sortBeans(beans) }
-
-// StatusRank exposes the status tier position (see statusOrder) for callers
-// that need to compare two beans' status without a full SortBeans call
-// (e.g. the Ready sort-toggle, E2 Task 5).
-func StatusRank(status string) int { return rank(cur.Load().statusOrder, status) }
-
-// PriorityRank exposes the priority tier position, empty treated as the
-// default priority (mirrors sortBeans' own empty-priority handling).
-func PriorityRank(priority string) int {
-	return rank(cur.Load().priorityOrd, EffectivePriority(priority))
-}
+// Comparator returns the comparison of one pkg/item sort key (item.SortStatus,
+// item.SortPriority, ...) over the active config, with no ID tie-break.
+func Comparator(key string) func(a, b *item.Item) int { return cur.Load().sorter.Comparator(key) }

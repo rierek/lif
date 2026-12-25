@@ -60,6 +60,8 @@ export interface WaveEditing {
   select: (arrow: Arrow | null, card?: string) => void;
   /** Removes the selected arrow. */
   remove: () => void;
+  /** One step back out: drawing, then the selected arrow, then the refusal. `false`: nothing of this stood. */
+  escape: () => boolean;
 }
 
 interface Options {
@@ -256,7 +258,6 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
     setSelected(null);
     if (at) focusCard(at);
   };
-  /** One step back out: drawing, then the selected arrow, then the refusal. `false`: nothing of this stood. */
   const escape = () => {
     if (drawing) cancel();
     else if (selected) deselect();
@@ -285,7 +286,8 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
     pick,
     cancel,
     select,
-    remove
+    remove,
+    escape
   };
   return {
     editing,
@@ -295,7 +297,6 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
     dismiss: () => setRefusal(null),
     said,
     quiet: () => setSaid(null),
-    saving: !!saving,
-    escape
+    saving: !!saving
   };
 }

@@ -229,7 +229,7 @@ export function ItemWaves({ root, data, problem, onRefresh, phone, matched, noth
                 onInto={onRoot}
                 onUp={() => item?.parentId && onRoot(item.parentId)}
                 onTogglePath={onTogglePath}
-                onEscape={() => dependencies.escape() || onEscape()}
+                onEscape={onEscape}
                 edit={editing}
               />
             </Suspense>

@@ -407,6 +407,22 @@ test.describe('dependencies on the Waves board', () => {
     expect(files(lif)).toBe(before);
   });
 
+  test('with nothing under way Escape on a button above the board takes no search; while drawing it ends the mode from there', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await app.goto(`${waves(ids.fair)}&q=chairs`);
+    await expect(card(page, ids.chairs)).toBeVisible();
+    const fit = page.getByRole('button', { name: 'Fit' });
+    await fit.focus();
+    await page.keyboard.press('Escape');
+    await card(page, ids.thanks).focus();
+    expect(new URL(page.url()).searchParams.get('q')).toBe('chairs');
+    await page.keyboard.press('b');
+    await fit.focus();
+    await page.keyboard.press('Escape');
+    await expect(bar(page)).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get('q')).toBe('chairs');
+  });
+
   test('a new layout keeps the mode; when the blocker leaves it ends with the reason', async ({ lif, app, page }) => {
     const ids = await seed(lif);
     await board(app, page, ids.fair, ids.thanks);

@@ -21,6 +21,7 @@ const editing = (more: Partial<WaveEditing> = {}): WaveEditing => ({
   cancel: fn(),
   select: fn(),
   remove: fn(),
+  escape: fn(() => false),
   ...more
 });
 const loop = fair.map((row) => (row.id === 'demo-w01' ? { ...row, blockedByIds: ['demo-w05'] } : row));

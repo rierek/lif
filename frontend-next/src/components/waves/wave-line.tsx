@@ -24,7 +24,7 @@ interface WaveLineProps {
    * stands, so its first words are heard. Left out: a board that changes no dependency.
    */
   bar?: ReactNode;
-  /** How to draw the first dependency, after the note; a line under 48rem leaves it out. */
+  /** How to draw the first dependency, after the note; a line under 48rem or a coarse pointer (no keyboard) leaves it out. */
   hint?: string;
 }
 
@@ -54,7 +54,7 @@ export function WaveLine({ trail, keepTrail = false, root, note, critical = fals
                   {note}
                 </Text>
                 {hint && (
-                  <span className="@max-[48rem]:hidden">
+                  <span className="@max-[48rem]:hidden pointer-coarse:hidden">
                     <Text variant="meta">· {hint}</Text>
                   </span>
                 )}

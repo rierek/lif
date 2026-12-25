@@ -374,7 +374,8 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
         onTogglePath();
         return true;
       case 'waves.escape':
-        return onEscape();
+        // From elsewhere (a field, the drawer) only what stands on the board ends: the search and the drawer are not its to take.
+        return !!edit?.escape() || (at !== 'elsewhere' && onEscape());
     }
   });
 

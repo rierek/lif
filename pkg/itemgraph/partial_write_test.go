@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rierek/lif/pkg/config"
@@ -15,7 +16,7 @@ import (
 
 func wantPartialWrite(t *testing.T, r *CoreResolver, err error, got *item.Item, id string) {
 	t.Helper()
-	var partial *PartialWriteError
+	var partial *itemcore.PartialWriteError
 	if !errors.As(err, &partial) {
 		t.Fatalf("error = %v, want a PartialWriteError", err)
 	}
@@ -47,6 +48,29 @@ func TestPartialWriteCarriesTheWrittenItem(t *testing.T) {
 		wantPartialWrite(t, r, err, got, a.ID)
 	})
 
+	t.Run("rename and link removal both fail: both are said", func(t *testing.T) {
+		r := newTestResolver(t)
+		a, b := edgeItems(t, r)
+		if err := os.Mkdir(filepath.Join(r.Core.Root(), item.BuildFilename(a.ID, "new-title")), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(r.Core.Root(), b.Path)
+		if err := os.Chmod(file, 0o444); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(file, 0o644) })
+		if f, err := os.OpenFile(file, os.O_WRONLY, 0); err == nil {
+			f.Close()
+			t.Skip("the file stays writable here (running as root?)")
+		}
+		in := title("New title")
+		in.RemoveBlocking = []string{b.ID}
+		_, err := r.UpdateItem(ctx, a.ID, in)
+		if err == nil || !strings.Contains(err.Error(), "renaming its file") || !strings.Contains(err.Error(), "removing its link") {
+			t.Errorf("error = %v, want both failures", err)
+		}
+	})
+
 	t.Run("the file cannot be renamed: a batch reports it written", func(t *testing.T) {
 		r := newTestResolver(t)
 		a := batchItems(t, r, 1)[0]
@@ -63,9 +87,10 @@ func TestPartialWriteCarriesTheWrittenItem(t *testing.T) {
 	})
 }
 
-// A short ID that two items answer to names no link; the write must not fail
-// after it landed.
-func TestRemovingAnAmbiguousLinkTargetSucceeds(t *testing.T) {
+// A short ID that two items answer to is refused before the first write,
+// unless the item's list holds it as written.
+func TestRemovingAnAmbiguousLinkTarget(t *testing.T) {
+	ctx := context.Background()
 	dir := filepath.Join(t.TempDir(), ".beans")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -76,15 +101,31 @@ func TestRemovingAnAmbiguousLinkTargetSucceeds(t *testing.T) {
 	if err := r.Core.Load(); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"lif-x", "lif-abcd", "kit-abcd"} {
-		if err := r.Core.Create(&item.Item{ID: id, Slug: "s", Title: id, Status: "todo", Type: "task"}); err != nil {
+	for _, b := range []*item.Item{{ID: "lif-abcd"}, {ID: "kit-abcd"}, {ID: "lif-x", Blocking: []string{"lif-abcd"}}, {ID: "lif-y", BlockedBy: []string{"abcd"}}} {
+		b.Slug, b.Title, b.Status, b.Type = "s", b.ID, "todo", "task"
+		if err := r.Core.Create(b); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := r.RemoveBlocking(context.Background(), "lif-x", "abcd", nil); err != nil {
-		t.Errorf("RemoveBlocking: %v", err)
+	before, err := r.Core.Get("lif-x")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := r.UpdateItem(context.Background(), "lif-x", model.UpdateItemInput{RemoveBlockedBy: []string{"abcd"}}); err != nil {
-		t.Errorf("UpdateItem: %v", err)
+
+	var ambiguous *itemcore.AmbiguousIDError
+	if _, err := r.RemoveBlocking(ctx, "lif-x", "abcd", nil); !errors.As(err, &ambiguous) {
+		t.Errorf("RemoveBlocking = %v, want the ambiguous ID", err)
+	}
+	change := []ItemChange{{ID: "lif-x", Input: model.UpdateItemInput{RemoveBlocking: []string{"abcd"}}}}
+	if _, err := r.UpdateItems(ctx, change); !errors.As(err, &ambiguous) {
+		t.Errorf("UpdateItems = %v, want the ambiguous ID", err)
+	}
+	if after, _ := r.Core.Get("lif-x"); after.ETag() != before.ETag() {
+		t.Errorf("lif-x was written: blocking = %v", after.Blocking)
+	}
+
+	got, err := r.RemoveBlockedBy(ctx, "lif-y", "abcd", nil)
+	if err != nil || len(got.BlockedBy) != 0 {
+		t.Errorf("removing the literal entry: %v, %v", got, err)
 	}
 }

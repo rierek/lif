@@ -172,7 +172,7 @@ func wrapErr(id string, err error) error {
 	var mismatch *itemcore.ETagMismatchError
 	var required *itemcore.ETagRequiredError
 	// A partial write landed: its cause can be a conflict, the call is none.
-	var partial *itemgraph.PartialWriteError
+	var partial *itemcore.PartialWriteError
 	if !errors.As(err, &partial) && (errors.As(err, &mismatch) || errors.As(err, &required)) {
 		return fmt.Errorf("%w: item %s: %v", ErrConflict, id, err)
 	}

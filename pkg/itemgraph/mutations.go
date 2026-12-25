@@ -356,30 +356,19 @@ func (r *CoreResolver) writeUpdate(prev, b *item.Item, ifMatch *string, removed 
 	// The write is on disk even when a later step failed: the after hooks fire
 	// exactly once either way, and the error is returned after them.
 	written := r.refreshed(b, r.afterUpdate(prev, b))
-	switch {
-	case renameErr != nil:
-		err = fmt.Errorf("%s is written, but renaming its file to the new title failed: %w", b.ID, renameErr)
-	case edgeErr != nil:
-		// A crash between the write of the item and this edit leaves the link
-		// declared in the other file; removing it again finishes the job.
-		err = fmt.Errorf("%s is written, but removing its link from the other file failed: %w", b.ID, edgeErr)
-	default:
-		return written, nil
+	if renameErr != nil {
+		renameErr = fmt.Errorf("%s is written, but renaming its file to the new title failed: %w", b.ID, renameErr)
 	}
-	return written, &PartialWriteError{Item: written, Err: err}
+	// A crash between the write of the item and the edit of the other file
+	// leaves the link declared there; removing it again finishes the job.
+	if edgeErr != nil {
+		edgeErr = fmt.Errorf("%s is written, but removing its link from the other file failed: %w", b.ID, edgeErr)
+	}
+	if err := errors.Join(renameErr, edgeErr); err != nil {
+		return written, &itemcore.PartialWriteError{Item: written, Err: err}
+	}
+	return written, nil
 }
-
-// PartialWriteError is the failure of a step that follows the write of an
-// item: the item is written, so the call must not be repeated with the etag it
-// was made with. Item is the item as written.
-type PartialWriteError struct {
-	Item *item.Item
-	Err  error
-}
-
-func (e *PartialWriteError) Error() string { return e.Err.Error() }
-
-func (e *PartialWriteError) Unwrap() error { return e.Err }
 
 // withInputExtras appends the setExtra and unsetExtra of an input to opts as
 // itemcore.WithExtraOps, so Core writes them with the other fields. The

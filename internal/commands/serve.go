@@ -34,6 +34,7 @@ import (
 	"github.com/rierek/lif/internal/worktree"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
 )
 
@@ -484,9 +485,10 @@ func centralPlanningPrompt(root string) string {
 
 // presentGraphQLError adds extensions.code to the errors of a write that a
 // client has to tell apart: CONFLICT (ETag), POLICY_VIOLATION (a status
-// policy or a gate), VALIDATION_ERROR and PARTIAL_WRITE (the item is written,
-// a later step failed; "written" holds its new etag), the codes of `--json`. A
-// gate block also names the hook, the item and the gate output.
+// policy or a gate), VALIDATION_ERROR and PARTIAL_WRITE (the write is done, a
+// later step failed; "written" holds the new etag, none after a delete), the
+// codes of `--json`. A gate block also names the hook, the item and the gate
+// output.
 func presentGraphQLError(ctx context.Context, err error) *gqlerror.Error {
 	out := graphql.DefaultErrorPresenter(ctx, err)
 	code := mutationErrorCode(err)
@@ -503,8 +505,8 @@ func presentGraphQLError(ctx context.Context, err error) *gqlerror.Error {
 		presentBatchError(out, batch)
 	}
 	// The mutation returns no item with an error, so the new etag travels here.
-	var partial *itemgraph.PartialWriteError
-	if !isBatch && errors.As(err, &partial) {
+	var partial *itemcore.PartialWriteError
+	if !isBatch && errors.As(err, &partial) && partial.Item != nil {
 		out.Extensions["written"] = []map[string]any{{"id": partial.Item.ID, "etag": partial.Item.ETag()}}
 	}
 	var blocked *hooks.BlockedError

@@ -1,6 +1,7 @@
 package itemcore
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -119,5 +120,25 @@ func TestRestorePutsBackTheLinksTheFilesHeld(t *testing.T) {
 			}
 			onlyFile(t, dir, "xxxx-1")
 		})
+	}
+}
+
+// The item has left the store by then: a retry finds nothing.
+func TestDeleteThatCannotRemoveALinkIsAPartialWrite(t *testing.T) {
+	c, _, dir := twoProcesses(t)
+	name, _ := onlyFile(t, dir, "xxxx-1")
+	file := filepath.Join(dir, name)
+	if err := os.Chmod(file, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(file, 0o644) })
+	if f, err := os.OpenFile(file, os.O_WRONLY, 0); err == nil {
+		f.Close()
+		t.Skip("the file stays writable here (running as root?)")
+	}
+	err := c.Delete("yyyy-1", nil)
+	var partial *PartialWriteError
+	if !errors.As(err, &partial) {
+		t.Errorf("error = %v, want a PartialWriteError", err)
 	}
 }

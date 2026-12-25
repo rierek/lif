@@ -3,6 +3,14 @@ import { createContext } from 'react';
 /** The steps of one item that the palette opens at. */
 export type PaletteStep = 'status' | 'type' | 'priority' | 'parent';
 
+/**
+ * A step opened for a finding of the Problems page, which moves the focus itself. `undone` runs after an Undo; without it the step
+ * offers none, as the server refuses to write the old value back.
+ */
+export interface FindingStep {
+  undone?: () => void;
+}
+
 /** What the root of the app opens over any page. */
 export interface AppOverlays {
   /** Show the legend and the keys. */
@@ -11,9 +19,8 @@ export interface AppOverlays {
   preloadHelp: () => void;
   /**
    * Open the command palette at a step of item `id` (a menu entry or a finding asked for it); the focus returns to `opener`.
-   * `noUndo`: the value it leaves is one the server refuses to write back, so no Undo is offered.
    */
-  openStep: (step: PaletteStep, opener: HTMLElement | null, id: string, noUndo?: boolean) => void;
+  openStep: (step: PaletteStep, opener: HTMLElement | null, id: string, finding?: FindingStep) => void;
 }
 
 export const AppOverlaysContext = createContext<AppOverlays>({ openHelp: () => {}, preloadHelp: () => {}, openStep: () => {} });

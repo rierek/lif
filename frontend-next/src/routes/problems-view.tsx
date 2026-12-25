@@ -105,7 +105,9 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
     // An error forbids the state it names, so the server refuses to write it back: no Undo.
     const { warning } = problems!.find((problem) => problem.key === key)!.finding;
     // The focus comes back to the button of the row, also when the press was an entry of its menu.
-    if (what.kind === 'step') return openStep(what.step, document.querySelector<HTMLElement>(`[data-problem="${CSS.escape(key)}"] button`), what.id, !warning);
+    if (what.kind === 'step') return openStep(what.step, document.querySelector<HTMLElement>(`[data-problem="${CSS.escape(key)}"] button`), what.id, {
+      undone: warning ? () => setRestored({ key }) : undefined
+    });
     const id = what.kind === 'unlink' ? what.link.owner : what.id;
     run(key, [id], () => {
       const row = rows.get(id);

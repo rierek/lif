@@ -9,7 +9,7 @@ import { THEME } from '@/components/shell/theme';
 import { TopNavigation } from '@/components/shell/top-navigation';
 import { useApplyTheme } from '@/components/theme-control/theme-store';
 import { LoadFailedNotice } from '@/components/ui/load-failed';
-import { AppOverlaysContext, type AppOverlays, type PaletteStep } from '@/lib/app-overlays';
+import { AppOverlaysContext, type AppOverlays, type FindingStep, type PaletteStep } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { loadCopy, useCopy, withCopy } from '@/lib/copy';
 import { lazyPart } from '@/lib/lazy-part';
@@ -49,14 +49,14 @@ export function Root() {
   const [help, setHelp] = useState<boolean>();
   const router = useRouter();
   // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
-  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null; at?: { id: string; step: PaletteStep; noUndo?: boolean } } | null>(null);
+  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null; at?: { id: string; step: PaletteStep; finding?: FindingStep } } | null>(null);
   const overlays = useMemo<AppOverlays>(
     () => ({
       openHelp: () => setHelp(true),
       preloadHelp: () => void loadHelp(),
-      openStep: (step, from, id, noUndo) => {
+      openStep: (step, from, id, finding) => {
         PaletteFlow.retry();
-        setPalette({ open: true, text: '', from, at: { id, step, noUndo } });
+        setPalette({ open: true, text: '', from, at: { id, step, finding } });
       }
     }),
     []

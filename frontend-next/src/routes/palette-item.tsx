@@ -18,6 +18,7 @@ import { heldBack, holdUntilListed } from '@/lib/held-back';
 import { allowed, ARCHIVED_REASON, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
+import type { FindingStep } from '@/lib/app-overlays';
 import { movedOut, titleOf } from '@/lib/item-commands';
 import { placeOff, PLACES } from '@/lib/move-actions';
 import { orderConfig, siblingGroup, siblingPlaces } from '@/lib/order';
@@ -71,8 +72,8 @@ type PaletteItemProps = {
   leave: (to: () => Promise<void> | void, focus?: () => void) => void;
   /** Ask for what the item menus ask: their flow takes it. */
   ask: (asked: Asked) => void;
-  /** The step was opened for a finding whose state cannot be written back: no Undo. */
-  noUndo?: boolean;
+  /** The step was opened for a finding of the Problems page: see `FindingStep`. */
+  finding?: FindingStep;
   /** The palette was opened at a step: called once the list shows the new parent, and again after its Undo. */
   onMoved?: (id: string) => void;
   say: (said: Said) => void;
@@ -102,7 +103,7 @@ export interface PaletteItem {
 }
 
 /** The group Item of the palette: what can be done with the one item in front of the person. */
-export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, noUndo, onMoved, say, onItems, onPage, search, phone }: PaletteItemProps): PaletteItem {
+export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, finding, onMoved, say, onItems, onPage, search, phone }: PaletteItemProps): PaletteItem {
   const navigate = useNavigate();
   const router = useRouter();
   const workflow = useWorkflow();
@@ -159,10 +160,11 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       const undo = () => undoWrite(itemWriter, written, itemWriter.version(id) === undefined ? undefined : latest.current.get(id));
       say({
         message,
-        undo: noUndo ? undefined : () =>
+        undo: finding && !finding.undone ? undefined : () =>
           void (patch.parent === undefined ? undo() : holdUntilListed(id, undo)).then((result) => {
             say({ message: result });
             onMoved?.(id);
+            finding?.undone?.();
           })
       });
     });

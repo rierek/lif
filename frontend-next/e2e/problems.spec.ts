@@ -352,6 +352,36 @@ test.describe('problems page', () => {
     });
   });
 
+  test.describe('with types that ask for a parent', () => {
+    test.use({ lifConfigExtra: `${PREFIX}types:\n  - name: task\n    parents: [epic]\n` });
+
+    test('Undo of "Move to parent…" returns the focus to the restored row', async ({ lif, app, page }) => {
+      put(lif, 'demo-e', { title: 'Epic', type: 'epic' });
+      put(lif, 'demo-t', { title: 'Invoices' });
+      await lif.waitCount(2);
+      await open(app);
+      const button = row(page, 'has no parent').getByRole('button', { name: /^Move to parent…/ });
+      await button.press('Enter');
+      await page.getByRole('option', { name: /^Epic/ }).click();
+      await expect(button).toHaveCount(0);
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await expect(button).toBeFocused();
+    });
+  });
+
+  test('Undo of an Archive from the drawer leaves the focus on the page', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the drawer covers the message on a phone');
+    put(lif, 'demo-d', { title: 'Old export', status: 'completed', blocked_by: '[demo-x9]' });
+    await lif.waitCount(1);
+    await app.goto('/problems?item=demo-d');
+    const drawer = page.getByRole('dialog');
+    await drawer.getByRole('button', { name: /actions/i }).click();
+    await page.getByRole('menuitem', { name: 'Archive' }).click();
+    await page.getByRole('button', { name: 'Undo' }).press('Enter');
+    await expect(said(page, 'Restored')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeFocused();
+  });
+
   test('"Edit" and a search hit in the palette stay on the page', async ({ lif, app, page }, testInfo) => {
     test.skip(testInfo.project.name === 'phone', 'the drawer covers the top bar on a phone');
     put(lif, 'demo-a', { title: 'Build' });

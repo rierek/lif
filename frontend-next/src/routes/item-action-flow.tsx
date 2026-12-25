@@ -47,6 +47,9 @@ type ItemActionFlowProps = {
  * Archive closes the sheet of the item as Delete does, Unarchive and the moves leave it open; all say what happened and offer Undo.
  * The items page loads it on the first ask and keeps it mounted after it, so the message outlives the dialog.
  */
+/** For a command whose asker returns the focus itself. */
+const NO_FOCUS: ReturnType<typeof focusReturn> = { title: () => undefined, back: () => 0 };
+
 export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemActionFlowProps) {
   const { rows } = useSnapshot();
   const workflow = useWorkflow();
@@ -135,7 +138,8 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     if (ask.kind === 'complete' || ask.kind === 'scrap' || ask.kind === 'delete' || ran.current === ask) return;
     ran.current = ask;
     if (ask.kind === 'fix') {
-      void run(ask.ids, focusReturn(ask.opener), ask.command);
+      // The page that asked moves the focus itself: its row leaves and returns with the report.
+      void run(ask.ids, NO_FOCUS, ask.command);
       return;
     }
     const { rows: now } = liveStore.getSnapshot();
@@ -163,8 +167,6 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     willLeave(said.ids);
     await run(said.ids, said.focus, said.undo);
     setUndoing(false);
-    // The Problems page brings the focus back itself, once the row is there again.
-    if (document.querySelector('[data-problems]')) return;
     // The Undo button is gone with this render: to the menu button of the row that is back, else into the drawer that stayed open, else to
     // the row of the item.
     const parent = liveStore.getSnapshot().rows.get(id)?.parentId;

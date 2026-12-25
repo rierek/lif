@@ -18,7 +18,7 @@ export function CountMark({ count, placement = 'row' }: CountMarkProps) {
       data-count-mark={shown}
       className={cn(
         'text-meta font-medium tabular-nums text-status-danger after:content-[attr(data-count-mark)]',
-        placement === 'row' ? 'ml-auto shrink-0' : 'absolute -top-3 left-0 rounded-full bg-status-danger-soft px-0.5 leading-4'
+        placement === 'row' ? 'ml-auto shrink-0' : 'absolute -top-3 -right-4 rounded-full bg-status-danger-soft px-0.5 leading-4'
       )}
     />
   );

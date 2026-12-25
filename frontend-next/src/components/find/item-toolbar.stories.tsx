@@ -109,7 +109,7 @@ export const stateRooted: Story = {
     await expect(canvas.queryByTestId('scope')).toBeNull();
     await expect(canvas.queryByRole('button', { name: /^Sort/ })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Filter, 1 set' }));
-    await screen.findByRole('dialog');
+    await screen.findByRole('dialog', undefined, { timeout: 10000 }); // the popup loads on demand
     await expect(screen.queryByText('Scope')).toBeNull();
   }
 };

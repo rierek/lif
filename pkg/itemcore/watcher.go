@@ -313,72 +313,44 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 
 	var events []ItemEvent
 
+	// Two passes, so the result does not depend on map order. A title edit
+	// re-slugs the file: the old path goes and a new one for the same ID
+	// appears in one batch. (a) Load every path whose file exists. (b) Drop an
+	// item for a gone path only when that path is still the item's main path,
+	// so a re-slug or an A->B->A rename publishes no DELETED. An item moved into
+	// archive/ is still dropped, as before.
+	var gone []string
 	for path, op := range changes {
-		filename := filepath.Base(path)
-		id, _ := item.ParseFilename(filename)
-
-		// Handle removes/renames (file is gone)
-		if op&fsnotify.Remove != 0 || op&fsnotify.Rename != 0 {
-			if _, exists := c.items[id]; exists {
-				// Only delete if it was in our map and file is actually gone
-				if !c.fileExists(path) {
-					c.removeItemLocked(id)
-					delete(c.mainPaths, id)
-
-					// on one.
-					if c.searchIndex != nil {
-						if err := c.searchIndex.DeleteItem(id); err != nil {
-							c.logWarn("failed to remove item %s from search index: %v", id, err)
-						}
-					}
-
-					events = append(events, ItemEvent{
-						Type:   EventDeleted,
-						Item:   nil,
-						ItemID: id,
-					})
-
-					// File is truly gone, skip Write/Create handling
-					continue
-				}
+		if op&(fsnotify.Create|fsnotify.Write) != 0 && c.fileExists(path) {
+			if ev, ok := c.loadChangedLocked(path); ok {
+				events = append(events, ev)
 			}
-			// File still exists (e.g., Remove+Write in same batch), fall through
-			// to Write/Create handler below
+		} else if op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+			gone = append(gone, path)
 		}
+	}
 
-		// Handle creates/writes (file exists or was created)
-		if op&fsnotify.Create != 0 || op&fsnotify.Write != 0 {
-			newItem, err := c.loadItem(path)
-			if err != nil {
-				c.logWarn("failed to load item from %s: %v", path, err)
-				continue
-			}
-
-			_, existed := c.items[newItem.ID]
-			c.setItemLocked(newItem.ID, newItem)
-			c.mainPaths[newItem.ID] = newItem.Path
-			delete(c.dirty, newItem.ID) // Disk is now up-to-date
-
-			if c.searchIndex != nil {
-				if err := c.searchIndex.IndexItem(newItem); err != nil {
-					c.logWarn("failed to index item %s: %v", newItem.ID, err)
-				}
-			}
-
-			if existed {
-				events = append(events, ItemEvent{
-					Type:   EventUpdated,
-					Item:   newItem.Clone(),
-					ItemID: newItem.ID,
-				})
-			} else {
-				events = append(events, ItemEvent{
-					Type:   EventCreated,
-					Item:   newItem.Clone(),
-					ItemID: newItem.ID,
-				})
+	for _, path := range gone {
+		id, _ := item.ParseFilename(filepath.Base(path))
+		rel, err := filepath.Rel(c.root, path)
+		cur, exists := c.items[id]
+		if !exists || err != nil || c.fileExists(path) {
+			continue
+		}
+		// An archive move drops the item from the live store: the item's path
+		// already points into archive/ (Core.Archive sets it before the
+		// watcher sees the old path go).
+		if c.mainPaths[id] != rel && !c.isArchivedPath(cur.Path) {
+			continue
+		}
+		c.removeItemLocked(id)
+		delete(c.mainPaths, id)
+		if c.searchIndex != nil {
+			if err := c.searchIndex.DeleteItem(id); err != nil {
+				c.logWarn("failed to remove item %s from search index: %v", id, err)
 			}
 		}
+		events = append(events, ItemEvent{Type: EventDeleted, ItemID: id})
 	}
 
 	callback := c.onChange
@@ -391,6 +363,33 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	if callback != nil {
 		callback()
 	}
+}
+
+// loadChangedLocked loads the item file at path into the store and index and
+// returns the Created or Updated event. Must be called with c.mu held.
+func (c *Core) loadChangedLocked(path string) (ItemEvent, bool) {
+	newItem, err := c.loadItem(path)
+	if err != nil {
+		c.logWarn("failed to load item from %s: %v", path, err)
+		return ItemEvent{}, false
+	}
+
+	_, existed := c.items[newItem.ID]
+	c.setItemLocked(newItem.ID, newItem)
+	c.mainPaths[newItem.ID] = newItem.Path
+	delete(c.dirty, newItem.ID) // Disk is now up-to-date
+
+	if c.searchIndex != nil {
+		if err := c.searchIndex.IndexItem(newItem); err != nil {
+			c.logWarn("failed to index item %s: %v", newItem.ID, err)
+		}
+	}
+
+	typ := EventCreated
+	if existed {
+		typ = EventUpdated
+	}
+	return ItemEvent{Type: typ, Item: newItem.Clone(), ItemID: newItem.ID}, true
 }
 
 // fileExists checks if a file exists at the given path.

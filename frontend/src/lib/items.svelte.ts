@@ -192,7 +192,7 @@ export class ItemsStore {
 
 /**
  * Statuses, priorities and types sort in config order, like the CLI
- * (SortByStatusPriorityAndType). A name the config does not list sorts last.
+ * (pkg/item/sort_keys.go). A name the config does not list sorts last.
  */
 function orderOf(value: string, list: { name: string }[], defaultTo?: string): number {
   if (!value && defaultTo) value = defaultTo;
@@ -201,8 +201,8 @@ function orderOf(value: string, list: { name: string }[], defaultTo?: string): n
 }
 
 /**
- * Sort items by status → priority → type → title, matching the backend's
- * SortByStatusPriorityAndType from internal/item/sort.go.
+ * Sort items by status → manual order → priority → type → title, matching the
+ * backend's default sort key (item.SortDefault, pkg/item/sort_keys.go).
  */
 export function sortItems(items: Item[]): Item[] {
   const { statuses, priorities, types } = configStore;

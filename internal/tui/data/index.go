@@ -210,8 +210,7 @@ func sortSiblings(beans []*item.Item) {
 // priority, type, title, then ID; no manual order) that a consumer OUTSIDE this
 // package assembles itself, e.g. resolved Blocking/BlockedBy IDs (I03): a
 // second, ad-hoc tie-break in the tui package would violate the "single place
-// sort order is defined" contract. An empty priority counts as the configured
-// default priority (normal unless the config says otherwise).
+// sort order is defined" contract.
 func SortBeans(beans []*item.Item) {
 	cur.Load().sorter.Sort(beans, item.SortDefaultFlat, false)
 }

@@ -1555,7 +1555,8 @@ func (c *Config) StatusList() []StatusConfig {
 }
 
 // Sorter returns the item sorter over the merged status, priority and type
-// lists. An item without a priority counts as lif.default_priority.
+// lists. Loaded items always carry a priority (itemcore sets "normal"), so
+// lif.default_priority ranks only items built without loading.
 func (c *Config) Sorter() *item.Sorter {
 	return item.NewSorter(c.StatusNames(), c.PriorityNames(), c.TypeNames(), c.GetDefaultPriority())
 }

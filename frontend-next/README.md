@@ -66,6 +66,8 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 
 `combobox` has two lif-only props: `popupAnchor`, the element the list opens below, so a panel's last row stays in reach, and `defaultOpen`, for a box opened by a button ("Add key").
 
+`markdown.tsx` has a lif-only prop, `headingsUnder`: the headings of a body nest below the heading of the drawer or dialog, with no level skipped; `data-level` keeps the look of the source level (beans-24oy); upstream proposal.
+
 `data-view`: the state has `ready` (URL `ready=1`, only rows that are ready to work on) in place of the kit's `blocked` and `blocking`.
 
 The toolbar's popup texts (`POPOVER_LABELS`) sit in `data-view-toolbar-popovers.tsx`, not in the default labels of the entry file, so they stay out of the first load.

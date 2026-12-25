@@ -86,9 +86,9 @@ func (c *Core) resolveIDLocked(id string) (string, error) {
 // Current is empty when there is no file to take an etag from: another process
 // renamed, replaced or deleted the item file after the caller read it.
 //
-// Implicit marks a mismatch of the etag Update took from its own in-memory copy
-// because the caller gave none: another process wrote the item after this one
-// loaded it. Such a caller may reload the item and apply its change again.
+// Implicit marks a mismatch of the etag Update took from the item it was given
+// because the caller gave none: another write replaced the item after that copy
+// was read. Such a caller may read the item and apply its change again.
 type ETagMismatchError struct {
 	Provided string
 	Current  string
@@ -718,7 +718,6 @@ type updateOptions struct {
 	extraSet     map[string]any
 	extraUnset   []string
 	order        string // if set, Create writes the item with this order value
-	expectedETag string // if set and Update gets no ifMatch, compared like one; never satisfies require_if_match
 }
 
 func defaultUpdateOptions() updateOptions {
@@ -756,16 +755,6 @@ func WithExtraOps(set map[string]any, unset []string) UpdateOption {
 // that creates the file, so a created hook sees the item in its final state.
 func WithOrder(order string) UpdateOption {
 	return func(o *updateOptions) { o.order = order }
-}
-
-// WithExpectedETag makes Update compare the etag of the item file like an
-// If-Match, for a caller that holds no If-Match of its own: the resolver adds
-// it after a hook ran, which may have written the item. Unlike an If-Match it
-// never satisfies require_if_match, and an explicit If-Match wins over it.
-func WithExpectedETag(etag string) UpdateOption {
-	return func(o *updateOptions) {
-		o.expectedETag = etag
-	}
 }
 
 // IsDirty returns true if the item with the given ID has been modified in
@@ -1096,10 +1085,9 @@ var itemLockTimeout = 10 * time.Second
 // If ifMatch is provided, validates the current version's etag matches before updating.
 // The check and the write run under a lock on the item's file that every lif
 // process respects, so of two simultaneous updates with the same etag only
-// one succeeds. An update without ifMatch and without WithExpectedETag checks
-// and locks against the etag of the in-memory copy (a failure is an
-// ETagMismatchError with Implicit set); WithExpectedETag checks and locks like
-// ifMatch.
+// one succeeds. An update without ifMatch checks and locks against the etag b
+// was read with, so a copy that another write has since replaced fails with an
+// ETagMismatchError with Implicit set instead of undoing that write.
 // By default, persists to disk. Use WithPersist(false) to only update runtime state.
 func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error {
 	o := defaultUpdateOptions()
@@ -1123,12 +1111,6 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		return &ETagRequiredError{}
 	}
 
-	// An expected etag stands in for a missing If-Match. It comes after the
-	// test above on purpose: it never satisfies require_if_match.
-	if (ifMatch == nil || *ifMatch == "") && o.expectedETag != "" {
-		ifMatch = &o.expectedETag
-	}
-
 	// Auto-route to linked worktree if no explicit path given
 	wtPath := o.worktreePath
 	if wtPath == "" {
@@ -1140,15 +1122,24 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	// main store also holds an exclusive lock on the item file from before the
 	// etag is read until Update returns.
 	//
-	// A write without any etag takes one from the in-memory copy and checks it
-	// the same way, so a write based on a copy that another process has since
-	// replaced fails instead of silently undoing that write (see
-	// ETagMismatchError.Implicit). Runtime-only (dirty) items have no
-	// disk state to compare with.
+	// A write without any etag takes the one b was read with and checks it the
+	// same way, so a write based on a copy that another write, of this or
+	// another process, has since replaced fails instead of silently undoing it
+	// (see ETagMismatchError.Implicit). An item that was never read from the
+	// store has no etag of its own and takes the stored one. Where the write
+	// does not go to the main store file (worktree, runtime-only) there is no
+	// disk state to compare with, only the stored item.
 	implicit := false
-	if (ifMatch == nil || *ifMatch == "") && o.persist && wtPath == "" && storedItem.Path != "" && !c.dirty[b.ID] {
-		etag := storedItem.ETag()
-		ifMatch, implicit = &etag, true
+	if ifMatch == nil || *ifMatch == "" {
+		etag := b.ReadETag()
+		if etag == "" {
+			etag = storedItem.ETag()
+		}
+		if o.persist && wtPath == "" && storedItem.Path != "" && !c.dirty[b.ID] {
+			ifMatch, implicit = &etag, true
+		} else if current := storedItem.ETag(); etag != current {
+			return &ETagMismatchError{Provided: etag, Current: current, Implicit: true}
+		}
 	}
 	wantsETagFromDisk := ifMatch != nil && *ifMatch != ""
 	var lock *filelock.Lock
@@ -1279,6 +1270,26 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	}
 
 	return nil
+}
+
+// WrittenElsewhere reports that the main-store file of b holds neither what b
+// was read from nor what this Core holds: another process wrote it, and this
+// one has not seen that write. It is false for an item whose writes do not go
+// to that file.
+func (c *Core) WrittenElsewhere(b *item.Item) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	stored, ok := c.items[b.ID]
+	if !ok || stored.Path == "" || c.dirty[b.ID] || c.worktreeLinks[b.ID] != "" {
+		return false
+	}
+	content, err := os.ReadFile(filepath.Join(c.root, stored.Path))
+	if err != nil {
+		return true
+	}
+	current := item.ETagOf(content)
+	return current != b.ETag() && current != stored.ETag()
 }
 
 // saveToDisk writes an item to the filesystem.

@@ -369,6 +369,24 @@ func (d *Dispatcher) warnNotAllowed() {
 		return
 	}
 	d.warned = true
+	fmt.Fprintf(d.warn, "warning: %s\n", d.notAllowed())
+}
+
+// Warnings returns the line that warnNotAllowed printed, for the JSON answer
+// of a write, or nil when no call of d found the project hooks not allowed.
+func (d *Dispatcher) Warnings() []string {
+	if d == nil {
+		return nil
+	}
+	d.stateMu.Lock()
+	defer d.stateMu.Unlock()
+	if !d.warned {
+		return nil
+	}
+	return []string{d.notAllowed()}
+}
+
+func (d *Dispatcher) notAllowed() string {
 	gates := 0
 	for _, h := range d.cfg.Hooks {
 		if h.IsGate() {
@@ -381,7 +399,7 @@ func (d *Dispatcher) warnNotAllowed() {
 	} else if gates > 1 {
 		note = fmt.Sprintf(" (%d gates not enforced)", gates)
 	}
-	fmt.Fprintf(d.warn, "warning: hooks in %s are not allowed%s; run 'lif hooks allow' to enable them\n", d.configPath(), note)
+	return fmt.Sprintf("hooks in %s are not allowed%s; run 'lif hooks allow' to enable them", d.configPath(), note)
 }
 
 // run plans and runs the task of h for m; stdout and stderr go to out. A

@@ -33,17 +33,32 @@ type Response struct {
 	Path     string       `json:"path,omitempty"`
 }
 
+// Warnings, when set, returns what a caller must know about this run besides
+// its result, or nil when all is well. Every item answer of SuccessSingle and
+// SuccessMultiple and every Response carries it.
+var Warnings func() []string
+
+func warnings() []string {
+	if Warnings == nil {
+		return nil
+	}
+	return Warnings()
+}
+
 // ItemExtras are the keys that some --json answers add to an item object.
 type ItemExtras struct {
 	// AllBlockedBy is in show answers only: the IDs of the direct blockers, stored on this item or on the blocker.
 	AllBlockedBy []string `json:"all_blocked_by,omitempty"`
 	// AllBlocking is in show answers only: the IDs of the items it blocks directly, stored on either item.
 	AllBlocking []string `json:"all_blocking,omitempty"`
+	// Warnings is in the answer of a write when project hooks or gates did not run.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
-// ItemObject renders b as b.MarshalJSON does, with the keys of extras behind
-// its own.
+// ItemObject renders b as b.MarshalJSON does, with the keys of extras and the
+// warnings of this run behind its own.
 func ItemObject(b *item.Item, extras ItemExtras) (json.RawMessage, error) {
+	extras.Warnings = warnings()
 	object, err := json.Marshal(b)
 	if err != nil {
 		return nil, err
@@ -67,25 +82,35 @@ func Value(v any) error {
 
 // JSON outputs a response as JSON to stdout.
 func JSON(resp Response) error {
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent("", "  ")
-	return enc.Encode(resp)
+	resp.Warnings = append(resp.Warnings, warnings()...)
+	return Value(resp)
 }
 
 // SuccessSingle outputs a single item directly (no wrapper).
 // This allows intuitive jq usage: lif show --json <id> | jq '.title'
 func SuccessSingle(b *item.Item) error {
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent("", "  ")
-	return enc.Encode(b)
+	object, err := ItemObject(b, ItemExtras{})
+	if err != nil {
+		return err
+	}
+	return Value(object)
 }
 
 // SuccessMultiple outputs an item array directly (no wrapper).
 // This allows intuitive jq usage: lif list --json | jq '.[]'
 func SuccessMultiple(items []*item.Item) error {
-	enc := json.NewEncoder(os.Stdout)
-	enc.SetIndent("", "  ")
-	return enc.Encode(items)
+	if len(warnings()) == 0 {
+		return Value(items)
+	}
+	objects := make([]json.RawMessage, len(items))
+	for i, b := range items {
+		object, err := ItemObject(b, ItemExtras{})
+		if err != nil {
+			return err
+		}
+		objects[i] = object
+	}
+	return Value(objects)
 }
 
 // SuccessMessage outputs a success response with just a message.

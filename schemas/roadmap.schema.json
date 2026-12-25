@@ -168,6 +168,13 @@
           },
           "type": "array",
           "description": "AllBlocking is in show answers only: the IDs of the items it blocks directly, stored on either item."
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Warnings is in the answer of a write when project hooks or gates did not run."
         }
       },
       "type": "object",

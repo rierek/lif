@@ -92,6 +92,20 @@ With a filter the message is `no ready items found matching <flags>`. If an item
 
 `update`, `tag` and `start` with `--json` return the item itself, not an envelope: one object for one ID, an array for several IDs. All changes of one `update` call land in one write under one etag.
 
+## Hooks that did not run
+
+Project hooks and gates run only after [`lif hooks allow`](../configuration/hooks/#trust). While they are not allowed, the JSON answer of a write that consults them (a new item, or a change of a watched field) has the key `warnings`:
+
+```json
+"warnings": [
+  "hooks in /work/app/.lif.yml are not allowed (1 gate not enforced); run 'lif hooks allow' to enable them"
+]
+```
+
+- The item object carries the key. With several IDs, every item of the array carries it. The error envelope carries it too.
+- The key is absent when all is well. The same line stays on stderr.
+- `delete`, `archive` and `order` run no hooks. `lif graphql` answers carry no `warnings`.
+
 ## Error payload and codes
 
 With `--json` an error is one JSON object on stdout and the exit code is 1:

@@ -73,7 +73,7 @@ Exit code of `lif run`:
 
 A hook runs a task by itself when an item is created or one of its fields changes: `status`, `type`, `parent`, `tags` or any extra front matter key of your workflow. Tasks are the *what*, hooks are the *when*. Nobody has to remember the step, neither a person nor an agent. A hook reacts after the change is written. A gate checks before the write and can refuse the change.
 
-Project hooks run only after you have read them and run `lif hooks allow`. An edit of the hooks or tasks in `.lif.yml` takes the allow back, also an edit by an agent and also a `.lif.yml` in a fresh clone or worktree. Until the next `lif hooks allow`, project gates do not run: the change succeeds with exit code 0 and Lif only prints a warning on stderr. `--json` output does not carry that warning, so a script that reads only the JSON does not see that the gates stayed off. `lif hooks` lists every hook and gate and says whether the project hooks run. While the project is not allowed, the list shows the global hooks that run and marks a project hook of the same name `not allowed`. `lif hooks --steps` prints the steps that the hooks can run: read them before you allow.
+Project hooks run only after you have read them and run `lif hooks allow`. An edit of the hooks or tasks in `.lif.yml` takes the allow back, also an edit by an agent and also a `.lif.yml` in a fresh clone or worktree. Until the next `lif hooks allow`, project gates do not run: the change succeeds with exit code 0 and Lif only prints a warning on stderr. The `--json` answer of the write carries the same line in [`warnings`](../../reference/json-output/#hooks-that-did-not-run), so a script sees that the gates stayed off. `lif hooks` lists every hook and gate and says whether the project hooks run. While the project is not allowed, the list shows the global hooks that run and marks a project hook of the same name `not allowed`. `lif hooks --steps` prints the steps that the hooks can run: read them before you allow.
 
 ### Open and close a container worktree
 
@@ -155,7 +155,7 @@ lif-ab12 not found in docs/RELEASE.md
 With `--json`, the same text is the `error` and the `code` is `POLICY_VIOLATION`.
 
 - A gate fails closed. A gate that cannot run, for example an unknown task, blocks the change with `could not run: <error>`.
-- A gate in a project config that is not allowed does not run. Lif warns and counts the gates: `hooks in <path> are not allowed (1 gates not enforced)`.
+- A gate in a project config that is not allowed does not run. Lif warns and counts the gates: `hooks in <path> are not allowed (1 gate not enforced)`.
 - A gate does not guard creation (`lif create -s completed`, `createItem`), and it does not run with `--config` or `--lif-path` from another directory. Editing `.lif.yml` takes the allow back, and the gates stop until the next `lif hooks allow`. [Paths that fire nothing](../../reference/configuration/hooks/#paths-that-fire-nothing) lists them.
 - `LIF_NO_HOOKS` with any non-empty value skips after hooks and gates. It is a deliberate bypass, and every process that a hook starts inherits it. An agent must fix what the gate reports and must not set it.
 

@@ -124,8 +124,10 @@ func TestItemObject(t *testing.T) {
 	if err != nil || string(got) != string(plain) {
 		t.Errorf("ItemObject() = %s, %v, want %s", got, err, plain)
 	}
+	Warnings = func() []string { return []string{"w"} }
+	t.Cleanup(func() { Warnings = nil })
 	got, err = ItemObject(b, ItemExtras{AllBlocking: []string{"x"}})
-	want := strings.TrimSuffix(string(plain), "}") + `,"all_blocking":["x"]}`
+	want := strings.TrimSuffix(string(plain), "}") + `,"all_blocking":["x"],"warnings":["w"]}`
 	if err != nil || string(got) != want {
 		t.Errorf("ItemObject() = %s, %v, want %s", got, err, want)
 	}

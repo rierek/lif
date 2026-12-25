@@ -66,7 +66,7 @@ suite('the sentence and way out of each rule', () => {
     expect(plain(one(known).sentence)).toContain('Changes to it are refused.');
     expect(plain(one({ ...known, worktree: 'wt-1' }).sentence)).not.toContain('refused');
     expect(one({ rule: 'required-field', ...of }).way).toEqual({ kind: 'edit', id: 'demo-a' });
-    expect(one({ rule: 'commit-unverified', ...of }).way).toBeUndefined();
+    expect(one({ rule: 'commit-unverified', warning: true }).way).toBeUndefined();
     expect(plain(one({ rule: 'parentless', ...of }, context(row('demo-a'))).sentence)).toBe('“Login” has no parent. Allowed: epic, milestone.');
     expect(one({ rule: 'unknown-type', field: 'default_type', text: 'config says x' })).toMatchObject({ group: 'Project settings', way: { kind: 'copy', text: 'config says x' } });
   });

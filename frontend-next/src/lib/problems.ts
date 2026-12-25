@@ -135,6 +135,8 @@ export function describe(finding: Finding, context: Context): Problem {
       link: linkOf(context.rows, first, second)
     });
   }
+  // It names no item and offers nothing.
+  if (rule === 'commit-unverified') return done([text], null);
   // The same rules name a setting of the project (no item): the server's words.
   if (first === undefined) return done([text]);
   if (UNKNOWN.has(rule)) return done([...x, ` has the ${field} “${value}”, which this project lacks.`], null);
@@ -148,7 +150,6 @@ export function describe(finding: Finding, context: Context): Problem {
     );
   }
   if (rule === 'required-field' || rule === 'commit-not-found') return done([text], { kind: 'edit', id: first });
-  if (rule === 'commit-unverified') return done([text], null);
   if (rule === 'parentless') {
     const allowed = row ? context.allowedParents(row.type) : [];
     return done([...x, ` has no parent.${allowed.length ? ` Allowed: ${allowed.join(', ')}.` : ''}`], null);

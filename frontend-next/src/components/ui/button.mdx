@@ -34,6 +34,8 @@ flowchart LR
   Button -->|"appearance=link, size=small"| BoardCard
   BoardGrid["BoardGrid (Molecule)"]
   Button -->|"appearance=link"| BoardGrid
+  BoardList["BoardList (Molecule)"]
+  Button -->|"appearance=link"| BoardList
   Breadcrumb["Breadcrumb (Molecule)"]
   Button -->|"appearance=link, size=small"| Breadcrumb
   BulkPanel["BulkPanel (Molecule)"]
@@ -124,6 +126,8 @@ flowchart LR
   Button -->|"size=small, label=Cancel adding a tag, appearance=outline"| TagPicker
   Toast["Toast (Molecule)"]
   Button -->|"appearance=link, size=small, label=Dismiss"| Toast
+  ToggleGroup["ToggleGroup (Molecule)"]
+  Button --> ToggleGroup
   TrashList["TrashList (Organism)"]
   Button -->|"appearance=outline, size=small"| TrashList
   ValueMenu["ValueMenu (Molecule)"]

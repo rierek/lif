@@ -22,6 +22,31 @@ const drawer = (page: Page) => page.getByRole('dialog');
 const viewSwitch = (page: Page) => page.getByRole('button', { name: /^View: / });
 const view = (page: Page) => new URL(page.url()).searchParams;
 
+test.describe('phone', () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone only');
+  });
+
+  test('one status at a time, picked from a strip of all statuses, without the grid', async ({ page, lif, app }) => {
+    await lif.create('Book the hall', { status: 'in-progress' });
+    await lif.create('Print the poster');
+    const chunks: string[] = [];
+    page.on('request', (request) => chunks.push(request.url()));
+    await app.goto('/items?view=board');
+    const strip = page.getByRole('group', { name: 'Status' });
+    await expect(strip.getByRole('button')).toHaveText([/^in-progress 1/, /^todo 1/, /^draft 0/, /^completed 0/, /^scrapped 0/]);
+    await expect(page.getByRole('button', { name: /^Book the hall, / })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Print the poster, / })).toHaveCount(0);
+    await strip.getByRole('button', { name: 'todo 1' }).click();
+    await page.getByRole('button', { name: /^Print the poster, / }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('button', { name: /^Print the poster, / })).toBeFocused();
+    // The grid, and with it what drags, stays off a phone.
+    expect(chunks.filter((url) => /\/board-grid-/.test(url))).toEqual([]);
+  });
+});
+
 test.describe('desk', () => {
   test.beforeEach(({}, testInfo) => {
     test.skip(testInfo.project.name === 'phone', 'desk only');

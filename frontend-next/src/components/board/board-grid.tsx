@@ -1,15 +1,16 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { BoardCard } from '@/components/board/board-card';
+import type { BoardListProps } from '@/components/board/board-list';
 import { StatusLabel } from '@/components/item/status-label';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
 import { Button } from '@/components/ui/button';
 import { GroupLabel } from '@/components/ui/group-label';
 import { Text } from '@/components/ui/text';
-import { drawnIndices, firstTarget, keptTarget, nextTarget, PITCH, shownRows, visibleRange, type BoardCardsProps, type NavLane } from '@/lib/board';
+import { drawnIndices, firstTarget, keptTarget, nextTarget, PITCH, shownRows, visibleRange, type NavLane } from '@/lib/board';
 import { interaction, type InteractionId } from '@/lib/interactions';
 
-export interface BoardGridProps extends BoardCardsProps {
+export interface BoardGridProps extends BoardListProps {
   /** Escape on a card: `true` when there was something to leave. */
   onEscape: () => boolean;
 }

@@ -26,6 +26,8 @@ flowchart LR
   ItemBoard["ItemBoard (Organism)"]:::self
   BoardGrid["BoardGrid (Molecule)"]
   BoardGrid --> ItemBoard
+  BoardList["BoardList (Molecule)"]
+  BoardList --> ItemBoard
   Button["Button (Atom)"]
   Button -->|"appearance=primary, appearance=outline"| ItemBoard
   EmptyState["EmptyState (Molecule)"]
@@ -45,7 +47,19 @@ The grid is its own chunk, so a phone does not load it. A store that holds items
 
 ## Variants
 
-None.
+### Phone
+
+#### Purpose
+
+A window below 48rem.
+
+#### Preview
+
+<Canvas of={Stories.varPhone} />
+
+#### Decisions & Information
+
+BoardList takes the place of the grid.
 
 ## States
 

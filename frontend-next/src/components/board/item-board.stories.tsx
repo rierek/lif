@@ -24,6 +24,7 @@ const meta = {
   // FoundNothing reads the open saved view from the address.
   parameters: { layout: 'padded', router: { url: '/items?view=board' } },
   args: {
+    phone: false,
     loading: false,
     items: boardRows.length,
     total: 40,
@@ -51,6 +52,17 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByRole('region', { name: 'Board' })).toBeInTheDocument();
+  }
+};
+
+/** Below 48rem: one status at a time. */
+export const varPhone: Story = {
+  args: { phone: true },
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('group', { name: 'Status' })).toBeInTheDocument();
+    await expect(canvas.queryByRole('region', { name: 'Board' })).toBeNull();
   }
 };
 

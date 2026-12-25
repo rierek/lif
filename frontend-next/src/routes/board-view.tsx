@@ -4,6 +4,7 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { FoundNothing } from '@/components/find/found-nothing';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { buildBoard } from '@/lib/board';
+import { useBreakpoint } from '@/lib/breakpoints';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
 import { openParentIds, scopableIds } from '@/lib/scope';
@@ -41,6 +42,7 @@ export default function BoardView({ state, onChange, found, settings, onSettings
   const workflow = useWorkflow();
   const loaded = useStoreLoaded();
   const connection = useConnectionState();
+  const phone = useBreakpoint() === 'phone';
   const { containers } = settings;
   const board = useMemo(() => buildBoard(all, found, workflow, { containers }), [all, found, workflow, containers]);
 
@@ -76,6 +78,7 @@ export default function BoardView({ state, onChange, found, settings, onSettings
 
   return (
     <ItemBoard
+      phone={phone}
       loading={!workflow.ready || !loaded}
       items={all.size}
       total={board.total}

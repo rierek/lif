@@ -38,6 +38,8 @@ flowchart LR
   TypeGlyph --> BoardCard
   BoardGrid["BoardGrid (Molecule)"]
   BoardCard -->|"placed=true"| BoardGrid
+  BoardList["BoardList (Molecule)"]
+  BoardCard -->|"tabbable=true"| BoardList
   classDef self stroke-width:3px
 ```
 

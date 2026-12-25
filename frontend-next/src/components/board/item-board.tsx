@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { Suspense, type ReactNode } from 'react';
 import type { BoardGridProps } from '@/components/board/board-grid';
+import { BoardList } from '@/components/board/board-list';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
@@ -12,6 +13,8 @@ const BoardGrid = lazyPart(() => import('@/components/board/board-grid').then((m
 const AND = new Intl.ListFormat('en', { type: 'conjunction' });
 
 export interface ItemBoardProps extends BoardGridProps {
+  /** The window is below 48rem: one status at a time, no grid. */
+  phone: boolean;
   /** The workflow or the store is not there yet. */
   loading: boolean;
   /** How many items the store holds, of any type. */
@@ -30,8 +33,8 @@ export interface ItemBoardProps extends BoardGridProps {
   onShowContainers: () => void;
 }
 
-/** The Board view of the items in each of its states: the grid of cards, or what stands in its place and the way on. */
-export function ItemBoard({ loading, items, total, found, containerTypes, nothing, onNewItem, onShowContainers, ...grid }: ItemBoardProps) {
+/** The Board view of the items in each of its states: the cards as a grid or on a phone by status, or what stands in their place and the way on. */
+export function ItemBoard({ phone, loading, items, total, found, containerTypes, nothing, onNewItem, onShowContainers, ...grid }: ItemBoardProps) {
   const loadingText = (
     <Text variant="body" role="status">
       Loading
@@ -63,6 +66,8 @@ export function ItemBoard({ loading, items, total, found, containerTypes, nothin
     />
   ) : found === 0 ? (
     nothing
+  ) : phone ? (
+    <BoardList {...grid} />
   ) : (
     <Suspense fallback={loadingText}>
       <BoardGrid {...grid} />

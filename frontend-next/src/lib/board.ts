@@ -1,6 +1,5 @@
 // The pure part of the Board view: which cards stand in which column, in what order, which of them are drawn, where the keys go and
 // how a card is named. It loads with the board (`routes/board-view.tsx`), never with the first page.
-import type { ItemAction } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
 import { orderRows, sortItems, type OrderConfig } from '@/lib/order';
 import { groupByStatus, type GlyphEntry, type Workflow } from '@/lib/workflow';
@@ -39,22 +38,6 @@ export interface Board {
   rows: readonly Row[];
   /** All cards of the board, without search and filters. */
   total: number;
-}
-
-/** What the grid and the phone list draw, and what a person does with it. */
-export interface BoardCardsProps {
-  columns: readonly BoardColumn[];
-  lanes: readonly BoardLane[];
-  /** The title of the parent of a card, when the board knows it. */
-  parentOf: (row: Row) => string | undefined;
-  /** The entries of the menu of a card. */
-  menu: (row: Row) => readonly ItemAction[];
-  /** The item open in the drawer. */
-  openId: string | null;
-  /** A press on a card. */
-  onOpen: (id: string) => void;
-  /** "Show all in the list" of a capped column. */
-  onShowAll: (status: string) => void;
 }
 
 export interface BoardSettings {

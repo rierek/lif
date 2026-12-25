@@ -43,6 +43,7 @@ func TestSearchIndexField_OnlyTouchedByKnownSeams(t *testing.T) {
 		// any non-search command: errors are logged, never surfaced.
 		"handleChanges":            true,
 		"loadChangedLocked":        true, // the load half of handleChanges
+		"refreshLocked":            true, // the same load, after a refused write
 		"loadWorktreeItemsInitial": true,
 		"handleWorktreeChanges":    true,
 	}

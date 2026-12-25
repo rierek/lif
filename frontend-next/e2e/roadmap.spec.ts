@@ -190,8 +190,6 @@ test.describe('roadmap', () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await app.goto('/items?view=roadmap');
     await app.roadmap.row('Unscheduled').click();
-    await page.waitForTimeout(500);
-    console.log(await app.roadmap.grid().getByRole('row').allTextContents());
     await app.roadmap.row('Narrow loose task').click();
     await expect(app.items.drawer()).toBeVisible();
     await expect(app.roadmap.grid()).toBeVisible();

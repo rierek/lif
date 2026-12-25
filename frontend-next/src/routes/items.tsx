@@ -376,7 +376,7 @@ export function ItemsPage() {
                 />
               }
               help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
-/>
+            />
           )}
           {start ? (
             <Suspense

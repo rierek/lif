@@ -6,7 +6,7 @@ export const SEARCH_DEBOUNCE_MS = 200;
 
 const RETRY_MS = [250, 500, 1_000, 2_000];
 
-/** A filter as the app asks it: its store holds no archived item, so its ID sets and counts leave them out too. */
+/** A filter as the app asks it where it lists rows: its store holds no archived item, so its ID sets and counts leave them out too. */
 export const unarchived = (filter: ItemFilter): ItemFilter => ({ ...filter, excludeArchived: true });
 
 /** What a subscription sink gets; a subset of graphql-ws `Sink<ExecutionResult>`. `V`: the item IDs, or the numbers of the views. */

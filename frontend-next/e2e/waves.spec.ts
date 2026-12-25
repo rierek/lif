@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
 
@@ -314,6 +316,31 @@ test.describe('waves on a desktop', () => {
     await expect(card(page, ids.plan)).toHaveAttribute('aria-label', /does not match the filter$/);
     await expect(card(page, ids.hall)).not.toHaveAttribute('aria-label', /does not match/);
     await expect(page.locator('[data-slot="result"]').first()).toHaveText('1 of 6');
+  });
+
+  test('the same search leaves an archived item out of List and counts it again back on Waves; saved views count as before', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    writeFileSync(join(lif.lifPath, 'views.yml'), 'views:\n  - id: halls\n    name: Halls\n    query: "q=hall"\n');
+    await lif.stopServer();
+    lif.run(['archive']);
+    await lif.startServer();
+    await app.goto(waves(ids.fair, '&q=hall'));
+    const result = page.locator('[data-slot="result"]').first();
+    const hall = card(page, ids.hall);
+    await expect(result).toHaveText('1 of 6');
+    await expect(hall).not.toHaveAttribute('aria-label', /does not match/);
+    await expect(page.getByRole('link', { name: 'Halls, 0 items' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'View: Waves' }).click();
+    await page.getByRole('menuitemradio', { name: 'List' }).click();
+    await expect(app.items.row(/Book the hall/)).toHaveCount(0);
+    await expect(result).toHaveText(/^0 of /);
+
+    await page.getByRole('button', { name: 'View: List' }).click();
+    await page.getByRole('menuitemradio', { name: 'Waves' }).click();
+    await expect(result).toHaveText('1 of 6');
+    await expect(hall).not.toHaveAttribute('aria-label', /does not match/);
+    await expect(page.getByRole('link', { name: 'Halls, 0 items' })).toBeVisible();
   });
 
   test('a card that waits for an item off the board says so, also when a card blocks it too', async ({ lif, app, page }) => {

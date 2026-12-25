@@ -28,6 +28,8 @@ flowchart LR
   EmptyState["EmptyState (Molecule)"]:::self
   Text["Text (Atom)"]
   Text -->|"variant=heading"| EmptyState
+  ArchiveView["ArchiveView (Page)"]
+  EmptyState -->|"title=No archived items, message=Finished items you archive are kept here."| ArchiveView
   FoundNothing["FoundNothing (Molecule)"]
   EmptyState -->|"title=No items found"| FoundNothing
   ItemsList["ItemsList (Page)"]

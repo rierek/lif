@@ -1,6 +1,7 @@
-import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
+import { useNavigate, useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark, Plus } from 'lucide-react';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ArchiveCount } from '@/routes/archive-view';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
@@ -31,7 +32,7 @@ import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
-import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
+import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings, type ViewSearch } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 import { WRITES_OFF } from '@/lib/connection';
 
@@ -44,6 +45,7 @@ const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m
 const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));
+const ArchiveView = lazyPart(() => import('@/routes/archive-view').then((m) => m.default));
 
 const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
@@ -52,15 +54,21 @@ const SHORT_TITLE_REM = 40;
 // How the list is ordered while no sort key is set (`orderRows`, the roadmap's own order); a search in the list orders by relevance.
 const LIST_ORDER = 'status, manual order, priority, type, title';
 const ROADMAP_ORDER = 'roadmap order';
+const ARCHIVE_ORDER = 'last changed first';
+const NO_ARCHIVE: ArchiveCount = { rows: [], total: 0, all: new Map() };
 
 /**
  * The items page: one header and one search, filter and sort bar over the same items in three views, List (the table with its
  * status sections), Roadmap (the tree by line) and Waves (the children of the scope by what blocks what). The bar is the page's, so it stands while a view loads. The view and the
  * settings of the views live in the URL beside the data view (`lib/view-url.ts`); an open item shows in the side sheet.
+ *
+ * At `/archive` the same page shows the archived items: one list with its search, filters, sort and columns, and no view, scope or
+ * "New item".
  */
 export function ItemsPage() {
   const navigate = useNavigate();
-  const search = useSearch({ from: '/items' });
+  const search = useSearch({ strict: false }) as ViewSearch;
+  const archive = useRouterState({ select: (s) => s.location.pathname.endsWith('/archive') });
   const sheet = useItemSheet();
   // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
   const closed = sheet.path.length === 0;
@@ -80,8 +88,12 @@ export function ItemsPage() {
   const narrow = useNarrowArea(area);
   // The page area is the list and the side column together (the frame of the list): two full drawers need room for both and a readable list.
   const sheets = sheetsFor(sheet.shown.length, useWidthRem(area?.parentElement ?? null));
-  const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
-  const page = readPage(search);
+  const state = useMemo(() => {
+    const view = searchToView(search, narrow);
+    return archive ? { ...view, scope: null, ready: false } : view;
+  }, [search, narrow, archive]);
+  // The view and its saved view belong to `/items`: the archive is always the list.
+  const page = archive ? { ...readPage(search), view: 'list' as const, saved: undefined } : readPage(search);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
@@ -100,14 +112,17 @@ export function ItemsPage() {
   const waves = page.view === 'waves';
   // In Waves the scope is the root of the board, not a filter: the board says itself what an unknown root is. The board holds archived
   // children, so its search finds them too.
-  const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]), waves);
+  const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]), waves || archive);
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.
   const [counted, setCounted] = useState<(RoadmapCount & { redundant?: number }) | null>(null);
-  const count = ((roadmap || waves) && counted) || { rows: found.rows, total: all.size };
+  // The archive counts its own store; until its view has reported, it holds nothing.
+  const [archived, setArchived] = useState<ArchiveCount>(NO_ARCHIVE);
+  const count = archive ? archived : ((roadmap || waves) && counted) || { rows: found.rows, total: all.size };
   const blocked = useBlockedIds();
   const blocking = useMemo(() => blockingIds([...all.values()], (status) => workflow.status(status).archive), [all, workflow]);
-  const columns = useMemo(() => findColumns(workflow, tagOptions(all.values()), { blocked, blocking }), [workflow, all, blocked, blocking]);
+  const tagged = archive ? archived.all : all;
+  const columns = useMemo(() => findColumns(workflow, tagOptions(tagged.values()), { blocked, blocking }), [workflow, tagged, blocked, blocking]);
   const scopes = useMemo(
     () =>
       [...scopableIds(all.values())]
@@ -123,9 +138,10 @@ export function ItemsPage() {
   // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
   const [keepBar, setKeepBar] = useState(false);
   // Opening another view starts with no row checked.
-  const [opened, setOpened] = useState(page.saved);
-  if (opened !== page.saved) {
-    setOpened(page.saved);
+  const shownList = archive ? 'archive' : page.saved;
+  const [opened, setOpened] = useState(shownList);
+  if (opened !== shownList) {
+    setOpened(shownList);
     setChecked(NONE);
   }
 
@@ -211,11 +227,17 @@ export function ItemsPage() {
       main={
         <Stack gap={3}>
           {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
-          <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle end={newButton} />}>
-            <SavedViewHeader narrow={narrow} end={newButton} />
-          </Suspense>
+          {archive ? (
+            <PageHeader title="Archive" />
+          ) : (
+            <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle end={newButton} />}>
+              <SavedViewHeader narrow={narrow} end={newButton} />
+            </Suspense>
+          )}
           <ItemToolbar
+            ready={!archive}
             cover={
+              !archive &&
               (checked.size > 0 || keepBar) &&
               sheet.desk && (
                 <Suspense fallback={null}>
@@ -229,12 +251,12 @@ export function ItemsPage() {
             rows={count.rows}
             total={count.total}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
-            scopes={scopes}
+            scopes={archive ? undefined : scopes}
             rooted={waves}
-            defaultOrder={roadmap ? ROADMAP_ORDER : LIST_ORDER}
+            defaultOrder={archive ? ARCHIVE_ORDER : roadmap ? ROADMAP_ORDER : LIST_ORDER}
             relevance={!roadmap && state.search.trim() !== ''}
             error={found.error}
-            views={<ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
+            views={!archive && <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
             settings={
               <ViewSettingsMenu
                 columns={roadmap || waves ? undefined : { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }}
@@ -259,7 +281,20 @@ export function ItemsPage() {
             }
             help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
           />
-          {waves ? (
+          {archive ? (
+            <Suspense fallback={null}>
+              <ArchiveView
+                state={state}
+                onChange={change}
+                found={found.ids}
+                itemId={sheet.itemId}
+                held={sheet.held}
+                onOpen={sheet.open}
+                verbs={verbs}
+                onCount={setArchived}
+              />
+            </Suspense>
+          ) : waves ? (
             <Suspense fallback={null}>
               <WavesView
                 state={state}
@@ -338,7 +373,12 @@ export function ItemsPage() {
               dock={sheet.dock}
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}
-              onScope={(scope) => change({ ...state, scope }, true)}
+              // The archive has no scope: scoping to an item opened there goes to the Items list.
+            onScope={(scope) =>
+              archive
+                ? void navigate({ to: '/items', search: (prev) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: prev.item }) })
+                : change({ ...state, scope }, true)
+            }
               verbs={verbs}
               editing={editing}
               onEditingChange={(id) => (id === null ? setEditing(null) : edit(id))}

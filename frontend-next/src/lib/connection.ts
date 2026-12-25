@@ -177,7 +177,7 @@ export interface Sink<T> {
  * covers what it ends instead: fatal closes (4400, 4401, 4500, 1011 ...), errors and completion. Returns the stop.
  */
 export function keepSubscribed<T>(
-  connection: Connection,
+  connection: Pick<Connection, 'frame' | 'lost'>,
   subscribe: (sink: Sink<T>) => () => void,
   onData: (data: T) => void,
   isSnapshot: (data: T) => boolean

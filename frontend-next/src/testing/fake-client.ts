@@ -289,8 +289,9 @@ export const wsClient = {
     const name = /^\s*subscription\s+(\w+)/m.exec(payload.query)?.[1] ?? '';
     let send: () => void;
     if (name === 'ItemChanged') {
-      // The feed of the app carries no archived item.
-      send = () => sink.next({ data: { itemChanged: { type: ChangeType.InitialSnapshot, itemId: '', item: null, items: rows.filter((r) => !r.archived) } } });
+      // The feed of the app carries no archived item, the feed of the Archive view those alone.
+      const archived = payload.variables?.onlyArchived === true;
+      send = () => sink.next({ data: { itemChanged: { type: ChangeType.InitialSnapshot, itemId: '', item: null, items: rows.filter((r) => r.archived === archived) } } });
     } else if (name === 'ItemIdsChanged') {
       send = () => sink.next({ data: { itemIdsChanged: matching(payload.variables?.filter as ItemFilter | undefined) } });
     } else if (name === 'ItemCountsChanged') {

@@ -49,11 +49,13 @@ test.describe('archive one item', () => {
     await lif.create('Poster a');
     await lif.create('Poster b', { status: 'completed' });
     await lif.create('Poster c', { status: 'completed' });
-    await app.goto('/items?view=sort%3Dtitle');
+    await app.goto('/items?sort=title');
     const archiveRow = async (title: string) => {
       await app.items.domRow(title).focus();
       await app.items.rowMenu(title).focus();
       await page.keyboard.press('Enter');
+      // The menu moves the focus to its first entry once it is open: only then is a key meant for the entry.
+      await expect(page.locator('[role="menuitem"]:focus')).toHaveCount(1);
       await app.items.menuEntry('Archive').press('Enter');
       await expect(app.items.domRow(title)).toHaveCount(0);
     };

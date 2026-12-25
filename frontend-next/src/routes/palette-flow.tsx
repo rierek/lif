@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, Table2, Trash2, Waves } from 'lucide-react';
+import { Archive, CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, Table2, Trash2, Waves } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
@@ -18,7 +18,8 @@ import type { Glyph } from '@/lib/glyphs';
 import { targetAt } from '@/lib/action-target';
 import { ARCHIVED_REASON, interaction, type ActionTarget, type InteractionId } from '@/lib/interactions';
 import type { NewItemStart } from '@/lib/new-item';
-import { byName, matches, orderHits, parseAdd } from '@/lib/palette';
+import { byName, hitRank, matches, orderHits, parseAdd } from '@/lib/palette';
+import { useArchivedTarget } from '@/lib/use-archived-target';
 import { childAllowed, startNewItem } from '@/lib/start-new-item';
 import { openSearch, sameList } from '@/lib/saved-views';
 import { openStep } from '@/lib/use-item-sheet';
@@ -155,6 +156,14 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const add = step ? null : parseAdd(text);
   const query = step || !ask.open || add ? '' : text.trim();
   const found = useItemSearch(query ? { search: query } : undefined);
+  // No strong hit among the live items: the text may be of an archived one. One word can be its ID, which only the server knows.
+  const weak = query !== '' && found.key === searchKey({ search: query }) && !found.ids.some((id) => {
+    const row = rows.get(id);
+    return row !== undefined && hitRank(row, query) < 2;
+  });
+  const asArchivedId = useArchivedTarget(weak && !/\s/.test(query) ? query : '');
+  // Until that answer is there, no hit of another item is one Enter away.
+  const checking = weak && !/\s/.test(query) && asArchivedId.line === 'Loading';
   const [message, setMessage] = useState<(Said & { count: number }) | null>(null);
   const tell = useCallback((next: Said) => setMessage((last) => ({ ...next, count: (last?.count ?? 0) + 1 })), []);
   const [asked, setAsked] = useState<ItemAsk | null>(null);
@@ -236,6 +245,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     ...(onItems ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
     ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),
+    action('go.archive', Archive, () => go(() => navigate({ to: '/archive' }), focusMain)),
     action('go.trash', Trash2, () => go(() => navigate({ to: '/trash' }), focusMain))
   ];
   const appRows: Entry[] = [
@@ -349,7 +359,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
         </>
       ),
       // Hits of the text before stay in sight until the answer is there, and cannot be opened.
-      waiting: !fresh,
+      waiting: !fresh || checking,
       onRun: () => openItem(hit.id)
     }));
     if (hits.length > SHOWN) {
@@ -368,7 +378,17 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       // The text as the title of a new item.
       groups = [{ id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff, { title: query })] }];
     }
-    if (!fresh) result = 'Searching';
+    if (weak && !checking) {
+      const search = viewToSearch({ ...searchToView({}, phone), search: query }, phone, {});
+      const offer = {
+        id: 'archive',
+        heading: 'Archive',
+        rows: [{ id: 'search.archive', name: `Search the archive for “${query}”`, icon: <Icon glyph={Archive} />, onRun: () => go(() => navigate({ to: '/archive', search }), focusMain) }]
+      };
+      // The ID of an archived item: nothing else may stand where Enter goes. Else the hits and actions come first.
+      groups = asArchivedId.item ? [offer, ...groups] : [...groups, offer];
+    }
+    if (!fresh || checking) result = 'Searching';
     else if (note !== undefined) result = note;
     else if (!empty) result = count(actions.length + foundViews.length + hits.length, 'result');
   }
@@ -381,7 +401,8 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       found.ids.flatMap((id) => rows.get(id) ?? []),
       found.text
     )[0];
-    if (first) openItem(first.id);
+    // Something written like an ID that no live item has may be an archived one: the person picks.
+    if (first && (hitRank(first, query) < 2 || !/^\S+-\S+$/.test(query))) openItem(first.id);
   }, [found]); // eslint-disable-line react-hooks/exhaustive-deps -- on each answer
 
   return (

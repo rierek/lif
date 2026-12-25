@@ -6,13 +6,13 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
-import { useBlockedIds } from '@/lib/blocked';
+import { useOrderConfig } from '@/lib/use-order-config';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { shareChecked } from '@/lib/bulk-selection';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
-import { orderRows, type OrderConfig } from '@/lib/order';
+import { orderRows } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
 import { openParentIds, scopableIds } from '@/lib/scope';
 import { useReturnFocus } from '@/lib/use-return-focus';
@@ -47,18 +47,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   const live = connection === 'live';
   const loaded = useStoreLoaded();
   const phone = useBreakpoint() === 'phone';
-  const blocked = useBlockedIds();
-
-  const config = useMemo<OrderConfig>(
-    () => ({
-      statuses: workflow.statuses.map((e) => e.name),
-      priorities: workflow.priorities.map((e) => e.name),
-      types: workflow.types.map((e) => e.name),
-      defaultPriority: workflow.defaults.priority,
-      blocked
-    }),
-    [workflow, blocked]
-  );
+  const config = useOrderConfig();
   const searching = state.search.trim() !== '';
   const rows = useMemo(() => orderRows(found, state.sort, searching, config), [found, state.sort, searching, config]);
 

@@ -39,8 +39,7 @@ export const varDetailAndAction: Story = {
   args: {
     message: '“Item drawer” was not archived: the archive already has a file with its name. Rename or remove that file, then try again.',
     detail: 'archive/demo-t1--item-drawer.md',
-    action: { label: 'Open', onClick: fn() },
-    onUndo: undefined
+    action: { label: 'Open', onClick: fn() }
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);

@@ -26,6 +26,8 @@ flowchart LR
   Items["Items (Page)"]:::self
   Announce["Announce (Atom)"]
   Announce --> Items
+  ArchiveView["ArchiveView (Page)"]
+  ArchiveView --> Items
   BulkBar["BulkBar (Organism)"]
   BulkBar --> Items
   Button["Button (Atom)"]
@@ -41,7 +43,7 @@ flowchart LR
   ItemToolbar["ItemToolbar (Organism)"]
   ItemToolbar --> Items
   PageHeader["PageHeader (Layout)"]
-  PageHeader -->|"keepTitle=true"| Items
+  PageHeader -->|"title=Archive, keepTitle=true"| Items
   RoadmapView["RoadmapView (Page)"]
   RoadmapView --> Items
   SplitView["SplitView (Layout)"]
@@ -349,6 +351,34 @@ The palette while rows are checked: the same steps for all of them.
 
 Each value says how many items it changes. A pick is the one write of the bulk bar: the palette closes, the bar shows the result and Undo.
 
+### Archive
+
+#### Purpose
+
+The Archive view at `/archive`: the archived items in the table of List.
+
+#### Preview
+
+<Canvas of={Stories.stateArchive} />
+
+#### Decisions & Information
+
+The page is the items page with another body. It has no view switch, scope, Ready, saved views or "New item", and no status sections; without a sort the last changed item stands first. Its rows come from a feed and store of their own, open only while the view shows. A row menu offers Copy and Unarchive.
+
+### ArchiveEmpty
+
+#### Purpose
+
+Nothing was archived yet.
+
+#### Preview
+
+<Canvas of={Stories.stateArchiveEmpty} />
+
+#### Decisions & Information
+
+None recorded.
+
 ## Accessibility
 
 Landmarks from the AppShell (`aside`, `banner`, `main`); the search box "Find an item or action" is the first stop of the top bar, `Mod+K` (and `:` outside a text field) opens the command palette from anywhere, `?` the legend and keys; one `h1`, "Items", from the PageHeader in both views. The view switch is a menu button named for the shown view ("View: List"); its menu is a radio group named View with the items List and Roadmap. In List the table is a `grid` named Items: the arrow keys move between rows, Enter or Space opens the item in the side sheet, which takes the focus at its title; closing it (Escape, Back or its close button) returns the focus to the row. A relation opened from the sheet gives the focus to the title of the new drawer; closing it gives the focus to the title of the drawer below. A spine is a button named "Back to" and the title of the step, and in the expanded view the steps of the path are buttons in a navigation named Path. On a phone the side sheet is a modal bottom sheet over the list.
@@ -386,6 +416,7 @@ In such a series a changed carried field asks before leaving, and a start from o
 ## URL and data
 
 - `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the stack of open items (`item=<id>&item=<id>`, the first step first; one `item` is the old single link).
+- `/archive?view=<…>&item=<id>`: the same parameters; `view` holds search, filters, sort and columns. The rows come from `itemChanged(onlyArchived: true)`.
 - `new=1` shows the form of a new item in place of the drawers, `parent=<id>` preselects its parent. "New item" in the title line, the keys `n` and `c` and "New child" in an item menu open it; a title and a type from the command palette travel in the history entry. After "Create" the entry becomes `item=<new id>`; with "Create another" ticked it stays the form, `parent=` follows the created item, and type, priority and tags travel in the history entry.
 - Page settings: `view=roadmap` or `view=waves` (no value is List), `hidedone=1`, `fold=0` and `progress=0` for the Roadmap view, `path=0` (no critical path) and `redundant=1` (redundant links drawn) for Waves. In Waves `scope` is the root of the board; each change of root or view is one Back step, a setting replaces the entry.
 - In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `ready=1` the quick filter Ready (the Blocked and Blocking fields are `f.blocked=Yes` and `f.blocking=Yes`; old links with `blocked=1` or `blocking=1` still read as those), `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.

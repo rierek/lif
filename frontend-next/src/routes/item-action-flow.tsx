@@ -113,9 +113,9 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     }
   };
   const router = useRouter();
-  const openSaid = (item: string) => {
+  const openSaid = (item: string | undefined) => {
     setSaid(null);
-    void router.navigate({ to: '.', ...openStep(latest.current.path, item) });
+    void router.navigate(item ? { to: '.', ...openStep(latest.current.path, item) } : { to: '/archive' });
   };
 
   const ran = useRef<ItemAsk>(undefined);

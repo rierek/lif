@@ -27,6 +27,8 @@ export const INTERACTIONS = [
   { id: 'app.theme', label: 'Theme', other: 'dark light colours', group: 'App', scope: 'app' },
   { id: 'go.items', label: 'Items', other: 'list backlog go to', group: 'Go to', scope: 'app' },
   { id: 'go.roadmap', label: 'Roadmap', other: 'view roadmap go to', group: 'Go to', scope: 'app' },
+  // Not "Archive" alone: in a search it would stand beside the action of that name.
+  { id: 'go.archive', label: 'Go to Archive', other: 'archived', group: 'Go to', scope: 'app' },
   { id: 'go.trash', label: 'Trash', other: 'deleted go to', group: 'Go to', scope: 'app' },
   { id: 'go.as-list', label: 'Show as list', other: 'view list switch', group: 'Go to', scope: 'app' },
   { id: 'go.as-roadmap', label: 'Show as roadmap', other: 'view roadmap switch', group: 'Go to', scope: 'app' },

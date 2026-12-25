@@ -19,8 +19,8 @@ export interface Said {
   message: string;
   /** A second line under it: the path of a file in the way. */
   detail?: string;
-  /** A way to look at what the message speaks of: the item `item` in its drawer. */
-  open?: { label: 'Open'; item: string };
+  /** A way to look at what the message speaks of: the item `item` in its drawer, without one the Archive view. */
+  open?: { label: 'Open' | 'Open archive'; item?: string };
   undo?: () => Promise<Said>;
 }
 
@@ -70,7 +70,11 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
     const of = written.length < targets.length ? `${written.length} of ${targets.length} items` : named(now);
     // The Undo of an Unarchive: "Restored" would not say where the item is now.
     const what = done === 'Restored' && archived ? `Archived ${of} again` : `${done} ${of}`;
-    return { message: `${what}.${rest}`, undo: done === 'Restored' ? undefined : () => move(now, !archived, 'Restored') };
+    return {
+      message: `${what}.${rest}`,
+      open: done === 'Archived' ? { label: 'Open archive' } : undefined,
+      undo: done === 'Restored' ? undefined : () => move(now, !archived, 'Restored')
+    };
   };
   targets.forEach(({ id }) => commandsRunning.add(id));
   try {

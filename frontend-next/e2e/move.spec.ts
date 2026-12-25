@@ -188,7 +188,7 @@ test.describe('move by menu', () => {
     await undo(page).click();
     await expect(said(page, 'Restored “Delta”.')).toBeVisible();
     await expect.poll(order(app, names)).toEqual(['Delta', 'Alpha', 'Bravo']);
-    await expect(app.items.drawer().getByRole('heading', { name: 'Plan' })).toBeFocused();
+    await expect(rowMenu(app, 'Delta')).toBeFocused();
   });
 
   test('a description with headings of its own leaves the focus to the title when a child leaves', async ({ lif, app, page }) => {
@@ -287,6 +287,7 @@ test.describe('move by menu', () => {
     await undo(page).click();
     await expect(said(page, 'Restored “Delta”.')).toBeVisible();
     await expect.poll(order(app, names)).toEqual(['Delta', 'Alpha', 'Bravo']);
+    await expect(rowMenu(app, 'Delta')).toBeFocused();
   });
 
   test('a child of an archived parent moves among its siblings, and the message names the parent', async ({ lif, app, page }) => {

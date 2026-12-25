@@ -12,17 +12,19 @@ function lost() {
 
 /**
  * Call before the write, while `opener` is still in its sheet. `back` runs once the screen shows what the write did and moves the focus
- * only when it is lost: to `to` (the opener), else, with `drawer`, to the title of the opener's sheet (of the sheet on top where that
- * one is gone), else to the list.
+ * only when it is lost: with `toButton` to the opener, or to the button of its name that the sheet drew anew for a row that came back;
+ * else, with `drawer`, to the title of that sheet (of the sheet on top where it is gone), else to the list.
  */
 export function focusReturn(opener: HTMLElement | null) {
   const sheet = opener?.closest(SHEET);
-  const title = () =>
-    sheet?.isConnected && !sheet.matches('[data-closed]') ? sheet.querySelector<HTMLElement>(TITLE) : [...document.querySelectorAll<HTMLElement>(TITLE)].at(-1);
-  const back = (id: string, drawer: boolean, to = opener) =>
+  const name = opener?.getAttribute('aria-label');
+  const open = () => (sheet?.isConnected && !sheet.matches('[data-closed]') ? sheet : undefined);
+  const title = () => open()?.querySelector<HTMLElement>(TITLE) ?? [...document.querySelectorAll<HTMLElement>(TITLE)].at(-1);
+  const button = () => (opener?.isConnected ? opener : name ? open()?.querySelector<HTMLElement>(`button[aria-label="${CSS.escape(name)}"]`) : undefined);
+  const back = (id: string, drawer: boolean, toButton = true) =>
     requestAnimationFrame(() => {
       if (!lost()) return;
-      const target = to?.isConnected ? to : drawer ? title() : undefined;
+      const target = (toButton ? button() : undefined) ?? (drawer ? title() : undefined);
       if (target) target.focus();
       else focusList(id);
     });

@@ -133,7 +133,7 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     void run(ids, focus, command).then((result) => {
       // A refusal leaves the item, and its sheet, where they are.
       const closed = result.undo !== undefined && ask.kind === 'archive' && latest.current.closeSheetOf(ids);
-      focus.back(ids[0]!, !closed && latest.current.path.length > 0, closed ? null : ask.opener);
+      focus.back(ids[0]!, !closed && latest.current.path.length > 0, !closed);
     });
   }, [ask]); // eslint-disable-line react-hooks/exhaustive-deps -- once per ask
 
@@ -143,9 +143,10 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     setUndoing(true);
     await run(said.ids, said.focus, said.undo);
     setUndoing(false);
-    // The Undo button is gone with this render: into the drawer that stayed open (the parent the Undo gave back), else to the row of the item.
+    // The Undo button is gone with this render: to the menu button of the row that is back, else into the drawer that stayed open, else to
+    // the row of the item.
     const parent = liveStore.getSnapshot().rows.get(id)?.parentId;
-    said.focus.back(id, latest.current.path.includes(id) || (!!parent && latest.current.path.includes(parent)), null);
+    said.focus.back(id, latest.current.path.includes(id) || (!!parent && latest.current.path.includes(parent)));
   };
 
   return (

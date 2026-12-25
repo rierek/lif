@@ -1,5 +1,7 @@
 // The pure part of the Board view: which cards stand in which column and lane, in what order, which of them are drawn, where the
-// keys go and how a card is named. It loads with the board (`routes/board-view.tsx`), never with the first page.
+// keys go, where a card may move and how it is named. It loads with the board (`routes/board-view.tsx`), never with the first page.
+import { CloseVerb } from '@/graphql/generated';
+import { allowed } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
 import { orderRows, sortItems, type OrderConfig } from '@/lib/order';
 import { groupByStatus, type GlyphEntry, type Workflow } from '@/lib/workflow';
@@ -390,6 +392,41 @@ export function keptTarget(before: readonly NavLane[], after: readonly NavLane[]
     if (head !== null && after.some((lane) => lane.head === head)) return head;
   }
   return firstTarget(after);
+}
+
+/** What a move of a card to one cell would do: nothing, be refused with a reason, or write (`complete`, `scrap`: by their dialog). */
+export type MoveTarget = { kind: 'same' } | { kind: 'refused' | 'write' | 'complete' | 'scrap'; text: string };
+
+/** The lane the card stands in. */
+export const laneOfCard = (lanes: readonly BoardLane[], id: string): BoardLane | undefined =>
+  lanes.find((lane) => lane.cells.some((cell) => cell.rows.some((row) => row.id === id)));
+
+/**
+ * The rule of a move, for the drop, the dimmed columns, Shift with an arrow and the words about them: a move changes the status
+ * only, so another lane refuses it.
+ */
+export function moveTarget(row: Row, from: BoardLane, to: BoardLane, status: GlyphEntry, workflow: Pick<Workflow, 'status'>): MoveTarget {
+  if (from.key !== to.key) {
+    const container = from.heading?.item?.type ?? to.heading?.item?.type;
+    const [stays, way] = container
+      ? [container, 'Move to parent…']
+      : [from.heading?.priority === undefined ? 'type' : 'priority', 'Edit'];
+    return { kind: 'refused', text: `The ${stays} stays. To change it, use “${way}”.` };
+  }
+  if (row.status === status.name) return { kind: 'same' };
+  if (!status.known) return { kind: 'refused', text: 'This status is not configured.' };
+  if (!status.closedBy) return { kind: 'write', text: `Set status to ${status.name}` };
+  const kind = status.closedBy === CloseVerb.Complete ? 'complete' : 'scrap';
+  const rule = allowed(`item.${kind}`, { status: row.status, finished: workflow.status(row.status).archive, container: false });
+  return rule === true ? { kind, text: kind === 'complete' ? 'Complete' : 'Scrap' } : { kind: 'refused', text: rule };
+}
+
+/** The next shown column of a configured status before or after that of `status`. */
+export function nextColumn(columns: readonly BoardColumn[], status: string, step: 1 | -1): GlyphEntry | undefined {
+  for (let at = columns.findIndex((column) => column.status.name === status) + step; at >= 0 && at < columns.length; at += step) {
+    if (columns[at]!.status.known) return columns[at]!.status;
+  }
+  return undefined;
 }
 
 /** The accessible name of a card: what it shows, and its status, which the column says to the eye. */

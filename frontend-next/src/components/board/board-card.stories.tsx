@@ -86,6 +86,14 @@ export const stateCardOpen: Story = {
   }
 };
 
+/** The place of a lifted card: a dashed frame and dim text, while the card is in the hand. */
+export const stateLifted: Story = {
+  args: { lifted: true, drag: {} },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('listitem')).toHaveAttribute('data-lifted');
+  }
+};
+
 /** A press anywhere on the card opens the item; the menu lies above and takes its own press. Title and menu are the two stops. */
 export const interactionOpen: Story = {
   play: async ({ canvasElement, args }) => {

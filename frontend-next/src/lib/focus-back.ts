@@ -18,8 +18,10 @@ function lost() {
 export function focusReturn(opener: HTMLElement | null) {
   const sheet = opener?.closest(SHEET);
   const name = opener?.getAttribute('aria-label');
+  // From a card of the Board the focus goes back to the card (`focusList`), never to the title of another item's drawer.
+  const onBoard = !!opener?.closest('[data-board]');
   const open = () => (sheet?.isConnected && !sheet.matches('[data-closed]') ? sheet : undefined);
-  const title = () => open()?.querySelector<HTMLElement>(TITLE) ?? [...document.querySelectorAll<HTMLElement>(TITLE)].at(-1);
+  const title = () => (onBoard ? undefined : (open()?.querySelector<HTMLElement>(TITLE) ?? [...document.querySelectorAll<HTMLElement>(TITLE)].at(-1)));
   const button = () => (opener?.isConnected ? opener : name ? open()?.querySelector<HTMLElement>(`button[aria-label="${CSS.escape(name)}"]`) : undefined);
   const back = (id: string, drawer: boolean, toButton = true) =>
     requestAnimationFrame(() => {
@@ -28,5 +30,5 @@ export function focusReturn(opener: HTMLElement | null) {
       if (target) target.focus();
       else focusList(id);
     });
-  return { title, back };
+  return { title, back, onBoard };
 }

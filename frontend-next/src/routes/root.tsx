@@ -49,18 +49,14 @@ export function Root() {
   const [help, setHelp] = useState<boolean>();
   const router = useRouter();
   // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
-  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null; at?: { id: string; step: 'parent' } } | null>(null);
-  const overlays = useMemo<AppOverlays>(
-    () => ({
-      openHelp: () => setHelp(true),
-      preloadHelp: () => void loadHelp(),
-      moveToParent: (id, from) => {
-        PaletteFlow.retry();
-        setPalette({ open: true, text: '', from, at: { id, step: 'parent' } });
-      }
-    }),
-    []
-  );
+  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null; at?: { id: string; step: 'parent' | 'status' } } | null>(null);
+  const overlays = useMemo<AppOverlays>(() => {
+    const openAt = (step: 'parent' | 'status') => (id: string, from: Element | null) => {
+      PaletteFlow.retry();
+      setPalette({ open: true, text: '', from, at: { id, step } });
+    };
+    return { openHelp: () => setHelp(true), preloadHelp: () => void loadHelp(), moveToParent: openAt('parent'), setStatus: openAt('status') };
+  }, []);
   const find = (text: string, from = document.activeElement) => {
     // After a load that failed, the next opening tries again.
     PaletteFlow.retry();

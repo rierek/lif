@@ -121,7 +121,7 @@ export interface ItemAction {
 }
 
 /** The entries of "Move" and "Move to parent…" (`move-actions.ts`). */
-export type MoveId = 'item.move' | 'item.first' | 'item.up' | 'item.down' | 'item.last' | 'item.unparent' | 'item.parent';
+export type MoveId = 'item.move' | 'item.first' | 'item.up' | 'item.down' | 'item.last' | 'item.unparent' | 'item.parent' | 'item.status';
 
 /** The actions of the item menu. */
 export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette' | 'item.new' | CopyId>;

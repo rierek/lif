@@ -191,7 +191,7 @@ export function ItemsPage() {
   // writes, and offers Undo after a delete or a move.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
   const { openHelp, preloadHelp, moveToParent } = useContext(AppOverlaysContext);
-  const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
+  const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null, onEnd?: (done: boolean) => void) => setAsk({ kind, id, opener, onEnd });
   // Why an item takes no Complete, Scrap or move now (its conflict, its form with changes, a move on its way): its sheet and the flow say, the menus read it.
   const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
   const reportOff = useCallback(

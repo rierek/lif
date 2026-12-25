@@ -22,7 +22,8 @@ import { useWorkflow } from '@/lib/workflow';
  * items. Complete, Scrap and Delete open their dialog; Archive, Unarchive and the moves write at once. A new object per ask, also for the same item.
  */
 export type ItemAsk = { opener: HTMLElement | null } & (
-  | { kind: 'complete' | 'scrap' | 'delete'; id: string }
+  /** `onEnd` hears how the Complete or Scrap dialog closed: with the item closed, or not. */
+  | { kind: 'complete' | 'scrap' | 'delete'; id: string; onEnd?: (done: boolean) => void }
   | { kind: 'archive'; ids: readonly string[] }
   | { kind: 'unarchive'; id: string; title?: string }
   | { kind: 'place'; id: string; position: Placement }
@@ -167,7 +168,19 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     <>
       {open?.kind === 'delete' && <ItemDeleteDialog id={open.id} onClose={giveBack(open.id)} onDeleted={deleted} />}
       {(open?.kind === 'complete' || open?.kind === 'scrap') && (
-        <ItemCloseDialog key={`${open.kind}:${open.id}`} id={open.id} kind={open.kind} onClose={giveBack(open.id)} onDone={giveBack(open.id)} />
+        <ItemCloseDialog
+          key={`${open.kind}:${open.id}`}
+          id={open.id}
+          kind={open.kind}
+          onClose={() => {
+            open.onEnd?.(false);
+            giveBack(open.id)();
+          }}
+          onDone={() => {
+            open.onEnd?.(true);
+            giveBack(open.id)();
+          }}
+        />
       )}
       {trashed && <TrashNotice key={trashed.count} item={trashed} onClose={closeNotice} onFailed={failed} />}
       {said && (

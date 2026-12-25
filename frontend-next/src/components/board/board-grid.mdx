@@ -24,8 +24,10 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   BoardGrid["BoardGrid (Molecule)"]:::self
+  Announce["Announce (Atom)"]
+  Announce --> BoardGrid
   BoardCard["BoardCard (Molecule)"]
-  BoardCard -->|"placed=true"| BoardGrid
+  BoardCard -->|"open=false, tabbable=false"| BoardGrid
   BoardFoot["BoardFoot (Molecule)"]
   BoardFoot --> BoardGrid
   Button["Button (Atom)"]
@@ -38,6 +40,8 @@ flowchart LR
   LaneHead --> BoardGrid
   StatusLabel["StatusLabel (Molecule)"]
   StatusLabel -->|"decorative=true"| BoardGrid
+  Text["Text (Atom)"]
+  Text -->|"variant=meta"| BoardGrid
   ItemBoard["ItemBoard (Organism)"]
   BoardGrid --> ItemBoard
   classDef self stroke-width:3px
@@ -138,6 +142,12 @@ A finished column that is cut ends with “20 of N, newest first” and the way 
 On a lane head left and right fold and unfold, Enter and Space too; the arrows go from a head into its lane and back.
 
 <Canvas of={Stories.interactionLanes} />
+
+A drag says start, target and end in a live region, with the title and the status. Every drag has the way of Shift with an arrow and of the menu.
+
+<Canvas of={Stories.interactionDrag} />
+
+<Canvas of={Stories.interactionDragRefused} />
 
 ## Properties
 

@@ -28,6 +28,8 @@ flowchart LR
   BlockedGlyph --> BoardCard
   Button["Button (Atom)"]
   Button -->|"appearance=link, size=small"| BoardCard
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| BoardCard
   ItemMenu["ItemMenu (Molecule)"]
   ItemMenu -->|"size=small"| BoardCard
   PriorityLabel["PriorityLabel (Molecule)"]
@@ -37,7 +39,7 @@ flowchart LR
   TypeGlyph["TypeGlyph (Molecule)"]
   TypeGlyph --> BoardCard
   BoardGrid["BoardGrid (Molecule)"]
-  BoardCard -->|"placed=true"| BoardGrid
+  BoardCard -->|"open=false, tabbable=false"| BoardGrid
   BoardList["BoardList (Molecule)"]
   BoardCard -->|"tabbable=true, placed=true"| BoardList
   classDef self stroke-width:3px
@@ -122,6 +124,20 @@ The item of the card is open in the drawer.
 #### Decisions & Information
 
 The inset ground and a ring in the dim text colour, so the mark is not a colour alone.
+
+### Lifted
+
+#### Purpose
+
+The card is in the hand: this is the place it left.
+
+#### Preview
+
+<Canvas of={Stories.stateLifted} />
+
+#### Decisions & Information
+
+A dashed frame and dim text, no opacity. Under a coarse pointer a card that can be dragged shows a grip left of its ID; a finger lifts it only there.
 
 ## Accessibility
 

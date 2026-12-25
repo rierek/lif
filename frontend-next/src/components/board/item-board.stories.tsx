@@ -47,7 +47,10 @@ const meta = {
     onShowAll: fn(),
     expanded: new Set<string>(),
     locked: false,
-    onEscape: fn(() => false)
+    onEscape: fn(() => false),
+    movable: true,
+    onMove: fn(),
+    onSetStatus: fn()
   },
   render: (args) => <Stateful {...args} />
 } satisfies Meta<typeof ItemBoard>;
@@ -119,5 +122,14 @@ export const stateNothingFound: Story = {
   args: { found: 0 },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText('No items found')).toBeInTheDocument();
+  }
+};
+
+/** A move that did not go through, above the board: a changed card can be moved again. */
+export const stateMoveRefused: Story = {
+  args: { banner: { message: '“Alpha”: Nothing was changed. The item changed on disk.', again: fn(), dismiss: fn() } },
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Apply again' }));
+    await expect(args.banner!.again).toHaveBeenCalled();
   }
 };

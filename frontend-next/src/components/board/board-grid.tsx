@@ -1,5 +1,19 @@
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type Active,
+  type Announcements,
+  type CollisionDetection,
+  type Over
+} from '@dnd-kit/core';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { BoardCard } from '@/components/board/board-card';
 import { BoardFoot } from '@/components/board/board-foot';
@@ -7,14 +21,33 @@ import type { BoardListProps } from '@/components/board/board-list';
 import { LaneHead } from '@/components/board/lane-head';
 import { StatusLabel } from '@/components/item/status-label';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
+import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
 import { GroupLabel } from '@/components/ui/group-label';
 import { Icon } from '@/components/ui/icon';
-import { CELL_PAD, drawnIndices, LANE_GAP, laneLayout, nextTarget, PITCH, shownRows, visibleRange, type NavLane } from '@/lib/board';
+import { Text } from '@/components/ui/text';
+import {
+  CELL_PAD,
+  drawnIndices,
+  LANE_GAP,
+  laneLayout,
+  moveTarget,
+  nextColumn,
+  nextTarget,
+  PITCH,
+  shownRows,
+  visibleRange,
+  type BoardColumn,
+  type BoardLane,
+  type MoveTarget,
+  type NavLane
+} from '@/lib/board';
 import { interaction, type InteractionId } from '@/lib/interactions';
 import type { Row } from '@/lib/live-store';
 import { boardPlaces, keyOf, targetOf, useBoardFocus } from '@/lib/use-board-focus';
+import { versionOf, type Drop } from '@/lib/use-card-move';
 import { useFold } from '@/lib/use-fold';
+import { useWorkflow } from '@/lib/workflow';
 
 export interface BoardGridProps extends BoardListProps {
   /** The lanes that start open, until a person folds or unfolds one. */
@@ -25,6 +58,67 @@ export interface BoardGridProps extends BoardListProps {
   picked?: string;
   /** Escape on a card: `true` when there was something to leave. */
   onEscape: () => boolean;
+  /** Cards can be dragged: off while nothing can be written. */
+  movable: boolean;
+  /** A card was dropped, or moved by Shift and an arrow. */
+  onMove: (drop: Drop) => void;
+  /** `s`: choose the status of the card, or of the container of a lane. */
+  onSetStatus: (id: string, opener: HTMLElement) => void;
+}
+
+/** A cell a card can be dropped on; `lane` is `null` for a column head, which means the own lane of the card. */
+interface Spot {
+  lane: string | null;
+  status: string;
+}
+
+/** The card in the hand, and the board as it was when it was lifted: it stays so until the drag ends. */
+interface Held {
+  row: Row;
+  lane: string;
+  seen: string;
+  columns: readonly BoardColumn[];
+  lanes: readonly BoardLane[];
+}
+
+const HEAD_SPOT = 'head\n';
+
+// dnd-kit types what a draggable and a droppable carry as anything: `DraggableCard` and `DropSpot` alone set it.
+const cardOf = (active: Active) => active.data.current as { row: Row; lane: string };
+const spotOf = (over: Over | null) => over?.data.current as Spot | undefined;
+
+/** A mouse or pen lifts a card anywhere on it, a finger only at its grip, so elsewhere it scrolls; the menu never lifts. */
+class CardSensor extends PointerSensor {
+  static override activators = [
+    {
+      eventName: 'onPointerDown' as const,
+      handler: ({ nativeEvent: event, currentTarget }: ReactPointerEvent) => {
+        const target = event.target as Element;
+        // The open menu is drawn elsewhere, but its events still bubble through the card.
+        if (!event.isPrimary || event.button !== 0 || !currentTarget.contains(target) || target.closest('button:not([data-board-target])')) return false;
+        return event.pointerType !== 'touch' || target.closest('[data-grip]') !== null;
+      }
+    }
+  ];
+}
+
+function DraggableCard({ lane, movable, ...card }: ComponentProps<typeof BoardCard> & { lane: string; movable: boolean }) {
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: card.row.id, data: { row: card.row, lane }, disabled: !movable });
+  return <BoardCard {...card} nodeRef={setNodeRef} drag={movable ? listeners : undefined} lifted={isDragging} />;
+}
+
+/** A drop target: `verdict` is what a drop of the lifted card would do here. */
+function DropSpot({ spot, verdict, over, className = '', ...props }: ComponentProps<'div'> & { spot: Spot; verdict?: MoveTarget; over: boolean }) {
+  const { setNodeRef } = useDroppable({ id: `${spot.lane ?? 'head'}\n${spot.status}`, data: spot });
+  const look =
+    verdict?.kind === 'refused'
+      ? 'bg-canvas **:text-text-dim'
+      : over && verdict && verdict.kind !== 'same'
+        ? 'bg-inset outline-2 -outline-offset-2 outline-brand'
+        : spot.lane === null
+          ? ''
+          : 'bg-group';
+  return <div ref={setNodeRef} data-verdict={verdict?.kind} data-over={over || undefined} className={`${className} ${look}`} {...props} />;
 }
 
 const KEYS: readonly InteractionId[] = ['board.column', 'board.across', 'board.ends', 'board.open', 'board.escape'];
@@ -41,8 +135,14 @@ const GAP = 0.5;
  * or lane head; the arrows, Home and End move it, also to a card that was not drawn, and the focus stays on the item when the board
  * changes.
  */
-export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onShowAll, expanded, locked, picked, onEscape }: BoardGridProps) {
+export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, menu, openId, onOpen, onShowAll, expanded, locked, picked, onEscape, movable, onMove, onSetStatus }: BoardGridProps) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const workflow = useWorkflow();
+  const [held, setHeld] = useState<Held | null>(null);
+  const [over, setOver] = useState<Spot | null>(null);
+  const [edge, setEdge] = useState('');
+  const columns = held?.columns ?? liveColumns;
+  const lanes = held?.lanes ?? liveLanes;
   const room = useRoomBelow(box, LEAST);
   // The view of the box in rem: `step` counts the whole card pitches scrolled, so a scroll renders only when one has passed.
   const [view, setView] = useState(() => ({ step: 0, height: window.innerHeight / 16, width: 0 }));
@@ -85,6 +185,13 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
 
   // A lane starts open or folded when it first stands on the board; a later change of its cards never folds it under the reader.
   const starts = useRef(new Map<string, boolean>());
+  /** What a drop of `row`, lifted in `lane`, would do on `spot`. */
+  const verdictOf = (row: Row, lane: string, spot: Spot) => {
+    const from = lanes.find(({ key }) => key === lane)!;
+    return moveTarget(row, from, spot.lane === null ? from : lanes.find(({ key }) => key === spot.lane)!, workflow.status(spot.status), workflow);
+  };
+  const verdict = (spot: Spot) => (held ? verdictOf(held.row, held.lane, spot) : undefined);
+  const isOver = (spot: Spot) => over !== null && over.lane === spot.lane && over.status === spot.status;
   if (!locked) for (const { key } of lanes) if (!starts.current.has(key)) starts.current.set(key, expanded.has(key));
   const folds = useFold(new Set([...starts.current].flatMap(([key, open]) => (open ? [key] : []))), locked);
   // The cells of lanes that show all their cards, as `lane\nstatus`.
@@ -153,10 +260,30 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
     target?.focus({ preventScroll: true });
     target?.closest('[data-board-key]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
+  /** Shift and an arrow: one shown column, in the own lane. */
+  const shift = (id: string, step: 1 | -1, opener: HTMLElement) => {
+    const lane = lanes.find((each) => each.cells.some((cell) => cell.rows.some((row) => row.id === id)))!;
+    const row = lane.cells.flatMap((cell) => cell.rows).find((each) => each.id === id)!;
+    const status = nextColumn(columns, row.status, step);
+    setEdge(status ? '' : `No column to the ${step > 0 ? 'right' : 'left'}.`);
+    if (status) onMove({ card: row, patch: { status: status.name }, place: { lane: lane.key }, seen: versionOf(row), opener });
+  };
   const onKeyDown = (event: KeyboardEvent) => {
-    const from = event.target as Element;
-    if (!from.hasAttribute('data-board-target') || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const from = event.target as HTMLElement;
+    if (held || !from.hasAttribute('data-board-target') || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = keyOf(from)!;
+    if (interaction('board.shift').keys!.includes(`Shift+${event.key}`) && event.shiftKey) {
+      event.preventDefault();
+      if (!key.startsWith('#') && !event.repeat) shift(key, event.key === 'ArrowRight' ? 1 : -1, from);
+      return;
+    }
+    if (event.shiftKey) return;
+    if (interaction('board.status').keys!.includes(event.key)) {
+      event.preventDefault();
+      const id = key.startsWith('#') ? lanes.find((lane) => `#${lane.key}` === key)?.heading?.item?.id : key;
+      if (id && !event.repeat) onSetStatus(id, from);
+      return;
+    }
     // On a lane head left and right fold and unfold, never by a held key.
     if (key.startsWith('#') && interaction('board.fold').keys!.includes(event.key)) {
       event.preventDefault();
@@ -187,6 +314,56 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${COLUMN}rem, 1fr))` };
   const scrolled = view.step * PITCH;
 
+  const sensors = useSensors(useSensor(CardSensor, { activationConstraint: { distance: 4 } }));
+  // Only what a person sees takes a drop. The column heads stick, so their place is read at each move, not where they were.
+  const collide: CollisionDetection = (args) => {
+    const at = args.pointerCoordinates;
+    const within = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return at!.x >= rect.left && at!.x <= rect.right && at!.y >= rect.top && at!.y <= rect.bottom;
+    };
+    if (!at || !box || !within(box)) return [];
+    const head = heads().findIndex(within);
+    return head < 0 ? pointerWithin(args).filter((hit) => !String(hit.id).startsWith(HEAD_SPOT)) : [{ id: `${HEAD_SPOT}${columns[head]!.status.name}` }];
+  };
+  const drop = () => {
+    setHeld(null);
+    setOver(null);
+  };
+  // Escape ends the drag and nothing else: the drawer and the search stay (the sensor cancels, this claims the press).
+  const dragging = held !== null;
+  useEffect(() => {
+    if (!dragging) return;
+    const claim = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') event.preventDefault();
+    };
+    window.addEventListener('keydown', claim, true);
+    return () => window.removeEventListener('keydown', claim, true);
+  }, [dragging]);
+  const name = (row: Row) => `“${row.title}”`;
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => {
+      const { row } = cardOf(active);
+      return `Picked up ${name(row)}, ${row.status}.`;
+    },
+    onDragOver: ({ active, over }) => {
+      const spot = spotOf(over);
+      if (!spot) return undefined;
+      const { row, lane } = cardOf(active);
+      const found = verdictOf(row, lane, spot);
+      return `${name(row)} over ${spot.status}. ${found.kind === 'same' ? 'Its own column.' : found.text}`;
+    },
+    onDragEnd: ({ active, over }) => {
+      const { row, lane } = cardOf(active);
+      const spot = spotOf(over);
+      const found = spot && verdictOf(row, lane, spot);
+      if (!found || found.kind === 'same') return `${name(row)} stays in ${row.status}.`;
+      return found.kind === 'refused' ? `${name(row)} stays in ${row.status}. ${found.text}` : `${name(row)} dropped on ${spot.status}.`;
+    },
+    onDragCancel: ({ active }) => `Move of ${name(cardOf(active).row)} cancelled.`
+  };
+  const handText = held && over ? verdict(over) : undefined;
+
   // A hint names the columns off one side and leads there. It floats in a lower corner: it takes no room, so nothing jumps, and it
   // covers no column head. For the pointer: the arrows of the board reach every column, and the focus stays where it is.
   const hint = (side: 'left' | 'right') => {
@@ -214,7 +391,30 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   };
 
   return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={collide}
+      accessibility={{ announcements, screenReaderInstructions: { draggable: '' } }}
+      onDragStart={({ active }) => {
+        const { row, lane } = cardOf(active);
+        setHeld({ row, lane, seen: versionOf(row), columns, lanes });
+        setCurrent(row.id);
+      }}
+      onDragOver={({ over }) => setOver(spotOf(over) ?? null)}
+      onDragCancel={drop}
+      onDragEnd={({ over }) => {
+        const spot = spotOf(over);
+        drop();
+        if (!held || !spot || !box) return;
+        const found = verdictOf(held.row, held.lane, spot);
+        const opener = targetOf(box, held.row.id) as HTMLElement;
+        onMove({ card: held.row, patch: { status: spot.status }, place: { lane: spot.lane ?? held.lane }, seen: held.seen, opener });
+        // The card stands in its new column at once: it takes the focus there. A dialog takes it for itself.
+        if (found.kind === 'write') requestAnimationFrame(() => go(held.row.id));
+      }}
+    >
     <section aria-label="Board">
+      <Announce>{edge}</Announce>
       <div className="relative">
       {hint('left')}
       {hint('right')}
@@ -239,15 +439,28 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
       >
         {/* A wider board keeps room at its end, so the last card scrolls clear of the hints. */}
         <div className={`flex min-h-full flex-col px-1.5 ${wide ? 'pb-11' : 'pb-1.5'}`} style={{ minWidth: `${columns.length * COLUMN + (columns.length - 1) * GAP + 0.75}rem` }}>
-          <div className="sticky top-0 z-40 grid shrink-0 items-center gap-x-2 bg-canvas" style={{ ...template, height: `${HEAD}rem` }}>
-            {columns.map(({ status, count }) => (
-              <div key={status.name} data-testid="board-head" className="min-w-0 truncate px-2" title={status.known ? undefined : 'This status is not configured.'}>
-                <GroupLabel count={count}>
-                  <StatusLabel status={status.name} dim={!status.known} decorative />
-                </GroupLabel>
-                {!status.known && <span className="sr-only">This status is not configured.</span>}
-              </div>
-            ))}
+          <div className="sticky top-0 z-40 grid shrink-0 items-stretch gap-x-2 bg-canvas" style={{ ...template, height: `${HEAD}rem` }}>
+            {columns.map(({ status, count }) => {
+              const spot = { lane: null, status: status.name };
+              return (
+                <DropSpot
+                  key={status.name}
+                  spot={spot}
+                  verdict={verdict(spot)}
+                  over={isOver(spot)}
+                  data-testid="board-head"
+                  className="flex min-w-0 items-center rounded-md px-2"
+                  title={status.known ? undefined : 'This status is not configured.'}
+                >
+                  <span className="min-w-0 truncate">
+                    <GroupLabel count={count}>
+                      <StatusLabel status={status.name} dim={!status.known} decorative />
+                    </GroupLabel>
+                  </span>
+                  {!status.known && <span className="sr-only">This status is not configured.</span>}
+                </DropSpot>
+              );
+            })}
           </div>
           {lanes.map((lane, l) => {
             const { heading } = lane;
@@ -271,11 +484,12 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                     {columns.map(({ status }, c) => {
                       const rows = cells[l]![c]!;
                       const total = lane.cells[c]!.rows.length;
-                      const pinned = [stop, openId].map((id) => (id ? ids[l]![c]!.indexOf(id) : -1));
+                      const pinned = [stop, openId, held?.row.id].map((id) => (id ? ids[l]![c]!.indexOf(id) : -1));
+                      const spot = { lane: lane.key, status: status.name };
                       const id = cellId(lane.key, status.name);
                       const top = heading ? layout[l]!.cards : HEAD + CELL_PAD;
                       return (
-                        <div key={status.name} data-testid="board-cell" className="min-w-0 rounded-md bg-group px-1.5" style={{ paddingTop: `${CELL_PAD}rem` }}>
+                        <DropSpot key={status.name} spot={spot} verdict={verdict(spot)} over={isOver(spot)} data-testid="board-cell" className="min-w-0 rounded-md px-1.5" style={{ paddingTop: `${CELL_PAD}rem` }}>
                           {rows.length > 0 && (
                             <ul
                               aria-label={`${status.name}${heading ? ` in “${heading.label}”` : ''}, ${total} ${total === 1 ? 'card' : 'cards'}`}
@@ -285,8 +499,10 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                               {drawnIndices(visibleRange(top, rows.length, scrolled, view.height + PITCH), pinned).map((i) => {
                                 const row = rows[i]!;
                                 return (
-                                  <BoardCard
+                                  <DraggableCard
                                     key={row.id}
+                                    lane={lane.key}
+                                    movable={movable}
                                     row={row}
                                     parent={row.parentId === lane.key ? undefined : parentOf(row)}
                                     open={row.id === openId}
@@ -317,7 +533,7 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                               />
                             </div>
                           )}
-                        </div>
+                        </DropSpot>
                       );
                     })}
                   </div>
@@ -328,6 +544,22 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
         </div>
       </div>
       </div>
+      {/* Last in the board, so a search for a card by its ID finds the one in its column first. */}
+      <DragOverlay dropAnimation={null}>
+        {held && (
+          <div aria-hidden inert className="cursor-grabbing" data-testid="board-hand">
+            <ul className="rounded-md shadow-lg">
+              <BoardCard row={held.row} parent={held.row.parentId === held.lane ? undefined : parentOf(held.row)} open={false} tabbable={false} actions={[]} onOpen={onOpen} index={0} of={1} />
+            </ul>
+            {handText && handText.kind !== 'same' && (
+              <div className="mt-1 w-fit max-w-full rounded-md border border-border-strong bg-canvas px-2 py-1 shadow-md">
+                <Text variant="meta">{handText.text}</Text>
+              </div>
+            )}
+          </div>
+        )}
+      </DragOverlay>
     </section>
+    </DndContext>
   );
 }

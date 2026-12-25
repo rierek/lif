@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Row } from '@/lib/live-store';
 import { buildWorkflow } from '@/lib/workflow';
 import { items, workflow as data } from '@/testing/items';
-import { buildBoard, cardName, CAP, CELL_PAD, drawnIndices, FOOT, keptTarget, LANE_CAP, LANE_GAP, LANE_HEAD, laneLayout, nextTarget, PITCH, shownRows, visibleRange, type Board, type BoardSettings, type NavLane } from './board';
+import { buildBoard, cardName, CAP, CELL_PAD, drawnIndices, FOOT, keptTarget, LANE_CAP, LANE_GAP, LANE_HEAD, laneLayout, moveTarget, nextColumn, nextTarget, PITCH, shownRows, visibleRange, type Board, type BoardSettings, type NavLane } from './board';
 
 const workflow = buildWorkflow(data);
 const base = items.find((row) => row.id === 'demo-t010')!;
@@ -236,5 +236,43 @@ describe('the name of a card', () => {
     expect(cardName(row('demo-poster', { title: 'Print the poster', priority: 'high' }), workflow, { blocked: true, parent: 'Fair' })).toBe(
       'Print the poster, todo, task demo-poster, high priority, blocked, in “Fair”'
     );
+  });
+});
+
+describe('moveTarget', () => {
+  const epics = [row('one', { type: 'epic' }), row('two', { type: 'epic' })];
+  const rows = [...epics, row('open', { parentId: 'one' }), row('done', { status: 'completed', parentId: 'two' }), row('odd', { status: 'waiting', parentId: 'one' })];
+  const lanesOf = (group: string | null) => board(rows, rows, { group }).lanes;
+  const to = (card: string, status: string, group: string | null = null, lane?: number) => {
+    const lanes = lanesOf(group);
+    const from = lanes.find((each) => each.cells.some((cell) => cell.rows.some((r) => r.id === card)))!;
+    return moveTarget(rows.find((r) => r.id === card)!, from, lane === undefined ? from : lanes[lane]!, workflow.status(status), workflow);
+  };
+
+  it('writes an open status, asks the dialog for a closing one and does nothing on the own column', () => {
+    expect(to('open', 'in-progress')).toEqual({ kind: 'write', text: 'Set status to in-progress' });
+    expect(to('open', 'completed')).toEqual({ kind: 'complete', text: 'Complete' });
+    expect(to('open', 'scrapped')).toEqual({ kind: 'scrap', text: 'Scrap' });
+    expect(to('open', 'todo')).toEqual({ kind: 'same' });
+  });
+
+  it('refuses a status that is not configured and closing a finished card', () => {
+    expect(to('open', 'waiting')).toEqual({ kind: 'refused', text: 'This status is not configured.' });
+    expect(to('done', 'scrapped')).toEqual({ kind: 'refused', text: 'This item is already completed.' });
+    expect(to('odd', 'todo')).toEqual({ kind: 'write', text: 'Set status to todo' });
+  });
+
+  it('refuses another lane with the way out that the grouping has', () => {
+    const other = (group: string) => lanesOf(group).findIndex((lane) => !lane.cells.some((cell) => cell.rows.some((r) => r.id === 'open')));
+    expect(to('open', 'draft', 'epic', other('epic'))).toEqual({ kind: 'refused', text: 'The epic stays. To change it, use “Move to parent…”.' });
+    const byPriority = board([row('open'), row('high', { priority: 'high' })], undefined, { group: 'priority' }).lanes;
+    expect(moveTarget(row('open'), byPriority[1]!, byPriority[0]!, workflow.status('draft'), workflow)).toEqual({ kind: 'refused', text: 'The priority stays. To change it, use “Edit”.' });
+  });
+
+  it('steps over a column whose status is not configured', () => {
+    const { columns } = board(rows);
+    expect(nextColumn(columns, 'todo', 1)?.name).toBe('draft');
+    expect(nextColumn(columns, 'scrapped', 1)).toBeUndefined();
+    expect(nextColumn(columns, 'in-progress', -1)).toBeUndefined();
   });
 });

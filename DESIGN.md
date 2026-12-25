@@ -89,3 +89,4 @@ Exception: the tags of an item are round pills (Badge `appearance="pill"`, TagLi
 - [Toolbar](frontend-next/src/design/conventions/toolbar.mdx): one compact toolbar on every list page, its fixed control order, the view settings cog and the one reset.
 - [Copy an item](frontend-next/src/design/conventions/copy-item.mdx): the formats of the TUI yank in the menu, the palette and the `y` chord.
 - [Draw a dependency](frontend-next/src/design/conventions/draw-dependency.mdx): blocker first, waiting item second, by key, click, tap or drag; refusals, Undo and the touch targets.
+- [Move a card](frontend-next/src/design/conventions/move-a-card.mdx): drag, keys and menu on the Board, where a card may go, Undo and archive.

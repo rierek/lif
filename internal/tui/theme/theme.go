@@ -56,6 +56,9 @@ var (
 	// Hint = Hinweis/Erklärung (Labels, Sub-Label, Shortcuts, Placeholder,
 	// inaktive Tabs). subtext1, weil subtext0 in Latte unter 4.5:1 liegt.
 	Hint lipgloss.Color
+
+	// Light reports a light flavour (latte) for renderers with own colours.
+	Light bool
 )
 
 // Styles built from the palette above; rebuildStyles refreshes them.
@@ -100,6 +103,7 @@ func Apply(t ui.Theme) {
 	} {
 		*c = lipgloss.Color(t.Hex(tone))
 	}
+	Light = t.Name == "latte"
 	rebuildStyles()
 }
 

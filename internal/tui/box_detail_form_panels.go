@@ -39,6 +39,9 @@ func glowRender(md string, width int) string {
 		w = 80
 	}
 	style := "dark"
+	if theme.Light {
+		style = "light"
+	}
 	if lipgloss.ColorProfile() == termenv.Ascii {
 		style = "notty"
 	}

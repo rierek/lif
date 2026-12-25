@@ -97,6 +97,18 @@ test.describe('start', () => {
     await expect(page.locator('[data-slot="result"]')).toContainText('7');
   });
 
+  test('in progress shows 3 containers, blocked 5 items, each with a way to the rest', async ({ lif, app, page }) => {
+    const blocker = await lif.create('Blocker', { type: 'task', status: 'todo' });
+    for (let i = 1; i <= 4; i++) await lif.create(`Child ${i}`, { type: 'task', status: 'todo', parent: await lif.create(`Container ${i}`, { type: 'epic', status: 'in-progress' }) });
+    for (let i = 1; i <= 6; i++) lif.run(['update', await lif.create(`Waits ${i}`, { type: 'task', status: 'todo' }), '--blocked-by', blocker]);
+    await app.goto('/start');
+    await expect(rowsOf(page, 'Containers in progress')).toHaveCount(3);
+    await expect(page.getByRole('button', { name: 'Show all 4 in the list' })).toBeVisible();
+    await expect(section(page, 'Blocked').locator('[data-testid="item-row"]')).toHaveCount(5);
+    await page.getByRole('button', { name: 'Show all blocked items in the list' }).click();
+    await expect(page.locator('[data-slot="result"]')).toContainText('6');
+  });
+
   test('a row opens the drawer on Start and closing it returns the focus to that row', async ({ lif, app, page }) => {
     const { work } = await seed(lif);
     await app.goto('/start');
@@ -243,7 +255,8 @@ test.describe('start: changed since the last visit', () => {
     await app.goto('/start');
     const rows = rowsOf(page, 'Changed');
     await expect(rows).toHaveCount(1);
-    await rows.first().focus();
+    if (test.info().project.name === 'phone') await rows.first().focus();
+    else await rows.first().hover();
     await lif.create('Just now', { type: 'task', status: 'todo' });
     await expect(changed(page).getByRole('heading')).toContainText('(2)');
     await expect(rows).toHaveCount(1);

@@ -85,6 +85,9 @@ export const varNoProgress: Story = {
 export const varLeafSets: Story = {
   parameters: { source: manyOdd },
   play: async ({ canvasElement }) => {
+    // A row that stands for no item (a group, a folded run, a set of leaves) has no number of the core: no bar.
+    const others = within(canvasElement).getAllByTestId('roadmap-group');
+    for (const other of others) await expect(within(other).queryByRole('progressbar')).toBeNull();
     const grid = within(canvasElement).getByRole('treegrid', { name: 'Roadmap' });
     const sets = within(grid).getAllByTestId('roadmap-group').filter((r) => / · 5 \(5 open\)/.test(r.textContent ?? ''));
     await expect(sets).toHaveLength(1);

@@ -32,6 +32,13 @@ type Response struct {
 	Error    string       `json:"error,omitempty"`
 	Code     string       `json:"code,omitempty"`
 	Path     string       `json:"path,omitempty"`
+	Refused  []Refusal    `json:"refused,omitempty"`
+}
+
+// Refusal names one item of a command over many that was left as it is, with the reason.
+type Refusal struct {
+	ID    string `json:"id"`
+	Error string `json:"error"`
 }
 
 // JSON outputs a response as JSON to stdout.
@@ -122,6 +129,14 @@ func PartialFailure(items []*item.Item, code string, err error) error {
 		Code:    code,
 	})
 	return &emittedError{message: message}
+}
+
+// Refused outputs a failed response of a command that went on past the items it
+// was refused: count items were done, as message says, refused lists the others
+// and failure is the error text.
+func Refused(count int, message, failure, code string, refused []Refusal) error {
+	_ = JSON(Response{Count: count, Message: message, Error: failure, Code: code, Refused: refused})
+	return &emittedError{message: failure}
 }
 
 // emittedError marks an error whose machine-readable document has already

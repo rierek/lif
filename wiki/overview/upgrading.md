@@ -32,6 +32,7 @@ Each entry lists the old form, the new form and the migration step. Work through
 | Old form | New form | Migration step |
 | --- | --- | --- |
 | `archiveItem(id)` moved an item of any status | only an item with an archive status moves; a worktree version, an unsaved item or an existing file of that name in `archive/` refuses the move with `VALIDATION_ERROR` | Complete or scrap the item first. |
+| `lif archive` moved every finished item or stopped at the first failure | it goes on past a refused item (the rules above), prints how many it archived and each refused one with its reason, and exits non-zero; with `--json` the answer carries `count` and `refused: [{id, error}]` | A script that expects all or nothing checks the exit code. |
 | `pkg/itemcore`: `Archive(id)`, `Unarchive(id)` | `Archive(id, ifMatch)`, `Unarchive(id, ifMatch)`, under the rules above | Pass `nil` to move without an etag check. |
 | `pkg/itemcore`: `LoadAndUnarchive(id)` | removed | Call `Unarchive(id, nil)`, then `Get(id)`. |
 

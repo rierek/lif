@@ -26,6 +26,19 @@ function creates(page: Page) {
   return sent;
 }
 
+/** Holds every `createItem` until `release` is called. */
+async function holdCreate(page: Page, refuse = false) {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/graphql/, async (route) => {
+    if (!isCreate(route.request())) return route.fallback();
+    await gate;
+    if (refuse) return route.fulfill({ json: { errors: [{ message: 'the disk is full' }], data: null } });
+    return route.fallback();
+  });
+  return release;
+}
+
 async function open(app: App, path = '/items?new=1') {
   await app.goto(path);
   await expect(title(app)).toBeFocused();
@@ -567,19 +580,6 @@ test.describe('the command palette starts a new item', () => {
 });
 
 test.describe('leaving, waiting and changing the list around the form', () => {
-  /** Holds every `createItem` until `release` is called. */
-  async function holdCreate(page: Page, refuse = false) {
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => (release = resolve));
-    await page.route(/\/api\/graphql/, async (route) => {
-      if (!isCreate(route.request())) return route.fallback();
-      await gate;
-      if (refuse) return route.fulfill({ json: { errors: [{ message: 'the disk is full' }], data: null } });
-      return route.fallback();
-    });
-    return release;
-  }
-
   for (const refuse of [false, true])
     test(`left during a slow create: the answer is told and the page stays (${refuse ? 'refused' : 'created'})`, async ({ page, lif, app }) => {
       const release = await holdCreate(page, refuse);
@@ -772,5 +772,167 @@ test.describe('leaving, waiting and changing the list around the form', () => {
     await page.getByRole('button', { name: 'New item', exact: true }).first().click();
     await expect(title(app)).toBeFocused();
     expect(await title(app).evaluate((box) => [box.matches(':focus-visible'), getComputedStyle(box).outlineStyle])).toEqual([true, 'solid']);
+  });
+});
+
+test.describe('create several items in a row', () => {
+  const another = (app: App) => form(app).getByRole('checkbox', { name: 'Create another' });
+  const line = (app: App) => form(app).locator('[aria-live="polite"][aria-atomic]');
+
+  test('a series keeps type, priority, parent and tags; one press makes one item; Back does not walk through old forms', async ({ page, lif, app }) => {
+    const epic = await lif.create('Sync engine', { type: 'epic' });
+    await lif.create('Tagged', { tags: ['server'] });
+    const sent = creates(page);
+    await app.goto('/items');
+    await expect(app.items.row(/Sync engine/)).toBeVisible();
+    await page.evaluate((id) => history.pushState({}, '', `${location.pathname}?new=1&parent=${id}`), epic);
+    await expect(title(app)).toBeFocused();
+    await expect(another(app)).not.toBeChecked();
+    // Reached and ticked by keyboard: it stands before Create.
+    await cancel(app).focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(another(app)).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(another(app)).toBeChecked();
+
+    await app.edit.pick('Type', 'bug');
+    await app.edit.pick('Status', 'in-progress');
+    await app.edit.pick('Priority', 'high');
+    await form(app).getByRole('button', { name: 'Add tag' }).click();
+    await app.edit.tagField().fill('server');
+    await app.edit.option('server').click();
+    await editor(app).click();
+    await page.keyboard.type('Only of the first.');
+    await title(app).fill('First');
+    const release = await holdCreate(page);
+    await title(app).press('Enter');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ControlOrMeta+s');
+    release();
+
+    await expect(line(app)).toContainText('“First”');
+    await expect(title(app)).toHaveValue('');
+    await expect(title(app)).toBeFocused();
+    await expect(another(app)).toBeChecked();
+    await expect(editor(app)).not.toContainText('Only of the first.');
+    for (const [field, value] of [['Type', 'bug'], ['Status', 'todo'], ['Priority', 'high']]) await expect(app.edit.menuButton(field!)).toHaveAccessibleName(`${field}: ${value}`);
+    await expect(parentOf(app)).toContainText('Sync engine');
+    await title(app).fill('Second');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(line(app)).toContainText('“Second”');
+    await title(app).fill('Third');
+    await create(app).dblclick();
+    await expect(line(app)).toContainText('“Third”');
+
+    expect(sent).toHaveLength(3);
+    for (const name of ['First', 'Second', 'Third']) {
+      const made = await itemsTitled(lif, name);
+      expect(made).toHaveLength(1);
+      expect(made[0]).toMatchObject({ type: 'bug', priority: 'high', tags: ['server'], parentId: epic, status: name === 'First' ? 'in-progress' : 'todo' });
+      expect(made[0]!.body.trim()).toBe(name === 'First' ? 'Only of the first.' : '');
+    }
+    // Nothing typed: Back leaves without a question, and past all three forms at once.
+    await page.goBack();
+    await expect(form(app)).toHaveCount(0);
+    await expect(app.edit.discardDialog()).toHaveCount(0);
+    await expect(page).not.toHaveURL(/new=1|item=/);
+  });
+
+  test('"New child" goes on as "New child"; a changed parent is the one the next item keeps', async ({ page, lif, app }) => {
+    const first = await lif.create('Sync engine', { type: 'epic' });
+    const second = await lif.create('Search box', { type: 'epic' });
+    await app.goto(`/items?item=${first}`);
+    await app.items.drawer().getByRole('button', { name: /^Actions for / }).click();
+    await page.getByRole('menuitem', { name: 'New child' }).click();
+    await expect(form(app)).toHaveAccessibleName('New child');
+    await another(app).check();
+    await parentOf(app).getByRole('button', { name: 'Change parent' }).click();
+    await page.keyboard.type('Search');
+    await page.getByRole('option', { name: /Search box/ }).click();
+    await title(app).fill('Moved over');
+    await page.keyboard.press('Enter');
+    await expect(line(app)).toContainText('“Moved over”');
+    await expect(form(app)).toHaveAccessibleName('New child');
+    await expect(parentOf(app)).toContainText('Search box');
+    await expect(page).toHaveURL(new RegExp(`parent=${second}`));
+    // The ID in the line opens the item; nothing is typed, so nothing is asked.
+    const [made] = await itemsTitled(lif, 'Moved over');
+    await line(app).getByRole('button', { name: made!.id }).click();
+    await expect(app.items.drawerTitle('Moved over')).toBeVisible();
+    await expect(app.edit.discardDialog()).toHaveCount(0);
+  });
+
+  test('a refused write and a lost answer keep every entry, start no next item and take the created line away until the next create', async ({ page, lif, app }) => {
+    let answer: 'pass' | 'refuse' | 'lose' = 'pass';
+    await page.route(/\/api\/graphql/, (route) => {
+      if (!isCreate(route.request()) || answer === 'pass') return route.fallback();
+      return answer === 'lose' ? route.abort() : route.fulfill({ json: { errors: [{ message: 'tag server is not allowed' }], data: null } });
+    });
+    const sent = creates(page);
+    await open(app);
+    await another(app).check();
+    await app.edit.pick('Priority', 'low');
+    await title(app).fill('Before');
+    await page.keyboard.press('Enter');
+    await expect(line(app)).toContainText('“Before”');
+    await title(app).fill('Kept');
+    const kept = async () => {
+      await expect(title(app)).toHaveValue('Kept');
+      await expect(app.edit.menuButton('Priority')).toHaveAccessibleName('Priority: low');
+      await expect(another(app)).toBeChecked();
+      await expect(line(app)).toBeEmpty();
+    };
+    answer = 'refuse';
+    await page.keyboard.press('Enter');
+    await expect(message(app)).toContainText('tag server is not allowed');
+    await kept();
+    answer = 'lose';
+    await create(app).click();
+    await expect(message(app)).toContainText('No answer from the server.');
+    await kept();
+    expect(await itemsTitled(lif, 'Kept')).toHaveLength(0);
+
+    // Narrow: "Cancel" and "Create again" stay one pair, the box above them.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: 568 });
+    const [box, back, go] = await Promise.all([another(app), cancel(app), create(app)].map(async (part) => (await part.boundingBox())!));
+    expect(back!.y).toBe(go!.y);
+    expect(box!.y).toBeLessThan(go!.y);
+    await page.setViewportSize(size);
+
+    // The line does not come back for the send, only with the next item.
+    answer = 'pass';
+    const release = await holdCreate(page);
+    await create(app).click();
+    await expect(form(app).getByRole('status')).toContainText('Creating');
+    await expect(line(app)).toBeEmpty();
+    release();
+    await expect(line(app)).toContainText('“Kept”');
+    expect(sent).toHaveLength(4);
+  });
+
+  test('a reload keeps the created line, the ticked box and the carried fields, and they still ask nothing', async ({ page, lif, app }) => {
+    const epic = await lif.create('Sync engine', { type: 'epic' });
+    await lif.create('Tagged', { tags: ['server'] });
+    await open(app, `/items?new=1&parent=${epic}`);
+    await another(app).check();
+    await app.edit.pick('Type', 'bug');
+    await app.edit.pick('Priority', 'high');
+    await form(app).getByRole('button', { name: 'Add tag' }).click();
+    await app.edit.tagField().fill('server');
+    await app.edit.option('server').click();
+    await title(app).fill('Before the reload');
+    await title(app).press('Enter');
+    await expect(line(app)).toContainText('“Before the reload”');
+
+    await page.reload();
+    await expect(line(app)).toContainText('“Before the reload”');
+    await expect(another(app)).toBeChecked();
+    for (const [field, value] of [['Type', 'bug'], ['Priority', 'high']]) await expect(app.edit.menuButton(field!)).toHaveAccessibleName(`${field}: ${value}`);
+    await expect(form(app).getByRole('button', { name: 'Remove tag server' })).toBeVisible();
+    await expect(parentOf(app)).toContainText('Sync engine');
+    await cancel(app).click();
+    await expect(form(app)).toHaveCount(0);
+    await expect(app.edit.discardDialog()).toHaveCount(0);
   });
 });

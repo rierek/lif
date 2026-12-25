@@ -7,7 +7,7 @@ import * as Stories from './item-create-form.stories';
 
 ## Purpose
 
-The form of a new item: the fields of the edit form with Status and the ID prefix, and a foot with the state line, Cancel and "Create". It holds no write: the host gives the values and creates the item with all of them in one `createItem`.
+The form of a new item: the fields of the edit form with Status and the ID prefix, and a foot with the state line, "Create another", Cancel and "Create". It holds no write: the host gives the values and creates the item with all of them in one `createItem`.
 
 ## Preview
 
@@ -26,6 +26,8 @@ flowchart LR
   ItemCreateForm["ItemCreateForm (Organism)"]:::self
   Button["Button (Atom)"]
   Button -->|"appearance=link, appearance=primary"| ItemCreateForm
+  Checkbox["Checkbox (Atom)"]
+  Checkbox --> ItemCreateForm
   Form["Form (Layout)"]
   Form --> ItemCreateForm
   FormField["FormField (Molecule)"]
@@ -33,7 +35,7 @@ flowchart LR
   ItemFormFields["ItemFormFields (Organism)"]
   ItemFormFields --> ItemCreateForm
   Stack["Stack (Layout)"]
-  Stack -->|"align=start"| ItemCreateForm
+  Stack -->|"direction=row, align=start"| ItemCreateForm
   Text["Text (Atom)"]
   Text -->|"variant=meta, tone=danger"| ItemCreateForm
   TextField["TextField (Atom)"]
@@ -51,6 +53,7 @@ flowchart LR
 - A new parent is not created here: the create is one write, so the parent is an item that exists.
 - The ID prefix stands under "More"; empty means the prefix of the project.
 - Status is a field here; an item that exists changes its status in the head of its drawer.
+- "Create another" keeps the form open (D126); what the next item starts with is the host's, the form shows it.
 
 ## Variants
 
@@ -71,6 +74,20 @@ Nothing typed: Create is off and the foot says that a title is needed.
 #### Decisions & Information
 
 None recorded.
+
+### Created
+
+#### Purpose
+
+"Create another" is ticked and an item was just created: the form is ready for the next one.
+
+#### Preview
+
+<Canvas of={Stories.stateCreated} />
+
+#### Decisions & Information
+
+The line above the fields names the item and opens it. A refused create or a lost answer takes it away until the next create, so that it is not read as that one. It is a live region that is there before it has text, so the text is announced; the fields mount anew below it and the title takes the focus.
 
 ### Refused
 

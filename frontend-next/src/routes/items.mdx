@@ -373,10 +373,20 @@ Delete from the menu of a row (a dialog that names the links, then the row leave
 
 <Canvas of={Stories.interactionDeleteFromDrawer} />
 
+A series of new items with "Create another": the next form keeps type, priority, parent and tags, puts the focus in the title and names the item before; its link asks only when something is typed:
+
+<Canvas of={Stories.interactionCreateAnother} />
+
+In such a series a changed carried field asks before leaving, and a start from outside is a new form with the box off:
+
+<Canvas of={Stories.interactionCreateAnotherLeave} />
+
+<Canvas of={Stories.interactionCreateAnotherOutside} />
+
 ## URL and data
 
 - `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the stack of open items (`item=<id>&item=<id>`, the first step first; one `item` is the old single link).
-- `new=1` shows the form of a new item in place of the drawers, `parent=<id>` preselects its parent. "New item" in the title line, the keys `n` and `c` and "New child" in an item menu open it; a title and a type from the command palette travel in the history entry. After "Create" the entry becomes `item=<new id>`.
+- `new=1` shows the form of a new item in place of the drawers, `parent=<id>` preselects its parent. "New item" in the title line, the keys `n` and `c` and "New child" in an item menu open it; a title and a type from the command palette travel in the history entry. After "Create" the entry becomes `item=<new id>`; with "Create another" ticked it stays the form, `parent=` follows the created item, and type, priority and tags travel in the history entry.
 - Page settings: `view=roadmap` or `view=waves` (no value is List), `hidedone=1`, `fold=0` and `progress=0` for the Roadmap view, `path=0` (no critical path) and `redundant=1` (redundant links drawn) for Waves. In Waves `scope` is the root of the board; each change of root or view is one Back step, a setting replaces the entry.
 - In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `ready=1` the quick filter Ready (the Blocked and Blocking fields are `f.blocked=Yes` and `f.blocking=Yes`; old links with `blocked=1` or `blocking=1` still read as those), `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.
 - Data: the rows of the live store (`useSnapshot`, the `ItemChanged` subscription), the workflow (statuses, types, priorities) for sections, order, lines and done work, the blocked marks of the server. The side sheet loads the item body on open.

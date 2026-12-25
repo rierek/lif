@@ -4,6 +4,18 @@ import { test, expect } from './app';
 // The Waves view (`/items?view=waves&scope=<root>`, beans-hr5l): the children of one item where the server puts them, the ways in and
 // out, the states, the keys and focus, live change, and the list of a phone.
 
+/** Text React Flow alone writes into a script: what tells that its code was loaded, whatever the file is called. */
+const LIBRARY = 'react-flow__renderer';
+
+/** The scripts the page loads from now on; `withLibrary` says whether one of them holds React Flow. */
+function scriptsOf(page: Page) {
+  const texts: Promise<string>[] = [];
+  page.on('response', (response) => {
+    if (new URL(response.url()).pathname.endsWith('.js')) texts.push(response.text());
+  });
+  return { withLibrary: async () => (await Promise.all(texts)).some((text) => text.includes(LIBRARY)) };
+}
+
 type Lif = {
   create: (title: string, opts?: { status?: string; type?: string; parent?: string; blockedBy?: string }) => Promise<string>;
   run: (args: string[]) => string;
@@ -65,7 +77,7 @@ test.describe('waves on a desktop', () => {
     const brand = await card(page, ids.plan).locator('[data-card]').evaluate((el) => getComputedStyle(el).borderTopColor);
     await expect(critical).toHaveCSS('stroke', brand);
     await expect(plain).not.toHaveCSS('stroke', brand);
-    await expect(page.getByTestId('wave-line')).toContainText(/Critical path: \d items/);
+    await expect(page.getByTestId('wave-line')).toContainText('· Critical path');
     // An arrow is no button and takes no focus.
     await expect(page.locator('.react-flow__edge[role="button"], .react-flow__edge[tabindex]')).toHaveCount(0);
     // The arrows of the hovered card stand out, also those off the path.
@@ -316,6 +328,31 @@ test.describe('waves on a desktop', () => {
     await expect(card(page, ids.invite).getByTestId('blocked')).toHaveCount(0);
   });
 
+  test('items inside two cards that wait for each other in turn are no loop to repair', async ({ lif, app, page }) => {
+    const fair = await lif.create('Autumn fair', { type: 'epic' });
+    const stage = await lif.create('Stage programme', { type: 'feature', parent: fair });
+    const promotion = await lif.create('Promotion', { type: 'feature', parent: fair });
+    const acts = await lif.create('Confirm the acts', { parent: stage });
+    const date = await lif.create('Announce the date', { parent: promotion });
+    await lif.create('Print the programme', { parent: promotion, blockedBy: acts });
+    await lif.create('Set the running order', { parent: stage, blockedBy: date });
+    expect(lif.run(['check'])).toContain('No link issues found');
+    await app.goto(waves(fair));
+    await expect(page.getByTestId('waves-mutual')).toHaveText(/^Items inside “(Stage programme|Promotion)” and “(Stage programme|Promotion)” wait for each other\.$/);
+    await expect(page.getByTestId('waves-loop')).toHaveCount(0);
+    await expect(page.getByText(/Remove one of these links/)).toHaveCount(0);
+    // Both arrows are drawn, neither as an error; lifted links count for neither card.
+    await expect(page.locator('.react-flow__edge')).toHaveCount(2);
+    await expect(page.locator('.react-flow__edge[aria-label*="loop"], .react-flow__edge[aria-label*="redundant"]')).toHaveCount(0);
+    const danger = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--status-danger'));
+    for (const path of await page.locator('.react-flow__edge-path').all()) await expect(path).not.toHaveAttribute('style', new RegExp(`status-danger|${danger.trim()}`));
+    for (const id of [stage, promotion]) {
+      await expect(card(page, id)).toHaveAttribute('aria-label', /waits for 0, blocks 0(?!.*in a loop)/);
+      await expect(card(page, id).locator('[data-card]')).not.toHaveClass(/border-status-danger/);
+    }
+    await expect(page.getByTestId('wave-line')).not.toContainText('redundant');
+  });
+
   test('a layout that arrives while the board is dragged waits for the drop', async ({ lif, app, page }) => {
     const ids = await seed(lif);
     await app.goto(waves(ids.fair));
@@ -410,15 +447,15 @@ test.describe('waves on a desktop', () => {
 
   test('the first load of the items page asks for no code of the canvas', async ({ lif, app, page }) => {
     const ids = await seed(lif);
-    const scripts: string[] = [];
-    page.on('request', (request) => scripts.push(new URL(request.url()).pathname));
+    const scripts = scriptsOf(page);
     await app.goto('/items');
     await expect(app.items.row(/Spring fair/)).toBeVisible();
     await page.waitForLoadState('networkidle');
-    expect(scripts.filter((path) => path.includes('wave-canvas'))).toEqual([]);
+    expect(await scripts.withLibrary()).toBe(false);
     await app.goto(waves(ids.fair));
     await expect(card(page, ids.invite)).toBeVisible();
-    expect(scripts.filter((path) => path.includes('wave-canvas')).length).toBeGreaterThan(0);
+    // The other way round, so that the marker cannot go stale.
+    expect(await scripts.withLibrary()).toBe(true);
   });
 });
 
@@ -427,16 +464,20 @@ test.describe('waves on a phone', () => {
 
   test('shows the waves as a list and loads no canvas', async ({ lif, app, page }) => {
     const ids = await seed(lif);
-    const scripts: string[] = [];
-    page.on('request', (request) => scripts.push(new URL(request.url()).pathname));
+    const scripts = scriptsOf(page);
     await app.goto(waves(ids.fair));
     const list = page.getByTestId('wave-list');
     await expect(list.getByRole('heading')).toHaveText(['Wave 1(1)', 'Wave 2(2)', 'Wave 3(1)', 'Wave 4(1)', 'Not linked(1)']);
     // In words, not as an icon alone.
     await expect(list.getByRole('row', { name: /Sign up the stalls/ }).getByText('Critical path')).toBeVisible();
     await page.waitForLoadState('networkidle');
-    expect(scripts.filter((path) => path.includes('wave-canvas'))).toEqual([]);
+    expect(await scripts.withLibrary()).toBe(false);
     await expect(page.getByRole('button', { name: 'Zoom in' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Help (?)' }).click();
+    await expect(page.getByRole('dialog')).toContainText('It waits for an unfinished item.');
+    await expect(page.getByRole('dialog')).not.toContainText('Red frame');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await list.getByRole('row', { name: /Order the chairs/ }).click();
     await expect(page.getByRole('dialog')).toContainText('Order the chairs');
   });
@@ -444,7 +485,9 @@ test.describe('waves on a phone', () => {
   test('the line links to the parent, also after a deep link', async ({ lif, app, page }) => {
     const ids = await seed(lif);
     await app.goto(waves(ids.stalls));
-    await page.getByRole('navigation', { name: 'Above this item' }).getByRole('button', { name: 'Spring fair' }).click();
+    const parent = page.getByRole('navigation', { name: 'Above this item' }).getByRole('button', { name: 'Spring fair' });
+    expect((await parent.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await parent.click();
     await expect(page.getByTestId('wave-list').getByRole('row', { name: /Sign up the stalls/ })).toBeVisible();
   });
 });

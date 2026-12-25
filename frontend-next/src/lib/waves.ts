@@ -41,16 +41,14 @@ export function wavesOf(board: Board): Wave[] {
     .map(([column, nodes]) => ({ column, loose: loose && column === 0, title: loose && column === 0 ? 'Not linked' : `Wave ${loose ? column : column + 1}`, nodes }));
 }
 
-const columnsById = (board: Board) => new Map(board.nodes.map((node) => [node.item.id, node.column]));
-
-/** The links that close a loop: hidden, and not running to the right. Every other hidden link is redundant. */
-export function loopEdges(board: Board): Set<WaveEdge> {
-  const column = columnsById(board);
-  return new Set(board.edges.filter((edge) => edge.hidden && column.get(edge.to)! <= column.get(edge.from)!));
+/** The links the server hid to break a cycle: hidden, and not running to the right. Every other hidden link is redundant. */
+export function cutEdges({ nodes, edges }: Board): Set<WaveEdge> {
+  const column = new Map(nodes.map((node) => [node.item.id, node.column]));
+  return new Set(edges.filter((edge) => edge.hidden && column.get(edge.to)! <= column.get(edge.from)!));
 }
 
-/** How many links another chain already says: the hidden ones that close no loop. */
-export const redundantCount = (board: Board) => board.edges.filter((edge) => edge.hidden).length - loopEdges(board).size;
+/** How many links another chain already says: the hidden ones that break no cycle. */
+export const redundantCount = (board: Board) => board.edges.filter((edge) => edge.hidden).length - cutEdges(board).size;
 
 /** The line beside the root: "4 waves · 1 redundant", or "No dependencies yet". */
 export function summary(board: Board): string {
@@ -60,15 +58,10 @@ export function summary(board: Board): string {
   return `${waves} ${waves === 1 ? 'wave' : 'waves'}${redundant ? ` · ${redundant} redundant` : ''}`;
 }
 
-/**
- * The loops of the board: each a set of cards that all block each other over some chain of links (a strongly connected component),
- * or one card that blocks itself. Cards and loops are in board order.
- */
-export function loopsOf({ nodes, edges }: Board): string[][] {
+/** The sets of two cards or more that all reach each other over `edges` (strongly connected). Cards and sets are in board order. */
+function cyclesOf(nodes: readonly WaveNode[], edges: readonly WaveEdge[]): string[][] {
   const next = new Map<string, string[]>();
-  const self = new Set<string>();
   for (const { from, to } of edges) {
-    if (from === to) self.add(from);
     const list = next.get(from);
     if (list) list.push(to);
     else next.set(from, [to]);
@@ -94,7 +87,7 @@ export function loopsOf({ nodes, edges }: Board): string[][] {
     if (low.get(id) !== index.get(id)) return;
     const members = stack.splice(stack.indexOf(id));
     for (const member of members) stacked.delete(member);
-    if (members.length > 1 || self.has(id)) {
+    if (members.length > 1) {
       for (const member of members) group.set(member, groups);
       groups++;
     }
@@ -111,13 +104,44 @@ export function loopsOf({ nodes, edges }: Board): string[][] {
   return [...loops.values()];
 }
 
-/** What the warning says about one loop: its items by name (three at most) and the way out. */
-export function loopWarning(titles: readonly string[]): string {
-  const names = titles.slice(0, 3).map((title) => `“${title}”`);
-  if (titles.length === 1) return `${names[0]} blocks itself in a loop. Remove this link.`;
-  const last = titles.length > 3 ? `${titles.length - 3} more` : names.pop()!;
-  return `${names.join(', ')} and ${last} block each other in a loop. Remove one of these links.`;
+export interface Loops {
+  /** Cards that block each other over direct links: an error, one of those links has to go. */
+  broken: string[][];
+  /**
+   * Cards that wait for each other only with the help of a lifted link: items inside them take turns. The plan can be valid, so no
+   * link of theirs is wrong.
+   */
+  mutual: string[][];
 }
+
+export function loopsOf({ nodes, edges }: Board): Loops {
+  const broken = cyclesOf(
+    nodes,
+    edges.filter((edge) => !edge.lifted)
+  );
+  // A broken loop lies inside one of the sets over all links; the same size then says the same set.
+  const mutual = cyclesOf(nodes, edges).filter((cycle) => !broken.some((loop) => loop.length === cycle.length && loop[0] === cycle[0]));
+  return { broken, mutual };
+}
+
+/** The arrows of a broken loop that run backward: the ones drawn as the error. */
+export function loopEdges(board: Board): Set<WaveEdge> {
+  const { broken } = loopsOf(board);
+  return new Set([...cutEdges(board)].filter((edge) => !edge.lifted && broken.some((loop) => loop.includes(edge.from) && loop.includes(edge.to))));
+}
+
+/** Two items or more by name: “A”, “B” and “C”; from the fourth on "and n more". */
+function named(titles: readonly string[]): string {
+  const names = titles.slice(0, 3).map((title) => `“${title}”`);
+  const last = titles.length > 3 ? `${titles.length - 3} more` : names.pop()!;
+  return `${names.join(', ')} and ${last}`;
+}
+
+/** What the warning says about a broken loop: its items and the way out. */
+export const loopWarning = (titles: readonly string[]) => `${named(titles)} block each other in a loop. Remove one of these links.`;
+
+/** What the line above the board says about cards that wait for each other through their items. It advises nothing. */
+export const mutualNote = (titles: readonly string[]) => `Items inside ${named(titles)} wait for each other.`;
 
 interface Linked {
   id: string;
@@ -262,6 +286,7 @@ export function cardName(node: WaveNode, facts: { wave: string; waitsFor: number
 }
 
 /** What an arrow says: "A blocks B", and why it is drawn differently. */
-export function edgeName(edge: WaveEdge, title: (id: string) => string, loop: boolean): string {
-  return `${title(edge.from)} blocks ${title(edge.to)}${loop ? ', closes a loop' : edge.hidden ? ', redundant' : ''}${edge.lifted ? ', through items inside them' : ''}`;
+export function edgeName(edge: WaveEdge, title: (id: string) => string, mark?: 'loop' | 'redundant'): string {
+  const why = mark === 'loop' ? ', closes a loop' : mark === 'redundant' ? ', redundant' : '';
+  return `${title(edge.from)} blocks ${title(edge.to)}${why}${edge.lifted ? ', through items inside them' : ''}`;
 }

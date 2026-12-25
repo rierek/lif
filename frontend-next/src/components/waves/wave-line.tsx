@@ -11,8 +11,8 @@ interface WaveLineProps {
   keepTrail?: boolean;
   /** "4 waves · 1 redundant" or "No dependencies yet". A narrow line leaves it out. */
   note?: string;
-  /** "Critical path: 5 items", after a sample of its line; only while the path is marked. A narrow line leaves it out. */
-  path?: string;
+  /** The critical path is marked on the board: the line names it beside a sample of its line. A narrow line leaves the name out. */
+  critical?: boolean;
   /** "Clear all" while a search or filter matches no card. */
   clear?: ReactNode;
   /** The zoom buttons. A narrow line leaves them out. */
@@ -25,26 +25,26 @@ interface WaveLineProps {
  * The row above the Waves board: where the board is, what it holds and how close it is seen. It keeps one height, so nothing below it
  * jumps, and never wraps: below 30rem only the root and Fit stay.
  */
-export function WaveLine({ trail, keepTrail = false, root, note, path, clear, zoom, fit }: WaveLineProps) {
+export function WaveLine({ trail, keepTrail = false, root, note, critical = false, clear, zoom, fit }: WaveLineProps) {
   return (
     <div data-testid="wave-line" className="@container">
       <div className="flex h-10 min-w-0 items-center gap-3 overflow-hidden px-0.5 pointer-coarse:h-11">
-        {/* The trail gives way first, then the count, the root last. */}
-        <div className="flex min-w-0 items-center gap-1">
-          {trail && <div className={cn('min-w-0 shrink-[4]', !keepTrail && '@max-[30rem]:hidden')}>{trail}</div>}
-          <div className="min-w-12 shrink *:max-w-full">{root}</div>
-        </div>
+        {/* The titles give way first, each with an ellipsis, then the count; the name of the critical path keeps its place. */}
+        {trail && <div className={cn('-mr-2 min-w-16 shrink-[100]', !keepTrail && '@max-[30rem]:hidden')}>{trail}</div>}
+        <div className="min-w-12 shrink-[100] *:max-w-full">{root}</div>
         {note && (
-          <div className="min-w-0 shrink-[2] @max-[30rem]:hidden">
-            <Text variant="meta" truncate title={path ? `${note} · ${path}` : note}>
+          <div className="min-w-0 @max-[30rem]:hidden">
+            <Text variant="meta" truncate title={note}>
               {note}
-              {path && (
-                <>
-                  {' · '}
-                  <span aria-hidden className="mr-1 inline-block w-4 border-t-3 border-brand align-middle" />
-                  {path}
-                </>
-              )}
+            </Text>
+          </div>
+        )}
+        {critical && (
+          <div className="-ml-2 flex shrink-0 whitespace-nowrap @max-[30rem]:hidden">
+            <Text variant="meta">
+              {'· '}
+              <span aria-hidden className="mr-1 inline-block w-4 border-t-3 border-brand align-middle" />
+              Critical path
             </Text>
           </div>
         )}

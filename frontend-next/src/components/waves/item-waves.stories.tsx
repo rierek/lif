@@ -51,7 +51,8 @@ type Story = StoryObj<typeof meta>;
 /** The waves of an item: the line with its title and the count, and the board. */
 export const Default: Story = {
   play: async ({ canvas }) => {
-    await expect(await canvas.findByTitle('4 waves · 1 redundant · Critical path: 4 items')).toBeVisible();
+    await expect(await canvas.findByTitle('4 waves · 1 redundant')).toBeVisible();
+    await expect(canvas.getByText(/Critical path$/)).toBeVisible();
     await expect(await canvas.findByText('Send the invitations')).toBeInTheDocument();
   }
 };

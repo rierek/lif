@@ -6,7 +6,7 @@ import { Text } from '@/components/ui/text';
 import { useBlockedIds } from '@/lib/blocked';
 import { useSnapshot } from '@/lib/use-items';
 import { useWaveKeys, type WaveKey } from '@/lib/use-wave-keys';
-import { blockedFromOutside, boardBounds, CARD, cardName, cardPosition, edgeName, FIRST_VIEW, fitView, gapPath, inRow, intoView, keptCard, LANE_PAD, loopEdges, loopsOf, MIN_ZOOM, move, wavesOf, type Board, type WaveEdge } from '@/lib/waves';
+import { blockedFromOutside, boardBounds, CARD, cardName, cardPosition, cutEdges, edgeName, FIRST_VIEW, fitView, gapPath, inRow, intoView, keptCard, LANE_PAD, loopEdges, loopsOf, MIN_ZOOM, move, wavesOf, type Board, type WaveEdge } from '@/lib/waves';
 import { useWorkflow } from '@/lib/workflow';
 
 /** What the zoom buttons above the board call. */
@@ -174,9 +174,10 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
     reveal(openId ?? (focused ? next : null));
   });
 
+  const cut = useMemo(() => cutEdges(shown), [shown]);
   const loops = useMemo(() => loopEdges(shown), [shown]);
   const baseNodes = useMemo(() => {
-    const looped = new Set(loopsOf(shown).flat());
+    const looped = new Set(loopsOf(shown).broken.flat());
     // Direct links: what only items inside two cards say does not count.
     const waitsFor = new Map<string, number>();
     const blocks = new Map<string, number>();
@@ -215,15 +216,16 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
   const baseEdges = useMemo(() => {
     const byId = new Map(shown.nodes.map((node) => [node.item.id, node]));
     const titleOf = (id: string) => byId.get(id)?.item.title ?? id;
+    // A link the server cut to break a cycle is hidden like a redundant one, but it says something no other link does.
+    const redundantLink = (edge: WaveEdge) => edge.hidden && !cut.has(edge);
     const look = (edge: WaveEdge, own: boolean) => {
-      const loop = loops.has(edge);
-      if (loop) return stroke('var(--status-danger)', 3, '8 4');
-      const dash = edge.hidden ? '6 4' : edge.lifted ? '2 4' : undefined;
+      if (loops.has(edge)) return stroke('var(--status-danger)', 3, '8 4');
+      const dash = redundantLink(edge) ? '6 4' : edge.lifted ? '2 4' : undefined;
       if (critical && edge.critical) return stroke('var(--brand)', 3, dash);
       return own ? stroke('var(--text)', 2, dash) : stroke('var(--border-strong)', 1.5, dash);
     };
     return shown.edges
-      .filter((edge) => redundant || !edge.hidden || loops.has(edge))
+      .filter((edge) => redundant || !redundantLink(edge))
       .map((edge) => {
         const source = byId.get(edge.from)!;
         const base: Edge = {
@@ -232,13 +234,13 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
           target: edge.to,
           // The lane by the wave of the blocker: arrows from neighbouring waves do not lie on each other.
           ...(inRow(source, byId.get(edge.to)!) && { type: 'gap', data: { lane: source.column % 3 } }),
-          ariaLabel: edgeName(edge, titleOf, loops.has(edge)),
+          ariaLabel: edgeName(edge, titleOf, loops.has(edge) ? 'loop' : redundantLink(edge) ? 'redundant' : undefined),
           domAttributes: { 'aria-roledescription': 'dependency' },
           ...look(edge, false)
         };
         return { base, own: { ...base, ...look(edge, true) } };
       });
-  }, [shown, loops, critical, redundant]);
+  }, [shown, cut, loops, critical, redundant]);
   // The arrows of the focused or hovered card stand out, also where they run behind another card.
   const edges = useMemo(() => baseEdges.map(({ base, own }) => (base.source === hot || base.target === hot ? own : base)), [baseEdges, hot]);
 

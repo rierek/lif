@@ -25,7 +25,8 @@ export function Breadcrumb({ items, label, nowrap = false }: BreadcrumbProps) {
         {items.map((step) => (
           <li key={step.id} className={cn("after:ml-1 after:content-['/']", nowrap && 'flex min-w-0 items-center')}>
             {step.onSelect ? (
-              <Button appearance="link" size="small" className={nowrap ? 'min-w-0' : undefined} title={nowrap ? step.label : undefined} onClick={step.onSelect}>
+              // On one line the button gives way, so its name ends in an ellipsis before the "/"; on touch it has the control height.
+              <Button appearance="link" size="small" className={nowrap ? 'min-w-0 shrink pointer-coarse:min-h-(--control-height)' : undefined} title={nowrap ? step.label : undefined} onClick={step.onSelect}>
                 {nowrap ? <span className="truncate">{step.label}</span> : step.label}
               </Button>
             ) : (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boardOf, fair, FAIR, manyCards } from '@/testing/waves';
-import { blockedFromOutside, cardName, edgeName, FIRST_VIEW, fitView, gapPath, hasLoose, inRow, intoView, keptCard, loopEdges, loopsOf, loopWarning, move, redundantCount, summary, wavesOf, type Board, type WaveNode } from './waves';
+import { blockedFromOutside, cardName, cutEdges, edgeName, FIRST_VIEW, fitView, gapPath, hasLoose, inRow, intoView, keptCard, loopEdges, loopsOf, loopWarning, move, mutualNote, redundantCount, summary, wavesOf, type Board, type WaveNode } from './waves';
 
 const board = boardOf(fair, FAIR);
 const ids = (nodes: { item: { id: string } }[]) => nodes.map((node) => node.item.id);
@@ -71,35 +71,54 @@ it('starts at full size at the top left; Fit shows all, and a far card comes int
   expect(intoView(far, moved, pane)).toBeNull();
 });
 
-/** A board of cards `a b c …` with one link per pair of letters; columns in letter order. */
+/**
+ * A board of cards `a b c …` with one link per pair of letters; columns in letter order, a link that runs left hidden as the server
+ * hides it. A pair followed by `~` is lifted.
+ */
 function linked(names: string, links: string[]): Board {
   const node = (id: string, column: number) => ({ column, row: 0, critical: false, item: { ...board.nodes[0]!.item, id } });
-  return { nodes: [...names].map(node), edges: links.map(([from, to]) => ({ from: from!, to: to!, hidden: false, lifted: false, critical: false })) };
+  return { nodes: [...names].map(node), edges: links.map(([from, to, lifted]) => ({ from: from!, to: to!, hidden: from! >= to!, lifted: lifted === '~', critical: false })) };
 }
+
+const arrows = (edges: Set<{ from: string; to: string }>) => [...edges].map((edge) => `${edge.from}${edge.to}`);
 
 describe('loops', () => {
   it('finds none in a chain with a shortcut', () => {
-    expect(loopsOf(linked('abc', ['ab', 'bc', 'ac']))).toEqual([]);
-    expect(loopsOf(board)).toEqual([]);
+    expect(loopsOf(linked('abc', ['ab', 'bc', 'ac']))).toEqual({ broken: [], mutual: [] });
+    expect(loopsOf(board)).toEqual({ broken: [], mutual: [] });
   });
 
   it('names every card of a loop, also one no backward arrow touches, and nothing else of the chain around it', () => {
-    expect(loopsOf(linked('abcde', ['ab', 'bc', 'cd', 'db', 'de']))).toEqual([['b', 'c', 'd']]);
+    const loop = linked('abcde', ['ab', 'bc', 'cd', 'db', 'de']);
+    expect(loopsOf(loop)).toEqual({ broken: [['b', 'c', 'd']], mutual: [] });
+    expect(arrows(loopEdges(loop))).toEqual(['db']);
   });
 
   it('keeps two loops apart, also when one waits for the other', () => {
-    expect(loopsOf(linked('abcde', ['ab', 'ba', 'bc', 'de', 'ed']))).toEqual([['a', 'b'], ['d', 'e']]);
+    expect(loopsOf(linked('abcde', ['ab', 'ba', 'bc', 'de', 'ed'])).broken).toEqual([['a', 'b'], ['d', 'e']]);
   });
 
-  it('takes a card that blocks itself for a loop', () => {
-    expect(loopsOf(linked('ab', ['aa', 'ab']))).toEqual([['a']]);
+  it('is no error when items inside two cards take turns: no link is marked, and none counts as redundant', () => {
+    for (const links of [['ab~', 'ba~'], ['ab', 'ba~'], ['ab~', 'ba']]) {
+      const turns = linked('ab', links);
+      expect(loopsOf(turns)).toEqual({ broken: [], mutual: [['a', 'b']] });
+      expect(loopEdges(turns).size).toBe(0);
+      expect(arrows(cutEdges(turns))).toEqual(['ba']);
+      expect(redundantCount(turns)).toBe(0);
+    }
+  });
+
+  it('keeps the error of a direct loop apart from the cards tied to it through their items', () => {
+    const both = linked('abc', ['ab', 'ba', 'bc~', 'ca~']);
+    expect(loopsOf(both)).toEqual({ broken: [['a', 'b']], mutual: [['a', 'b', 'c']] });
+    expect(arrows(loopEdges(both))).toEqual(['ba']);
   });
 
   it('names three items and counts the rest', () => {
     expect(loopWarning(['A', 'B'])).toBe('“A” and “B” block each other in a loop. Remove one of these links.');
     expect(loopWarning(['A', 'B', 'C'])).toBe('“A”, “B” and “C” block each other in a loop. Remove one of these links.');
     expect(loopWarning(['A', 'B', 'C', 'D', 'E'])).toBe('“A”, “B”, “C” and 2 more block each other in a loop. Remove one of these links.');
-    expect(loopWarning(['A'])).toBe('“A” blocks itself in a loop. Remove this link.');
+    expect(mutualNote(['Export', 'Search'])).toBe('Items inside “Export” and “Search” wait for each other.');
   });
 });
 
@@ -171,6 +190,7 @@ it('names a card and an arrow for a screen reader', () => {
     'demo-w02: Sign up the food stalls (in-progress), wave 2, waits for 1, blocks 1, critical path, in a loop, does not match the filter'
   );
   const hidden = board.edges.find((edge) => edge.hidden)!;
-  expect(edgeName(hidden, (id) => id, false)).toBe('demo-w01 blocks demo-w04, redundant');
-  expect(edgeName({ ...hidden, lifted: true }, (id) => id, true)).toBe('demo-w01 blocks demo-w04, closes a loop, through items inside them');
+  expect(edgeName(hidden, (id) => id, 'redundant')).toBe('demo-w01 blocks demo-w04, redundant');
+  expect(edgeName(hidden, (id) => id, 'loop')).toBe('demo-w01 blocks demo-w04, closes a loop');
+  expect(edgeName({ ...hidden, lifted: true }, (id) => id)).toBe('demo-w01 blocks demo-w04, through items inside them');
 });

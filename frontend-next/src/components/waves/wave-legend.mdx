@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   WaveLegend["WaveLegend (Molecule)"]:::self
+  Badge["Badge (Molecule)"]
+  Badge -->|"appearance=outline"| WaveLegend
   DescriptionList["DescriptionList (Molecule)"]
   DescriptionList --> WaveLegend
   Icon["Icon (Atom)"]
@@ -33,7 +35,7 @@ flowchart LR
   Stack["Stack (Layout)"]
   Stack -->|"direction=row, align=center"| WaveLegend
   Text["Text (Atom)"]
-  Text -->|"variant=body"| WaveLegend
+  Text -->|"variant=body, tone=dim, aria-hidden=true"| WaveLegend
   HelpDialog["HelpDialog (Organism)"]
   WaveLegend --> HelpDialog
   classDef self stroke-width:3px
@@ -47,7 +49,19 @@ flowchart LR
 
 ## Variants
 
-None.
+### List
+
+#### Purpose
+
+The marks of the list a phone shows.
+
+#### Preview
+
+<Canvas of={Stories.varList} />
+
+#### Decisions & Information
+
+Its blocked mark is that of every list: any unfinished blocker.
 
 ## States
 

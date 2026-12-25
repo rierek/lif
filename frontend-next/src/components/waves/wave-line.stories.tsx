@@ -48,6 +48,38 @@ export const Default: Story = {
   }
 };
 
+/** Long titles give way before the count and the name of the critical path, each with its ellipsis; the "/" of the trail stays. */
+export const stateLongTitles: Story = {
+  args: {
+    trail: <Breadcrumb label="Above this item" nowrap items={[{ id: 'demo-m001', label: 'Migration of the whole member archive to the new system', onSelect: () => {} }]} />,
+    root: (
+      <Text variant="title" truncate title="Prepare the data export and the reconciliation for all departments">
+        Prepare the data export and the reconciliation for all departments
+      </Text>
+    ),
+    critical: true
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 640 }}>
+        <Story />
+      </div>
+    )
+  ],
+  play: async ({ canvas }) => {
+    const line = canvas.getByTestId('wave-line').getBoundingClientRect();
+    const path = canvas.getByText(/Critical path$/).getBoundingClientRect();
+    await expect(path.width).toBeGreaterThan(0);
+    await expect(path.right).toBeLessThanOrEqual(line.right);
+    await expect(canvas.getByTitle('4 waves · 1 redundant')).toBeVisible();
+    const parent = canvas.getByRole('button', { name: /^Migration/ });
+    const name = parent.firstElementChild!;
+    await expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+    // The button ends inside its step, so the "/" after it has its place.
+    await expect(parent.getBoundingClientRect().right).toBeLessThan(parent.closest('li')!.getBoundingClientRect().right);
+  }
+};
+
 /** Below 30rem only the root and Fit stay; the row keeps its height. */
 export const stateNarrow: Story = {
   decorators: [

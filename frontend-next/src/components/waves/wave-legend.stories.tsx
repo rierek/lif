@@ -17,3 +17,12 @@ export const Default: Story = {
     await expect(canvas.getByText('Red frame and dashed red line: these items block each other.')).toBeVisible();
   }
 };
+
+/** A phone shows the waves as a list: the badge, the blocked mark and the grey row, and no frames or lines. */
+export const varList: Story = {
+  args: { list: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('It waits for an unfinished item.')).toBeVisible();
+    await expect(canvas.queryByText(/frame|line/)).toBeNull();
+  }
+};

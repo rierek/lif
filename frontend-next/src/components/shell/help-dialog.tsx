@@ -8,6 +8,7 @@ import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { WaveLegend } from '@/components/waves/wave-legend';
+import { useBreakpoint } from '@/lib/breakpoints';
 import { useColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { INTERACTIONS, keyText, type Interaction, type InteractionScope } from '@/lib/interactions';
 import { useWorkflow } from '@/lib/workflow';
@@ -42,6 +43,7 @@ const KEY_SECTIONS: readonly [InteractionScope, string][] = [
 export function HelpDialog({ open, onOpenChange, trigger = true, waves = false }: HelpDialogProps) {
   const workflow = useWorkflow();
   const colouredTypeIcons = useColouredTypeIcons();
+  const phone = useBreakpoint() === 'phone';
   return (
     <Dialog
       open={open}
@@ -93,7 +95,7 @@ export function HelpDialog({ open, onOpenChange, trigger = true, waves = false }
         </Section>
         {waves && (
           <Section title="Waves">
-            <WaveLegend />
+            <WaveLegend list={phone} />
           </Section>
         )}
         {KEY_SECTIONS.map(([scope, title]) => (

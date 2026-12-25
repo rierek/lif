@@ -18,7 +18,7 @@ import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useSnapshot } from '@/lib/use-items';
 import type { WavesData, WavesProblem } from '@/lib/use-waves';
-import { loopsOf, loopWarning, summary } from '@/lib/waves';
+import { loopsOf, loopWarning, mutualNote, summary } from '@/lib/waves';
 
 // The board and React Flow load with the first board that is shown, never on a phone.
 const WaveCanvas = lazyPart(() => import('@/components/waves/wave-canvas').then((m) => m.WaveCanvas));
@@ -94,9 +94,9 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
   const board = data?.board;
   const empty = board?.nodes.length === 0;
   const cards = board && matched ? board.nodes.filter((node) => matched.has(node.item.id)).length : null;
-  const onPath = board && critical ? board.nodes.filter((node) => node.critical).length : 0;
   const titles = new Map(board?.nodes.map((node) => [node.item.id, node.item.title]));
-  const loops = board ? loopsOf(board) : [];
+  const loops = board && loopsOf(board);
+  const namesOf = (cards: readonly string[]) => cards.map((id) => titles.get(id)!);
   // A phone shows only the way up: its line has no room for the whole trail.
   const above = phone ? trail.slice(-1) : trail;
 
@@ -121,7 +121,7 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
           )
         }
         note={board && !empty ? summary(board) : undefined}
-        path={onPath ? `Critical path: ${onPath} ${onPath === 1 ? 'item' : 'items'}` : undefined}
+        critical={critical && board?.nodes.some((node) => node.critical)}
         clear={
           drawn &&
           cards === 0 &&
@@ -152,10 +152,15 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
           The waves may be out of date.
         </Alert>
       )}
-      {loops.length > 0 && (
+      {!!loops?.broken.length && (
         <Alert appearance="banner" tone="warning" data-testid="waves-loop">
-          {loops.map((loop) => loopWarning(loop.map((id) => titles.get(id)!))).join(' ')}
+          {loops.broken.map((cards) => loopWarning(namesOf(cards))).join(' ')}
         </Alert>
+      )}
+      {!!loops?.mutual.length && (
+        <Text variant="body" data-testid="waves-mutual">
+          {loops.mutual.map((cards) => mutualNote(namesOf(cards))).join(' ')}
+        </Text>
       )}
       {empty ? (
         <EmptyState

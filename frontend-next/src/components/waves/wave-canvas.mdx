@@ -44,6 +44,7 @@ flowchart LR
 - An arrow along one row that jumps over a wave or runs backward goes through the gap below the row (`inRow`, `gapPath`); all others are the default curves.
 - A click opens the card. There is no double click: the drawer moves or covers the card after the first one. `o`, `W`, the item menu and the palette go into it.
 - "Waits for" and "blocks" count direct links; a link that only items inside two cards say does not count.
+- A loop is an error only over direct links: red frames, "in a loop" and the dashed red arrow. An arrow the server cut from a cycle with a lifted link is always drawn, in its own look.
 - A layout that arrives during a drag waits for the drop.
 - The credit link of React Flow stays.
 

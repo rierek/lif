@@ -239,3 +239,12 @@ func TestViteBuildGetsAContentSecurityPolicy(t *testing.T) {
 		t.Errorf("the SvelteKit build got the policy %q", got)
 	}
 }
+
+func TestManifestHasItsOwnContentType(t *testing.T) {
+	fsys := viteBuild()
+	fsys["manifest.webmanifest"] = &fstest.MapFile{Data: []byte("{}")}
+	rec := get(mustHandler(t, fsys), "/manifest.webmanifest")
+	if got := rec.Header().Get("Content-Type"); rec.Code != http.StatusOK || got != "application/manifest+json" {
+		t.Errorf("status %d, Content-Type %q, want application/manifest+json", rec.Code, got)
+	}
+}

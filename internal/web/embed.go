@@ -130,6 +130,9 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 		// A file of the build. A directory is no route and is never listed.
 		if info, err := fs.Stat(fsys, p); err == nil && info.Mode().IsRegular() {
 			w.Header().Set("X-Content-Type-Options", "nosniff")
+			if strings.HasSuffix(p, ".webmanifest") { // not in the type table of every system
+				w.Header().Set("Content-Type", "application/manifest+json")
+			}
 			fileServer.ServeHTTP(w, r)
 			return
 		}

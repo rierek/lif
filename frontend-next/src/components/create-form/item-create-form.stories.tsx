@@ -29,6 +29,9 @@ const meta = {
     description: description('One row per item, in the order of the list.\n\n- [ ] columns as shown'),
     prefix: '',
     facts: calm,
+    another: false,
+    onAnotherChange: fn(),
+    onOpenCreated: fn(),
     onChange: fn(),
     onPrefixChange: fn(),
     onSubmit: fn(),
@@ -106,6 +109,29 @@ export const stateNoAnswer: Story = {
 /** A create is on its way: the fields and Create are off. */
 export const stateSending: Story = {
   args: { facts: { ...calm, sending: true } }
+};
+
+/** After a create with "Create another" ticked: the box stays, the line names the item before, and type, priority, parent and tags are its. */
+export const stateCreated: Story = {
+  args: {
+    another: true,
+    created: { id: 'demo-n12', title: 'Export the list as CSV' },
+    values: { ...values, title: '' },
+    links: { stored: { blockedBy: [], blockedItems: [] }, pending: {}, rows: new Map(), refusal: null },
+    description: description('')
+  },
+  play: async ({ canvasElement, args }) => {
+    const form = within(canvasElement);
+    await waitFor(() => expect(form.getByRole('textbox', { name: 'Title' })).toHaveFocus());
+    await expect(canvasElement.querySelector('[aria-live="polite"]')).toHaveTextContent('Created demo-n12 “Export the list as CSV”');
+    await userEvent.click(form.getByRole('button', { name: 'demo-n12' }));
+    await expect(args.onOpenCreated).toHaveBeenCalled();
+    const another = form.getByRole('checkbox', { name: 'Create another' });
+    await expect(another).toBeChecked();
+    another.focus();
+    await userEvent.keyboard(' ');
+    await expect(args.onAnotherChange).toHaveBeenCalledWith(false);
+  }
 };
 
 /** "More" opens the ID prefix. */

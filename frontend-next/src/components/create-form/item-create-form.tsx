@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { ItemFormFields, type ItemFormFieldsProps } from '@/components/item-edit/item-form-fields';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Form } from '@/components/ui/form';
 import { FormField } from '@/components/ui/form-field';
 import { Stack } from '@/components/ui/stack';
@@ -35,19 +36,30 @@ export type ItemCreateFormProps = Omit<ItemFormFieldsProps, 'values' | 'status' 
   onCreateAgain: () => void;
   /** Cancel, or Escape in the form. */
   onCancel: () => void;
+  /** The box "Create another" is ticked: after the create the form stays for the next item. */
+  another: boolean;
+  /** The box was ticked or unticked. */
+  onAnotherChange: (another: boolean) => void;
+  /** The item created just before: the line above the fields names it, and announces it. */
+  created?: { id: string; title: string };
+  /** The ID in that line. */
+  onOpenCreated?: () => void;
+  /** A new number mounts the fields anew, with the focus in the title. */
+  round?: number;
 };
 
 const CALM: Omit<CreateFacts, 'titleEmpty'> = { connection: null, sending: false, unanswered: false, refused: false };
 
 /**
  * The form of a new item: the fields of the edit form (`ItemFormFields`) with Status, the ID prefix under "More", and a foot with the
- * state line, Cancel and "Create". It holds no write: the host gives the values, takes each change and creates the item with them.
+ * state line, "Create another", Cancel and "Create". It holds no write: the host gives the values, takes each change and creates the item with them.
  */
-export function ItemCreateForm({ label, prefix, onPrefixChange, prefixError, facts = CALM, banner, bannerFocus, onShowMessage, edge, onSubmit, onCreateAgain, onCancel, extraKeys, ...fields }: ItemCreateFormProps) {
-  const [more, setMore] = useState(false);
+export function ItemCreateForm({ label, prefix, onPrefixChange, prefixError, facts = CALM, banner, bannerFocus, onShowMessage, edge, onSubmit, onCreateAgain, onCancel, another, onAnotherChange, created, onOpenCreated, round, extraKeys, ...fields }: ItemCreateFormProps) {
+  // The round "More" was opened in: a new form has it closed.
+  const [openedIn, setOpenedIn] = useState<number | null | undefined>(null);
   const errorId = useId();
   const state = createState({ ...facts, titleEmpty: fields.values.title.trim() === '' });
-  const open = more || prefix !== '' || prefixError !== undefined;
+  const open = openedIn === round || prefix !== '' || prefixError !== undefined;
   return (
     <Form
       label={label}
@@ -57,6 +69,17 @@ export function ItemCreateForm({ label, prefix, onPrefixChange, prefixError, fac
       onSaveKey={onSubmit}
       message={banner}
       messageFocus={bannerFocus}
+      notice={
+        created ? (
+          <Text variant="meta">
+            Created{' '}
+            <Button appearance="link" onClick={onOpenCreated}>
+              {created.id}
+            </Button>{' '}
+            “{created.title}”
+          </Text>
+        ) : null
+      }
       status={
         <>
           <Text variant="meta">{state.line}</Text>
@@ -69,14 +92,21 @@ export function ItemCreateForm({ label, prefix, onPrefixChange, prefixError, fac
       }
       actions={
         <>
-          <Button onClick={onCancel}>Cancel</Button>
-          <Button type={state.again ? 'button' : 'submit'} onClick={state.again ? onCreateAgain : undefined} appearance="primary" disabled={state.off}>
-            {state.again ? 'Create again' : 'Create'}
-          </Button>
+          <Checkbox checked={another} onCheckedChange={onAnotherChange} disabled={facts.sending}>
+            Create another
+          </Checkbox>
+          {/* One pair: where the foot wraps, the box goes above both. */}
+          <Stack direction="row" gap={2}>
+            <Button onClick={onCancel}>Cancel</Button>
+            <Button type={state.again ? 'button' : 'submit'} onClick={state.again ? onCreateAgain : undefined} appearance="primary" disabled={state.off}>
+              {state.again ? 'Create again' : 'Create'}
+            </Button>
+          </Stack>
         </>
       }
     >
       <ItemFormFields
+        key={round}
         {...fields}
         status={fields.values.status}
         parentFor={{ type: fields.values.type }}
@@ -85,7 +115,7 @@ export function ItemCreateForm({ label, prefix, onPrefixChange, prefixError, fac
           <Stack gap={4}>
             {extraKeys}
             <Stack gap={2} align="start">
-              <Button appearance="link" aria-expanded={open} onClick={() => setMore(!open)}>
+              <Button appearance="link" aria-expanded={open} onClick={() => setOpenedIn(open ? null : round)}>
                 More
               </Button>
               {open && (

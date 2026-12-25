@@ -100,8 +100,9 @@ type pendingTrash struct {
 // prepareTrashLocked creates the trash folder of b with its trash.json, which
 // names the links that point at b. It runs before any link is removed, so the
 // record is complete. The trash gets its .gitignore here, also when the store
-// is older than the trash.
-func (c *Core) prepareTrashLocked(b *item.Item) (*pendingTrash, error) {
+// is older than the trash. Without withLinks the links stay, so the record
+// names none.
+func (c *Core) prepareTrashLocked(b *item.Item, withLinks bool) (*pendingTrash, error) {
 	if err := c.checkTrashRoot(); err != nil {
 		return nil, err
 	}
@@ -121,16 +122,18 @@ func (c *Core) prepareTrashLocked(b *item.Item) (*pendingTrash, error) {
 		return nil, fmt.Errorf("creating trash folder: %w", err)
 	}
 
-	c.rebuildIncomingLocked()
 	links := []RemovedLink{}
-	for _, l := range c.incoming[b.ID] {
-		if c.worktreeLinks[l.FromItem.ID] == "" {
-			links = append(links, RemovedLink{From: l.FromItem.ID, Kind: l.LinkType})
+	if withLinks {
+		c.rebuildIncomingLocked()
+		for _, l := range c.incoming[b.ID] {
+			if c.worktreeLinks[l.FromItem.ID] == "" {
+				links = append(links, RemovedLink{From: l.FromItem.ID, Kind: l.LinkType})
+			}
 		}
-	}
-	for _, from := range slices.Sorted(maps.Keys(c.worktreeLinks)) {
-		if from != b.ID {
-			links = append(links, c.linkedIncomingLocked(from, b.ID)...)
+		for _, from := range slices.Sorted(maps.Keys(c.worktreeLinks)) {
+			if from != b.ID {
+				links = append(links, c.linkedIncomingLocked(from, b.ID)...)
+			}
 		}
 	}
 	p := &pendingTrash{dir: dir, entry: TrashEntry{
@@ -207,7 +210,8 @@ func writeTrashGitignore(root string) error {
 }
 
 // moveIn moves the item file, and the attachment folder when there is one,
-// into the folder. A failure leaves both where they were.
+// into the folder. attachmentsPath "" leaves the attachments. A failure leaves
+// both where they were.
 func (p *pendingTrash) moveIn(itemPath, attachmentsPath string) error {
 	if err := os.Rename(itemPath, filepath.Join(p.dir, filepath.Base(itemPath))); err != nil {
 		return fmt.Errorf("moving item to the trash: %w", err)
@@ -370,7 +374,7 @@ func (c *Core) dropVanishedLocked(id string) bool {
 		return false
 	}
 	rel, ok := c.mainPaths[id]
-	if !ok || exists(filepath.Join(c.root, rel)) || c.idFileOnDisk(id) {
+	if !ok || exists(filepath.Join(c.root, rel)) || c.movedFile(id) != "" {
 		return false
 	}
 	c.vanished = append(c.vanished, id)
@@ -468,6 +472,8 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 	attDest := filepath.Join(c.root, AttachmentsDir, f.ID)
 	hasAttachments := attSrc != ""
 	switch {
+	case c.items[f.ID] != nil:
+		return nil, nil, fmt.Errorf("%w %s: another item uses the ID, in %s (give it a new ID with lif rename first)", ErrRestoreConflict, f.ID, c.items[f.ID].Path)
 	case c.idInUseLocked(f.ID):
 		return nil, nil, fmt.Errorf("%w %s: another item uses the ID", ErrRestoreConflict, f.ID)
 	case exists(dest):
@@ -593,7 +599,7 @@ func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
 func (c *Core) dropStaleLinksLocked(b *item.Item) []RemovedLink {
 	var lost []RemovedLink
 	// An item in the trash is not gone: restoring it makes the link valid again.
-	gone := func(id string) bool { _, ok := c.items[id]; return !ok && !c.inTrash(id) }
+	gone := func(id string) bool { return !c.knownLocked(id) && !c.inTrash(id) }
 	if parent := b.Parent; parent != "" && gone(parent) {
 		lost = append(lost, RemovedLink{From: b.ID, Kind: "parent", To: &parent})
 		b.Parent = ""

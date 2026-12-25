@@ -59,7 +59,7 @@ Meaning of blocked and ready: [Dependencies](../../features/dependencies/). Comm
 
 ## Extra keys
 
-Every other front matter key is kept and written alphabetically after the fields above. The reserved keys are `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`; `--set` and `--unset` reject them.
+Every other front matter key is kept and written after the fields above, in the order of the file; new keys follow, sorted by name. A write leaves the text of an extra key alone unless it changes the value: `ver: 1.10  # note` stays as it is, with its quotes, comments and line breaks, and so do the comment lines above the key. A value that Lif cannot copy on its own, such as an alias of an anchor under a key that is gone or a value in a front matter that is indented or on one line, is written out: the value stays, its text does not. A comment at the end of the front matter stays at the end. The reserved keys are `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`; `--set` and `--unset` reject them.
 
 `summary:` is an ordinary extra key with no special handling. `lif list --where key=value` filters on it; repeat the flag for AND. Extra keys are not searchable ([Search syntax](../search-syntax/)). `require_fields_on` and `commit_field` use extra keys: [Configuration](../configuration/types-and-statuses/#status-dependent-required-fields).
 
@@ -67,7 +67,7 @@ An extra key must not hold `.nan`, `.inf` or `-.inf`, alone or inside a list or 
 
 ## Body
 
-- The body is the Markdown after the front matter. A trailing line break is not part of it. At most 1 MiB on write.
+- The body is the Markdown after the front matter. The line break that ends the last line is not part of it; blank lines at the end are kept. At most 1 MiB on write.
 - The ETag is a hash of the file bytes. It supports optimistic locking with `--if-match` and GraphQL `ifMatch`. `require_if_match: true` makes it mandatory. Since 0.15 the update holds a lock on the item file from the check to the write, so two simultaneous writers with the same ETag cannot both succeed. A writer that finds the file renamed (a title change renames it), replaced or deleted by the other one gets the same conflict, `etag mismatch: provided <etag>, but the item file was renamed, replaced or deleted by another process`. On a file system without working file locks (some NFS or FUSE mounts) an update with `--if-match` fails with a locking error.
 - `lif complete --summary` appends a section `## Summary of Changes`. `lif scrap --reason` appends `## Reason for Scrapping`.
 
@@ -75,7 +75,7 @@ An extra key must not hold `.nan`, `.inf` or `-.inf`, alone or inside a list or 
 
 - The store directory is `.lif/` next to `.lif.yml`. A legacy `.beans/` is used if it exists. `lif.path` overrides both.
 - New items go flat into the store root.
-- On load Lif reads all `*.md` files recursively. It skips directories with a leading dot and `attachments/`. `archive/` is loaded: archived items stay addressable.
+- On load Lif reads all `*.md` files recursively. It skips directories with a leading dot, `attachments/` and the lock files `.#<name>.md` of Emacs. `archive/` is loaded: archived items stay addressable.
 - `views.yml` holds the saved views of the web UI. Lif-serve writes it as a whole; the item loader skips it. `query` is the view part of the items URL, stored as the web UI writes it. `home` is optional: the view the web UI opens with, else it opens its Start page. Without the file the web UI shows the starter views Ready, In progress, To review and Roadmap (a status view only when its status is configured); after the first write an empty list stays empty.
   - `id`: letters, digits, `-` and `_`, at most 64 characters, unique.
   - `name`: not empty, at most 100 characters, unique without regard to case.
@@ -92,7 +92,7 @@ An extra key must not hold `.nan`, `.inf` or `-.inf`, alone or inside a list or 
   ```
 
 - `attachments/<item-id>/` holds attachments per item. `lif init` writes `<store>/.gitignore` with `.conversations/`.
-- An unreadable `.md` file stops loading with `loading <path>: ...`.
+- An unreadable `.md` file, also a link that leads nowhere, stops loading with `loading <path>: ...`. Only `lif-serve` starts all the same: it serves the other items, reports the file as `unreadable-file` and refuses a write to its item until the file can be read.
 
 ## Editing by hand
 
@@ -127,7 +127,7 @@ Example, a file renamed by hand from `ex-zyo0--write-docs.md` to `ex-new1--write
 Do not remove that link by hand or with `lif check --fix`: `--fix` keeps it and prints `kept broken link blocked_by:ex-zyo0`. Rename the file back, or run `lif rename ex-new1 ex-zyo0`, and the link works again.
 
 :::caution
-Duplicate IDs silently overwrite each other on load. A parse error stops loading. Run `lif check` after hand edits.
+Of several files with one ID only the last in path order is shown. `lif delete` moves that file to the trash and shows another one at once; links and attachments stay with the ID. The delete is refused when no other file with the ID can be read. A parse error stops loading. Run `lif check` after hand edits.
 :::
 
 ## Legacy names

@@ -281,6 +281,9 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	es := graph.NewExecutableSchema(graph.Config{Resolvers: resolver})
 	gqlHandler := handler.New(es)
 	gqlHandler.SetErrorPresenter(presentGraphQLError)
+	gqlHandler.AroundOperations(func(ctx context.Context, next graphql.OperationHandler) graphql.ResponseHandler {
+		return next(itemgraph.WithDeleteRun(ctx))
+	})
 	if gate := hubGate(access); gate != nil {
 		gqlHandler.AroundFields(gate)
 	}

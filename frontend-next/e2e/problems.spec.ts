@@ -332,6 +332,26 @@ test.describe('problems page', () => {
     });
   });
 
+  test('"Edit" and a search hit in the palette stay on the page', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the drawer covers the top bar on a phone');
+    put(lif, 'demo-a', { title: 'Build' });
+    put(lif, 'demo-b', { title: 'Publish' });
+    await lif.waitCount(2);
+    await app.goto('/problems?item=demo-a');
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Build' })).toBeVisible();
+    const palette = page.getByRole('dialog', { name: 'Find an item or action' });
+    await page.keyboard.press('ControlOrMeta+k');
+    await palette.getByRole('option', { name: 'Edit', exact: true }).click();
+    await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Title' })).toHaveValue('Build');
+    expect(new URL(page.url()).pathname).toMatch(/\/problems$/);
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await page.keyboard.press('ControlOrMeta+k');
+    await palette.getByRole('combobox').fill('Publish');
+    await palette.getByRole('option', { name: /^Publish/ }).first().click();
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Publish' })).toBeVisible();
+    expect(new URL(page.url()).pathname).toMatch(/\/problems$/);
+  });
+
   test('a change on disk since the page read the item: nothing is written and the page says so', async ({ lif, app, page }) => {
     put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
     await lif.waitCount(1);

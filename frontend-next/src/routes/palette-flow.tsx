@@ -115,7 +115,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const location = useRouterState({ select: (state) => state.location });
   const onItems = location.pathname.endsWith('/items');
   // The Archive view is the items page with another body: its drawer, edit form and search field work as there.
-  const onPage = onItems || location.pathname.endsWith('/archive');
+  // The pages with a list to search; Problems has the drawer and the edit form without one.
+  const onList = onItems || location.pathname.endsWith('/archive');
+  const onPage = onList || location.pathname.endsWith('/problems');
   const search = location.search as Parameters<typeof readPage>[0] & { item?: readonly string[] };
   const { rows } = useSnapshot();
   const connection = useConnectionState();
@@ -228,7 +230,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     ...(view && view !== 'list' ? [action('go.as-list', Table2, switchView('list'))] : []),
     ...(view && view !== 'board' ? [action('go.as-board', SquareKanban, switchView('board'))] : []),
     ...(view !== 'waves' && scoped ? [action('go.as-waves', Waves, switchView('waves'))] : []),
-    ...(onPage ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
+    ...(onList ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
     ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),
     action('go.archive', Archive, () => go(() => navigate({ to: '/archive' }), focusMain)),

@@ -75,7 +75,7 @@ func (c *Core) resolveIDLocked(id string) (string, error) {
 	}
 	switch len(matches) {
 	case 0:
-		return "", ErrNotFound
+		return "", c.notFoundLocked(id)
 	case 1:
 		return matches[0], nil
 	}
@@ -201,6 +201,9 @@ type Core struct {
 	// unreadableFiles records, by absolute path, the item files the last read
 	// of them failed on.
 	unreadableFiles map[string]UnreadableFile
+
+	// skipUnreadable: see SkipUnreadable.
+	skipUnreadable bool
 
 	// problemGen counts the changes of unreadableFiles and duplicates,
 	// announcedGen is the count subscribers were last told of.
@@ -537,11 +540,14 @@ const loadWalkAttempts = 5
 var beforeLoadItemHook func(path string)
 
 // walkStoreLocked loads every item file under root and replaces the in-memory
-// state with them, only once all of them are read.
+// state with them, only once all of them are read. With skipUnreadable a file
+// that cannot be read is recorded and left out; an item the store had of it
+// keeps its last known state.
 func (c *Core) walkStoreLocked() error {
 	items := make(map[string]*item.Item)
 	mainPaths := make(map[string]string)
 	duplicates := make(map[string][]string)
+	var skipped []string
 	err := c.walkItemFiles(func(path string) error {
 		if beforeLoadItemHook != nil {
 			beforeLoadItemHook(path)
@@ -549,6 +555,10 @@ func (c *Core) walkStoreLocked() error {
 		b, loadErr := c.loadItem(path)
 		if loadErr != nil {
 			c.noteReadLocked(path, "", loadErr)
+			if c.skipUnreadable && !errors.Is(loadErr, fs.ErrNotExist) {
+				skipped = append(skipped, path)
+				return nil
+			}
 			return fmt.Errorf("loading %s: %w", path, loadErr)
 		}
 
@@ -565,7 +575,15 @@ func (c *Core) walkStoreLocked() error {
 	if err != nil {
 		return err
 	}
-	c.forgetUnreadableLocked("") // every main file was read
+	for _, path := range skipped {
+		c.logWarn("skipped %s: %s", path, c.unreadableFiles[path].Reason)
+		id, _ := item.ParseFilename(filepath.Base(path))
+		if known := c.items[id]; known != nil && items[id] == nil {
+			items[id] = known
+			mainPaths[id], _ = filepath.Rel(c.root, path)
+		}
+	}
+	c.forgetUnreadableLocked("", skipped...) // every other main file was read
 	if !maps.EqualFunc(c.duplicates, duplicates, slices.Equal) {
 		c.problemGen.Add(1)
 	}
@@ -1115,7 +1133,7 @@ func (c *Core) suffixTakenLocked(prefix, suffix string) bool {
 // one directory down, e.g. archive/) already carries id. It does not search
 // deeper: every create asks it.
 func (c *Core) idInUseLocked(id string) bool {
-	if _, ok := c.items[id]; ok {
+	if c.knownLocked(id) {
 		return true
 	}
 	prefix := id + "--"
@@ -1237,7 +1255,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	// Verify item exists in memory
 	storedItem, ok := c.items[b.ID]
 	if !ok {
-		return ErrNotFound
+		return c.notFoundLocked(b.ID)
 	}
 	refuse := func(mismatch *ETagMismatchError) error {
 		var err error
@@ -1576,12 +1594,15 @@ func (c *Core) movableLocked(stored *item.Item) error {
 
 // CheckReadable is readableLocked for a caller that asks before it starts a
 // write of several steps, so that a refusal leaves everything as it was. An
-// unknown id passes.
+// unknown id passes, unless a file of that ID cannot be read.
 func (c *Core) CheckReadable(id string) error {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	stored, ok := c.items[id]
 	if !ok {
+		if err := c.notFoundLocked(id); err != ErrNotFound {
+			return err
+		}
 		return nil
 	}
 	return c.readableLocked(stored)
@@ -1676,7 +1697,7 @@ func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
 
 	stored, ok := c.items[prev.ID]
 	if !ok {
-		return ErrNotFound
+		return c.notFoundLocked(prev.ID)
 	}
 	current := stored.ETag()
 	if path := c.backingFileLocked(stored); path != "" {

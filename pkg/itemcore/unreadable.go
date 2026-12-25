@@ -59,12 +59,52 @@ func (c *Core) noteReadLocked(path, worktreePath string, err error) {
 	c.problemGen.Add(1)
 }
 
-// forgetUnreadableLocked drops the record of every file of one store: the main
-// store for "", else that of a worktree. Must be called with c.mu held for
-// writing.
-func (c *Core) forgetUnreadableLocked(worktreePath string) {
+// SkipUnreadable makes Load go on past an item file that cannot be read, for a
+// server that names the file instead (UnreadableFiles); without it Load fails.
+// The store then holds no item of the file, and a write to its ID is refused
+// with the reason. Call it before Load.
+func (c *Core) SkipUnreadable() { c.skipUnreadable = true }
+
+// knownLocked reports whether id has an item or a file that cannot be read. A
+// link to it does not dangle, and no other item may take the ID.
+func (c *Core) knownLocked(id string) bool {
+	if _, ok := c.items[id]; ok {
+		return true
+	}
+	for _, f := range c.unreadableFiles {
+		if f.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// unreadableItemError is an ErrNotFound that says why: the item has a file, and
+// that cannot be read.
+type unreadableItemError struct{ error }
+
+func (unreadableItemError) Is(target error) bool { return target == ErrNotFound }
+
+// notFoundLocked is the error for id, a full or short ID that names no loaded
+// item.
+func (c *Core) notFoundLocked(id string) error {
 	for path, f := range c.unreadableFiles {
-		if f.worktreePath == worktreePath {
+		if f.ID != id && !slices.ContainsFunc(c.config.AllowedPrefixes(), func(p string) bool { return p != "" && f.ID == p+id }) {
+			continue
+		}
+		if _, err := c.loadItem(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return unreadableItemError{c.unreadable(path, f.worktreePath, err)}
+		}
+	}
+	return ErrNotFound
+}
+
+// forgetUnreadableLocked drops the record of the files of one store, the main
+// store for "", else that of a worktree, but for those in except. Must be called
+// with c.mu held for writing.
+func (c *Core) forgetUnreadableLocked(worktreePath string, except ...string) {
+	for path, f := range c.unreadableFiles {
+		if f.worktreePath == worktreePath && !slices.Contains(except, path) {
 			delete(c.unreadableFiles, path)
 			c.problemGen.Add(1)
 		}

@@ -599,7 +599,7 @@ func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
 func (c *Core) dropStaleLinksLocked(b *item.Item) []RemovedLink {
 	var lost []RemovedLink
 	// An item in the trash is not gone: restoring it makes the link valid again.
-	gone := func(id string) bool { _, ok := c.items[id]; return !ok && !c.inTrash(id) }
+	gone := func(id string) bool { return !c.knownLocked(id) && !c.inTrash(id) }
 	if parent := b.Parent; parent != "" && gone(parent) {
 		lost = append(lost, RemovedLink{From: b.ID, Kind: "parent", To: &parent})
 		b.Parent = ""

@@ -171,7 +171,9 @@ func (s *Store) DrainWarnings() string { return s.warn.Drain() }
 func wrapErr(id string, err error) error {
 	var mismatch *itemcore.ETagMismatchError
 	var required *itemcore.ETagRequiredError
-	if errors.As(err, &mismatch) || errors.As(err, &required) {
+	// A partial write landed: its cause can be a conflict, the call is none.
+	var partial *itemgraph.PartialWriteError
+	if !errors.As(err, &partial) && (errors.As(err, &mismatch) || errors.As(err, &required)) {
 		return fmt.Errorf("%w: item %s: %v", ErrConflict, id, err)
 	}
 	return fmt.Errorf("item %s: %w", id, err)
@@ -266,9 +268,11 @@ func (s *Store) SetBlocking(id string, add, remove []string, etag string) error 
 
 // RemoveBlockingEdge removes the edge "waiting waits on blocker" from every
 // side that declares it (waiting.blocked_by and blocker.blocking), through
-// the shared two-sided removal of itemcore. Both ETags are the caller's view;
-// if either item changed on disk since, nothing is written and the result
-// wraps ErrConflict.
+// the shared two-sided removal of itemcore. Both ETags are the caller's view:
+// if either item differs from it in memory, nothing is written and the result
+// wraps ErrConflict. A change on disk that memory has not seen is no conflict:
+// the removal reads that file again and takes the edge out of the newer
+// version.
 func (s *Store) RemoveBlockingEdge(blocker, waiting, blockerETag, waitingETag string) error {
 	for _, c := range []struct{ id, etag string }{{blocker, blockerETag}, {waiting, waitingETag}} {
 		cur, err := s.Core.Get(c.id)

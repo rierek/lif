@@ -19,6 +19,7 @@ const (
 	ErrValidation    = "VALIDATION_ERROR"
 	ErrConflict      = "CONFLICT"
 	ErrPolicy        = "POLICY_VIOLATION"
+	ErrPartialWrite  = "PARTIAL_WRITE" // the item is written, a later step failed
 )
 
 // Response is the standard JSON response envelope.

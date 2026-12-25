@@ -452,7 +452,11 @@ type Mutation {
   createItem(input: CreateItemInput!): Item!
 
   """
-  Update an existing item
+  Update an existing item. extensions.code PARTIAL_WRITE on an error of this
+  or any other item write means the item is written and a later step failed
+  (the removal of a link from the other item's file, or the rename to the new
+  title): do not repeat the call with the old etag. extensions.written
+  [{id, etag}] holds the new one.
   """
   updateItem(id: ID!, input: UpdateItemInput!): Item!
 

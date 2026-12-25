@@ -65,3 +65,14 @@ func TestPresentGraphQLErrorBatch(t *testing.T) {
 		t.Errorf("stopped batch: extensions = %v", got.Extensions)
 	}
 }
+
+// The cause of a partial write can be a conflict; the client must not retry it.
+func TestPresentGraphQLErrorPartialWrite(t *testing.T) {
+	b := &item.Item{ID: "t-1", Title: "t"}
+	err := &itemgraph.PartialWriteError{Item: b, Err: fmt.Errorf("written, but: %w", &itemcore.ETagMismatchError{Provided: "a", Current: "b"})}
+	got := presentGraphQLError(context.Background(), err)
+	written, _ := got.Extensions["written"].([]map[string]any)
+	if got.Extensions["code"] != "PARTIAL_WRITE" || len(written) != 1 || written[0]["id"] != "t-1" || written[0]["etag"] != b.ETag() {
+		t.Errorf("extensions = %v", got.Extensions)
+	}
+}

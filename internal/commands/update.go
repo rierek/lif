@@ -251,6 +251,11 @@ func isConflictError(err error) bool {
 // exactly the same way. A gate that blocked the change is a policy violation,
 // like a status policy that the item does not meet.
 func mutationErrorCode(err error) string {
+	// First: the cause can be a conflict, and a client must not retry this one.
+	var partial *itemgraph.PartialWriteError
+	if errors.As(err, &partial) {
+		return output.ErrPartialWrite
+	}
 	if isConflictError(err) {
 		return output.ErrConflict
 	}

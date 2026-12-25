@@ -297,7 +297,8 @@ With `--json`, one document goes to stdout and stderr stays empty:
 ```
 
 Codes: `NOT_FOUND`, `NO_LIF_DIR`, `INVALID_STATUS`, `FILE_ERROR`,
-`VALIDATION_ERROR`, `CONFLICT`, `POLICY_VIOLATION`.
+`VALIDATION_ERROR`, `CONFLICT`, `POLICY_VIOLATION`, `PARTIAL_WRITE` (the item is
+written, a later step failed: do not repeat the write).
 
 So: under `--json`, parse stdout and branch on the presence of an `error` key;
 an empty stderr is normal and not a sign that something went missing. A success

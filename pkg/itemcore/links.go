@@ -1038,11 +1038,13 @@ func (c *Core) RemoveBlockingEdges(edges []BlockingEdge) error {
 const staleRetries = 100
 
 // dropEdgesFrom removes the edges of drop that item id declares, with one
-// Update. An id that is not an item is skipped.
+// Update. An id that does not name exactly one item is skipped: the caller's
+// own file is written by then, so there is nothing left to refuse.
 func (c *Core) dropEdgesFrom(id string, drop map[BlockingEdge]bool) error {
 	for attempt := 0; ; attempt++ {
 		b, err := c.Get(id)
-		if errors.Is(err, ErrNotFound) {
+		var ambiguous *AmbiguousIDError
+		if errors.Is(err, ErrNotFound) || errors.As(err, &ambiguous) {
 			return nil
 		}
 		if err != nil {

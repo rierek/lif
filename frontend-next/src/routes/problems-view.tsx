@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ItemNav } from '@/components/item-detail/item-link';
 import type { Fix } from '@/components/problems/finding-row';
 import { ProblemList } from '@/components/problems/problem-list';
@@ -10,7 +10,7 @@ import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { WRITES_OFF } from '@/lib/connection';
-import { heldBack } from '@/lib/held-back';
+import { heldBack, subscribeHeld } from '@/lib/held-back';
 import { useIntegrity } from '@/lib/integrity-store';
 import { fixItem, removeLinks, type Said } from '@/lib/item-commands';
 import { noParentReason } from '@/lib/interactions';
@@ -60,6 +60,8 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
   // Archived items are not in the live rows: their titles come with the report.
   const titles = useMemo(() => new Map(report?.findings.flatMap((finding) => finding.items.map((item) => [item.id, item.title] as const))), [report]);
   const titleOf = (id: string) => rows.get(id)?.title ?? titles.get(id);
+  // `offOf` reads the held state while drawing: it draws again when that changes for an item of a finding.
+  useSyncExternalStore(subscribeHeld, () => [...titles.keys()].map(heldBack).join());
   const quoted = (id: string) => {
     const title = titleOf(id);
     return title === undefined ? id : `“${shortTitle(title)}”`;

@@ -318,6 +318,26 @@ test.describe('problems page', () => {
       await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
     });
 
+    test('the other row of the item is free again once the list has the move', async ({ lif, app, page }) => {
+      put(lif, 'demo-e', { title: 'Epic', type: 'epic' });
+      put(lif, 'demo-t', { title: 'Rate limit', parent: 'demo-x9', blocked_by: '[demo-x8]' });
+      await lif.waitCount(2);
+      // The list learns of the write after the report: the order in which the held state has to redraw on its own.
+      await page.routeWebSocket(/graphql/, (socket) => {
+        const server = socket.connectToServer();
+        server.onMessage((message) => {
+          const late = String(message).includes('"itemChanged"') && !String(message).includes('INITIAL_SNAPSHOT');
+          if (late) setTimeout(() => socket.send(message), 800);
+          else socket.send(message);
+        });
+      });
+      await open(app);
+      await row(page, 'demo-x9').getByRole('button', { name: /^Move to parent…/ }).press('Enter');
+      await option(page, /^Epic/).click();
+      await expect(row(page, 'demo-x9')).toHaveCount(0);
+      await expect(row(page, 'demo-x8').getByRole('button', { name: /^Remove link/ })).toBeEnabled();
+    });
+
     test('a loop of parents is broken by "Move to another parent…"', async ({ lif, app, page }) => {
       put(lif, 'demo-a', { title: 'Alpha', type: 'epic', parent: 'demo-b' });
       put(lif, 'demo-b', { title: 'Beta', type: 'epic', parent: 'demo-a' });

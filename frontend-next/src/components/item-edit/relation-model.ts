@@ -45,12 +45,14 @@ function entries(refs: readonly Ref[], own: readonly string[], added: ItemPatch[
 
 /**
  * The list a refused save speaks of: a message about a link goes under the field that added one. With additions in both, the
- * direction of the refusal decides.
+ * direction of the refusal decides. A text `refusedField` does not know goes there too when it speaks of blocking.
  */
 function refused(message: string | null, { addBlockedBy, addBlocking }: ItemPatch): 'blockedBy' | 'blocking' | null {
-  const field = message ? refusedField(message) : undefined;
-  if (field !== 'blockedBy' && field !== 'blocking' && field !== 'links') return null;
-  if (addBlockedBy?.length && (!addBlocking?.length || field !== 'blocking')) return 'blockedBy';
+  if (!message) return null;
+  const field = refusedField(message);
+  if (field === 'parent' || field === 'prefix' || (!field && !/block/i.test(message))) return null;
+  const toBlockedBy = field ? field !== 'blocking' : /blocked.by|blocker/i.test(message);
+  if (addBlockedBy?.length && (!addBlocking?.length || toBlockedBy)) return 'blockedBy';
   return addBlocking?.length ? 'blocking' : null;
 }
 

@@ -3,11 +3,12 @@ type RefusedField = 'parent' | 'prefix' | 'blockedBy' | 'blocking' | 'links';
 
 /** How the server texts and the words of `refusalText` start, field by field; the first match counts. */
 const FIELDS: readonly (readonly [RegExp, RefusedField])[] = [
-  [/^(parent item not found:|\S+ items (cannot have a parent|can only have .+ as parent, not )|This parent would make a loop:)/, 'parent'],
+  // A refused type change names the item in front of the parent rule.
+  [/^((\S+: )?(parent item not found:|\S+ items (cannot have a parent|can only have .+ as parent, not ))|This parent would make a loop:)/, 'parent'],
   [/^(Not an allowed prefix\.|invalid prefix )/, 'prefix'],
   [/^(blocker item not found:|item cannot be blocked by itself|This link would make a loop: .* Remove it from Blocked by\.)/, 'blockedBy'],
-  [/^(target item not found:|item cannot block itself|This link would make a loop: .* Remove it from Blocking\.)/, 'blocking'],
-  [/^This link would make a loop:/, 'links']
+  [/^((blocking )?target item not found:|item cannot block itself|This link would make a loop: .* Remove it from Blocking\.)/, 'blocking'],
+  [/^(This link would make a loop:|\S+ already blocks \S+)/, 'links']
 ];
 
 /**

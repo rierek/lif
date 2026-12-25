@@ -12,6 +12,32 @@ subscription ItemCountsChanged($filters: [ItemFilter!]!) {
   itemIdsChanged: itemCountsChanged(filters: $filters)
 }
 
+# The name of the project, for the key under which the browser keeps the last visit of Start (src/lib/use-visit.ts).
+query ProjectName {
+  projectName
+}
+
+# The blocked items of Start with what keeps each one blocked (src/lib/use-blockers.ts). Archived ones are left out, as the
+# rows of the store hold none: a blocked child of one then stands for itself.
+query BlockedCauses($finished: [String!]!) {
+  items(filter: { isBlocked: true, excludeStatus: $finished, excludeArchived: true }) {
+    id
+    activeBlockers {
+      id
+    }
+  }
+}
+
+# The progress of every item that holds work (src/lib/progress.ts); the same trick as above for the same store.
+subscription ProgressChanged {
+  itemIdsChanged: progressChanged {
+    id
+    completed
+    total
+    percent
+  }
+}
+
 # The report of `lif check`, for the count beside "Problems" and for that page.
 fragment IntegrityReport on Integrity {
   issueCount

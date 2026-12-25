@@ -36,6 +36,10 @@ flowchart LR
   Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
   ProblemList["ProblemList (Organism)"]
   Section -->|"level=part"| ProblemList
+  StartSection["StartSection (Molecule)"]
+  Section -->|"level=view"| StartSection
+  StartView["StartView (Page)"]
+  Section -->|"title=Containers"| StartView
   WaveList["WaveList (Organism)"]
   Section -->|"level=view"| WaveList
   classDef self stroke-width:3px

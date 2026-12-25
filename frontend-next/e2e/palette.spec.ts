@@ -117,7 +117,7 @@ test.describe('command palette', () => {
     await lif.create('Alpha');
     await app.goto('/items');
     await open(page);
-    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^New item/, /^Ready/, /^In progress/, /^Roadmap/, /^Show as roadmap/, /^Show as board/, /^Search this list/, /^Items/, /^Go to Archive/, /^Go to Problems/, /^Trash/, /^Theme/, /^Show keys/]);
+    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^New item/, /^Ready/, /^In progress/, /^Roadmap/, /^Show as roadmap/, /^Show as board/, /^Search this list/, /^Start/, /^Items/, /^Go to Archive/, /^Go to Problems/, /^Trash/, /^Theme/, /^Show keys/]);
     await option(page, 'Show as roadmap').click();
     await expect(page).toHaveURL(/roadmap/);
     await expect(app.roadmap.grid()).toBeVisible();
@@ -136,7 +136,7 @@ test.describe('command palette', () => {
     await expect(page).toHaveURL(/\/trash$/);
     await open(page);
     // The view "Roadmap" stands for the row of that name under "Go to".
-    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^New item/, /^Ready/, /^In progress/, /^Roadmap/, /^Items/, /^Go to Archive/, /^Go to Problems/, /^Trash/, /^Theme/, /^Show keys/]);
+    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^New item/, /^Ready/, /^In progress/, /^Roadmap/, /^Start/, /^Items/, /^Go to Archive/, /^Go to Problems/, /^Trash/, /^Theme/, /^Show keys/]);
     await option(page, /^Roadmap/).click();
     await expect(app.roadmap.grid()).toBeVisible();
 

@@ -9,7 +9,6 @@ import (
 	"io"
 	"math"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -185,6 +184,10 @@ type Item struct {
 	// the bytes last written for it. It is the single source of the etag:
 	// see ETag. Unexported so neither YAML nor JSON ever carries it.
 	contentETag string
+
+	// source is the YAML front matter of the bytes that back the item (see
+	// SetContentETag), "" when Render needs nothing from it (see setSource).
+	source string
 }
 
 // frontMatter is the subset of Item that gets serialized to YAML front matter.
@@ -351,36 +354,26 @@ func Parse(r io.Reader) (*Item, error) {
 		return nil, fmt.Errorf("parsing front matter: %w", err)
 	}
 
-	raw := map[string]any{}
-	if _, err := frontmatter.Parse(bytes.NewReader(data), &raw); err != nil {
+	extra, _, err := parseKeys(data)
+	if err != nil {
 		return nil, fmt.Errorf("parsing front matter: %w", err)
 	}
-	var extra map[string]any
-	for key, value := range raw {
-		if knownFrontMatterKeys[key] {
-			continue
-		}
-		if extra == nil {
-			extra = make(map[string]any, len(raw))
-		}
-		normalized, err := normalizeYAMLValue(key, value)
-		if err != nil {
-			return nil, fmt.Errorf("parsing front matter: %w", err)
-		}
-		extra[key] = normalized
-	}
 
-	// The trailing newline of a POSIX file and the blank separator line after
-	// the front matter are not content. Without the strip, a parsed body would
-	// differ from the body of an item just created in memory.
-	bodyStr := strings.TrimSuffix(string(body), "\n")
+	// The blank separator line after the front matter and the newline that ends
+	// the last line are not content. Without the strip, a parsed body would
+	// differ from the body of an item just created in memory. A body that ends
+	// in blank lines keeps every newline, as Render writes such a body.
+	bodyStr := string(body)
 	if rest, ok := strings.CutPrefix(bodyStr, "\r\n"); ok {
 		bodyStr = rest
 	} else {
 		bodyStr = strings.TrimPrefix(bodyStr, "\n")
 	}
+	if bodyStr != "\n" && !strings.HasSuffix(bodyStr, "\n\n") {
+		bodyStr = strings.TrimSuffix(bodyStr, "\n")
+	}
 
-	return &Item{
+	b := &Item{
 		Title:       fm.Title,
 		Status:      fm.Status,
 		Type:        fm.Type,
@@ -396,7 +389,34 @@ func Parse(r io.Reader) (*Item, error) {
 		Extra:       extra,
 		RecordedID:  recordedID(data),
 		contentETag: ETagOf(onDisk),
-	}, nil
+	}
+	b.setSource(data)
+	return b, nil
+}
+
+// parseKeys reads the front matter keys of data: extra are those that no typed
+// field owns, nil when there are none, managed the others.
+func parseKeys(data []byte) (extra, managed map[string]any, err error) {
+	raw := map[string]any{}
+	if _, err := frontmatter.Parse(bytes.NewReader(data), &raw); err != nil {
+		return nil, nil, err
+	}
+	managed = make(map[string]any, len(raw))
+	for key, value := range raw {
+		if knownFrontMatterKeys[key] {
+			managed[key] = value
+			continue
+		}
+		if extra == nil {
+			extra = make(map[string]any, len(raw))
+		}
+		normalized, err := normalizeYAMLValue(key, value)
+		if err != nil {
+			return nil, nil, err
+		}
+		extra[key] = normalized
+	}
+	return extra, managed, nil
 }
 
 // recordedID returns the ID that the first front matter line of data records
@@ -545,7 +565,8 @@ type renderFrontMatter struct {
 	BlockedBy []yamlListString `yaml:"blocked_by,omitempty"`
 }
 
-// Render serializes the item back to markdown with YAML front matter.
+// Render serializes the item back to markdown with YAML front matter. An extra
+// key whose value is the one it was read with keeps its text.
 func (b *Item) Render() ([]byte, error) {
 	fm := renderFrontMatter{
 		Title:     yamlString(b.Title),
@@ -566,27 +587,13 @@ func (b *Item) Render() ([]byte, error) {
 		return nil, fmt.Errorf("encoding front matter: %w", err)
 	}
 
-	if len(b.Extra) > 0 {
-		keys := make([]string, 0, len(b.Extra))
-		for k := range b.Extra {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			var keyNode, valueNode yaml.Node
-			if err := keyNode.Encode(yamlString(k)); err != nil {
-				return nil, fmt.Errorf("encoding extra key %q: %w", k, err)
-			}
-			if err := valueNode.Encode(yamlValue(b.Extra[k], false)); err != nil {
-				return nil, fmt.Errorf("encoding extra value for key %q: %w", k, err)
-			}
-			node.Content = append(node.Content, &keyNode, &valueNode)
-		}
-	}
-
 	fmBytes, err := yaml.Marshal(&node)
 	if err != nil {
 		return nil, fmt.Errorf("marshaling front matter: %w", err)
+	}
+	extra, err := b.renderExtra(fmBytes)
+	if err != nil {
+		return nil, err
 	}
 
 	var buf bytes.Buffer
@@ -597,6 +604,7 @@ func (b *Item) Render() ([]byte, error) {
 		buf.WriteString("\n")
 	}
 	buf.Write(fmBytes)
+	buf.Write(extra)
 	buf.WriteString("---\n")
 	if b.Body != "" {
 		// The blank line after the front matter is a separator, not content;
@@ -666,12 +674,14 @@ func (b *Item) MarshalJSON() ([]byte, error) {
 func (b *Item) ReadETag() string { return b.contentETag }
 
 // SetContentETag records the bytes now backing this item, so that ETag keeps
-// reporting the token the write path validates against, and RecordedID the ID
-// those bytes record. Callers that persist a item MUST call this with the
-// exact bytes they wrote.
+// reporting the token the write path validates against, RecordedID the ID those
+// bytes record, and Render the text of its extra keys. Callers that persist an
+// item MUST call this with the exact bytes they wrote.
 func (b *Item) SetContentETag(content []byte) {
 	b.contentETag = ETagOf(content)
-	b.RecordedID = recordedID(bytes.TrimPrefix(content, utf8BOM))
+	data := bytes.TrimPrefix(content, utf8BOM)
+	b.RecordedID = recordedID(data)
+	b.setSource(data)
 }
 
 // Clone returns an independent copy of the item, safe to hand to a reader

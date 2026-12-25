@@ -135,6 +135,9 @@ type ConfigValue struct {
 	Color string `json:"color"`
 	// Statuses: true when an item in this status belongs in the archive.
 	Archive *bool `json:"archive,omitempty"`
+	// True for the one status `lif start` writes, the status of work under way;
+	// false for every other status and for every type and priority.
+	Started bool `json:"started"`
 	// Statuses and types: the single-character code the narrow list view renders;
 	// the configured one, else the upper-cased first letter of the name.
 	Short *string `json:"short,omitempty"`

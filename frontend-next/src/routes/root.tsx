@@ -120,6 +120,7 @@ export function Root() {
   const copyChord = () => clear() && withCopy((flow) => clear() && flow.startChord());
   useShortcuts({
     'app.help': () => free() && overlays.openHelp(),
+    'go.start': () => clear() && void router.navigate({ to: '/start' }),
     'item.new': start,
     'item.create': start,
     'item.copy': copyChord,

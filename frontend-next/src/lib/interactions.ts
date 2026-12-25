@@ -9,6 +9,7 @@ export * from './interaction-core';
 
 const OTHER_NAMES: Record<string, string> = {
   'app.help': 'help shortcuts legend',
+  'go.start': 'today home next ready blocked changed',
   'item.open': 'preview',
   'item.scope': 'scope list to item only children focus',
   'go.waves': 'waves graph dependencies board view go to',
@@ -51,6 +52,11 @@ export const INTERACTIONS = [
   { id: 'item.save', label: 'Save the form and stay', group: 'Item', scope: 'form', keys: ['Mod+s'] },
   { id: 'trash.restore', label: 'Restore', group: 'Trash', scope: 'trash' },
   { id: 'trash.empty', label: 'Empty trash', group: 'Trash', scope: 'trash' },
+  // Start: the keys its view handles itself.
+  { id: 'start.move', label: 'Previous and next row', group: 'Start', scope: 'start', keys: ['ArrowUp', 'ArrowDown', 'k', 'j'] },
+  { id: 'start.ends', label: 'First and last row', group: 'Start', scope: 'start', keys: ['Home', 'End'] },
+  { id: 'start.open', label: 'Open the item', group: 'Start', scope: 'start', keys: ['Enter', ' '] },
+  { id: 'start.escape', label: 'Close the open item', group: 'Start', scope: 'start', keys: ['Escape'] },
   // The list: the keys the table (`data-table.tsx`) and the item table handle themselves; a test holds both together.
   { id: 'list.down', label: 'Move down', group: 'List', scope: 'list', keys: ['ArrowDown'] },
   { id: 'list.up', label: 'Move up', group: 'List', scope: 'list', keys: ['ArrowUp'] },

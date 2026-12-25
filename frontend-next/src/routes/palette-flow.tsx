@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { Archive, CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, TriangleAlert, Waves } from 'lucide-react';
+import { Archive, CircleQuestionMark, Compass, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, TriangleAlert, Waves } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
@@ -114,10 +114,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const workflow = useWorkflow();
   const location = useRouterState({ select: (state) => state.location });
   const onItems = location.pathname.endsWith('/items');
-  // The Archive view is the items page with another body: its drawer, edit form and search field work as there.
-  // The pages with a list to search; Problems has the drawer and the edit form without one.
+  // The pages with a list to search; Start and Problems have the drawer and the edit form without one.
   const onList = onItems || location.pathname.endsWith('/archive');
-  const onPage = onList || location.pathname.endsWith('/problems');
+  const onPage = onList || location.pathname.endsWith('/start') || location.pathname.endsWith('/problems');
   const search = location.search as Parameters<typeof readPage>[0] & { item?: readonly string[] };
   const { rows } = useSnapshot();
   const connection = useConnectionState();
@@ -231,6 +230,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     ...(view && view !== 'board' ? [action('go.as-board', SquareKanban, switchView('board'))] : []),
     ...(view !== 'waves' && scoped ? [action('go.as-waves', Waves, switchView('waves'))] : []),
     ...(onList ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
+    action('go.start', Compass, () => go(() => navigate({ to: '/start' }), focusMain)),
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
     ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),
     action('go.archive', Archive, () => go(() => navigate({ to: '/archive' }), focusMain)),

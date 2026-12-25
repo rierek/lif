@@ -8,12 +8,13 @@ import { useFold } from '@/lib/use-fold';
 import { buildWorkflow } from '@/lib/workflow';
 import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
 import { items, workflow as sampleWorkflow } from '@/testing/items';
+import { progressById } from '@/testing/progress';
 import { ItemRoadmap } from './item-roadmap';
 
 const workflow = buildWorkflow(sampleWorkflow);
 
 /** Folds rows and keeps the open item, as the roadmap page does. */
-function Stateful({ source, progress, onOpenItem }: { source: readonly Row[]; progress: boolean; onOpenItem: (id: string) => void }) {
+function Stateful({ source, progress, counted, onOpenItem }: { source: readonly Row[]; progress: boolean; counted: boolean; onOpenItem: (id: string) => void }) {
   const model = useMemo(() => buildModel(source, workflow), [source]);
   // The feature with tasks under it starts open too, so the stories have leaves to open.
   const folds = useFold(new Set([...model.expanded, 'demo-f004']), false);
@@ -23,6 +24,7 @@ function Stateful({ source, progress, onOpenItem }: { source: readonly Row[]; pr
     <ItemRoadmap
       rows={rows}
       progress={progress}
+      figures={counted ? progressById(source) : null}
       selected={selected}
       locked={false}
       onToggle={(row, open) => folds.setOpen(row.key, open)}
@@ -39,10 +41,10 @@ const meta = {
   title: 'Organisms/ItemRoadmap',
   component: ItemRoadmap,
   parameters: { layout: 'padded' },
-  args: { rows: [], progress: true, selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn() },
+  args: { rows: [], progress: true, figures: null, selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn() },
   // `parameters.source`: the rows of the store; the sample items by default.
   render: function Render(args, { parameters }) {
-    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} progress={args.progress} onOpenItem={args.onOpenItem} />;
+    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} progress={args.progress} counted={parameters.counted !== false} onOpenItem={args.onOpenItem} />;
   }
 } satisfies Meta<typeof ItemRoadmap>;
 export default meta;
@@ -83,10 +85,24 @@ export const varNoProgress: Story = {
 export const varLeafSets: Story = {
   parameters: { source: manyOdd },
   play: async ({ canvasElement }) => {
+    // A row that stands for no item (a group, a folded run, a set of leaves) has no number of the core: no bar.
+    const others = within(canvasElement).getAllByTestId('roadmap-group');
+    for (const other of others) await expect(within(other).queryByRole('progressbar')).toBeNull();
     const grid = within(canvasElement).getByRole('treegrid', { name: 'Roadmap' });
     const sets = within(grid).getAllByTestId('roadmap-group').filter((r) => / · 5 \(5 open\)/.test(r.textContent ?? ''));
     await expect(sets).toHaveLength(1);
     await expect(within(grid).queryByTitle(odd.title)).toBeNull();
+  }
+};
+
+/** Before the server's first answer: the progress columns stand, their cells are empty, so nothing moves when the numbers come. */
+export const stateNoNumbersYet: Story = {
+  parameters: { counted: false },
+  play: async ({ canvasElement }) => {
+    const grid = within(within(canvasElement).getByRole('treegrid', { name: 'Roadmap' }));
+    await expect(grid.getByRole('columnheader', { name: 'Progress' })).toBeInTheDocument();
+    await expect(grid.getByRole('columnheader', { name: 'Done' })).toBeInTheDocument();
+    await expect(grid.queryAllByRole('progressbar')).toHaveLength(0);
   }
 };
 

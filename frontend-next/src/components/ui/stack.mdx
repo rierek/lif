@@ -60,6 +60,10 @@ flowchart LR
   Stack --> ProblemsView
   RoadmapView["RoadmapView (Page)"]
   Stack -->|"direction=row, align=center"| RoadmapView
+  StartSection["StartSection (Molecule)"]
+  Stack -->|"align=start"| StartSection
+  StartView["StartView (Page)"]
+  Stack --> StartView
   TopNavigation["TopNavigation (Organism)"]
   Stack -->|"direction=row, align=center, justify=between"| TopNavigation
   Trash["Trash (Page)"]

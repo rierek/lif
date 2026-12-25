@@ -142,6 +142,7 @@ func statusValues(cfg *config.Config) []*model.ConfigValue {
 			Name:        s.Name,
 			Color:       ui.NormalizeColor(s.Color),
 			Archive:     new(s.Archive),
+			Started:     s.Name == config.StatusInProgress,
 			Short:       new(cfg.ShortOfStatus(s.Name)),
 			Description: new(s.Description),
 		}

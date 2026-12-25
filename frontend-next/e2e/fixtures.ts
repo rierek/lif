@@ -53,7 +53,7 @@ function createLifTemplate(lifBin: string): string {
 /**
  * Helper to run lif CLI commands against a specific lif path.
  */
-class LifCLI {
+export class LifCLI {
   constructor(
     readonly lifPath: string,
     readonly projectDir: string,

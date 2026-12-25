@@ -155,7 +155,7 @@ func ApplyReadyFilter(filter *model.ItemFilter, cfg *config.Config) {
 	isBlocked := false
 	excludeImplicitTerminal := true
 	filter.IsBlocked = &isBlocked
-	filter.ExcludeStatus = append(filter.ExcludeStatus, "in-progress", "draft")
+	filter.ExcludeStatus = append(filter.ExcludeStatus, config.StatusInProgress, "draft")
 	for _, s := range cfg.StatusList() {
 		if s.Archive {
 			filter.ExcludeStatus = append(filter.ExcludeStatus, s.Name)

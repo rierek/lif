@@ -49,7 +49,7 @@ test.describe('problems page', () => {
     put(lif, 'demo-a', { title: 'Login' });
     await lif.waitCount(1);
     await app.goto('/items');
-    await expect.poll(async () => (await app.shell.navLinkNames()).map((name) => name.trim())).toEqual(['Items', 'Archive', 'Problems', 'Trash']);
+    await expect.poll(async () => (await app.shell.navLinkNames()).map((name) => name.trim())).toEqual(['Start', 'Items', 'Archive', 'Problems', 'Trash']);
     await expect(link(page)).toHaveAccessibleName('Problems');
     put(lif, 'demo-b', { title: 'Rate limit', blocked_by: '[demo-x9]', blocking: '[demo-x8]' });
     await expect(link(page)).toHaveAccessibleName('Problems, 2 errors');

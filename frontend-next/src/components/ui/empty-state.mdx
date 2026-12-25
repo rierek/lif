@@ -42,6 +42,8 @@ flowchart LR
   EmptyState -->|"title=No problems, message=lif check finds nothing wrong."| ProblemList
   RoadmapView["RoadmapView (Page)"]
   EmptyState -->|"message=Nothing left to do: all work is done, and done items are hidden."| RoadmapView
+  StartView["StartView (Page)"]
+  EmptyState -->|"title=No items yet, message=Items you create show here., title=Everything is done"| StartView
   classDef self stroke-width:3px
 ```
 

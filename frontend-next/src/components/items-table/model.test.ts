@@ -3,7 +3,7 @@ import type { Row } from '@/lib/live-store';
 import { buildWorkflow } from '@/lib/workflow';
 import { buildLines, checkedKeys, lineKey, pickChecked } from './model';
 
-const value = (name: string) => ({ name, color: '', archive: false, short: '', rank: null, emphasis: false, roadmap: true, allowedParents: null, childTypes: null });
+const value = (name: string) => ({ name, color: '', archive: false, started: false, short: '', rank: null, emphasis: false, roadmap: true, allowedParents: null, childTypes: null });
 const workflow = buildWorkflow({
   statuses: [value('review'), value('shipped')],
   types: [],

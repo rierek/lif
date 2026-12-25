@@ -18,7 +18,7 @@ const meta = {
       </div>
     )
   ],
-  args: { row: items[1], progress: { done: 0, total: 3 }, actions: itemActions(items[1].id, { scope }), onOpen: fn() }
+  args: { row: items[1], progress: { completed: 0, total: 3, percent: 0 }, actions: itemActions(items[1].id, { scope }), onOpen: fn() }
 } satisfies Meta<typeof ItemRow>;
 export default meta;
 

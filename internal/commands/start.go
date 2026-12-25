@@ -6,6 +6,7 @@ import (
 
 	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/internal/ui"
+	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemgraph/model"
 	"github.com/spf13/cobra"
@@ -19,7 +20,7 @@ var (
 // the status startCmd's completion narrowing excludes as already-there, so
 // the write path and the completion predicate can never drift onto two
 // different literals (beans-j5so).
-const startTargetStatus = "in-progress"
+const startTargetStatus = config.StatusInProgress
 
 var startCmd = &cobra.Command{
 	Use:   "start <id> [id...]",

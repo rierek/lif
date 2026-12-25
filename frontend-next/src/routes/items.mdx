@@ -51,7 +51,7 @@ flowchart LR
   LoadFailed["LoadFailed (Molecule)"]
   LoadFailed --> Items
   PageHeader["PageHeader (Layout)"]
-  PageHeader -->|"title=Problems, keepTitle=true, title=Archive"| Items
+  PageHeader -->|"title=Problems, keepTitle=true"| Items
   ProblemsView["ProblemsView (Page)"]
   ProblemsView --> Items
   RoadmapView["RoadmapView (Page)"]
@@ -60,6 +60,8 @@ flowchart LR
   SplitView -->|"sideLabel=Item"| Items
   Stack["Stack (Layout)"]
   Stack --> Items
+  StartView["StartView (Page)"]
+  StartView --> Items
   Text["Text (Atom)"]
   Text -->|"variant=body, role=status"| Items
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]

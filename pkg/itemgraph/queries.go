@@ -23,7 +23,7 @@ var ErrUnknownRoot = errors.New("unknown item")
 // Item returns a single item by ID, or nil if not found.
 func (r *CoreResolver) Item(ctx context.Context, id string) (*item.Item, error) {
 	b, err := r.Core.Get(id)
-	if err == itemcore.ErrNotFound {
+	if errors.Is(err, itemcore.ErrNotFound) {
 		return nil, nil
 	}
 	return b, err

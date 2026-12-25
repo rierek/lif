@@ -234,11 +234,17 @@ func (r *mutationResolver) RemoveWorktree(ctx context.Context, id string) (bool,
 		return false, fmt.Errorf("worktree support not available")
 	}
 
-	// Find the worktree path before removing (for unwatching)
+	// Stop using the worktree before removing it
 	worktrees, _ := r.WorktreeMgr.List()
 	for _, wt := range worktrees {
 		if wt.ID == id {
 			r.Core.UnwatchWorktreeItems(wt.Path)
+			// Close the worktree's shell and run command before removing it:
+			// Windows cannot delete a directory that a process is using.
+			if r.TerminalMgr != nil {
+				r.TerminalMgr.Close(id)
+				r.TerminalMgr.Close(id + RunSessionSuffix)
+			}
 			break
 		}
 	}
@@ -250,11 +256,6 @@ func (r *mutationResolver) RemoveWorktree(ctx context.Context, id string) (bool,
 	// Free the workspace port
 	if r.PortAlloc != nil {
 		r.PortAlloc.Free(id)
-	}
-
-	// Close any terminal session associated with this worktree
-	if r.TerminalMgr != nil {
-		r.TerminalMgr.Close(id)
 	}
 
 	return true, nil

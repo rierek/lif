@@ -39,7 +39,7 @@ flowchart LR
   BoardGrid["BoardGrid (Molecule)"]
   BoardCard -->|"placed=true"| BoardGrid
   BoardList["BoardList (Molecule)"]
-  BoardCard -->|"tabbable=true"| BoardList
+  BoardCard -->|"tabbable=true, placed=true"| BoardList
   classDef self stroke-width:3px
 ```
 
@@ -92,6 +92,20 @@ A priority that is not the default, and a blocked item.
 #### Decisions & Information
 
 The priority shows as its symbol; a priority without a symbol shows its name. The cause of a block is in the drawer.
+
+### LongId
+
+#### Purpose
+
+An ID too long for the line, as a long project prefix makes it.
+
+#### Preview
+
+<Canvas of={Stories.varLongId} />
+
+#### Decisions & Information
+
+The ID is cut and its tooltip holds the whole of it; the parent keeps a least width and the marks stay inside the card.
 
 ## States
 

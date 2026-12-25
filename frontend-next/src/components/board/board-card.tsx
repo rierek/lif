@@ -73,11 +73,13 @@ export function BoardCard({ row, parent, open, tabbable, actions, onOpen, index,
         </span>
       </div>
       <div className="flex h-4 min-w-0 items-center gap-2 pl-6">
-        <Text variant="id" tone="dim">
-          {row.id}
-        </Text>
+        <span className="min-w-0 truncate" title={row.id}>
+          <Text variant="id" tone="dim">
+            {row.id}
+          </Text>
+        </span>
         {parent && (
-          <span className="min-w-0 flex-1 truncate" title={parent}>
+          <span className="min-w-12 flex-1 basis-0 truncate" title={parent}>
             <Text variant="meta" tone="dim">
               {parent}
             </Text>

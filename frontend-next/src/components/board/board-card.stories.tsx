@@ -65,6 +65,19 @@ export const varPriorityBlocked: Story = {
   }
 };
 
+/** A long ID is cut, with its tooltip, so the parent keeps some room and the marks stay inside the card. */
+export const varLongId: Story = {
+  args: { row: { ...rowOf('bd-b03'), id: 'customer-portal-6ahbq2x' }, parent: 'Moves without a mouse' },
+  beforeEach: () => reset([...boardRows, { ...rowOf('bd-b03'), id: 'customer-portal-6ahbq2x' }]),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const item = canvas.getByRole('listitem').getBoundingClientRect();
+    const blocked = await canvas.findByRole('img', { name: 'Blocked' });
+    await expect(blocked.getBoundingClientRect().right).toBeLessThanOrEqual(item.right);
+    await expect(canvas.getByTitle('Moves without a mouse').getBoundingClientRect().width).toBeGreaterThanOrEqual(48);
+  }
+};
+
 /** The item open in the drawer: the inset ground and a ring, not colour alone. */
 export const stateCardOpen: Story = {
   args: { open: true },

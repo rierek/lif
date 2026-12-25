@@ -75,6 +75,20 @@
         "etag": {
           "type": "string",
           "description": "Hash of the item file; the value --if-match expects."
+        },
+        "all_blocked_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "AllBlockedBy is in show answers only: the IDs of the direct blockers, stored on this item or on the blocker."
+        },
+        "all_blocking": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "AllBlocking is in show answers only: the IDs of the items it blocks directly, stored on either item."
         }
       },
       "type": "object",

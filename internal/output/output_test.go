@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/rierek/lif/pkg/item"
@@ -109,5 +110,23 @@ func TestJSONEnvelopeUsesItemKeys(t *testing.T) {
 		if _, ok := doc[old]; ok {
 			t.Errorf("envelope still carries legacy key %q; output = %s", old, out)
 		}
+	}
+}
+
+// ItemObject is the object of Item.MarshalJSON; extra keys come behind it.
+func TestItemObject(t *testing.T) {
+	b := &item.Item{ID: "beans-abc", Title: "<A>", Status: "todo"}
+	plain, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ItemObject(b, ItemExtras{})
+	if err != nil || string(got) != string(plain) {
+		t.Errorf("ItemObject() = %s, %v, want %s", got, err, plain)
+	}
+	got, err = ItemObject(b, ItemExtras{AllBlocking: []string{"x"}})
+	want := strings.TrimSuffix(string(plain), "}") + `,"all_blocking":["x"]}`
+	if err != nil || string(got) != want {
+		t.Errorf("ItemObject() = %s, %v, want %s", got, err, want)
 	}
 }

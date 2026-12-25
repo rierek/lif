@@ -15,6 +15,7 @@ import (
 	"github.com/invopop/jsonschema"
 
 	"github.com/rierek/lif/internal/commands"
+	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -36,6 +37,7 @@ var commentDirs = []string{"pkg/item", "pkg/itemcore", "internal/output", "inter
 type itemJSON struct {
 	item.Item
 	ETag string `json:"etag" jsonschema_description:"Hash of the item file; the value --if-match expects."`
+	output.ItemExtras
 }
 
 func main() {

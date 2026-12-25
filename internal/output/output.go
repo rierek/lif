@@ -33,6 +33,38 @@ type Response struct {
 	Path     string       `json:"path,omitempty"`
 }
 
+// ItemExtras are the keys that some --json answers add to an item object.
+type ItemExtras struct {
+	// AllBlockedBy is in show answers only: the IDs of the direct blockers, stored on this item or on the blocker.
+	AllBlockedBy []string `json:"all_blocked_by,omitempty"`
+	// AllBlocking is in show answers only: the IDs of the items it blocks directly, stored on either item.
+	AllBlocking []string `json:"all_blocking,omitempty"`
+}
+
+// ItemObject renders b as b.MarshalJSON does, with the keys of extras behind
+// its own.
+func ItemObject(b *item.Item, extras ItemExtras) (json.RawMessage, error) {
+	object, err := json.Marshal(b)
+	if err != nil {
+		return nil, err
+	}
+	added, err := json.Marshal(extras)
+	if err != nil {
+		return nil, err
+	}
+	if len(added) > len("{}") {
+		object = append(append(object[:len(object)-1], ','), added[1:]...)
+	}
+	return object, nil
+}
+
+// Value outputs v as indented JSON to stdout.
+func Value(v any) error {
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+
 // JSON outputs a response as JSON to stdout.
 func JSON(resp Response) error {
 	enc := json.NewEncoder(os.Stdout)

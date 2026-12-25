@@ -24,13 +24,13 @@ func TestUpdateAfterTheFileMoved(t *testing.T) {
 			}
 			return c.ApplyRename(plan)
 		},
-		"archive": func(c *Core) error { return c.Archive(id) },
+		"archive": func(c *Core) error { return c.Archive(id, nil) },
 	}
 	for name, move := range moves {
 		for _, withIfMatch := range []bool{false, true} {
 			t.Run(name+", ifMatch "+strconv.FormatBool(withIfMatch), func(t *testing.T) {
 				core, root := setupTestCore(t)
-				createTestItem(t, core, id, "Moved", "todo")
+				createTestItem(t, core, id, "Moved", "completed")
 				b, err := core.Get(id)
 				if err != nil {
 					t.Fatal(err)

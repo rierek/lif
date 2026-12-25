@@ -212,28 +212,6 @@ func TestFindBlockersReturnCopies(t *testing.T) {
 	}
 }
 
-// TestLoadAndUnarchiveReturnsCopy covers both return branches of
-// LoadAndUnarchive: the archived-then-restored path exercised here.
-func TestLoadAndUnarchiveReturnsCopy(t *testing.T) {
-	core := benchCore(t, 0)
-	b := &item.Item{ID: "beans-arch1", Slug: "arch", Title: "arch", Status: "todo", Type: "task"}
-	if err := core.Create(b); err != nil {
-		t.Fatalf("core.Create() error = %v", err)
-	}
-	if err := core.Archive(b.ID); err != nil {
-		t.Fatalf("core.Archive() error = %v", err)
-	}
-
-	got, err := core.LoadAndUnarchive(b.ID)
-	if err != nil {
-		t.Fatalf("core.LoadAndUnarchive() error = %v", err)
-	}
-	live := liveItem(t, core, b.ID)
-	if got == live {
-		t.Fatal("LoadAndUnarchive() returned the live bean pointer, want a copy")
-	}
-}
-
 // BenchmarkCoreGet measures the cost of the clone Get() now takes on every
 // call, in proportion to which the step-4 existence-only call sites were
 // dropped in favor of NormalizeID.

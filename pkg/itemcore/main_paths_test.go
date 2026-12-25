@@ -52,20 +52,20 @@ func TestFindMainItemFile(t *testing.T) {
 
 	t.Run("tracks create, archive, unarchive and delete", func(t *testing.T) {
 		core, _ := setupTestCore(t)
-		createTestItem(t, core, "path-1", "Tracked", "todo")
+		createTestItem(t, core, "path-1", "Tracked", "completed")
 
 		if got, want := mainPathRel(t, core, "path-1"), "path-1--tracked.md"; got != want {
 			t.Errorf("after create: findMainBeanFile() = %q, want %q", got, want)
 		}
 
-		if err := core.Archive("path-1"); err != nil {
+		if err := core.Archive("path-1", nil); err != nil {
 			t.Fatalf("Archive(): %v", err)
 		}
 		if got, want := mainPathRel(t, core, "path-1"), filepath.Join(ArchiveDir, "path-1--tracked.md"); got != want {
 			t.Errorf("after archive: findMainBeanFile() = %q, want %q", got, want)
 		}
 
-		if err := core.Unarchive("path-1"); err != nil {
+		if err := core.Unarchive("path-1", nil); err != nil {
 			t.Fatalf("Unarchive(): %v", err)
 		}
 		if got, want := mainPathRel(t, core, "path-1"), "path-1--tracked.md"; got != want {
@@ -114,26 +114,6 @@ func TestFindMainItemFile(t *testing.T) {
 			t.Errorf("the old ID still maps to %q, want %q", got, "")
 		}
 		if got, want := mainPathRel(t, core, "new-1"), "new-1--renamed.md"; got != want {
-			t.Errorf("findMainBeanFile() = %q, want %q", got, want)
-		}
-	})
-
-	t.Run("follows LoadAndUnarchive moving the file out of the archive", func(t *testing.T) {
-		core, _ := setupTestCore(t)
-		createTestItem(t, core, "load-1", "Reopened", "todo")
-		if err := core.Archive("load-1"); err != nil {
-			t.Fatalf("Archive(): %v", err)
-		}
-
-		if _, err := core.LoadAndUnarchive("load-1"); err != nil {
-			t.Fatalf("LoadAndUnarchive(): %v", err)
-		}
-
-		// LoadAndUnarchive moved the file; a stale mainPaths entry pointing at
-		// the now-empty .archive/ location makes findMainItemFile drop the
-		// entry and answer "", which handleWorktreeChanges reads as
-		// "worktree-only" and turns into a phantom EventDeleted.
-		if got, want := mainPathRel(t, core, "load-1"), "load-1--reopened.md"; got != want {
 			t.Errorf("findMainBeanFile() = %q, want %q", got, want)
 		}
 	})

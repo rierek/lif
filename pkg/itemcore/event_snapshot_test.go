@@ -16,13 +16,13 @@ import (
 // event is deterministically ready as soon as Archive() returns.
 func TestArchiveEventCarriesACopy(t *testing.T) {
 	core, _ := setupTestCore(t)
-	b := createTestItem(t, core, "arch-ev1", "archive event", "todo")
+	b := createTestItem(t, core, "arch-ev1", "archive event", "completed")
 
 	ch, unsub := core.Subscribe()
 	defer unsub()
 
-	if err := core.Archive(b.ID); err != nil {
-		t.Fatalf("core.Archive() error = %v", err)
+	if err := core.Archive(b.ID, nil); err != nil {
+		t.Fatalf("core.Archive(, nil) error = %v", err)
 	}
 
 	select {
@@ -218,7 +218,7 @@ func TestEventPayloadsAreRaceFreeAgainstInPlaceWrites(t *testing.T) {
 		defer work.Done()
 		for i := range 10 {
 			id := fmt.Sprintf("beans-b%04d", i)
-			if err := core.Archive(id); err != nil {
+			if err := core.Archive(id, nil); err != nil {
 				return
 			}
 		}

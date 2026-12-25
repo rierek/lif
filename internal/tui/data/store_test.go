@@ -134,7 +134,7 @@ func TestArchivedItemStaysLoadedWithArchivePath(t *testing.T) {
 	if err := s.SetStatus(task.ID, "completed", task.ETag()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Core.Archive(task.ID); err != nil {
+	if err := s.Core.Archive(task.ID, nil); err != nil {
 		t.Fatalf("Archive: %v", err)
 	}
 	if len(s.Items()) != 3 {

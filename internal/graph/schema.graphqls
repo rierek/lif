@@ -315,12 +315,16 @@ type Subscription {
   unless includeArchived is true. A subscriber that holds an item and sees it
   archived receives a DELETED event for it.
 
+  With onlyArchived the snapshot and the events carry only the archived items,
+  and includeArchived is ignored: an item moved into the archive arrives as
+  CREATED, a held item moved out as DELETED.
+
   Select only the row fields to keep frames small: id, title, status, type,
   priority, tags, parentId, blockedByIds, blockingIds, order, createdAt,
   updatedAt and etag. The body and the extra keys load with the open item
   through item(id).
   """
-  itemChanged(includeInitial: Boolean = false, includeArchived: Boolean = false): ItemChangeEvent!
+  itemChanged(includeInitial: Boolean = false, includeArchived: Boolean = false, onlyArchived: Boolean = false): ItemChangeEvent!
 
   """
   Subscribe to worktree changes. Emits the full list of active worktrees
@@ -752,6 +756,8 @@ input UpdateItemInput {
   setExtra: [ExtraKeyInput!]
   "Extra keys to remove; a key the item lacks is ignored. A key must not be in setExtra too"
   unsetExtra: [String!]
+  "true moves the item into the archive, false back; goes alone"
+  archived: Boolean
   "ETag for optimistic concurrency control (optional)"
   ifMatch: String
 }
@@ -820,6 +826,8 @@ type Item {
   isDirty: Boolean!
   "ID of the worktree this item is linked to (null if not linked to any worktree)"
   worktreeId: String
+  "Whether the item file lies in the archive directory"
+  archived: Boolean!
 
   # Direct link fields
   "Parent item ID (optional, type-restricted)"

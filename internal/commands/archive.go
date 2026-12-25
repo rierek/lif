@@ -48,7 +48,7 @@ Relationships (parent, blocking) are preserved in archived items.`,
 		// Archive all items with archive status
 		var archived []string
 		for _, b := range archiveItems {
-			if err := core.Archive(b.ID); err != nil {
+			if err := core.Archive(b.ID, nil); err != nil {
 				if archiveJSON {
 					return output.Error(output.ErrFileError, fmt.Sprintf("failed to archive item %s: %s", b.ID, err.Error()))
 				}

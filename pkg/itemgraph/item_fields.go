@@ -14,6 +14,11 @@ func (r *CoreResolver) ItemIsDirty(ctx context.Context, obj *item.Item) (bool, e
 	return r.Core.IsDirty(obj.ID), nil
 }
 
+// ItemArchived reports whether the item file lies in the archive directory.
+func (r *CoreResolver) ItemArchived(ctx context.Context, obj *item.Item) (bool, error) {
+	return itemcore.IsArchivedPath(obj.Path), nil
+}
+
 // ItemWorktreeID returns the worktree ID for an item, or nil if not linked.
 func (r *CoreResolver) ItemWorktreeID(ctx context.Context, obj *item.Item) (*string, error) {
 	wtPath := r.Core.WorktreeForItem(obj.ID)

@@ -123,6 +123,10 @@ func (r *CoreResolver) UpdateItems(ctx context.Context, changes []ItemChange, op
 // files, into projection for the checks that follow. The etag and status
 // policy are those of the stored item.
 func (r *CoreResolver) checkUpdate(projection *CoreResolver, c ItemChange, ids []string, opts []itemcore.UpdateOption) error {
+	// A move changes no field, so there is nothing to project.
+	if c.Input.Archived != nil {
+		return r.checkMove(c.ID, c.Input)
+	}
 	p, err := projection.applyUpdate(c.ID, c.Input)
 	if err != nil {
 		return err

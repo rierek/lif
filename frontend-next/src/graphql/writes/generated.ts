@@ -181,6 +181,8 @@ export type UpdateItemInput = {
   addBlocking?: Array<string> | null | undefined;
   /** Add tags to existing list */
   addTags?: Array<string> | null | undefined;
+  /** true moves the item into the archive, false back; goes alone */
+  archived?: boolean | null | undefined;
   /** New body content (full replacement, mutually exclusive with bodyMod) */
   body?: string | null | undefined;
   /** Structured body modifications (mutually exclusive with body) */

@@ -228,7 +228,7 @@ func TestQueryExtraKeys(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := core.Archive("x-3"); err != nil {
+	if err := core.Archive("x-3", nil); err != nil {
 		t.Fatal(err)
 	}
 

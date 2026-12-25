@@ -195,7 +195,7 @@ func TestStoreWriteFailuresNameItems(t *testing.T) {
 		}
 		denyDir(t, archive, 0555)
 
-		if err := c.Archive("x-1"); err == nil || !strings.HasPrefix(err.Error(), "moving item to archive: ") {
+		if err := c.Archive("x-1", nil); err == nil || !strings.HasPrefix(err.Error(), "moving item to archive: ") {
 			t.Errorf("Archive() error = %v, want it to start with %q", err, "moving item to archive: ")
 		}
 	})
@@ -203,26 +203,13 @@ func TestStoreWriteFailuresNameItems(t *testing.T) {
 	t.Run("unarchive", func(t *testing.T) {
 		c, root := setupTestCore(t)
 		createTestItem(t, c, "x-1", "One", "completed")
-		if err := c.Archive("x-1"); err != nil {
+		if err := c.Archive("x-1", nil); err != nil {
 			t.Fatal(err)
 		}
 		denyDir(t, root, 0555)
 
-		if err := c.Unarchive("x-1"); err == nil || !strings.HasPrefix(err.Error(), "moving item from archive: ") {
+		if err := c.Unarchive("x-1", nil); err == nil || !strings.HasPrefix(err.Error(), "moving item from archive: ") {
 			t.Errorf("Unarchive() error = %v, want it to start with %q", err, "moving item from archive: ")
-		}
-	})
-
-	t.Run("load and unarchive", func(t *testing.T) {
-		c, root := setupTestCore(t)
-		createTestItem(t, c, "x-1", "One", "completed")
-		if err := c.Archive("x-1"); err != nil {
-			t.Fatal(err)
-		}
-		denyDir(t, root, 0555)
-
-		if _, err := c.LoadAndUnarchive("x-1"); err == nil || !strings.HasPrefix(err.Error(), "moving item from archive: ") {
-			t.Errorf("LoadAndUnarchive() error = %v, want it to start with %q", err, "moving item from archive: ")
 		}
 	})
 

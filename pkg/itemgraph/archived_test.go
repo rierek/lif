@@ -100,7 +100,7 @@ func TestQueriesAndArchivedItems(t *testing.T) {
 	if err := other.Load(); err != nil {
 		t.Fatal(err)
 	}
-	if err := other.Archive("beans-done"); err != nil {
+	if err := other.Archive("beans-done", nil); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond) // well past the watcher's debounce

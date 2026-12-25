@@ -75,6 +75,8 @@ Main fields of `Item`:
 | Links | `hasBlocking`, `noBlocking`, `blockingId`, `hasBlockedBy`, `noBlockedBy`, `blockedById` |
 | Blocked state | `isBlocked`, `isExplicitlyBlocked`, `isImplicitlyBlocked`, `excludeImplicitTerminal` |
 
+`hasBlocking`, `noBlocking` and `blockingId` count a link from either side (`blocking` of the blocker or `blocked_by` of the waiting item) and only blockers that are not completed or scrapped.
+
 Set fields combine with AND; values inside one list are OR. The nested `children`, `blocking` and `blockedBy` fields ignore `search`.
 
 GraphQL has no `ready` argument. `lif next` and `lif list --ready` build "ready" from these fields: `isBlocked: false`, `excludeImplicitTerminal: true`, `excludeStatus` with `in-progress`, `draft` and every archive status, and `excludeType` with every container type (rank 1 to 3). A client that wants the same list sets the same fields.
@@ -90,7 +92,7 @@ GraphQL has no `ready` argument. `lif next` and `lif list --ready` build "ready"
 
 `bodyMod` edits the body in place: `replace: [{old, new}]` or `append`. It cannot be combined with `body`, and `tags` cannot be combined with `addTags` or `removeTags`.
 
-`ifMatch` compares the ETag with the current file. If the item changed meanwhile, the call fails with a conflict. The item file is locked from the compare to the write, so of two simultaneous writers with the same ETag only one succeeds; a write without `ifMatch` takes no lock. Once a hook task ran in the server, a write without `ifMatch` also expects the ETag that it read and fails with a conflict when the item changed meanwhile (see [hooks](../configuration/hooks/#running-hooks)). After a hook ran for the item, the result holds the item as the task left it. The `etag` field gives the current value. With `lif.require_if_match: true` the value is mandatory.
+`ifMatch` compares the ETag with the current file. If the item changed meanwhile, the call fails with a conflict. The item file is locked from the compare to the write, so of two simultaneous writers with the same ETag only one succeeds. A write without `ifMatch` is checked the same way against the item that it read: when another write changed the item meanwhile, the server reads it again and applies the change again, so neither write is lost; two writes that set the same field, such as `body` or `status`, still end with the later one winning. Gates run again with each new attempt, and after 21 attempts the write gives up with a conflict. A gate task that writes its own item, and another process that writes the item while a gate runs, also end in a conflict (see [hooks](../configuration/hooks/#running-hooks)). After a hook ran for the item, the result holds the item as the task left it. The `etag` field gives the current value. With `lif.require_if_match: true` the value is mandatory.
 
 ## Subscriptions
 

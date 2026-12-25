@@ -845,6 +845,11 @@ func runListExpectingError(t *testing.T, args []string) error {
 	return err
 }
 
+func TestListAcceptsHalfTypedSearch(t *testing.T) {
+	t.Cleanup(func() { resetFlags(sharedTestRoot(t)) }) // --search must not leak into later list tests
+	runListInTestStore(t, []string{"--search", `"unterminated`})
+}
+
 // TestListDefaultsToTheTableForm is the brief's guard for AC "default is
 // table": no tree connectors, and the header row (the table's defining
 // trait per ui.Render) is present.

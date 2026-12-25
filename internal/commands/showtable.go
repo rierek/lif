@@ -353,11 +353,12 @@ func itemTableBlocks(b *item.Item, cfg *config.Config) []tableBlock {
 		text, trailer := describeRelated(b.Parent, cfg)
 		blocks = append(blocks, tableBlock{label: "parent:", value: text, right: trailer})
 	}
-	for _, id := range b.BlockedBy {
+	blockedBy, blocking := blockLinks(b)
+	for _, id := range blockedBy {
 		text, trailer := describeRelated(id, cfg)
 		blocks = append(blocks, tableBlock{label: "blocked by:", value: text, right: trailer})
 	}
-	for _, id := range b.Blocking {
+	for _, id := range blocking {
 		text, trailer := describeRelated(id, cfg)
 		blocks = append(blocks, tableBlock{label: "blocking:", value: text, right: trailer})
 	}

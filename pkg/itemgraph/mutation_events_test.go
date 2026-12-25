@@ -119,16 +119,20 @@ func onDisk(t *testing.T, r *CoreResolver, id string) *item.Item {
 
 const gateBody = "written by the gate"
 
-// writeAsGate writes the item through a second Core.Update, as a gate task
-// that runs `lif update` does.
+// writeAsGate writes the item as a gate task that runs `lif update` does: from
+// another process, here a second Core over the same store.
 func writeAsGate(t *testing.T, r *CoreResolver, id string) {
 	t.Helper()
-	g, err := r.Core.Get(id)
+	other := itemcore.New(r.Core.Root(), r.Core.Config())
+	if err := other.Load(); err != nil {
+		t.Fatal(err)
+	}
+	g, err := other.Get(id)
 	if err != nil {
 		t.Fatalf("Get(%s): %v", id, err)
 	}
 	g.Body = gateBody
-	if err := r.Core.Update(g, nil); err != nil {
+	if err := other.Update(g, nil); err != nil {
 		t.Fatalf("gate write: %v", err)
 	}
 }
@@ -328,12 +332,26 @@ func TestE09_RequireIfMatchStopsBeforeTheGate(t *testing.T) {
 	wantFile(t, r, "beans-ev09", disk)
 }
 
-func TestE10_GateThatDidNotRunLeavesTheWriteUnchecked(t *testing.T) {
+// A write of this process that happens while the gates are asked, none of them
+// running, is kept: the change is applied again on top of it.
+func TestE10_WriteWhileNoGateRanIsKept(t *testing.T) {
 	r := newTestResolver(t)
 	createTyped(t, r, "beans-ev10", "task", "")
 	rec := newRecorder(r)
+	wrote := false
 	rec.beforeFn = func(m Mutation) (bool, error) {
-		writeAsGate(t, r, m.Item.ID)
+		if wrote {
+			return false, nil
+		}
+		wrote = true
+		other, err := r.Core.Get(m.Item.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		other.Body = gateBody
+		if err := r.Core.Update(other, nil); err != nil {
+			t.Fatal(err)
+		}
 		return false, nil
 	}
 
@@ -341,9 +359,10 @@ func TestE10_GateThatDidNotRunLeavesTheWriteUnchecked(t *testing.T) {
 		t.Fatalf("UpdateItem: %v", err)
 	}
 
-	wantStages(t, rec, "before", "after")
-	if disk := onDisk(t, r, "beans-ev10"); disk.Status != "in-progress" {
-		t.Errorf("status on disk = %q, want in-progress", disk.Status)
+	wantStages(t, rec, "before", "before", "after")
+	disk := onDisk(t, r, "beans-ev10")
+	if disk.Status != "in-progress" || !strings.Contains(disk.Body, gateBody) {
+		t.Errorf("on disk: status %q, body %q; want both writes", disk.Status, disk.Body)
 	}
 }
 

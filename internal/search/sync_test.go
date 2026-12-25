@@ -14,7 +14,7 @@ func syncItem(id, title, path string) *item.Item {
 
 func hits(t *testing.T, idx *Index, q string) []string {
 	t.Helper()
-	ids, err := idx.Search(q, 0)
+	ids, _, err := idx.Search(q, 0)
 	if err != nil {
 		t.Fatalf("Search(%q) error = %v", q, err)
 	}
@@ -80,7 +80,7 @@ func TestSearch_ConcurrentWithIndexItem(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for i := 0; i < 50; i++ {
-			if _, err := idx.Search("login", 0); err != nil {
+			if _, _, err := idx.Search("login", 0); err != nil {
 				t.Errorf("Search() error = %v", err)
 				return
 			}

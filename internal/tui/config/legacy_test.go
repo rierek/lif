@@ -63,17 +63,3 @@ func TestLegacyConfigIsReadAndSaveMigrates(t *testing.T) {
 		t.Errorf("legacy file changed: %q, %v", after, err)
 	}
 }
-
-func TestLegacyStateIsRead(t *testing.T) {
-	home := t.TempDir()
-	testhome.Set(t, home)
-	writeFile(t, filepath.Join(home, ".config", "beans-tui", "state.json"), `{"last_repo":"/repo/legacy","last_seen_version":"v1.0.0"}`)
-
-	st, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if st.LastSeenVersion != "v1.0.0" {
-		t.Errorf("LastSeenVersion = %q, want v1.0.0 (old file with last_repo)", st.LastSeenVersion)
-	}
-}

@@ -109,6 +109,10 @@ func (s *signIn) removeDevice(c *gin.Context) {
 		log.Printf("[lif] warning: a device was not removed: %v", err)
 		deny(c, http.StatusInternalServerError, "lif-serve: the device was not removed; the server log has the reason. It is still signed in.")
 	default:
+		// A code the removed device had asked for would let it in again.
+		if state, _ := s.pairing.State(); state == devices.PairingWaiting {
+			s.pairing.Cancel()
+		}
 		if own {
 			s.writeCookie(c, s.cookie, "", s.path, -1)
 		}

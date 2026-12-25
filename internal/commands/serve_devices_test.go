@@ -81,6 +81,23 @@ func TestServeDeviceList(t *testing.T) {
 	}
 }
 
+// A manager that is locked out cannot come back with a code it asked for
+// before.
+func TestServeRemovalEndsTheWaitingCode(t *testing.T) {
+	p := startTokenServer(t)
+	mac, stolen := p.manager(t, "Mac"), p.manager(t, "Stolen")
+	var pairing struct{ Code string }
+	if err := json.Unmarshal([]byte(stolen.send(t, "POST", "/api/pairing-code", nil).body), &pairing); err != nil {
+		t.Fatal(err)
+	}
+	if a := mac.send(t, "DELETE", "/api/devices/"+mac.devices(t).row(t, "Stolen").ID, nil); a.status != 204 {
+		t.Fatalf("DELETE: status %d", a.status)
+	}
+	if a := stolen.signIn(t, pairing.Code, "Stolen"); a.status != 401 {
+		t.Errorf("the code of the removed manager: status %d, want 401", a.status)
+	}
+}
+
 // With a random token the list says that it ends with the server.
 func TestServeRandomTokenKeepsNoDevices(t *testing.T) {
 	p := startServeProcess(t, "--require-token")

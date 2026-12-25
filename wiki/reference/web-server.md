@@ -133,7 +133,7 @@ A server that asks for the token keeps a list of the browsers that signed in, it
 - **Paired device.** A browser that signed in with a pairing code. It can do all else a manager can, but it sees only itself in the list and can only sign itself out. So a stolen phone cannot let in another device.
 - **Pairing code.** Eight digits, valid once and for five minutes. A new code ends the one before, and so do five wrong tries. The link `/signin?code=<code>` only fills the field; the code is used when the form is sent.
 - **Lifetime.** A device stays signed in for 30 days after its last use. Every page, every request and an open page count as a use.
-- **Removal.** The device is taken out of the file first, then its WebSockets end within a second and its next request gets 401.
+- **Removal.** The device is taken out of the file first, then its WebSockets end within a second and its next request gets 401. A pairing code that is waiting stops working too.
 - **Storage.** With `--token-file` or `LIF_SERVE_TOKEN` the list survives a restart and a change of the port. It lies in `~/.lif/devices/<hash of the store>.json` with mode 0600, never in the project, and holds hashes, not the secrets. A file that other users can read stops the start. With a random token the list is in memory only and ends with the process.
 - **Sign everyone out.** Change the token (delete the token file and restart), or delete the device file. Adding or removing `--allow-remote-terminal` or `--allow-remote-agent` changes the token too, so every device pairs again and no phone gains a shell silently.
 

@@ -24,9 +24,9 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | `surface`           | `src/components/ui/surface.tsx`               | `67f6bee`  |
 | `drawer`            | `src/components/ui/drawer.tsx`                | `250b1b9`  |
 | `dialog`            | `src/components/dialog/`                      | `63c1748`  |
-| `combobox`          | `src/components/combobox/`                    | `250b1b9`  |
-| `markdown`          | `src/components/markdown/`                    | `63c1748`  |
-| `markdown-editor`   | `src/components/markdown-editor/`             | `63c1748`  |
+| `combobox`          | `src/components/combobox/`                    | `284d842`  |
+| `markdown`          | `src/components/markdown/`                    | `284d842`  |
+| `markdown-editor`   | `src/components/markdown-editor/`             | `284d842`  |
 | `media`             | `src/components/media/`                       | `63c1748`  |
 | `command-palette`   | `src/components/command-palette/`             | `51be2c2`  |
 | `data-table`        | `src/components/data-table/`                  | `8c321f9`  |

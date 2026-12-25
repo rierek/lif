@@ -5,7 +5,7 @@ import { useEffect, type KeyboardEvent, type ReactNode, type RefObject } from "r
  * opening, and the label helpers.
  */
 
-export const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+export const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 // A control that runs a write may be `aria-disabled` instead of `disabled`: a disabled button loses the focus, and the dialog takes it.
 export const BUTTON = `inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-strong bg-transparent px-3 text-sm text-text hover:bg-inset disabled:cursor-default disabled:opacity-60 aria-disabled:cursor-default aria-disabled:opacity-60 ${FOCUS}`
 export const PRIMARY = `${BUTTON} border-brand bg-brand text-brand-text hover:bg-brand`

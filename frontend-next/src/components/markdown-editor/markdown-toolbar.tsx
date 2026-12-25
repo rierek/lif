@@ -42,7 +42,7 @@ type MarkdownToolbarProps = {
   media?: { count: number; labels: MarkdownMediaCommandLabels & { mediaButton: string } }
 }
 
-const focusRing = "outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
 const buttonClass = `inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-sm text-text hover:bg-inset aria-pressed:bg-brand-soft aria-pressed:ring-1 aria-pressed:ring-brand aria-pressed:ring-inset data-disabled:cursor-default data-disabled:opacity-60 data-popup-open:bg-inset ${focusRing}`
 const popupClass = "z-50 min-w-40 rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none"
 const itemClass =

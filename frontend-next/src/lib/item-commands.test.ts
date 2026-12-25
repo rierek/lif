@@ -148,6 +148,12 @@ describe('the fixes of the Problems page', () => {
     expect(commandsRunning.size).toBe(0);
   });
 
+  it('give no advice to try again after a refused Undo', async () => {
+    const said = await removeLinks([{ row: alpha, patch: {}, back: {}, links: 1 }]);
+    updateItems.mockRejectedValueOnce(refused('CONFLICT', 'etag mismatch'));
+    expect(await said.undo!()).toEqual({ message: 'Nothing was undone. “Alpha” changed since.' });
+  });
+
   const both = () => [{ row: alpha, patch: {}, back: {}, links: 2 }, { row: beta, patch: {}, back: {}, links: 1 }];
   const half = () => new BatchError('b: permission denied', 'INTERNAL', [{ id: 'b', code: 'INTERNAL', message: 'permission denied' }], [{ id: 'a', etag: 'a-v2' }], []);
 

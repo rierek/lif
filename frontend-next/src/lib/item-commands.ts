@@ -93,7 +93,8 @@ export async function removeLinks(changes: readonly { row: Row; patch: ItemPatch
       items,
       (failure, conflict, message) => {
         const row = of(failure?.id)?.row;
-        return conflict ? `${row ? quoted(row.title) : 'An item'} changed on disk. Try again.` : message;
+        // The Undo button is gone by then: nothing to try again.
+        return conflict ? `${row ? quoted(row.title) : 'An item'} changed ${undoing ? 'since.' : 'on disk. Try again.'}` : message;
       },
       (written, rest) => {
         const n = counted(written);

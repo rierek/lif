@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect } from './app';
 import { instrument, mark } from './perf';
 
 const sections = (page: Page) => page.getByTestId('section');
@@ -129,6 +129,28 @@ test.describe('items table', () => {
     // The choice is in the URL, so it holds on a reload.
     await page.reload();
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
+  });
+
+  test('beside the drawer at 1024 px the status and the row menu stay inside the list', async ({ page, lif, app }) => {
+    await lif.create('A rather long title that has to give its room to the columns', { status: 'in-progress' });
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await app.goto('/items');
+    const title = /A rather long title/;
+    const status = app.items.domRow('A rather long').getByRole('img', { name: 'in-progress' });
+    // With the room for it the status has its name.
+    await expect(app.items.domRow('A rather long')).toContainText('in-progress');
+    await app.items.row(title).click();
+    await expect(app.items.drawer()).toBeVisible();
+    await expect(status).toBeVisible();
+    await expect(app.items.domRow('A rather long').locator('[data-slot=status-name]')).toHaveCount(0);
+    await expect.poll(() => scroller(page).evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+    const room = (await scroller(page).boundingBox())!;
+    for (const part of [status, app.items.rowMenu('A rather long')]) {
+      const box = (await part.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(room.x + room.width);
+    }
+    await app.items.rowMenu('A rather long').click();
+    await expect(app.items.menuEntry('Edit')).toBeVisible();
   });
 
   test('a status section is a fold button: the items go, the count stays, keys h and l', async ({ page, lif }) => {

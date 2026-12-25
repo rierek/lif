@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
@@ -6,6 +6,7 @@ import type { Row } from '@/lib/live-store';
 import type { ItemAction } from '@/lib/interaction-core';
 import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
+import { useNarrowArea } from '@/lib/use-narrow';
 import { GroupLabel } from '@/components/ui/group-label';
 import { Stack } from '@/components/ui/stack';
 import { useWorkflow } from '@/lib/workflow';
@@ -19,6 +20,8 @@ import { buildLines, checkedKeys, lineKey, pickChecked, type Line } from './mode
 import { useFillHeight } from './use-fill-height';
 
 const ROW_HEIGHT = 37;
+/** Below this width in rem the columns do not all fit with the status name: checkbox, title, status and row menu. */
+const TIGHT_REM = 22;
 const NONE: ReadonlySet<string> = new Set();
 /** The scroll box height until the page has measured the room below it. */
 const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
@@ -63,13 +66,20 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
   const connection = useConnectionState();
   const stale = connection === 'stale';
   const root = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState<HTMLDivElement | null>(null);
+  const attach = useCallback((element: HTMLDivElement | null) => {
+    root.current = element;
+    setArea(element);
+  }, []);
+  // The list beside the drawer: the title shortens first, then the status is its glyph alone.
+  const tight = useNarrowArea(area, TIGHT_REM);
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
   const columns = useMemo(() => {
     const cells: Partial<Record<string, (line: Line) => ReactNode>> = {
       status: ofItem(
         (l) => (
           <>
-            <StatusLabel status={l.row.status} /> {blockedHidden && <BlockedGlyph id={l.row.id} />}
+            <StatusLabel status={l.row.status} glyphOnly={tight} /> {blockedHidden && <BlockedGlyph id={l.row.id} />}
           </>
         ),
         null
@@ -97,8 +107,13 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
           </Text>
         )
     };
-    return itemTableColumns(workflow, blocked).map((column) => ({ ...column, cell: cells[column.id] }));
-  }, [workflow, blocked, blockedHidden]);
+    return itemTableColumns(workflow, blocked).map((column) => ({
+      ...column,
+      // Room for the glyph, the blocked glyph and the column's head.
+      ...(tight && column.id === 'status' && { width: 80 }),
+      cell: cells[column.id]
+    }));
+  }, [workflow, blocked, blockedHidden, tight]);
 
   const sections = state.sort.length === 0 && !filtered;
   // The folded sections, like the folds of the Roadmap tree: the table keeps them while it is on screen.
@@ -135,7 +150,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
 
   return (
     <Stack
-      ref={root}
+      ref={attach}
       onKeyDown={onKeyDown}
       onClickCapture={() => (clicked.current = true)}
       onKeyDownCapture={() => (clicked.current = false)}

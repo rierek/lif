@@ -43,6 +43,16 @@ export const varAll: Story = {
   }
 };
 
+/** A cell without room for the name: the glyph alone, which the status names. */
+export const varGlyphOnly: Story = {
+  args: { glyphOnly: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('img', { name: first })).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-slot=status-name]')).toBeNull();
+  }
+};
+
 /** Done or context rows: it recedes by colour, never by opacity. */
 export const stateDim: Story = {
   args: { dim: true },

@@ -85,7 +85,7 @@ export interface DataTableProps<T> {
   rows: readonly T[]
   columns: readonly Column<T>[]
   rowKey: (row: T) => string
-  /** The step of the surface ladder of a row that stands out, a group heading say; the other rows stay on the page tone. */
+  /** The step of the surface ladder of a row that stands out, a group heading say (its cells do not cut their text: a heading runs on into the empty cells beside it); the other rows stay on the page tone. */
   rowSurface?: (row: T) => "shell" | "group" | undefined
   /** Controlled. The table changes it only through `onViewChange`; the host keeps it. */
   view: TableView
@@ -169,7 +169,7 @@ type Rec<T> = T & object
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 const BUTTON = cn("rounded-md border border-border-strong px-3 py-1.5 text-sm text-text hover:bg-inset", FOCUS)
 /** The narrowest a column without a `width` may get in a virtual table, in px. Below it the table keeps its width and the scroll area scrolls sideways. */
-const MIN_REST = 160
+const MIN_REST = 104
 /** The row-actions column of a virtual table, in px: the 32 px button and 4 px of padding on each side. */
 const ACTIONS_WIDTH = 40
 /** The checkbox column, in px: the 16 px box and 12 px of padding on each side. */
@@ -450,7 +450,7 @@ function BodyRow<T>({
         {row.getVisibleCells().map((cell, index) => {
           const column = columns.get(cell.column.id)!
           return (
-            <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
+            <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && !surface && "overflow-hidden text-ellipsis", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
               {column.cell ? column.cell(data) : String(cell.getValue() ?? "")}
             </td>
           )

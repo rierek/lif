@@ -24,3 +24,72 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+
+/* An arrow takes the focus by the walk and by a click: a glow in the ring colour, so it keeps the look of a selected arrow. */
+.react-flow__edge:focus {
+  outline: none;
+}
+
+.react-flow__edge:focus-visible .react-flow__edge-path {
+  filter: drop-shadow(0 0 3px var(--focus-ring)) drop-shadow(0 0 2px var(--focus-ring));
+}
+
+.react-flow__edge:not(.inactive) {
+  cursor: pointer;
+}
+
+/* The arrow or card a click would hit. */
+@media (hover: hover) {
+  .react-flow__edge:hover .react-flow__edge-path {
+    filter: drop-shadow(0 0 1px var(--text));
+  }
+}
+
+/* The link being aimed at or stored is only a picture: it takes no pointer event from what lies under it. */
+.react-flow__edge.lif-preview {
+  pointer-events: none;
+}
+
+/* The handle a dependency is drawn from: a ring with a plus at the right edge of a card, in a hit area of 24 px. It shows on hover
+   and focus of its card. Under a coarse pointer it always shows, and its hit area of 44 px lies right of the card and 10 px below
+   its middle: a tap on the edge of the card opens the item, and one on an arrow that leaves there takes the arrow. A browser also
+   gives a tap to a target a few px beside the finger. */
+.react-flow__handle.lif-draw-handle {
+  display: flex;
+  visibility: visible;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  pointer-events: all;
+  opacity: 0;
+}
+
+.lif-draw-handle::after {
+  content: '';
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--brand);
+  border-radius: 9999px;
+  background:
+    linear-gradient(var(--brand), var(--brand)) center / 8px 2px no-repeat,
+    linear-gradient(var(--brand), var(--brand)) center / 2px 8px no-repeat,
+    var(--canvas);
+}
+
+.react-flow__node:hover .lif-draw-handle,
+.react-flow__node:focus-within .lif-draw-handle {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .react-flow__handle.lif-draw-handle {
+    width: 44px;
+    height: 44px;
+    transform: translate(100%, 10px);
+    opacity: 1;
+  }
+}

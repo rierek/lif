@@ -36,6 +36,8 @@ flowchart LR
   Toast --> CopyFlow
   ItemActionFlow["ItemActionFlow (Page)"]
   Toast -->|"waits=first"| ItemActionFlow
+  ItemWaves["ItemWaves (Organism)"]
+  Toast --> ItemWaves
   PaletteFlow["PaletteFlow (Page)"]
   Toast --> PaletteFlow
   Root["Root (Page)"]

@@ -15,7 +15,8 @@ import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { copyRows } from './palette-copy';
-import { FIELD_GLYPH, heldBack, type Entry, type ItemStep, type PaletteItem } from './palette-item';
+import { heldBack } from '@/lib/held-back';
+import { FIELD_GLYPH, type Entry, type ItemStep, type PaletteItem } from './palette-item';
 
 const SHOWN_PARENTS = 50;
 const ONE_AT_A_TIME = 'Works on one item at a time.';

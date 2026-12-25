@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
 
@@ -78,8 +80,8 @@ test.describe('waves on a desktop', () => {
     await expect(critical).toHaveCSS('stroke', brand);
     await expect(plain).not.toHaveCSS('stroke', brand);
     await expect(page.getByTestId('wave-line')).toContainText('· Critical path');
-    // An arrow is no button and takes no focus.
-    await expect(page.locator('.react-flow__edge[role="button"], .react-flow__edge[tabindex]')).toHaveCount(0);
+    // An arrow is a button out of the tab order: only the walk and a click give it the focus.
+    await expect(page.locator('.react-flow__edge[role="button"][tabindex="-1"]')).toHaveCount(4);
     // The arrows of the hovered card stand out, also those off the path.
     await card(page, ids.chairs).hover();
     await expect(plain).toHaveCSS('stroke-width', '2px');
@@ -316,6 +318,31 @@ test.describe('waves on a desktop', () => {
     await expect(page.locator('[data-slot="result"]').first()).toHaveText('1 of 6');
   });
 
+  test('the same search leaves an archived item out of List and counts it again back on Waves; saved views count as before', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    writeFileSync(join(lif.lifPath, 'views.yml'), 'views:\n  - id: halls\n    name: Halls\n    query: "q=hall"\n');
+    await lif.stopServer();
+    lif.run(['archive']);
+    await lif.startServer();
+    await app.goto(waves(ids.fair, '&q=hall'));
+    const result = page.locator('[data-slot="result"]').first();
+    const hall = card(page, ids.hall);
+    await expect(result).toHaveText('1 of 6');
+    await expect(hall).not.toHaveAttribute('aria-label', /does not match/);
+    await expect(page.getByRole('link', { name: 'Halls, 0 items' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'View: Waves' }).click();
+    await page.getByRole('menuitemradio', { name: 'List' }).click();
+    await expect(app.items.row(/Book the hall/)).toHaveCount(0);
+    await expect(result).toHaveText(/^0 of /);
+
+    await page.getByRole('button', { name: 'View: List' }).click();
+    await page.getByRole('menuitemradio', { name: 'Waves' }).click();
+    await expect(result).toHaveText('1 of 6');
+    await expect(hall).not.toHaveAttribute('aria-label', /does not match/);
+    await expect(page.getByRole('link', { name: 'Halls, 0 items' })).toBeVisible();
+  });
+
   test('a card that waits for an item off the board says so, also when a card blocks it too', async ({ lif, app, page }) => {
     const ids = await seed(lif);
     const permit = await lif.create('Get the permit');
@@ -367,6 +394,29 @@ test.describe('waves on a desktop', () => {
     await expect(card(page, ids.chairs)).toHaveAttribute('aria-label', /wave 2/);
     await page.mouse.up();
     await expect(card(page, ids.chairs)).toHaveAttribute('aria-label', /wave 5/);
+  });
+
+  test('the line never cuts its buttons: beside the drawer, with the parent link and "Clear all", at each width', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    // A board with a parent above it, waves, a redundant link and a critical path: the fullest line.
+    const butcher = await lif.create('Ask the butcher', { parent: ids.stalls, blockedBy: ids.bakery });
+    const brewery = await lif.create('Ask the brewery', { parent: ids.stalls, blockedBy: butcher });
+    lif.run(['update', brewery, '--blocked-by', ids.bakery]);
+    await app.goto(`${waves(ids.stalls, '&q=zzzz')}&item=${ids.bakery}`);
+    await expect(app.items.drawer()).toBeVisible();
+    const line = page.getByTestId('wave-line');
+    await expect(line.getByRole('button', { name: 'Clear all' })).toBeVisible();
+    await expect(line.getByRole('navigation', { name: 'Above this item' })).toBeVisible();
+    for (const width of [1024, 1100, 1180, 1280, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 720 });
+      await expect
+        .poll(async () => {
+          const { x, width: room } = (await line.boundingBox())!;
+          const fit = (await line.getByRole('button', { name: 'Fit' }).boundingBox())!;
+          return Math.round(fit.x + fit.width - x - room);
+        }, `Fit at ${width}`)
+        .toBeLessThanOrEqual(0);
+    }
   });
 
   test('a low window, a phone on its side, does not scroll the page', async ({ lif, app, page }) => {

@@ -1,0 +1,185 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './dependency-bar.stories';
+
+<Meta of={Stories} />
+
+# DependencyBar
+
+## Purpose
+
+What a person does to a dependency on the Waves board, in one sentence with its buttons: drawing one, or looking at one.
+
+Use it in the Waves line, in place of the titles. It is no dialog: nothing is asked before a removal, the message after it offers Undo.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DependencyBar["DependencyBar (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| DependencyBar
+  Text["Text (Atom)"]
+  Text -->|"variant=body"| DependencyBar
+  ItemWaves["ItemWaves (Organism)"]
+  DependencyBar --> ItemWaves
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- It takes the place of the titles in WaveLine, so no card is covered (beans-8gjn, build contract `waves-graph.md` sections 5 and 10).
+- The first card is the blocker, the second one waits. The sentence says it before anything is written.
+- It always shows both titles and the verb. Each title is cut on its own with an ellipsis; a narrow bar takes a second and third line and puts the buttons below. The buttons stand right behind the sentence, not at the far end of the line. The full sentence is the title and the text a screen reader hears.
+- A lifted arrow has no "Remove": the link sits on items inside the cards.
+
+## Variants
+
+None.
+
+## States
+
+### stateTarget
+
+#### Purpose
+
+A card is aimed at: the sentence says what drawing there does.
+
+#### Preview
+
+<Canvas of={Stories.stateTarget} />
+
+#### Decisions & Information
+
+None.
+
+### stateLoop
+
+#### Purpose
+
+The card aimed at is one the blocker waits for.
+
+#### Preview
+
+<Canvas of={Stories.stateLoop} />
+
+#### Decisions & Information
+
+None.
+
+### stateExists
+
+#### Purpose
+
+The link stands already.
+
+#### Preview
+
+<Canvas of={Stories.stateExists} />
+
+#### Decisions & Information
+
+None.
+
+### stateWide
+
+#### Purpose
+
+A wide bar: the buttons right behind the sentence.
+
+#### Preview
+
+<Canvas of={Stories.stateWide} />
+
+#### Decisions & Information
+
+None.
+
+### stateSelected
+
+#### Purpose
+
+An arrow is selected.
+
+#### Preview
+
+<Canvas of={Stories.stateSelected} />
+
+#### Decisions & Information
+
+None.
+
+### stateLifted
+
+#### Purpose
+
+The arrow says what items inside the two do.
+
+#### Preview
+
+<Canvas of={Stories.stateLifted} />
+
+#### Decisions & Information
+
+None.
+
+### stateOff
+
+#### Purpose
+
+Writes are off.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None.
+
+### stateSaving
+
+#### Purpose
+
+The change is on its way.
+
+#### Preview
+
+<Canvas of={Stories.stateSaving} />
+
+#### Decisions & Information
+
+None.
+
+### stateNarrow
+
+#### Purpose
+
+A canvas of 268 px, beside the drawer on a small window.
+
+#### Preview
+
+<Canvas of={Stories.stateNarrow} />
+
+#### Decisions & Information
+
+None.
+
+## Accessibility
+
+Its host is a live region (`role="status"`), so each new sentence is announced. The buttons are plain buttons, 44 px under a coarse pointer. From the board Enter on a selected arrow puts the focus on "Remove" (on "Close" when there is nothing to remove).
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

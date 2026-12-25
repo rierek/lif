@@ -65,7 +65,7 @@ describe('the watch of a waves board', () => {
     change();
     await answer(lost);
     expect(published.at(-1)).toEqual({ data: published[0]!.data, problem: 'unreachable' });
-    watch.retry();
+    watch.refresh();
     await answer(reply());
     expect(published.at(-1)).toEqual({ data: published[0]!.data });
     expect(published.at(-1)!.data).toBe(published[0]!.data);

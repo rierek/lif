@@ -17,15 +17,32 @@ const FIELDS: readonly (readonly [RegExp, RefusedField])[] = [
  */
 export const refusedField = (text: string): RefusedField | undefined => FIELDS.find(([start]) => start.test(text))?.[1];
 
+/** How the server words a refused link that would close a loop: what was refused, the path (or the one item), a note. */
+const LOOP = /^(.*?)would create cycle: (?:\[([^\]]*)\]|new item both blocks and is blocked by (\S+))(?: \((.*)\))?$/;
+
+/** The IDs in the path of a loop; `<new item>` is the server's name of the item not saved yet: one name, though it has a space. */
+const idsOf = (path: string): string[] => path.match(/<new item>|\S+/g) ?? [];
+
+/** The path of the loop the server's text names, from an item back to it, and its note; `null` for another refusal. */
+export function loopOf(message: string): { path: string[]; note?: string } | null {
+  const [, , path, , note] = LOOP.exec(message) ?? [];
+  return path ? { path: idsOf(path), note } : null;
+}
+
+/** The server's text refuses a link that stands already; `hidden`: the Waves board of the parent does not draw it. */
+export function duplicateOf(message: string): { hidden: boolean } | null {
+  const found = /^\S+ already blocks \S+( \(Waves hides this link\))?$/.exec(message);
+  return found && { hidden: !!found[1] };
+}
+
 /** A refusal of a write in plain words, for every place of the web UI that shows one; other clients read the server's text. */
 export function refusalText(message: string): string {
   const allowed = /^prefix .* is not configured:.*\(allowed: \[(.*)\]\)/.exec(message)?.[1];
   if (allowed !== undefined) return `Not an allowed prefix. Allowed: ${allowed.replaceAll('"', '').replaceAll(' ', ', ')}`;
-  const loop = /^(.*?)would create cycle: (?:\[([^\]]*)\]|new item both blocks and is blocked by (\S+))(?: \((.*)\))?$/.exec(message);
+  const loop = LOOP.exec(message);
   if (!loop) return message;
   const [, refused, path, both, note] = loop;
-  // `<new item>` is what the server calls the item that is not saved yet: one name, though it has a space.
-  const ids = both ?? [...new Set(path!.match(/<new item>|\S+/g))].join(', ').replace('<new item>', 'the new item');
+  const ids = both ?? [...new Set(idsOf(path!))].join(', ').replace('<new item>', 'the new item');
   const why = note ? ` Note: ${note}.` : '';
   if (refused!.startsWith('setting parent')) return `This parent would make a loop: ${ids}. Choose another parent.${why}`;
   const list = refused!.includes('blocked-by') ? 'Blocked by' : refused!.includes('blocking') ? 'Blocking' : 'Blocked by or Blocking';

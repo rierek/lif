@@ -37,11 +37,13 @@ flowchart LR
 
 ## Decisions & Information
 
-- One height (40 px, 44 px under a coarse pointer); nothing wraps, text ends with an ellipsis (beans-hr5l, build contract `waves-graph.md` section 1).
+- One height (40 px, 44 px under a coarse pointer); nothing wraps, text ends with an ellipsis (beans-hr5l, build contract `waves-graph.md` section 1). The bar of a dependency is the exception: it takes the lines it needs, and while it shows the row only grows, so the board does not move to and fro under a pointer (beans-8gjn, section 10).
+- `hint` says how to draw the first dependency, by mouse and keys or by touch; a line under 40rem leaves it out.
 - The width it reads is its own, not the window: beside an open drawer the board is narrow on a wide screen.
 - `keepTrail` holds the way up where nothing else has one: on a phone the page passes the parent alone.
 - While the critical path is marked, the line names it after a sample of its blue line, without a number: every chain of the greatest length is marked.
-- Titles give way first, then the count; the name of the critical path keeps its place.
+- Titles give way; the count and the name of the critical path keep their width, and a narrow line leaves them out. Beside "Clear all" they go earlier, so that no button is cut (beans-8gjn).
+- While a dependency is drawn or selected, `bar` takes the place of the titles. Its region (`role="status"`) stands whenever a board can change dependencies, so the first words are heard.
 
 ## Variants
 
@@ -58,6 +60,20 @@ Long titles of the root and its parent.
 #### Preview
 
 <Canvas of={Stories.stateLongTitles} />
+
+#### Decisions & Information
+
+None.
+
+### Hint
+
+#### Purpose
+
+A board without a dependency says how to draw the first.
+
+#### Preview
+
+<Canvas of={Stories.stateHint} />
 
 #### Decisions & Information
 

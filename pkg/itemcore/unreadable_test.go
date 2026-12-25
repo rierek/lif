@@ -72,7 +72,20 @@ func TestReloadKeepsStoreWhenAFileIsUnreadable(t *testing.T) {
 	c, file := threeItemStore(t)
 	conflictFile(t, file)
 
-	wantRefusal(t, c, c.ReloadItem("tp-aaaa"), file)
+	err := c.ReloadItem("tp-aaaa")
+	want := "cannot read tp-aaaa--a.md, nothing was written: the file holds unresolved Git conflict markers (line 3). Resolve them in the file, then try again."
+	if err == nil || err.Error() != want {
+		t.Errorf("ReloadItem() = %v, want %q", err, want)
+	}
+	// Any other broken file keeps the parser's text.
+	if err := os.WriteFile(file, []byte("---\ntitle: [\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	err = c.ReloadItem("tp-aaaa")
+	wantRefusal(t, c, err, file)
+	if err != nil && (!strings.Contains(err.Error(), "parsing front matter") || strings.Contains(err.Error(), "conflict")) {
+		t.Errorf("ReloadItem() = %v, want the parse error", err)
+	}
 	wantStore(t, c, "old")
 	// A whole reload fails too, and keeps what was there.
 	if err := c.Load(); err == nil {

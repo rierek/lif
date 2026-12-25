@@ -1453,11 +1453,32 @@ func (c *Core) unreadable(path, worktree string, err error) error {
 	if worktree != "" {
 		name += " in worktree " + filepath.Base(worktree)
 	}
+	// A person can act on a conflict, not on the parser error it causes.
+	if line := conflictMarkerLine(path); line > 0 {
+		return fmt.Errorf("cannot read %s, nothing was written: the file holds unresolved Git conflict markers (line %d). Resolve them in the file, then try again.", name, line)
+	}
 	var pathErr *fs.PathError
 	if errors.As(err, &pathErr) {
 		err = pathErr.Err // it repeats the full path
 	}
 	return fmt.Errorf("cannot read %s, nothing was written: %w", name, err)
+}
+
+// conflictMarkerLine is the line of the first Git conflict marker in the file
+// at path, 0 without one.
+func conflictMarkerLine(path string) int {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	if bytes.HasPrefix(data, []byte("<<<<<<< ")) {
+		return 1
+	}
+	before, _, found := bytes.Cut(data, []byte("\n<<<<<<< "))
+	if !found {
+		return 0
+	}
+	return bytes.Count(before, []byte("\n")) + 2
 }
 
 // readableLocked refuses a write that needs stored while its file is there and

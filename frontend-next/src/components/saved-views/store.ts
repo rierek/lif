@@ -69,11 +69,11 @@ export async function loadViews(quiet = false): Promise<void> {
   }
 }
 
-/** What `/` opens: the address of the home view, else of the plain list (none set, gone since, or the views cannot be read). */
-export async function homeSearch(): Promise<ViewSearch> {
+/** What `/` opens: the address of the home view; `null` (Start) when none is set, it is gone since, or the views cannot be read. */
+export async function homeSearch(): Promise<ViewSearch | null> {
   await loadViews(true);
   const view = state.views?.find((v) => v.id === state.home);
-  return view ? { view: openSearch(view) } : {};
+  return view ? { view: openSearch(view) } : null;
 }
 
 /** The views as they are now, for an action that runs later than the render that offered it (Undo). */

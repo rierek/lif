@@ -1,7 +1,6 @@
 package itemcore
 
 import (
-	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -260,7 +259,7 @@ func (c *Core) watchLoop(watcher *fsnotify.Watcher) {
 	// queue adds one item file to the batch.
 	queue := func(name string, op fsnotify.Op) {
 		// Only care about .md files within the .beans directory tree
-		if !strings.HasSuffix(name, ".md") {
+		if !isItemFile(filepath.Base(name)) {
 			return
 		}
 
@@ -351,7 +350,7 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 			gone = append(gone, c.knownArchiveFilesLocked()...)
 			continue
 		}
-		if op&(fsnotify.Create|fsnotify.Write) != 0 && c.fileExists(path) {
+		if op&(fsnotify.Create|fsnotify.Write) != 0 && exists(path) {
 			if ev, ok := c.loadChangedLocked(path); ok {
 				events = append(events, ev)
 			}
@@ -360,42 +359,24 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 		}
 	}
 
+	var onDisk []string // read once, and only when an item lost its file
 	for _, path := range gone {
 		id, _ := item.ParseFilename(filepath.Base(path))
-		rel, err := filepath.Rel(c.root, path)
-		others := c.duplicates[id]
-		if !c.fileExists(path) {
+		if !exists(path) {
 			c.noteReadLocked(path, "", fs.ErrNotExist)
 			c.noteDuplicateLocked(id, "")
 		}
-		if _, exists := c.items[id]; !exists || err != nil || c.fileExists(path) || c.mainPaths[id] != rel {
+		if _, known := c.items[id]; !known || exists(path) || filepath.Join(c.root, c.mainPaths[id]) != filepath.Clean(path) {
 			continue
 		}
-		// Another file carries the ID too: it is the item from now on.
-		if i := slices.IndexFunc(others, func(p string) bool { return c.fileExists(filepath.Join(c.root, p)) }); i >= 0 {
-			if ev, ok := c.loadChangedLocked(filepath.Join(c.root, others[i])); ok {
-				events = append(events, ev)
-				continue
-			}
+		// Another file carries the ID: a second one, or this one moved to a
+		// folder that is as new as the move, and so not watched.
+		if onDisk == nil {
+			onDisk = c.itemFiles()
 		}
-		// An archive move whose arrival is not in this batch: archive/ can be
-		// as new as the move, and so not yet watched.
-		if moved := filepath.Join(c.root, ArchiveDir, filepath.Base(path)); c.fileExists(moved) {
-			if ev, ok := c.loadChangedLocked(moved); ok {
-				events = append(events, ev)
-			}
+		if taken, ok := c.takeOverLocked(id, filesOf(onDisk, id)); ok {
+			events = append(events, taken...)
 			continue
-		}
-		// Moved to a file that cannot be read: keep the last known state.
-		if moved := c.idFile(id); moved != "" {
-			if _, loadErr := c.loadItem(moved); loadErr != nil && !errors.Is(loadErr, fs.ErrNotExist) {
-				c.noteReadLocked(moved, "", loadErr)
-				// Its path from now on, so that removing that file removes the item.
-				if rel, err := filepath.Rel(c.root, moved); err == nil {
-					c.mainPaths[id] = rel
-				}
-				continue
-			}
 		}
 		c.removeItemLocked(id)
 		delete(c.mainPaths, id)
@@ -444,6 +425,25 @@ func (c *Core) knownArchiveFilesLocked() []string {
 	return out
 }
 
+// takeOverLocked makes one of files the file of the item id, whose own is gone:
+// the last one that can be read, as in a load. When none can, the item keeps its
+// last known state. It returns the event for subscribers, if any, and false when
+// none of the files is there. Must be called with c.mu held.
+func (c *Core) takeOverLocked(id string, files []string) ([]ItemEvent, bool) {
+	for _, path := range slices.Backward(files) {
+		if ev, ok := c.loadChangedLocked(path); ok {
+			return []ItemEvent{ev}, true
+		}
+	}
+	for _, path := range slices.Backward(files) {
+		if rel, err := filepath.Rel(c.root, path); err == nil && exists(path) {
+			c.mainPaths[id] = rel // so that removing that file removes the item
+			return nil, true
+		}
+	}
+	return nil, false
+}
+
 // loadChangedLocked loads the item file at path into the store and index and
 // returns the Created or Updated event. Must be called with c.mu held.
 func (c *Core) loadChangedLocked(path string) (ItemEvent, bool) {
@@ -475,10 +475,4 @@ func (c *Core) loadChangedLocked(path string) (ItemEvent, bool) {
 		typ = EventUpdated
 	}
 	return ItemEvent{Type: typ, Item: newItem.Clone(), ItemID: newItem.ID}, true
-}
-
-// fileExists checks if a file exists at the given path.
-func (c *Core) fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }

@@ -9,7 +9,7 @@ test.describe('slice 1: open the new UI and see items live', () => {
     await lif.create('Walk two', { status: 'draft', type: 'bug', priority: 'low' });
 
     // 1: the page loads and the indicator says live.
-    await app.goto('/');
+    await app.goto('/items');
     await expect(app.page).toHaveURL(/\/lif\/items$/);
     await expect(app.connection.root()).toHaveAttribute('data-state', 'live');
 

@@ -48,7 +48,7 @@ export const interactionDelete: Story = {
   play: async ({ canvasElement }) => {
     const body = await open(canvasElement);
     await userEvent.click(await body.findByRole('menuitem', { name: 'Delete' }));
-    await waitFor(() => expect(currentState().message?.text).toBe('Deleted “Second”. The web UI now opens with Items.'));
+    await waitFor(() => expect(currentState().message?.text).toBe('Deleted “Second”. The web UI now opens with Start.'));
     await expect(currentState().views?.map((v) => v.id)).not.toContain('second');
   }
 };

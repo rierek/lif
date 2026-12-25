@@ -36,10 +36,12 @@ type server struct {
 	url     string
 	project string
 	log     bytes.Buffer
+	refused string // the message of the last document that failed
 }
 
-// startServer commits a store with one item to a new repository and serves it.
-func startServer(t *testing.T) *server {
+// startServer commits a store with one item, and the store files of more by
+// name, to a new repository and serves it.
+func startServer(t *testing.T, more map[string]string) *server {
 	t.Helper()
 	// The nix build of lif-serve runs its tests without git.
 	if _, err := exec.LookPath("git"); err != nil {
@@ -51,6 +53,9 @@ func startServer(t *testing.T) *server {
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 	s.write(filepath.Join(s.project, ".lif.yml"), "lif:\n  path: .lif\n  prefix: e2e-\n")
 	s.write(filepath.Join(s.project, ".lif", "e2e-ln01--linked.md"), "---\ntitle: Linked\nstatus: todo\ntype: task\n---\n\nbody\n")
+	for name, content := range more {
+		s.write(filepath.Join(s.project, ".lif", name), content)
+	}
 	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"}, {"commit", "-qm", "init"}} {
 		cmd := exec.Command("git", args...)
 		cmd.Dir, cmd.Env = s.project, env
@@ -149,7 +154,8 @@ func (s *server) gql(query string, data any) (code string) {
 		s.t.Fatalf("%s: %v", raw, err)
 	}
 	if len(answer.Errors) > 0 {
-		s.t.Logf("%s", answer.Errors[0].Message)
+		s.refused = answer.Errors[0].Message
+		s.t.Logf("%s", s.refused)
 		return answer.Errors[0].Extensions.Code
 	}
 	if data != nil {
@@ -175,7 +181,7 @@ func (s *server) item() served {
 // show: a save with the etag a client holds from before goes into the worktree,
 // which keeps its text, and so does the delete.
 func TestWriteOfALinkedItemOnARunningServer(t *testing.T) {
-	s := startServer(t)
+	s := startServer(t, nil)
 	var created struct{ CreateWorktree struct{ Path string } }
 	if code := s.gql(`mutation { createWorktree(name: "wt") { path } }`, &created); code != "" {
 		t.Fatal(code)

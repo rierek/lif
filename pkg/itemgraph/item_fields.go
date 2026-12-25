@@ -2,6 +2,7 @@ package itemgraph
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 
 	"github.com/rierek/lif/pkg/item"
@@ -152,7 +153,7 @@ func (r *CoreResolver) ItemParent(ctx context.Context, obj *item.Item) (*item.It
 	}
 	// Filter out broken links
 	parent, err := r.Core.Get(obj.Parent)
-	if err == itemcore.ErrNotFound {
+	if errors.Is(err, itemcore.ErrNotFound) {
 		return nil, nil
 	}
 	return parent, err

@@ -1,7 +1,7 @@
 // The roadmap: release lines with their work, grouped and ordered from the rows of the live store and the traits of the
 // workflow. No status or type name is written here: the fixed ranks of the schema say which type is a line (rank 1), which
 // types hold work (ranks 1 to 3, the leaf rank is 4) and how siblings rank; `archive` says what is closed; `roadmap: false`
-// on a container rank hides the type and everything under it (on the leaf rank it is inert, as in pkg/roadmap). The first archive status in config order is done work (it counts); a later one is dropped (it does not).
+// on a container rank hides the type and everything under it (on the leaf rank it is inert, as in pkg/roadmap). The first archive status in config order is done work (it counts); a later one is dropped work. No progress is counted here: the numbers are the core's (`progress.ts`).
 import type { Row } from './live-store';
 import type { OrderConfig, SortKey } from './order';
 import { orderRows } from './order';
@@ -19,17 +19,10 @@ export interface RoadmapNode {
   /** The type of an item, or of the leaves a `leaves` node folds. */
   type: string | null;
   status: string | null;
-  /** A count under a group ("12 items"). */
-  sub?: string;
   kids: RoadmapNode[];
   parent: RoadmapNode | null;
   /** It can hold rows: it has children or its type holds work. */
   container: boolean;
-  /** An open container of a work-holding type without any child. */
-  isEmpty: boolean;
-  /** Units of work under it (leaves); dropped ones do not count. */
-  total: number;
-  done: number;
 }
 
 export interface RoadmapModel {
@@ -42,7 +35,6 @@ export interface RoadmapModel {
   byKey: ReadonlyMap<string, RoadmapNode>;
   /** Containers that start expanded. */
   expanded: ReadonlySet<string>;
-  total: number;
 }
 
 /** The traits of the workflow the roadmap reads. */
@@ -130,13 +122,10 @@ const itemNode = (row: Row): RoadmapNode => ({
   status: row.status,
   kids: [],
   parent: null,
-  container: false,
-  isEmpty: false,
-  total: 0,
-  done: 0
+  container: false
 });
 
-function folded(key: string, kind: NodeKind, title: string, kids: RoadmapNode[], status: string | null = null, sub?: string, type: string | null = null): RoadmapNode {
+function folded(key: string, kind: NodeKind, title: string, kids: RoadmapNode[], status: string | null = null, type: string | null = null): RoadmapNode {
   return {
     key,
     row: null,
@@ -144,13 +133,9 @@ function folded(key: string, kind: NodeKind, title: string, kids: RoadmapNode[],
     title,
     type,
     status,
-    sub,
     kids,
     parent: null,
-    container: true,
-    isEmpty: false,
-    total: kids.reduce((sum, k) => sum + k.total, 0),
-    done: kids.reduce((sum, k) => sum + k.done, 0)
+    container: true
   };
 }
 
@@ -159,18 +144,41 @@ const walk = (n: RoadmapNode, visit: (n: RoadmapNode) => void) => {
   n.kids.forEach((k) => walk(k, visit));
 };
 
+/** The parent of each item that has one in the store, with one link of every parent loop left out. */
+function parentsWithoutLoops(all: ReadonlyMap<string, Row>): Map<string, string> {
+  const parents = new Map<string, string>();
+  for (const row of all.values()) if (row.parentId && all.has(row.parentId)) parents.set(row.id, row.parentId);
+  const seen = new Set<string>();
+  for (const start of all.keys()) {
+    const path: string[] = [];
+    let at: string | undefined = start;
+    for (; at !== undefined && !seen.has(at); at = parents.get(at)) {
+      seen.add(at);
+      path.push(at);
+    }
+    // Back on the path just walked: from there on it is a loop.
+    const from = at === undefined ? -1 : path.indexOf(at);
+    if (from >= 0) parents.delete(path.slice(from).sort()[0]!);
+  }
+  return parents;
+}
+
 /** The tree of the roadmap from the rows of the store. */
 export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapModel {
   const t = traitsOf(workflow);
   const natural = naturalOf(t);
   const all = new Map<string, Row>();
   for (const row of source) all.set(row.id, row);
+  // Files edited by hand can hold a parent loop: the item of each loop with the smallest ID stands as a root, so that every
+  // item of the loop shows once and no walk over parents runs forever.
+  const parents = parentsWithoutLoops(all);
   // A hidden container type takes its whole subtree out (pkg/roadmap HiddenSubtrees).
   const out = new Map<string, boolean>();
   const isOut = (row: Row): boolean => {
     let v = out.get(row.id);
     if (v === undefined) {
-      const parent = row.parentId ? all.get(row.parentId) : undefined;
+      const id = parents.get(row.id);
+      const parent = id ? all.get(id) : undefined;
       v = t.hidden(row.type) || (parent !== undefined && isOut(parent));
       out.set(row.id, v);
     }
@@ -180,36 +188,23 @@ export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapMo
   const nodes = new Map(rows.map((row) => [row.id, itemNode(row)]));
   const roots: RoadmapNode[] = [];
   for (const n of nodes.values()) {
-    const parent = n.row!.parentId ? nodes.get(n.row!.parentId) : undefined;
+    const id = parents.get(n.key);
+    const parent = id ? nodes.get(id) : undefined;
     if (parent) {
       parent.kids.push(n);
       n.parent = parent;
     } else roots.push(n);
   }
-  // Progress counts leaves: a node without children is one unit of work; a dropped one is left out.
-  const count = (n: RoadmapNode) => {
-    n.kids.forEach(count);
-    const holds = t.rank(n.type!) < LEAF_RANK;
-    n.container = n.kids.length > 0 || holds;
-    n.isEmpty = !n.kids.length && holds && !t.closed(n.status);
-    if (n.kids.length) {
-      n.total = n.kids.reduce((sum, k) => sum + k.total, 0);
-      n.done = n.kids.reduce((sum, k) => sum + k.done, 0);
-    } else {
-      n.total = t.closed(n.status) && n.status !== t.done ? 0 : 1;
-      n.done = n.status === t.done ? 1 : 0;
-    }
-  };
-  roots.forEach(count);
+  for (const n of nodes.values()) n.container = n.kids.length > 0 || t.rank(n.type!) < LEAF_RANK;
 
   const lines = roots.filter((r) => t.rank(r.type!) === LINE_RANK);
   const loose = roots.filter((r) => t.rank(r.type!) !== LINE_RANK);
   const open = lines.filter((m) => !t.closed(m.status));
   const groups: RoadmapNode[] = [];
-  if (loose.length) groups.push(folded('g:unscheduled', 'group', 'Unscheduled', loose, null, `${loose.reduce((sum, k) => sum + k.total, 0)} items`));
+  if (loose.length) groups.push(folded('g:unscheduled', 'group', 'Unscheduled', loose));
   for (const status of workflow.statuses.filter((s) => s.archive)) {
     const kids = lines.filter((m) => m.status === status.name);
-    if (kids.length) groups.push(folded(`g:${status.name}`, 'group', capital(status.name), kids, status.name, `${kids.length} ${t.lineName}s`));
+    if (kids.length) groups.push(folded(`g:${status.name}`, 'group', capital(status.name), kids, status.name));
   }
   groups.forEach((g) => g.kids.forEach((k) => (k.parent = g)));
 
@@ -232,14 +227,12 @@ export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapMo
     })
   );
 
-  const top = [...open, ...groups];
   return {
     rows,
     open,
     groups,
     byKey,
-    expanded,
-    total: top.reduce((sum, r) => sum + r.total, 0)
+    expanded
   };
 }
 
@@ -342,9 +335,9 @@ export function flatten(model: RoadmapModel, workflow: Workflow, view: RoadmapVi
       if (leaves.length < 2) continue;
       const kept = visible.filter((k) => leaves.includes(k));
       if (!kept.length) continue;
-      // The label counts what the set holds now, so it agrees with its fraction under a filter.
+      // The label counts what the set holds now, also under a filter.
       const openCount = kept.filter((k) => !t.closed(k.status)).length;
-      result.push({ ...folded(leavesKey(n, type), 'leaves', `${capital(type)}s · ${kept.length} (${openCount} open)`, runs(kept), null, undefined, type), parent: n });
+      result.push({ ...folded(leavesKey(n, type), 'leaves', `${capital(type)}s · ${kept.length} (${openCount} open)`, runs(kept), null, type), parent: n });
     }
     return result;
   };
@@ -387,10 +380,11 @@ function markSections(rows: RoadmapRow[]): void {
   });
 }
 
-/** The node is done work, or a group or run of nothing but done work: its row recedes. */
+/** The node is done work, or a group of nothing but finished items: its row recedes. */
 export function isDone(n: RoadmapNode, workflow: Workflow): boolean {
-  const closed = n.status !== null && workflow.status(n.status).archive;
-  return closed || (n.kind === 'group' && n.total > 0 && n.done === n.total);
+  const closed = (status: string | null) => status !== null && workflow.status(status).archive;
+  const finished = (kid: RoadmapNode): boolean => (kid.row === null || closed(kid.status)) && kid.kids.every(finished);
+  return closed(n.status) || (n.kind === 'group' && n.kids.length > 0 && n.kids.every((kid) => finished(kid)));
 }
 
 /** What the page needs to name things: the line type (rank 1) and the status that moves first. */

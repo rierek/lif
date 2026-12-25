@@ -4,7 +4,7 @@ import type { Glyph } from '@/lib/glyphs';
 import type { ItemAction } from '@/lib/interaction-core';
 import { useWorkflow } from '@/lib/workflow';
 import { Badge } from '@/components/ui/badge';
-import { GridCell, GridRow, type RowGuides } from '@/components/ui/grid-row';
+import { GridCell, GridCellGroup, GridRow, type RowGuides } from '@/components/ui/grid-row';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Text } from '@/components/ui/text';
 import { BlockedGlyph } from './blocked-glyph';
@@ -23,14 +23,19 @@ interface ItemRowProps {
    * out for a row of a list: no indent, no toggle space, no `aria-level`.
    */
   level?: number;
-  /** Units of work done over all units below it. Pass it for a container only; a leaf shows no bar. */
-  progress?: { done: number; total: number };
+  /**
+   * The numbers of the core for a container (`useProgress`): a total of 0 shows a dash. A leaf has none and shows no bar. A
+   * list row has the cells only when this is given: `null` keeps their room until the numbers come.
+   */
+  progress?: { completed: number; total: number; percent: number } | null;
   /** In a tree: the progress cells (bar, percentage, done of all) show. Without them the row has none, and the grid has no such columns. */
   showProgress?: boolean;
-  /** A container that holds no work yet: its count shows a dash instead of a bar. */
-  empty?: boolean;
   /** Small labels after the title ("all done"). */
   chips?: readonly RowChip[];
+  /** A list row whose labels move below the title when they do not fit beside it; the row then grows. */
+  wrap?: boolean;
+  /** The next row belongs to this item (what it waits for): no line between them. */
+  joined?: boolean;
   /** Whether the children show. Meaningful with `onToggle`. */
   expanded?: boolean;
   /** Tree rows: adds the expand toggle. Leave it out for a leaf: the row then reserves the toggle space and shows nothing in it. */
@@ -39,6 +44,8 @@ interface ItemRowProps {
   current?: boolean;
   /** Shown as the way to a match of a filter, not as a match: it recedes further. */
   context?: boolean;
+  /** The connection is lost and this is the last content: the row recedes. */
+  stale?: boolean;
   /** A top row of a tree that heads a section (a release line). */
   section?: boolean;
   /** Its place among its shown siblings, in a tree that does not show them all. */
@@ -60,16 +67,36 @@ interface ItemRowProps {
 /**
  * One item as a row of a list or a tree grid: type, title, ID, status with its name, the blocked glyph, for a container its progress (bar,
  * percentage, done of all), and its menu; in a tree also the toggle and the guide lines (GridRow). Render it inside
- * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows no progress cells, and no menu cell
- * without actions.
+ * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows progress cells only with `progress`,
+ * with a short bar before the ID and without the percentage, and no menu cell without actions.
  */
-export function ItemRow({ row, level, progress, showProgress = true, empty, chips = [], expanded, onToggle, current, context, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
+export function ItemRow({ row, level, progress, showProgress = true, chips = [], wrap, joined, expanded, onToggle, current, context, stale, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
   const workflow = useWorkflow();
   const status = workflow.status(row.status);
-  const dim = status.archive || context === true;
-  const bar = progress && progress.total > 0 && !empty ? progress : undefined;
-  const percent = bar ? Math.round((bar.done / bar.total) * 100) : 0;
+  const dim = status.archive || context === true || stale === true;
+  const bar = progress && progress.total > 0 ? progress : undefined;
   const tree = level !== undefined;
+  const barOf = bar && <ProgressBar done={bar.completed} total={bar.total} label="Work done" dim={dim} />;
+  const counted = bar ? `${bar.completed} of ${bar.total} items done, archived ones included` : progress ? 'No items yet' : undefined;
+  const fraction = bar ? `${bar.completed}/${bar.total}` : progress && '–';
+  const group = wrap === true && chips.length > 0;
+  const title = (
+    <GridCell width={group ? 'lead' : 'fill'} title={row.title} href={href}>
+      {row.title}
+    </GridCell>
+  );
+  const labels = chips.length > 0 && (
+    <GridCell width="chips">
+      {chips.map((chip) => {
+        const { label, icon } = typeof chip === 'string' ? { label: chip, icon: undefined } : chip;
+        return (
+          <Badge key={label} appearance="outline" icon={icon}>
+            {label}
+          </Badge>
+        );
+      })}
+    </GridCell>
+  );
   return (
     <GridRow
       level={level}
@@ -77,7 +104,9 @@ export function ItemRow({ row, level, progress, showProgress = true, empty, chip
       onToggle={onToggle}
       toggleLabel={`${expanded ? 'Collapse' : 'Expand'} ${row.title}`}
       current={current}
-      tone={context ? 'faint' : status.archive ? 'dim' : 'default'}
+      wrap={wrap}
+      joined={joined}
+      tone={context ? 'faint' : status.archive || stale ? 'dim' : 'default'}
       section={section}
       position={position}
       tabbable={tabbable}
@@ -90,20 +119,24 @@ export function ItemRow({ row, level, progress, showProgress = true, empty, chip
       <GridCell width="glyph">
         <TypeGlyph type={row.type} dim={dim} />
       </GridCell>
-      <GridCell width="fill" title={row.title} href={href}>
-        {row.title}
-      </GridCell>
-      {chips.length > 0 && (
-        <GridCell width="chips">
-          {chips.map((chip) => {
-            const { label, icon } = typeof chip === 'string' ? { label: chip, icon: undefined } : chip;
-            return (
-              <Badge key={label} appearance="outline" icon={icon}>
-                {label}
-              </Badge>
-            );
-          })}
-        </GridCell>
+      {group ? (
+        <GridCellGroup>
+          {title}
+          {labels}
+        </GridCellGroup>
+      ) : (
+        <>
+          {title}
+          {labels}
+        </>
+      )}
+      {!tree && progress !== undefined && (
+        <>
+          <GridCell width="mini">{barOf}</GridCell>
+          <GridCell width="sum" title={counted}>
+            {fraction}
+          </GridCell>
+        </>
       )}
       <GridCell width="id" title={row.id}>
         <Text variant="id" tone={dim ? 'dim' : undefined}>
@@ -118,10 +151,10 @@ export function ItemRow({ row, level, progress, showProgress = true, empty, chip
       </GridCell>
       {tree && showProgress && (
         <>
-          <GridCell width="bar">{bar && <ProgressBar done={bar.done} total={bar.total} label="Work done" dim={dim} />}</GridCell>
-          <GridCell width="percent">{bar && `${percent}%`}</GridCell>
-          <GridCell width="count" title={empty ? 'No items yet' : bar ? `${bar.done} of ${bar.total} items done` : undefined}>
-            {empty ? '–' : bar && `${bar.done}/${bar.total}`}
+          <GridCell width="bar">{barOf}</GridCell>
+          <GridCell width="percent">{bar && `${bar.percent}%`}</GridCell>
+          <GridCell width="count" title={counted}>
+            {fraction}
           </GridCell>
         </>
       )}

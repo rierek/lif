@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { useProgress } from '@/lib/progress';
 import { buildModel, flatten, roadmapNames, type RoadmapRow } from '@/lib/roadmap';
 import { useFold } from '@/lib/use-fold';
 import type { Found } from '@/lib/use-find';
@@ -47,6 +48,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
   const { hideDone, fold, progress } = settings;
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
+  const figures = useProgress(progress);
   const names = roadmapNames(workflow);
   const model = useMemo(() => buildModel(all.values(), workflow), [all, workflow]);
 
@@ -83,7 +85,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
       {allDone && (
         <Stack direction="row" gap={2} align="center" data-testid="all-done">
           <Icon glyph={Check} />
-          <Text variant="description">Everything is done. {model.total} items completed.</Text>
+          <Text variant="description">Everything is done.</Text>
         </Stack>
       )}
       {notice === 'project' ? (
@@ -112,6 +114,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
         <ItemRoadmap
           rows={rows}
           progress={progress}
+          figures={figures}
           selected={itemId}
           locked={filtering}
           onToggle={(row: RoadmapRow, open: boolean) => folds.setOpen(row.key, open)}

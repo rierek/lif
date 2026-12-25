@@ -155,14 +155,13 @@ const KEY_COMPARES: Record<string, Compare<Keyed<unknown>> | undefined> = {
   id: byId,
   type: byType,
   tags: byTags,
-  blocked: byBlocked,
-  order: undefined
+  blocked: byBlocked
 };
 
 const isMark = (key: SortKey) => key.id === 'blocked';
 
 /** Can the page sort by this key? The manual order (`order`) needs its own grouping and stands alone. */
-const hasCompare = (id: string) => KEY_COMPARES[id] !== undefined;
+const hasCompare = (key: SortKey) => Object.hasOwn(KEY_COMPARES, key.id);
 
 /**
  * A sorted copy of `rows` by every key in turn: the next key breaks the ties of the one before, each key runs in its own
@@ -184,18 +183,18 @@ function sortByKeys<T extends Orderable>(rows: readonly T[], sort: readonly Sort
 }
 
 /**
- * The rows of a view in the order a person chose: the order the list shows, and the only place that makes it. Without a sort
- * (or by a key the page does not know) the server's order stands while a search is on (relevance), else the order is
- * `default-flat`.
+ * The rows of a view in the order a person chose: the order the list shows, and the only place that makes it. A key the page
+ * does not know (an old or hand-made address) is skipped. Without a sort the server's order stands while a search is on
+ * (relevance), else the order is `default-flat`.
  */
 export function orderRows<T extends Orderable>(rows: readonly T[], sort: readonly SortKey[], searching: boolean, config: OrderConfig): T[] {
   const lead = sort[0];
   if (lead?.id === 'order') return sortItems(rows, 'order', lead.desc, config);
-  const own = isOwnSort(sort);
-  if (own && !sort.some(isMark)) return sortByKeys(rows, sort, config);
+  const keys = sort.filter(hasCompare);
+  if (keys.length > 0 && !keys.some(isMark)) return sortByKeys(rows, keys, config);
   const given = searching ? [...rows] : sortItems(rows, 'default-flat', false, config);
-  return own ? sortByKeys(given, sort, config) : given;
+  return keys.length > 0 ? sortByKeys(given, keys, config) : given;
 }
 
 /** A sort `orderRows` carries out: the manual order, or keys it knows. */
-export const isOwnSort = (sort: readonly SortKey[]) => sort.length > 0 && (sort[0]!.id === 'order' || sort.every((key) => hasCompare(key.id)));
+export const isOwnSort = (sort: readonly SortKey[]) => sort[0]?.id === 'order' || sort.some(hasCompare);

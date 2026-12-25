@@ -49,6 +49,15 @@ describe('orderRows by several keys', () => {
   const rows = items.filter((item) => item.id !== '');
   const ids = (sort: { id: string; desc: boolean }[]) => orderRows(rows, sort, false, fixture.config).map((item) => item.id);
 
+  it('skips a key it does not know, also the manual order behind another key, and sorts by the rest', () => {
+    const title = { id: 'title', desc: true };
+    for (const id of ['bogus', 'constructor', 'order']) {
+      expect(ids([title, { id, desc: false }])).toEqual(ids([title]));
+      if (id !== 'order') expect(ids([{ id, desc: false }, title])).toEqual(ids([title]));
+    }
+    expect(ids([{ id: 'bogus', desc: true }])).toEqual(ids([]));
+  });
+
   it.each(fixture.cases.filter((c) => c.key !== 'order' && c.key !== 'updated' && c.key !== 'created'))('one key gives the order of sortItems: $name', ({ key, desc, expected }) => {
     expect(ids([{ id: key, desc }])).toEqual(expected);
   });
@@ -78,9 +87,9 @@ describe('orderRows by several keys', () => {
     expect(order(true)).toEqual([...order(false)].reverse());
   });
 
-  it('sorts by a key of its own that the Go side does not know, and leaves an unknown key to the table', () => {
+  it('sorts by a key of its own that the Go side does not know, and keeps the default order for an unknown one', () => {
     expect(isOwnSort([{ id: 'type', desc: false }, { id: 'tags', desc: true }])).toBe(true);
-    expect(isOwnSort([{ id: 'title', desc: false }, { id: 'nonsense', desc: false }])).toBe(false);
+    expect(isOwnSort([{ id: 'nonsense', desc: false }])).toBe(false);
     expect(ids([{ id: 'nonsense', desc: false }])).toEqual(sortItems(rows, 'default-flat', false, fixture.config).map((i) => i.id));
   });
 });

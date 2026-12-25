@@ -23,8 +23,11 @@ interface ItemRowProps {
    * out for a row of a list: no indent, no toggle space, no `aria-level`.
    */
   level?: number;
-  /** The numbers of the core for a container (`useProgress`): a total of 0 shows a dash. A leaf has none and shows no bar. */
-  progress?: { completed: number; total: number; percent: number };
+  /**
+   * The numbers of the core for a container (`useProgress`): a total of 0 shows a dash. A leaf has none and shows no bar. A
+   * list row has the cells only when this is given: `null` keeps their room until the numbers come.
+   */
+  progress?: { completed: number; total: number; percent: number } | null;
   /** In a tree: the progress cells (bar, percentage, done of all) show. Without them the row has none, and the grid has no such columns. */
   showProgress?: boolean;
   /** Small labels after the title ("all done"). */
@@ -65,7 +68,7 @@ interface ItemRowProps {
  * One item as a row of a list or a tree grid: type, title, ID, status with its name, the blocked glyph, for a container its progress (bar,
  * percentage, done of all), and its menu; in a tree also the toggle and the guide lines (GridRow). Render it inside
  * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows progress cells only with `progress`,
- * without the percentage, and no menu cell without actions.
+ * with a short bar before the ID and without the percentage, and no menu cell without actions.
  */
 export function ItemRow({ row, level, progress, showProgress = true, chips = [], wrap, joined, expanded, onToggle, current, context, stale, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
   const workflow = useWorkflow();
@@ -73,6 +76,9 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
   const dim = status.archive || context === true || stale === true;
   const bar = progress && progress.total > 0 ? progress : undefined;
   const tree = level !== undefined;
+  const barOf = bar && <ProgressBar done={bar.completed} total={bar.total} label="Work done" dim={dim} />;
+  const counted = bar ? `${bar.completed} of ${bar.total} items done, archived ones included` : progress ? 'No items yet' : undefined;
+  const fraction = bar ? `${bar.completed}/${bar.total}` : progress && '–';
   const group = wrap === true && chips.length > 0;
   const title = (
     <GridCell width={group ? 'lead' : 'fill'} title={row.title} href={href}>
@@ -124,6 +130,14 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
           {labels}
         </>
       )}
+      {!tree && progress !== undefined && (
+        <>
+          <GridCell width="mini">{barOf}</GridCell>
+          <GridCell width="sum" title={counted}>
+            {fraction}
+          </GridCell>
+        </>
+      )}
       <GridCell width="id" title={row.id}>
         <Text variant="id" tone={dim ? 'dim' : undefined}>
           {row.id}
@@ -135,13 +149,12 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
       <GridCell width="flag">
         <BlockedGlyph id={row.id} dim={dim} />
       </GridCell>
-      {/* A list row has the cells only when it is given numbers, and no percentage. */}
-      {showProgress && (tree || progress) && (
+      {tree && showProgress && (
         <>
-          <GridCell width="bar">{bar && <ProgressBar done={bar.completed} total={bar.total} label="Work done" dim={dim} />}</GridCell>
-          {tree && <GridCell width="percent">{bar && `${bar.percent}%`}</GridCell>}
-          <GridCell width="count" title={bar ? `${bar.completed} of ${bar.total} items done, archived ones included` : progress && 'No items yet'}>
-            {bar ? `${bar.completed}/${bar.total}` : progress && '–'}
+          <GridCell width="bar">{barOf}</GridCell>
+          <GridCell width="percent">{bar && `${bar.percent}%`}</GridCell>
+          <GridCell width="count" title={counted}>
+            {fraction}
           </GridCell>
         </>
       )}

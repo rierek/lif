@@ -161,7 +161,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
             <Section title="Containers">
               {list(
                 'Containers in progress',
-                containers.slice(0, CONTAINERS).map((row) => entry(row, { progress: figures?.get(row.id) })),
+                containers.slice(0, CONTAINERS).map((row) => entry(row, { progress: figures?.get(row.id) ?? null })),
                 tabStop
               )}
             </Section>

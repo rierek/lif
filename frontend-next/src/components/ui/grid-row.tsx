@@ -162,13 +162,17 @@ const WIDTH = {
   bar: 'flex shrink-0 items-center w-35 @max-2xl:w-16 @max-md:hidden',
   percent: 'flex shrink-0 items-center justify-end w-10 text-xs tabular-nums text-text-muted group-data-[tone]/row:text-current @max-xl:hidden',
   count: 'flex shrink-0 items-center justify-end w-16 @max-xs:w-10 font-mono text-id tabular-nums text-text-muted group-data-[tone]/row:text-current',
+  // A list row with numbers: a short bar and the fraction before the ID, so that ID and status keep the columns of the
+  // other lists; the title keeps the room, and on a phone the fraction stands alone.
+  mini: 'flex shrink-0 items-center w-10 @min-2xl:w-16 @max-md:hidden',
+  sum: 'flex shrink-0 items-center justify-end w-12 @max-xs:w-10 font-mono text-id tabular-nums text-text-muted group-data-[tone]/row:text-current',
   menu: 'flex shrink-0 items-center size-6 justify-center'
 } as const;
 
 type GridCellProps = {
   /**
    * The width: `toggle` and `menu` a 24 px box, `glyph` 1rem (an icon), `fill` the rest of the row, `id` 6rem (a longer ID truncates), `status` 7rem (a glyph and
-   * its name), `flag` 4.5rem (one glyph under a word header), `chips` its content, `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem.
+   * its name), `flag` 4.5rem (one glyph under a word header), `chips` its content, `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem, `mini` and `sum` the shorter bar and count of a list row.
    */
   width: keyof typeof WIDTH;
   /** A column header (`columnheader`) in the header row of a grid, not a cell (`gridcell`). */

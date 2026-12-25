@@ -412,3 +412,46 @@ test.describe('start: show more', () => {
     await expect(rowsOf(page, 'Changed').nth(1)).toBeFocused();
   });
 });
+
+test.describe('start: columns and causes', () => {
+  const long = 'Import and export of items from and to other trackers';
+
+  test('a container row keeps the ID and status of the work rows in place, and the room of its numbers', async ({ lif, app, page }, testInfo) => {
+    await lif.create('A piece of work', { type: 'task', status: 'in-progress' });
+    const epic = await lif.create(long, { type: 'epic', status: 'in-progress' });
+    await lif.create('Inside', { type: 'task', status: 'todo', parent: epic });
+    await app.goto('/start');
+    const work = rowsOf(page, 'In progress').first();
+    const container = rowsOf(page, 'Containers in progress').first();
+    await expect(container).toContainText('0/1');
+    // ID, status and menu are the last cells but one (the blocked glyph between them).
+    const columns = (row: typeof work) => row.locator(':scope > [role="gridcell"]').evaluateAll((cells) => cells.slice(-4).map((cell) => Math.round(cell.getBoundingClientRect().x)));
+    expect(await columns(container)).toEqual(await columns(work));
+    if (testInfo.project.name === 'phone') await expect(container.getByRole('progressbar')).toBeHidden();
+    else await expect(container.getByRole('progressbar')).toBeVisible();
+  });
+
+  test('a cause is never cut: a long blocker and what it holds back stand in full', async ({ lif, app, page }) => {
+    const blocker = await lif.create('Decide on the role model: owners, editors, readers and what each may change', { type: 'task', status: 'todo' });
+    const epic = await lif.create('Roles', { type: 'epic', status: 'todo' });
+    await lif.create('Inside', { type: 'task', status: 'todo', parent: epic });
+    lif.run(['update', epic, '--blocked-by', blocker]);
+    for (const width of [1440, 820, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await app.goto('/start');
+      const text = page.getByTestId('cause-row').locator('[role="gridcell"]').nth(1);
+      await expect(text).toContainText('what each may change”, holds back 1 item below it');
+      expect(await text.evaluate((cell) => cell.scrollWidth - cell.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await page.getByTestId('cause-row').evaluate((row) => row.scrollHeight - row.clientHeight)).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test('on a phone the chips keep their words', async ({ lif, app, page }) => {
+    await lif.create('A rather long title of the one ready item with a high priority', { type: 'task', status: 'todo', priority: 'high' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await app.goto('/start');
+    const row = rowsOf(page, 'Ready to start').first();
+    for (const word of ['next', 'high']) await expect(row.getByText(word, { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+});

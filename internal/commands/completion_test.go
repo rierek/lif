@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rierek/lif/internal/gittest"
 	"github.com/rierek/lif/internal/tasks"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
@@ -31,6 +32,7 @@ import (
 var completionTestBinary string
 
 func TestMain(m *testing.M) {
+	gittest.ClearEnv()
 	// Helper subprocesses (re-exec of this test binary, e.g. check_test.go's
 	// BEANS_CHECK_HELPER) may end via os.Exit/SIGKILL and would leak the
 	// build dir; they never use the lif binary, so skip the build.

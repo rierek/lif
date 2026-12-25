@@ -10,10 +10,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rierek/lif/internal/gittest"
 )
 
 // underTest makes this test binary run as lif-serve.
@@ -24,6 +25,8 @@ func TestMain(m *testing.M) {
 		main()
 		return
 	}
+	// Not above: the server under test keeps the GIT_* set for it.
+	gittest.ClearEnv()
 	os.Exit(m.Run())
 }
 
@@ -44,10 +47,7 @@ func startServer(t *testing.T) *server {
 	}
 	home := t.TempDir() // the worktrees live below it
 	s := &server{t: t, project: filepath.Join(t.TempDir(), "project")}
-	// No GIT_* of the caller: a pre-push hook of a worktree sets GIT_DIR, which
-	// would turn every git command here on the repository being pushed.
-	env := slices.DeleteFunc(os.Environ(), func(v string) bool { return strings.HasPrefix(v, "GIT_") })
-	env = append(env, "HOME="+home, "USERPROFILE="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_NOSYSTEM=1", "LIF_NO_HOOKS=1", underTest+"=1",
+	env := append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_NOSYSTEM=1", "LIF_NO_HOOKS=1", underTest+"=1",
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 	s.write(filepath.Join(s.project, ".lif.yml"), "lif:\n  path: .lif\n  prefix: e2e-\n")
 	s.write(filepath.Join(s.project, ".lif", "e2e-ln01--linked.md"), "---\ntitle: Linked\nstatus: todo\ntype: task\n---\n\nbody\n")

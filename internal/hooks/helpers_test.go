@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rierek/lif/internal/gittest"
 	"github.com/rierek/lif/internal/tasks"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
@@ -16,6 +17,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	gittest.ClearEnv()
 	// No test here starts lif. A step that did would find nothing at this
 	// path, instead of re-running this test binary through os.Executable.
 	tasks.LifPath = "/nonexistent/lif"

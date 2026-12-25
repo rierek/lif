@@ -92,12 +92,17 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
     button.focus();
   });
 
-  // "Try again" goes with the failure it was for: the focus goes to the first row, else to the page title.
-  const failed = useRef(false);
+  // "Try again" goes with the failure it was for: after a press on it the focus goes to the first row, else to the page title. A
+  // report that clears the failure by itself moves nothing.
+  const retried = useRef(false);
+  const retry = () => {
+    retried.current = true;
+    onRetry();
+  };
   useEffect(() => {
-    const was = failed.current;
-    failed.current = error !== undefined;
-    if (!was || error !== undefined || document.activeElement !== document.body) return;
+    if (error !== undefined || !retried.current) return;
+    retried.current = false;
+    if (document.activeElement !== document.body) return;
     const first = root.current?.querySelector<HTMLElement>('[data-problem] button:not(:disabled), [data-problem] a');
     if (first) first.focus();
     else focusTitle();
@@ -134,7 +139,7 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
   return (
     <Stack gap={4} ref={root} onClickCapture={remember}>
       {error !== undefined && (
-        <Alert appearance="banner" actions={<Button appearance="outline" onClick={onRetry}>Try again</Button>}>{`The check did not run: ${error}`}</Alert>
+        <Alert appearance="banner" actions={<Button appearance="outline" onClick={retry}>Try again</Button>}>{`The check did not run: ${error}`}</Alert>
       )}
       {writesOff && <Text variant="description">{writesOff}</Text>}
       {problems === undefined ? (

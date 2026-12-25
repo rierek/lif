@@ -76,7 +76,7 @@ An extra key must not hold `.nan`, `.inf` or `-.inf`, alone or inside a list or 
 - The store directory is `.lif/` next to `.lif.yml`. A legacy `.beans/` is used if it exists. `lif.path` overrides both.
 - New items go flat into the store root.
 - On load Lif reads all `*.md` files recursively. It skips directories with a leading dot and `attachments/`. `archive/` is loaded: archived items stay addressable.
-- `views.yml` holds the saved views of the web UI. Lif-serve writes it as a whole; the item loader skips it. `query` is the view part of the items URL, stored as the web UI writes it. `home` is optional. Without the file the web UI shows the starter views Ready, In progress, To review and Roadmap (a status view only when its status is configured); after the first write an empty list stays empty.
+- `views.yml` holds the saved views of the web UI. Lif-serve writes it as a whole; the item loader skips it. `query` is the view part of the items URL, stored as the web UI writes it. `home` is optional: the view the web UI opens with, else it opens its Start page. Without the file the web UI shows the starter views Ready, In progress, To review and Roadmap (a status view only when its status is configured); after the first write an empty list stays empty.
   - `id`: letters, digits, `-` and `_`, at most 64 characters, unique.
   - `name`: not empty, at most 100 characters, unique without regard to case.
   - `query`: at most 4096 bytes. The file holds at most 200 views.

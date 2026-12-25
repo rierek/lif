@@ -54,6 +54,8 @@ export interface RowAction<T> {
   keys?: string
   /** A submenu; the entry then only opens it. */
   items?: readonly RowAction<T>[]
+  /** A separator stands before the entry: a new group starts. */
+  separated?: boolean
 }
 
 /** One filter column with the counts its menu shows. */

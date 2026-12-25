@@ -19,8 +19,11 @@ export interface Interaction {
   keys?: readonly string[];
 }
 
-/** One format of Copy; `second` is the key after `y`, the TUI's yank key (`yu`, the address, is the web UI's own). */
-const copy = <Id extends string>(id: Id, label: string, second: string) => ({ id, label, group: 'Item', scope: 'item', keys: [`y ${second}`] }) as const;
+/**
+ * One format of Copy; `second` is the key after `y`, the TUI's yank key (`yu`, the address, is the web UI's own). `starts`:
+ * the submenu draws a separator before it, for the three groups item, reference and children.
+ */
+const copy = <Id extends string>(id: Id, label: string, second: string, starts?: true) => ({ id, label, group: 'Item', scope: 'item', keys: [`y ${second}`], starts }) as const;
 
 export const CORE_INTERACTIONS = [
   { id: 'app.palette', label: 'Find an item or action', group: 'App', scope: 'app', keys: ['Mod+k', ':'] },
@@ -39,10 +42,10 @@ export const CORE_INTERACTIONS = [
   copy('copy.item', 'Copy item', 'y'),
   copy('copy.meta', 'Copy front matter', 'm'),
   copy('copy.toc', 'Copy front matter and outline', 't'),
-  copy('copy.line', 'Copy ID and title', 'i'),
-  copy('copy.children', 'Copy with children', 'l'),
-  copy('copy.children-full', 'Copy with children in full', 'f'),
-  copy('copy.link', 'Copy address', 'u')
+  copy('copy.line', 'Copy ID and title', 'i', true),
+  copy('copy.link', 'Copy address', 'u'),
+  copy('copy.children', 'Copy list with open children', 'l', true),
+  copy('copy.children-full', 'Copy open children in full', 'f')
 ] as const satisfies readonly Interaction[];
 
 export type CoreId = (typeof CORE_INTERACTIONS)[number]['id'];
@@ -62,6 +65,9 @@ export const copyFormats = (count: number, childless = false) =>
   }));
 
 export const interactionLabel = (id: CoreId) => CORE_INTERACTIONS.find((entry) => entry.id === id)!.label;
+
+/** The name of a format where "Copy" already stands around it (the submenu, the key hint): "Front matter". */
+export const formatName = (label: string) => label[5]!.toUpperCase() + label.slice(6);
 
 /** What the rules need to know of the item an action is asked for. */
 export interface ItemFacts {
@@ -85,6 +91,8 @@ export interface ItemAction {
   label: string;
   /** The keys that do the same outside the menu, as the row shows them. */
   keys?: string;
+  /** The menu draws a separator before it: a new group starts. */
+  separated?: boolean;
   /** A submenu; the entry itself then does nothing. */
   items?: readonly ItemAction[];
   /** `danger` for a destructive action (Delete). */
@@ -157,7 +165,14 @@ export function itemActions(id: string, { open, edit, scope, complete, scrap, re
       id: 'item.copy',
       label: selected ? `Copy ${ids.length} selected` : interactionLabel('item.copy'),
       run: () => {},
-      items: copyFormats(ids.length, childless).map((format) => ({ id: format.id, label: format.label, keys: format.keys[0], disabled: format.off, run: () => copy(ids, format.id) }))
+      items: copyFormats(ids.length, childless).map((format, i) => ({
+        id: format.id,
+        label: formatName(format.label),
+        keys: format.keys[0],
+        disabled: format.off,
+        separated: i > 0 && format.starts,
+        run: () => copy(ids, format.id)
+      }))
     });
   }
   add('item.create', create && (() => create(id)), off);

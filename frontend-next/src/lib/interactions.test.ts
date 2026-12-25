@@ -66,7 +66,9 @@ describe('Copy in the item menu', () => {
     const copy = vi.fn();
     const entry = copyOf({ copy, archived: true, connection: 'stale' });
     expect(entry.disabled).toBeUndefined();
-    expect(entry.items!.map((format) => format.keys)).toEqual(['y y', 'y m', 'y t', 'y i', 'y l', 'y f', 'y u']);
+    expect(entry.items!.map((format) => format.keys)).toEqual(['y y', 'y m', 'y t', 'y i', 'y u', 'y l', 'y f']);
+    // Three groups: the item, the reference to it, its children.
+    expect(entry.items!.filter((format) => format.separated).map((format) => format.id)).toEqual(['copy.line', 'copy.children']);
     entry.items![1].run(null);
     expect(copy).toHaveBeenCalledWith(['a'], 'copy.meta');
   });

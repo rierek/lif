@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { copyFormats } from '@/lib/interaction-core';
+import { copyFormats, formatName } from '@/lib/interaction-core';
 import { CopyHint } from './copy-hint';
 
-const formats = (count: number, childless = false) => copyFormats(count, childless).map((format) => ({ second: format.keys[0].slice(2), label: format.label, off: format.off }));
+const formats = (count: number, childless = false) => copyFormats(count, childless).map((format) => ({ second: format.keys[0].slice(2), label: formatName(format.label), off: format.off }));
 
 const meta = {
   title: 'Molecules/CopyHint',
@@ -19,7 +19,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getAllByRole('listitem')).toHaveLength(7);
-    await expect(within(canvasElement).getByText('Copy front matter').previousElementSibling).toHaveTextContent('m');
+    await expect(within(canvasElement).getByText('Front matter').closest('li')).toHaveTextContent(/^m/);
   }
 };
 

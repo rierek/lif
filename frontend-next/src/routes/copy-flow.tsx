@@ -10,7 +10,7 @@ import { targetAt } from '@/lib/action-target';
 import { client } from '@/lib/client';
 import { copyItems } from '@/lib/copy';
 import { formatsFor } from '@/lib/copy-formats';
-import type { CopyId } from '@/lib/interaction-core';
+import { formatName, type CopyId } from '@/lib/interaction-core';
 import { liveStore } from '@/lib/live-store';
 import { shortTitle } from '@/lib/palette';
 import { apiUrl } from '@/lib/paths';
@@ -129,7 +129,7 @@ export function startChord(): void {
   const target = targetAt(document.activeElement, open, liveStore.getSnapshot().rows);
   if (target.kind === 'none') return;
   const ids = target.kind === 'item' ? [target.id] : target.ids;
-  const entries = formatsFor(ids).map((format) => ({ id: format.id, label: format.label, second: format.keys[0].slice(2), off: format.off }));
+  const entries = formatsFor(ids).map((format) => ({ id: format.id, label: formatName(format.label), second: format.keys[0].slice(2), off: format.off }));
   const register = createShortcutRegister(
     entries.map((entry) => ({
       id: entry.id,

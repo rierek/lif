@@ -25,14 +25,17 @@ async function copyFromRow(page: Page, title: string, name: string) {
   await entry(page, name).click();
 }
 
+/** The formats the server renders: the name in the submenu, the key after `y`, the message. */
 const FORMATS = [
-  ['FULL', 'Copy item', 'y', 'Copied the item “Parent”.'],
-  ['META', 'Copy front matter', 'm', 'Copied the front matter of “Parent”.'],
-  ['TOC', 'Copy front matter and outline', 't', 'Copied the front matter and outline of “Parent”.'],
-  ['LINE', 'Copy ID and title', 'i', 'Copied the ID and title of “Parent”.'],
-  ['LIST', 'Copy with children', 'l', 'Copied “Parent” with 1 open child (1 done left out).'],
-  ['LIST_FULL', 'Copy with children in full', 'f', 'Copied “Parent” with 1 open child in full (1 done left out).']
+  ['FULL', 'Item', 'y', 'Copied the item “Parent”.'],
+  ['META', 'Front matter', 'm', 'Copied the front matter of “Parent”.'],
+  ['TOC', 'Front matter and outline', 't', 'Copied the front matter and outline of “Parent”.'],
+  ['LINE', 'ID and title', 'i', 'Copied the ID and title of “Parent”.'],
+  ['LIST', 'List with open children', 'l', 'Copied “Parent” with 1 open child (1 done left out).'],
+  ['LIST_FULL', 'Open children in full', 'f', 'Copied “Parent” with 1 open child in full (1 done left out).']
 ] as const;
+/** The full names, as the palette lists them. */
+const NAMES = ['Copy item', 'Copy front matter', 'Copy front matter and outline', 'Copy ID and title', 'Copy address', 'Copy list with open children', 'Copy open children in full'];
 
 async function family(lif: { create: (title: string, opts?: object) => Promise<string> }) {
   const parent = await lif.create('Parent', { type: 'epic', status: 'todo', body: '## Plan\n\nText of the parent.' });
@@ -51,22 +54,22 @@ test.describe('copy', () => {
       expect(await clipboard(page)).toBe(await served(lif, format, parent));
     }
     // Independent of the field: the front matter is the file's without fences and body, the line is the yank line.
-    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await copyFromRow(page, 'Parent', 'Front matter');
     await expect.poll(() => clipboard(page)).toMatch(new RegExp(`^# ${parent}\ntitle: Parent\nstatus: todo\ntype: epic\n`));
     expect(await clipboard(page)).not.toMatch(/---|Text of the parent/);
-    await copyFromRow(page, 'Parent', 'Copy ID and title');
+    await copyFromRow(page, 'Parent', 'ID and title');
     await expect.poll(() => clipboard(page)).toBe(`${parent} - Parent\n`);
     // Criterion 8: the overview, then in full the file of the item and of each listed child, one heading each.
-    await copyFromRow(page, 'Parent', 'Copy with children');
+    await copyFromRow(page, 'Parent', 'List with open children');
     await expect.poll(() => clipboard(page)).toBe(`${parent} - Parent\n  +-- ${child} - Child\n`);
-    await copyFromRow(page, 'Parent', 'Copy with children in full');
+    await copyFromRow(page, 'Parent', 'Open children in full');
     await expect.poll(() => clipboard(page)).toContain(`## ${child} - Child`);
     const full = await clipboard(page);
     expect(full.startsWith(`${parent} - Parent\n  +-- ${child} - Child\n\n## ${parent} - Parent\n\n---\n`)).toBe(true);
     expect(full).toContain('Text of the parent.');
     expect(full).toContain('Text of the child.');
     expect(full).not.toContain(done);
-    await copyFromRow(page, 'Parent', 'Copy address');
+    await copyFromRow(page, 'Parent', 'Address');
     await expect(message(page, 'Copied the address of “Parent”.')).toBeVisible();
     expect(await clipboard(page)).toBe(addressOf(page, parent));
     await expect(page.getByRole('status').filter({ hasText: 'Copied' })).toHaveCount(1);
@@ -79,15 +82,16 @@ test.describe('copy', () => {
     await sheet.getByRole('button', { name: 'Actions for Parent' }).click();
     await entry(page, 'Copy').click();
     // A phone has no keys: its rows print none.
-    await expect(entry(page, 'Copy front matter').locator('kbd')).toBeVisible({ visible: info.project.name !== 'phone' });
-    await entry(page, 'Copy front matter').click();
+    await expect(page.getByRole('menu').last().getByRole('separator')).toHaveCount(2);
+    await expect(entry(page, 'Front matter').locator('kbd')).toBeVisible({ visible: info.project.name !== 'phone' });
+    await entry(page, 'Front matter').click();
     await expect(message(page, 'Copied the front matter of “Parent”.')).toBeVisible();
     expect(await clipboard(page)).toBe(await served(lif, 'META', parent));
 
     await page.keyboard.press('Control+k');
     const palette = page.getByRole('dialog', { name: 'Find an item or action' });
     await palette.getByRole('option', { name: /^Copy(?! ID$)/ }).click();
-    await expect(palette.getByRole('option')).toHaveText(FORMATS.map(([, name]) => new RegExp(`^${name}`)).concat(/^Copy address/));
+    await expect(palette.getByRole('option')).toHaveText(NAMES.map((name) => new RegExp(`^${name}`)));
     // A second run within half a second is a double press to the palette.
     await page.waitForTimeout(600);
     await palette.getByRole('option', { name: /^Copy front matter and outline/ }).click();
@@ -102,7 +106,7 @@ test.describe('copy', () => {
     await expect(page.getByRole('dialog', { name: 'Parent' })).toBeVisible();
     await page.keyboard.press('Control+k');
     await page.getByRole('combobox').fill('children in full');
-    await page.getByRole('option', { name: /^Copy with children in full/ }).click();
+    await page.getByRole('option', { name: /^Copy open children in full/ }).click();
     await expect(message(page, 'Copied “Parent” with 1 open child in full (1 done left out).')).toBeVisible();
     expect(await clipboard(page)).toBe(await served(lif, 'LIST_FULL', parent));
   });
@@ -225,12 +229,12 @@ test.describe('copy', () => {
 
     await rowOf(page, 'Alpha').getByRole('button', { name: /Row actions/ }).click();
     await entry(page, 'Copy 2 selected').click();
-    await expect(page.getByRole('menuitem', { name: /^Copy (item|front|ID|with|address)/ })).toHaveText([/^Copy ID and title/, /^Copy address/]);
-    await entry(page, 'Copy address').click();
+    await expect(page.getByRole('menu').last().getByRole('menuitem')).toHaveText([/^ID and title/, /^Address/]);
+    await entry(page, 'Address').click();
     await expect(message(page, 'Copied the addresses of 2 items.')).toBeVisible();
     expect(await clipboard(page)).toBe(`${addressOf(page, high)}\n${addressOf(page, low)}`);
     // A row that is not checked copies itself.
-    await copyFromRow(page, 'Beta', 'Copy front matter');
+    await copyFromRow(page, 'Beta', 'Front matter');
     await expect(message(page, 'Copied the front matter of “Beta”.')).toBeVisible();
 
     await page.keyboard.press('Control+k');
@@ -309,13 +313,13 @@ test.describe('copy', () => {
     await page.route(isCopy, (route) => route.abort());
     await app.goto('/items');
     await page.context().clearPermissions();
-    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await copyFromRow(page, 'Parent', 'Front matter');
     await expect(message(page, 'Could not copy')).toBeVisible();
 
     await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
     await page.route(/copy-flow.*\.js$/, (route) => route.abort());
     await app.goto('/items');
-    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await copyFromRow(page, 'Parent', 'Front matter');
     await expect(page.getByText(/could not be loaded/i)).toBeVisible();
     expect(unhandled).toEqual([]);
   });
@@ -330,9 +334,9 @@ test.describe('copy', () => {
       await route.fallback();
     });
     await app.goto('/items');
-    await copyFromRow(page, 'Parent', 'Copy item');
+    await copyFromRow(page, 'Parent', 'Item');
     await expect.poll(() => asked).toBe(1);
-    await copyFromRow(page, 'Parent', 'Copy ID and title');
+    await copyFromRow(page, 'Parent', 'ID and title');
     await expect(message(page, 'Copied the ID and title of “Parent”.')).toBeVisible();
     const answered = page.waitForResponse((response) => isCopy(new URL(response.url())));
     release();
@@ -348,7 +352,7 @@ test.describe('copy', () => {
     const { parent } = await family(lif);
     await lif.create('Second child', { status: 'draft', parent });
     await app.goto('/items');
-    await copyFromRow(page, 'Parent', 'Copy with children');
+    await copyFromRow(page, 'Parent', 'List with open children');
     await expect(message(page, 'Copied “Parent” with 2 open children (1 done left out).')).toBeVisible();
     expect(await clipboard(page)).toBe(await served(lif, 'LIST', parent));
   });
@@ -361,11 +365,11 @@ test.describe('copy', () => {
     for (const title of ['All done', 'Leaf']) {
       await rowOf(page, title).getByRole('button', { name: /Row actions/ }).click();
       await entry(page, 'Copy').click();
-      for (const name of ['Copy with children', 'Copy with children in full']) {
+      for (const name of ['List with open children', 'Open children in full']) {
         await expect(entry(page, name)).toBeDisabled();
         await expect(entry(page, name)).toHaveAccessibleDescription('No open children');
       }
-      await expect(entry(page, 'Copy front matter')).toBeEnabled();
+      await expect(entry(page, 'Front matter')).toBeEnabled();
       await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       await expect(page.getByRole('menu')).toHaveCount(0);
@@ -382,8 +386,8 @@ test.describe('copy', () => {
     await page.keyboard.press('Escape');
 
     await page.keyboard.press('Control+k');
-    await page.getByRole('combobox').fill('with children');
-    const rows = page.getByRole('option', { name: /^Copy with children/ });
+    await page.getByRole('combobox').fill('open children');
+    const rows = page.getByRole('option', { name: /open children/ });
     await expect(rows).toHaveCount(2);
     for (const row of await rows.all()) {
       await expect(row).toBeDisabled();
@@ -417,7 +421,7 @@ test.describe('copy', () => {
       await route.fallback();
     });
     await app.goto('/items');
-    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await copyFromRow(page, 'Parent', 'Front matter');
     await expect(message(page, 'Copied the front matter')).toBeVisible();
     expect(await clipboard(page)).toBe(await served(lif, 'META', parent));
     if (info.project.name !== 'phone') {
@@ -437,7 +441,7 @@ test.describe('copy', () => {
       navigator.clipboard.write = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
     });
     await app.goto('/items');
-    await copyFromRow(page, 'Parent', 'Copy with children in full');
+    await copyFromRow(page, 'Parent', 'Open children in full');
     await expect(dialog(page)).toBeVisible();
     const box = dialog(page).getByRole('textbox', { name: 'Text to copy' });
     const text = await served(lif, 'LIST_FULL', parent);
@@ -451,7 +455,7 @@ test.describe('copy', () => {
     await app.goto(`/items?item=${parent}`);
     await page.getByRole('dialog', { name: 'Parent' }).getByRole('button', { name: 'Actions for Parent' }).click();
     await entry(page, 'Copy').click();
-    await entry(page, 'Copy ID and title').click();
+    await entry(page, 'ID and title').click();
     await expect(dialog(page).getByRole('textbox')).toHaveValue(`${parent} - Parent\n`);
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toHaveCount(0);
@@ -461,19 +465,19 @@ test.describe('copy', () => {
   test('without an answer or an item it says so and leaves the clipboard', async ({ page, lif, app }) => {
     const { parent } = await family(lif);
     await app.goto('/items');
-    await copyFromRow(page, 'Parent', 'Copy ID and title');
+    await copyFromRow(page, 'Parent', 'ID and title');
     await expect.poll(() => clipboard(page)).toBe(`${parent} - Parent\n`);
 
     // The server's own answer for an item that is gone.
     await page.route(isCopy, (route) => route.continue({ url: route.request().url().replaceAll(parent, 'beans-gone') }));
-    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await copyFromRow(page, 'Parent', 'Front matter');
     await expect(message(page, 'Could not copy: beans-gone: item not found. The clipboard is unchanged.')).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
     expect(await clipboard(page)).toBe(`${parent} - Parent\n`);
     await page.unrouteAll();
 
     await lif.stopServer();
-    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await copyFromRow(page, 'Parent', 'Front matter');
     await expect(message(page, 'Could not copy: The server did not answer. The clipboard is unchanged.')).toBeVisible();
     await expect(dialog(page)).toHaveCount(0);
     expect(await clipboard(page)).toBe(`${parent} - Parent\n`);

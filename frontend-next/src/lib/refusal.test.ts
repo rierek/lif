@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { refusalText, refusedField, withoutAdvice } from './refusal';
+import { refusalText, loopOf, duplicateOf, refusedField, withoutAdvice } from './refusal';
 
 describe('refusalText', () => {
   it('names the allowed prefixes', () => {
@@ -65,5 +65,19 @@ describe('refusedField', () => {
     expect(withoutAdvice(refusalText(`adding blocked-by relationship would create cycle: [d-1 d-2 d-1] ${note}`))).toBe(
       `This link would make a loop: d-1, d-2. Note: ${note.slice(1, -1)}.`
     );
+  });
+});
+
+describe('what the Waves board reads from the server\u2019s text', () => {
+  it('names the path of a refused loop, from an item back to it, with the note', () => {
+    expect(loopOf('adding blocked-by relationship would create cycle: [d-1 d-2 d-1]')).toEqual({ path: ['d-1', 'd-2', 'd-1'], note: undefined });
+    expect(loopOf('adding blocked-by relationship would create cycle: [d-1 e-1 d-1] (a child waits with its parent)')).toEqual({ path: ['d-1', 'e-1', 'd-1'], note: 'a child waits with its parent' });
+    expect(loopOf('d-1 already blocks d-2')).toBeNull();
+  });
+
+  it('knows a refused duplicate, and whether the board hides its arrow', () => {
+    expect(duplicateOf('d-1 already blocks d-2')).toEqual({ hidden: false });
+    expect(duplicateOf('d-1 already blocks d-3 (Waves hides this link)')).toEqual({ hidden: true });
+    expect(duplicateOf('adding blocked-by relationship would create cycle: [d-1 d-2 d-1]')).toBeNull();
   });
 });

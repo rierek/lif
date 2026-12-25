@@ -46,6 +46,26 @@ export function reset(next: readonly ItemRowFragment[] = items): void {
   setRows(next);
 }
 
+/** A write the server refuses: an answer with errors, not a failed request. */
+class Refused extends Error {
+  constructor(
+    message: string,
+    readonly code?: string
+  ) {
+    super(message);
+  }
+}
+
+/** The items from `from` to `goal`, each waiting for the next; `undefined` when `from` does not wait for `goal`. */
+function waitPath(from: string, goal: string, seen = new Set<string>()): string[] | undefined {
+  if (from === goal) return [goal];
+  seen.add(from);
+  for (const next of byId(from)?.blockedByIds ?? []) {
+    const path = !seen.has(next) && waitPath(next, goal, seen);
+    if (path) return [from, ...path];
+  }
+}
+
 const fail = (kind: string, name: string) => new Error(`fake client: no answer for ${kind} "${name}"; add it to src/testing/fake-client.ts`);
 
 const archived = new Set(workflow.statuses.filter((s) => s.archive).map((s) => s.name));
@@ -191,6 +211,22 @@ function answer(name: string, variables: Record<string, unknown>): object {
       setRows([...rows, made]);
       return { createItem: made };
     }
+    case 'AddBlockedBy':
+    case 'RemoveBlockedBy': {
+      const { id, targetId, ifMatch } = variables as { id: string; targetId: string; ifMatch: string };
+      const r = byId(id)!;
+      const add = name === 'AddBlockedBy';
+      if (ifMatch !== r.etag) throw new Refused(`etag mismatch: ${id}`, 'CONFLICT');
+      if (add) {
+        if (r.blockedByIds.includes(targetId) || byId(targetId)?.blockingIds.includes(id)) throw new Refused(`${targetId} already blocks ${id}`);
+        const path = waitPath(targetId, id);
+        if (path) throw new Refused(`adding blocked-by relationship would create cycle: [${[id, ...path].join(' ')}]`);
+      }
+      const next = { ...r, blockedByIds: add ? [...r.blockedByIds, targetId] : r.blockedByIds.filter((other) => other !== targetId), etag: `${r.etag}+` };
+      // A removal takes the link from both files.
+      setRows(rows.map((o) => (o.id === id ? next : !add && o.id === targetId ? { ...o, blockingIds: o.blockingIds.filter((other) => other !== id) } : o)));
+      return { [add ? 'addBlockedBy' : 'removeBlockedBy']: next };
+    }
     case 'Waves': {
       const id = variables.id as string;
       return { root: byId(id), waves: boardOf(rows, id) };
@@ -229,6 +265,7 @@ const fakeFetch: typeof fetch = async (_url, init) => {
     const data = answer(operationName, variables ?? {});
     return new Response(JSON.stringify({ data }), { headers: { 'content-type': 'application/json' } });
   } catch (error) {
+    if (error instanceof Refused) return new Response(JSON.stringify({ errors: [{ message: error.message, extensions: { code: error.code } }] }), { headers: { 'content-type': 'application/json' } });
     reportError(error); // urql turns a failed fetch into a result error; the report makes the run fail
     throw error;
   }

@@ -84,6 +84,15 @@ export const stateLongTitles: Story = {
   }
 };
 
+/** A board without a dependency says how to draw the first, by mouse and keys or by touch. */
+export const stateHint: Story = {
+  args: { note: 'No dependencies yet', hint: { mouse: 'Click + on a card, or press b, to draw one.', touch: 'Tap + on a card to draw one.' } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/Click \+ on a card, or press b/)).toBeVisible();
+    await expect(canvas.getByText(/Tap \+ on a card/)).not.toBeVisible();
+  }
+};
+
 /** Below 30rem only the root and Fit stay; the row keeps its height. */
 export const stateNarrow: Story = {
   decorators: [

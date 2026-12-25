@@ -32,7 +32,9 @@ export class ConflictError extends Error {
 export class WriteError extends Error {
   constructor(
     message: string,
-    readonly code?: string
+    readonly code?: string,
+    /** The server's own words, before `refusalText`. */
+    readonly server = message
   ) {
     super(message);
     this.name = 'WriteError';
@@ -117,7 +119,8 @@ export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | un
   const batch = batchOf(first?.extensions);
   if (batch) throw new BatchError(refusalText(first.message), typeof code === 'string' ? code : undefined, ...batch);
   if (code === 'CONFLICT') throw new ConflictError(first.message);
-  throw new WriteError(refusalText(first?.message ?? error.message), typeof code === 'string' ? code : undefined);
+  const said = first?.message ?? error.message;
+  throw new WriteError(refusalText(said), typeof code === 'string' ? code : undefined, said);
 }
 
 /** The lists `updateItems` puts into `extensions`, or `undefined` for any other error. */

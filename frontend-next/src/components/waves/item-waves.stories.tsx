@@ -30,7 +30,7 @@ const meta = {
     from: null,
     critical: true,
     redundant: false,
-    onRetry: fn(),
+    onRefresh: fn(),
     onTogglePath: fn(),
     onRoot: fn(),
     onOpen: fn(),
@@ -89,7 +89,7 @@ export const stateFailed: Story = {
   play: async ({ canvas, args }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent('The waves could not be loaded.');
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
-    await expect(args.onRetry).toHaveBeenCalled();
+    await expect(args.onRefresh).toHaveBeenCalled();
   }
 };
 
@@ -127,6 +127,56 @@ export const stateNoDependencies: Story = {
   args: { data: { root, board: { nodes: board.nodes.map((node) => ({ ...node, critical: false })), edges: [] } } },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('No dependencies yet')).toBeVisible();
+  }
+};
+
+const focusCard = async (canvasElement: HTMLElement, id: string) => {
+  await waitFor(() => expect(canvasElement.querySelector(`[data-wave-card="${id}"]`)).not.toBeNull());
+  canvasElement.querySelector<HTMLElement>(`[data-wave-card="${id}"]`)!.focus();
+};
+/** `b` on card `from`, `b` on card `to`. */
+const draw = async (canvasElement: HTMLElement, from: string, to: string) => {
+  await focusCard(canvasElement, from);
+  await userEvent.keyboard('b');
+  await focusCard(canvasElement, to);
+  await userEvent.keyboard('b');
+};
+
+/** A link that stands already is refused by name, and its arrow is selected. */
+export const stateDuplicate: Story = {
+  play: async ({ canvasElement, canvas }) => {
+    await draw(canvasElement, 'demo-w02', 'demo-w04');
+    await expect(await canvas.findByTestId('waves-refusal')).toHaveTextContent(
+      'Dependency not drawn. Nothing was changed.“Sign up the food stalls” already blocks “Draw the floor plan with every stall, the stage and the two exits”.'
+    );
+    await expect(await canvas.findByRole('button', { name: 'Remove' })).toBeVisible();
+  }
+};
+
+/** A link that would close a loop is refused with the items of the loop. */
+export const stateRefusedLoop: Story = {
+  play: async ({ canvasElement, canvas }) => {
+    await draw(canvasElement, 'demo-w05', 'demo-w02');
+    await expect(await canvas.findByTestId('waves-refusal')).toHaveTextContent(
+      '“Send the invitations” already waits for “Sign up the food stalls” (“Sign up the food stalls”, “Send the invitations”, “Draw the floor plan with every stall, the stage and the two exits”). Remove one of these links first.'
+    );
+  }
+};
+
+/** `b` on a card starts to draw: the line says what it takes; Escape ends it. */
+export const interactionDraw: Story = {
+  play: async ({ canvasElement, canvas, args }) => {
+    await focusCard(canvasElement, 'demo-w05');
+    await userEvent.keyboard('b');
+    await expect(canvas.getByTestId('dependency-bar')).toHaveTextContent('“Send the invitations” blocks … Choose the item that waits.');
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.queryByTestId('dependency-bar')).toBeNull();
+    await expect(args.onEscape).not.toHaveBeenCalled();
+    await draw(canvasElement, 'demo-w05', 'demo-w06');
+    // The message stands in the page's message region, outside the story's canvas where there is one.
+    await expect(await within(document.body).findByText('“Fix the broken sign at the gate” waits for “Send the invitations”.')).toBeVisible();
+    await userEvent.click(within(document.body).getByRole('button', { name: 'Undo' }));
+    await expect(await within(document.body).findByText('“Fix the broken sign at the gate” no longer waits for “Send the invitations”.')).toBeVisible();
   }
 };
 

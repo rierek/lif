@@ -191,8 +191,9 @@ export const inRow = (from: Pick<WaveNode, 'column' | 'row'>, to: Pick<WaveNode,
   from.row === to.row && (to.column > from.column + 1 || to.column <= from.column);
 
 /**
- * The SVG path of such an arrow from the right side of one card (`sx`, `sy`) to the left side of another (`tx`, `ty`). `lane`
- * (0 to 2) sets the arrows of one gap apart.
+ * The SVG path of an arrow from the right side of one card (`sx`, `sy`) to the left side of another (`tx`, `ty`) that crosses no
+ * card: down into the gap below the source row, along it, and in the gap before the target's column up or down to the target.
+ * `lane` (0 to 2) sets the arrows of one gap apart.
  */
 export function gapPath(sx: number, sy: number, tx: number, ty: number, lane: number): string {
   const r = 8;
@@ -200,9 +201,10 @@ export function gapPath(sx: number, sy: number, tx: number, ty: number, lane: nu
   const into = tx - 20;
   const gap = sy + CARD.height / 2 + 4 + lane * 4;
   const step = into > out ? r : -r;
+  const turn = ty > gap ? r : -r;
   return (
     `M${sx},${sy} H${out - r} Q${out},${sy} ${out},${sy + r} V${gap - r} Q${out},${gap} ${out + step},${gap}` +
-    ` H${into - step} Q${into},${gap} ${into},${gap - r} V${ty + r} Q${into},${ty} ${into + r},${ty} H${tx}`
+    ` H${into - step} Q${into},${gap} ${into},${gap + turn} V${ty - turn} Q${into},${ty} ${into + r},${ty} H${tx}`
   );
 }
 
@@ -268,20 +270,78 @@ export const FIRST_VIEW: Viewport = { x: EDGE + LANE_PAD, y: EDGE, zoom: 1 };
 
 /**
  * The view that brings a card into the pane at the same zoom: an axis on which the card is cut centres it, the other stays where it
- * is. `null` while the whole card shows.
+ * is. `null` while the whole card shows. `overhang`: what stands right of the card and counts as part of it (the draw handle).
+ * Where the two do not fit, the card stands at the left edge: whole, with as much of the rest as there is room for.
  */
-export function intoView(node: Pick<WaveNode, 'column' | 'row'>, { x, y, zoom }: Viewport, pane: Pane): Viewport | null {
+export function intoView(node: Pick<WaveNode, 'column' | 'row'>, { x, y, zoom }: Viewport, pane: Pane, overhang = 0): Viewport | null {
   const at = cardPosition(node);
+  // Centred, but its start never out of the pane.
   const axis = (offset: number, start: number, length: number, room: number) =>
-    start * zoom + offset >= 0 && (start + length) * zoom + offset <= room ? offset : room / 2 - (start + length / 2) * zoom;
-  const next = { zoom, x: axis(x, at.x, CARD.width, pane.width), y: axis(y, at.y, CARD.height, pane.height) };
+    start * zoom + offset >= 0 && (start + length) * zoom + offset <= room ? offset : Math.max(room / 2 - (start + length / 2) * zoom, -start * zoom);
+  const next = { zoom, x: axis(x, at.x, CARD.width + overhang, pane.width), y: axis(y, at.y, CARD.height, pane.height) };
   return next.x === x && next.y === y ? null : next;
 }
 
+/** A link of the board, from the blocker to the item that waits. */
+export interface Arrow {
+  from: string;
+  to: string;
+}
+
+export const arrowId = ({ from, to }: Arrow) => `${from}>${to}`;
+
+/** The cards `id` waits for, directly or not, over all arrows: a link from `id` to one of them would close a loop. */
+export function blockersOf({ edges }: Board, id: string): Set<string> {
+  const found = new Set<string>();
+  const next = [id];
+  while (next.length > 0) {
+    const to = next.pop()!;
+    for (const edge of edges) {
+      if (edge.to !== to || edge.from === id || found.has(edge.from)) continue;
+      found.add(edge.from);
+      next.push(edge.from);
+    }
+  }
+  return found;
+}
+
+/** The arrows of card `id` in the order of a walk: into it by the row of the blocker, then out of it by the row of the target. */
+export function arrowsOf({ nodes, edges }: Board, id: string): WaveEdge[] {
+  const at = new Map(nodes.map((node) => [node.item.id, node]));
+  const by = (end: 'from' | 'to') => (a: WaveEdge, b: WaveEdge) => at.get(a[end])!.row - at.get(b[end])!.row || at.get(a[end])!.column - at.get(b[end])!.column;
+  return [...edges.filter((edge) => edge.to === id).sort(by('from')), ...edges.filter((edge) => edge.from === id).sort(by('to'))];
+}
+
+/** The arrow one `step` on from `at` in a walk, round at the ends; from none of them the first, or the last on the way back. */
+export function walk(arrows: readonly WaveEdge[], at: Arrow | null, step: 1 | -1): WaveEdge | undefined {
+  const index = arrows.findIndex((edge) => edge.from === at?.from && edge.to === at.to);
+  if (index < 0) return arrows.at(step === 1 ? 0 : -1);
+  return arrows[(index + step + arrows.length) % arrows.length];
+}
+
+/** The arrows of the board between two items that follow each other in the path of a refused loop, whichever way they run. */
+export function pathArrows({ edges }: Board, path: readonly string[]): Set<WaveEdge> {
+  const pairs = new Set(path.slice(1).flatMap((id, at) => [arrowId({ from: path[at]!, to: id }), arrowId({ from: id, to: path[at]! })]));
+  return new Set(edges.filter((edge) => pairs.has(arrowId(edge))));
+}
+
+/** The path of a refused loop on the board: each item as the card that holds it; one inside no card stays as it is. */
+export function cardsOfPath({ nodes }: Board, path: readonly string[], parentOf: (id: string) => string | null | undefined): string[] {
+  const on = new Set(nodes.map((node) => node.item.id));
+  return path.map((id) => {
+    const seen = new Set<string>();
+    for (let at: string | null | undefined = id; at && !seen.has(at); at = parentOf(at)) {
+      if (on.has(at)) return at;
+      seen.add(at);
+    }
+    return id;
+  });
+}
+
 /** What a card says to a screen reader: the card, its wave, its direct links and what marks it. */
-export function cardName(node: WaveNode, facts: { wave: string; waitsFor: number; blocks: number; critical: boolean; loop: boolean; outside: boolean; matches: boolean }): string {
+export function cardName(node: WaveNode, facts: { wave: string; waitsFor: number; blocks: number; critical: boolean; loop: boolean; back?: string; outside: boolean; matches: boolean }): string {
   const { id, title, status } = node.item;
-  const marks = [facts.critical && 'critical path', facts.loop && 'in a loop', facts.outside && 'blocked from outside', !facts.matches && 'does not match the filter'].filter(Boolean);
+  const marks = [facts.critical && 'critical path', facts.loop && 'in a loop', facts.back && `on the way back to “${facts.back}”`, facts.outside && 'blocked from outside', !facts.matches && 'does not match the filter'].filter(Boolean);
   return [`${id}: ${title} (${status})`, facts.wave.toLowerCase(), `waits for ${facts.waitsFor}`, `blocks ${facts.blocks}`, ...marks].join(', ');
 }
 

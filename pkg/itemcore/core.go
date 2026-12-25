@@ -459,8 +459,18 @@ func (c *Core) walkStoreLocked() error {
 			return err
 		}
 
-		if d.IsDir() {
-			if c.skipStoreDir(path, d.Name()) {
+		// Skip dot-prefixed subdirectories (e.g. .worktrees/, .conversations/)
+		// — these contain non-item data and should never be walked. The
+		// attachments dir is the one visible directory with the same
+		// property: it carries an item's evidence artifacts, which include
+		// markdown, and only its name keeps it out of the store (D24).
+		// archive/ is NOT skipped, deliberately — an archived item stays
+		// loaded and addressable.
+		if d.IsDir() && path != c.root {
+			if strings.HasPrefix(d.Name(), ".") {
+				return filepath.SkipDir
+			}
+			if path == filepath.Join(c.root, AttachmentsDir) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -513,16 +523,6 @@ func (c *Core) Refresh(id string) (*item.Item, error) {
 	c.setItemLocked(b.ID, b)
 	c.mainPaths[b.ID] = b.Path
 	return b.Clone(), nil
-}
-
-// skipStoreDir reports whether the store leaves the folder at path unread:
-// dot-prefixed folders (e.g. .worktrees/, .conversations/) hold non-item data.
-// The attachments dir is the one visible directory with the same property: it
-// carries an item's evidence artifacts, which include markdown, and only its
-// name keeps it out of the store (D24). archive/ is NOT skipped, deliberately —
-// an archived item stays loaded and addressable.
-func (c *Core) skipStoreDir(path, name string) bool {
-	return path != c.root && (strings.HasPrefix(name, ".") || path == filepath.Join(c.root, AttachmentsDir))
 }
 
 // loadItem reads and parses a single item file.
@@ -1030,8 +1030,8 @@ func (c *Core) suffixTakenLocked(prefix, suffix string) bool {
 	return false
 }
 
-// idInUseLocked reports whether an item or a file of the store already carries
-// id.
+// idInUseLocked reports whether an item or a file of the store (top level or
+// one directory down, e.g. archive/) already carries id.
 func (c *Core) idInUseLocked(id string) bool {
 	if _, ok := c.items[id]; ok {
 		return true
@@ -1039,29 +1039,33 @@ func (c *Core) idInUseLocked(id string) bool {
 	return c.idFileOnDisk(id)
 }
 
-// idFileOnDisk reports whether a file of the store carries id, whatever the
-// core holds in memory.
+// idFileOnDisk reports whether a file of the store (top level or one directory
+// down) carries id, whatever the core holds in memory.
 func (c *Core) idFileOnDisk(id string) bool { return c.idFile(id) != "" }
 
-// idFile is a file of the item ID in any folder the store loads, or "".
+// idFile is a file of the item ID in the store dir or one folder below it, the
+// archive included, or "".
 func (c *Core) idFile(id string) string {
 	prefix := id + "--"
-	var found string
-	// An unreadable folder is passed over: the others are still searched.
-	_ = filepath.WalkDir(c.root, func(path string, d fs.DirEntry, err error) error {
+	var subdirs []string
+	entries, _ := os.ReadDir(c.root)
+	for _, e := range entries {
 		switch {
-		case err != nil:
-		case d.IsDir():
-			if c.skipStoreDir(path, d.Name()) {
-				return filepath.SkipDir
-			}
-		case strings.HasPrefix(d.Name(), prefix) && strings.HasSuffix(d.Name(), ".md"):
-			found = path
-			return filepath.SkipAll
+		case e.IsDir() && !strings.HasPrefix(e.Name(), "."):
+			subdirs = append(subdirs, filepath.Join(c.root, e.Name()))
+		case strings.HasPrefix(e.Name(), prefix) && strings.HasSuffix(e.Name(), ".md"):
+			return filepath.Join(c.root, e.Name())
 		}
-		return nil
-	})
-	return found
+	}
+	for _, dir := range subdirs {
+		sub, _ := os.ReadDir(dir)
+		for _, e := range sub {
+			if strings.HasPrefix(e.Name(), prefix) && strings.HasSuffix(e.Name(), ".md") {
+				return filepath.Join(dir, e.Name())
+			}
+		}
+	}
+	return ""
 }
 
 // Create adds a new item, generating an ID if needed.

@@ -5,6 +5,7 @@ import {
   CompleteItemDocument,
   CreateItemDocument,
   DeleteItemDocument,
+  PlaceItemDocument,
   RemoveBlockedByDocument,
   RemoveBlockingDocument,
   ScrapItemDocument,
@@ -14,6 +15,7 @@ import {
   UpdateItemsDocument,
   type CreateItemInput,
   type ItemRowFragment,
+  type Placement,
   type SavedViewsAllFragment
 } from '@/graphql/writes/generated';
 import type { Connection } from '@/lib/connection';
@@ -104,6 +106,8 @@ export interface Mutator {
   /** Moves the item into the trash. The server fails with a conflict when `etag` is not the item file's. */
   deleteItem(id: string, etag: string): Promise<void>;
   setParent(id: string, etag: string, parentId: string | null): Promise<ItemRowFragment>;
+  /** Moves the item among its siblings; `anchorId` is the sibling of BEFORE and AFTER. A sibling without a place may get one first: a `BatchError` names the one that failed. */
+  placeItem(id: string, etag: string, position: Placement, anchorId?: string): Promise<ItemRowFragment>;
   addBlocking(id: string, etag: string, targetId: string): Promise<ItemRowFragment>;
   removeBlocking(id: string, etag: string, targetId: string): Promise<ItemRowFragment>;
   addBlockedBy(id: string, etag: string, targetId: string): Promise<ItemRowFragment>;
@@ -181,6 +185,7 @@ export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mut
     scrapItem: (id, etag, reason) => send(ScrapItemDocument, etag, { id, reason, ifMatch: etag }),
     deleteItem: async (id, etag) => void (await send(DeleteItemDocument, etag, { id, ifMatch: etag })),
     setParent: (id, etag, parentId) => send(SetParentDocument, etag, { id, parentId, ifMatch: etag }),
+    placeItem: (id, etag, position, anchorId) => send(PlaceItemDocument, etag, { id, position, anchorId, ifMatch: etag }),
     addBlocking: (id, etag, targetId) => send(AddBlockingDocument, etag, { id, targetId, ifMatch: etag }),
     removeBlocking: (id, etag, targetId) => send(RemoveBlockingDocument, etag, { id, targetId, ifMatch: etag }),
     addBlockedBy: (id, etag, targetId) => send(AddBlockedByDocument, etag, { id, targetId, ifMatch: etag }),

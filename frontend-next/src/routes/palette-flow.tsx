@@ -1,6 +1,6 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { Archive, CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, Waves } from 'lucide-react';
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
 import { StatusLabel } from '@/components/item/status-label';
@@ -13,6 +13,7 @@ import { Toast } from '@/components/ui/toast';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { useSelection } from '@/lib/bulk-selection';
 import { WRITES_OFF } from '@/lib/connection';
+import { focusReturn } from '@/lib/focus-back';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { targetAt } from '@/lib/action-target';
@@ -57,11 +58,13 @@ function recoverFocus(frames = 30) {
 }
 
 /** The focus goes into the open item's drawer, once the palette has let go of it. */
-function focusDrawer(tries = 60) {
-  requestAnimationFrame(() => {
-    if (dialogOpen(true) && tries > 0) return focusDrawer(tries - 1);
-    [...document.querySelectorAll<HTMLElement>('[data-swipe-direction]')].at(-1)?.focus();
-  });
+function focusDrawer() {
+  afterPalette(() => [...document.querySelectorAll<HTMLElement>('[data-swipe-direction]')].at(-1)?.focus());
+}
+
+/** Runs `then` once the palette has let go of the focus. */
+function afterPalette(then: () => void, tries = 60) {
+  requestAnimationFrame(() => (dialogOpen(true) && tries > 0 ? afterPalette(then, tries - 1) : then()));
 }
 
 /** The search field of the list, opening it first where the compact bar holds it behind its button. */
@@ -88,7 +91,13 @@ const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 type PaletteFlowProps = {
   /** Whether it is open, the text it starts with and what had the focus before. */
-  ask: { open: boolean; text: string; from: Element | null };
+  ask: {
+    open: boolean;
+    text: string;
+    from: Element | null;
+    /** Open at a step of one item (a menu entry asked for it): Escape and the arrow back then close. */
+    at?: { id: string; step: 'parent' };
+  };
   onClose: () => void;
   onHelp: () => void;
 };
@@ -112,16 +121,17 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const phone = useBreakpoint() === 'phone';
   const theme = useThemeChoice(THEME.storageKey);
   const [text, setText] = useState(ask.text);
-  const [step, setStep] = useState<'theme' | ItemStep | null>(null);
-  const [target, setTarget] = useState(() => targetAt(ask.from, search.item, rows));
+  const [step, setStep] = useState<'theme' | ItemStep | null>(ask.at?.step ?? null);
+  const aim = (): ActionTarget => (ask.at ? { kind: 'item', id: ask.at.id } : targetAt(ask.from, search.item, rows));
+  const [target, setTarget] = useState(aim);
   const [seen, setSeen] = useState(ask);
   if (seen !== ask) {
     setSeen(ask);
     // Each opening starts fresh; the target does not change while it is open.
     if (ask.open && !seen.open) {
       setText(ask.text);
-      setStep(null);
-      setTarget(targetAt(ask.from, search.item, rows));
+      setStep(ask.at?.step ?? null);
+      setTarget(aim());
     } else if (ask.open) setText(ask.text);
   }
   const themeStep = step === 'theme';
@@ -137,6 +147,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const [message, setMessage] = useState<(Said & { count: number }) | null>(null);
   const tell = useCallback((next: Said) => setMessage((last) => ({ ...next, count: (last?.count ?? 0) + 1 })), []);
   const [asked, setAsked] = useState<ItemAsk | null>(null);
+  // Taken at the opening, while the menu button of a step still stands in its sheet.
+  const opener = ask.from as HTMLElement | null;
+  const focus = useMemo(() => focusReturn(opener), [opener]);
   // A row that ran and moved the focus elsewhere: the palette then does not give it back to where it was.
   const moved = useRef(false);
   // Enter before the answer: the first hit of the present text opens when it arrives.
@@ -169,10 +182,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     focusMain: phone && onPage && search.item?.length ? focusDrawer : focusMain,
     close,
     leave: go,
-    ask: (kind, id, title) => {
-      const opener = ask.from as HTMLElement | null;
-      setAsked(kind === 'archive' ? { kind, ids: [id], opener } : kind === 'unarchive' ? { kind, id, title, opener } : { kind, id, opener });
-    },
+    ask: (asked) => setAsked({ ...asked, opener: ask.from as HTMLElement | null }),
+    // Asked from a menu: its button gets the focus back, or the drawer's title once the row has left.
+    onMoved: ask.at && ((id) => afterPalette(() => focus.back(id, !!search.item?.length))),
     say: tell,
     onItems,
     onPage,
@@ -428,6 +440,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       groups={groups}
       step={themeStep ? { id: 'theme', label: interaction('app.theme').label, placeholder: 'Choose a theme', activeRowId: `theme:${theme}` } : item.view?.step}
       onStepBack={() => {
+        if (ask.at) return close();
         item.reset();
         setStep(null);
       }}
@@ -440,7 +453,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       // Only while the answer is still out: later answers (a new connection) open nothing.
       onEnterWithoutRow={() => (waiting.current = query !== '' && found.key !== searchKey({ search: query }))}
       onRowMove={() => (waiting.current = false)}
-      finalFocus={() => !moved.current}
+      finalFocus={ask.at ? () => (opener?.isConnected ? opener : (focus.title() ?? true)) : () => !moved.current}
       labels={{ name: interaction('app.palette').label, placeholder: interaction('app.palette').label }}
     />
     </>

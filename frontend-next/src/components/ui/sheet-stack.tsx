@@ -9,7 +9,7 @@ export interface SheetStackEntry {
   spine?: ReactNode;
   /** The sheet of a full step; it gets the element of its column to dock into (`SideSheet`'s `dock`). */
   sheet?: (dock: HTMLElement) => ReactNode;
-  /** A plain click in the column of a full sheet, off its links, buttons and rows, which act themselves (an older step becomes the newest). A click that opens a new tab is not one. */
+  /** A plain click in the column of a full sheet, off its links, buttons, rows and open menus, which act themselves (an older step becomes the newest). A click that opens a new tab is not one. */
   onPress?: () => void;
 }
 
@@ -23,7 +23,7 @@ type SheetStackProps = {
 };
 
 const plain = (event: MouseEvent) => event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
-const control = (event: MouseEvent) => event.target instanceof Element && event.target.closest('a, button, [role=row]') !== null;
+const control = (event: MouseEvent) => event.target instanceof Element && event.target.closest('a, button, [role=row], [role=menu]') !== null;
 
 /** A column that waits for its element, so the sheet inside has a place to dock into. */
 function Column({ wide, sheet, onPress }: { wide: boolean; sheet: NonNullable<SheetStackEntry['sheet']>; onPress?: () => void }) {

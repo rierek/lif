@@ -48,9 +48,19 @@ export function Root() {
   // Once opened (`false` then, not `undefined`), the dialog stays mounted: it animates out and gives the focus back.
   const [help, setHelp] = useState<boolean>();
   const router = useRouter();
-  const overlays = useMemo<AppOverlays>(() => ({ openHelp: () => setHelp(true), preloadHelp: () => void loadHelp() }), []);
   // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
-  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null } | null>(null);
+  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null; at?: { id: string; step: 'parent' } } | null>(null);
+  const overlays = useMemo<AppOverlays>(
+    () => ({
+      openHelp: () => setHelp(true),
+      preloadHelp: () => void loadHelp(),
+      moveToParent: (id, from) => {
+        PaletteFlow.retry();
+        setPalette({ open: true, text: '', from, at: { id, step: 'parent' } });
+      }
+    }),
+    []
+  );
   const find = (text: string, from = document.activeElement) => {
     // After a load that failed, the next opening tries again.
     PaletteFlow.retry();

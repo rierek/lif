@@ -153,7 +153,7 @@ export const stateNoMatches: Story = {
     const empty = await canvas.findByTestId('found-nothing');
     await expect(within(empty).getByRole('heading', { level: 2, name: 'No items found' })).toBeVisible();
     await expect(empty).toHaveTextContent(`Nothing in ${items.length} items matches zzz-nothing.`);
-    await expect(within(empty).getAllByRole('button')).toHaveLength(1);
+    await expect(within(empty).getAllByRole('button').map((button) => button.textContent)).toEqual(['Clear search', 'Search the archive']);
   }
 };
 

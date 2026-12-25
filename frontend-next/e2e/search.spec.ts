@@ -184,8 +184,10 @@ test.describe('search', () => {
     const short = await answerToRows(600);
     lif.writeItems(5400, 600);
     const long = await answerToRows(6000);
-    // Ten times the rows: at most ten times the time. A cost that grows faster than the list fails here on any machine.
-    expect(long).toBeLessThan(10 * short);
+    // Ten times the rows may take at most seven times the time (measured: 4 to 5 times; with a 4 times slower CPU under 3, as the fixed
+    // cost weighs more). A part that grows faster than the list shows once it is large enough to pass that; a slowdown of every row
+    // alike, or a small quadratic part, does not.
+    expect(long).toBeLessThan(7 * short);
     expect(await page.locator('tbody tr').count()).toBeLessThan(200);
   });
 });

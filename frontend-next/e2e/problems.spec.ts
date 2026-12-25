@@ -437,6 +437,20 @@ test.describe('problems page', () => {
     expect(new URL(page.url()).pathname).toMatch(/\/problems$/);
   });
 
+  test('a parent loop stops neither Start, the Roadmap nor this page', async ({ lif, app, page }) => {
+    put(lif, 'demo-a', { title: 'Alpha', type: 'epic', parent: 'demo-b' });
+    put(lif, 'demo-b', { title: 'Beta', type: 'epic', parent: 'demo-a' });
+    await lif.waitCount(2);
+    await app.goto('/start');
+    await expect(page.getByRole('heading', { level: 1, name: 'Start' })).toBeVisible();
+    await page.getByRole('navigation').getByRole('link', { name: /^Problems/ }).click();
+    await expect(row(page, 'parents of each other')).toBeVisible();
+    await app.goto('/items?view=roadmap');
+    await expect(page.getByRole('treegrid')).toContainText('Unscheduled');
+    await page.getByRole('navigation').getByRole('link', { name: /^Problems/ }).click();
+    await expect(row(page, 'parents of each other')).toBeVisible();
+  });
+
   test('a change on disk since the page read the item: nothing is written and the page says so', async ({ lif, app, page }) => {
     put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
     await lif.waitCount(1);

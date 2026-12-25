@@ -5,148 +5,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
-	"sort"
 	"strings"
 
-	"github.com/rierek/lif/internal/gitutil"
 	"github.com/rierek/lif/internal/storeroot"
 	"github.com/rierek/lif/internal/ui"
 	"github.com/rierek/lif/internal/worktree"
 	"github.com/rierek/lif/pkg/config"
-	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/integrity"
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/spf13/cobra"
 )
-
-// unknownTypeItems returns every item whose type the current configuration
-// does not carry. A config edit or a profile switch can leave items behind
-// that no longer match any known type.
-func unknownTypeItems(allItems []*item.Item) []*item.Item {
-	var out []*item.Item
-	for _, b := range allItems {
-		if b.Type == "" {
-			continue
-		}
-		if !cfg.IsValidType(b.Type) {
-			out = append(out, b)
-		}
-	}
-	return out
-}
-
-// itemFieldIssues reports what a hand-edited Markdown file can get wrong and
-// no command would have accepted: a parent of the wrong rank, an unknown
-// status or priority, a tag that breaks the tag rules. A missing parent is
-// left to the link check.
-func itemFieldIssues(allItems []*item.Item) []string {
-	byID := make(map[string]*item.Item, len(allItems))
-	for _, b := range allItems {
-		byID[b.ID] = b
-	}
-	var out []string
-	for _, b := range allItems {
-		if b.Status != "" && !cfg.IsValidStatus(b.Status) {
-			out = append(out, fmt.Sprintf("item %s carries unknown status '%s'", b.ID, b.Status))
-		}
-		if !cfg.IsValidPriority(b.Priority) {
-			out = append(out, fmt.Sprintf("item %s carries unknown priority '%s'", b.ID, b.Priority))
-		}
-		for _, tag := range b.Tags {
-			if err := item.ValidateTag(tag); err != nil {
-				out = append(out, fmt.Sprintf("item %s carries invalid tag '%s': %v", b.ID, tag, err))
-			}
-		}
-		if p, ok := byID[b.Parent]; ok && cfg.IsValidType(b.Type) && cfg.IsValidType(p.Type) &&
-			!itemcore.IsValidParent(cfg, b.Type, p.Type) {
-			out = append(out, fmt.Sprintf("item %s (%s) cannot sit under parent %s (%s): %s", b.ID, b.Type, p.ID, p.Type, parentRuleHint(b.Type)))
-		}
-	}
-	return out
-}
-
-// parentRuleHint names what the configuration allows as parent for a type.
-func parentRuleHint(itemType string) string {
-	t := cfg.GetType(itemType)
-	if t == nil || t.Parents == nil {
-		return "parent must rank higher"
-	}
-	if len(t.Parents) == 0 {
-		return "this type has no parent"
-	}
-	return "allowed parent types: " + strings.Join(t.Parents, ", ")
-}
-
-// parentlessPolicyWarnings reports every parentless item whose type carries a
-// non-empty parents list. A policy warning only: writes never require a parent.
-func parentlessPolicyWarnings(allItems []*item.Item) []string {
-	var out []string
-	for _, b := range allItems {
-		if t := cfg.GetType(b.Type); b.Parent == "" && t != nil && len(t.Parents) > 0 {
-			out = append(out, fmt.Sprintf("%s: %s has no parent (allowed parent types: %s)", b.ID, b.Type, strings.Join(t.Parents, ", ")))
-		}
-	}
-	return out
-}
-
-// duplicateIDIssues reports one line per ID that several files carry. Only one
-// of the files answers to the ID; the others are invisible to every command.
-func duplicateIDIssues(dups map[string][]string) []string {
-	ids := make([]string, 0, len(dups))
-	for id := range dups {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	out := make([]string, 0, len(ids))
-	for _, id := range ids {
-		paths := slices.Clone(dups[id])
-		sort.Strings(paths)
-		out = append(out, fmt.Sprintf("ID %s is carried by %d files: %s (give all but one a new ID with lif rename)", id, len(paths), strings.Join(paths, ", ")))
-	}
-	return out
-}
-
-// itemIDIssues reports every item whose file name gives another ID than the
-// "# <id>" line inside the file records (see itemcore.HandRenamed; prefixes
-// are the allowed prefixes). The usual cause is a file renamed by hand: the file
-// name wins, so the item answers to the new ID and every link to the
-// recorded one no longer resolves. Each issue names the file, both IDs and
-// the items whose links now dangle. A file that records the ID of another
-// loaded item is a copy; its issue lists no dangling links.
-func itemIDIssues(allItems []*item.Item, prefixes []string) []string {
-	away := itemcore.RenamedAwayIDs(allItems, prefixes)
-	var out []string
-	for _, b := range itemcore.HandRenamed(allItems, prefixes) {
-		msg := fmt.Sprintf("item %s: file name %s gives ID %s but the file records ID %s (renamed by hand? rename it back; lif rename changes an ID together with its links)",
-			b.ID, filepath.Base(b.Path), b.ID, b.RecordedID)
-		if _, renamed := away[b.RecordedID]; renamed {
-			if dangling := linksTo(allItems, b.RecordedID); len(dangling) > 0 {
-				msg += fmt.Sprintf("; links to %s dangle: %s", b.RecordedID, strings.Join(dangling, ", "))
-			}
-		}
-		out = append(out, msg)
-	}
-	sort.Strings(out)
-	return out
-}
-
-// linksTo lists the links that point at id, as "<item> <link type>", sorted.
-func linksTo(allItems []*item.Item, id string) []string {
-	var out []string
-	for _, b := range allItems {
-		if b.Parent == id {
-			out = append(out, b.ID+" parent")
-		}
-		if b.IsBlocking(id) {
-			out = append(out, b.ID+" blocking")
-		}
-		if b.IsBlockedBy(id) {
-			out = append(out, b.ID+" blocked_by")
-		}
-	}
-	sort.Strings(out)
-	return out
-}
 
 var (
 	checkJSON   bool
@@ -225,34 +93,6 @@ func legacyWorktreeWarnings(c *config.Config, repoDir string) []string {
 	return out
 }
 
-// attachmentOrphanIssues reports one line per attachment directory whose
-// item no longer resolves. It exists because the carry-along invariant of
-// an ID rename is otherwise only asserted: the measured failure was a green
-// check over a directory left behind by a prefix rebrand. A store without
-// attachments yields nothing, and a read error is reported rather than
-// swallowed — a directory that cannot be read is exactly the case where a
-// silent nil would hide the drift again.
-func attachmentOrphanIssues(c *itemcore.Core) []string {
-	orphans, err := c.OrphanAttachments()
-	if err != nil {
-		return []string{fmt.Sprintf("cannot read %s: %v", itemcore.AttachmentsDir, err)}
-	}
-	issues := make([]string, 0, len(orphans))
-	for _, id := range orphans {
-		issues = append(issues, fmt.Sprintf("%s/%s has no item %s", itemcore.AttachmentsDir, id, id))
-	}
-	return issues
-}
-
-// cycleVia names the links a cycle runs over, and adds the note that explains
-// a cycle through the hierarchy (itemcore.Cycle.Note) when it has one.
-func cycleVia(c itemcore.Cycle) string {
-	if note := c.Note(); note != "" {
-		return c.LinkType + ": " + note
-	}
-	return c.LinkType
-}
-
 var checkCmd = &cobra.Command{
 	Use:   "check",
 	Args:  cobra.NoArgs,
@@ -277,150 +117,49 @@ as kept: it works again when the file has its ID back
 (lif rename <id> <recorded-id>).
 Note: Cycles cannot be auto-fixed and require manual intervention.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		var configErrors []string
 		var fixed int
-		allItems := core.All()
+		// Judged once, on the store as it is before --fix writes.
+		repoDir, _ := os.Getwd()
+		report := integrity.Check(core, cfg, repoDir)
+		configErrors := report.Texts(integrity.ConfigRules...)
 
 		// === Configuration checks ===
 		if !checkJSON {
 			fmt.Println(ui.Bold.Render("Configuration"))
-		}
-
-		// 1. Check statuses are defined (always true since hardcoded)
-		if !checkJSON {
-			fmt.Printf("  %s Statuses defined (%d hardcoded)\n", ui.Success.Render("✓"), len(config.DefaultStatuses))
-		}
-
-		// 2. Check default_status exists in statuses (always true since hardcoded)
-		if !checkJSON {
-			fmt.Printf("  %s Default status '%s' exists\n", ui.Success.Render("✓"), cfg.GetDefaultStatus())
-		}
-
-		// 2b. Check default_type is a valid hardcoded type
-		if cfg.GetDefaultType() != "" && !cfg.IsValidType(cfg.GetDefaultType()) {
-			configErrors = append(configErrors, fmt.Sprintf("default_type '%s' is not a valid type", cfg.GetDefaultType()))
-		} else if cfg.GetDefaultType() != "" {
-			if !checkJSON {
-				fmt.Printf("  %s Default type '%s' is valid\n", ui.Success.Render("✓"), cfg.GetDefaultType())
+			passed := func(format string, a ...any) {
+				fmt.Printf("  %s %s\n", ui.Success.Render("✓"), fmt.Sprintf(format, a...))
 			}
-		}
+			holds := func(rules ...integrity.Rule) bool { return len(report.Texts(rules...)) == 0 }
 
-		// 2b-2. Check every item's type against the current configuration
-		if stray := unknownTypeItems(allItems); len(stray) > 0 {
-			for _, b := range stray {
-				configErrors = append(configErrors,
-					fmt.Sprintf("item %s carries type '%s', which the configuration does not define", b.ID, b.Type))
+			passed("Statuses defined (%d hardcoded)", len(config.DefaultStatuses))
+			passed("Default status '%s' exists", cfg.GetDefaultStatus())
+			if t := cfg.GetDefaultType(); t != "" && holds(integrity.DefaultType) {
+				passed("Default type '%s' is valid", t)
 			}
-		} else if !checkJSON {
-			fmt.Printf("  %s Every item carries a known type\n", ui.Success.Render("✓"))
-		}
-
-		// 2b-3. Check status, priority, tags and parent rank of every item
-		if issues := itemFieldIssues(allItems); len(issues) > 0 {
-			configErrors = append(configErrors, issues...)
-		} else if !checkJSON {
-			fmt.Printf("  %s Status, priority, tags and hierarchy are valid\n", ui.Success.Render("✓"))
-		}
-
-		// 2b-4. Check that every file name gives the ID the file records
-		if issues := itemIDIssues(allItems, cfg.AllowedPrefixes()); len(issues) > 0 {
-			configErrors = append(configErrors, issues...)
-		} else if !checkJSON {
-			fmt.Printf("  %s File names give the IDs the files record\n", ui.Success.Render("✓"))
-		}
-
-		// 2b-5. Check that no ID is carried by more than one file
-		if issues := duplicateIDIssues(core.DuplicateIDs()); len(issues) > 0 {
-			configErrors = append(configErrors, issues...)
-		} else if !checkJSON {
-			fmt.Printf("  %s Every ID belongs to one file\n", ui.Success.Render("✓"))
-		}
-
-		// 2c. Check agent.default_effort is a valid effort level
-		if effort := cfg.GetDefaultEffort(); effort != "" && !config.IsValidEffortLevel(effort) {
-			configErrors = append(configErrors, fmt.Sprintf("agent.default_effort '%s' is not valid (use low, medium, high, or max)", effort))
-		} else if effort != "" {
-			if !checkJSON {
-				fmt.Printf("  %s Default effort '%s' is valid\n", ui.Success.Render("✓"), effort)
+			if holds(integrity.UnknownType) {
+				passed("Every item carries a known type")
 			}
-		}
-
-		// 2b. Check the configured theme names a bundled flavour. The
-		// renderer deliberately falls back to the default on an unknown
-		// name rather than stripping colour (see ui.SetTheme), so this is
-		// the only place a typo in display.theme becomes visible.
-		if cfg != nil && !ui.IsValidTheme(cfg.GetTheme()) {
-			configErrors = append(configErrors,
-				fmt.Sprintf("unknown display.theme '%s': expected latte, frappe, macchiato or mocha", cfg.GetTheme()))
-		}
-
-		// 2d. Check lif.default_priority and lif.default_tags (pre-fill for create -i)
-		if p := cfg.GetDefaultPriority(); !cfg.IsValidPriority(p) {
-			configErrors = append(configErrors, fmt.Sprintf("default_priority '%s' is not a known priority", p))
-		}
-		for _, tag := range cfg.GetDefaultTags() {
-			if err := item.ValidateTag(tag); err != nil {
-				configErrors = append(configErrors, fmt.Sprintf("default_tags entry '%s' is not valid: %v", tag, err))
+			if holds(integrity.UnknownStatus, integrity.UnknownPriority, integrity.InvalidTag, integrity.InvalidParent) {
+				passed("Status, priority, tags and hierarchy are valid")
 			}
-		}
-
-		// 3. Check all status colours are valid. This must iterate the
-		// MERGED list, not config.DefaultStatuses: the defaults are
-		// compile-time constants this repository writes itself, so
-		// validating them can only ever report a defect we shipped, never
-		// one a user configured -- a guard that cannot fail. An empty Color
-		// is not an invalid one; it means "no explicit colour, fall back to
-		// the muted default" (see ui.ResolveColor), the same meaning it
-		// carries in a StatusOverride. Only a non-empty value is checked
-		// against the theme's tone names.
-		for _, s := range cfg.StatusList() {
-			if s.Color != "" && !ui.IsValidColor(s.Color) {
-				configErrors = append(configErrors, fmt.Sprintf("invalid color '%s' for status '%s'", s.Color, s.Name))
+			if holds(integrity.FileIDMismatch) {
+				passed("File names give the IDs the files record")
 			}
-		}
-		if !checkJSON {
-			colorErrors := 0
-			for _, e := range configErrors {
-				if len(e) > 13 && e[:13] == "invalid color" {
-					colorErrors++
-				}
+			if holds(integrity.DuplicateID) {
+				passed("Every ID belongs to one file")
 			}
-			if colorErrors == 0 {
-				fmt.Printf("  %s All status colors valid\n", ui.Success.Render("✓"))
+			if effort := cfg.GetDefaultEffort(); effort != "" && holds(integrity.DefaultEffort) {
+				passed("Default effort '%s' is valid", effort)
 			}
-		}
-
-		// 4. Check all type colours are valid, again over the merged list.
-		// Same reasoning as the status loop above: "task" deliberately
-		// carries an empty Color in the ranked type scale, and an empty
-		// colour is "uncoloured", not "invalid".
-		for _, t := range cfg.TypeList() {
-			if t.Color != "" && !ui.IsValidColor(t.Color) {
-				configErrors = append(configErrors, fmt.Sprintf("invalid color '%s' for type '%s'", t.Color, t.Name))
+			if holds(integrity.StatusColor) {
+				passed("All status colors valid")
 			}
-		}
-		if !checkJSON {
-			typeColorErrors := 0
-			for _, e := range configErrors {
-				if len(e) > 13 && e[:13] == "invalid color" {
-					typeColorErrors++
-				}
+			if holds(integrity.StatusColor, integrity.TypeColor) {
+				passed("All type colors valid")
 			}
-			if typeColorErrors == 0 {
-				fmt.Printf("  %s All type colors valid\n", ui.Success.Render("✓"))
+			if holds(integrity.PrefixConsistency) {
+				passed("Prefix consistency valid")
 			}
-		}
-
-		// 4. Check prefix consistency (configuration vs on-disk)
-		prefixError := core.ValidatePrefixConsistency()
-		if prefixError != "" {
-			configErrors = append(configErrors, "prefix consistency: "+prefixError)
-		} else if !checkJSON {
-			fmt.Printf("  %s Prefix consistency valid\n", ui.Success.Render("✓"))
-		}
-
-		// Print config errors in human-readable mode
-		if !checkJSON {
 			for _, e := range configErrors {
 				fmt.Printf("  %s %s\n", ui.Danger.Render("✗"), e)
 			}
@@ -432,10 +171,11 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 			fmt.Println(ui.Bold.Render("Item Links"))
 		}
 
-		linkResult := core.CheckAllLinks()
+		linkResult := report.Links
 
 		// Handle --fix mode
 		if checkFix && (len(linkResult.BrokenLinks) > 0 || len(linkResult.SelfLinks) > 0) {
+			away := itemcore.RenamedAwayIDs(core.All(), cfg.AllowedPrefixes())
 			fixedCount, err := core.FixBrokenLinks()
 			if err != nil {
 				return fmt.Errorf("fixing broken links: %w", err)
@@ -444,7 +184,6 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 
 			// A link to the ID that a renamed file still records is not fixed:
 			// it is kept, shown as kept, and stays a finding.
-			away := itemcore.RenamedAwayIDs(allItems, cfg.AllowedPrefixes())
 			kept := []itemcore.BrokenLink{}
 			for _, bl := range linkResult.BrokenLinks {
 				if file, renamed := away[bl.Target]; renamed {
@@ -481,16 +220,16 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 		if !checkJSON {
 			for _, c := range linkResult.Cycles {
 				if checkFix {
-					fmt.Printf("  %s Cannot auto-fix cycle: %s (via %s)\n", ui.Warning.Render("!"), formatCycle(c.Path), cycleVia(c))
+					fmt.Printf("  %s Cannot auto-fix cycle: %s\n", ui.Warning.Render("!"), integrity.DescribeCycle(c))
 				} else {
-					fmt.Printf("  %s Circular dependency: %s (via %s)\n", ui.Danger.Render("✗"), formatCycle(c.Path), cycleVia(c))
+					fmt.Printf("  %s Circular dependency: %s\n", ui.Danger.Render("✗"), integrity.DescribeCycle(c))
 				}
 			}
 		}
 
 		// Redundant blocking edges: a policy warning, removed by --fix.
 		var redundantWarnings []string
-		redundant := item.RedundantEdges(blockingEdges(buildGraphEdges(allItems)))
+		redundant := report.Redundant
 		if checkFix && len(redundant) > 0 {
 			remove := make([]itemcore.BlockingEdge, 0, len(redundant))
 			for _, r := range redundant {
@@ -502,13 +241,11 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 			fixed += len(redundant)
 			if !checkJSON {
 				for _, r := range redundant {
-					fmt.Printf("  %s removed redundant edge %s\n", ui.Success.Render("✓"), formatRedundantEdge(r))
+					fmt.Printf("  %s removed redundant edge %s\n", ui.Success.Render("✓"), integrity.DescribeEdge(r))
 				}
 			}
 		} else {
-			for _, r := range redundant {
-				redundantWarnings = append(redundantWarnings, "redundant edge "+formatRedundantEdge(r))
-			}
+			redundantWarnings = report.Texts(integrity.RedundantEdge)
 		}
 
 		// Show success if no issues
@@ -521,7 +258,7 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 		// defect: a reference that no longer resolves. Only emitted when a
 		// store actually uses attachments, so every existing store's output
 		// is unchanged.
-		attachmentOrphans := attachmentOrphanIssues(core)
+		attachmentOrphans := report.Texts(integrity.AttachmentOrphan)
 		if !checkJSON && len(attachmentOrphans) > 0 {
 			fmt.Println()
 			fmt.Println(ui.Bold.Render("Attachments"))
@@ -538,49 +275,7 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 				fmt.Println(ui.Bold.Render("Policy"))
 			}
 
-			commitField := cfg.GetCommitField()
-			type commitRef struct {
-				itemID string
-				sha    string
-			}
-			var refs []commitRef
-			var shas []string
-			seenSha := make(map[string]bool)
-
-			for _, b := range allItems {
-				if fields := cfg.RequiredFieldsFor(b.Status); len(fields) > 0 {
-					missing := itemcore.MissingRequiredFields(b, fields)
-					if len(missing) > 0 {
-						policyWarnings = append(policyWarnings, fmt.Sprintf("%s: status %q missing required field(s): %s", b.ID, b.Status, strings.Join(missing, ", ")))
-					}
-				}
-				if v, ok := b.Extra[commitField]; ok {
-					if sha, ok := v.(string); ok && sha != "" {
-						refs = append(refs, commitRef{itemID: b.ID, sha: sha})
-						if !seenSha[sha] {
-							seenSha[sha] = true
-							shas = append(shas, sha)
-						}
-					}
-				}
-			}
-
-			if len(shas) > 0 {
-				var exist map[string]bool
-				ok := false
-				if cwd, err := os.Getwd(); err == nil {
-					exist, ok = gitutil.CommitsExist(cwd, shas)
-				}
-				if !ok {
-					policyWarnings = append(policyWarnings, "commit verification skipped (not a git repository)")
-				} else {
-					for _, ref := range refs {
-						if !exist[ref.sha] {
-							policyWarnings = append(policyWarnings, fmt.Sprintf("%s: commit %s not found in this repository", ref.itemID, ref.sha))
-						}
-					}
-				}
-			}
+			policyWarnings = report.Texts(integrity.RequiredField, integrity.CommitNotFound, integrity.CommitUnverified)
 
 			if !checkJSON {
 				if len(policyWarnings) == 0 {
@@ -595,7 +290,7 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 
 		// Redundant blocking edges are policy warnings too. They print without
 		// require_fields_on; with it they continue the section above.
-		redundantWarnings = append(redundantWarnings, parentlessPolicyWarnings(allItems)...)
+		redundantWarnings = append(redundantWarnings, report.Texts(integrity.Parentless)...)
 		if len(redundantWarnings) > 0 {
 			policyWarnings = append(policyWarnings, redundantWarnings...)
 			if !checkJSON {

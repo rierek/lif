@@ -1,0 +1,176 @@
+package integrity
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/rierek/lif/pkg/config"
+	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/itemcore"
+)
+
+func TestUnknownTypesReportsOnlyWhatTheConfigDoesNotCover(t *testing.T) {
+	cfg := &config.Config{Types: []config.TypeOverride{{Name: "spike"}}}
+	var r Report
+	r.unknownTypes(cfg, []*item.Item{
+		{ID: "a1", Type: "task"},
+		{ID: "a2", Type: "chore"},
+		{ID: "a3", Type: "spike"},
+		{ID: "a4", Type: ""},
+	})
+	if len(r.Findings) != 1 || r.Findings[0].ItemIDs[0] != "a2" {
+		t.Errorf("findings = %+v, want only a2", r.Findings)
+	}
+}
+
+func TestItemFieldsFlagsHandEditedFields(t *testing.T) {
+	var r Report
+	r.itemFields(&config.Config{}, []*item.Item{
+		{ID: "m1", Type: "milestone", Status: "todo"},
+		{ID: "ok", Type: "task", Status: "todo", Priority: "normal", Parent: "m1", Tags: []string{"fine"}},
+		{ID: "rank", Type: "milestone", Status: "todo", Parent: "ok"},
+		{ID: "st", Type: "task", Status: "bogus"},
+		{ID: "pr", Type: "task", Status: "todo", Priority: "urgentest"},
+		{ID: "tg", Type: "task", Status: "todo", Tags: []string{"Bad Tag!"}},
+	})
+	var got []Rule
+	for _, f := range r.Findings {
+		got = append(got, f.Rule)
+	}
+	if want := []Rule{InvalidParent, UnknownStatus, UnknownPriority, InvalidTag}; !slices.Equal(got, want) {
+		t.Errorf("rules = %v, want %v", got, want)
+	}
+}
+
+func TestParentViolationsAndParentlessPolicy(t *testing.T) {
+	epics := []string{"epic"}
+	cfg := &config.Config{Types: []config.TypeOverride{{Name: "feature", Parents: &epics}}}
+	items := []*item.Item{
+		{ID: "m1", Type: "milestone", Status: "todo"},
+		{ID: "e1", Type: "epic", Status: "todo", Parent: "m1"},
+		{ID: "ok", Type: "feature", Status: "todo", Priority: "normal", Parent: "e1"},
+		{ID: "bad", Type: "feature", Status: "todo", Priority: "normal", Parent: "m1"},
+		{ID: "top", Type: "feature", Status: "todo", Priority: "normal"},
+	}
+	var r Report
+	r.itemFields(cfg, items)
+	if len(r.Findings) != 1 || !strings.Contains(r.Findings[0].Text, "bad (feature)") || !slices.Equal(r.Findings[0].ItemIDs, []string{"bad", "m1"}) {
+		t.Fatalf("findings = %+v, want one naming bad under m1", r.Findings)
+	}
+	r = Report{}
+	r.parentless(cfg, items)
+	if len(r.Findings) != 1 || r.Findings[0].ItemIDs[0] != "top" || !r.Findings[0].Warning {
+		t.Fatalf("findings = %+v, want one warning for top", r.Findings)
+	}
+}
+
+func TestDuplicateIDs(t *testing.T) {
+	var r Report
+	r.duplicateIDs(map[string][]string{"ab12": {"ab12--b.md", "ab12--a.md"}})
+	want := "ID ab12 is carried by 2 files: ab12--a.md, ab12--b.md (give all but one a new ID with lif rename)"
+	if len(r.Findings) != 1 || r.Findings[0].Text != want {
+		t.Fatalf("findings = %+v, want %q", r.Findings, want)
+	}
+}
+
+// beans-533z: a file renamed by hand answers to the ID in its new name. check
+// names both IDs and the file, and the links that now dangle.
+func TestFileIDsNamesBothIDsTheFileAndDanglingLinks(t *testing.T) {
+	var r Report
+	r.fileIDs([]*item.Item{
+		{ID: "ex-new1", Path: "ex-new1--docs.md", RecordedID: "ex-old1"},
+		{ID: "ex-ok01", Path: "ex-ok01--fine.md", RecordedID: "ex-ok01"},
+		{ID: "ex-nore", Path: "ex-nore--none.md"},
+		{ID: "ex-ref1", Path: "ex-ref1--ship.md", RecordedID: "ex-ref1", Parent: "ex-old1", BlockedBy: []string{"ex-old1"}},
+		{ID: "ex-ref2", Path: "ex-ref2--hold.md", RecordedID: "ex-ref2", Blocking: []string{"ex-old1"}},
+	}, []string{"ex-"})
+
+	if len(r.Findings) != 1 {
+		t.Fatalf("findings = %+v, want exactly one, for the renamed file", r.Findings)
+	}
+	for _, want := range []string{"ex-new1", "ex-old1", "ex-new1--docs.md", "ex-ref1 blocked_by", "ex-ref1 parent", "ex-ref2 blocking"} {
+		if !strings.Contains(r.Findings[0].Text, want) {
+			t.Errorf("finding lacks %q:\n%s", want, r.Findings[0].Text)
+		}
+	}
+}
+
+// A file that records the ID of another loaded item (a copy made by hand) is
+// reported too, but no link dangles because of it.
+func TestFileIDsReportsACopyWithoutDanglingLinks(t *testing.T) {
+	var r Report
+	r.fileIDs([]*item.Item{
+		{ID: "ex-ok01", Path: "ex-ok01--fine.md", RecordedID: "ex-ok01"},
+		{ID: "ex-copy", Path: "ex-copy--fine.md", RecordedID: "ex-ok01"},
+		{ID: "ex-ref1", Path: "ex-ref1--ship.md", RecordedID: "ex-ref1", BlockedBy: []string{"ex-ok01"}},
+	}, []string{"ex-"})
+
+	if len(r.Findings) != 1 || !strings.Contains(r.Findings[0].Text, "ex-copy") || strings.Contains(r.Findings[0].Text, "dangle") {
+		t.Fatalf("findings = %+v, want one for ex-copy without dangling links", r.Findings)
+	}
+}
+
+// store writes the files into a fresh store and loads it.
+func store(t *testing.T, cfg *config.Config, files map[string]string) *itemcore.Core {
+	t.Helper()
+	root := filepath.Join(t.TempDir(), "items")
+	for name, content := range files {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	core := itemcore.New(root, cfg)
+	if err := core.Load(); err != nil {
+		t.Fatal(err)
+	}
+	return core
+}
+
+func file(front string) string { return "---\ntitle: T\nstatus: todo\ntype: task\n" + front + "---\n" }
+
+// One store with every kind of link finding: the rule names, the items, what
+// --fix repairs and what only warns.
+func TestCheckFindingsOfAStore(t *testing.T) {
+	cfg := config.Default()
+	core := store(t, cfg, map[string]string{
+		"a--a.md":                  file("blocking: [b, c]\n"),
+		"b--b.md":                  file("blocking: [c]\n"),
+		"c--c.md":                  file("parent: gone\n"),
+		"s--s.md":                  file("blocked_by: [s]\n"),
+		"x--x.md":                  file("blocking: [y]\n"),
+		"y--y.md":                  file("blocking: [x]\n"),
+		"attachments/nobody/f.txt": "x",
+	})
+
+	report := Check(core, cfg, t.TempDir())
+
+	type found struct {
+		rule             Rule
+		ids              string
+		fixable, warning bool
+	}
+	var got []found
+	for _, f := range report.Findings {
+		got = append(got, found{f.Rule, strings.Join(f.ItemIDs, " "), f.Fixable, f.Warning})
+	}
+	want := []found{
+		{BrokenLink, "c", true, false},
+		{SelfLink, "s", true, false},
+		{Cycle, "x y", false, false},
+		{AttachmentOrphan, "", false, false},
+		{RedundantEdge, "a c", true, true},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("findings = %+v\nwant %+v", got, want)
+	}
+	if issues, warnings := report.Counts(); issues != 4 || warnings != 1 {
+		t.Errorf("Counts() = %d, %d, want 4 issues and 1 warning", issues, warnings)
+	}
+}

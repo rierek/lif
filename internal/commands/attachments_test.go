@@ -63,32 +63,3 @@ func TestRenderRenamePlan_silentWithoutAttachments(t *testing.T) {
 		t.Errorf("plan mentions attachments although there are none:\n%s", out.String())
 	}
 }
-
-// R-23/T02: check has to see the orphan, otherwise the carry-along
-// invariant is asserted rather than verified. Measured before the fix:
-// "All checks passed" over a directory whose item had been rebranded away.
-func TestAttachmentOrphanIssues(t *testing.T) {
-	c := renameTestCore(t, "tp-", map[string]string{
-		"tp-aaaa--a.md": "---\n# tp-aaaa\ntitle: A\nstatus: todo\ntype: task\n---\n",
-	})
-	for _, id := range []string{"tp-aaaa", "tp-9999"} {
-		dir := filepath.Join(c.Root(), itemcore.AttachmentsDir, id)
-		if err := os.MkdirAll(dir, 0755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := c.Load(); err != nil {
-		t.Fatal(err)
-	}
-
-	issues := attachmentOrphanIssues(c)
-	if len(issues) != 1 {
-		t.Fatalf("issues = %v, want exactly one", issues)
-	}
-	if want := "attachments/tp-9999 has no item tp-9999"; issues[0] != want {
-		t.Errorf("issue = %q, want %q", issues[0], want)
-	}
-	if strings.Contains(issues[0], "tp-aaaa") {
-		t.Errorf("issue wrongly names a live bean's attachment: %q", issues[0])
-	}
-}

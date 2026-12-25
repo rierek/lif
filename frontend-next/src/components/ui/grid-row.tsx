@@ -36,6 +36,10 @@ type GridRowProps = {
   current?: boolean;
   /** The text colour: `dim` for done work, `muted` for a group, `faint` for the way to a match or a note. Default: text. */
   tone?: keyof typeof TONE;
+  /** A list row that grows with its content: a cell wraps instead of being cut (`wrap`, `GridCellGroup`). */
+  wrap?: boolean;
+  /** The row below belongs to this one: no line between them. */
+  joined?: boolean;
   /** A tree row that heads a top section: taller, on the group tone of the surface ladder under a hairline, set apart from the section above. */
   section?: boolean;
   /** Its place among its shown siblings (`aria-posinset`, `aria-setsize`) in a tree that does not show them all. */
@@ -56,7 +60,7 @@ type GridRowProps = {
  * One row of a `grid` or `treegrid`: the row frame with its ARIA state, height, hover and current washes, indent, guide
  * lines and toggle, and Enter or Space to open. It knows no item; the cells hold the content.
  */
-function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'default', section, position, tabbable = true, guides, rowRef, onOpen, children, ...data }: GridRowProps) {
+function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'default', wrap, joined, section, position, tabbable = true, guides, rowRef, onOpen, children, ...data }: GridRowProps) {
   const tree = level !== undefined;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Keys on the toggle and the cells' controls belong to them.
@@ -98,7 +102,10 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
         // A hovered section row sits on tile, where faint text fails AA (lif-theme.css): it lifts faint text to dim.
         section
           ? 'h-[max(2.5rem,var(--row-height))] border-border bg-group not-first:mt-2 not-first:border-t hover:bg-tile data-[tone=faint]:hover:text-text-dim hover:[&_.text-text-faint]:text-text-dim'
+          : wrap
+          ? 'min-h-(--row-height) py-1'
           : 'h-(--row-height)',
+        joined && 'border-b-0',
         onOpen && (section ? 'cursor-pointer' : 'cursor-pointer hover:bg-wash'),
         tree ? 'pl-[calc(0.5rem+var(--depth)*1.5rem)]' : 'pl-3',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring',
@@ -139,6 +146,10 @@ const WIDTH = {
   glyph: 'flex w-4 shrink-0 items-center',
   // The title cell: it takes the rest of the row and truncates; a tree shows level 0 bold and level 1 medium.
   fill: 'min-w-0 flex-1 truncate group-data-[level=0]/row:font-semibold group-data-[level=1]/row:font-medium',
+  // Text that is never cut: it takes the rest of the row and runs on to more lines (a row with `wrap`).
+  wrap: 'min-w-0 flex-1 wrap-anywhere',
+  // The title inside a `GridCellGroup`: it keeps 8rem before the labels after it move to a line of their own.
+  lead: 'min-w-0 flex-[1_1_8rem] truncate',
   // Small labels after the title ("empty", a count): they keep their width, the title truncates before them.
   chips: 'flex shrink-0 items-center gap-1',
   // In a tree grid the ID gives way below 42rem, where the progress cells need the room; in a flat list it stays down to 24rem.
@@ -157,7 +168,7 @@ const WIDTH = {
 type GridCellProps = {
   /**
    * The width: `toggle` and `menu` a 24 px box, `glyph` 1rem (an icon), `fill` the rest of the row, `id` 6rem (a longer ID truncates), `status` 7rem (a glyph and
-   * its name), `flag` 4.5rem (one glyph under a word header), `chips` its content, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem.
+   * its name), `flag` 4.5rem (one glyph under a word header), `chips` its content, `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem.
    */
   width: keyof typeof WIDTH;
   /** A column header (`columnheader`) in the header row of a grid, not a cell (`gridcell`). */
@@ -198,4 +209,9 @@ function GridCell({ width, header, ownsClicks, title, href, spoken, children, ..
   );
 }
 
-export { GridCell, GridRow };
+/** The title and the labels after it as one stretch of a row with `wrap`: the labels move below the title when they do not fit beside it. */
+function GridCellGroup({ children }: { children: ReactNode }) {
+  return <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">{children}</div>;
+}
+
+export { GridCell, GridCellGroup, GridRow };

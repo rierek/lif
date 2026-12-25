@@ -1,11 +1,10 @@
 // The body of `/start`: what is in progress, what is blocked and why, what is ready to start, and what changed since the last
 // visit. The rules are the server's (ready, blocked, progress, the status `lif start` sets); this view picks, orders and draws.
 import { useNavigate } from '@tanstack/react-router';
-import { CirclePlay, History, Pencil, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, type FocusEvent, type KeyboardEvent } from 'react';
 import { toTableView, type DataViewState } from '@/components/data-view/data-view';
 import { ItemList, type ItemListEntry } from '@/components/item/item-list';
-import type { RowChip } from '@/components/item/item-row';
 import { StartSection } from '@/components/start/start-section';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -54,7 +53,8 @@ interface StartViewProps {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-const chipOf = (change: Change): RowChip => (change.kind === 'new' ? { label: 'new', icon: Plus } : change.kind === 'status' ? { label: `was ${change.was}`, icon: History } : { label: 'edited', icon: Pencil });
+// Words, not glyphs: a boxed glyph beside the row menu reads as a button, and the old status would be lost.
+const chipOf = (change: Change) => (change.kind === 'status' ? `was ${change.was}` : change.kind);
 
 export default function StartView({ found, itemId, held, onOpen, onClose, onNewItem, onScope, verbs }: StartViewProps) {
   const { rows: all } = useSnapshot();
@@ -140,7 +140,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   };
 
   const list = (label: string, entries: readonly ItemListEntry[], tabStop: string | undefined) => (
-    <ItemList label={label} entries={entries} current={itemId} stale={stale} tabStop={tabStop ?? ''} onOpen={open} />
+    <ItemList label={label} entries={entries} current={itemId} wrap stale={stale} tabStop={tabStop ?? ''} onOpen={open} />
   );
   const entry = (row: Row, more?: Partial<ItemListEntry>): ItemListEntry => ({ row, actions: actions(row), ...more });
 
@@ -194,8 +194,8 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   // Items and Start share one ID set: until the server has answered for `ready`, it holds what the list asked before.
   const answered = found.ids !== undefined && !found.pending;
   const readyRows = answered ? found.rows : [];
-  const chips = (row: Row, at: number): RowChip[] => [
-    ...(at === 0 ? [{ label: 'next', icon: CirclePlay }] : []),
+  const chips = (row: Row, at: number) => [
+    ...(at === 0 ? ['next'] : []),
     ...(row.priority && row.priority !== workflow.defaults.priority ? [row.priority] : [])
   ];
   // The number of the Blocked heading: one page, one count.

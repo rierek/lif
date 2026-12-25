@@ -5,7 +5,7 @@ import { TreeGrid } from '@/components/ui/tree-grid';
 import { ItemRow, type RowChip } from './item-row';
 import { StatusLabel } from './status-label';
 
-/** What an item waits for, shown as a row of its own below it; the row opens the blocker. */
+/** What an item waits for, shown as a row of its own below it, in full; the row opens the blocker. */
 export interface ItemCause {
   /** The blocker the line names. */
   id: string;
@@ -41,6 +41,8 @@ type ItemListProps = {
   href?: (id: string) => string;
   /** The open item: its row takes the current wash. */
   current?: string | null;
+  /** Nothing of a row is cut away by its labels: they move below the title when they do not fit, and the row grows. */
+  wrap?: boolean;
   /** The connection is lost and the entries are the last content: the rows recede. */
   stale?: boolean;
   /**
@@ -56,18 +58,18 @@ type ItemListProps = {
  * Items as a stacked list of ItemRows (list mode: no level, no toggle): type, title, ID, status and the blocked glyph, the
  * cells of the item tables. It is a container: the ID gives way below 24rem, the status name below 48rem. The whole row opens the item.
  */
-export function ItemList({ label, entries, href, current, stale, tabStop, onOpen }: ItemListProps) {
+export function ItemList({ label, entries, href, current, wrap, stale, tabStop, onOpen }: ItemListProps) {
   const stop = (key: string) => (tabStop === undefined ? undefined : tabStop === key);
   return (
     <TreeGrid label={label}>
       {entries.map(({ row, chips, progress, actions, cause }) => (
         <Fragment key={row.id}>
-          <ItemRow row={row} chips={chips} progress={progress} actions={actions} href={href?.(row.id)} current={current === row.id} stale={stale} tabbable={stop(row.id)} onOpen={onOpen} />
+          <ItemRow row={row} chips={chips} progress={progress} actions={actions} wrap={wrap} joined={cause !== undefined} href={href?.(row.id)} current={current === row.id} stale={stale} tabbable={stop(row.id)} onOpen={onOpen} />
           {cause && (
-            <GridRow tone={stale ? 'dim' : 'muted'} tabbable={stop(`cause:${row.id}`)} onOpen={() => onOpen(cause.id)} data-testid="cause-row" data-key={cause.id} data-cause={row.id}>
+            <GridRow wrap tone={stale ? 'dim' : 'muted'} tabbable={stop(`cause:${row.id}`)} onOpen={() => onOpen(cause.id)} data-testid="cause-row" data-key={cause.id} data-cause={row.id}>
               <GridCell width="glyph" />
               {/* The row's name says which item waits. */}
-              <GridCell width="fill" spoken={row.title} title={causeLine(cause)}>
+              <GridCell width="wrap" spoken={row.title}>
                 {causeLine(cause)}
               </GridCell>
               {cause.more.length > 0 && (
@@ -75,7 +77,6 @@ export function ItemList({ label, entries, href, current, stale, tabStop, onOpen
                   <Badge appearance="outline">+{cause.more.length}</Badge>
                 </GridCell>
               )}
-              <GridCell width="id" />
               <GridCell width="status">{cause.status && <StatusLabel status={cause.status} />}</GridCell>
               <GridCell width="flag" />
               {actions && <GridCell width="menu" />}

@@ -4,7 +4,7 @@ import type { Glyph } from '@/lib/glyphs';
 import type { ItemAction } from '@/lib/interaction-core';
 import { useWorkflow } from '@/lib/workflow';
 import { Badge } from '@/components/ui/badge';
-import { GridCell, GridRow, type RowGuides } from '@/components/ui/grid-row';
+import { GridCell, GridCellGroup, GridRow, type RowGuides } from '@/components/ui/grid-row';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Text } from '@/components/ui/text';
 import { BlockedGlyph } from './blocked-glyph';
@@ -29,6 +29,10 @@ interface ItemRowProps {
   showProgress?: boolean;
   /** Small labels after the title ("all done"). */
   chips?: readonly RowChip[];
+  /** A list row whose labels move below the title when they do not fit beside it; the row then grows. */
+  wrap?: boolean;
+  /** The next row belongs to this item (what it waits for): no line between them. */
+  joined?: boolean;
   /** Whether the children show. Meaningful with `onToggle`. */
   expanded?: boolean;
   /** Tree rows: adds the expand toggle. Leave it out for a leaf: the row then reserves the toggle space and shows nothing in it. */
@@ -63,12 +67,30 @@ interface ItemRowProps {
  * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows progress cells only with `progress`,
  * without the percentage, and no menu cell without actions.
  */
-export function ItemRow({ row, level, progress, showProgress = true, chips = [], expanded, onToggle, current, context, stale, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
+export function ItemRow({ row, level, progress, showProgress = true, chips = [], wrap, joined, expanded, onToggle, current, context, stale, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
   const workflow = useWorkflow();
   const status = workflow.status(row.status);
   const dim = status.archive || context === true || stale === true;
   const bar = progress && progress.total > 0 ? progress : undefined;
   const tree = level !== undefined;
+  const group = wrap === true && chips.length > 0;
+  const title = (
+    <GridCell width={group ? 'lead' : 'fill'} title={row.title} href={href}>
+      {row.title}
+    </GridCell>
+  );
+  const labels = chips.length > 0 && (
+    <GridCell width="chips">
+      {chips.map((chip) => {
+        const { label, icon } = typeof chip === 'string' ? { label: chip, icon: undefined } : chip;
+        return (
+          <Badge key={label} appearance="outline" icon={icon}>
+            {label}
+          </Badge>
+        );
+      })}
+    </GridCell>
+  );
   return (
     <GridRow
       level={level}
@@ -76,6 +98,8 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
       onToggle={onToggle}
       toggleLabel={`${expanded ? 'Collapse' : 'Expand'} ${row.title}`}
       current={current}
+      wrap={wrap}
+      joined={joined}
       tone={context ? 'faint' : status.archive || stale ? 'dim' : 'default'}
       section={section}
       position={position}
@@ -89,20 +113,16 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
       <GridCell width="glyph">
         <TypeGlyph type={row.type} dim={dim} />
       </GridCell>
-      <GridCell width="fill" title={row.title} href={href}>
-        {row.title}
-      </GridCell>
-      {chips.length > 0 && (
-        <GridCell width="chips">
-          {chips.map((chip) => {
-            const { label, icon } = typeof chip === 'string' ? { label: chip, icon: undefined } : chip;
-            return (
-              <Badge key={label} appearance="outline" icon={icon}>
-                {label}
-              </Badge>
-            );
-          })}
-        </GridCell>
+      {group ? (
+        <GridCellGroup>
+          {title}
+          {labels}
+        </GridCellGroup>
+      ) : (
+        <>
+          {title}
+          {labels}
+        </>
       )}
       <GridCell width="id" title={row.id}>
         <Text variant="id" tone={dim ? 'dim' : undefined}>

@@ -172,6 +172,47 @@ test('a picked lane stays picked without a card in a shown column, opens, and a 
   await page.keyboard.up('ArrowLeft');
 });
 
+test('a live change never opens a lane a person folded', async ({ page, lif, app }) => {
+  await app.goto('/items?view=board&group=epic');
+  await expect(card(page, 'Book the hall')).toBeVisible();
+  await head(page, 'Summer fair').click();
+  await expect(board(page).locator('[aria-expanded="true"]')).toHaveCount(0);
+  await lif.create('Autumn fair', { type: 'epic', status: 'in-progress' });
+  await expect(head(page, 'Autumn fair')).toBeVisible();
+  await expect(board(page).locator('[data-board-key^="#"] [aria-expanded="true"]')).toHaveCount(0);
+});
+
+test('beside an open drawer the keys never put a lane head or a card under a column hint', async ({ page, lif, app }) => {
+  test.setTimeout(90_000);
+  for (let i = 0; i < 12; i++) {
+    const epic = await lif.create(`Fair ${String(i).padStart(2, '0')} with stalls, music and food all afternoon`, { type: 'epic', status: 'in-progress' });
+    await lif.create(`Task ${String(i).padStart(2, '0')}`, { parent: epic, status: 'in-progress' });
+  }
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await app.goto('/items?view=board&group=epic');
+  await card(page, 'Task 00').click();
+  await expect(page.getByRole('dialog').locator(':focus')).toHaveCount(1);
+  await card(page, 'Task 00').focus();
+  const covered: string[] = [];
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press('ArrowDown');
+    covered.push(
+      ...(await page.evaluate(() => {
+        const focused = document.activeElement!;
+        const own = focused.closest('[data-board-key]')!;
+        // A card is its whole tile with the ID and marks; a lane head is its button and its menu.
+        const parts = own.matches('li') ? [own] : [focused, own.querySelector('[aria-haspopup]') ?? focused];
+        const hidden = parts.some((part) => {
+          const { left, right, top, bottom } = part.getBoundingClientRect();
+          return [left + 2, (left + right) / 2, right - 2].some((x) => [top + 2, bottom - 12].some((y) => !own.contains(document.elementFromPoint(x, Math.max(y, top + 2)))));
+        });
+        return hidden ? [focused.getAttribute('aria-label')!] : [];
+      }))
+    );
+  }
+  expect(covered).toEqual([]);
+});
+
 test('beside an open drawer at 1024 a lane head keeps its title', async ({ page, app }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await app.goto('/items?view=board&group=epic');

@@ -5,7 +5,7 @@ import { firstTarget, keptTarget, type NavLane } from '@/lib/board';
  * Where "Show all in the list" left a board, by the address it had: Back returns there, once. `current` is the card to give the
  * focus, `status` the one a phone had picked.
  */
-export const boardPlaces = new Map<string, { left: number; top: number; current?: string; status?: string }>();
+export const boardPlaces = new Map<string, { scroll?: { left: number; top: number }; current?: string; status?: string }>();
 
 /** The button of a card or lane head of the board in `box`, and the key of the card or head an element stands in. */
 export const targetOf = (box: Element, key: string) => box.querySelector<HTMLElement>(`[data-board-key="${CSS.escape(key)}"] [data-board-target]`);

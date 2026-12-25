@@ -134,7 +134,7 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
     const place = boardPlaces.get(address.current);
     if (!place) return;
     boardPlaces.delete(address.current);
-    box.scrollTo(place.left, place.top);
+    box.scrollTo(place.scroll ?? {});
     if (place.current) setCurrent(place.current);
   }, [box, room]);
   const column = useRef(0);
@@ -220,7 +220,8 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
       <div
         ref={setBox}
         data-board=""
-        className="overflow-auto rounded-md border border-border bg-canvas"
+        // The keys scroll what they reach above the floating hints.
+        className={`overflow-auto rounded-md border border-border bg-canvas ${wide ? 'scroll-pb-10' : ''}`}
         style={{ height: room ?? '100dvh' }}
         onScroll={(event) => {
           const { scrollLeft: left, scrollTop: top } = event.currentTarget;
@@ -309,7 +310,7 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                                 onToggle={heading && (() => setMore((now) => new Set(now.has(id) ? [...now].filter((each) => each !== id) : [...now, id])))}
                                 onShowAll={() => {
                                   // Back returns here, the focus on the card above this line.
-                                  boardPlaces.set(address.current, { left: box!.scrollLeft, top: box!.scrollTop, current: rows.at(-1)?.id });
+                                  boardPlaces.set(address.current, { scroll: { left: box!.scrollLeft, top: box!.scrollTop }, current: rows.at(-1)?.id });
                                   onShowAll(status.name);
                                 }}
                               />

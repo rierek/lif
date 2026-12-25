@@ -431,3 +431,32 @@ test.describe('move by menu', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });
+
+test.describe('move and the board', () => {
+  test('a card has "Move to parent…" and no "Move", and the focus follows the card to its new lane', async ({ lif, app, page }) => {
+    await lif.create('Later', { type: 'epic' });
+    await lif.create('Alpha');
+    await app.goto('/items?view=board');
+    const actions = page.getByRole('button', { name: 'Actions for Alpha', exact: true });
+    await actions.click();
+    await expect(entry(page, 'Move to parent…')).toBeVisible();
+    await expect(entry(page, 'Move')).toHaveCount(0);
+    await entry(page, 'Move to parent…').click();
+    await palette(page).getByRole('option', { name: /Later/ }).click();
+    await expect(said(page, 'Moved “Alpha” to “Later”.')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[data-board-item]')?.textContent ?? '')).toContain('Alpha');
+  });
+
+  test('a phone board keeps the focus when the last card of a status is archived', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'the strip of statuses is the phone board');
+    await lif.create('Alpha', { status: 'completed' });
+    await lif.create('Bravo');
+    await app.goto('/items?view=board');
+    const strip = page.getByRole('group', { name: 'Status' });
+    await strip.getByRole('button', { name: 'completed 1' }).click();
+    await page.getByRole('button', { name: 'Actions for Alpha', exact: true }).click();
+    await entry(page, 'Archive').click();
+    await expect(said(page, 'Archived “Alpha”.')).toBeVisible();
+    await expect(strip.getByRole('button', { name: 'completed 0' })).toBeFocused();
+  });
+});

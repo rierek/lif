@@ -1,6 +1,7 @@
 import { CircleDot } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import type { RowAction } from '@/components/data-table/data-table-model';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
@@ -28,6 +29,9 @@ const TIGHT_REM = 22;
 const NONE: ReadonlySet<string> = new Set();
 /** The scroll box height until the page has measured the room below it. */
 const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
+
+/** An entry of the item menu as the table takes it. */
+const rowAction = ({ disabled, run, items, ...action }: ItemAction): RowAction<unknown> => ({ ...action, reason: disabled, items: items?.map(rowAction), run: (_row, trigger) => run(trigger) });
 
 export interface ItemTableProps {
   /** The rows to show, in the order of the view (`orderRows`). */
@@ -126,10 +130,11 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
   // The folded sections, like the folds of the Roadmap tree: the table keeps them while it is on screen.
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const setFolded = (status: string, folding: boolean) => setCollapsed(folding ? [...collapsed, status] : collapsed.filter((name) => name !== status));
-  // The page orders the rows by its own keys (`order.ts`); the table keeps that order and sorts only by a column it has.
-  const own = isOwnSort(state.sort);
-  const view = useMemo(() => (own ? { ...state, sort: [] } : state), [own, state]);
-  const change = (next: DataViewState) => onStateChange(own && next.sort.length === 0 ? { ...next, sort: state.sort } : next);
+  // The page orders the rows (`order.ts`) and the table only shows them (`presorted`): else checked rows would be copied in
+  // another order than the one on screen. The head shows the sort where Blocked is among its keys, and none otherwise.
+  const quiet = isOwnSort(state.sort) && !state.sort.some((key) => key.id === 'blocked');
+  const view = useMemo(() => (quiet ? { ...state, sort: [] } : state), [quiet, state]);
+  const change = (next: DataViewState) => onStateChange(quiet && next.sort.length === 0 ? { ...next, sort: state.sort } : next);
   const lines = useMemo(
     // Without any item there is no section either: the table says so instead.
     () => (sections && rows.length > 0 ? buildLines(workflow, rows, collapsed) : rows.map((row): Line => ({ kind: 'item', row }))),
@@ -175,13 +180,14 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         viewState={view}
         onViewStateChange={change}
         narrowed
+        presorted
         toolbarRow={false}
         // Under a coarse pointer a row with a box holds its 44 px target.
         virtual={{ rowHeight: onCheckedChange && matchMedia('(pointer: coarse)').matches ? 45 : ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
         rowActions={(line) =>
           line.kind === 'item'
-            ? actions(line.row).map(({ disabled, run, ...action }) => ({ ...action, reason: disabled, run: (_row: Line, trigger: HTMLElement | null) => run(trigger) }))
+            ? actions(line.row).map(rowAction)
             : []
         }
         selected={selected}

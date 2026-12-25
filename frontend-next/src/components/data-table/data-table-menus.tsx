@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu"
 import { useId, useMemo, useRef, type ReactNode, type RefObject } from "react"
 
-import { MENU_HEADING, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
+import { MENU_HEADING, MENU_KEY, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
 import { cn } from "@/lib/utils"
 
 import { MAX_SORT, type Column, type Facet, type RowAction, type TableView } from "./data-table-model"
@@ -199,30 +199,54 @@ export function ColumnsPopup<T>({
 /** The actions popup of one row. An action that is off shows its reason under the label (a touch screen has no tooltip); the reason is its description. */
 export function RowActionsPopup<T>({ popup, actions, data }: { popup: Omit<PopupProps, "children" | "align">; actions: readonly RowAction<T>[]; data: T }) {
   const reasonId = useId()
+  const entry = (a: RowAction<T>): ReactNode =>
+    a.items ? (
+      <Menu.SubmenuRoot key={a.id}>
+        <Menu.SubmenuTrigger className={cn(ITEM, "data-popup-open:bg-brand-soft")}>
+          {a.label}
+          <svg viewBox="0 0 16 16" aria-hidden className="ml-auto size-3.5 shrink-0 fill-none stroke-current stroke-2">
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
+        </Menu.SubmenuTrigger>
+        <Menu.Portal>
+          <Menu.Positioner sideOffset={4} className="z-50">
+            <Menu.Popup className={POPUP}>{entries(a.items)}</Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.SubmenuRoot>
+    ) : (
+      <Menu.Item
+        key={a.id}
+        className={cn(ITEM, a.appearance === "danger" && "text-status-danger", a.reason !== undefined && "py-1")}
+        data-appearance={a.appearance}
+        aria-label={a.reason === undefined ? undefined : a.label}
+        aria-describedby={a.reason === undefined ? undefined : `${reasonId}-${a.id}`}
+        disabled={a.disabled?.(data) || a.reason !== undefined}
+        onClick={() => a.run(data, popup.trigger.current)}
+      >
+        {a.reason === undefined ? (
+          a.label
+        ) : (
+          <span className="grid">
+            {a.label}
+            <span id={`${reasonId}-${a.id}`} className="text-xs text-text-muted">
+              {a.reason}
+            </span>
+          </span>
+        )}
+        {a.keys !== undefined && (
+          <kbd aria-hidden className={cn(MENU_KEY, "ml-auto")}>
+            {a.keys}
+          </kbd>
+        )}
+      </Menu.Item>
+    )
+  function entries(list: readonly RowAction<T>[]) {
+    return list.flatMap((a) => (a.separated ? [<Menu.Separator key={`before-${a.id}`} className="my-1 h-px bg-border" />, entry(a)] : entry(a)))
+  }
   return (
     <MenuPopup {...popup} align="end">
-      {actions.map((a) => (
-        <Menu.Item
-          key={a.id}
-          className={cn(ITEM, a.appearance === "danger" && "text-status-danger", a.reason !== undefined && "py-1")}
-          data-appearance={a.appearance}
-          aria-label={a.reason === undefined ? undefined : a.label}
-          aria-describedby={a.reason === undefined ? undefined : `${reasonId}-${a.id}`}
-          disabled={a.disabled?.(data) || a.reason !== undefined}
-          onClick={() => a.run(data, popup.trigger.current)}
-        >
-          {a.reason === undefined ? (
-            a.label
-          ) : (
-            <span className="grid">
-              {a.label}
-              <span id={`${reasonId}-${a.id}`} className="text-xs text-text-muted">
-                {a.reason}
-              </span>
-            </span>
-          )}
-        </Menu.Item>
-      ))}
+      {entries(actions)}
     </MenuPopup>
   )
 }

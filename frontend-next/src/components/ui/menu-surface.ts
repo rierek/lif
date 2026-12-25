@@ -23,3 +23,6 @@ export const MENU_FIELD_INPUT = 'min-w-0 flex-1 bg-transparent py-1 text-sm text
 
 /** The last row of a panel (a reset or an add action), under a hairline. */
 export const MENU_FOOTER = 'mt-0.5 flex border-t border-border pt-0.5';
+
+/** A key as it is printed in a menu or a hint; no touch screen shows one. */
+export const MENU_KEY = 'min-w-5 shrink-0 rounded-sm border border-border-strong px-1 text-center font-mono text-xs text-text-muted pointer-coarse:hidden';

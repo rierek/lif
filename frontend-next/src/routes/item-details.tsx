@@ -8,6 +8,7 @@ import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DrawerSpine } from '@/components/ui/drawer-spine';
 import { SheetStack } from '@/components/ui/sheet-stack';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
+import { openParentIds } from '@/lib/scope';
 import { layoutSteps } from '@/lib/sheet-stack';
 import { useItemEdit } from '@/lib/use-item-edit';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
@@ -21,7 +22,7 @@ export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'edit
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
   /** What the item menu of a sheet asks of the page: Complete, Scrap, Delete (the page opens their dialogs) and "New child". */
-  verbs: Pick<ItemActionVerbs, 'complete' | 'scrap' | 'remove' | 'create'>;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'complete' | 'scrap' | 'remove' | 'create'>;
   /** The item whose edit form is open, or `null`; only the top step shows a form. */
   editing: string | null;
   /** The pencil of a sheet opens its form (`id`); Save, Discard or Cancel close it (`null`). */
@@ -80,7 +81,7 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
     <ItemSideSheet
       {...sheet}
       id={path[index]}
-      actions={itemActions(path[index], { ...verbs, create: workflow.type(rows.get(path[index])?.type ?? '').childTypes?.length === 0 ? undefined : verbs.create, archived: workflow.status(rows.get(path[index])?.status ?? '').archive, connection })}
+      actions={itemActions(path[index], { ...verbs, create: workflow.type(rows.get(path[index])?.type ?? '').childTypes?.length === 0 ? undefined : verbs.create, childless: !openParentIds(rows.values(), workflow).has(path[index]), archived: workflow.status(rows.get(path[index])?.status ?? '').archive, connection })}
       edit={index === top ? edit : undefined}
       // The host makes the sheet of an older step the newest first: only the top step holds a form.
       onEditingChange={(open) => onEditingChange(open ? path[index] : null)}

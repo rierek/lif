@@ -18,6 +18,13 @@ export type TextFieldProps = {
    * height of its column, at least 16rem.
    */
   fill?: boolean;
+  /**
+   * A text area that takes the height its flex column leaves, at least 8rem and at first that of `rows`; on a touch screen
+   * its text is 16 px, so that iOS does not zoom into it.
+   */
+  stretch?: boolean;
+  /** Takes no typing and no keyboard on a touch screen, and keeps its look: a text to read and to select. */
+  readOnly?: boolean;
   /** The box took the focus. */
   onFocus?: () => void;
   /** The box lost the focus. */
@@ -43,14 +50,14 @@ export type TextFieldProps = {
  * (`--control-height`, 44 px under a coarse pointer). A box that is off stays focusable and keeps its text (`readOnly` with
  * `aria-disabled`), so a focus inside it is not lost when a write pauses.
  */
-export function TextField({ value, onValueChange, rows, grow = false, fill = false, disabled = false, autoFocus = false, ...props }: TextFieldProps) {
+export function TextField({ value, onValueChange, rows, grow = false, fill = false, stretch = false, readOnly = false, disabled = false, autoFocus = false, ...props }: TextFieldProps) {
   const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   // A box opened on request starts with its text selected: the first key replaces it.
   useEffect(() => {
     if (autoFocus) box.current?.select();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the box mounts
-  const shared = { ...props, ref: box, value, readOnly: disabled, 'aria-disabled': disabled || undefined, autoFocus };
-  return rows || grow || fill ? (
+  const shared = { ...props, ref: box, value, readOnly: disabled || readOnly, 'aria-disabled': disabled || undefined, autoFocus };
+  return rows || grow || fill || stretch ? (
     // Where the browser cannot size a box to its text, the lines of the text set the rows.
     <textarea
       {...shared}
@@ -60,7 +67,8 @@ export function TextField({ value, onValueChange, rows, grow = false, fill = fal
         BOX,
         'py-2',
         grow && 'field-sizing-content max-h-48 min-h-(--control-height) resize-y',
-        fill && 'field-sizing-content max-h-[50dvh] min-h-32 @columns:max-h-none @columns:min-h-64 @columns:flex-1'
+        fill && 'field-sizing-content max-h-[50dvh] min-h-32 @columns:max-h-none @columns:min-h-64 @columns:flex-1',
+        stretch && 'min-h-32 grow resize-none pointer-coarse:text-base'
       )}
     />
   ) : (

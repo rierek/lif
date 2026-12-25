@@ -1,0 +1,56 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './copy-by-hand-dialog.stories';
+
+<Meta of={Stories} />
+
+# CopyByHandDialog
+
+## Purpose
+
+Shows the text of a Copy the browser refused, selected, so it can still be copied by hand.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  CopyByHandDialog["CopyByHandDialog (Molecule)"]:::self
+  Text["Text (Atom)"]
+  Text -->|"variant=body"| CopyByHandDialog
+  TextField["TextField (Atom)"]
+  TextField -->|"stretch=true, readOnly=true, aria-label=Text to copy"| CopyByHandDialog
+  CopyFlow["CopyFlow (Page)"]
+  CopyByHandDialog -->|"open=true"| CopyFlow
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Only after a refused write: a Copy that works shows a message and no dialog.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A modal dialog named "Copy by hand". The focus is in the text box "Text to copy" with the whole text selected; Escape or Close closes it.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

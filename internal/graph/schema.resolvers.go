@@ -1095,6 +1095,11 @@ func (r *queryResolver) Views(ctx context.Context) (*model.SavedViews, error) {
 	return savedViewsModel(set), nil
 }
 
+// CopyText is the resolver for the copyText field.
+func (r *queryResolver) CopyText(ctx context.Context, ids []string, format model.CopyFormat) (string, error) {
+	return r.CoreResolver.CopyText(ctx, ids, format)
+}
+
 // ItemChanged is the resolver for the itemChanged field.
 func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error) {
 	// Subscribe to item events from itemcore
@@ -1613,14 +1618,6 @@ func (r *subscriptionResolver) ItemCountsChanged(ctx context.Context, filters []
 	}()
 
 	return out, nil
-}
-
-// equalCount compares two counts; nil is a filter that cannot be answered.
-func equalCount(a, b *int) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
 }
 
 // Item returns ItemResolver implementation.

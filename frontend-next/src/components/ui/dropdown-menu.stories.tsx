@@ -12,7 +12,8 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger
+  DropdownMenuTrigger,
+  DropdownMenuSub
 } from './dropdown-menu';
 
 const run = fn();
@@ -156,6 +157,35 @@ export const varChoice: Story = {
     await expect(within(group).getByRole('menuitemradio', { name: 'System' })).toHaveAttribute('aria-checked', 'false');
     await userEvent.keyboard('{Escape}');
     // The axe check runs after the play: the menu is closed by then, with its focus guards gone.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  }
+};
+
+/** A row with a menu of its own (Copy in the item menu): the right arrow opens it, its rows print the key that does the same. */
+export const varSubmenu: Story = {
+  render: () => (
+    <div className="flex justify-end">
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<Button icon={EllipsisVertical} label="Actions" />} />
+        <DropdownMenuContent>
+          <DropdownMenuSub glyph={Copy} label="Copy">
+            <DropdownMenuItem keyHint="y i" onClick={run}>
+              Copy ID and title
+            </DropdownMenuItem>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    within(canvasElement).getByRole('button', { name: 'Actions' }).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await screen.findByRole('menu', {}, LAZY);
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Copy' })).toHaveFocus());
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Copy ID and title' })).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await expect(run).toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }
 };

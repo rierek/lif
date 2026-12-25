@@ -36,7 +36,7 @@ test.describe('command palette: checked rows', () => {
   test('acts on all checked rows; a value is one write of the bulk bar with its Undo', async ({ page, lif, app }) => {
     const ids = await two(lif, app, page);
     await expect(palette(page)).toHaveAccessibleDescription(/Acts on 2 selected items/);
-    await expect(palette(page).getByRole('group', { name: 'Item' }).getByRole('option')).toHaveText([/^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/]);
+    await expect(palette(page).getByRole('group', { name: 'Item' }).getByRole('option')).toHaveText([/^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/, /^Copy/]);
     await option(page, /^Set status/).click();
     await expect(option(page, /^draft/)).toContainText('changes 1 · already 1');
     await pick(page, /^in-progress/);
@@ -146,9 +146,9 @@ test.describe('command palette: checked rows', () => {
   test('says that other actions work on one item; typing one never leads elsewhere on Enter', async ({ page, lif, app }) => {
     await two(lif, app, page);
     await expect(palette(page)).toContainText('Other actions work on one item at a time.');
-    for (const name of ['delete', 'complete', 'scrap', 'copy']) {
+    for (const name of ['delete', 'complete', 'scrap', 'copy id']) {
       await field(page).fill(name);
-      await expect(palette(page).getByRole('option', { name: new RegExp(`^${name}`, 'i') })).toHaveAccessibleDescription('Works on one item at a time.');
+      await expect(palette(page).getByRole('option', { name: new RegExp(`^${name}(?! and)`, 'i') })).toHaveAccessibleDescription('Works on one item at a time.');
       await page.keyboard.press('Enter');
       await expect(palette(page)).toBeVisible();
       await expect(page).toHaveURL(/\/items/);

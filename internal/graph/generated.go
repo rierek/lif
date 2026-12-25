@@ -243,6 +243,7 @@ type ComplexityRoot struct {
 		AllFileChanges        func(childComplexity int, path *string) int
 		AllFileDiff           func(childComplexity int, filePath string, path *string) int
 		BranchStatus          func(childComplexity int, path *string) int
+		CopyText              func(childComplexity int, ids []string, format model.CopyFormat) int
 		CreateDefaults        func(childComplexity int) int
 		ExtraKeys             func(childComplexity int) int
 		FileChanges           func(childComplexity int, path *string) int
@@ -423,6 +424,7 @@ type QueryResolver interface {
 	CreateDefaults(ctx context.Context) (*model.CreateDefaults, error)
 	ListFiles(ctx context.Context, workspaceID *string, prefix string, limit *int) ([]*model.FileEntry, error)
 	Views(ctx context.Context) (*model.SavedViews, error)
+	CopyText(ctx context.Context, ids []string, format model.CopyFormat) (string, error)
 }
 type SubscriptionResolver interface {
 	ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error)
@@ -1517,6 +1519,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.BranchStatus(childComplexity, args["path"].(*string)), true
+	case "Query.copyText":
+		if e.ComplexityRoot.Query.CopyText == nil {
+			break
+		}
+
+		args, err := ec.field_Query_copyText_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.CopyText(childComplexity, args["ids"].([]string), args["format"].(model.CopyFormat)), true
 	case "Query.createDefaults":
 		if e.ComplexityRoot.Query.CreateDefaults == nil {
 			break
@@ -3492,6 +3505,28 @@ func (ec *executionContext) field_Query_branchStatus_args(ctx context.Context, r
 		return nil, err
 	}
 	args["path"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_copyText_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "ids",
+		func(ctx context.Context, v any) ([]string, error) {
+			return ec.unmarshalNID2ᚕstringᚄ(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["ids"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "format",
+		func(ctx context.Context, v any) (model.CopyFormat, error) {
+			return ec.unmarshalNCopyFormat2githubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCopyFormat(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["format"] = arg1
 	return args, nil
 }
 
@@ -8737,6 +8772,50 @@ func (ec *executionContext) fieldContext_Query_views(_ context.Context, field gr
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_copyText(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_copyText(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().CopyText(ctx, fc.Args["ids"].([]string), fc.Args["format"].(model.CopyFormat))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_copyText(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_copyText_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query___type(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -13343,6 +13422,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_views(ctx, field)
 				})
+		case "copyText":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_copyText(ctx, field)
+				})
 		case "__type":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___type(ctx, field)
@@ -14377,6 +14462,16 @@ func (ec *executionContext) marshalNConfigValue2ᚖgithubᚗcomᚋrierekᚋlif�
 		return graphql.Null
 	}
 	return ec._ConfigValue(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNCopyFormat2githubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCopyFormat(ctx context.Context, v any) (model.CopyFormat, error) {
+	var res model.CopyFormat
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNCopyFormat2githubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCopyFormat(ctx context.Context, sel ast.SelectionSet, v model.CopyFormat) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) marshalNCreateDefaults2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCreateDefaults(ctx context.Context, sel ast.SelectionSet, v *model.CreateDefaults) graphql.Marshaler {

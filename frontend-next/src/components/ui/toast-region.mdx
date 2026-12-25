@@ -28,6 +28,8 @@ flowchart LR
   ToastRegion["ToastRegion (Layout)"]:::self
   AppShell["AppShell (Layout)"]
   ToastRegion --> AppShell
+  CopyFlow["CopyFlow (Page)"]
+  ToastRegion --> CopyFlow
   Toast["Toast (Molecule)"]
   ToastRegion --> Toast
   classDef self stroke-width:3px

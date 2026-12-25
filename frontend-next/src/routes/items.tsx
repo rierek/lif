@@ -21,7 +21,7 @@ import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
-import { shareChecked } from '@/lib/bulk-selection';
+import { copyItems } from '@/lib/copy';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
@@ -125,9 +125,6 @@ export function ItemsPage() {
     setChecked(NONE);
   }
 
-  // The command palette acts on them as soon as they are checked, before the bar's code is there.
-  useEffect(() => shareChecked(roadmap ? [] : found.rows.filter((row) => checked.has(row.id))), [checked, roadmap, found.rows]);
-
   // Complete, Scrap and Delete: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog, and after a delete offers Undo.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
   const asking = (kind: ItemAsk['kind']) => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
@@ -156,7 +153,7 @@ export function ItemsPage() {
       {!short && 'New item'}
     </Button>
   );
-  const verbs = { complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
+  const verbs = { copy: copyItems, complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
   // another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.

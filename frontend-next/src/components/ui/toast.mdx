@@ -32,6 +32,8 @@ flowchart LR
   Text -->|"variant=body"| Toast
   ToastRegion["ToastRegion (Layout)"]
   ToastRegion --> Toast
+  CopyFlow["CopyFlow (Page)"]
+  Toast --> CopyFlow
   ItemActionFlow["ItemActionFlow (Page)"]
   Toast -->|"waits=first"| ItemActionFlow
   PaletteFlow["PaletteFlow (Page)"]

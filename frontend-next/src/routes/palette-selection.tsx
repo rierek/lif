@@ -14,6 +14,7 @@ import { itemWriter } from '@/lib/use-item-write';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
+import { copyRows } from './palette-copy';
 import { FIELD_GLYPH, heldBack, type Entry, type ItemStep, type PaletteItem } from './palette-item';
 
 const SHOWN_PARENTS = 50;
@@ -92,6 +93,10 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
     return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={FIELD_GLYPH[next]} />, off, hold: !!off, onRun: () => setStep(next) };
   });
 
+  // Copy reads only: it stays on while nothing can be written.
+  const copies = copyRows(selection?.rows.map((row) => row.id) ?? [], close);
+  actions.push({ id: 'item.copy', name: interaction('item.copy').label, other: interaction('copy.id').other, icon: <Icon glyph={Copy} />, keyHint: 'y', onRun: () => setStep('copy') });
+
   /** The actions of one item, found by name so that typing one says why it is not here. */
   const single: Entry[] = (
     [
@@ -109,6 +114,7 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
   const findable = (query: string): Entry[] => [
     ...actions,
     ...single,
+    ...(query.length < 2 ? [] : copies),
     ...(query.length < 2
       ? []
       : (['status', 'type', 'priority'] as const).flatMap((field) => valuesOf(field).map((value) => valueRow(field, value, `${interaction(`item.${field}`).label}: ${value}`))))
@@ -118,7 +124,10 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
   if (step && selection) {
     const label = interaction(`item.${step}`).label;
     const fits = (name: string) => matches(text, name);
-    if (step === 'status' || step === 'type' || step === 'priority') {
+    if (step === 'copy') {
+      const formats = copies.filter((entry) => fits(entry.name));
+      view = { step: { id: step, label, placeholder: 'Choose a format' }, heading: label, rows: formats, empty: formats.length ? undefined : `No format matches “${text}”.` };
+    } else if (step === 'status' || step === 'type' || step === 'priority') {
       const values = valuesOf(step).filter(fits).map((value) => valueRow(step, value, value));
       view = { step: { id: step, label, placeholder: `Choose a ${step}` }, heading: label, rows: values, empty: values.length ? undefined : `No ${step} matches “${text}”.` };
     } else if (step === 'tags') {

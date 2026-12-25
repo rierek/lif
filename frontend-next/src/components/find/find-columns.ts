@@ -16,7 +16,7 @@ const NO_BLOCKS: Blocks = { blocked: new Set(), blocking: new Set() };
 /**
  * The fields of an item the toolbar offers: Status, Type, Priority and Tags filter and sort; Blocked and Blocking (Yes or No) only filter; ID,
  * Title, Updated and Created only sort. `blocks` holds the IDs the server judges blocked and those that actively block another item.
- * The sort ids are the keys `lib/order.ts` knows (`updated`, `created`), plus `type` and `tags`, which the table sorts itself.
+ * The sort ids are keys `lib/order.ts` knows: the page sorts the list by them.
  * A value list is complete without a hit: the workflow names, and every tag of the store (`tags`).
  */
 export function findColumns(workflow: Workflow, tags: readonly string[], blocks: Blocks = NO_BLOCKS): Column<Row>[] {

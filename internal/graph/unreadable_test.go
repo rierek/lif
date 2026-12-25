@@ -1,0 +1,90 @@
+package graph
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/rierek/lif/pkg/itemgraph/model"
+)
+
+func TestWritesThatNeedAnUnreadableItemAreRefused(t *testing.T) {
+	ctx := context.Background()
+	title := "new"
+	tests := []struct {
+		name  string
+		write func(m MutationResolver, etag string) error
+	}{
+		{"update without ifMatch", func(m MutationResolver, _ string) error {
+			_, err := m.UpdateItem(ctx, "bad", model.UpdateItemInput{Title: &title})
+			return err
+		}},
+		{"update with ifMatch", func(m MutationResolver, etag string) error {
+			_, err := m.UpdateItem(ctx, "bad", model.UpdateItemInput{Title: &title, IfMatch: &etag})
+			return err
+		}},
+		{"delete", func(m MutationResolver, _ string) error {
+			_, err := m.DeleteItem(ctx, "bad", nil)
+			return err
+		}},
+		{"delete of an item it links to", func(m MutationResolver, _ string) error {
+			_, err := m.DeleteItem(ctx, "other", nil)
+			return err
+		}},
+		{"removal of a link it declares", func(m MutationResolver, _ string) error {
+			_, err := m.UpdateItem(ctx, "other", model.UpdateItemInput{RemoveBlocking: []string{"bad"}})
+			return err
+		}},
+		{"archive", func(m MutationResolver, _ string) error {
+			_, err := m.ArchiveItem(ctx, "bad")
+			return err
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resolver, core := setupTestResolver(t)
+			createTestItem(t, core, "other", "Other", "todo")
+			createTestItem(t, core, "third", "Third", "todo")
+			bad := createTestItem(t, core, "bad", "Bad", "todo")
+			bad.BlockedBy = []string{"other"}
+			if err := core.Update(bad, nil); err != nil {
+				t.Fatal(err)
+			}
+			etag := bad.ETag()
+
+			badFile := filepath.Join(core.Root(), bad.Path)
+			files := []string{badFile}
+			for _, id := range []string{"other", "third"} {
+				b, _ := core.Get(id)
+				files = append(files, filepath.Join(core.Root(), b.Path))
+			}
+			conflict := "---\ntitle: Bad\n<<<<<<< HEAD\nstatus: todo\n=======\nstatus: completed\n>>>>>>> other\n---\n"
+			if err := os.WriteFile(badFile, []byte(conflict), 0644); err != nil {
+				t.Fatal(err)
+			}
+			var before []string
+			for _, f := range files {
+				data, err := os.ReadFile(f)
+				if err != nil {
+					t.Fatal(err)
+				}
+				before = append(before, string(data))
+			}
+
+			err := tt.write(resolver.Mutation(), etag)
+			if err == nil || !strings.Contains(err.Error(), badFile) {
+				t.Errorf("error = %v, want one naming %s", err, badFile)
+			}
+			for i, f := range files {
+				if data, err := os.ReadFile(f); err != nil || string(data) != before[i] {
+					t.Errorf("%s changed: %q, %v", f, data, err)
+				}
+			}
+			if n := len(core.All()); n != 3 {
+				t.Errorf("store holds %d items, want 3", n)
+			}
+		})
+	}
+}

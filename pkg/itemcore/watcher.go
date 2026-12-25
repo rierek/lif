@@ -343,6 +343,10 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 		if c.mainPaths[id] != rel && !IsArchivedPath(cur.Path) {
 			continue
 		}
+		// Moved to a file that cannot be read: keep the last known state.
+		if moved := c.idFile(id); moved != "" && c.checkOverwrite(moved) != nil {
+			continue
+		}
 		c.removeItemLocked(id)
 		delete(c.mainPaths, id)
 		if c.searchIndex != nil {

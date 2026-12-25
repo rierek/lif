@@ -485,6 +485,11 @@ func (c *Core) readdLinkLocked(target string, l RemovedLink) bool {
 	if !ok {
 		return false
 	}
+	// Before from changes in memory: an unreadable file keeps its last state.
+	if err := c.readableLocked(from); err != nil {
+		c.logWarn("failed to restore link of %s to %s: %v", from.ID, target, err)
+		return false
+	}
 	switch l.Kind {
 	case "parent":
 		to := c.items[target]

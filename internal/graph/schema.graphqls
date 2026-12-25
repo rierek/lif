@@ -887,6 +887,8 @@ input ItemFilter {
   noBlockedBy: Boolean
   "Exclude items that inherit a terminal status (scrapped or completed) from an ancestor"
   excludeImplicitTerminal: Boolean
+  "Leave out the items of the archive directory. Without it the queries include them, while itemChanged leaves them out unless includeArchived is true"
+  excludeArchived: Boolean
   "Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error."
   descendantsOf: ID
   """

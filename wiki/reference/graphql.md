@@ -80,8 +80,11 @@ Main fields of `Item`:
 | Links | `hasBlocking`, `noBlocking`, `blockingId`, `hasBlockedBy`, `noBlockedBy`, `blockedById` |
 | Blocked state | `isBlocked`, `isExplicitlyBlocked`, `isImplicitlyBlocked`, `excludeImplicitTerminal` |
 | Eligibility | `eligibleParentFor`, `eligibleParentForType`, `eligibleLinkFor` |
+| Archive | `excludeArchived` |
 
 Set fields combine with AND; values inside one list are OR. The nested `children`, `blocking` and `blockedBy` fields ignore `search`.
+
+The queries include the items in `archive/`, while `itemChanged` leaves them out by default ([Subscriptions](#subscriptions)); `excludeArchived: true` leaves them out of `items`, `itemIds`, `itemIdsChanged`, the counts and the nested fields that take a filter.
 
 The eligibility fields let the server decide what a picker offers; they work in `items`, `itemIds` and `itemIdsChanged` and combine with `search`, which keeps the relevance order in `itemIds`:
 

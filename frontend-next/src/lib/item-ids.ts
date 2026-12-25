@@ -1,5 +1,6 @@
 import { ItemIdsDocument, type ItemFilter } from '@/graphql/writes/generated';
 import { client } from '@/lib/client';
+import { unarchived } from '@/lib/query-ids';
 
 /** The IDs of the items a filter selects, in the server's order: one query, no subscription. */
 export type FetchIds = (filter: ItemFilter, signal?: AbortSignal) => Promise<readonly string[]>;
@@ -9,7 +10,7 @@ export class FilterRefused extends Error {}
 
 /** Asks the server once. A filter it refuses (an unknown ID, a search text it cannot read) throws its message. */
 export const fetchItemIds: FetchIds = async (filter, signal) => {
-  const query = client.query(ItemIdsDocument, { filter }, { requestPolicy: 'network-only' });
+  const query = client.query(ItemIdsDocument, { filter: unarchived(filter) }, { requestPolicy: 'network-only' });
   // urql puts its own signal on the fetch: only ending the subscription stops the request.
   const { data, error } = await new Promise<Awaited<ReturnType<typeof query.toPromise>>>((resolve, reject) => {
     signal?.throwIfAborted();

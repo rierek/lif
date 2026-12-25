@@ -94,6 +94,8 @@ export type ItemFilter = {
   eligibleParentFor?: Array<string | number> | null | undefined;
   /** Include only the items that may become the parent of a new item of this type (the type rule and the archive rule of eligibleParentFor, nothing to exclude). An unknown type counts as the lowest rank, as everywhere else. */
   eligibleParentForType?: string | null | undefined;
+  /** Leave out the items of the archive directory. Without it the queries include them, while itemChanged leaves them out unless includeArchived is true */
+  excludeArchived?: boolean | null | undefined;
   /** Exclude items that inherit a terminal status (scrapped or completed) from an ancestor */
   excludeImplicitTerminal?: boolean | null | undefined;
   /** Exclude items with these priorities */

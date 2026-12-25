@@ -131,7 +131,7 @@ func (r *CoreResolver) ValidateCreateInput(input model.CreateItemInput) error {
 			return itemcore.Invalid("prefix %q is not configured: list it in %s.extra_prefixes (allowed: %q)", *input.Prefix, cfg.SectionKey(), cfg.AllowedPrefixes())
 		}
 	}
-	return nil
+	return ValidateExtra(input.SetExtra, nil)
 }
 
 // validateUpdateInput checks the fields an update actually supplies. Fields the

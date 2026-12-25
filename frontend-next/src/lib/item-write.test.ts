@@ -102,6 +102,33 @@ function setup() {
   return { store, drafts, writer, updateItem, answer, refuse, foreign, live, flush };
 }
 
+describe('a removed link that only the other file declares', () => {
+  const declaring = () => {
+    const t = setup();
+    const other = (blockedByIds: string[]) => {
+      t.store.push({ type: ChangeType.Updated, itemId: 'x-2', item: row({ id: 'x-2', etag: `o${blockedByIds.length}`, blockedByIds }) });
+      t.flush();
+    };
+    other(['x-1']);
+    t.writer.edit('x-1', { removeBlocking: ['x-2'] });
+    return { ...t, other };
+  };
+
+  it('is unsaved, and a change of the own file on disk is a conflict that names it', () => {
+    const t = declaring();
+    t.writer.subscribe(() => {});
+    expect(t.writer.unsaved('x-1')).toBe(true);
+    t.foreign({ title: 'theirs' });
+    expect(t.writer.view('x-1')).toEqual({ state: 'conflict', differences: [{ field: 'blocking', disk: 'x-2', pending: '' }] });
+  });
+
+  it('is done once the other file drops it', () => {
+    const t = declaring();
+    t.other([]);
+    expect(t.writer.unsaved('x-1')).toBe(false);
+  });
+});
+
 describe('writer', () => {
   it('sends the draft with the base etag and reports saving, then idle', async () => {
     const t = setup();

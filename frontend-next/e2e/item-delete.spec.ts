@@ -169,7 +169,7 @@ test.describe('delete', () => {
     // The menu code loads on its first use, from the server: open the menu once before the server goes.
     await app.items.rowMenu('Held item').click();
     await expect(app.items.menuEntry('Delete')).toBeEnabled();
-    await app.page.keyboard.press('Escape');
+    await app.items.closeMenu();
     await expect(app.page.getByRole('menu')).toHaveCount(0);
     await lif.stopServer();
     await expect(app.connection.root()).toHaveAttribute('data-state', 'stale');

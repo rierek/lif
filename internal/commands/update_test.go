@@ -718,3 +718,27 @@ func TestUpdateCmdIfMatchTakesOneID(t *testing.T) {
 		t.Errorf("beans-test1 status = %q, want todo", got)
 	}
 }
+
+// beans-5unw: one `lif update` turns a link around, also when only the file of
+// the other item declares it.
+func TestUpdateCmdTurnsALinkAround(t *testing.T) {
+	b := setupUpdateTest(t)
+	resetUpdateFlags(t)
+	other := &item.Item{ID: "beans-other", Slug: "other", Title: "Other", Status: "todo", Type: "task", Blocking: []string{b.ID}}
+	if err := core.Create(other); err != nil {
+		t.Fatalf("core.Create() error = %v", err)
+	}
+	oldAdd, oldRemove := updateBlocking, updateRemoveBlockedBy
+	t.Cleanup(func() { updateBlocking, updateRemoveBlockedBy = oldAdd, oldRemove })
+	updateBlocking, updateRemoveBlockedBy = []string{other.ID}, []string{other.ID}
+
+	if err := updateCmd.RunE(updateCmd, []string{b.ID}); err != nil {
+		t.Fatalf("updateCmd.RunE() error = %v", err)
+	}
+
+	got, _ := core.Get(b.ID)
+	there, _ := core.Get(other.ID)
+	if len(got.Blocking) != 1 || got.Blocking[0] != other.ID || len(there.Blocking) != 0 {
+		t.Errorf("%s blocks %v and %s blocks %v, want only the first to block", b.ID, got.Blocking, other.ID, there.Blocking)
+	}
+}

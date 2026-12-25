@@ -217,6 +217,38 @@ func (r *CoreResolver) removedEdges(id string, input model.UpdateItemInput) []it
 	return edges
 }
 
+// withoutRemoved is r as the checks of input on item id read the store: a
+// projection without the links input removes, also those only the file of the
+// other item declares. With nothing to remove or to check it is r itself.
+func (r *CoreResolver) withoutRemoved(id string, input model.UpdateItemInput) *CoreResolver {
+	edges := r.removedEdges(id, input)
+	if len(edges) == 0 || input.Parent == nil && input.Type == nil && input.AddBlocking == nil && input.AddBlockedBy == nil {
+		return r
+	}
+	view := &CoreResolver{Core: r.Core.Projection()}
+	view.projectRemovals(id, edges, nil)
+	return view
+}
+
+// projectRemovals takes edges, which item id is about to drop, out of the other
+// items of the projection r reads, except from those in skip.
+func (r *CoreResolver) projectRemovals(id string, edges []itemcore.BlockingEdge, skip []string) {
+	for _, e := range edges {
+		other := e.Waiting
+		if e.Waiting == id {
+			other = e.Blocker
+		}
+		if slices.Contains(skip, other) {
+			continue
+		}
+		if o, err := r.Core.Get(other); err == nil {
+			o.BlockedBy = slices.DeleteFunc(o.BlockedBy, func(x string) bool { return x == e.Blocker && other == e.Waiting })
+			o.Blocking = slices.DeleteFunc(o.Blocking, func(x string) bool { return x == e.Waiting && other == e.Blocker })
+			r.Core.Project(o)
+		}
+	}
+}
+
 // removeOtherSides removes edges, which item id no longer declares, from the
 // file of the other item when that declares them, except from the items in
 // skip. It runs after the write of id, so a failed write leaves the other file

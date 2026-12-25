@@ -12,11 +12,13 @@ import {
   SetViewsDocument,
   UpdateItemDocument,
   UpdateItemsDocument,
+  type CreateItemInput,
   type ItemRowFragment,
   type SavedViewsAllFragment
 } from '@/graphql/writes/generated';
 import type { Connection } from '@/lib/connection';
 import type { ItemPatch } from '@/lib/live-store';
+import { refusalText } from '@/lib/refusal';
 
 /** The server refused a write because the item changed since the etag was read (`extensions.code` CONFLICT). Never retried. */
 export class ConflictError extends Error {
@@ -70,12 +72,12 @@ export interface ItemChange {
 
 /**
  * The item writes of the UI. Every method takes the etag of the row the change is based on and sends it as `ifMatch`.
- * `createItem` takes no `ifMatch`: a new item has no file to compare. The UI creates only a parent for the bulk bar.
+ * `createItem` takes no `ifMatch`: a new item has no file to compare.
  */
 export interface Mutator {
   updateItem(id: string, etag: string, patch: ItemPatch): Promise<ItemRowFragment>;
-  /** Creates an item. `title` and `type` are all the bar sends; the server sets the rest. */
-  createItem(input: { title: string; type: string }): Promise<ItemRowFragment>;
+  /** Creates an item with all its fields in one write; the server sets what the input leaves out. */
+  createItem(input: CreateItemInput): Promise<ItemRowFragment>;
   /** Several items in one call. A refusal writes nothing; a failed write stops the rest. Both fail with a `BatchError`. */
   updateItems(changes: readonly ItemChange[]): Promise<ItemRowFragment[]>;
   /** Completes the item; the server writes the status and the summary section. `commit` is a git ref, empty for none. */
@@ -113,16 +115,17 @@ export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | un
   const first = error.graphQLErrors[0];
   const code = first?.extensions?.code;
   const batch = batchOf(first?.extensions);
-  if (batch) throw new BatchError(first.message, typeof code === 'string' ? code : undefined, ...batch);
+  if (batch) throw new BatchError(refusalText(first.message), typeof code === 'string' ? code : undefined, ...batch);
   if (code === 'CONFLICT') throw new ConflictError(first.message);
-  throw new WriteError(first?.message ?? error.message, typeof code === 'string' ? code : undefined);
+  throw new WriteError(refusalText(first?.message ?? error.message), typeof code === 'string' ? code : undefined);
 }
 
 /** The lists `updateItems` puts into `extensions`, or `undefined` for any other error. */
 function batchOf(extensions: Record<string, unknown> | undefined): [BatchFailure[], { id: string; etag: string }[], string[]] | undefined {
   if (!Array.isArray(extensions?.failures)) return undefined;
   const list = (value: unknown) => (Array.isArray(value) ? value : []);
-  return [list(extensions.failures), list(extensions.written), list(extensions.skipped)];
+  const failures = list(extensions.failures).map((failure: BatchFailure) => ({ ...failure, message: refusalText(failure.message) }));
+  return [failures, list(extensions.written), list(extensions.skipped)];
 }
 
 export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mutator {

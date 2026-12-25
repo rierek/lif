@@ -62,6 +62,10 @@ flowchart LR
   Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   Button -->|"type=submit, appearance=primary"| ItemCloseDialog
+  ItemCreate["ItemCreate (Page)"]
+  Button -->|"appearance=link"| ItemCreate
+  ItemCreateForm["ItemCreateForm (Organism)"]
+  Button -->|"appearance=link, appearance=primary"| ItemCreateForm
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]
   Button -->|"appearance=danger"| ItemDeleteDialog
   ItemEditForm["ItemEditForm (Organism)"]
@@ -69,9 +73,11 @@ flowchart LR
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
   Items["Items (Page)"]
-  Button -->|"label=Help (?), aria-keyshortcuts=?"| Items
+  Button -->|"appearance=primary, label=New item, aria-keyshortcuts=n"| Items
   ItemSideSheet["ItemSideSheet (Organism)"]
   Button -->|"size=small, label=Edit item"| ItemSideSheet
+  ItemsList["ItemsList (Page)"]
+  Button -->|"appearance=primary"| ItemsList
   LoadFailed["LoadFailed (Molecule)"]
   Button -->|"appearance=outline"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
@@ -79,11 +85,13 @@ flowchart LR
   PaletteItem["PaletteItem (Page)"]
   Button -->|"appearance=outline, size=small"| PaletteItem
   ParentField["ParentField (Molecule)"]
-  Button -->|"appearance=link, size=small, label=Remove parent"| ParentField
+  Button -->|"appearance=link, size=small, appearance=outline"| ParentField
   Popover["Popover (Molecule)"]
   Button -->|"appearance=ghost"| Popover
   ReadyToggle["ReadyToggle (Molecule)"]
   Button -->|"label=Ready"| ReadyToggle
+  RelationField["RelationField (Molecule)"]
+  Button -->|"appearance=link, size=small, appearance=outline"| RelationField
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
   SavedViewBar["SavedViewBar (Molecule)"]

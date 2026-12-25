@@ -18,6 +18,8 @@ export interface Column<T> {
   order?: readonly string[]
   /** Width in px in a `virtual` table, which lays out its columns fixed. Columns without it share the rest equally, so give every column a width but the one that should take the rest (the title). Ignored in a table that is not `virtual`. */
   width?: number
+  /** A glyph in the column head instead of the title, for a column as narrow as its glyph cells (about 40 px). `title` stays the accessible name of the header button and is its tooltip; while the column is sorted the arrow takes the place of the glyph. */
+  headGlyph?: ReactNode
   /** Hidden in the initial view; see `initialView`. */
   hidden?: boolean
   /** The cell content; without it the value is the text. */

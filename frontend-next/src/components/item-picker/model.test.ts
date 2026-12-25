@@ -43,4 +43,6 @@ test('the line about what is left out counts live items minus the eligible set',
   expect(leftOut(300, 120)).toContain('Not shown: 180 items that cannot hold this item');
   expect(leftOut(5, 4)).toContain('Not shown: 1 item that');
   expect(leftOut(3, 3)).toContain('Not shown: 0 items');
+  // An item that does not exist yet has no descendants.
+  expect(leftOut(3, 2, 0)).toContain('cannot hold a new item (type rules, finished items)');
 });

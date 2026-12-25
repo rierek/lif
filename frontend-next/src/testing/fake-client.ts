@@ -173,8 +173,20 @@ function answer(name: string, variables: Record<string, unknown>): object {
       return { [name === 'CompleteItem' ? 'completeItem' : 'scrapItem']: next };
     }
     case 'CreateItem': {
-      const { input } = variables as { input: { title: string; type: string } };
-      const made = { ...items[0]!, id: `demo-n${rows.length}`, title: input.title, type: input.type, parentId: null, tags: [], blockingIds: [], blockedByIds: [], etag: 'new' };
+      const { input } = variables as { input: { title: string; type: string; status?: string; priority?: string; parent?: string; tags?: string[]; blocking?: string[]; blockedBy?: string[] } };
+      const made = {
+        ...items[0]!,
+        id: `demo-n${rows.length}`,
+        title: input.title,
+        type: input.type,
+        status: input.status ?? workflow.createDefaults.status,
+        priority: input.priority ?? '',
+        parentId: input.parent ?? null,
+        tags: input.tags ?? [],
+        blockingIds: input.blocking ?? [],
+        blockedByIds: input.blockedBy ?? [],
+        etag: 'new'
+      };
       setRows([...rows, made]);
       return { createItem: made };
     }

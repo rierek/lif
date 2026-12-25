@@ -19,6 +19,12 @@ describe('conflictBannerProps', () => {
     expect([keepMine, reload].map((fn) => fn.mock.calls.length)).toEqual([1, 1]);
   });
 
+  it('names linked items by their title, under the labels of the form', () => {
+    const view = { state: 'conflict', differences: [{ field: 'blocked by', disk: '', pending: 'x-1, x-2' }] } as const;
+    const banner = conflictBannerProps({ ...view, differences: [...view.differences] }, { keepMine: vi.fn(), reload: vi.fn() }, [], undefined, (id) => (id === 'x-1' ? 'First' : id));
+    expect(banner!.differences).toEqual([{ key: 'blocked by', label: 'Blocked by', disk: '', pending: 'First, x-2' }]);
+  });
+
   it('shows no banner for any other state', () => {
     const actions = { keepMine: vi.fn(), reload: vi.fn() };
     for (const view of [{ state: 'idle' }, { state: 'saving' }, { state: 'failed', message: 'x' }, { state: 'gone', patch: {} }] as const) {

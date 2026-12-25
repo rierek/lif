@@ -52,6 +52,20 @@ export function settledBy(row: Row, patch: ItemPatch): boolean {
   );
 }
 
+/**
+ * `row` with the links `patch` removes that only the other item's file lists. A link counts whichever of the two files declares it,
+ * so such a removal is not done as long as the other row lists it.
+ */
+function linked(row: Row, patch: ItemPatch, rows: ReadonlyMap<string, Row>): Row {
+  if (!patch.removeBlocking && !patch.removeBlockedBy) return row;
+  const theirs = (removed: ItemPatch['removeBlocking'], list: 'blockingIds' | 'blockedByIds') => (removed ?? []).filter((id) => rows.get(id)?.[list].includes(row.id));
+  return {
+    ...row,
+    blockingIds: unique([...row.blockingIds, ...theirs(patch.removeBlocking, 'blockedByIds')]),
+    blockedByIds: unique([...row.blockedByIds, ...theirs(patch.removeBlockedBy, 'blockingIds')])
+  };
+}
+
 /** One field the patch changes: its value on disk and the value the person wants. */
 export interface Difference {
   field: string;
@@ -193,6 +207,8 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     return s;
   };
   const row = (id: string) => store.getSnapshot().rows.get(id);
+  /** The row a pending `patch` is judged against. */
+  const against = (r: Row, patch: ItemPatch) => linked(r, patch, store.getSnapshot().rows);
   const notify = () => listeners.forEach((fn) => fn());
 
   /** What the server holds and the row does not show yet: it ends with the first change of the row. */
@@ -207,7 +223,8 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     if (draft && !r) return { state: 'gone', patch: draft.patch };
     if (s.failure) return { state: 'failed', message: s.failure.message, ...(s.failure instanceof NoAnswerError && { unanswered: true as const }) };
     if (!draft || !r || isEmpty(draft.patch)) return IDLE;
-    if (moved(id, s, r, draft) && !settledBy(r, draft.patch)) return { state: 'conflict', differences: differences(r, draft.patch) };
+    const full = against(r, draft.patch);
+    if (moved(id, s, r, draft) && !settledBy(full, draft.patch)) return { state: 'conflict', differences: differences(full, draft.patch) };
     return IDLE;
   }
 
@@ -218,7 +235,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       if (!landedOf(id, s)) s.landed = undefined;
       if (s.extra && r && !s.extra.before.includes(r.etag)) s.extra.reached = true;
       const draft = drafts.get(id);
-      if (!draft || !r || s.inflight || !moved(id, s, r, draft) || !settledBy(r, draft.patch)) continue;
+      if (!draft || !r || s.inflight || !moved(id, s, r, draft) || !settledBy(against(r, draft.patch), draft.patch)) continue;
       s.conflicted = false;
       drafts.discard(id);
     }
@@ -332,7 +349,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
       // The change of a click on its way (a ticked box and what was clicked behind it) is nobody's to save.
       const patch = draft && (s?.inflight && s.dropping ? rest(s.waiting, s.clicked ?? NO_PATCH) : draft.patch);
       if (!patch || isEmpty(patch)) return false;
-      return !r || !settledBy(applyPatch(r, (s && landedOf(id, s)?.patch) ?? NO_PATCH), patch);
+      return !r || !settledBy(applyPatch(against(r, patch), (s && landedOf(id, s)?.patch) ?? NO_PATCH), patch);
     },
     subscribe(fn) {
       listeners.add(fn);

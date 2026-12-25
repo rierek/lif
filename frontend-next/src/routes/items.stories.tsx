@@ -120,6 +120,17 @@ export const stateRoadmapNoMatches: Story = {
   }
 };
 
+/** The form of a new item (`new=1`) at the whole width; "Create" opens the item it made. */
+export const stateNewItem: Story = {
+  parameters: { app: { url: '/items?new=1' } },
+  play: async () => {
+    const form = await screen.findByRole('form', { name: 'New item' }, LAZY);
+    await userEvent.type(within(form).getByRole('textbox', { name: 'Title' }), 'Export the list as CSV');
+    await userEvent.click(within(form).getByRole('button', { name: 'Create' }));
+    await screen.findByRole('dialog', { name: 'Export the list as CSV' }, LAZY);
+  }
+};
+
 /** A search that finds nothing in the List: the headline, the search text with the number of items searched, and one action. */
 export const stateNoMatches: Story = {
   parameters: { app: { url: '/items?q=zzz-nothing' } },

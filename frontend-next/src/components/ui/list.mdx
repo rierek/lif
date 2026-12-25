@@ -30,6 +30,8 @@ flowchart LR
   List -->|"label=Items that link to it, label=Attachments"| DeleteImpact
   ItemContent["ItemContent (Organism)"]
   List --> ItemContent
+  RelationField["RelationField (Molecule)"]
+  List --> RelationField
   TagList["TagList (Molecule)"]
   List -->|"direction=row, label=Tags"| TagList
   TagPicker["TagPicker (Molecule)"]

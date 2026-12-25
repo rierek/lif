@@ -42,13 +42,13 @@ type MarkdownToolbarProps = {
   media?: { count: number; labels: MarkdownMediaCommandLabels & { mediaButton: string } }
 }
 
-const focusRing = "outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
 const buttonClass = `inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0 text-sm text-text hover:bg-inset aria-pressed:bg-brand-soft aria-pressed:ring-1 aria-pressed:ring-brand aria-pressed:ring-inset data-disabled:cursor-default data-disabled:opacity-60 data-popup-open:bg-inset ${focusRing}`
 const popupClass = "z-50 min-w-40 rounded-md border border-border bg-popover p-1 text-sm text-text shadow-md outline-none"
 const itemClass =
   "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 outline-none select-none data-highlighted:bg-brand-soft data-disabled:opacity-60 aria-[current=true]:font-medium"
 const inputClass =
-  "h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-canvas px-2 text-sm text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring aria-invalid:border-status-danger"
+  "h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-canvas px-2 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring aria-invalid:border-status-danger"
 const textButtonClass = `h-8 shrink-0 cursor-pointer rounded-md border border-border-strong bg-transparent px-3 text-sm text-text hover:bg-inset ${focusRing}`
 
 // 24-unit line icons. They carry no text: the name of a button is its label.

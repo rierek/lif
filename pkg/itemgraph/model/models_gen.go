@@ -155,6 +155,10 @@ type ConfigValue struct {
 	// the project file (an empty list means top level only); null lets the rank
 	// rule decide.
 	AllowedParents []string `json:"allowedParents,omitempty"`
+	// Types: the types an item of this type may hold, in config order, by the same
+	// rule that accepts or refuses a parent; empty means it can have no children.
+	// Null for statuses and priorities.
+	ChildTypes []string `json:"childTypes,omitempty"`
 }
 
 // What a create form starts with. `priority` is the one the sorter counts an item
@@ -188,6 +192,8 @@ type CreateItemInput struct {
 	BlockedBy []string `json:"blockedBy,omitempty"`
 	// ID prefix for this item: the configured prefix or an entry of extra_prefixes; any other prefix is refused
 	Prefix *string `json:"prefix,omitempty"`
+	// Extra keys to write; reserved front matter fields are refused
+	SetExtra []*ExtraKeyInput `json:"setExtra,omitempty"`
 }
 
 // An extra front matter key to write, with its string value

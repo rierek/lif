@@ -85,7 +85,7 @@ export interface DataTableProps<T> {
   rows: readonly T[]
   columns: readonly Column<T>[]
   rowKey: (row: T) => string
-  /** The step of the surface ladder of a row that stands out, a group heading say; the other rows stay on the page tone. */
+  /** The step of the surface ladder of a row that stands out, a group heading say (its cells do not cut their text: a heading runs on into the empty cells beside it); the other rows stay on the page tone. */
   rowSurface?: (row: T) => "shell" | "group" | undefined
   /** Controlled. The table changes it only through `onViewChange`; the host keeps it. */
   view: TableView
@@ -169,7 +169,7 @@ type Rec<T> = T & object
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
 const BUTTON = cn("rounded-md border border-border-strong px-3 py-1.5 text-sm text-text hover:bg-inset", FOCUS)
 /** The narrowest a column without a `width` may get in a virtual table, in px. Below it the table keeps its width and the scroll area scrolls sideways. */
-const MIN_REST = 160
+const MIN_REST = 80
 /** The row-actions column of a virtual table, in px: the 32 px button and 4 px of padding on each side. */
 const ACTIONS_WIDTH = 40
 /** The checkbox column, in px: the 16 px box and 12 px of padding on each side. */
@@ -240,16 +240,30 @@ function HeaderMenu<T>({
   onView: (view: TableView) => void
 }) {
   const { mod, props, popup } = useMenuTrigger(loadTableMenus)
+  const glyph = column.headGlyph !== undefined
+  const arrow = sort.desc !== null && <Arrow desc={sort.desc} />
+  // Over a head glyph the dot takes no width: beside it, with a sort key, it does not fit a 40 px column.
+  const dot = chosen.length > 0 && <span aria-hidden data-filtered className={cn("size-1.5 shrink-0 rounded-full bg-brand", glyph && "absolute -top-0.5 -right-1")} />
   return (
     <>
       <button
         {...props}
         aria-label={labels.columnMenu(column.title, chosen.length > 0, sort.desc === null ? null : { desc: sort.desc, rank: sort.rank })}
-        className={cn("-mx-1.5 -my-0.5 inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", FOCUS)}
+        title={column.headGlyph === undefined ? undefined : column.title}
+        className={cn("-mx-1.5 -my-0.5 inline-flex min-h-5 max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", glyph && "max-w-none gap-0.5", FOCUS)}
       >
-        <span className="truncate">{column.title}</span>
-        {chosen.length > 0 && <span aria-hidden className="size-1.5 rounded-full bg-brand" />}
-        {sort.desc !== null && <Arrow desc={sort.desc} />}
+        {glyph ? (
+          <span aria-hidden className="relative inline-flex h-4 shrink-0 items-center">
+            {arrow || column.headGlyph}
+            {dot}
+          </span>
+        ) : (
+          <>
+            <span className="truncate">{column.title}</span>
+            {dot}
+            {arrow}
+          </>
+        )}
         {/* Generated content: the rank is in the button name, not in its visible text, which axe `label-content-name-mismatch` compares with the name. */}
         {sort.rank !== null && <span aria-hidden data-rank={sort.rank} className="tabular-nums after:content-[attr(data-rank)]" />}
       </button>
@@ -305,6 +319,8 @@ function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data, qui
         tabIndex={tabIndex}
         className={cn(
           "grid size-8 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset",
+          // Under a coarse pointer the hit area is 44 by 44 px: down into the 45 px row and into the cell's padding, moving nothing.
+          "pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:top-0 pointer-coarse:after:-bottom-3 pointer-coarse:after:-left-2 pointer-coarse:after:-right-1",
           // Quiet: only on a hovered row, a row with focus inside, the open row, or while its menu is open. Where nothing hovers (touch) it stays.
           quiet && "[@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-aria-[current=true]/row:opacity-100 data-popup-open:opacity-100",
           FOCUS
@@ -450,7 +466,7 @@ function BodyRow<T>({
         {row.getVisibleCells().map((cell, index) => {
           const column = columns.get(cell.column.id)!
           return (
-            <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
+            <td key={cell.id} id={index === 0 ? `${ids}-name` : undefined} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && !surface && "overflow-hidden text-ellipsis", (height !== undefined || column.scale === "time") && "whitespace-nowrap")}>
               {column.cell ? column.cell(data) : String(cell.getValue() ?? "")}
             </td>
           )

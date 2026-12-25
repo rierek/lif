@@ -24,12 +24,12 @@ The items below are copies of the frontend kit (FEK), taken at the FEK commit in
 | `surface`           | `src/components/ui/surface.tsx`               | `67f6bee`  |
 | `drawer`            | `src/components/ui/drawer.tsx`                | `250b1b9`  |
 | `dialog`            | `src/components/dialog/`                      | `63c1748`  |
-| `combobox`          | `src/components/combobox/`                    | `250b1b9`  |
-| `markdown`          | `src/components/markdown/`                    | `63c1748`  |
-| `markdown-editor`   | `src/components/markdown-editor/`             | `63c1748`  |
+| `combobox`          | `src/components/combobox/`                    | `284d842`  |
+| `markdown`          | `src/components/markdown/`                    | `284d842`  |
+| `markdown-editor`   | `src/components/markdown-editor/`             | `284d842`  |
 | `media`             | `src/components/media/`                       | `63c1748`  |
 | `command-palette`   | `src/components/command-palette/`             | `51be2c2`  |
-| `data-table`        | `src/components/data-table/`                  | `7ea35d9`  |
+| `data-table`        | `src/components/data-table/`                  | `709a4f0`  |
 | `data-view`         | `src/components/data-view/`                   | `67f6bee`  |
 | `data-view-toolbar` | `src/components/data-view-toolbar/`           | `67f6bee`  |
 | `theme-control`     | `src/components/theme-control/theme-store.ts` | `67f6bee`  |
@@ -56,11 +56,14 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 - `data-table.tsx`: `checkMixed`, the mixed state of a box that stands for several rows (the status headings of the items table); upstream proposal.
 - `data-table.tsx`: the row actions button stays `size-8` under a coarse pointer. The FEK `pointer-coarse:size-11` does not fit the 40 px actions column and makes a phone list scroll sideways; upstream bug.
 - `data-table.tsx`: a row actions button that shows on hover (`actionsOnHover`) also shows on the open row; upstream proposal.
+- `data-table.tsx`: `MIN_REST` is 80, not 160, and the cells of a row that stands out (a group heading) do not cut their text, so the narrow list beside a drawer keeps the status and the row menu and a heading runs on into the empty cells; upstream proposal.
 - `data-table.tsx`, checked rows (upstream proposals): a grid with boxes is `aria-multiselectable` and `aria-selected` marks the checked rows, the open row has `aria-current`; `checkInRange` keeps a Shift range off group boxes; the head box is mixed while a group box is; a hovered row with boxes is on `group`, a checked one on `inset`; the checkbox column is 44 px and each box a 44 px target under a coarse pointer.
 
 `data-table/menu-trigger.ts` and `data-view-toolbar/lazy-popup.ts` report a menu that cannot be loaded (`reportLoadFailed`), where the kit only closes it; upstream proposal.
 
 `combobox` has two lif-only props: `popupAnchor`, the element the list opens below, so a panel's last row stays in reach, and `defaultOpen`, for a box opened by a button ("Add key").
+
+`data-view`: the state has `ready` (URL `ready=1`, only rows that are ready to work on) in place of the kit's `blocked` and `blocking`.
 
 The toolbar's popup texts (`POPOVER_LABELS`) sit in `data-view-toolbar-popovers.tsx`, not in the default labels of the entry file, so they stay out of the first load.
 

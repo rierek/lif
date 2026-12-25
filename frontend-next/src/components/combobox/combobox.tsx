@@ -80,7 +80,7 @@ class Create {
 }
 
 const inputClass =
-  "h-9 w-full min-w-0 rounded-md border border-border-strong bg-canvas px-3 text-sm text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-disabled:opacity-60"
+  "h-9 w-full min-w-0 rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-disabled:opacity-60"
 const popupClass =
   "flex max-h-(--available-height) w-(--anchor-width) min-w-48 flex-col overflow-hidden rounded-md border border-border bg-popover text-sm text-text shadow-md outline-none"
 const chipsClass =

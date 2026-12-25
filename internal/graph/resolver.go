@@ -163,6 +163,12 @@ func typeValues(cfg *config.Config) []*model.ConfigValue {
 		if t.Parents != nil {
 			v.AllowedParents = append([]string{}, t.Parents...)
 		}
+		v.ChildTypes = []string{}
+		for _, child := range list {
+			if itemcore.IsValidParent(cfg, child.Name, t.Name) {
+				v.ChildTypes = append(v.ChildTypes, child.Name)
+			}
+		}
 		out[i] = v
 	}
 	return out

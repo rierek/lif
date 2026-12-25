@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Row } from './live-store';
-import { byName, matches, orderHits } from './palette';
+import { byName, matches, orderHits, parseAdd } from './palette';
 
 const row = (id: string, title: string) => ({ id, title }) as Row;
 
@@ -20,5 +20,16 @@ describe('palette matching', () => {
     const hits = [row('demo-a1', 'Other'), row('demo-b2', 'The m1z8 limit'), row('demo-m1z8', 'Rate'), row('demo-c3', 'Also')];
     expect(orderHits(hits, 'm1z8').map((hit) => hit.id)).toEqual(['demo-m1z8', 'demo-b2', 'demo-a1', 'demo-c3']);
     expect(orderHits(hits, 'DEMO-M1Z8')[0]!.id).toBe('demo-m1z8');
+  });
+});
+
+describe('create by name', () => {
+  it('reads the title and, if one is named, the type', () => {
+    expect(parseAdd('add: Fix login')).toEqual({ type: null, title: 'Fix login' });
+    expect(parseAdd('add:bug Fix login')).toEqual({ type: 'bug', title: 'Fix login' });
+    expect(parseAdd('ADD: “Fix login”')).toEqual({ type: null, title: 'Fix login' });
+    expect(parseAdd('add:bug')).toEqual({ type: 'bug', title: '' });
+    expect(parseAdd('add:')).toEqual({ type: null, title: '' });
+    expect(parseAdd('add a task')).toBeNull();
   });
 });

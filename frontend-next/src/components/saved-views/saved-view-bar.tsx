@@ -68,7 +68,10 @@ export function SavedViewBar({ phone, changed, unsaved, nameBox, pending, off, n
       </span>
       {phone
         ? actions && <div className="order-2 flex basis-full flex-wrap items-center gap-2">{actions}</div>
-        : actions && <span className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">{actions}</span>}
+        : // In a narrow title line the row of their own, under "New item" too; beside the drawer at 1024 closer set, so that all three fit.
+          actions && (
+            <span className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 @max-[32rem]:order-2 @max-[32rem]:basis-full @max-[20rem]:[&>button]:px-2">{actions}</span>
+          )}
       <span role="status" className={note ? 'order-3 basis-full' : 'sr-only'}>
         {ready && note && <Text variant="meta">{note}</Text>}
       </span>

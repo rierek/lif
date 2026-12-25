@@ -44,6 +44,7 @@ func (r *CoreResolver) CreateItem(ctx context.Context, input model.CreateItemInp
 	if len(input.Tags) > 0 {
 		b.Tags = input.Tags
 	}
+	opts = withInputExtras(input.SetExtra, nil, opts)
 
 	// Handle parent (with validation)
 	if input.Parent != nil && *input.Parent != "" {
@@ -267,9 +268,15 @@ func (r *CoreResolver) applyUpdate(id string, input model.UpdateItemInput) (*pen
 		b.Tags = newTags
 	}
 
+	// The links are removed before anything is checked, and the checks judge the
+	// store without them, so one write can turn a link around.
+	r.RemoveBlockingRelationships(b, input.RemoveBlocking)
+	r.RemoveBlockedByRelationships(b, input.RemoveBlockedBy)
+	check := r.withoutRemoved(b.ID, input)
+
 	// Handle parent relationship
 	if input.Parent != nil {
-		if err := r.ValidateAndSetParent(b, *input.Parent); err != nil {
+		if err := check.ValidateAndSetParent(b, *input.Parent); err != nil {
 			return nil, err
 		}
 	}
@@ -277,29 +284,23 @@ func (r *CoreResolver) applyUpdate(id string, input model.UpdateItemInput) (*pen
 	// A type change re-checks the existing hierarchy: the parent only gets
 	// validated above when it changes, and children never.
 	if b.Type != oldType {
-		if err := r.ValidateTypeChange(b); err != nil {
+		if err := check.ValidateTypeChange(b); err != nil {
 			return nil, err
 		}
 	}
 
 	// Handle blocking relationships
 	if input.AddBlocking != nil {
-		if err := r.ValidateAndAddBlocking(b, input.AddBlocking); err != nil {
+		if err := check.ValidateAndAddBlocking(b, input.AddBlocking); err != nil {
 			return nil, err
 		}
-	}
-	if input.RemoveBlocking != nil {
-		r.RemoveBlockingRelationships(b, input.RemoveBlocking)
 	}
 
 	// Handle blocked-by relationships
 	if input.AddBlockedBy != nil {
-		if err := r.ValidateAndAddBlockedBy(b, input.AddBlockedBy); err != nil {
+		if err := check.ValidateAndAddBlockedBy(b, input.AddBlockedBy); err != nil {
 			return nil, err
 		}
-	}
-	if input.RemoveBlockedBy != nil {
-		r.RemoveBlockedByRelationships(b, input.RemoveBlockedBy)
 	}
 
 	return &pendingUpdate{prev: prev, b: b, reslug: reslug}, nil
@@ -313,7 +314,7 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 	prev, b, reslug := p.prev, p.b, p.reslug
 
 	// All input is applied and nothing is written yet: the gate point.
-	opts, err = r.beforeUpdate(prev, b, input.IfMatch, withInputExtras(input, opts))
+	opts, err = r.beforeUpdate(prev, b, input.IfMatch, withInputExtras(input.SetExtra, input.UnsetExtra, opts))
 	if err != nil {
 		return nil, err
 	}
@@ -348,18 +349,18 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 	return r.refreshed(b, ran), nil
 }
 
-// withInputExtras appends the setExtra and unsetExtra of input to opts as
+// withInputExtras appends the setExtra and unsetExtra of an input to opts as
 // itemcore.WithExtraOps, so Core writes them with the other fields. The
 // caller's opts stay untouched.
-func withInputExtras(input model.UpdateItemInput, opts []itemcore.UpdateOption) []itemcore.UpdateOption {
-	if len(input.SetExtra) == 0 && len(input.UnsetExtra) == 0 {
+func withInputExtras(setExtra []*model.ExtraKeyInput, unset []string, opts []itemcore.UpdateOption) []itemcore.UpdateOption {
+	if len(setExtra) == 0 && len(unset) == 0 {
 		return opts
 	}
-	set := make(map[string]any, len(input.SetExtra))
-	for _, e := range input.SetExtra {
+	set := make(map[string]any, len(setExtra))
+	for _, e := range setExtra {
 		set[e.Key] = e.Value
 	}
-	return append(slices.Clip(opts), itemcore.WithExtraOps(set, input.UnsetExtra))
+	return append(slices.Clip(opts), itemcore.WithExtraOps(set, unset))
 }
 
 // renameToTitleSlug moves the file of b, which Core.Update has written under

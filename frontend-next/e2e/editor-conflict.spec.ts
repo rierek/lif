@@ -215,7 +215,10 @@ test('a form without changes closes when its item is deleted', async ({ lif, app
 
 test('a drag over the text selects it and leaves the drawer open', async ({ page, lif, app }) => {
   await openForm(lif, app, 'Drag');
-  const box = (await editor(app).locator('.cm-line').first().boundingBox())!;
+  const line = editor(app).locator('.cm-line').first();
+  // In one column the description comes after the fields, below the fold.
+  await line.scrollIntoViewIfNeeded();
+  const box = (await line.boundingBox())!;
   await page.mouse.move(box.x + 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + 120, box.y + box.height / 2, { steps: 10 });

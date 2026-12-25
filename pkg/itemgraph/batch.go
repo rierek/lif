@@ -127,24 +127,12 @@ func (r *CoreResolver) checkUpdate(projection *CoreResolver, c ItemChange, ids [
 	if err != nil {
 		return err
 	}
-	if err := r.Core.CheckUpdate(p.prev, p.b, c.Input.IfMatch, withInputExtras(c.Input, opts)...); err != nil {
+	if err := r.Core.CheckUpdate(p.prev, p.b, c.Input.IfMatch, withInputExtras(c.Input.SetExtra, c.Input.UnsetExtra, opts)...); err != nil {
 		return err
 	}
 	projection.Core.Project(p.b)
-	for _, e := range projection.removedEdges(p.b.ID, c.Input) {
-		other := e.Waiting
-		if e.Waiting == p.b.ID {
-			other = e.Blocker
-		}
-		if slices.Contains(ids, other) {
-			continue // its own change carries the removal
-		}
-		if o, err := projection.Core.Get(other); err == nil {
-			o.BlockedBy = slices.DeleteFunc(o.BlockedBy, func(x string) bool { return x == e.Blocker && other == e.Waiting })
-			o.Blocking = slices.DeleteFunc(o.Blocking, func(x string) bool { return x == e.Waiting && other == e.Blocker })
-			projection.Core.Project(o)
-		}
-	}
+	// The other item of the call, if it is one, removes its side in its own change.
+	projection.projectRemovals(p.b.ID, projection.removedEdges(p.b.ID, c.Input), ids)
 	return nil
 }
 

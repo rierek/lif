@@ -1,5 +1,5 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { CircleQuestionMark } from 'lucide-react';
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
+import { CircleQuestionMark, Plus } from 'lucide-react';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
@@ -23,15 +23,17 @@ import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { shareChecked } from '@/lib/bulk-selection';
 import { onEditRequest } from '@/lib/edit-request';
+import { startWays } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
-import { useSnapshot } from '@/lib/use-items';
+import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
+import { WRITES_OFF } from '@/lib/connection';
 
 // The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
 // Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
@@ -39,9 +41,12 @@ const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => 
 const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
 const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewHeader));
 const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
+const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 
 const NONE: ReadonlySet<string> = new Set();
+/** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
+const SHORT_TITLE_REM = 40;
 
 // How the list is ordered while no sort key is set (`orderRows`, the roadmap's own order); a search in the list orders by relevance.
 const LIST_ORDER = 'status, manual order, priority, type, title';
@@ -78,11 +83,11 @@ export function ItemsPage() {
   const page = readPage(search);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
-  // Every other change is one Back step. The page settings and the open item stay.
+  // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
   // A view change drops the mark of the open: the entry below is no longer the page as it was.
   const change = useCallback(
     (next: DataViewState, replace = false) =>
-      navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item }), replace, state: () => ({}) }),
+      navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item, new: prev.new, parent: prev.parent }), replace, state: () => ({}) }),
     [navigate, narrow]
   );
   // Switching the view is one Back step, with search, filters, sort, scope and the open item as they are. A setting replaces the
@@ -139,13 +144,26 @@ export function ItemsPage() {
       }),
     []
   );
-  const verbs = { complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), itemOff: (id: string) => offs.get(id) };
+  // The ways to a new item: "New item" in the title line, "New child" in the menus. Off with the reason like the other writes. A short
+  // title line (as wide as the list) shows it as "+".
+  const router = useRouter();
+  const connection = useConnectionState();
+  const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
+  const newItem = (parent?: string) => void startWays().then((m) => m.startNewItem(router, parent));
+  const short = useNarrowArea(area, SHORT_TITLE_REM);
+  const newButton = (
+    <Button appearance="primary" icon={Plus} label="New item" aria-keyshortcuts="n" disabled={!!writesOff} title={writesOff ?? (short ? 'New item (n)' : undefined)} onClick={() => newItem()}>
+      {!short && 'New item'}
+    </Button>
+  );
+  const verbs = { complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
   // another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
   const [editing, setEditing] = useState<string | null>(null);
   const [editNext, setEditNext] = useState<string | null>(null);
-  const top = sheet.path.at(-1) ?? null;
+  // Under the form of a new item no item is on top: an edit form there was left.
+  const top = sheet.creating ? null : (sheet.path.at(-1) ?? null);
   const [lastTop, setLastTop] = useState(top);
   if (top !== lastTop) {
     setLastTop(top);
@@ -181,8 +199,8 @@ export function ItemsPage() {
       main={
         <Stack gap={3}>
           {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
-          <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle />}>
-            <SavedViewHeader narrow={narrow} />
+          <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle end={newButton} />}>
+            <SavedViewHeader narrow={narrow} end={newButton} />
           </Suspense>
           <ItemToolbar
             cover={
@@ -250,6 +268,7 @@ export function ItemsPage() {
               held={sheet.held}
               onOpen={sheet.open}
               verbs={{ ...verbs, edit }}
+              onNewItem={() => newItem()}
               checked={checked}
               onCheckedChange={sheet.desk ? setChecked : undefined}
             />
@@ -263,7 +282,15 @@ export function ItemsPage() {
         </Stack>
       }
       side={
-        sheet.shown.length > 0 && (
+        sheet.creating ? (
+          <Suspense fallback={null}>
+            <ItemCreate
+              sheet={sheet}
+              state={state}
+              view={page.view}
+            />
+          </Suspense>
+        ) : sheet.shown.length > 0 && (
           <Suspense fallback={null}>
             <ItemDetails
               path={sheet.shown}

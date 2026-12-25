@@ -21,10 +21,14 @@ const indexRoute = createRoute({
 });
 const validateSearch = (search: Record<string, unknown>): ViewSearch => ({
   view: typeof search.view === 'string' && search.view !== '' ? search.view : undefined,
-  item: Array.isArray(search.item) && search.item.length > 0 ? search.item.filter((id): id is string => typeof id === 'string' && id !== '') : undefined
+  item: Array.isArray(search.item) && search.item.length > 0 ? search.item.filter((id): id is string => typeof id === 'string' && id !== '') : undefined,
+  // As `parseSearch` wrote them.
+  new: search.new as ViewSearch['new'],
+  parent: search.parent as ViewSearch['parent']
 });
 
-// The view state of the items page is the query string as the data-view codec writes it, plus `item`, the open drawer; see `lib/view-url.ts`.
+// The view state of the items page is the query string as the data-view codec writes it, plus `item` (the open drawer) and `new` (the form
+// of a new item); see `lib/view-url.ts`.
 const itemsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'items', component: ItemsPage, validateSearch });
 
 // The trash page loads on first use: it brings the write documents with it. A plain `lazyPart` is enough (the route's own loader costs 0.5 KB).

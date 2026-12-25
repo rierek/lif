@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Bookmark } from 'lucide-react';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { PageHeader } from '@/components/shell/page-header';
 import { Button } from '@/components/ui/button';
 import { useBreakpoint } from '@/lib/breakpoints';
@@ -17,13 +17,15 @@ const SavedViewsSheet = lazyPart(() => import('./saved-views-sheet').then((m) =>
 export interface SavedViewHeaderProps {
   /** The list is narrow: it hides more columns by itself, which the address is written against. */
   narrow: boolean;
+  /** What stands at the right end of the title line ("New item"). */
+  end?: ReactNode;
 }
 
 /**
  * The title line of the items page: the name of the open view (without one "Items"), whether the list differs from it, and saving.
  * On a phone it also holds the way to the views.
  */
-export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
+export function SavedViewHeader({ narrow, end }: SavedViewHeaderProps) {
   const phone = useBreakpoint() === 'phone';
   const { views, error, elsewhere, search, savedId, view, changed } = useOpenView();
   const workflow = useWorkflow();
@@ -67,6 +69,7 @@ export function SavedViewHeader({ narrow }: SavedViewHeaderProps) {
         // While the views load, an address that names one has no name yet: not "Items" first.
         title={view?.name ?? (savedId !== null && views === null && error === null ? '' : 'Items')}
         keepTitle
+        end={end}
         actions={
           <>
             {phone && (

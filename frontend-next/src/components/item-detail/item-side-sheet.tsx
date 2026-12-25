@@ -156,7 +156,8 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
           ...(textDiffers && !edit!.stale ? [{ key: 'body', label: 'Description', disk: text.base.body, pending: text.draft }] : [])
         ]
       : undefined,
-    editing ? { conflict: text?.conflict ?? false, keepMineOff: textDiffers && edit!.stale } : undefined
+    editing ? { conflict: text?.conflict ?? false, keepMineOff: textDiffers && edit!.stale } : undefined,
+    (other) => rows.get(other)?.title ?? other
   );
   // While the item of a changed form is gone, that alone is true: a conflict and a refused save wait until it is back.
   const notices =
@@ -244,6 +245,7 @@ export function ItemSideSheet({ id, actions = [], edit, onEditingChange, onItemO
               tagOptions={tagOptions(rows.values())}
               onChange={edit.change}
               onCreateParent={edit.createParent}
+              links={{ item: id, stored: detail.item ?? null, own: item ?? lastRow.current, pending: write.pending, rows, loadError: detail.error?.message, refusal: edit.error }}
               extraKeys={
                 <Suspense fallback={null}>
                   <ExtraKeysField

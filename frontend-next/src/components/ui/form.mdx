@@ -26,6 +26,8 @@ flowchart LR
   Form["Form (Layout)"]:::self
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   Form --> ItemCloseDialog
+  ItemCreateForm["ItemCreateForm (Organism)"]
+  Form --> ItemCreateForm
   ItemEditForm["ItemEditForm (Organism)"]
   Form -->|"label=Edit item"| ItemEditForm
   classDef self stroke-width:3px

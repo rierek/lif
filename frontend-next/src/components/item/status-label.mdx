@@ -32,6 +32,8 @@ flowchart LR
   Text --> StatusLabel
   ItemContent["ItemContent (Organism)"]
   StatusLabel -->|"size=large"| ItemContent
+  ItemFormFields["ItemFormFields (Organism)"]
+  StatusLabel --> ItemFormFields
   ItemRow["ItemRow (Organism)"]
   StatusLabel --> ItemRow
   ItemSideSheet["ItemSideSheet (Organism)"]
@@ -42,6 +44,8 @@ flowchart LR
   StatusLabel --> PaletteFlow
   PaletteItem["PaletteItem (Page)"]
   StatusLabel -->|"decorative=true"| PaletteItem
+  RelationField["RelationField (Molecule)"]
+  StatusLabel -->|"glyphOnly=true"| RelationField
   classDef self stroke-width:3px
 ```
 
@@ -70,6 +74,20 @@ Every configured status, then one the configuration lacks.
 #### Decisions & Information
 
 None recorded.
+
+### GlyphOnly
+
+#### Purpose
+
+A cell without room for the name.
+
+#### Preview
+
+<Canvas of={Stories.varGlyphOnly} />
+
+#### Decisions & Information
+
+The Items table takes it below 22rem, so the status and the row menu stay inside the list beside the drawer (beans-v9d6): the title shortens first. The name shows on hover and a screen reader hears it.
 
 ## States
 

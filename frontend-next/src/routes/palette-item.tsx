@@ -39,7 +39,7 @@ const SHOWN_PARENTS = 50;
 /** One icon per field, the same for one item and for checked rows. */
 export const FIELD_GLYPH = { status: CircleDashed, type: Shapes, priority: SignalHigh, parent: Workflow, tags: Tags } satisfies Record<ItemStep, LucideIcon>;
 /** Why there is nothing to act on; a touch screen has no focus to speak of. */
-const noItem = (typed: boolean) => {
+export const noItem = (typed: boolean) => {
   if (window.matchMedia('(pointer: coarse)').matches) return 'Open an item to act on it.';
   return `Open an item or put the focus on a row ${typed ? 'first' : 'to act on it'}.`;
 };

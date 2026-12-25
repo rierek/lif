@@ -1,10 +1,10 @@
-import { useRouter } from '@tanstack/react-router';
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { isDirty, keepMineEtag, reduce, type HostAction, type HostState, type Version } from '@/components/item-editor/editor-host';
 import type { ItemPatch } from '@/lib/live-store';
 import { NoAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { addNotice } from '@/lib/notices';
+import { formOf, useHeldNavigation } from '@/lib/use-held-navigation';
 import { toLf, withEndings } from '@/lib/line-endings';
 import { itemWriter, useItemWrite, type ItemWrite } from '@/lib/use-item-write';
 
@@ -94,9 +94,6 @@ const ANSWER_MS = 10_000;
 /** The reducer of the description, which also forgets it when the form closes. */
 const textOfForm = (state: HostState | null, action: HostAction | { type: 'closed' }) => (action.type === 'closed' ? null : reduce(state, action));
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-/** The open items of a location (`?item=`), as one text to compare. */
-const openItems = (search: string) => new URLSearchParams(search).getAll('item').join('\n');
-
 /**
  * The edit session of one item in its drawer (owner pick D). A host that stays mounted while the sheets mount anew (another layout) calls
  * it, for the item of the top step; with another item it starts over. The form's changes go into the item writer's draft as the person makes them,
@@ -172,35 +169,12 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   // closing the tab asks the browser's own. `holding` reads the last render: a Discard or Save lets the next navigation through.
   const holding = useRef(false);
   holding.current = dirty;
-  // The history's own blocker, not `useBlocker`: that hook would put its code into the first load. `answer` settles a held navigation.
-  const { history } = useRouter();
-  const [answer, setAnswer] = useState<((go: boolean) => void) | null>(null);
-  useEffect(
-    () =>
-      history.block({
-        blockerFn: ({ currentLocation, nextLocation }) => {
-          if (!holding.current || openItems(currentLocation.search) === openItems(nextLocation.search)) return false;
-          // `true` holds the navigation.
-          return new Promise<boolean>((resolve) => {
-            let held = true;
-            const settle = (go: boolean) => {
-              if (!held) return;
-              held = false;
-              setAnswer(null);
-              resolve(!go);
-            };
-            setAnswer(() => settle);
-            // A write runs: the step goes once it has landed, and is held when it did not.
-            void running.current?.then((done) => {
-              if (held && !done) host.current.stayed();
-              settle(done);
-            });
-          });
-        },
-        enableBeforeUnload: () => holding.current
-      }),
-    [history]
-  );
+  const answer = useHeldNavigation({
+    holding,
+    leaves: (from, to) => formOf(from) !== formOf(to),
+    running,
+    stayed: () => host.current.stayed()
+  });
 
   useEffect(() => {
     if (!editing) return;
@@ -412,6 +386,9 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     change(patch) {
       touch();
       if (patch.parent !== undefined) setNewParent(null);
+      // Taking out a link the server's refusal names takes its message along.
+      const unlinked = [...(patch.removeBlockedBy ?? []), ...(patch.removeBlocking ?? [])];
+      if (unlinked.some((other) => error?.includes(other))) setError(null);
       write.edit(patch);
     },
     createParent(title, type) {

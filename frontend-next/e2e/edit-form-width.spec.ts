@@ -50,6 +50,21 @@ test.describe('the width of the drawer', () => {
     await expect(toggle(page, 'Expand')).toBeVisible();
   });
 
+  test('a long column of fields opens at its top and stretches no gap of the text beside it', async ({ page, lif, app }) => {
+    const id = await lif.create('Long side', { status: 'todo' });
+    for (let n = 1; n <= 8; n++) lif.run(['update', id, '--blocked-by', await lif.create(`Blocker number ${n} with a title over two lines`)]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await app.goto(`/items?item=${id}`);
+    await app.edit.pencil().click();
+    const form = app.edit.form();
+    const type = form.getByRole('button', { name: /^Type: / });
+    await expect(form.getByTestId('link-entry')).toHaveCount(8);
+    await expect(type).toBeInViewport({ ratio: 1 });
+    const label = (await form.getByText('Title', { exact: true }).boundingBox())!;
+    const box = (await app.edit.title().boundingBox())!;
+    expect(box.y - label.y - label.height).toBeLessThanOrEqual(12);
+  });
+
   test('a window of 1024 px shows two columns, and only the text and the fields beside it scroll', async ({ page, lif, app }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await edit(lif, app, 'Narrow desk');
@@ -428,7 +443,7 @@ test.describe('ways out of a changed form', () => {
     // Without its sheet, the row menu keeps Complete and Scrap off.
     await app.items.rowMenu('Parent on its way').click();
     for (const entry of ['Complete', 'Scrap']) await expect(app.items.menuEntry(entry)).toHaveAttribute('aria-disabled', 'true');
-    await page.keyboard.press('Escape');
+    await app.items.closeMenu();
     await app.items.select('Parent on its way');
     await expect(app.edit.menuButton('Status')).toHaveAttribute('aria-disabled', 'true');
     await expect(app.edit.pencil()).toBeDisabled();

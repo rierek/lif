@@ -36,6 +36,8 @@ export type CreateItemInput = {
   prefix?: string | null | undefined;
   /** Priority level (defaults to 'normal') */
   priority?: string | null | undefined;
+  /** Extra keys to write; reserved front matter fields are refused */
+  setExtra?: Array<ExtraKeyInput> | null | undefined;
   /** Status (defaults to 'todo') */
   status?: string | null | undefined;
   /** Tags for categorization */

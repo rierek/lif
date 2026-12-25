@@ -25,13 +25,13 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   ParentField["ParentField (Molecule)"]:::self
   Button["Button (Atom)"]
-  Button -->|"appearance=link, size=small, label=Remove parent"| ParentField
+  Button -->|"appearance=link, size=small, appearance=outline"| ParentField
   ParentPicker["ParentPicker (Molecule)"]
-  ParentPicker -->|"label=New parent, autoFocus=true"| ParentField
+  ParentPicker -->|"label=Find parent, autoFocus=true"| ParentField
   Text["Text (Atom)"]
   Text -->|"variant=body, variant=id, variant=description"| ParentField
-  ItemEditForm["ItemEditForm (Organism)"]
-  ParentField --> ItemEditForm
+  ItemFormFields["ItemFormFields (Organism)"]
+  ParentField --> ItemFormFields
   classDef self stroke-width:3px
 ```
 

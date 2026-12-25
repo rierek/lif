@@ -26,28 +26,12 @@ flowchart LR
   ItemEditForm["ItemEditForm (Organism)"]:::self
   Button["Button (Atom)"]
   Button -->|"appearance=link, type=submit, appearance=primary"| ItemEditForm
-  DetailGrid["DetailGrid (Layout)"]
-  DetailGrid -->|"fill=true"| ItemEditForm
   Form["Form (Layout)"]
   Form -->|"label=Edit item"| ItemEditForm
-  FormField["FormField (Molecule)"]
-  FormField -->|"label=Title, label=Type, label=Priority"| ItemEditForm
-  ParentField["ParentField (Molecule)"]
-  ParentField --> ItemEditForm
-  PriorityLabel["PriorityLabel (Molecule)"]
-  PriorityLabel -->|"salient=true"| ItemEditForm
-  Stack["Stack (Layout)"]
-  Stack --> ItemEditForm
-  TagPicker["TagPicker (Molecule)"]
-  TagPicker --> ItemEditForm
+  ItemFormFields["ItemFormFields (Organism)"]
+  ItemFormFields --> ItemEditForm
   Text["Text (Atom)"]
   Text -->|"variant=meta"| ItemEditForm
-  TextField["TextField (Atom)"]
-  TextField -->|"autoFocus=true"| ItemEditForm
-  TypeGlyph["TypeGlyph (Molecule)"]
-  TypeGlyph --> ItemEditForm
-  ValueMenu["ValueMenu (Molecule)"]
-  ValueMenu -->|"field=Type, appearance=outline, field=Priority"| ItemEditForm
   ItemSideSheet["ItemSideSheet (Organism)"]
   ItemEditForm --> ItemSideSheet
   classDef self stroke-width:3px

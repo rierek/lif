@@ -106,6 +106,7 @@ type ComplexityRoot struct {
 	ConfigValue struct {
 		AllowedParents func(childComplexity int) int
 		Archive        func(childComplexity int) int
+		ChildTypes     func(childComplexity int) int
 		Color          func(childComplexity int) int
 		Description    func(childComplexity int) int
 		Emphasis       func(childComplexity int) int
@@ -681,6 +682,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ConfigValue.Archive(childComplexity), true
+	case "ConfigValue.childTypes":
+		if e.ComplexityRoot.ConfigValue.ChildTypes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConfigValue.ChildTypes(childComplexity), true
 	case "ConfigValue.color":
 		if e.ComplexityRoot.ConfigValue.Color == nil {
 			break
@@ -2242,6 +2249,8 @@ func (ec *executionContext) childFields_ConfigValue(ctx context.Context, field g
 		return ec.fieldContext_ConfigValue_roadmap(ctx, field)
 	case "allowedParents":
 		return ec.fieldContext_ConfigValue_allowedParents(ctx, field)
+	case "childTypes":
+		return ec.fieldContext_ConfigValue_childTypes(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ConfigValue", field.Name)
 }
@@ -4845,6 +4854,29 @@ func (ec *executionContext) _ConfigValue_allowedParents(ctx context.Context, fie
 	)
 }
 func (ec *executionContext) fieldContext_ConfigValue_allowedParents(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, "String")
+}
+
+func (ec *executionContext) _ConfigValue_childTypes(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConfigValue_childTypes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ChildTypes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalOString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConfigValue_childTypes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, "String")
 }
 
@@ -11036,7 +11068,7 @@ func (ec *executionContext) unmarshalInputCreateItemInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"title", "type", "status", "priority", "tags", "body", "parent", "blocking", "blockedBy", "prefix"}
+	fieldsInOrder := [...]string{"title", "type", "status", "priority", "tags", "body", "parent", "blocking", "blockedBy", "prefix", "setExtra"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -11113,6 +11145,13 @@ func (ec *executionContext) unmarshalInputCreateItemInput(ctx context.Context, o
 				return it, err
 			}
 			it.Prefix = data
+		case "setExtra":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("setExtra"))
+			data, err := ec.unmarshalOExtraKeyInput2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐExtraKeyInputᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.SetExtra = data
 		}
 	}
 	return it, nil
@@ -12274,6 +12313,11 @@ func (ec *executionContext) _ConfigValue(ctx context.Context, sel ast.SelectionS
 			}
 		case "allowedParents":
 			out.Values[i] = ec._ConfigValue_allowedParents(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "childTypes":
+			out.Values[i] = ec._ConfigValue_childTypes(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

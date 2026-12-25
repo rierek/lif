@@ -18,9 +18,7 @@ export function useConnectionState(): ConnectionState {
   return useSyncExternalStore(connection.subscribe, connection.getState);
 }
 
-/** True once the store holds the first snapshot (or any row): an absent item is then really absent. */
+/** True once the store holds the first snapshot: an absent item is then really absent and an empty list really empty, also offline. */
 export function useStoreLoaded(): boolean {
-  const { rows } = useSnapshot();
-  const live = useConnectionState() === 'live';
-  return rows.size > 0 || live;
+  return useSyncExternalStore(liveStore.subscribe, liveStore.loaded);
 }

@@ -402,13 +402,13 @@ export const markdownClasses = {
   taskLabel: "flex items-baseline gap-2",
   rule: "my-4 border-border-strong",
   // A table wider than its host scrolls in this box, not the host.
-  tableScroll: "my-3 overflow-x-auto outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring",
+  tableScroll: "my-3 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring",
   table: "w-full border-collapse text-start",
   tableHead: "border border-border-strong bg-inset px-2 py-1 font-semibold wrap-anywhere",
   tableCell: "border border-border px-2 py-1 wrap-anywhere",
   link: "font-medium text-brand underline underline-offset-2 wrap-anywhere",
   code: "rounded bg-inset px-1 py-0.5 font-mono text-[0.9em]",
-  codeBlock: "my-3 overflow-x-auto rounded-md border border-border bg-inset p-3 font-mono text-[0.9em] outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring",
+  codeBlock: "my-3 overflow-x-auto rounded-md border border-border bg-inset p-3 font-mono text-[0.9em] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring",
   highlight: "rounded bg-status-warning-soft px-0.5 text-text",
   callout: {
     root: "my-3 rounded-md border border-border border-s-4 p-3",

@@ -1,0 +1,89 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-form-fields.stories';
+
+<Meta of={Stories} />
+
+# ItemFormFields
+
+## Purpose
+
+The fields of an item: title, description, type, priority, tags, parent, links and what the host adds. It is no form: `ItemEditForm` and the form of a new item wrap it in a `Form` with their own foot.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemFormFields["ItemFormFields (Organism)"]:::self
+  DetailGrid["DetailGrid (Layout)"]
+  DetailGrid -->|"fill=true"| ItemFormFields
+  FormField["FormField (Molecule)"]
+  FormField -->|"label=Title, label=Type, label=Status"| ItemFormFields
+  ParentField["ParentField (Molecule)"]
+  ParentField --> ItemFormFields
+  PriorityLabel["PriorityLabel (Molecule)"]
+  PriorityLabel -->|"salient=true"| ItemFormFields
+  RelationField["RelationField (Molecule)"]
+  RelationField -->|"label=Blocked by, label=Blocking"| ItemFormFields
+  Stack["Stack (Layout)"]
+  Stack --> ItemFormFields
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel --> ItemFormFields
+  TagPicker["TagPicker (Molecule)"]
+  TagPicker --> ItemFormFields
+  TextField["TextField (Atom)"]
+  TextField -->|"autoFocus=true"| ItemFormFields
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> ItemFormFields
+  ValueMenu["ValueMenu (Molecule)"]
+  ValueMenu -->|"field=Type, appearance=outline, field=Status"| ItemFormFields
+  ItemCreateForm["ItemCreateForm (Organism)"]
+  ItemFormFields --> ItemCreateForm
+  ItemEditForm["ItemEditForm (Organism)"]
+  ItemFormFields --> ItemEditForm
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- One set of fields for editing and creating, so both forms keep one layout (`DetailGrid`): from 43rem of content width title and description stand left and the other fields right, else all in one column.
+- A field takes each change as a patch of the item; the host keeps the draft.
+
+## Variants
+
+None.
+
+## States
+
+### Disabled
+
+#### Purpose
+
+The fields keep their values and are off.
+
+#### Preview
+
+<Canvas of={Stories.stateDisabled} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+Each field has its visible label; the title takes the focus with its text selected.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

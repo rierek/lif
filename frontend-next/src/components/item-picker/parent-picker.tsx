@@ -74,7 +74,7 @@ export function ParentPicker({ parentFor, label, exclude, onPick, onCreate, onOp
   const rows = liveStore.getSnapshot().rows;
   const types = eligible && typesOf(eligible, rows, (type) => workflow.type(type).order);
   const made = types?.[0];
-  const held = 'items' in parentFor && typeof parentFor.items !== 'string' ? parentFor.items.length : 1;
+  const held = !('items' in parentFor) ? 0 : typeof parentFor.items === 'string' ? 1 : parentFor.items.length;
   const noted = noteAtOnce || open;
   return (
     <div className="grid w-full gap-2">

@@ -1,9 +1,12 @@
+import { Plus } from 'lucide-react';
 import { Suspense, useMemo } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
 import { ItemTable } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
+import { useBreakpoint } from '@/lib/breakpoints';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
@@ -11,7 +14,7 @@ import { orderRows, type OrderConfig } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
 import { scopableIds } from '@/lib/scope';
 import { useReturnFocus } from '@/lib/use-return-focus';
-import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 
 const FoundNothing = lazyPart(() => import('@/components/find/found-nothing').then((m) => m.FoundNothing));
@@ -26,18 +29,22 @@ interface ItemsListProps {
   held: boolean;
   onOpen: (id: string) => void;
   /** What the menu of a row asks of the page: Edit, Complete, Scrap, Delete. */
-  verbs: Pick<ItemActionVerbs, 'edit' | 'complete' | 'scrap' | 'remove'>;
+  verbs: Pick<ItemActionVerbs, 'edit' | 'complete' | 'scrap' | 'remove' | 'create'>;
+  /** "New item" of the list of a store without any item. */
+  onNewItem: () => void;
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). */
   checked: ReadonlySet<string>;
   onCheckedChange?: (checked: ReadonlySet<string>) => void;
 }
 
 /** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its View settings. */
-export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs, checked, onCheckedChange }: ItemsListProps) {
+export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs, onNewItem, checked, onCheckedChange }: ItemsListProps) {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   const connection = useConnectionState();
   const live = connection === 'live';
+  const loaded = useStoreLoaded();
+  const phone = useBreakpoint() === 'phone';
 
   const config = useMemo<OrderConfig>(
     () => ({
@@ -61,6 +68,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       open: checked.size > 0 ? onOpen : undefined,
       scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
       archived: workflow.status(row.status).archive,
+      create: workflow.type(row.type).childTypes?.length === 0 ? undefined : verbs.create,
       connection
     });
 
@@ -68,7 +76,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   return (
     <ItemTable
       rows={rows}
-      loading={!workflow.ready || (all.size === 0 && !live)}
+      loading={!workflow.ready || !loaded}
       filtered={filtered}
       state={state}
       onStateChange={onChange}
@@ -80,10 +88,17 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
           </Suspense>
         ) : (
           <EmptyState
-            message={
-              <>
-                No items yet. Create one with <Text variant="code">lif create</Text>.
-              </>
+            message="No items yet"
+            // While nothing can be written there is no way out to offer.
+            actions={
+              live && (
+                <>
+                  <Button appearance="primary" icon={Plus} onClick={onNewItem}>
+                    New item
+                  </Button>
+                  {!phone && <Text variant="meta">or press n</Text>}
+                </>
+              )
             }
           />
         )

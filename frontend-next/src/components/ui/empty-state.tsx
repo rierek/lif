@@ -22,7 +22,7 @@ export function EmptyState({ title, message, actions, ...data }: EmptyStateProps
         )}
         <p className={title ? 'text-text-muted' : undefined}>{message}</p>
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

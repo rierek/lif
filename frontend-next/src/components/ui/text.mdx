@@ -60,6 +60,8 @@ flowchart LR
   Text -->|"variant=body"| HelpDialog
   ItemContent["ItemContent (Organism)"]
   Text -->|"variant=id, variant=body, role=status"| ItemContent
+  ItemCreateForm["ItemCreateForm (Organism)"]
+  Text -->|"variant=meta, tone=danger"| ItemCreateForm
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]
   Text -->|"variant=body, role=status"| ItemDeleteDialog
   ItemEditForm["ItemEditForm (Organism)"]
@@ -77,7 +79,7 @@ flowchart LR
   ItemSideSheet["ItemSideSheet (Organism)"]
   Text -->|"variant=description, variant=body, role=status"| ItemSideSheet
   ItemsList["ItemsList (Page)"]
-  Text -->|"variant=code"| ItemsList
+  Text -->|"variant=meta"| ItemsList
   ItemTable["ItemTable (Organism)"]
   Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
   PaletteFlow["PaletteFlow (Page)"]
@@ -94,6 +96,8 @@ flowchart LR
   Text -->|"variant=meta"| Popover
   PriorityLabel["PriorityLabel (Molecule)"]
   Text -->|"variant=label, variant=meta"| PriorityLabel
+  RelationField["RelationField (Molecule)"]
+  Text -->|"variant=meta, variant=body, variant=id"| RelationField
   RoadmapView["RoadmapView (Page)"]
   Text -->|"variant=description, variant=code"| RoadmapView
   SavedViewBar["SavedViewBar (Molecule)"]

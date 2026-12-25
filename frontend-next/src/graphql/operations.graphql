@@ -28,6 +28,7 @@ fragment WorkflowValue on ConfigValue {
   emphasis
   roadmap
   allowedParents
+  childTypes
 }
 
 query Workflow {

@@ -1,5 +1,5 @@
-import { useNavigate, useRouterState } from '@tanstack/react-router';
-import { CircleQuestionMark, ListTodo, Map, Palette, Search, Table2, Trash2 } from 'lucide-react';
+import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
+import { CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, Table2, Trash2 } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
@@ -12,10 +12,13 @@ import { Text } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { readSelection, useSelection } from '@/lib/bulk-selection';
+import { WRITES_OFF } from '@/lib/connection';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { interaction, targetOf, type ActionTarget, type InteractionId } from '@/lib/interactions';
-import { byName, matches, orderHits } from '@/lib/palette';
+import type { NewItemStart } from '@/lib/new-item';
+import { byName, matches, orderHits, parseAdd } from '@/lib/palette';
+import { childAllowed, startNewItem } from '@/lib/start-new-item';
 import { openSearch, sameList } from '@/lib/saved-views';
 import { openStep } from '@/lib/use-item-sheet';
 import { focusList } from '@/lib/use-return-focus';
@@ -23,8 +26,9 @@ import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { dialogOpen } from '@/lib/use-shortcuts';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
+import { useWorkflow } from '@/lib/workflow';
 import type { ItemAsk } from './item-action-flow';
-import { usePaletteItem, type Entry, type ItemStep, type Said } from './palette-item';
+import { noItem, usePaletteItem, type Entry, type ItemStep, type Said } from './palette-item';
 import { usePaletteSelection } from './palette-selection';
 
 // The dialogs of the item menus, the same as a row's.
@@ -70,7 +74,7 @@ function stay(row: HTMLElement, tries: number, frames = 10) {
 function focusMain(tries = 30) {
   requestAnimationFrame(() => {
     // While the palette is still there it keeps the focus to itself.
-    if (dialogOpen() && tries > 0) return focusMain(tries - 1);
+    if (dialogOpen(true) && tries > 0) return focusMain(tries - 1);
     const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"]');
     if (row) {
       row.focus();
@@ -95,7 +99,7 @@ function recoverFocus(frames = 30) {
 /** The focus goes into the open item's drawer, once the palette has let go of it. */
 function focusDrawer(tries = 60) {
   requestAnimationFrame(() => {
-    if (dialogOpen() && tries > 0) return focusDrawer(tries - 1);
+    if (dialogOpen(true) && tries > 0) return focusDrawer(tries - 1);
     [...document.querySelectorAll<HTMLElement>('[data-swipe-direction]')].at(-1)?.focus();
   });
 }
@@ -130,11 +134,14 @@ type PaletteFlowProps = {
 };
 
 /**
- * The command palette of the app: the actions on the item in front of the person, the pages, the other form of the Items page, Theme,
- * Show keys and the items the server search finds, each as the interaction map names it. It loads on the first opening.
+ * The command palette of the app: the actions on the item in front of the person, a new item or child (also by name with "add:"), the
+ * pages, the other form of the Items page, Theme, Show keys and the items the server search finds, each as the interaction map names it.
+ * It loads on the first opening.
  */
 export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) {
   const navigate = useNavigate();
+  const router = useRouter();
+  const workflow = useWorkflow();
   const location = useRouterState({ select: (state) => state.location });
   const onItems = location.pathname.endsWith('/items');
   const search = location.search as Parameters<typeof readPage>[0] & { item?: readonly string[] };
@@ -157,7 +164,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   }
   const themeStep = step === 'theme';
 
-  const query = step || !ask.open ? '' : text.trim();
+  // "add:" shows its one create row alone: the server is not asked.
+  const add = step ? null : parseAdd(text);
+  const query = step || !ask.open || add ? '' : text.trim();
   const found = useItemSearch(query ? { search: query } : undefined);
   const [message, setMessage] = useState<(Said & { count: number }) | null>(null);
   const tell = useCallback((next: Said) => setMessage((last) => ({ ...next, count: (last?.count ?? 0) + 1 })), []);
@@ -241,6 +250,38 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     // The dialog opens after the palette gave the focus back, so that it returns there too.
     action('app.help', CircleQuestionMark, () => (close(), setTimeout(onHelp, 50)))
   ];
+  // A new item: from every page, with what was typed here. "New child" is of the one item in front of the person.
+  const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
+  const start = (parent?: string, what?: NewItemStart) => go(() => startNewItem(router, parent, what));
+  const newRow = (name: string, off: string | undefined, what?: NewItemStart): Entry => ({
+    ...action('item.new', Plus, () => start(undefined, what), off ? { off, hold: true } : undefined),
+    name,
+    // `n` opens an empty form: a row that carries a title or a type has no key.
+    ...(what && { keyHint: undefined })
+  });
+  const newItemRow = newRow(interaction('item.new').label, writesOff);
+  const aimed = target.kind === 'item' ? rows.get(target.id) : undefined;
+  const childVerdict = aimed ? (writesOff ?? childAllowed(aimed, workflow)) : noItem(true);
+  const childRow = action(
+    'item.create',
+    Plus,
+    () => start(aimed!.id),
+    childVerdict === true
+      ? // `c` acts on the open item only: no hint when the palette aims at a row.
+        { keyHint: onItems && search.item?.at(-1) === aimed!.id ? interaction('item.create').keys![0] : undefined }
+      : { off: childVerdict, keyHint: undefined, hold: true }
+  );
+  const createRows = aimed ? [newItemRow, childRow] : [newItemRow];
+  // Found by name also without an item, off with the reason, like the other item actions.
+  const findableCreate = target.kind === 'selection' ? [newItemRow] : [newItemRow, childRow];
+  /** The one row of "add:": the item to create by name, or what is missing for it. */
+  const addRow = ({ type, title }: NonNullable<ReturnType<typeof parseAdd>>): Entry => {
+    const known = type === null ? undefined : workflow.types.find((entry) => entry.name.toLowerCase() === type.toLowerCase())?.name;
+    const wrong = type !== null && known === undefined ? `There is no type “${type}”. Types: ${workflow.types.map((entry) => entry.name).join(', ')}.` : undefined;
+    const off = wrong ?? (title === '' ? 'Type a title after “add:”.' : writesOff);
+    const name = off ? interaction('item.new').label : `New ${known ?? 'item'} “${title}”`;
+    return newRow(name, off, { title, type: known });
+  };
   const counts = useViewCounts(saved.views);
   const look = useViewLook();
   const viewRows: Entry[] = (saved.views ?? []).map((entry, at) => {
@@ -278,9 +319,12 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   } else if (item.view) {
     groups = item.view.rows.length ? [{ id: item.view.step.id, heading: item.view.heading, rows: item.view.rows }] : [];
     empty = item.view.empty;
+  } else if (add) {
+    groups = [{ id: 'create', heading: 'Create', rows: [addRow(add)] }];
   } else if (!query) {
     groups = [
       { id: 'item', heading: 'Item', rows: item.rows },
+      { id: 'create', heading: 'Create', rows: createRows },
       ...(viewRows.length ? [{ id: 'views', heading: 'Views', rows: viewRows }] : []),
       { id: 'go', heading: 'Go to', rows: goTo },
       { id: 'app', heading: 'App', rows: appRows }
@@ -289,7 +333,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     // Values are found directly from two letters on.
     const values = query.length < 2 ? [] : THEMES.map((value) => themeRow(value, `${interaction('app.theme').label}: ${value[1]}`));
     const actions = byName(
-      [...item.findable(query), ...goTo, ...appRows, ...values].filter((row) => matches(query, row.name, row.other)),
+      [...item.findable(query), ...findableCreate, ...goTo, ...appRows, ...values].filter((row) => matches(query, row.name, row.other)),
       query
     );
     const foundViews = byName(
@@ -326,7 +370,11 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       ...(foundViews.length ? [{ id: 'views', heading: 'Views', rows: foundViews }] : []),
       ...(items.length || !fresh || found.error !== undefined ? [{ id: 'items', heading, note, rows: items }] : [])
     ];
-    if (!groups.length) empty = `Nothing matches “${query}”.`;
+    if (!groups.length) {
+      empty = `Nothing matches “${query}”.`;
+      // The text as the title of a new item.
+      groups = [{ id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff, { title: query })] }];
+    }
     if (!fresh) result = 'Searching';
     else if (note !== undefined) result = note;
     else if (!empty) result = count(actions.length + foundViews.length + hits.length, 'result');

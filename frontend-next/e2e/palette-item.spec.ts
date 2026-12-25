@@ -277,6 +277,28 @@ test.describe('command palette: one item, after the fact', () => {
   const read = async (lif: { graphql: <T>(query: string) => Promise<T> }, id: string) =>
     (await lif.graphql<{ item: { title: string; status: string } }>(`{ item(id: "${id}") { title status } }`)).item;
 
+  test('Ctrl+K while the closed palette is still in the page opens it again, on the same row', async ({ page, lif, app }) => {
+    await lif.create('Alpha', { status: 'todo' });
+    await app.goto('/items');
+    await openOnRow(page, 'Alpha');
+    await page.evaluate(async () => {
+      // A slow frame: the dialog leaves the page with the next one only.
+      const frame = window.requestAnimationFrame;
+      window.requestAnimationFrame = (run) => window.setTimeout(() => frame(run), 200);
+      const press = (init: KeyboardEventInit) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+      press({ key: 'Escape' });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const closing = document.querySelector('[role="dialog"][data-closed]');
+      press({ key: 'k', ctrlKey: true });
+      window.requestAnimationFrame = frame;
+      if (!closing) throw new Error('the palette left the page before the key');
+    });
+    // Past the frame that would have taken the closed dialog away.
+    await page.waitForTimeout(500);
+    await expect(field(page)).toBeFocused();
+    await expect(palette(page)).toHaveAccessibleDescription(/Alpha/);
+  });
+
   test('Undo does not send what the form holds unsaved', async ({ page, lif, app }) => {
     const id = await lif.create('Alpha', { status: 'todo' });
     await app.goto('/items');

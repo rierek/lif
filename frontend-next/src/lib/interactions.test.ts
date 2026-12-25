@@ -4,6 +4,13 @@ import { allowed, INTERACTIONS, itemActions, keyText, noParentReason, targetOf }
 const all = () => ({ edit: vi.fn(), scope: vi.fn(), complete: vi.fn(), scrap: vi.fn(), remove: vi.fn() });
 
 describe('itemActions', () => {
+  it('puts New child before Delete, not on a finished item', () => {
+    const verbs = { ...all(), create: vi.fn() };
+    expect(itemActions('a', verbs).map((a) => a.id).slice(-2)).toEqual(['item.create', 'item.delete']);
+    expect(itemActions('a', { ...verbs, archived: true }).map((a) => a.id)).not.toContain('item.create');
+    expect(itemActions('a', { ...verbs, connection: 'stale' }).find((a) => a.id === 'item.create')!.disabled).toBeDefined();
+  });
+
   it('offers Edit first and Delete last, only for the verbs the host has', () => {
     expect(itemActions('a', all()).map((a) => a.id)).toEqual(['item.edit', 'item.scope', 'item.complete', 'item.scrap', 'item.delete']);
     expect(itemActions('a', { remove: vi.fn() }).map((a) => a.id)).toEqual(['item.delete']);

@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect } from './app';
 import { instrument, mark } from './perf';
 
 const sections = (page: Page) => page.getByTestId('section');
@@ -129,6 +129,75 @@ test.describe('items table', () => {
     // The choice is in the URL, so it holds on a reload.
     await page.reload();
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
+  });
+
+  test('beside the drawer at 1024 px the status and the row menu stay inside the list', async ({ page, lif, app }) => {
+    const blocker = await lif.create('Comes first');
+    await lif.create('A rather long title that has to give its room to the columns', { status: 'in-progress', blockedBy: blocker });
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await app.goto('/items');
+    const title = /A rather long title/;
+    const status = app.items.domRow('A rather long').getByRole('img', { name: 'in-progress' });
+    // With the room for it the status has its name.
+    await expect(app.items.domRow('A rather long')).toContainText('in-progress');
+    await app.items.row(title).click();
+    await expect(app.items.drawer()).toBeVisible();
+    await expect(status).toBeVisible();
+    await expect(app.items.domRow('A rather long').locator('[data-slot=status-name]')).toHaveCount(0);
+    await expect.poll(() => scroller(page).evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+    const room = (await scroller(page).boundingBox())!;
+    for (const part of [status, app.items.rowMenu('A rather long')]) {
+      const box = (await part.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(room.x + room.width);
+    }
+    // The status column is as wide as its glyph, its head shows a glyph and keeps the name; the title has the room.
+    const head = (name: RegExp) => page.getByRole('columnheader').filter({ has: page.getByRole('button', { name }) });
+    const sorter = page.getByRole('button', { name: /^Status, column menu/ });
+    await expect(sorter).toHaveText('');
+    await expect(sorter).toHaveAttribute('title', 'Status');
+    const widthOf = async (name: RegExp) => Math.round((await head(name).boundingBox())!.width);
+    expect(await widthOf(/^Status, column menu/)).toBe(40);
+    expect(await widthOf(/^Title, column menu/)).toBeGreaterThanOrEqual(140);
+    // The Blocked mark stands before the title, and the row keeps its height.
+    const blocked = app.items.domRow('A rather long');
+    await expect(blocked.getByRole('img', { name: 'Blocked' })).toBeVisible();
+    if (await page.evaluate(() => !matchMedia('(pointer: coarse)').matches)) expect(Math.round((await blocked.boundingBox())!.height)).toBe(38);
+    // The menu of the head sorts, by keyboard. The page orders by status itself, so the table draws no arrow here (the kit's story does).
+    await sorter.press('Enter');
+    await page.getByRole('menuitemradio', { name: 'Ascending' }).click();
+    await expect(page).toHaveURL(/sort=status/);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    expect(await widthOf(/^Status, column menu/)).toBe(40);
+    const menu = app.items.rowMenu('A rather long');
+    // On touch the menu takes a press anywhere in 44 by 44 px of its row.
+    if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+      const hit = await menu.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const x = box.x + box.width / 2 - 2;
+        return [[-21, 1], [21, 1], [-21, 43], [21, 43]].every(([dx, dy]) => el.contains(document.elementFromPoint(x + dx!, box.y + dy!)));
+      });
+      expect(hit).toBe(true);
+    }
+    await menu.click();
+    await expect(app.items.menuEntry('Edit')).toBeVisible();
+    await app.items.closeMenu();
+
+    // With a row checked, every control of the bulk bar stays inside it: none wraps over the column header.
+    await app.bulk.box('A rather long title that has to give its room to the columns').check();
+    await expect(app.bulk.more()).toBeVisible();
+    const bar = (await app.bulk.bar().boundingBox())!;
+    for (const control of [app.bulk.clear(), app.bulk.more()]) {
+      const box = (await control.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(bar.y + bar.height);
+      expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width);
+    }
+
+    // A narrower tablet, the drawer still beside the list: no sideways scroll either.
+    await app.bulk.clear().click();
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await expect(app.items.drawer()).toBeVisible();
+    await expect.poll(() => scroller(page).evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
   });
 
   test('a status section is a fold button: the items go, the count stays, keys h and l', async ({ page, lif }) => {

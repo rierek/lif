@@ -100,6 +100,7 @@ const value = (name: string, color: string, extra: Partial<WorkflowValueFragment
   emphasis: null,
   roadmap: null,
   allowedParents: null,
+  childTypes: null,
   ...extra
 });
 
@@ -113,11 +114,11 @@ export const workflow: WorkflowQuery = {
     value('scrapped', 'surface2', { archive: true })
   ],
   types: [
-    value('milestone', 'mauve', { rank: 1, emphasis: true, allowedParents: [] }),
-    value('epic', 'blue', { rank: 2, emphasis: true, allowedParents: ['milestone'] }),
-    value('feature', 'sapphire', { rank: 3, allowedParents: ['milestone', 'epic'] }),
-    value('bug', 'maroon', { rank: 4, allowedParents: ['milestone', 'epic', 'feature'] }),
-    value('task', '', { rank: 4, allowedParents: ['milestone', 'epic', 'feature'] })
+    value('milestone', 'mauve', { rank: 1, emphasis: true, allowedParents: [], childTypes: ['epic', 'feature', 'bug', 'task'] }),
+    value('epic', 'blue', { rank: 2, emphasis: true, allowedParents: ['milestone'], childTypes: ['feature', 'bug', 'task'] }),
+    value('feature', 'sapphire', { rank: 3, allowedParents: ['milestone', 'epic'], childTypes: ['bug', 'task'] }),
+    value('bug', 'maroon', { rank: 4, allowedParents: ['milestone', 'epic', 'feature'], childTypes: [] }),
+    value('task', '', { rank: 4, allowedParents: ['milestone', 'epic', 'feature'], childTypes: [] })
   ],
   priorities: [
     value('critical', 'red', { symbol: '‼', description: 'Urgent, blocking work. When possible, address immediately' }),
@@ -130,7 +131,7 @@ export const workflow: WorkflowQuery = {
 };
 
 /** A type a project adds itself: lif has no glyph for its name, so it shows the neutral fallback in its colour. */
-export const customType = value('research', 'teal', { rank: 4, allowedParents: ['milestone', 'epic', 'feature'] });
+export const customType = value('research', 'teal', { rank: 4, allowedParents: ['milestone', 'epic', 'feature'], childTypes: [] });
 
 const archive = new Set(workflow.statuses.filter((status) => status.archive).map((status) => status.name));
 

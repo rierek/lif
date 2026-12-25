@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { refusalText, refusedField } from './refusal';
+import { refusalText, refusedField, withoutAdvice } from './refusal';
 
 describe('refusalText', () => {
   it('names the allowed prefixes', () => {
@@ -58,5 +58,11 @@ describe('refusedField', () => {
 
   it('calls the unsaved item by one name', () => {
     expect(refusalText('would create cycle: [<new item> d-1 d-2 <new item>]')).toBe('This link would make a loop: the new item, d-1, d-2. Remove it from Blocked by or Blocking.');
+  });
+
+  it('gives no advice where no list holds the link', () => {
+    expect(withoutAdvice(refusalText(`adding blocked-by relationship would create cycle: [d-1 d-2 d-1] ${note}`))).toBe(
+      `This link would make a loop: d-1, d-2. Note: ${note.slice(1, -1)}.`
+    );
   });
 });

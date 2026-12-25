@@ -31,3 +31,6 @@ export function refusalText(message: string): string {
   const list = refused!.includes('blocked-by') ? 'Blocked by' : refused!.includes('blocking') ? 'Blocking' : 'Blocked by or Blocking';
   return `This link would make a loop: ${ids}. Remove it from ${list}.${why}`;
 }
+
+/** The words of a refusal where no list of a form holds the refused link (the bulk bar, the palette): nothing there to remove. */
+export const withoutAdvice = (text: string): string => text.replace(/ Remove it from [^.]+\./, '');

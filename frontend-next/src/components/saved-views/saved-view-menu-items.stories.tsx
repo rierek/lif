@@ -42,5 +42,7 @@ export const interactionHome: Story = {
     await userEvent.click(body.getByRole('menuitem', { name: 'Set as home page' }));
     await waitFor(() => expect(currentState().home).toBe('first'));
     await expect(currentState().message?.text).toBe('The web UI now opens with “First”.');
+    // The check of the story runs on a closed menu: a closing one still holds its focus guards.
+    await waitFor(() => expect(body.queryByRole('menu')).toBeNull());
   }
 };

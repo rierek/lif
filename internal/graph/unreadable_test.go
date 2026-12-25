@@ -58,6 +58,14 @@ func TestWritesThatNeedAnUnreadableItemAreRefused(t *testing.T) {
 			_, err := m.UpdateItem(ctx, "other", model.UpdateItemInput{RemoveBlocking: []string{"bad"}})
 			return err
 		}},
+		// Also what a placement among siblings writes through: all or nothing.
+		{"batch that writes a readable item first", func(m MutationResolver, _ string) error {
+			_, err := m.UpdateItems(ctx, []*model.ItemChangeInput{
+				{ID: "third", Input: &model.UpdateItemInput{Title: &title}},
+				{ID: "bad", Input: &model.UpdateItemInput{Title: &title}},
+			})
+			return err
+		}},
 		{"archive", func(m MutationResolver, _ string) error {
 			_, err := m.ArchiveItem(ctx, "bad")
 			return err

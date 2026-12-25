@@ -187,6 +187,44 @@ test.describe('waves on a desktop', () => {
     await expect(page.getByRole('heading', { name: 'Keys of Waves' })).toBeVisible();
   });
 
+  test('the board is one tab stop between the line and the drawer; the drawer takes the focus and Escape closes a menu first', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await app.goto(waves(ids.fair));
+    await expect(card(page, ids.invite)).toBeVisible();
+    await page.getByRole('button', { name: 'Fit' }).focus();
+    await page.keyboard.press('Tab');
+    await expect.poll(() => focusedId(page)).not.toBeNull();
+    const current = await focusedId(page);
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'React Flow' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect.poll(() => focusedId(page)).toBe(current);
+
+    await page.keyboard.press('Enter');
+    await expect(app.items.drawer()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+    await app.items.drawerMenu().click();
+    await app.items.closeMenu();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(app.items.drawer()).toBeVisible();
+  });
+
+  test('a saved view brings the board back with its root and settings', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await app.goto(waves(ids.fair, '&redundant=1'));
+    await expect(card(page, ids.invite)).toBeVisible();
+    const entry = page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'Fair waves' });
+    await page.getByRole('main').getByRole('button', { name: 'Save view', exact: true }).click();
+    const name = page.getByRole('textbox', { name: 'Name of the new view' });
+    await name.fill('Fair waves');
+    await name.press('Enter');
+    await expect(entry.locator('svg').first()).toBeVisible();
+    await app.goto('/items');
+    await entry.click();
+    await expect(card(page, ids.invite)).toBeVisible();
+    await expect(page.locator('.react-flow__edge')).toHaveCount(5);
+  });
+
   test('closing the drawer returns to the card at the same zoom; Escape goes one step at a time', async ({ lif, app, page }) => {
     const ids = await seed(lif);
     await app.goto(waves(ids.fair));

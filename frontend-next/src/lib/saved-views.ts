@@ -2,7 +2,7 @@
 // its values the project no longer has. Pure; the data is in components/saved-views/store.ts.
 import type { DataViewState } from '@/components/data-view/data-view';
 import type { SavedViewsAllFragment } from '@/graphql/views/generated';
-import { readPage, searchToView, withPage, type ViewSearch } from '@/lib/view-url';
+import { readPage, searchToView, withPage, type ItemsView, type ViewSearch } from '@/lib/view-url';
 import type { Workflow } from '@/lib/workflow';
 
 export type SavedView = SavedViewsAllFragment['views'][number];
@@ -54,11 +54,11 @@ export function sameList(a: string, b: string): boolean {
 }
 
 /**
- * What the icon of a view says it filters: one status, the Ready filter, the Roadmap, or nothing of the three. The status is the only
+ * What the icon of a view says it shows: one status, the Ready filter, else its view (Roadmap, Waves or the plain list). The status is the only
  * one of the configured `statuses` the choice lets through: a pick in the Filter is written as the unchecked values, a link may name
  * the checked one.
  */
-export function viewKind(query: string, statuses: readonly { name: string }[]): { status: string } | 'ready' | 'roadmap' | 'list' {
+export function viewKind(query: string, statuses: readonly { name: string }[]): { status: string } | 'ready' | ItemsView {
   const state = searchToView({ view: query });
   const choice = state.facets.status;
   if (choice) {
@@ -66,7 +66,7 @@ export function viewKind(query: string, statuses: readonly { name: string }[]): 
     if (shown.length === 1) return { status: shown[0]!.name };
   }
   if (state.ready) return 'ready';
-  return readPage({ view: query }).view === 'roadmap' ? 'roadmap' : 'list';
+  return readPage({ view: query }).view;
 }
 
 export type Known = Pick<Workflow, (typeof CONFIGURED)[number]>;

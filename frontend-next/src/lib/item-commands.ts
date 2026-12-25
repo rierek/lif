@@ -5,7 +5,7 @@
 import { ItemStateDocument, Placement } from '@/graphql/writes/generated';
 import { arrived, departed, versioned } from '@/lib/arrived';
 import { client } from '@/lib/client';
-import { heldBack } from '@/lib/held-back';
+import { heldBack, holdUntilListed } from '@/lib/held-back';
 import { commandsRunning } from '@/lib/item-off';
 import { liveStore, type Row } from '@/lib/live-store';
 import { BatchError, ConflictError, NoAnswerError } from '@/lib/mutate';
@@ -104,13 +104,12 @@ export async function moveItem(id: string, to: MoveTo, config: OrderConfig, orde
 
 /** A new parent goes through the item writer, like every edit; the server clears the hand order, and Undo brings both back. */
 async function reparent(item: Row, parent: string | null): Promise<Said> {
-  const written = await writeItem(itemWriter, item, { parent: parent ?? '' });
+  const written = await holdUntilListed(item.id, () => writeItem(itemWriter, item, { parent: parent ?? '' }));
   if (!('version' in written)) return { message: written.again ? `Nothing was changed. ${quoted(item.title)} changed on disk. Try again.` : written.message };
-  await versioned(item.id, written.version);
   const under = parent === null ? undefined : (liveStore.getSnapshot().rows.get(parent)?.title ?? parent);
   return {
     message: under === undefined ? `Removed the parent of ${quoted(item.title)}.` : `Moved ${quoted(item.title)} to ${quoted(under)}.`,
-    undo: async () => ({ message: await undoWrite(itemWriter, written, liveStore.getSnapshot().rows.get(item.id)) })
+    undo: async () => ({ message: await holdUntilListed(item.id, () => undoWrite(itemWriter, written, liveStore.getSnapshot().rows.get(item.id))) })
   };
 }
 

@@ -1,16 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Placement } from '@/graphql/writes/generated';
 import { archiveItems, moveItem, unarchiveItem } from './item-commands';
+import { holdUntilListed } from './held-back';
 import { commandsRunning, itemOffs } from './item-off';
 import type { Row } from './live-store';
 import { BatchError, ConflictError, NoAnswerError, type ItemChange } from './mutate';
 
-const { updateItems, placeItem, state, store } = vi.hoisted(() => ({ updateItems: vi.fn(), placeItem: vi.fn(), state: vi.fn(), store: new Map<string, unknown>() }));
+const { updateItems, placeItem, state, store, versioned, version } = vi.hoisted(() => ({ versioned: vi.fn(async () => {}), version: vi.fn((): string | undefined => undefined), updateItems: vi.fn(), placeItem: vi.fn(), state: vi.fn(), store: new Map<string, unknown>() }));
 vi.mock('./live-store', () => ({ liveStore: { getSnapshot: () => ({ rows: store }), subscribe: () => () => {} } }));
 vi.mock('./mutator', () => ({ mutator: { updateItems, placeItem } }));
 vi.mock('./client', () => ({ client: { query: () => ({ toPromise: state }) } }));
-vi.mock('./use-item-write', () => ({ itemWriter: { version: () => undefined, view: () => ({ state: 'idle' }), unsaved: () => false } }));
-vi.mock('./arrived', () => ({ arrived: async () => {}, departed: async () => {}, versioned: async () => {} }));
+vi.mock('./use-item-write', () => ({ itemWriter: { version, view: () => ({ state: 'idle' }), unsaved: () => false } }));
+vi.mock('./arrived', () => ({ arrived: async () => {}, departed: async () => {}, versioned }));
 
 const row = (id: string, title: string) => ({ id, title, etag: `${id}-v1` }) as Row;
 const alpha = row('a', 'Alpha');
@@ -162,4 +163,16 @@ describe('moveItem among siblings', () => {
     placeItem.mockRejectedValue(new ConflictError('etag'));
     expect(await said.undo!()).toEqual({ message: 'Nothing was undone. “B” changed since.' });
   });
+});
+
+it('holds an item until the list has the version its write left', async () => {
+  let listed!: () => void;
+  versioned.mockImplementationOnce(() => new Promise<void>((resolve) => (listed = resolve)));
+  version.mockReturnValueOnce('a-v2');
+  const done = holdUntilListed('a', async () => 'written');
+  await vi.waitFor(() => expect(versioned).toHaveBeenCalledWith('a', 'a-v2'));
+  expect(commandsRunning.has('a')).toBe(true);
+  listed();
+  expect(await done).toBe('written');
+  expect(commandsRunning.size).toBe(0);
 });

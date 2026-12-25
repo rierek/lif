@@ -14,8 +14,7 @@ import type { ItemFilter } from '@/graphql/writes/generated';
 import { useArchivedTarget } from '@/lib/use-archived-target';
 import { WRITES_OFF } from '@/lib/connection';
 import { requestEdit } from '@/lib/edit-request';
-import { versioned } from '@/lib/arrived';
-import { heldBack } from '@/lib/held-back';
+import { heldBack, holdUntilListed } from '@/lib/held-back';
 import { allowed, ARCHIVED_REASON, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
@@ -131,7 +130,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     setRefusal(null);
     setNote(undefined);
     const mine = opening.current;
-    const written = await writeItem(itemWriter, now, patch);
+    const write = () => writeItem(itemWriter, now, patch);
+    const written = await (patch.parent === undefined ? write() : holdUntilListed(now.id, write));
     const left = !isOpen.current || opening.current !== mine;
     setSent((current) => (current === mineSent ? null : current));
     if ('version' in written) return done(written, left);
@@ -148,15 +148,14 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const change = (row: string, patch: ItemPatch, message: string) =>
     void commit(row, patch, (written, left) => {
       if (!left) close();
-      if (onMoved) void versioned(id, written.version).then(() => onMoved(id));
+      onMoved?.(id);
+      const undo = () => undoWrite(itemWriter, written, itemWriter.version(id) === undefined ? undefined : latest.current.get(id));
       say({
         message,
         undo: () =>
-          void undoWrite(itemWriter, written, itemWriter.version(id) === undefined ? undefined : latest.current.get(id)).then(async (result) => {
+          void (patch.parent === undefined ? undo() : holdUntilListed(id, undo)).then((result) => {
             say({ message: result });
-            if (!onMoved) return;
-            await versioned(id, itemWriter.version(id)!);
-            onMoved(id);
+            onMoved?.(id);
           })
       });
     });

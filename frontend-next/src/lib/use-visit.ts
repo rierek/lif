@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ProjectNameDocument } from '@/graphql/views/generated';
 import { client } from '@/lib/client';
 import type { Row } from '@/lib/live-store';
+import { useConnectionState } from '@/lib/use-items';
 import { basepath } from '@/lib/paths';
 import { arrive, leave, versionsOf, type Visit, type VisitRecord } from '@/lib/visit';
 
@@ -31,12 +32,15 @@ export function useVisit(rows: ReadonlyMap<string, Row>, loaded: boolean): Visit
   const [base, setBase] = useState<Visit | null>();
   const latest = useRef(rows);
   latest.current = rows;
+  const connection = useConnectionState();
+  // Asked again when the connection returns, until the name has come.
   useEffect(() => {
+    if (project !== undefined || connection === 'stale') return;
     void client
       .query(ProjectNameDocument, {})
       .toPromise()
       .then(({ data }) => data && setProject(data.projectName));
-  }, []);
+  }, [connection, project]);
   useEffect(() => {
     if (project === undefined || !loaded) return;
     const key = `lif.start:${basepath}:${project}`;

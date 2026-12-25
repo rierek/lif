@@ -331,3 +331,19 @@ test.describe('start: after the list', () => {
     await expect(rowsOf(page, 'Ready to start')).toContainText('Real work');
   });
 });
+
+test.describe('start: the server comes and goes', () => {
+  test('"Changed" answers once the server is back, also when Start was opened without it', async ({ lif, app, page }) => {
+    await lif.create('Some work', { type: 'task', status: 'todo' });
+    await app.goto('/start');
+    await expect(rowsOf(page, 'Changed')).toHaveCount(1);
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    await nav.getByRole('link', { name: 'Items' }).click();
+    await lif.stopServer();
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'stale');
+    await nav.getByRole('link', { name: 'Start' }).click();
+    await expect(changed(page).getByRole('status')).toHaveText('Loading');
+    await lif.startServer();
+    await expect(rowsOf(page, 'Changed')).toHaveCount(1);
+  });
+});

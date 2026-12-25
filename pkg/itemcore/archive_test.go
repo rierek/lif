@@ -157,6 +157,18 @@ func TestMoveErrorsNameNoServerPath(t *testing.T) {
 	}
 }
 
+func TestETagCheckNamesNoServerPath(t *testing.T) {
+	c, _ := setupTestCore(t)
+	// A directory where the item file belongs cannot be read.
+	dir := filepath.Join(c.Root(), "x-1--one.md")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.checkMoveETag("x-1", dir, "any"); err == nil || strings.Contains(err.Error(), c.Root()) {
+		t.Errorf("checkMoveETag() = %v, want an error without the server's path", err)
+	}
+}
+
 func TestArchiveRefusesAWorktreeVersion(t *testing.T) {
 	c, id, mainFile, _ := linkedItem(t)
 	b, err := c.Get(id)

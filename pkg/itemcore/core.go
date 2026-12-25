@@ -1828,7 +1828,7 @@ func (c *Core) checkMoveETag(id, path, ifMatch string) error {
 	case errors.Is(err, filelock.ErrTimeout):
 		return fmt.Errorf("item %s is locked by another process (waited %s): %w", id, itemLockTimeout, err)
 	default:
-		return fmt.Errorf("locking item %s: %w", id, err)
+		return fmt.Errorf("locking item %s: %w", id, pathless(err))
 	}
 	defer lock.Release()
 	content, err := lock.ReadFile(path)
@@ -1836,7 +1836,7 @@ func (c *Core) checkMoveETag(id, path, ifMatch string) error {
 		return &ETagMismatchError{Provided: ifMatch}
 	}
 	if err != nil {
-		return fmt.Errorf("reading item %s: %w", id, err)
+		return fmt.Errorf("reading item %s: %w", id, pathless(err))
 	}
 	if current := item.ETagOf(content); current != ifMatch {
 		return &ETagMismatchError{Provided: ifMatch, Current: current}

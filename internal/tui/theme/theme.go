@@ -71,7 +71,8 @@ var (
 	Accent         = lipgloss.NewStyle()
 
 	// BindingKey/BindingDesc render a keybinding hint's key/description
-	// halves (renderBindings in view.go): key Teal, description Subtext.
+	// halves (renderBindings in view.go): key Teal (Mauve in a light flavour),
+	// description Hint.
 	// Deliberately their own pair, not HeaderInactive (separate decision).
 	BindingKey  = lipgloss.NewStyle()
 	BindingDesc = lipgloss.NewStyle()
@@ -116,7 +117,10 @@ func rebuildStyles() {
 	Key = lipgloss.NewStyle().Foreground(Sapphire)
 	Accent = lipgloss.NewStyle().Foreground(Lavender) // no default type carries Lavender; Mauve is the milestone colour (beans-70ba)
 	BindingKey = lipgloss.NewStyle().Foreground(Teal)
-	BindingDesc = lipgloss.NewStyle().Foreground(Subtext)
+	if Light { // latte's teal stays below 4.5:1 on the base
+		BindingKey = BindingKey.Foreground(Mauve)
+	}
+	BindingDesc = lipgloss.NewStyle().Foreground(Hint)
 	Dim = lipgloss.NewStyle().Foreground(Overlay)
 	Muted = lipgloss.NewStyle().Foreground(Hint)
 	Chevron = lipgloss.NewStyle().Foreground(Peach)

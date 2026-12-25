@@ -38,7 +38,7 @@ func breadcrumb(repo, title, globalHint string, width int) string {
 		left += theme.Chevron.Render(":") + " " + theme.Header.Render(title)
 	}
 	// D06 (design-spec.md §15 PF-16, bean bt-ntoz/bt-d8kc): globalHint
-	// arrives PRE-STYLED from renderBindings (Teal key / Subtext desc, no
+	// arrives PRE-STYLED from renderBindings (BindingKey / BindingDesc, no
 	// more ":") -- no outer Muted wash anymore. ANSI styles do not nest: an
 	// outer Style.Render's own trailing reset only wraps the string once,
 	// so any inner Reset (renderBindings emits one per key/desc span) would
@@ -150,7 +150,7 @@ const nbsp = "\u00a0"
 // by " · " (D06, design-spec.md §15 PF-16, bean bt-ntoz/bt-d8kc Grilling-
 // Nachtrag, PO-Wortlaut "Taste in TEAL, Aktions-Wort grau (subtext), KEIN
 // ':' mehr — Farbtrennung ersetzt den Doppelpunkt"): key rendered
-// theme.BindingKey (Teal), description theme.BindingDesc (Subtext) --
+// theme.BindingKey, description theme.BindingDesc --
 // replaces the previous plain "key:desc" colon-joined, blanket-Dim-washed
 // rendering. This is the ONE shared render path for BOTH Header Zone 1
 // (globalBindings()) AND Footer Zone 3 (roadmapRepoLocalBindings/

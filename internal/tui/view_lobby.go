@@ -174,7 +174,7 @@ func (m model) repoPickerBody(w int) string {
 	} else {
 		b.WriteString(theme.Muted.Render("⌕ press "+hk(keys.Search)+" to filter") + "\n\n")
 	}
-	b.WriteString(pickerRowFill(theme.Dim.Render("  ◦ Repo"), theme.Dim.Render("open/total"), w) + "\n")
+	b.WriteString(pickerRowFill(theme.Muted.Render("  ◦ Repo"), theme.Muted.Render("open/total"), w) + "\n")
 	b.WriteString(theme.Dim.Render(strings.Repeat("─", w)) + "\n")
 
 	filtered := m.filteredRepos()

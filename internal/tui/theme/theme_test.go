@@ -217,7 +217,7 @@ func TestCustomPriorityGlyph(t *testing.T) {
 }
 
 // TestThemeApplyLatteChangesBase — Apply puts a flavour's palette in force and
-// rebuilds the styles. Hint text keeps 4.5:1 on the light base.
+// rebuilds the styles.
 func TestThemeApplyLatteChangesBase(t *testing.T) {
 	t.Cleanup(func() { Apply(ui.DefaultTheme()) })
 	latte, ok := ui.ThemeByName("latte")
@@ -233,10 +233,6 @@ func TestThemeApplyLatteChangesBase(t *testing.T) {
 	}
 	if got := Dim.GetForeground(); got != Overlay {
 		t.Errorf("Dim foreground = %v, want rebuilt Overlay %v", got, Overlay)
-	}
-	hint, ok := Muted.GetForeground().(lipgloss.Color)
-	if !ok || contrast(t, hint, Base) < 4.5 {
-		t.Errorf("latte hint %v on base %v has contrast below 4.5:1", hint, Base)
 	}
 }
 
@@ -277,18 +273,17 @@ func TestHeaderInactiveStyleIsTeal(t *testing.T) {
 	}
 }
 
-// TestBindingKeyDescStylesAreTealAndSubtext guards D06 (design-spec.md §15
-// PF-16, bean bt-ntoz/bt-d8kc): the Header/Footer keybinding-hint tokens --
-// key rendered Teal, description rendered Subtext -- and that BindingKey is
-// its OWN token, independent of the B06-EXPERIMENT HeaderInactive (which
-// happens to share the same Teal hex today but is a separate, still-pending
-// decision -- see this file's own TestHeaderInactiveStyleIsTeal and
-// theme.go's BindingKey doc comment).
-func TestBindingKeyDescStylesAreTealAndSubtext(t *testing.T) {
-	if got := BindingKey.GetForeground(); got != Teal {
-		t.Errorf("BindingKey.GetForeground() = %v, want Teal %v", got, Teal)
-	}
-	if got := BindingDesc.GetForeground(); got != Subtext {
-		t.Errorf("BindingDesc.GetForeground() = %v, want Subtext %v", got, Subtext)
+// TestTextRolesReadInEveryFlavour — key hints, their descriptions and hint
+// text keep 4.5:1 on the base of every flavour.
+func TestTextRolesReadInEveryFlavour(t *testing.T) {
+	t.Cleanup(func() { Apply(ui.DefaultTheme()) })
+	for name, flavour := range ui.Themes() {
+		Apply(flavour)
+		for role, style := range map[string]lipgloss.Style{"key": BindingKey, "description": BindingDesc, "hint": Muted} {
+			fg, ok := style.GetForeground().(lipgloss.Color)
+			if !ok || contrast(t, fg, Base) < 4.5 {
+				t.Errorf("%s: %s %v on base %v has contrast below 4.5:1", name, role, fg, Base)
+			}
+		}
 	}
 }

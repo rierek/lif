@@ -102,7 +102,7 @@ func (m model) helpHeight() int {
 func (m model) helpLines() []string {
 	es := filterHelpEntries(m.helpEntries(), m.helpQuery)
 	if len(es) == 0 {
-		return []string{"  " + theme.Dim.Render("No matching key bindings")}
+		return []string{"  " + theme.Muted.Render("No matching key bindings")}
 	}
 	keyW := 0
 	for _, e := range es {
@@ -122,9 +122,9 @@ func (m model) helpLines() []string {
 		pad := strings.Repeat(" ", keyW-lipgloss.Width(e.key))
 		for i, l := range strings.Split(wrapText(e.desc, descW), "\n") {
 			if i == 0 {
-				lines = append(lines, "  "+theme.Header.Render(e.key)+pad+"  "+theme.Dim.Render(l))
+				lines = append(lines, "  "+theme.Header.Render(e.key)+pad+"  "+theme.Muted.Render(l))
 			} else {
-				lines = append(lines, strings.Repeat(" ", keyW+4)+theme.Dim.Render(l))
+				lines = append(lines, strings.Repeat(" ", keyW+4)+theme.Muted.Render(l))
 			}
 		}
 	}
@@ -149,7 +149,7 @@ func (m model) helpBox() string {
 		footer += fmt.Sprintf(" · %d-%d/%d", off+1, off+h, len(lines))
 		lines = lines[off : off+h]
 	}
-	search := theme.Dim.Render("press " + hk(keys.Search) + " to search")
+	search := theme.Muted.Render("press " + hk(keys.Search) + " to search")
 	switch {
 	case m.helpSearching:
 		search = theme.Accent.Render(hk(keys.Search)+" ") + theme.Header.Render(m.helpQuery) + theme.Accent.Render("▏")

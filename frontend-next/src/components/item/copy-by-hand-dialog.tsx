@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import { Dialog } from '@/components/dialog/dialog';
-import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 
@@ -31,11 +30,11 @@ export function CopyByHandDialog({ open, text, what, onClose }: CopyByHandDialog
       onOpenChange={(next) => !next && onClose()}
       title="Copy by hand"
       initialFocus={selected}
+      bodyRef={body}
+      bodyClassName="flex flex-col gap-3"
     >
-      <Stack ref={body} gap={3}>
-        <Text variant="body">The browser did not let the page write the clipboard. Copy the selected text by hand: {what}.</Text>
-        <TextField rows={12} value={text} onValueChange={() => {}} aria-label="Text to copy" />
-      </Stack>
+      <Text variant="body">The browser did not let the page write the clipboard. Copy the selected text by hand. It holds {what}.</Text>
+      <TextField rows={12} stretch readOnly value={text} onValueChange={() => {}} aria-label="Text to copy" />
     </Dialog>
   );
 }

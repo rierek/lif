@@ -437,7 +437,7 @@ test.describe('copy', () => {
     expect(await page.evaluate('window.inPress')).toEqual(info.project.name === 'phone' ? [true] : [true, true]);
   });
 
-  test('a refused clipboard shows the text selected, ready to copy by hand', async ({ page, lif, app }) => {
+  test('a refused clipboard shows the text selected, ready to copy by hand', async ({ page, lif, app }, info) => {
     const { parent } = await family(lif);
     await page.addInitScript(() => {
       navigator.clipboard.write = () => Promise.reject(new DOMException('no', 'NotAllowedError'));
@@ -450,6 +450,12 @@ test.describe('copy', () => {
     await expect(box).toHaveValue(text);
     await expect(box).toBeFocused();
     expect(await box.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd, el.scrollTop])).toEqual([0, text.length, 0]);
+    await expect(box).not.toBeEditable();
+    // The phone dialog fills the screen and the box the dialog; its text is large enough for iOS not to zoom in.
+    if (info.project.name === 'phone') {
+      expect((await box.boundingBox())!.height).toBeGreaterThan(page.viewportSize()!.height * 0.6);
+      expect(await box.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
+    }
     await dialog(page).getByRole('button', { name: 'Close' }).click();
     await expect(dialog(page)).toHaveCount(0);
 

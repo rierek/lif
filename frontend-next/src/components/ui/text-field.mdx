@@ -25,7 +25,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   TextField["TextField (Atom)"]:::self
   CopyByHandDialog["CopyByHandDialog (Molecule)"]
-  TextField -->|"aria-label=Text to copy"| CopyByHandDialog
+  TextField -->|"stretch=true, readOnly=true, aria-label=Text to copy"| CopyByHandDialog
   DescriptionField["DescriptionField (Molecule)"]
   TextField -->|"fill=true, aria-label=Description"| DescriptionField
   ExtraKeysField["ExtraKeysField (Molecule)"]
@@ -70,7 +70,7 @@ None recorded.
 
 #### Purpose
 
-Off, and opened on request with the text selected.
+Off, and opened on request with the text selected. `readOnly` takes no typing but looks as usual: a text to read and to select; with `stretch` it takes the height its flex column leaves and has 16 px text on a touch screen (the "Copy by hand" dialog).
 
 #### Preview
 

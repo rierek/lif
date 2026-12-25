@@ -116,7 +116,7 @@ export function Toast({ message, detail, action, onUndo, undoing = false, waits 
       onBlur={(event) => setFocus(event.currentTarget.contains(event.relatedTarget))}
     >
       {/* The buttons go under the sentence where there is no room beside it. */}
-      <div className="grid min-w-0 flex-[1_1_12rem] gap-1">
+      <div className="grid min-w-48 flex-[1_1_12rem] gap-1">
         <Text variant="body">{message}</Text>
         {detail && (
           <Text variant="meta">

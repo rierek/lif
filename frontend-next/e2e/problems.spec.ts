@@ -393,6 +393,11 @@ test.describe('problems page', () => {
       await expect(button).toHaveCount(0);
       await page.getByRole('button', { name: 'Undo' }).click();
       await expect(button).toBeFocused();
+      // A short message keeps Dismiss beside it.
+      const message = said(page, 'Restored “Invoices”.');
+      const text = (await message.getByText('Restored “Invoices”.').boundingBox())!;
+      const close = (await message.getByRole('button', { name: 'Dismiss' }).boundingBox())!;
+      expect(close.y).toBeLessThan(text.y + text.height);
     });
   });
 

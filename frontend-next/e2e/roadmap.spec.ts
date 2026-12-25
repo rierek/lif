@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test, expect } from './app';
 
 // The Roadmap view of the items page (`/items?view=roadmap`): lines and their work as a tree, the keys, the side sheet, the settings in the URL,
@@ -188,6 +190,8 @@ test.describe('roadmap', () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await app.goto('/items?view=roadmap');
     await app.roadmap.row('Unscheduled').click();
+    await page.waitForTimeout(500);
+    console.log(await app.roadmap.grid().getByRole('row').allTextContents());
     await app.roadmap.row('Narrow loose task').click();
     await expect(app.items.drawer()).toBeVisible();
     await expect(app.roadmap.grid()).toBeVisible();
@@ -245,5 +249,34 @@ test.describe('roadmap numbers', () => {
     await expect(app.roadmap.row('Line Now').getByTitle('3 of 6 items done, archived ones included')).toBeVisible();
     await same('Line Now', line);
     await same('Epic Now', epic);
+  });
+});
+
+test.describe('a parent loop in the files', () => {
+  test('every view opens and the Roadmap shows the items of the loop once', async ({ lif, app, page }) => {
+    await seed(lif);
+    const first = await lif.create('Loop first', { type: 'epic', status: 'todo' });
+    const second = await lif.create('Loop second', { type: 'feature', status: 'in-progress', parent: first });
+    await lif.create('Below the loop', { type: 'task', status: 'todo', parent: second });
+    // lif refuses the loop: only an edit of the file can make it.
+    const file = join(lif.lifPath, readdirSync(lif.lifPath).find((name) => name.startsWith(first))!);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/^status:/m, `parent: ${second}\nstatus:`));
+    const errors: Error[] = [];
+    page.on('pageerror', (error) => errors.push(error));
+
+    await app.goto('/items?view=roadmap');
+    await app.roadmap.row('Unscheduled').click();
+    // IDs are made up anew, so either one heads the loop: open it.
+    await app.roadmap.grid().getByRole('button', { name: /^Expand Loop / }).click();
+    await expect(app.roadmap.row('Loop first')).toHaveCount(1);
+    await expect(app.roadmap.row('Loop second')).toHaveCount(1);
+    for (const path of ['/items', '/items?view=board', '/items?view=board&group=epic', `/items?view=waves&scope=${first}`, '/start', '/archive', `/items?item=${first}`]) {
+      await app.goto(path);
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached();
+      await expect(app.connection.root()).toHaveAttribute('data-state', 'live');
+      await page.waitForTimeout(500);
+      await expect(page.getByText('Something went wrong')).toHaveCount(0);
+    }
+    expect(errors).toEqual([]);
   });
 });

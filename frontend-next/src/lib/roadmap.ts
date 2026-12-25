@@ -125,18 +125,41 @@ const walk = (n: RoadmapNode, visit: (n: RoadmapNode) => void) => {
   n.kids.forEach((k) => walk(k, visit));
 };
 
+/** The parent of each item that has one in the store, with one link of every parent loop left out. */
+function parentsWithoutLoops(all: ReadonlyMap<string, Row>): Map<string, string> {
+  const parents = new Map<string, string>();
+  for (const row of all.values()) if (row.parentId && all.has(row.parentId)) parents.set(row.id, row.parentId);
+  const seen = new Set<string>();
+  for (const start of all.keys()) {
+    const path: string[] = [];
+    let at: string | undefined = start;
+    for (; at !== undefined && !seen.has(at); at = parents.get(at)) {
+      seen.add(at);
+      path.push(at);
+    }
+    // Back on the path just walked: from there on it is a loop.
+    const from = at === undefined ? -1 : path.indexOf(at);
+    if (from >= 0) parents.delete(path.slice(from).sort()[0]!);
+  }
+  return parents;
+}
+
 /** The tree of the roadmap from the rows of the store. */
 export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapModel {
   const t = traitsOf(workflow);
   const natural = naturalOf(t);
   const all = new Map<string, Row>();
   for (const row of source) all.set(row.id, row);
+  // Files edited by hand can hold a parent loop: the item of each loop with the smallest ID stands as a root, so that every
+  // item of the loop shows once and no walk over parents runs forever.
+  const parents = parentsWithoutLoops(all);
   // A hidden container type takes its whole subtree out (pkg/roadmap HiddenSubtrees).
   const out = new Map<string, boolean>();
   const isOut = (row: Row): boolean => {
     let v = out.get(row.id);
     if (v === undefined) {
-      const parent = row.parentId ? all.get(row.parentId) : undefined;
+      const id = parents.get(row.id);
+      const parent = id ? all.get(id) : undefined;
       v = t.hidden(row.type) || (parent !== undefined && isOut(parent));
       out.set(row.id, v);
     }
@@ -146,7 +169,8 @@ export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapMo
   const nodes = new Map(rows.map((row) => [row.id, itemNode(row)]));
   const roots: RoadmapNode[] = [];
   for (const n of nodes.values()) {
-    const parent = n.row!.parentId ? nodes.get(n.row!.parentId) : undefined;
+    const id = parents.get(n.key);
+    const parent = id ? nodes.get(id) : undefined;
     if (parent) {
       parent.kids.push(n);
       n.parent = parent;

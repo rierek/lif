@@ -92,6 +92,22 @@ describe('buildModel', () => {
   });
 });
 
+describe('a parent loop in the files', () => {
+  test.each([
+    ['of two', [row('a', 'task', 'todo', 'b'), row('b', 'task', 'todo', 'a')]],
+    ['of three, with a child below it', [row('a', 'epic', 'todo', 'c'), row('b', 'feature', 'todo', 'a'), row('c', 'task', 'todo', 'b'), row('d', 'task', 'todo', 'c')]],
+    ['of an item that is its own parent', [row('a', 'task', 'todo', 'a')]]
+  ])('%s shows each of its items once', (_, loop) => {
+    const model = buildModel([...sample, ...loop], workflow);
+    const unscheduled = model.groups[0]!.kids.map((node) => node.key);
+    expect(unscheduled).toEqual(['t9', 'a']);
+    const rows = flatten(model, workflow, view({ fold: false }), new Set(model.byKey.keys()));
+    for (const item of loop) expect(rows.filter((r) => r.key === item.id)).toHaveLength(1);
+    // All else stands as without the loop.
+    expect(keys(model.open)).toEqual(['m1', 'm2']);
+  });
+});
+
 describe('flatten', () => {
   const model = buildModel(sample, workflow);
 

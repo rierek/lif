@@ -545,7 +545,7 @@ func TestTreeIDColumnIsPaddedLikeTheTable(t *testing.T) {
 func TestTreeBlocksAreTheRowsOfTheTreeForm(t *testing.T) {
 	cfg := config.Default()
 	rows := demoRows()
-	blocks := TreeBlocks(rows, 80, false, cfg)
+	blocks := TreeBlocks(rows, 80, false, false, cfg)
 	if len(blocks) != len(rows) {
 		t.Fatalf("got %d blocks for %d rows", len(blocks), len(rows))
 	}
@@ -565,7 +565,7 @@ func TestTreeBlocksAreTheRowsOfTheTreeForm(t *testing.T) {
 func TestTreeBlocksWrapIntoMoreLinesPerRow(t *testing.T) {
 	rows := demoRows()
 	rows[0].Item.Title = strings.Repeat("lang ", 30)
-	blocks := TreeBlocks(rows, 60, false, config.Default())
+	blocks := TreeBlocks(rows, 60, false, false, config.Default())
 	if len(blocks[0]) < 2 {
 		t.Errorf("a long title must wrap into a multi-line block, got %q", blocks[0])
 	}
@@ -576,8 +576,8 @@ func TestMarkerSitsLeftOfTheTypeAndTheTreeLinesAndMovesNothing(t *testing.T) {
 	bare := demoRows()
 	marked := demoRows()
 	marked[0].Marker, marked[1].Marker = "▾", "▸"
-	want := TreeBlocksMeasured(bare, bare, 80, false, cfg)
-	got := TreeBlocksMeasured(marked, marked, 80, false, cfg)
+	want := TreeBlocksMeasured(bare, bare, 80, false, false, cfg)
+	got := TreeBlocksMeasured(marked, marked, 80, false, false, cfg)
 	for i := range got {
 		g, w := []rune(stripANSI(got[i][0])), []rune(stripANSI(want[i][0]))
 		if string(g[2:]) != string(w[2:]) {
@@ -590,7 +590,7 @@ func TestMarkerSitsLeftOfTheTypeAndTheTreeLinesAndMovesNothing(t *testing.T) {
 			t.Errorf("row %d: a row without marker must start with two blanks: %q", i, string(g))
 		}
 	}
-	if strings.Contains(stripANSI(TreeBlocks(marked, 80, false, cfg)[0][0]), "▾") {
+	if strings.Contains(stripANSI(TreeBlocks(marked, 80, false, false, cfg)[0][0]), "▾") {
 		t.Error("TreeBlocks (lif roadmap) must not draw markers")
 	}
 }

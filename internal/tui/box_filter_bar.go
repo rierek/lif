@@ -9,6 +9,8 @@ package tui
 // menu (box_filter_facets.go).
 
 import (
+	"strings"
+
 	"github.com/charmbracelet/lipgloss"
 	"github.com/rierek/lif/internal/tui/theme"
 )
@@ -53,9 +55,28 @@ func (m model) filterBar(width int) string {
 		{"Tags", chip(m.filterTag), ""},
 		{"Archive", archive, ""},
 	}
+	first, end := m.filterBarFields()
 	focused := -1
 	if m.filterFocus {
-		focused = m.filterField
+		focused = m.filterField - first
 	}
-	return gridRow(cells, width, focused)
+	if m.filterBarCompact() {
+		return filterLine(cells[first:end], width, focused)
+	}
+	return gridRow(cells[first:end], width, focused)
+}
+
+// filterLine is the bar in one row. It keeps gridRow's columns, so the hit test
+// and the value menu need no second geometry. ▸ marks the focused field.
+func filterLine(cells []scalarCell, width, focused int) string {
+	cols := make([]string, len(cells))
+	for i, w := range gridColWidths(len(cells), width) {
+		mark, label := " ", theme.BindingDesc
+		if i == focused {
+			mark, label = theme.Header.Render("▸"), theme.Header
+		}
+		col := truncate(mark+label.Render(cells[i].label)+" "+cells[i].value, w)
+		cols[i] = col + strings.Repeat(" ", max(0, w-lipgloss.Width(col)))
+	}
+	return strings.Join(cols, strings.Repeat(" ", detailBoxFormGap))
 }

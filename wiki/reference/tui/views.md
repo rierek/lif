@@ -92,10 +92,11 @@ The footer shows `column n/m` for the focus column and `n redundant` when the fo
 
 When a layout change leaves the focused region out, focus moves to the list, or to the detail in layout Details. `tab` and `shift+tab` never change the layout.
 
-A short terminal keeps its rows for the list:
+A small terminal keeps its rows for the list:
 
-- Below 20 rows the footer is cut to one line; `?` still lists every key. The `watch unavailable` notice moves to the start of that line. The search box of the roadmap and the flat list is one line. The repository picker drops its logo. The Waves view shows its path as one line and the board without a border.
-- Below 15 rows the filter bar is hidden while it has no focus; `f` or `tab` shows it. The search line still names the active filters, and `archive shown` when Archive is set to shown.
+- Below 20 rows the footer is cut to one line; `?` still lists every key. The `watch unavailable` notice moves to the start of that line. A list title takes one line. The search box of the roadmap and the flat list is one line. The repository picker drops its logo. The Waves view shows its path as one line and the board without a border.
+- Below 15 rows or below 46 columns the filter bar is hidden while it has no focus; `f` or `tab` shows it. Below 15 rows the focused bar is one line, `▸` marks the focused field, and it takes the place of the search line. Below 46 columns the bar shows only the focused field.
+- While the bar is hidden, the search line starts with the number of filtered fields and `archive shown` when Archive is set to shown, then the active filters.
 
 ## Focus ring
 

@@ -376,14 +376,15 @@ func (m model) filterMenuRect() (x, y, w, h int) {
 	}
 	h = len(lines)
 	bx, by, innerW := filterBarOrigin(m)
-	x = bx + m.filterField*detailBoxFormGap
-	for _, cw := range gridColWidths(len(filterFields), innerW)[:m.filterField] {
+	first, end := m.filterBarFields()
+	x = bx + (m.filterField-first)*detailBoxFormGap
+	for _, cw := range gridColWidths(end-first, innerW)[:m.filterField-first] {
 		x += cw
 	}
 	if tw := m.width; tw > 0 && x+w > tw {
 		x = max(0, tw-w)
 	}
-	y = by + filterBarHeight
+	y = by + m.filterRows()
 	if th := m.height; th > 0 && y+h > th {
 		y = max(0, th-h)
 	}
@@ -425,6 +426,11 @@ func (m model) mouseFilterMenuClick(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 // function's output is byte-identical to the pre-bt-2kfl version whenever
 // no prefix is typed (golden-safe).
 func (m model) filterSummary() string {
+	return strings.Join(m.filterSummaryParts(), " ")
+}
+
+// filterSummaryParts is filterSummary's one entry per filtered field.
+func (m model) filterSummaryParts() []string {
 	union := func(mp map[string]bool, extra []string) map[string]bool {
 		if len(mp) == 0 && len(extra) == 0 {
 			return nil
@@ -453,7 +459,7 @@ func (m model) filterSummary() string {
 	if tg := union(m.filterTag, m.searchPrefixFacets["tag"]); len(tg) > 0 {
 		parts = append(parts, "Tags:"+joinFilterKeys(tg))
 	}
-	return strings.Join(parts, " ")
+	return parts
 }
 
 // joinFilterKeys returns a facet map's set keys, comma-joined.

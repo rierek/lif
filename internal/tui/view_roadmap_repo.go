@@ -15,6 +15,7 @@ import (
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/roadmap"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	keybind "github.com/charmbracelet/bubbles/key"
@@ -613,10 +614,10 @@ func treeRowParts(n treeNode, slug string) (head, title string) {
 // bt-f68z / PO-Befund #13, the PO's own sketch). width is the row's total cell
 // budget INCLUDING nothing else -- the caller's cursor column is added by
 // treeBlocks around this result.
-func treeRowLines(n treeNode, slug string, width int) []string {
+func treeRowLines(n treeNode, slug string, width int, oneLine bool) []string {
 	head, title := treeRowParts(n, slug)
-	if title == "" {
-		return []string{truncate(head, width)}
+	if title == "" || oneLine {
+		return []string{truncate(head+title, width)}
 	}
 	return hangingWrap(head, lipgloss.Width(head), title, width)
 }
@@ -664,7 +665,7 @@ func (m model) treeBlocks(nodes []treeNode, focused bool, width int) [][]string 
 		slug := m.beanIDPrefix()
 		blocks = make([][]string, len(nodes))
 		for i, n := range nodes {
-			blocks[i] = treeRowLines(n, slug, width-1)
+			blocks[i] = treeRowLines(n, slug, width-1, m.shortTerminal())
 		}
 	} else {
 		blocks = m.roadmapBlocks(nodes, width-1)
@@ -880,10 +881,6 @@ const searchShield = "⌕"
 // Ready's call site (viewReady) passes
 // "sort "+readySortDisplayLabel(m.readySort).
 func (m model) treeSearchLine(w int, sortSuffix string) string {
-	// The hidden filter bar's "Archive: shown" moves into this line.
-	if m.showArchived && m.layout.hasFilter() && !m.filterBarShown() {
-		sortSuffix = strings.TrimSuffix("archive shown · "+sortSuffix, " · ")
-	}
 	suffix := ""
 	if sortSuffix != "" {
 		suffix = theme.Muted.Render(" · " + sortSuffix)
@@ -919,7 +916,38 @@ const (
 // byte-identical, which is exactly why the shield stayed in the CALLER and did
 // not move in here: the boxed variant carries a "Search" frame label instead
 // and must not repeat the glyph.
+//
+// While the layout's filter bar is hidden, the content starts with
+// hiddenFilterMark.
 func (m model) searchHeadText() (string, searchHeadState) {
+	text, state := m.searchHeadContent()
+	if mark := m.hiddenFilterMark(); mark != "" {
+		text = mark + " · " + text
+	}
+	return text, state
+}
+
+// hiddenFilterMark stands for the filter bar the layout has but the frame does
+// not draw: the number of filtered fields and whether Archive is shown. It
+// comes first, so a cut line drops no filter unseen.
+func (m model) hiddenFilterMark() string {
+	if !m.layout.hasFilter() || m.filterBarShown() {
+		return ""
+	}
+	var marks []string
+	switch n := len(m.filterSummaryParts()); {
+	case n == 1:
+		marks = append(marks, "1 filter")
+	case n > 1:
+		marks = append(marks, strconv.Itoa(n)+" filters")
+	}
+	if m.showArchived {
+		marks = append(marks, "archive shown")
+	}
+	return strings.Join(marks, " · ")
+}
+
+func (m model) searchHeadContent() (string, searchHeadState) {
 	if m.searchActive {
 		text := m.searchInput.View()
 		if fs := m.filterSummary(); fs != "" {
@@ -995,6 +1023,9 @@ func (m model) searchHeadBox(width int) []string {
 // the render from the mouse (the failure bt-vpvu was filed for: the filter bar
 // was reclaimed from bodyH by the renderer but not by the hit-test).
 func (m model) treePaneHeadRows(width int) []string {
+	if m.searchLineHidden() {
+		return nil
+	}
 	if m.shortTerminal() {
 		return []string{m.treeSearchLine(width, "")}
 	}

@@ -5,6 +5,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -232,8 +233,8 @@ func TestFramesFitAt80x12(t *testing.T) {
 }
 
 // TestFilterBarGivesWayOnShortTerminals: at 80x12 the list shows rows instead
-// of the filter bar, an active filter stays visible, the bar shows itself
-// while it has the focus, and a taller terminal brings it back.
+// of the filter bar, an active filter stays visible, the bar shows itself in
+// one line while it has the focus, and a taller terminal brings it back.
 func TestFilterBarGivesWayOnShortTerminals(t *testing.T) {
 	const bar = "─ Archive ─"
 	var items []*item.Item
@@ -278,7 +279,9 @@ func TestFilterBarGivesWayOnShortTerminals(t *testing.T) {
 					}
 				}
 				focused := step(t, m, runeMsg('f'))
-				view("filter focused", focused, true)
+				if !strings.Contains(view("filter focused", focused, false), "▸Type") {
+					t.Errorf("%s layout %v: focused bar not shown", name, l)
+				}
 				view("after esc", step(t, focused, keyMsg(tea.KeyEsc)), false)
 				menu := step(t, focused, keyMsg(tea.KeyEnter))
 				if _, y, _, h := menu.filterMenuRect(); menu.overlay != overlayFilterMenu || y+h > 12 {
@@ -289,7 +292,7 @@ func TestFilterBarGivesWayOnShortTerminals(t *testing.T) {
 				filtered.filterStatus = map[string]bool{"todo": true}
 				filtered.showArchived = true
 				out = view("filtered", filtered, false)
-				if !strings.Contains(out, "St:todo") || !strings.Contains(out, "archive") {
+				if !strings.Contains(out, "1 filter · archive") {
 					t.Errorf("%s layout %v: active filter not shown:\n%s", name, l, out)
 				}
 
@@ -329,5 +332,130 @@ func TestWavesAndTagsFitAt80x12(t *testing.T) {
 
 		tags, _ := fixtureModel(t, manyBeans()).openTagManagementPage()
 		check("tags", tags.(model), "tag00", "tag02")
+	}
+}
+
+// TestHiddenFilterBarCountsFilters: the search line starts with the number of
+// active filters and the archive mark, so a cut line drops no filter unseen.
+func TestHiddenFilterBarCountsFilters(t *testing.T) {
+	for _, tc := range []struct {
+		layout        layoutMode
+		width, height int
+	}{{layoutFilterDetail, 80, 12}, {layoutFilter, 44, 24}} {
+		m := step(t, fixtureModel(t, fixtureBeans()).setLayout(tc.layout), tea.WindowSizeMsg{Width: tc.width, Height: tc.height})
+		m.filterStatus = map[string]bool{"todo": true, "in-progress": true}
+		m.filterType = map[string]bool{"task": true}
+		m.filterPriority = map[string]bool{"high": true}
+		m.showArchived = true
+		if out := ansi.Strip(m.View()); !strings.Contains(out, "3 filters · archive") {
+			t.Errorf("%dx%d: filter count and archive mark missing:\n%s", tc.width, tc.height, out)
+		}
+	}
+}
+
+// TestFilterBarGivesWayOnNarrowTerminals: below the width of its five fields
+// the bar is hidden, shows only the focused field while it has the focus, and
+// the frame keeps the terminal size.
+func TestFilterBarGivesWayOnNarrowTerminals(t *testing.T) {
+	for _, w := range []int{27, 40, 45} {
+		for _, h := range []int{12, 24} {
+			m := step(t, fixtureModel(t, fixtureBeans()).setLayout(layoutFilter), tea.WindowSizeMsg{Width: w, Height: h})
+			view := func(state string, m model, fields ...string) {
+				t.Helper()
+				out := ansi.Strip(m.View())
+				if gw, gh := lipgloss.Width(out), lipgloss.Height(out); gw > w || gh > m.height {
+					t.Errorf("%dx%d %s: frame is %dx%d:\n%s", w, h, state, gw, gh, out)
+				}
+				for _, f := range []string{"Type", "Status", "Archive"} {
+					// Boxed, or the one-line bar of a short terminal.
+					got := strings.Contains(out, "─ "+f+" ─") || strings.Contains(out, "▸"+f+" ")
+					if want := slices.Contains(fields, f); got != want {
+						t.Errorf("%dx%d %s: %q drawn = %v, want %v:\n%s", w, h, state, f, got, want, out)
+					}
+				}
+			}
+			view("list", m)
+			focused := step(t, m, runeMsg('f'))
+			view("first field", focused, "Type")
+			view("next field", step(t, focused, keyMsg(tea.KeyRight)), "Status")
+			// The open menu may cover its field.
+			menu := step(t, focused, keyMsg(tea.KeyEnter))
+			if out := menu.View(); menu.overlay != overlayFilterMenu || lipgloss.Width(out) > w || lipgloss.Height(out) > h {
+				t.Errorf("%dx%d menu: frame is %dx%d", w, h, lipgloss.Width(out), lipgloss.Height(out))
+			}
+			x, y, _ := filterBarOrigin(focused)
+			if facet, ok := filterBarHit(focused, tea.MouseMsg{X: x + 2, Y: y + focused.filterRows()/2}); !ok || facet != "type" {
+				t.Errorf("%dx%d: click on the field = %q, %v, want type", w, h, facet, ok)
+			}
+		}
+	}
+	wide := step(t, fixtureModel(t, fixtureBeans()).setLayout(layoutFilter), tea.WindowSizeMsg{Width: 46, Height: 24})
+	if out := ansi.Strip(wide.View()); !strings.Contains(out, "─ Ar ─") || lipgloss.Width(out) > 46 {
+		t.Errorf("46 columns: the whole bar should fit:\n%s", out)
+	}
+}
+
+// TestShortTerminalRows: below 20 rows a title takes one line, so a split list
+// leaves no row blank while items are left out; a focused filter bar below 15
+// rows still shows three items.
+func TestShortTerminalRows(t *testing.T) {
+	var items []*item.Item
+	var ids []string
+	for i := range 6 {
+		ids = append(ids, fmt.Sprintf("tk-%d", i))
+		items = append(items, &item.Item{ID: ids[i], Title: fmt.Sprintf("Row%d has a title that is far too long for a narrow pane", i), Status: "todo", Type: "task", Priority: "normal"})
+	}
+	rows := func(t *testing.T, m model, n int) {
+		t.Helper()
+		out := ansi.Strip(m.View())
+		if h := lipgloss.Height(out); h > m.height {
+			t.Errorf("%d rows, want <= %d:\n%s", h, m.height, out)
+		}
+		for i := range n {
+			if !strings.Contains(out, fmt.Sprintf("Row%d", i)) {
+				t.Errorf("row %d not shown:\n%s", i, out)
+			}
+		}
+	}
+	for name, show := range map[string]func(model) model{
+		"roadmap": func(m model) model { return m.showView(viewRoadmapRepo, false) },
+		"flat":    func(m model) model { return m.showView(viewRoadmapRepo, true) },
+		"ready":   func(m model) model { return m.showView(viewReady, false) },
+	} {
+		// The Roadmap spends one row on the "Unscheduled" group.
+		group := 0
+		if name == "roadmap" {
+			group = 1
+		}
+		for _, l := range []layoutMode{layoutRoadmap, layoutFilter, layoutFilterDetail} {
+			t.Run(fmt.Sprintf("%s layout %v", name, l), func(t *testing.T) {
+				m := show(readyModel(t, items, ids...).setLayout(l))
+				m.watchUnavailable = true
+				m = step(t, m, tea.WindowSizeMsg{Width: 80, Height: 15})
+				// 15 rows: eight list lines (five below a boxed bar) after the
+				// search line.
+				want := map[bool]int{false: 6, true: 3}[l.hasFilter()]
+				rows(t, m, want-group)
+				if !l.hasFilter() {
+					return
+				}
+				for _, h := range []int{12, 14} {
+					focused := step(t, step(t, m, tea.WindowSizeMsg{Width: 80, Height: h}), runeMsg('f'))
+					rows(t, focused, 3-group)
+					out := ansi.Strip(focused.View())
+					if !strings.Contains(out, "▸Type (any)") || strings.Contains(out, "⌕") {
+						t.Errorf("height %d: want the one-line bar and no search line:\n%s", h, out)
+					}
+					x, y, innerW := filterBarOrigin(focused)
+					second := x + gridColWidths(len(filterFields), innerW)[0] + detailBoxFormGap
+					if facet, ok := filterBarHit(focused, tea.MouseMsg{X: second, Y: y}); !ok || facet != "status" {
+						t.Errorf("height %d: click on the second field = %q, %v", h, facet, ok)
+					}
+					if _, ok := filterBarHit(focused, tea.MouseMsg{X: second, Y: y + 1}); ok {
+						t.Errorf("height %d: the line under the bar still hits it", h)
+					}
+				}
+			})
+		}
 	}
 }

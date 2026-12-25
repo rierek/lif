@@ -39,7 +39,8 @@ export const LaneHead = memo(function LaneHead({ heading: { label, item, priorit
   const narrow = width !== undefined && width > 0 && width < 400;
   return (
     <div data-board-item={item?.id} data-board-key={`#${laneKey}`} className="scroll-mt-10 border-t border-border" style={{ height: `${LANE_HEAD}rem` }}>
-      <div className="sticky left-0 flex h-full w-fit min-w-0 items-center gap-3 px-1" style={{ maxWidth: width }}>
+      {/* Above the edge fade of the board, under its column heads. */}
+      <div className="sticky left-0 z-30 flex h-full w-fit min-w-0 items-center gap-3 px-1" style={{ maxWidth: width }}>
         <Button
           icon={open ? ChevronDown : ChevronRight}
           data-board-target=""

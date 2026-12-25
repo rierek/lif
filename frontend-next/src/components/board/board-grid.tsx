@@ -199,7 +199,8 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
     };
     return (
       <>
-        <div aria-hidden className={`pointer-events-none absolute inset-y-px z-30 w-10 from-canvas to-transparent ${side === 'left' ? 'left-px rounded-l-md bg-linear-to-r' : 'right-px rounded-r-md bg-linear-to-l'}`} />
+        {/* About a gap wide, so it never reaches the marks of a column that is not cut; the heads lie above it. */}
+        <div aria-hidden className={`pointer-events-none absolute inset-y-px z-30 w-3 from-canvas to-transparent ${side === 'left' ? 'left-px rounded-l-md bg-linear-to-r' : 'right-px rounded-r-md bg-linear-to-l'}`} />
         <div className={`absolute bottom-2 z-30 rounded-md bg-canvas shadow-md ${side === 'left' ? 'left-2' : 'right-2'}`}>
           <Button appearance="outline" size="small" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={reveal}>
             {side === 'left' && <Icon glyph={ChevronLeft} size="small" />}
@@ -236,7 +237,7 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
       >
         {/* A wider board keeps room at its end, so the last card scrolls clear of the hints. */}
         <div className={`flex min-h-full flex-col px-1.5 ${wide ? 'pb-11' : 'pb-1.5'}`} style={{ minWidth: `${columns.length * COLUMN + (columns.length - 1) * GAP + 0.75}rem` }}>
-          <div className="sticky top-0 z-20 grid shrink-0 items-center gap-x-2 bg-canvas" style={{ ...template, height: `${HEAD}rem` }}>
+          <div className="sticky top-0 z-40 grid shrink-0 items-center gap-x-2 bg-canvas" style={{ ...template, height: `${HEAD}rem` }}>
             {columns.map(({ status, count }) => (
               <div key={status.name} data-testid="board-head" className="min-w-0 truncate px-2" title={status.known ? undefined : 'This status is not configured.'}>
                 <GroupLabel count={count}>

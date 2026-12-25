@@ -48,7 +48,7 @@ export const BoardCard = memo(function BoardCard({ row, parent, open, tabbable, 
       aria-posinset={index + 1}
       aria-setsize={of}
       style={placed ? { position: 'absolute', insetInline: 0, top: `${index * PITCH}rem` } : undefined}
-      className="group relative flex h-20 min-w-0 scroll-mt-10 flex-col justify-between rounded-md border border-border bg-tile px-2 py-1.5 hover:border-border-strong has-[[data-board-target]:focus-visible]:outline-2 has-[[data-board-target]:focus-visible]:outline-offset-2 has-[[data-board-target]:focus-visible]:outline-focus-ring data-open:border-text-dim data-open:bg-inset data-open:ring-1 data-open:ring-text-dim data-open:ring-inset"
+      className="group relative flex h-20 min-w-0 scroll-mt-10 scroll-mb-11 flex-col justify-between rounded-md border border-border bg-tile px-2 py-1.5 hover:border-border-strong has-[[data-board-target]:focus-visible]:outline-2 has-[[data-board-target]:focus-visible]:outline-offset-2 has-[[data-board-target]:focus-visible]:outline-focus-ring data-open:border-text-dim data-open:bg-inset data-open:ring-1 data-open:ring-text-dim data-open:ring-inset"
     >
       <div className="flex items-start gap-2">
         <span className="mt-0.5 flex shrink-0">

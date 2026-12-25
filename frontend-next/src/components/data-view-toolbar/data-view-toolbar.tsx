@@ -361,7 +361,7 @@ function CompactSearch({ value, onChange, labels }: { value: string; onChange: (
     button.current?.focus()
   }
   return (
-    <div data-slot="search" className={cn("flex items-center rounded-md border", open ? "border-border-strong bg-canvas focus-within:border-focus-ring" : "border-transparent")}>
+    <div data-slot="search" className={cn("flex items-center rounded-md border", open ? "border-border-strong bg-canvas has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus-ring" : "border-transparent")}>
       <Button
         ref={button}
         icon={SearchIcon}

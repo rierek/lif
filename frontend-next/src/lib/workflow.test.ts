@@ -15,6 +15,7 @@ const value = (name: string, extra: Partial<WorkflowValueFragment> = {}): Workfl
   emphasis: null,
   roadmap: null,
   allowedParents: null,
+  childTypes: null,
   ...extra
 });
 

@@ -27,7 +27,7 @@ flowchart LR
   DetailGrid["DetailGrid (Layout)"]
   DetailGrid -->|"fill=true"| ItemFormFields
   FormField["FormField (Molecule)"]
-  FormField -->|"label=Title, label=Type, label=Priority"| ItemFormFields
+  FormField -->|"label=Title, label=Type, label=Status"| ItemFormFields
   ParentField["ParentField (Molecule)"]
   ParentField --> ItemFormFields
   PriorityLabel["PriorityLabel (Molecule)"]
@@ -36,6 +36,8 @@ flowchart LR
   RelationField -->|"label=Blocked by, label=Blocking"| ItemFormFields
   Stack["Stack (Layout)"]
   Stack --> ItemFormFields
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel --> ItemFormFields
   TagPicker["TagPicker (Molecule)"]
   TagPicker --> ItemFormFields
   TextField["TextField (Atom)"]
@@ -43,7 +45,9 @@ flowchart LR
   TypeGlyph["TypeGlyph (Molecule)"]
   TypeGlyph --> ItemFormFields
   ValueMenu["ValueMenu (Molecule)"]
-  ValueMenu -->|"field=Type, appearance=outline, field=Priority"| ItemFormFields
+  ValueMenu -->|"field=Type, appearance=outline, field=Status"| ItemFormFields
+  ItemCreateForm["ItemCreateForm (Organism)"]
+  ItemFormFields --> ItemCreateForm
   ItemEditForm["ItemEditForm (Organism)"]
   ItemFormFields --> ItemEditForm
   classDef self stroke-width:3px

@@ -94,8 +94,11 @@ const ANSWER_MS = 10_000;
 /** The reducer of the description, which also forgets it when the form closes. */
 const textOfForm = (state: HostState | null, action: HostAction | { type: 'closed' }) => (action.type === 'closed' ? null : reduce(state, action));
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-/** The open items of a location (`?item=`), as one text to compare. */
-const openItems = (search: string) => new URLSearchParams(search).getAll('item').join('\n');
+/** What the drawer of a location shows (`?item=`, or the form of `?new=1`), as one text to compare. */
+const openItems = (search: string) => {
+  const params = new URLSearchParams(search);
+  return [params.get('new'), ...params.getAll('item')].join('\n');
+};
 
 /**
  * The edit session of one item in its drawer (owner pick D). A host that stays mounted while the sheets mount anew (another layout) calls

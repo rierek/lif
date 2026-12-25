@@ -30,6 +30,8 @@ flowchart LR
   TextField -->|"grow=true"| ExtraKeysField
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   TextField --> ItemCloseDialog
+  ItemCreateForm["ItemCreateForm (Organism)"]
+  TextField -->|"placeholder=Project default"| ItemCreateForm
   ItemFormFields["ItemFormFields (Organism)"]
   TextField -->|"autoFocus=true"| ItemFormFields
   SavedViewNameBox["SavedViewNameBox (Molecule)"]

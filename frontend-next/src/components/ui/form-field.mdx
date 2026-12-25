@@ -30,8 +30,10 @@ flowchart LR
   FormField -->|"label=Extra keys"| ExtraKeysField
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   FormField -->|"label=Summary, hint=Added to the end of the description., label=Commit"| ItemCloseDialog
+  ItemCreateForm["ItemCreateForm (Organism)"]
+  FormField -->|"label=ID prefix"| ItemCreateForm
   ItemFormFields["ItemFormFields (Organism)"]
-  FormField -->|"label=Title, label=Type, label=Priority"| ItemFormFields
+  FormField -->|"label=Title, label=Type, label=Status"| ItemFormFields
   RelationField["RelationField (Molecule)"]
   FormField --> RelationField
   classDef self stroke-width:3px

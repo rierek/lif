@@ -1,0 +1,154 @@
+import { useRouter } from '@tanstack/react-router';
+import { Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { ItemCreateForm } from '@/components/create-form/item-create-form';
+import type { DataViewState } from '@/components/data-view/data-view';
+import { isFiltered, tagOptions } from '@/components/find/facet-state';
+import { toItemFilter } from '@/components/find/item-filter';
+import { DescriptionField } from '@/components/item-edit/description-field';
+import { ExtraKeysField } from '@/components/item-edit/extra-keys-field';
+import { Alert } from '@/components/ui/alert';
+import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog';
+import { SideSheet } from '@/components/ui/side-sheet';
+import type { ItemRowFragment } from '@/graphql/writes/generated';
+import { closeStep } from '@/lib/history';
+import { fetchItemIds } from '@/lib/item-ids';
+import { searchItems } from '@/lib/item-refs';
+import { liveStore } from '@/lib/live-store';
+import { newItemStart } from '@/lib/new-item';
+import { addNotice } from '@/lib/notices';
+import { useItemCreate } from '@/lib/use-item-create';
+import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import type { ItemsView } from '@/lib/view-url';
+import { useWorkflow } from '@/lib/workflow';
+
+/** How long the new item may take to reach the list before its drawer opens without it. */
+const ARRIVE_MS = 2000;
+
+/** Resolves when the live store holds `id`, so the drawer opens with its title. */
+function arrived(id: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (liveStore.getSnapshot().rows.has(id)) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      stop();
+      resolve();
+    };
+    const timer = setTimeout(done, ARRIVE_MS);
+    const stop = liveStore.subscribe(() => liveStore.getSnapshot().rows.has(id) && done());
+  });
+}
+
+export type ItemCreateProps = {
+  /** The sheet is shown; `false` while it leaves. */
+  open: boolean;
+  docked: boolean;
+  dock: HTMLElement | null;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
+  /** The sheet has left. */
+  onClosed: () => void;
+  /** The parent the URL preselects (`parent=`). */
+  parent: string | undefined;
+  /** The list behind the form: a new item its filters hide is told in the message region. */
+  state: DataViewState;
+  view: ItemsView;
+};
+
+/**
+ * The form of a new item in the drawer (`?new=1`), at the whole width like the edit form. It holds the session of the form, so what is
+ * typed stays when the sheet mounts anew (the window crosses the tablet breakpoint). After the create the entry of the form becomes the
+ * entry of the new item: Back never opens a filled form again. The items page loads it with the first new item.
+ */
+export default function ItemCreate({ open, docked, dock, expanded, onExpandedChange, onClosed, parent, state, view }: ItemCreateProps) {
+  const router = useRouter();
+  const { history } = router;
+  const workflow = useWorkflow();
+  const connection = useConnectionState();
+  const { rows } = useSnapshot();
+  const [start] = useState(() => newItemStart(history.location.state));
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
+  const load = useCallback((key: string) => setLoaded((prev) => new Set(prev).add(key)), []);
+
+  // At the whole width while the form is there; then as it was.
+  const before = useRef(expanded);
+  useLayoutEffect(() => {
+    if (!docked) return;
+    onExpandedChange(true);
+    return () => onExpandedChange(before.current);
+  }, [docked]); // eslint-disable-line react-hooks/exhaustive-deps -- once per layout
+
+  const close = () => {
+    if (closeStep(history) === 'back') history.back();
+    else void router.navigate({ to: '.', search: (prev) => ({ ...prev, new: undefined, parent: undefined }), replace: true, state: true });
+  };
+  const created = async (made: ItemRowFragment) => {
+    await arrived(made.id);
+    await router.navigate({ to: '.', search: (prev) => ({ ...prev, item: [made.id], new: undefined, parent: undefined }), replace: true, state: true });
+    // Told only when the list does not show it.
+    let hidden = view === 'roadmap' && !workflow.type(made.type).roadmap;
+    if (!hidden && isFiltered(state)) {
+      const ids = await fetchItemIds(toItemFilter(state) ?? {}).catch(() => null);
+      hidden = ids !== null && !ids.includes(made.id);
+    }
+    if (hidden) addNotice(`Created “${made.title}”`);
+  };
+  const session = useItemCreate({ preset: parent, start, onCreated: created, onClose: close });
+  const label = start.child ? 'New child' : 'New item';
+  const { error } = session;
+  const about = (word: RegExp) => (error && !session.unanswered && word.test(error) ? error : undefined);
+  const stored = { blockedBy: [], blockedItems: [] };
+
+  return (
+    <>
+      <SideSheet
+        open={open}
+        docked={docked}
+        dock={dock}
+        expanded={expanded}
+        onExpandedChange={onExpandedChange}
+        onClose={session.cancel}
+        onClosed={onClosed}
+        title={label}
+        autoFocus={false}
+        fill
+      >
+        <Suspense fallback={null}>
+          <ItemCreateForm
+            label={label}
+            values={session.values}
+            parent={session.parent}
+            parentError={about(/parent/i) ?? session.parentProblem ?? undefined}
+            tagOptions={tagOptions(rows.values())}
+            onChange={session.change}
+            links={{ stored, pending: session.patch, rows, refusal: session.unanswered ? null : error }}
+            prefix={session.prefix}
+            onPrefixChange={session.setPrefix}
+            prefixError={about(/prefix/i)}
+            extraKeys={<ExtraKeysField rows={session.extra.rows} onAdd={session.extra.add} onChange={session.extra.set} onRemove={session.extra.remove} onKeep={session.extra.add} busy={session.sending} />}
+            description={
+              <DescriptionField
+                value={session.patch.body ?? ''}
+                onChange={(body) => session.change({ body })}
+                disabled={session.sending}
+                onShown={() => {}}
+                onRetry={() => {}}
+                search={(query) => searchItems(rows.values(), query, '')}
+                loaded={loaded}
+                onLoad={load}
+              />
+            }
+            banner={error && <Alert>{error}</Alert>}
+            bannerFocus={session.attention}
+            facts={{ connection: connection === 'live' ? null : connection, sending: session.sending, unanswered: session.unanswered, refused: error !== null }}
+            onShowMessage={session.showMessage}
+            edge={docked ? 'docked' : 'edge'}
+            onSubmit={session.submit}
+            onCreateAgain={session.create}
+            onCancel={session.cancel}
+          />
+        </Suspense>
+      </SideSheet>
+      {session.asking && <DiscardChangesDialog open title={session.values.title.trim() || label} unanswered={session.asking === 'unanswered'} onKeep={session.keep} onDiscard={session.discard} />}
+    </>
+  );
+}

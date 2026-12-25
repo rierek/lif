@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ParentPicker, type ParentFor } from '@/components/item-picker/parent-picker';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
@@ -16,6 +16,8 @@ export interface ParentValue {
 type ParentFieldProps = {
   /** The parent now, or `null` for none. */
   parent: ParentValue | null;
+  /** Why this parent does not fit; it stays, and the reason stands under it. */
+  error?: string;
   /** The item (or the type of a new item) the parent is for: the picker lists only items that may hold it. */
   parentFor: ParentFor;
   /** A pick of an existing item. */
@@ -34,7 +36,8 @@ type ParentFieldProps = {
  * The Parent row of a form: the parent (or "No parent") with Change and Remove (owner pick, parent A). Change turns the row into a search
  * over the items that may hold this one, with create-new; a pick, Cancel or Escape turn it back, and the focus returns to Change.
  */
-export function ParentField({ parent, parentFor, onPick, onRemove, onCreate, disabled = false, fetchIds }: ParentFieldProps) {
+export function ParentField({ parent, parentFor, onPick, onRemove, onCreate, disabled = false, fetchIds, error }: ParentFieldProps) {
+  const errorId = useId();
   const [picking, setPicking] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const change = useRef<HTMLButtonElement>(null);
@@ -94,8 +97,13 @@ export function ParentField({ parent, parentFor, onPick, onRemove, onCreate, dis
       ) : (
         <Text variant="description">No parent</Text>
       )}
+      {error && (
+        <Text variant="meta" tone="danger" id={errorId}>
+          {error}
+        </Text>
+      )}
       <span className="flex items-center gap-3">
-        <Button ref={change} appearance="link" size="small" label={parent ? 'Change parent' : undefined} disabled={disabled} onClick={() => setPicking(true)}>
+        <Button ref={change} aria-describedby={error ? errorId : undefined} appearance="link" size="small" label={parent ? 'Change parent' : undefined} disabled={disabled} onClick={() => setPicking(true)}>
           {parent ? 'Change' : 'Set parent'}
         </Button>
         {parent && (

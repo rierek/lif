@@ -1,0 +1,139 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-create-form.stories';
+
+<Meta of={Stories} />
+
+# ItemCreateForm
+
+## Purpose
+
+The form of a new item: the fields of the edit form with Status and the ID prefix, and a foot with the state line, Cancel and "Create". It holds no write: the host gives the values and creates the item with all of them in one `createItem`.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemCreateForm["ItemCreateForm (Organism)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=link, appearance=primary"| ItemCreateForm
+  Form["Form (Layout)"]
+  Form --> ItemCreateForm
+  FormField["FormField (Molecule)"]
+  FormField -->|"label=ID prefix"| ItemCreateForm
+  ItemFormFields["ItemFormFields (Organism)"]
+  ItemFormFields --> ItemCreateForm
+  Stack["Stack (Layout)"]
+  Stack -->|"align=start"| ItemCreateForm
+  Text["Text (Atom)"]
+  Text -->|"variant=meta, tone=danger"| ItemCreateForm
+  TextField["TextField (Atom)"]
+  TextField -->|"placeholder=Project default"| ItemCreateForm
+  ItemCreate["ItemCreate (Page)"]
+  ItemCreateForm --> ItemCreate
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- One layout with the edit form (D122): both are `ItemFormFields` in a `Form`.
+- A new parent is not created here: the create is one write, so the parent is an item that exists.
+- The ID prefix stands under "More"; empty means the prefix of the project.
+- Status is a field here; an item that exists changes its status in the head of its drawer.
+
+## Variants
+
+None.
+
+## States
+
+### Empty
+
+#### Purpose
+
+Nothing typed: Create is off and the foot says that a title is needed.
+
+#### Preview
+
+<Canvas of={Stories.stateEmpty} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Refused
+
+#### Purpose
+
+The server refused the create.
+
+#### Preview
+
+<Canvas of={Stories.stateRefused} />
+
+#### Decisions & Information
+
+Every value stays. The message stands above the fields, and beside the Parent, the ID prefix or a link list when it names one.
+
+### ParentCannotHold
+
+#### Purpose
+
+The chosen parent cannot hold the chosen type.
+
+#### Preview
+
+<Canvas of={Stories.stateParentCannotHold} />
+
+#### Decisions & Information
+
+The answer comes from the server (`eligibleParentForType`); the client copies no type rule.
+
+### NoAnswer
+
+#### Purpose
+
+The create got no answer: the item may exist.
+
+#### Preview
+
+<Canvas of={Stories.stateNoAnswer} />
+
+#### Decisions & Information
+
+Enter and Mod+S only show the message. Only a press of "Create again" sends the create once more.
+
+### Sending
+
+#### Purpose
+
+A create is on its way.
+
+#### Preview
+
+<Canvas of={Stories.stateSending} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `form` landmark named "New item" or "New child"; the title field takes the focus. The state line is a live region. Mod+S creates; the browser's save dialog does not open. "More" says whether it is open.
+
+<Canvas of={Stories.interactionMore} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

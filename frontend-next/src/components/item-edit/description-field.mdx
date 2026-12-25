@@ -34,6 +34,8 @@ flowchart LR
   Text -->|"variant=label, variant=meta"| DescriptionField
   TextField["TextField (Atom)"]
   TextField -->|"fill=true, aria-label=Description"| DescriptionField
+  ItemCreate["ItemCreate (Page)"]
+  DescriptionField --> ItemCreate
   ItemSideSheet["ItemSideSheet (Organism)"]
   DescriptionField --> ItemSideSheet
   classDef self stroke-width:3px

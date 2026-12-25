@@ -39,6 +39,7 @@ const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => 
 const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
 const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewHeader));
 const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
+const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 
 const NONE: ReadonlySet<string> = new Set();
@@ -58,6 +59,10 @@ export function ItemsPage() {
   const sheet = useItemSheet();
   // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
   const closed = sheet.path.length === 0;
+  // The form of a new item (`?new=1`): each opening is a session of its own; the last one stays mounted while its sheet leaves.
+  const [form, setForm] = useState({ open: sheet.creating, key: 0, shown: sheet.creating });
+  if (form.open !== sheet.creating) setForm({ open: sheet.creating, key: form.key + Number(sheet.creating), shown: form.shown || sheet.creating });
+  const creating = sheet.creating || (form.shown && closed);
   useEffect(() => {
     if (!closed) return;
     const giveBack = () => {
@@ -152,6 +157,8 @@ export function ItemsPage() {
     setEditing(top !== null && (top === editNext || top === editing) ? top : null);
     setEditNext(null);
   }
+  // The form of a new item takes the drawer: an edit form under it was left.
+  if (sheet.creating && editing !== null) setEditing(null);
   const edit = (id: string) => {
     if (id === top) return setEditing(id);
     setEditNext(id);
@@ -172,7 +179,7 @@ export function ItemsPage() {
   return (
     <SplitView
       docked={sheet.docked}
-      sideWidth={stackWidth(sheet.shown.length, sheets)}
+      sideWidth={stackWidth(creating ? 1 : sheet.shown.length, sheets)}
       expanded={sheet.expanded}
       sideLabel="Item"
       sideHeight={sheet.room}
@@ -263,7 +270,25 @@ export function ItemsPage() {
         </Stack>
       }
       side={
-        sheet.shown.length > 0 && (
+        creating ? (
+          <Suspense fallback={null}>
+            <ItemCreate
+              key={form.key}
+              open={sheet.creating && (!sheet.desk || sheet.dock !== null)}
+              docked={sheet.desk}
+              dock={sheet.dock}
+              expanded={sheet.expanded}
+              onExpandedChange={sheet.setExpanded}
+              onClosed={() => {
+                setForm((now) => ({ ...now, shown: false }));
+                sheet.onClosed();
+              }}
+              parent={search.parent}
+              state={state}
+              view={page.view}
+            />
+          </Suspense>
+        ) : sheet.shown.length > 0 && (
           <Suspense fallback={null}>
             <ItemDetails
               path={sheet.shown}

@@ -11,8 +11,9 @@ export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narro
  * The router keeps the data-view query string whole under `view`, so repeated parameters (`f.status=a&f.status=b`) survive.
  * `item` is the stack of open item drawers, the first step first (`item=a&item=b`); it is not a view parameter and travels beside it.
  * An old link with one `item` is a stack of one. The string also carries the page settings (`readPage`).
+ * `new=1` shows the form of a new item in the drawer, `parent=<id>` preselects its parent; both travel beside the view like `item`.
  */
-export type ViewSearch = { view?: string; item?: readonly string[] };
+export type ViewSearch = { view?: string; item?: readonly string[]; new?: true; parent?: string };
 
 /** The views of the items page, in the order of the switch; the first is the default and writes no parameter. A new view joins here. */
 export const ITEMS_VIEWS = ['list', 'roadmap'] as const;
@@ -77,23 +78,27 @@ const decodeItem = (value: string): string | undefined => {
   }
 };
 
-/** Splits the `item` parameters off the query string; the rest stays byte for byte (a view string is compared and re-encoded elsewhere). */
+/** Splits `item`, `new` and `parent` off the query string; the rest stays byte for byte (a view string is compared and re-encoded elsewhere). */
 export const parseSearch = (search: string): Record<string, unknown> => {
   const item: string[] = [];
   const rest: string[] = [];
+  const form: { new?: true; parent?: string } = {};
   for (const part of search.replace(/^\?/, '').split('&')) {
     if (part === '') continue;
     if (part.startsWith('item=')) {
       const id = decodeItem(part.slice(5));
       if (id) item.push(id);
-    } else rest.push(part);
+    } else if (part === 'new=1') form.new = true;
+    else if (part.startsWith('parent=')) form.parent = decodeItem(part.slice(7)) || undefined;
+    else rest.push(part);
   }
-  return { view: rest.join('&'), ...(item.length > 0 ? { item } : {}) };
+  return { view: rest.join('&'), ...(item.length > 0 ? { item } : {}), ...form };
 };
 
 export const stringifySearch = (search: Record<string, unknown>): string => {
   const item = Array.isArray(search.item) ? search.item.map((id) => `item=${encodeURIComponent(String(id))}`) : [];
-  const text = [typeof search.view === 'string' ? search.view : '', ...item].filter((part) => part !== '').join('&');
+  const form = search.new === true ? ['new=1', typeof search.parent === 'string' ? `parent=${encodeURIComponent(search.parent)}` : ''] : [];
+  const text = [typeof search.view === 'string' ? search.view : '', ...item, ...form].filter((part) => part !== '').join('&');
   return text === '' ? '' : `?${text}`;
 };
 

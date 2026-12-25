@@ -173,6 +173,7 @@ FoundNothing composes EmptyState. SideSheet is lif's side sheet on the FEK `Draw
 | `lif.organism.trash-list`        | `trash/trash-list.tsx`              | `Organisms/TrashList`        | none | active  |
 | `lif.organism.empty-trash-dialog` | `trash/empty-trash-dialog.tsx`     | `Organisms/EmptyTrashDialog` | none | active  |
 | `lif.organism.trash-notice`      | `trash/trash-notice.tsx`            | `Organisms/TrashNotice`      | none | active |
+| `lif.organism.item-create-form`  | `create-form/item-create-form.tsx`  | `Organisms/ItemCreateForm`   | none | active  |
 | `lif.organism.item-form-fields`  | `item-edit/item-form-fields.tsx`    | `Organisms/ItemFormFields`   | none | active  |
 | `lif.organism.item-edit-form`    | `item-edit/item-edit-form.tsx`      | `Organisms/ItemEditForm`     | none | active  |
 | `lif.organism.item-close-dialog` | `item-detail/item-close-dialog.tsx` | `Organisms/ItemCloseDialog`  | 46   | active  |
@@ -228,6 +229,8 @@ ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed 
 | `src/routes/trash.tsx`                     | Page: the Trash, the deleted items with Restore and Empty trash, loaded on first use | active |
 | `src/lib/use-trash.ts`                     | hook: the trash list, Restore and Empty trash for the Trash page         | active   |
 | `src/lib/use-item-edit.ts`                 | hook: the edit session of the drawer form (values, changes, Save, Cancel, Discard) on the item writer | active |
+| `src/lib/use-item-create.ts`               | hook: the session of the form of a new item (values over the project defaults, one `createItem`, leave question) | active |
+| `src/routes/item-create.tsx`               | Page: the form of a new item in the drawer (`?new=1`)                    | active  |
 | `src/routes/item-action-flow.tsx`          | Page: what follows an ask of an item menu (Complete, Scrap, Delete with Undo), loaded on the first ask; was `delete-flow.tsx` | active |
 | `src/lib/use-item-delete.ts`               | hook: what a delete changes and the delete itself, for `ItemDeleteDialog` | active  |
 | `src/lib/use-tree-keys.ts`                 | hook: the keys of a tree grid                                            | active  |

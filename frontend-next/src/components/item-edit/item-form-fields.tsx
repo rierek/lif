@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ParentFor } from '@/components/item-picker/parent-picker';
 import { PriorityLabel } from '@/components/item/priority-label';
+import { StatusLabel } from '@/components/item/status-label';
 import { TypeGlyph } from '@/components/item/type-glyph';
 import { DetailGrid } from '@/components/ui/detail-grid';
 import { FormField } from '@/components/ui/form-field';
@@ -18,8 +19,12 @@ import { TagPicker } from './tag-picker';
 export type ItemFormFieldsProps = {
   /** The values the form shows: what is stored with the person's changes on top. */
   values: { title: string; type: string; priority: string; tags: readonly string[] };
+  /** With it the form has a Status field (a new item; the status of an item that exists changes in the head of its drawer). */
+  status?: string;
   /** The parent the form shows, or `null`. */
   parent: ParentValue | null;
+  /** Why the shown parent does not fit, or the server's refusal of it. */
+  parentError?: string;
   /** The item the parent is for (or the type of a new item): the parent picker lists only items that may hold it. */
   parentFor: ParentFor;
   /** The tags a person may add: the tags of the store, sorted. */
@@ -47,7 +52,7 @@ export type ItemFormFieldsProps = {
  * the links and what the host adds. It holds no write and no form: the host wraps it in a `Form`, gives the values and takes each change.
  * The edit form and the form of a new item are both made of it.
  */
-export function ItemFormFields({ values, parent, parentFor, tagOptions, onChange, onCreateParent, links, description, extraKeys, disabled = null, saving = false, fetchIds }: ItemFormFieldsProps) {
+export function ItemFormFields({ values, status, parent, parentError, parentFor, tagOptions, onChange, onCreateParent, links, description, extraKeys, disabled = null, saving = false, fetchIds }: ItemFormFieldsProps) {
   const workflow = useWorkflow();
   const type = workflow.type(values.type);
   const link = links && { ...links, ...linkValues(links) };
@@ -74,6 +79,20 @@ export function ItemFormFields({ values, parent, parentFor, tagOptions, onChange
               {type.name}
             </ValueMenu>
           </FormField>
+          {status !== undefined && (
+            <FormField label="Status">
+              <ValueMenu
+                field="Status"
+                appearance="outline"
+                value={status}
+                choices={workflow.statuses.filter((entry) => !entry.archive).map((entry) => ({ value: entry.name, label: entry.name, glyph: entry.glyph }))}
+                disabled={disabled}
+                onPick={(next) => onChange({ status: next })}
+              >
+                <StatusLabel status={status} />
+              </ValueMenu>
+            </FormField>
+          )}
           <FormField label="Priority">
             <ValueMenu
               field="Priority"
@@ -92,6 +111,7 @@ export function ItemFormFields({ values, parent, parentFor, tagOptions, onChange
           <FormField label="Parent">
             <ParentField
               parent={parent}
+              error={parentError}
               parentFor={parentFor}
               disabled={disabled !== null}
               fetchIds={fetchIds}

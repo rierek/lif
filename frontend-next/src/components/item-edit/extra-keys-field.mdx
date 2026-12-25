@@ -32,6 +32,8 @@ flowchart LR
   Text -->|"variant=body, variant=meta"| ExtraKeysField
   TextField["TextField (Atom)"]
   TextField -->|"grow=true"| ExtraKeysField
+  ItemCreate["ItemCreate (Page)"]
+  ExtraKeysField --> ItemCreate
   ItemSideSheet["ItemSideSheet (Organism)"]
   ExtraKeysField --> ItemSideSheet
   classDef self stroke-width:3px

@@ -28,6 +28,8 @@ flowchart LR
   SideSheet["SideSheet (Molecule)"]:::self
   Button["Button (Atom)"]
   Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
+  ItemCreate["ItemCreate (Page)"]
+  SideSheet -->|"autoFocus=false, fill=true"| ItemCreate
   ItemSideSheet["ItemSideSheet (Organism)"]
   SideSheet --> ItemSideSheet
   classDef self stroke-width:3px

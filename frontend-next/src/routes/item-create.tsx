@@ -101,8 +101,7 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
     return () => void (openForm.take = null);
   });
   const label = start.child ? 'New child' : 'New item';
-  const { error } = session;
-  const about = (word: RegExp) => (error && !session.unanswered && word.test(error) ? error : undefined);
+  const { error, refused } = session;
   const stored = { blockedBy: [], blockedItems: [] };
 
   return (
@@ -125,13 +124,13 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
             label={label}
             values={session.values}
             parent={session.parent}
-            parentError={about(/parent/i) ?? session.parentProblem ?? undefined}
+            parentError={(refused === 'parent' ? error : session.parentProblem) ?? undefined}
             tagOptions={tagOptions(rows.values())}
             onChange={session.change}
             links={{ stored, pending: session.patch, rows, refusal: session.unanswered ? null : error }}
             prefix={session.prefix}
             onPrefixChange={session.setPrefix}
-            prefixError={about(/prefix/i)}
+            prefixError={refused === 'prefix' ? error! : undefined}
             extraKeys={<ExtraKeysField rows={session.extra.rows} onAdd={session.extra.add} onChange={session.extra.set} onRemove={session.extra.remove} onKeep={session.extra.add} busy={session.sending} />}
             description={
               <DescriptionField

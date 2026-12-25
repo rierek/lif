@@ -1,7 +1,22 @@
+/** The field a refusal speaks of; `links` is a link without a direction. */
+type RefusedField = 'parent' | 'prefix' | 'blockedBy' | 'blocking' | 'links';
+
+/** How the server texts and the words of `refusalText` start, field by field; the first match counts. */
+const FIELDS: readonly (readonly [RegExp, RefusedField])[] = [
+  [/^(parent item not found:|\S+ items (cannot have a parent|can only have .+ as parent, not )|This parent would make a loop:)/, 'parent'],
+  [/^(Not an allowed prefix\.|invalid prefix )/, 'prefix'],
+  [/^(blocker item not found:|item cannot be blocked by itself|This link would make a loop: .* Remove it from Blocked by\.)/, 'blockedBy'],
+  [/^(target item not found:|item cannot block itself|This link would make a loop: .* Remove it from Blocking\.)/, 'blocking'],
+  [/^This link would make a loop:/, 'links']
+];
+
 /**
- * A refusal of a write in plain words, for every place of the web UI that shows one; other clients read the server's text. The words of a
- * link name its list, so that a form still puts them under the field (`linkValues`).
+ * The field a form puts the refusal `text` under, or `undefined` for one of no field (a hook, a gate). By the start of the text and not
+ * by its words: the note of a loop speaks of parents and of blocking, whatever was refused.
  */
+export const refusedField = (text: string): RefusedField | undefined => FIELDS.find(([start]) => start.test(text))?.[1];
+
+/** A refusal of a write in plain words, for every place of the web UI that shows one; other clients read the server's text. */
 export function refusalText(message: string): string {
   const allowed = /^prefix .* is not configured:.*\(allowed: \[(.*)\]\)/.exec(message)?.[1];
   if (allowed !== undefined) return `Not an allowed prefix. Allowed: ${allowed.replaceAll('"', '').replaceAll(' ', ', ')}`;

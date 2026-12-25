@@ -8,6 +8,7 @@ import { mutator } from '@/lib/mutator';
 import type { NewItemStart } from '@/lib/new-item';
 import { addNotice } from '@/lib/notices';
 import { mergePatch, withoutExtraKey } from '@/lib/patch-merge';
+import { refusedField } from '@/lib/refusal';
 import { formOf, useHeldNavigation } from '@/lib/use-held-navigation';
 import { useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
@@ -104,12 +105,12 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     return () => void (mounted.current = false);
   }, []);
 
-  /** A refusal names its cause, a field or a linked item: changing that one takes the message along. */
-  const answerTo = (...causes: string[]) => {
-    if (!unanswered && causes.some((cause) => error?.toLowerCase().includes(cause.toLowerCase()))) setError(null);
-  };
+  const refused = error && !unanswered ? refusedField(error) : undefined;
   const change = (next: ItemPatch) => {
-    answerTo(...(next.parent === undefined ? [] : ['parent']), ...(next.removeBlockedBy ?? []), ...(next.removeBlocking ?? []));
+    // The refusal goes with what answers it: another parent or type for a refused parent, or a link it names taken out again.
+    const parentAnswered = refused === 'parent' && (next.parent !== undefined || next.type !== undefined);
+    const linkTaken = !unanswered && [...(next.removeBlockedBy ?? []), ...(next.removeBlocking ?? [])].some((id) => error?.includes(id));
+    if (parentAnswered || linkTaken) setError(null);
     setPatch((last) => typedOnly(mergePatch(last, next), standard));
   };
   const extra = {
@@ -213,6 +214,7 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   };
 
   return {
+    refused,
     values,
     parent,
     parentProblem,
@@ -221,7 +223,7 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     extra,
     prefix,
     setPrefix: (next: string) => {
-      answerTo('prefix');
+      if (refused === 'prefix') setError(null);
       setPrefix(next);
     },
     dirty,

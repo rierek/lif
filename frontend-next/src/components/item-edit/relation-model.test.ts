@@ -39,7 +39,7 @@ describe('linkValues', () => {
   it('puts a refusal about a link under the list that added one', () => {
     const cycle = 'This link would make a loop: x-1, x-2. Remove it from Blocked by.';
     expect(linkValues(source({ refusal: cycle, pending: { addBlockedBy: ['x-2'] } })).refused).toBe('blockedBy');
-    expect(linkValues(source({ refusal: 'x-1 already blocks x-2', pending: { addBlocking: ['x-2'] } })).refused).toBe('blocking');
+    expect(linkValues(source({ refusal: 'target item not found: x-2', pending: { addBlocking: ['x-2'] } })).refused).toBe('blocking');
     expect(linkValues(source({ refusal: cycle, pending: { addBlockedBy: ['x-2'], addBlocking: ['x-3'] } })).refused).toBe('blockedBy');
     // A refusal of something else, or one without an added link, stays with the form.
     expect(linkValues(source({ refusal: 'title too long', pending: { addBlocking: ['x-2'] } })).refused).toBeNull();

@@ -221,6 +221,17 @@ test.describe('the form of a new item', () => {
     await expect(form(app).getByTestId('parent-field')).toContainText(feature);
   });
 
+  test('a refusal of the parent goes with another type', async ({ lif, app }) => {
+    const feature = await lif.create('Search box', { type: 'feature' });
+    await open(app, `/items?new=1&parent=${feature}`);
+    await title(app).fill('Too big');
+    await app.edit.pick('Type', 'epic');
+    await create(app).click();
+    await expect(parentOf(app)).toContainText('epic items can only have');
+    await app.edit.pick('Type', 'task');
+    await expect(form(app)).not.toContainText('epic items can only have');
+  });
+
   test('while the server is gone, Create is off with the reason', async ({ lif, app }) => {
     await open(app);
     await title(app).fill('Offline');

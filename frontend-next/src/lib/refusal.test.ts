@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { refusalText } from './refusal';
+import { refusalText, refusedField } from './refusal';
 
 describe('refusalText', () => {
   it('names the allowed prefixes', () => {
@@ -20,5 +20,27 @@ describe('refusalText', () => {
 
   it('keeps every other refusal', () => {
     expect(refusalText('the disk is full')).toBe('the disk is full');
+  });
+});
+
+describe('refusedField', () => {
+  const field = (message: string) => refusedField(refusalText(message));
+  const note = '(a child is blocked while its parent is blocked and counts as done once its parent is done)';
+
+  it('names the field by what was refused, not by the words of the note', () => {
+    expect(field(`adding blocked-by relationship would create cycle: [d-1 d-2 d-1] ${note}`)).toBe('blockedBy');
+    expect(field(`adding blocking relationship would create cycle: [d-1 d-2 d-1] ${note}`)).toBe('blocking');
+    expect(field(`would create cycle: [d-1 d-2 d-1] ${note}`)).toBe('links');
+    expect(field(`setting parent would create cycle: [d-1 e-1 d-1] ${note}`)).toBe('parent');
+  });
+
+  it('knows the other refusals of a parent, a prefix and a link', () => {
+    expect(field('parent item not found: d-9')).toBe('parent');
+    expect(field('milestone items cannot have a parent')).toBe('parent');
+    expect(field('task items can only have epic or feature as parent, not task')).toBe('parent');
+    expect(field('prefix "nope-" is not configured: list it in lif.extra_prefixes (allowed: ["demo-"])')).toBe('prefix');
+    expect(field('blocker item not found: d-9')).toBe('blockedBy');
+    expect(field('target item not found: d-9')).toBe('blocking');
+    expect(field('the parent is blocked: no prefix')).toBeUndefined();
   });
 });

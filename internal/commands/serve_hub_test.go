@@ -304,6 +304,23 @@ func TestServeRefusesIntrospectionAndCostlyRequests(t *testing.T) {
 	}
 }
 
+// A subscription outside a WebSocket is refused at once: nothing would limit it
+// or end it with its device.
+func TestServeRefusesASubscriptionWithoutASocket(t *testing.T) {
+	p := startServeProcess(t)
+	for _, accept := range []string{"application/json", "text/event-stream"} {
+		req, err := http.NewRequest("POST", p.url("/api/graphql"), strings.NewReader(`{"query":"subscription { itemChanged { type } }"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", accept)
+		if status, body, _ := send(t, req); !strings.Contains(body, "a subscription needs a WebSocket") {
+			t.Errorf("Accept %s: status %d, %.200s; want the error that names the WebSocket", accept, status, body)
+		}
+	}
+}
+
 // One WebSocket holds 32 subscriptions. The next one fails, the others go on,
 // and an ended one frees its place.
 func TestServeLimitsTheSubscriptionsOfOneSocket(t *testing.T) {

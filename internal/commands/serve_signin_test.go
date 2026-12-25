@@ -283,6 +283,7 @@ func TestServeGuard(t *testing.T) {
 		{"POST", "/signout", none, 401, ""},
 		{"POST", "/signin/", none, 401, ""},
 		{"GET", "/signin", ws, 401, ""},
+		{"POST", "/signin", ws, 401, "sign-in required"},
 		{"GET", "/icons/icon-192.png", ws, 401, ""},
 		{"GET", "/api/graphql", ws, 401, ""},
 		{"GET", "/api/terminal", ws, 401, ""},

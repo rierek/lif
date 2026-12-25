@@ -6,7 +6,6 @@ import (
 	"net"
 	"net/http"
 	"runtime/debug"
-	"strings"
 	"sync"
 	"time"
 
@@ -114,15 +113,15 @@ func withSubscriptionSlots(ctx context.Context, _ transport.InitPayload) (contex
 }
 
 // limitSubscriptions refuses a subscription while its WebSocket holds
-// maxSubscriptionsPerSocket others; those go on. It also refuses every
-// operation whose connection has ended: gqlgen still reads messages while it
-// waits for the client to answer the close.
+// maxSubscriptionsPerSocket others; those go on. A subscription sent without a
+// WebSocket is refused too: gqlgen would answer a POST with the first event,
+// whenever that comes, past the limits and the removal of the device.
 func limitSubscriptions(ctx context.Context, next graphql.OperationHandler) graphql.ResponseHandler {
-	if ctx.Err() != nil {
-		return graphql.OneShot(graphql.ErrorResponse(ctx, "the connection has ended"))
-	}
-	slots, ok := ctx.Value(subscriptionSlotsKey{}).(*connLimiter)
-	if ok && graphql.GetOperationContext(ctx).Operation.Operation == ast.Subscription {
+	if graphql.GetOperationContext(ctx).Operation.Operation == ast.Subscription {
+		slots, ok := ctx.Value(subscriptionSlotsKey{}).(*connLimiter)
+		if !ok {
+			return graphql.OneShot(graphql.ErrorResponse(ctx, "a subscription needs a WebSocket"))
+		}
 		if !slots.acquire() {
 			return graphql.OneShot(graphql.ErrorResponse(ctx, "this connection holds %d subscriptions, the most it may have", maxSubscriptionsPerSocket))
 		}
@@ -131,12 +130,13 @@ func limitSubscriptions(ctx context.Context, next graphql.OperationHandler) grap
 	return next(ctx)
 }
 
-// isWebSocketUpgrade reports whether the request asks for a WebSocket upgrade.
+// isWebSocketUpgrade reports whether the request may become a WebSocket: it
+// has an Upgrade header, whatever that holds. The WebSocket libraries accept
+// more spellings of the handshake than one check here could follow, and a
+// socket the guards take for a plain request would escape the limits and the
+// removal of its device.
 func isWebSocketUpgrade(r *http.Request) bool {
-	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
-		return false
-	}
-	return strings.Contains(strings.ToLower(r.Header.Get("Connection")), "upgrade")
+	return len(r.Header.Values("Upgrade")) > 0
 }
 
 type netConnKey struct{}

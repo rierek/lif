@@ -128,7 +128,7 @@ func (s *signIn) guard(c *gin.Context) {
 
 	path := r.URL.EscapedPath()
 	switch {
-	case page && (path == signInPath || publicFiles[path]), r.Method == http.MethodPost && path == signInPath:
+	case page && (path == signInPath || publicFiles[path]), r.Method == http.MethodPost && path == signInPath && !isWebSocketUpgrade(r):
 		c.Next()
 	case page && acceptsHTML(r) && strings.Count(path, "/") <= maxSignInDepth:
 		// The page takes the place of the one asked for, and leads back to it.

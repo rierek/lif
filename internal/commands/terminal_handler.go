@@ -1,7 +1,6 @@
 package commands
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -44,9 +43,6 @@ func handleTerminalWS(c *gin.Context, termMgr *terminal.Manager, wtMgr *worktree
 		return
 	}
 	defer conn.Close()
-	// The guard cancels the context when the device of this request is removed;
-	// the shell stays, as after any other disconnect.
-	defer context.AfterFunc(c.Request.Context(), func() { _ = conn.Close() })()
 
 	// Read the init message
 	_, raw, err := conn.ReadMessage()

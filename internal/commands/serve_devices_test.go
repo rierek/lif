@@ -219,7 +219,18 @@ func TestServeRemovalEndsTheSockets(t *testing.T) {
 	shell := map[string]any{"type": "init", "sessionId": "__central__", "cols": 80, "rows": 24}
 	macFeed := open(mac, "/api/graphql", hello)
 	sockets := map[string]*coderws.Conn{"GraphQL": open(phone, "/api/graphql", hello), "terminal": open(phone, "/api/terminal", shell)}
-	silent := p.silentSocket(t, phone.session(t))
+	// Clients that never answer the close, with every form of the handshake the
+	// WebSocket libraries accept.
+	silent := map[string]net.Conn{}
+	for _, path := range []string{"/api/graphql", "/api/terminal"} {
+		for _, handshake := range []string{
+			"Connection: Upgrade\r\nUpgrade: websocket\r\n",
+			"Connection: keep-alive\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n",
+			"Connection: Upgrade\r\nUpgrade: websocket, x\r\n",
+		} {
+			silent[fmt.Sprintf("%s %q", path, handshake)] = p.silentSocket(t, path, handshake, phone.session(t))
+		}
+	}
 
 	row := mac.devices(t).row(t, "Phone")
 	if !row.Connected {
@@ -238,10 +249,11 @@ func TestServeRemovalEndsTheSockets(t *testing.T) {
 			t.Errorf("the %s socket closed after %v (%v), want within a second", name, took, err)
 		}
 	}
-	// A client that never answers the close is cut off all the same.
-	_ = silent.SetReadDeadline(start.Add(2 * time.Second))
-	if _, err := io.Copy(io.Discard, silent); err != nil || time.Since(start) > time.Second {
-		t.Errorf("the socket of a silent client: %v after %v, want its end within a second", err, time.Since(start))
+	for name, conn := range silent {
+		_ = conn.SetReadDeadline(start.Add(2 * time.Second))
+		if _, err := io.Copy(io.Discard, conn); err != nil || time.Since(start) > time.Second {
+			t.Errorf("the silent socket %s: %v after %v, want its end within a second", name, err, time.Since(start))
+		}
 	}
 	if a := phone.send(t, "GET", "/api/devices", nil); a.status != 401 {
 		t.Errorf("the next request of the removed device: status %d, want 401", a.status)
@@ -265,19 +277,79 @@ func TestServeRemovalEndsTheSockets(t *testing.T) {
 	}
 }
 
-// silentSocket opens a GraphQL WebSocket by hand and never answers a frame.
-func (p *serveProcess) silentSocket(t *testing.T, session string) net.Conn {
+// A removed device whose client keeps the connection open starts nothing more:
+// a change it sends right after the removal is not made.
+func TestServeRemovedDeviceStartsNoOperation(t *testing.T) {
+	p := startTokenServer(t)
+	phone := p.phone(t, "Phone")
+	conn := p.silentSocket(t, "/api/graphql", "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Protocol: graphql-transport-ws\r\n", phone.session(t))
+	send := func(text string) {
+		t.Helper()
+		// A masked text frame of a client, with the mask 0.
+		frame := []byte{0x81, 0x80 | 126, byte(len(text) >> 8), byte(len(text)), 0, 0, 0, 0}
+		if _, err := conn.Write(append(frame, text...)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create := func(id, title string) {
+		t.Helper()
+		send(`{"id":"` + id + `","type":"subscribe","payload":{"query":"mutation { createItem(input: {title: \"` + title + `\"}) { id } }"}}`)
+	}
+	items := func() string {
+		_, body, _ := p.do(t, "POST", "/api/graphql", heldToken, "", `{"query":"{ items { title } }"}`)
+		return body
+	}
+	send(`{"type":"connection_init"}`)
+	create("1", "Before")
+	for deadline := time.Now().Add(5 * time.Second); !strings.Contains(items(), "Before"); {
+		if time.Now().After(deadline) {
+			t.Fatal("the socket does not work before the removal, so the test shows nothing")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	id := phone.devices(t).row(t, "Phone").ID
+	if status, _, _ := p.do(t, "DELETE", "/api/devices/"+id, heldToken, "", ""); status != 204 {
+		t.Fatalf("DELETE: status %d", status)
+	}
+	create("2", "After")
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, _ = io.Copy(io.Discard, conn) // until the server cuts the connection
+	if got := items(); strings.Contains(got, "After") {
+		t.Errorf("items %s: the removed device made a change", got)
+	}
+}
+
+// Requests of strangers that look like a WebSocket take no place of one.
+func TestServeStrangersTakeNoSocketSlot(t *testing.T) {
+	p := startTokenServer(t)
+	for range maxWebSocketConnections {
+		conn, err := net.DialTimeout("tcp", p.host, 5*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		// A form that never ends.
+		fmt.Fprintf(conn, "POST /signin HTTP/1.1\r\nHost: %s\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 100\r\n\r\ncode=", p.host)
+	}
+	time.Sleep(200 * time.Millisecond) // the server has read them all
+	conn, resp, err := p.dialSession(t, "/api/graphql", p.manager(t, "Mac").session(t))
+	if err != nil {
+		t.Fatalf("a signed-in socket: %v (%v)", err, resp)
+	}
+	conn.CloseNow()
+}
+
+// silentSocket opens a WebSocket by hand and never answers a frame. handshake
+// are its Connection and Upgrade lines.
+func (p *serveProcess) silentSocket(t *testing.T, path, handshake, session string) net.Conn {
 	t.Helper()
 	conn, err := net.DialTimeout("tcp", p.host, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	fmt.Fprintf(conn, "GET /api/graphql HTTP/1.1\r\nHost: %s\r\nCookie: %s\r\n", p.host, session)
-	for k, v := range p.upgradeHeader() {
-		fmt.Fprintf(conn, "%s: %s\r\n", k, v)
-	}
-	fmt.Fprint(conn, "\r\n")
+	fmt.Fprintf(conn, "GET %s HTTP/1.1\r\nHost: %s\r\nOrigin: http://%s\r\nCookie: %s\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n%s\r\n", path, p.host, p.host, session, handshake)
 	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
 	if err != nil || resp.StatusCode != http.StatusSwitchingProtocols {
 		t.Fatalf("WebSocket by hand: %v %v", resp, err)

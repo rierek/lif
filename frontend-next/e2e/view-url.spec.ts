@@ -63,7 +63,7 @@ test.describe('sort and the URL', () => {
     await page.goto(`${lif.baseURL}/items?q=a&sort=title`);
     await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Title, 1 key');
     await find(page).sortButton().click();
-    await expect(page.getByRole('dialog', { name: 'Sort' }).locator('[data-slot="sort-note"]')).toHaveText('Default order: status, priority, type, title');
+    await expect(page.getByRole('dialog', { name: 'Sort' }).locator('[data-slot="sort-note"]')).toHaveText('Then by: ID');
   });
 
   test('the Sort button names the order and the Sort menu says the default order (beans-td3t)', async ({ page, lif }) => {

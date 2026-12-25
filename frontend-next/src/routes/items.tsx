@@ -25,7 +25,6 @@ import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
 import { onEditRequest } from '@/lib/edit-request';
-import { isOwnSort } from '@/lib/order';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
@@ -57,7 +56,7 @@ const NONE: ReadonlySet<string> = new Set();
 const SHORT_TITLE_REM = 40;
 
 // How the list is ordered while no sort key is set (`orderRows`: `default-flat`, without the manual order); a search in the list
-// orders by relevance until a key is set.
+// orders by relevance.
 const LIST_ORDER = 'status, priority, type, title';
 const ROADMAP_ORDER = 'roadmap order';
 
@@ -233,7 +232,7 @@ export function ItemsPage() {
             scopes={scopes}
             rooted={waves}
             defaultOrder={roadmap ? ROADMAP_ORDER : LIST_ORDER}
-            relevance={!roadmap && state.search.trim() !== '' && !isOwnSort(state.sort)}
+            relevance={!roadmap && state.search.trim() !== ''}
             error={found.error}
             views={<ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
             settings={

@@ -28,6 +28,9 @@ type UnreadableFile struct {
 	worktreePath string
 }
 
+// errDanglingLink is the reason of an item file that is a link to nothing.
+var errDanglingLink = errors.New("the file is a link, and the file it leads to does not exist")
+
 // noteReadLocked records the outcome err of reading the item file at path, in
 // the main store or in that of the worktree at worktreePath. A file that is gone
 // or read again leaves the record. The next fanOut tells subscribers of a
@@ -118,7 +121,7 @@ func (c *Core) UnreadableFiles() []UnreadableFile {
 	defer c.mu.RUnlock()
 	var out []UnreadableFile
 	for path, f := range c.unreadableFiles {
-		if c.fileExists(path) {
+		if exists(path) {
 			out = append(out, f)
 		}
 	}

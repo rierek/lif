@@ -476,6 +476,13 @@ func (c *Core) loadFromDisk() error {
 	return nil
 }
 
+// isItemFile reports whether a file of that name in a folder of the store is an
+// item file. A name with a leading dot belongs to a program, like the lock file
+// .#<name> that Emacs puts beside a file with unsaved changes.
+func isItemFile(name string) bool {
+	return strings.HasSuffix(name, ".md") && !strings.HasPrefix(name, ".")
+}
+
 // walkItemFiles calls visit for every item file of the store, in the order a
 // load reads them, until it returns an error.
 func (c *Core) walkItemFiles(visit func(path string) error) error {
@@ -501,8 +508,7 @@ func (c *Core) walkItemFiles(visit func(path string) error) error {
 			return nil
 		}
 
-		// Skip non-.md files
-		if !strings.HasSuffix(d.Name(), ".md") {
+		if !isItemFile(d.Name()) {
 			return nil
 		}
 		return visit(path)
@@ -617,60 +623,9 @@ func (c *Core) Refresh(id string) (*item.Item, error) {
 	return b.Clone(), nil
 }
 
-// loadItem reads and parses a single item file.
+// loadItem reads and parses a single item file of the main store.
 func (c *Core) loadItem(path string) (*item.Item, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-
-	b, err := item.Parse(f)
-	if err != nil {
-		return nil, err
-	}
-
-	// Set metadata from path
-	relPath, err := filepath.Rel(c.root, path)
-	if err != nil {
-		return nil, err
-	}
-	b.Path = relPath
-
-	// Extract ID and slug from filename
-	filename := filepath.Base(path)
-	b.ID, b.Slug = item.ParseFilename(filename)
-
-	// Apply defaults for GraphQL non-nullable fields
-	if b.Type == "" {
-		b.Type = "task"
-	}
-	if b.Priority == "" {
-		b.Priority = "normal"
-	}
-	if b.Tags == nil {
-		b.Tags = []string{}
-	}
-	if b.Blocking == nil {
-		b.Blocking = []string{}
-	}
-	if b.CreatedAt == nil {
-		if b.UpdatedAt != nil {
-			b.CreatedAt = b.UpdatedAt
-		} else {
-			// Use file modification time as fallback
-			info, statErr := os.Stat(path)
-			if statErr == nil {
-				modTime := info.ModTime().UTC().Truncate(time.Second)
-				b.CreatedAt = &modTime
-			}
-		}
-	}
-	if b.UpdatedAt == nil {
-		b.UpdatedAt = b.CreatedAt
-	}
-
-	return b, nil
+	return c.loadItemFrom(path, c.root)
 }
 
 // allItemsLocked returns a snapshot slice of every in-memory item. Callers

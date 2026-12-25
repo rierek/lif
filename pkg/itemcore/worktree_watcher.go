@@ -117,7 +117,7 @@ func (c *Core) overlayWorktreeLocked(wt *worktreeWatcher, only map[string]bool) 
 
 	var events []ItemEvent
 	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
+		if entry.IsDir() || !isItemFile(entry.Name()) {
 			continue
 		}
 
@@ -376,7 +376,7 @@ func (c *Core) worktreeWatchLoop(wt *worktreeWatcher, watcher *fsnotify.Watcher)
 			dirGone := (event.Name == wt.itemsDir || event.Name == wt.worktreePath) &&
 				event.Op&(fsnotify.Remove|fsnotify.Rename) != 0
 			if !dirGone {
-				if !strings.HasSuffix(event.Name, ".md") {
+				if !isItemFile(filepath.Base(event.Name)) {
 					continue
 				}
 
@@ -459,9 +459,9 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 	for path, op := range changes {
 		// The disk decides, not the bits: Write and Remove of one path can
 		// share a batch.
-		if op&(fsnotify.Create|fsnotify.Write) == 0 || !c.fileExists(path) {
+		if op&(fsnotify.Create|fsnotify.Write) == 0 || !exists(path) {
 			if op&(fsnotify.Remove|fsnotify.Rename) != 0 {
-				if !c.fileExists(path) {
+				if !exists(path) {
 					c.noteReadLocked(path, wt.worktreePath, fs.ErrNotExist)
 				}
 				gone = append(gone, path)
@@ -583,7 +583,7 @@ func walkWorktreeItems(dir string, visit func(id, path string) bool) {
 			}
 			return nil
 		}
-		if !strings.HasSuffix(d.Name(), ".md") {
+		if !isItemFile(d.Name()) {
 			return nil
 		}
 		if id, _ := item.ParseFilename(d.Name()); !visit(id, path) {
@@ -620,6 +620,12 @@ func (c *Core) findMainItemFile(id string) string {
 // loadItemFrom reads and parses an item file, calculating its relative path from the given root.
 func (c *Core) loadItemFrom(path string, root string) (*item.Item, error) {
 	f, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		// Not a file that is gone: the entry stays, and reading it again fails.
+		if info, statErr := os.Lstat(path); statErr == nil && info.Mode()&fs.ModeSymlink != 0 {
+			return nil, errDanglingLink
+		}
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -259,7 +259,7 @@ func (c *Core) watchLoop(watcher *fsnotify.Watcher) {
 	// queue adds one item file to the batch.
 	queue := func(name string, op fsnotify.Op) {
 		// Only care about .md files within the .beans directory tree
-		if !strings.HasSuffix(name, ".md") {
+		if !isItemFile(filepath.Base(name)) {
 			return
 		}
 
@@ -350,7 +350,7 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 			gone = append(gone, c.knownArchiveFilesLocked()...)
 			continue
 		}
-		if op&(fsnotify.Create|fsnotify.Write) != 0 && c.fileExists(path) {
+		if op&(fsnotify.Create|fsnotify.Write) != 0 && exists(path) {
 			if ev, ok := c.loadChangedLocked(path); ok {
 				events = append(events, ev)
 			}
@@ -363,11 +363,11 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	for _, path := range gone {
 		id, _ := item.ParseFilename(filepath.Base(path))
 		rel, err := filepath.Rel(c.root, path)
-		if !c.fileExists(path) {
+		if !exists(path) {
 			c.noteReadLocked(path, "", fs.ErrNotExist)
 			c.noteDuplicateLocked(id, "")
 		}
-		if _, exists := c.items[id]; !exists || err != nil || c.fileExists(path) || c.mainPaths[id] != rel {
+		if _, known := c.items[id]; !known || err != nil || exists(path) || c.mainPaths[id] != rel {
 			continue
 		}
 		// Another file carries the ID: a second one, or this one moved to a
@@ -437,7 +437,7 @@ func (c *Core) takeOverLocked(id string, files []string) ([]ItemEvent, bool) {
 		}
 	}
 	for _, path := range slices.Backward(files) {
-		if rel, err := filepath.Rel(c.root, path); err == nil && c.fileExists(path) {
+		if rel, err := filepath.Rel(c.root, path); err == nil && exists(path) {
 			c.mainPaths[id] = rel // so that removing that file removes the item
 			return nil, true
 		}
@@ -476,10 +476,4 @@ func (c *Core) loadChangedLocked(path string) (ItemEvent, bool) {
 		typ = EventUpdated
 	}
 	return ItemEvent{Type: typ, Item: newItem.Clone(), ItemID: newItem.ID}, true
-}
-
-// fileExists checks if a file exists at the given path.
-func (c *Core) fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }

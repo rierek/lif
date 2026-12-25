@@ -163,6 +163,13 @@ func (m model) renderFlatDetailPane(vis []*item.Item, w, h int, focused bool) st
 	return m.renderBeanDetailBox(b, w, h, focused)
 }
 
+// flatCursorMove is readyCursorMove for the flat list: resync, then move.
+func (m model) flatCursorMove(vis []*item.Item, delta int) model {
+	m.flatList.setLen(len(vis))
+	m.flatList.move(delta)
+	return m
+}
+
 // keyFlat drives Roadmap's flat mode: up/down move flatList's cursor over
 // flatVisible() (the selection half of "REUSE Ready's row-rendering +
 // selection logic" -- mirrors readyCursorMove's own resync-before-move
@@ -223,9 +230,9 @@ func (m model) keyFlat(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	m.flatList.setLen(len(vis))
 	switch navKey(msg.String()) {
 	case "up":
-		m.flatList.move(-1)
+		return m.flatCursorMove(vis, -1), nil
 	case "down":
-		m.flatList.move(1)
+		return m.flatCursorMove(vis, 1), nil
 	}
 	return m, nil
 }

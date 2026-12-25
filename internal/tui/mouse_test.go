@@ -135,6 +135,17 @@ func TestWheelUpDownMovesTreeCursor(t *testing.T) {
 	}
 }
 
+func TestWheelInFlatListMovesFlatCursor(t *testing.T) {
+	m := fixtureModel(t, fixtureBeans())
+	m = step(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
+	m.flatView, m.cursorID = true, "ms-1"
+
+	m = step(t, m, wheelMsg(tea.MouseButtonWheelDown))
+	if m.flatList.cursor != 1 || m.cursorID != "ms-1" {
+		t.Fatalf("wheel down: flat cursor = %d, tree cursorID = %q, want 1 and ms-1", m.flatList.cursor, m.cursorID)
+	}
+}
+
 func TestWheelMovesReadyCursor(t *testing.T) {
 	m := readyBeansModel(t)
 	m = step(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})

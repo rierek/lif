@@ -309,6 +309,9 @@ func (m model) wheelMove(msg tea.MouseMsg, delta int) model {
 	}
 	switch m.view {
 	case viewRoadmapRepo:
+		if m.flatView {
+			return m.flatCursorMove(m.flatVisible(), delta)
+		}
 		return m.treeCursorMove(m.visibleNodes(), delta)
 	case viewReady:
 		return m.readyCursorMove(m.readyVisible(), delta)

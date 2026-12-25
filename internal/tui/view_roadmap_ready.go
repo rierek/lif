@@ -259,7 +259,7 @@ func (m model) renderReadyDetailPane(vis []*item.Item, w, h int, focused bool) s
 // rationale, view_roadmap_repo.go).
 func (m model) readyChrome(innerW int) (head, localKeys string) {
 	head = breadcrumb(m.repoLabel(), "Ready", renderBindings(globalBindings()), innerW)
-	localKeys = footer(m.contextualLocalHint(m.footerBindings()), innerW)
+	localKeys = m.frameFooter(m.contextualLocalHint(m.footerBindings()), innerW)
 	return
 }
 

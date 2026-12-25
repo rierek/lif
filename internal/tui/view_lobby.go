@@ -265,8 +265,10 @@ func (m model) viewLobby() string {
 		innerH = 1
 	}
 
-	lines := append([]string{}, homeLogoBlock(innerW)...)
-	lines = append(lines, "", theme.Muted.Render("Repo-Picker"), "")
+	lines := []string{theme.Muted.Render("Repo-Picker")}
+	if !m.shortTerminal() {
+		lines = append(append(homeLogoBlock(innerW), ""), lines[0], "")
+	}
 	lines = append(lines, strings.Split(m.repoPickerBody(repoPickerWidth(innerW)), "\n")...)
 
 	cw := 0

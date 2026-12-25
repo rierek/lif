@@ -504,7 +504,7 @@ func (m model) wavesChrome(innerW int) (head, localKeys string) {
 	if info := m.wavesInfo(); info != "" && !capturing {
 		hint = theme.Muted.Render(info) + " · " + hint
 	}
-	localKeys = footer(hint, innerW)
+	localKeys = m.frameFooter(hint, innerW)
 	return
 }
 

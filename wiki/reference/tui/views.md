@@ -89,6 +89,8 @@ The footer shows `column n/m` for the focus column and `n redundant` when the fo
 
 When a layout change leaves the focused region out, focus moves to the list, or to the detail in layout Details. `tab` and `shift+tab` never change the layout.
 
+Below 20 rows the footer is cut to one line; `?` still lists every key. The repository picker drops its logo there.
+
 ## Focus ring
 
 `tab` moves focus to the next target, `shift+tab` to the previous one. Both wrap at the ends and never change the layout. Each layout has its own ring:

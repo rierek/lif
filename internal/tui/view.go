@@ -190,6 +190,20 @@ func footer(hint string, width int) string {
 	return wrapText(hint, width)
 }
 
+// compactHeight is the terminal height below which the frames save rows.
+const compactHeight = 20
+
+func (m model) shortTerminal() bool { return m.height > 0 && m.height < compactHeight }
+
+// frameFooter is footer, cut to one line on a short terminal; `?` in the top
+// bar still lists every key.
+func (m model) frameFooter(hint string, width int) string {
+	if m.shortTerminal() {
+		return truncate(hint, width)
+	}
+	return footer(hint, width)
+}
+
 // truncate ANSI-safely truncates s to w cells (never cuts an escape
 // sequence) — critical since lines carry color; rune-slicing would destroy
 // sequences.

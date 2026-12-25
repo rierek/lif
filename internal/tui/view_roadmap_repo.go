@@ -1115,7 +1115,7 @@ func (m model) View() string {
 // could drift apart, mirrors windowStart's own shared-geometry rationale).
 func (m model) roadmapRepoChrome(innerW int) (head, localKeys string) {
 	head = breadcrumb(m.repoLabel(), "Roadmap", renderBindings(globalBindings()), innerW)
-	localKeys = footer(m.contextualLocalHint(m.footerBindings()), innerW)
+	localKeys = m.frameFooter(m.contextualLocalHint(m.footerBindings()), innerW)
 	return
 }
 

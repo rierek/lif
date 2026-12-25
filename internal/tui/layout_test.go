@@ -4,6 +4,7 @@ package tui
 // what each layout renders, focus on layout change, Roadmap and Ready.
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -179,5 +180,41 @@ func TestLayoutDetailHoldsFocusOnEsc(t *testing.T) {
 	m = step(t, m, keyMsg(tea.KeyEsc))
 	if !m.detailFocus {
 		t.Fatal("esc in layoutDetail dropped Detail focus: keys would reach the hidden list")
+	}
+}
+
+// TestFramesFitAt80x12 guards GEN-1 on a short terminal: every list frame
+// keeps to 12 rows, and the lobby gives up its logo first.
+func TestFramesFitAt80x12(t *testing.T) {
+	check := func(name string, m model) {
+		t.Helper()
+		lines := strings.Split(m.View(), "\n")
+		if len(lines) > 12 {
+			t.Errorf("%s: View() has %d lines, want <= 12:\n%s", name, len(lines), ansi.Strip(m.View()))
+		}
+		for i, line := range lines {
+			if w := lipgloss.Width(line); w > 80 {
+				t.Errorf("%s: line %d width = %d, want <= 80", name, i, w)
+			}
+		}
+	}
+	for _, l := range cycleOrder {
+		for name, m := range layoutModels(t, l) {
+			check(fmt.Sprintf("%s layout %v", name, l), step(t, m, tea.WindowSizeMsg{Width: 80, Height: 12}))
+		}
+	}
+
+	lobby := fitModel(t)
+	lobby.view = viewLobby
+	lobby.settings.Repos = []string{"/a/one", "/a/two", "/a/three", "/a/four", "/a/five"}
+	lobby.repoList.setLen(len(lobby.settings.Repos))
+	logo := homeLogoLines[len(homeLogoLines)-1]
+	if !strings.Contains(ansi.Strip(lobby.View()), logo) {
+		t.Error("lobby at 80x24 lost its logo")
+	}
+	short := step(t, lobby, tea.WindowSizeMsg{Width: 80, Height: 12})
+	check("lobby", short)
+	if strings.Contains(ansi.Strip(short.View()), logo) {
+		t.Error("lobby at 80x12 still draws the logo")
 	}
 }

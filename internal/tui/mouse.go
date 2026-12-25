@@ -118,14 +118,8 @@ func clickPaneGeometry(w, h int, head, localKeys, status string, treeWidth int, 
 	innerW := w - 2
 	innerH := h - 2
 	footH := lipgloss.Height(localKeys) + 1 + statusLineHeight(status) // + divider above footer + optional status line (bt-oqsv)
-	avail := innerH - lipgloss.Height(head) - footH - 1                // - divider under the top bar
-	if avail < 4 {
-		avail = 18 // height unknown (init/tests) -> generous fallback, mirrors Chrome()
-	}
-	bodyH = avail - 2 // both panes add their own border (+2, Golden Rule #1)
-	if bodyH < 1 {
-		bodyH = 1
-	}
+	// - divider under the top bar - both panes' own border (+2, Golden Rule #1)
+	bodyH = max(innerH-lipgloss.Height(head)-footH-1-2, 1)
 	lw, rw = masterDetailWidths(innerW, treeWidthFloor(treeWidth))
 	switch {
 	case !layout.hasDetail():

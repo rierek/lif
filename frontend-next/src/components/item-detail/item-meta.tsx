@@ -36,9 +36,10 @@ export function ItemMeta({ id, row, title, menu }: ItemMetaProps) {
         </span>
       )}
       {row?.priority && <PriorityLabel priority={row.priority} salient />}
-      <span className="ml-auto flex items-center gap-1">
+      {/* Under a coarse pointer the buttons stand so far apart that their 44 px hit areas do not overlap; a long ID is cut for them. */}
+      <span className="ml-auto flex min-w-0 items-center gap-1 pointer-coarse:gap-2.5">
         <CopyButton text={id} what="the id" />
-        {menu}
+        {menu && <span className="flex items-center gap-1 pointer-coarse:gap-5">{menu}</span>}
       </span>
     </div>
   );

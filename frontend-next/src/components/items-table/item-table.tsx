@@ -177,8 +177,8 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         // The page has ordered the rows (`order.ts`); the heads only show by what.
         presorted
         toolbarRow={false}
-        // Under a coarse pointer a row with a box holds its 44 px target.
-        virtual={{ rowHeight: onCheckedChange && matchMedia('(pointer: coarse)').matches ? 45 : ROW_HEIGHT, maxHeight }}
+        // Under a coarse pointer a row is a 44 px target, with a box or without (a phone).
+        virtual={{ rowHeight: matchMedia('(pointer: coarse)').matches ? 45 : ROW_HEIGHT, maxHeight }}
         state={loading ? 'loading' : 'ready'}
         rowActions={(line) =>
           line.kind === 'item'

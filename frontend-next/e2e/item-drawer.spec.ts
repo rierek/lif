@@ -15,6 +15,29 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('item drawer', () => {
+  test('under a coarse pointer the column heads and the drawer controls take a 44 px hit area (beans-ph9f)', async ({ page, app, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'touch only');
+    const id = await lif.create('Touch item');
+    await app.goto('/items');
+    /** The points 21 px above, below, left and right of the centre still press the control. */
+    const reaches = (name: string | RegExp) =>
+      page.getByRole('button', { name }).first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+        return [[-21, 0], [21, 0], [0, -21], [0, 21]].every(([dx, dy]) => {
+          const hit = document.elementFromPoint(x + dx!, y + dy!);
+          return hit === el || el.contains(hit);
+        });
+      });
+    await expect(app.items.row('Touch item')).toBeVisible();
+    expect(await reaches(/^Title, column menu/), 'column head').toBe(true);
+    await app.items.row('Touch item').click();
+    await expect(app.items.drawerTitle('Touch item')).toBeVisible();
+    for (const name of [`Copy the id ${id}`, 'Edit item', 'Actions for Touch item', 'Expand', 'Close']) {
+      await expect.poll(() => reaches(name), name).toBe(true);
+    }
+  });
+
   test('a link and a box in the drawer show the 2 px focus ring by keyboard (beans-lx4u)', async ({ page, app, lif }) => {
     const parent = await lif.create('Ring parent', { type: 'epic' });
     const id = await lif.create('Ring child', { parent, body: '- [ ] one' });

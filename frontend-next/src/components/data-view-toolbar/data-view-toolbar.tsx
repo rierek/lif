@@ -309,7 +309,7 @@ export function DataViewToolbar<T>({
                     type="button"
                     aria-label={labels.removeField(chip.title)}
                     onClick={(e) => remove(e.currentTarget, chip.field)}
-                    className={cn("grid size-6 place-items-center rounded text-text-muted hover:text-text", FOCUS)}
+                    className={cn("relative grid size-6 place-items-center rounded text-text-muted after:absolute after:-inset-[calc((var(--row-height)-1.5rem)/2)] hover:text-text", FOCUS)}
                   >
                     <Icon>
                       <path d="m4 4 8 8M12 4l-8 8" />

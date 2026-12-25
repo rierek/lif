@@ -168,6 +168,17 @@ describe('the fixes of the Problems page', () => {
     expect((updateItems.mock.calls[1]![0] as ItemChange[]).map(({ id, etag }) => [id, etag])).toEqual([['a', 'a-v2']]);
   });
 
+  it('neither count nor take back a link that another file still declares', async () => {
+    const stands = 'b is written, but removing its link from the other file failed';
+    updateItems.mockRejectedValueOnce(
+      new BatchError(stands, 'PARTIAL_WRITE', [{ id: 'b', code: 'PARTIAL_WRITE', message: stands }], [{ id: 'a', etag: 'a-v2' }, { id: 'b', etag: 'b-v2' }], [])
+    );
+    const said = await removeLinks(both());
+    expect(said.message).toBe(`Removed 2 of 3 links. ${stands}`);
+    expect((await said.undo!()).message).toBe('Restored 2 links.');
+    expect((updateItems.mock.calls[1]![0] as ItemChange[]).map(({ id }) => id)).toEqual(['a']);
+  });
+
   it('say how many links came back when the Undo fails half way', async () => {
     const said = await removeLinks(both());
     expect(said.message).toBe('Removed 3 links.');

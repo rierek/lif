@@ -97,13 +97,16 @@ export async function removeLinks(changes: readonly { row: Row; patch: ItemPatch
         // The Undo button is gone by then: nothing to try again.
         return conflict ? `${row ? quoted(row.title) : 'An item'} changed ${undoing ? 'since.' : 'on disk. Try again.'}` : message;
       },
-      (written, rest) => {
-        const n = counted(written);
+      (written, rest, failure) => {
+        // `PARTIAL_WRITE` on a file: it is written, but the link still stands in another one. Neither counted nor taken back.
+        const gone = written.filter(({ id }) => !(failure?.code === 'PARTIAL_WRITE' && failure.id === id));
+        if (gone.length === 0) return { message: rest.trim() };
+        const n = counted(gone);
         const all = counted(items);
         const links = `${n < all ? `${n} of ${all}` : n} link${all === 1 ? '' : 's'}`;
         const back = () =>
           write(
-            written.map(({ id, etag }) => ({ id, etag, patch: of(id)!.back })),
+            gone.map(({ id, etag }) => ({ id, etag, patch: of(id)!.back })),
             true
           );
         return { message: `${undoing ? 'Restored' : 'Removed'} ${links}.${rest}`, undo: undoing ? undefined : back };
@@ -124,7 +127,7 @@ export async function removeLinks(changes: readonly { row: Row; patch: ItemPatch
 async function writeAll(
   changes: readonly ItemChange[],
   reasonOf: (failure: BatchFailure | undefined, conflict: boolean, message: string) => string,
-  done: (written: readonly { id: string; etag: string }[], rest: string) => Said | Promise<Said>,
+  done: (written: readonly { id: string; etag: string }[], rest: string, failure?: BatchFailure) => Said | Promise<Said>,
   refused: (reason: string, failure: BatchFailure | undefined) => Said | Promise<Said>
 ): Promise<Said> {
   changes.forEach(({ id }) => commandsRunning.add(id));
@@ -135,7 +138,7 @@ async function writeAll(
     const failure = error instanceof BatchError ? error.failures[0] : undefined;
     const conflict = failure ? failure.code === 'CONFLICT' : error instanceof ConflictError;
     const reason = reasonOf(failure, conflict, withoutAdvice(failure?.message ?? (error as Error).message));
-    if (error instanceof BatchError && error.written.length > 0) return await done(error.written, ` ${reason}`);
+    if (error instanceof BatchError && error.written.length > 0) return await done(error.written, ` ${reason}`, failure);
     return await refused(reason, failure);
   } finally {
     changes.forEach(({ id }) => commandsRunning.delete(id));

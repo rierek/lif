@@ -34,6 +34,13 @@ describe('palette write', () => {
     expect(w.dismiss).toHaveBeenCalledWith('a');
   });
 
+  it('shows the server message alone for a change that is written in part', async () => {
+    const w = writer(async () => {
+      throw new WriteError('a is written, but renaming its file failed', 'PARTIAL_WRITE');
+    });
+    await expect(writeItem(w, row, { title: 'B' })).resolves.toEqual({ message: 'a is written, but renaming its file failed', again: false });
+  });
+
   it('claims no failure when no answer came, and sends nothing again', async () => {
     const w = writer(async () => {
       throw new NoAnswerError();

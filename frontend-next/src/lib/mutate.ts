@@ -106,6 +106,9 @@ export class NoAnswerError extends WriteError {
   }
 }
 
+/** The write is not known to be refused: no answer came, or the server says it is done and a later step failed. */
+export const mayBeWritten = (error: unknown) => error instanceof NoAnswerError || (error instanceof WriteError && error.code === 'PARTIAL_WRITE');
+
 /** Reports the answer of a write to the connection state and throws the error of a refused or failed one. */
 export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | undefined): void {
   // A response of any kind tells the status; a failed connection says nothing about permission.

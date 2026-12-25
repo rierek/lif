@@ -352,6 +352,19 @@ test.describe('problems page', () => {
       await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeFocused();
     });
 
+    test('"Set status…" also offers Complete and Scrap', async ({ lif, app, page }) => {
+      put(lif, 'demo-a', { title: 'One', status: 'donne' });
+      await lif.waitCount(1);
+      await open(app);
+      await row(page, 'donne').getByRole('button', { name: /^Set status…/ }).click();
+      await expect(option(page, /^Scrap/)).toBeVisible();
+      await option(page, /^Complete/).click();
+      const dialog = page.getByRole('dialog', { name: /^Complete/ });
+      await dialog.getByRole('button', { name: /^Complete/ }).click();
+      await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
+      expect(read(lif, 'demo-a')).toContain('status: completed');
+    });
+
     test('a loop of parents is broken by "Move to another parent…"', async ({ lif, app, page }) => {
       put(lif, 'demo-a', { title: 'Alpha', type: 'epic', parent: 'demo-b' });
       put(lif, 'demo-b', { title: 'Beta', type: 'epic', parent: 'demo-a' });

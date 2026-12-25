@@ -250,6 +250,14 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     leave(() => (onPage ? undefined : navigate({ to: '/items' })));
   };
 
+  /** The two ways into a finished status: each asks in a dialog of its own. */
+  const closing: Entry[] = item
+    ? [
+        writes(row('item.complete', CircleCheckBig, () => leave(() => ask({ kind: 'complete', id })), refused('item.complete'))),
+        writes(row('item.scrap', CircleX, () => leave(() => ask({ kind: 'scrap', id })), refused('item.scrap')))
+      ]
+    : [];
+
   const actions: Entry[] = item
     ? [
         row('item.scope', Focus, scope, refused('item.scope')),
@@ -260,8 +268,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         writes(row('item.parent', FIELD_GLYPH.parent, toStep('parent'), noParent ? { off: noParent } : { detail: parent?.title })),
         writes(row('item.tags', FIELD_GLYPH.tags, toStep('tags'), { detail: item.tags.join(', ') })),
         writes(row('item.edit', Pencil, edit)),
-        writes(row('item.complete', CircleCheckBig, () => leave(() => ask({ kind: 'complete', id })), refused('item.complete'))),
-        writes(row('item.scrap', CircleX, () => leave(() => ask({ kind: 'scrap', id })), refused('item.scrap'))),
+        ...closing,
         row('item.copy', Copy, toStep('copy'), { keyHint: 'y' }),
         row('copy.id', Copy, copy),
         writes(row('item.archive', Archive, () => leave(() => ask({ kind: 'archive', ids: [id] })), refused('item.archive'))),
@@ -318,7 +325,9 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   } else if (step && step !== 'copy' && item) {
     const label = interaction(`item.${step}`).label;
     if (step === 'status' || step === 'type' || step === 'priority') {
-      const rows = valuesOf(step).filter(fits).map((value) => valueRow(step, value, value));
+      const values = valuesOf(step).filter(fits).map((value) => valueRow(step, value, value));
+      // A status the project lacks may have meant a finished one, and the values offer none.
+      const rows = step === 'status' && finding ? [...values, ...closing.filter((entry) => fits(entry.name))] : values;
       view = {
         step: { id: step, label, placeholder: `Choose a ${step}`, activeRowId: `${step}:${item[step]}` },
         heading: label,

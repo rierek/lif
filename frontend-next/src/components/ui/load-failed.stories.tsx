@@ -26,8 +26,10 @@ export const Default: Story = {
  */
 export const varDrawer: Story = {
   args: { drawer: { title: 'Print the poster', slot: null, onRetry: fn(async () => {}), onClose: fn() } },
-  play: async ({ canvasElement, args }) => {
-    const alert = within(canvasElement).getByRole('alert');
+  play: async ({ args }) => {
+    // As a sheet it stands at the end of the page, beside the app's root.
+    const alert = within(document.body).getByRole('alert');
+    await expect(within(alert).getByRole('button', { name: 'Try again' })).toHaveFocus();
     await expect(alert).toHaveTextContent('“Print the poster” could not be opened.');
     await expect(within(alert).queryByRole('button', { name: 'Reload' })).toBeNull();
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));

@@ -119,8 +119,7 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var fixed int
 		// Judged once, on the store as it is before --fix writes.
-		repoDir, _ := os.Getwd()
-		report := integrity.Check(core, cfg, repoDir)
+		report := integrity.Check(core, cfg, ".")
 		configErrors := report.Texts(integrity.ConfigRules...)
 
 		// === Configuration checks ===

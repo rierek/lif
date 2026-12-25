@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -96,10 +97,10 @@ func (c *Core) Subscribe() (<-chan []ItemEvent, func()) {
 // blocking the others, and is marked for resync: the next fan-out that finds
 // room leads with an EventResync, so a client that missed events reloads its
 // state instead of drifting on top of an incomplete history.
-// An empty batch tells subscribers that no item changed but the unreadable files
-// did (UnreadableFiles).
+// An empty batch tells subscribers that no item changed but the unreadable
+// (UnreadableFiles) or the duplicate (DuplicateIDs) files did.
 func (c *Core) fanOut(events []ItemEvent) {
-	gen := c.unreadableGen.Load()
+	gen := c.problemGen.Load()
 	if c.announcedGen.Swap(gen) == gen && len(events) == 0 {
 		return
 	}
@@ -345,13 +346,9 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	var gone []string
 	for path, op := range changes {
 		if path == filepath.Join(c.root, ArchiveDir) {
-			// A directory move sends no event per file: every item loaded
+			// A directory move sends no event per file: every file known
 			// below it may be gone.
-			for _, rel := range c.mainPaths {
-				if IsArchivedPath(rel) {
-					gone = append(gone, filepath.Join(c.root, rel))
-				}
-			}
+			gone = append(gone, c.knownArchiveFilesLocked()...)
 			continue
 		}
 		if op&(fsnotify.Create|fsnotify.Write) != 0 && c.fileExists(path) {
@@ -364,13 +361,22 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	}
 
 	for _, path := range gone {
-		if !c.fileExists(path) {
-			c.noteReadLocked(path, "", fs.ErrNotExist)
-		}
 		id, _ := item.ParseFilename(filepath.Base(path))
 		rel, err := filepath.Rel(c.root, path)
+		others := c.duplicates[id]
+		if !c.fileExists(path) {
+			c.noteReadLocked(path, "", fs.ErrNotExist)
+			c.noteDuplicateLocked(id, "")
+		}
 		if _, exists := c.items[id]; !exists || err != nil || c.fileExists(path) || c.mainPaths[id] != rel {
 			continue
+		}
+		// Another file carries the ID too: it is the item from now on.
+		if i := slices.IndexFunc(others, func(p string) bool { return c.fileExists(filepath.Join(c.root, p)) }); i >= 0 {
+			if ev, ok := c.loadChangedLocked(filepath.Join(c.root, others[i])); ok {
+				events = append(events, ev)
+				continue
+			}
 		}
 		// An archive move whose arrival is not in this batch: archive/ can be
 		// as new as the move, and so not yet watched.
@@ -413,6 +419,31 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	}
 }
 
+// knownArchiveFilesLocked returns the files below archive/ that the store holds
+// an item of or has noted as a problem.
+func (c *Core) knownArchiveFilesLocked() []string {
+	var out []string
+	add := func(rel string) {
+		if IsArchivedPath(rel) {
+			out = append(out, filepath.Join(c.root, rel))
+		}
+	}
+	for _, rel := range c.mainPaths {
+		add(rel)
+	}
+	for _, rels := range c.duplicates {
+		for _, rel := range rels {
+			add(rel)
+		}
+	}
+	for path, f := range c.unreadableFiles {
+		if f.worktreePath == "" && IsArchivedPath(f.File) {
+			out = append(out, path)
+		}
+	}
+	return out
+}
+
 // loadChangedLocked loads the item file at path into the store and index and
 // returns the Created or Updated event. Must be called with c.mu held.
 func (c *Core) loadChangedLocked(path string) (ItemEvent, bool) {
@@ -423,6 +454,7 @@ func (c *Core) loadChangedLocked(path string) (ItemEvent, bool) {
 		return ItemEvent{}, false
 	}
 
+	c.noteDuplicateLocked(newItem.ID, newItem.Path)
 	stored, existed := c.items[newItem.ID]
 	c.mainPaths[newItem.ID] = newItem.Path
 	// A linked item goes on showing the worktree's version when main changes.

@@ -8,11 +8,10 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/rierek/lif/internal/gitutil"
-	"github.com/rierek/lif/internal/ui"
+	"github.com/rierek/lif/internal/ui" // the theme and tone names a configured one is judged against
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
@@ -81,16 +80,19 @@ type Finding struct {
 	// Field names what holds the bad value and Value is that value, both "" for
 	// a rule that has none: the front-matter field (status, type, priority,
 	// tags, parent, blocking, blocked_by, id, the commit field), the
-	// configuration key, the links a cycle runs over, or "conflict-markers"
-	// with the line of the first marker.
+	// configuration key, or the links a cycle runs over.
 	Field, Value string
 	// Via are items in path order: of a cycle all of them, of a redundant edge
 	// those between its two ends.
 	Via []string
 	// File is the file or directory concerned, relative to its store.
 	File string
-	// Reason says why an unreadable file cannot be read.
-	Reason string
+	// Reason says why an unreadable file cannot be read, ConflictLine is the
+	// line of its first Git conflict marker (0 without one) and Worktree names
+	// the worktree that holds it ("" for the main store).
+	Reason       string
+	ConflictLine int
+	Worktree     string
 	// Items describes every stored item ItemIDs and Via name.
 	Items []ItemRef
 }
@@ -139,7 +141,8 @@ func (r Report) WarningCount() int {
 }
 
 // Check judges the store of core under cfg. Commit hashes are looked up in the
-// git repository at repoDir.
+// git repository at repoDir; "" says that they lie in another one, so they stay
+// unverified.
 func Check(core *itemcore.Core, cfg *config.Config, repoDir string) Report {
 	items := core.All()
 	slices.SortFunc(items, func(a, b *item.Item) int { return strings.Compare(a.ID, b.ID) })
@@ -214,10 +217,7 @@ func (r *Report) unreadableFiles(files []itemcore.UnreadableFile, items []*item.
 			ids = []string{u.ID}
 		}
 		f := r.add(UnreadableFile, fmt.Sprintf("%s cannot be read: %s", name, u.Reason), ids...)
-		f.File, f.Reason = u.File, u.Reason
-		if u.ConflictLine > 0 {
-			f.set("conflict-markers", strconv.Itoa(u.ConflictLine))
-		}
+		f.File, f.Reason, f.ConflictLine, f.Worktree = u.File, u.Reason, u.ConflictLine, u.Worktree
 	}
 }
 
@@ -448,6 +448,10 @@ func (r *Report) requiredFields(cfg *config.Config, items []*item.Item, repoDir 
 		}
 	}
 	if len(shas) == 0 {
+		return
+	}
+	if repoDir == "" {
+		r.warn(CommitUnverified, "commit verification skipped (the commits lie in another repository than the store)")
 		return
 	}
 	exist, ok := gitutil.CommitsExist(repoDir, shas)

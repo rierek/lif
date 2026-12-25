@@ -197,9 +197,15 @@ func (r *CoreResolver) Progress() []*roadmap.Progress {
 }
 
 // Integrity runs the rules of `lif check` on the store (see integrity.Check),
-// with commit hashes looked up in the project's repository.
+// with commit hashes looked up in the repository of the configuration file. A
+// project that keeps a clone of its own below it (code in repo/) records the
+// commits of that clone, which this repository does not hold.
 func (r *CoreResolver) Integrity() *integrity.Report {
 	cfg := r.validationConfig()
-	report := integrity.Check(r.Core, cfg, cfg.ConfigDir())
+	repo := cfg.ConfigDir()
+	if gitutil.HoldsClone(repo) {
+		repo = ""
+	}
+	report := integrity.Check(r.Core, cfg, repo)
 	return &report
 }

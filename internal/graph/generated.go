@@ -161,17 +161,19 @@ type ComplexityRoot struct {
 	}
 
 	IntegrityFinding struct {
-		Field   func(childComplexity int) int
-		File    func(childComplexity int) int
-		Fixable func(childComplexity int) int
-		ItemIDs func(childComplexity int) int
-		Items   func(childComplexity int) int
-		Reason  func(childComplexity int) int
-		Rule    func(childComplexity int) int
-		Text    func(childComplexity int) int
-		Value   func(childComplexity int) int
-		Via     func(childComplexity int) int
-		Warning func(childComplexity int) int
+		ConflictLine func(childComplexity int) int
+		Field        func(childComplexity int) int
+		File         func(childComplexity int) int
+		Fixable      func(childComplexity int) int
+		ItemIDs      func(childComplexity int) int
+		Items        func(childComplexity int) int
+		Reason       func(childComplexity int) int
+		Rule         func(childComplexity int) int
+		Text         func(childComplexity int) int
+		Value        func(childComplexity int) int
+		Via          func(childComplexity int) int
+		Warning      func(childComplexity int) int
+		Worktree     func(childComplexity int) int
 	}
 
 	IntegrityItem struct {
@@ -933,6 +935,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Integrity.WarningCount(childComplexity), true
 
+	case "IntegrityFinding.conflictLine":
+		if e.ComplexityRoot.IntegrityFinding.ConflictLine == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IntegrityFinding.ConflictLine(childComplexity), true
 	case "IntegrityFinding.field":
 		if e.ComplexityRoot.IntegrityFinding.Field == nil {
 			break
@@ -999,6 +1007,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.IntegrityFinding.Warning(childComplexity), true
+	case "IntegrityFinding.worktree":
+		if e.ComplexityRoot.IntegrityFinding.Worktree == nil {
+			break
+		}
+
+		return e.ComplexityRoot.IntegrityFinding.Worktree(childComplexity), true
 
 	case "IntegrityItem.archived":
 		if e.ComplexityRoot.IntegrityItem.Archived == nil {
@@ -2680,6 +2694,10 @@ func (ec *executionContext) childFields_IntegrityFinding(ctx context.Context, fi
 		return ec.fieldContext_IntegrityFinding_file(ctx, field)
 	case "reason":
 		return ec.fieldContext_IntegrityFinding_reason(ctx, field)
+	case "conflictLine":
+		return ec.fieldContext_IntegrityFinding_conflictLine(ctx, field)
+	case "worktree":
+		return ec.fieldContext_IntegrityFinding_worktree(ctx, field)
 	case "text":
 		return ec.fieldContext_IntegrityFinding_text(ctx, field)
 	case "fixable":
@@ -6053,6 +6071,52 @@ func (ec *executionContext) _IntegrityFinding_reason(ctx context.Context, field 
 	)
 }
 func (ec *executionContext) fieldContext_IntegrityFinding_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IntegrityFinding", field, false, false, "String")
+}
+
+func (ec *executionContext) _IntegrityFinding_conflictLine(ctx context.Context, field graphql.CollectedField, obj *integrity.Finding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IntegrityFinding_conflictLine(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ConflictLine, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IntegrityFinding_conflictLine(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("IntegrityFinding", field, false, false, "Int")
+}
+
+func (ec *executionContext) _IntegrityFinding_worktree(ctx context.Context, field graphql.CollectedField, obj *integrity.Finding) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_IntegrityFinding_worktree(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Worktree, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_IntegrityFinding_worktree(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("IntegrityFinding", field, false, false, "String")
 }
 
@@ -14235,6 +14299,16 @@ func (ec *executionContext) _IntegrityFinding(ctx context.Context, sel ast.Selec
 			}
 		case "reason":
 			out.Values[i] = ec._IntegrityFinding_reason(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "conflictLine":
+			out.Values[i] = ec._IntegrityFinding_conflictLine(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "worktree":
+			out.Values[i] = ec._IntegrityFinding_worktree(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

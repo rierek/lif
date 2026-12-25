@@ -231,8 +231,9 @@ func live[T any](ctx context.Context, core *itemcore.Core, read func() T) <-chan
 	last := read()
 	out := make(chan T, 4)
 	go func() {
-		defer unsubscribe()
+		// The channel closes last: a closed channel has left the core.
 		defer close(out)
+		defer unsubscribe()
 		for value := last; ; {
 			select {
 			case out <- value:

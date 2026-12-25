@@ -40,7 +40,7 @@ func TestProgressChangedFollowsTheStore(t *testing.T) {
 	}
 	want("first list", 0, 1)
 
-	// A title change alters no number: the next list is the one of the close.
+	// A title change alters no number and sends nothing.
 	task, err := core.Get("t")
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +48,11 @@ func TestProgressChangedFollowsTheStore(t *testing.T) {
 	task.Title = "Renamed"
 	if err := core.Update(task, nil); err != nil {
 		t.Fatal(err)
+	}
+	select {
+	case got := <-ch:
+		t.Fatalf("list after a title change = %+v, want none", got)
+	case <-time.After(300 * time.Millisecond):
 	}
 	task.Status = "completed"
 	if err := core.Update(task, nil); err != nil {

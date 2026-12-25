@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -177,11 +178,13 @@ type Core struct {
 	duplicates map[string][]string
 
 	// unreadableFiles records, by absolute path, the item files the last read
-	// of them failed on. unreadableGen counts its changes, announcedGen is the
-	// count subscribers were last told of.
+	// of them failed on.
 	unreadableFiles map[string]UnreadableFile
-	unreadableGen   atomic.Uint64
-	announcedGen    atomic.Uint64
+
+	// problemGen counts the changes of unreadableFiles and duplicates,
+	// announcedGen is the count subscribers were last told of.
+	problemGen   atomic.Uint64
+	announcedGen atomic.Uint64
 
 	// Search index (optional, lazy-initialized)
 	searchIndex *search.Index
@@ -213,6 +216,7 @@ func New(root string, cfg *config.Config) *Core {
 		worktreeLinks:   make(map[string]string),
 		mainPaths:       make(map[string]string),
 		written:         make(map[string]string),
+		duplicates:      make(map[string][]string),
 		unreadableFiles: make(map[string]UnreadableFile),
 		subscribers:     make(map[uint64]*subscription),
 		warnWriter:      os.Stderr,
@@ -399,8 +403,9 @@ func (c *Core) ReloadItem(id string) error {
 	return err
 }
 
-// DuplicateIDs returns, per ID that more than one file carried at the last
-// load, the paths of those files. An item answers to one of them only.
+// DuplicateIDs returns, per ID that more than one file of the store carries,
+// the paths of those files: as the last load found them, and as the watcher has
+// seen them since. An item answers to one of them only.
 func (c *Core) DuplicateIDs() map[string][]string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -509,6 +514,9 @@ func (c *Core) walkStoreLocked() error {
 		return err
 	}
 	c.forgetUnreadableLocked("") // every main file was read
+	if !maps.EqualFunc(c.duplicates, duplicates, slices.Equal) {
+		c.problemGen.Add(1)
+	}
 	c.items, c.mainPaths, c.duplicates = items, mainPaths, duplicates
 	c.dirty = make(map[string]bool)
 	c.invalidateIncomingLocked()
@@ -2127,6 +2135,7 @@ func (c *Core) ValidatePrefixConsistency() string {
 		for p := range prefixesSeen {
 			prefixes = append(prefixes, p)
 		}
+		slices.Sort(prefixes) // the text must not differ from call to call
 		return fmt.Sprintf("mixed-prefix state detected: items have prefixes %v but config.%s.prefix is %q%s", prefixes, configKey, configPrefix, extraNote)
 	}
 

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/rierek/lif/pkg/config"
@@ -308,4 +309,83 @@ func TestUnreadableWorktreeFileIsRecordedWhileWatched(t *testing.T) {
 	if got := core.UnreadableFiles(); len(got) != 0 {
 		t.Errorf("UnreadableFiles() after unwatch = %+v, want none", got)
 	}
+}
+
+// nextBatch waits for subscribers to be told of something.
+func nextBatch(t *testing.T, events <-chan []ItemEvent, what string) {
+	t.Helper()
+	select {
+	case <-events:
+	case <-time.After(2 * time.Second):
+		t.Fatalf("no batch after %s", what)
+	}
+}
+
+// The watch of a worktree records a file that breaks while it runs, forgets it
+// when the file is repaired or removed, and says so each time.
+func TestUnreadableWorktreeFileFollowsTheWatch(t *testing.T) {
+	core, _ := setupTestCore(t)
+	wtDir := t.TempDir()
+	wtItems := filepath.Join(wtDir, config.DefaultStoreDir)
+	if err := os.MkdirAll(wtItems, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := core.WatchWorktreeItems(wtDir); err != nil {
+		t.Fatal(err)
+	}
+	defer core.UnwatchWorktreeItems(wtDir)
+	events, unsubscribe := core.Subscribe()
+	defer unsubscribe()
+	path := filepath.Join(wtItems, "wt-1--x.md")
+	until := func(what string, want int) {
+		t.Helper()
+		for nextBatch(t, events, what); len(core.UnreadableFiles()) != want; nextBatch(t, events, what) {
+		}
+	}
+
+	conflictFile(t, path)
+	until("the conflict", 1)
+	writeItemFile(t, path, "new")
+	until("the repair", 0)
+	conflictFile(t, path)
+	until("the second conflict", 1)
+	// Only batches of the removal count from here.
+	for quiet := false; !quiet; {
+		select {
+		case <-events:
+		case <-time.After(300 * time.Millisecond):
+			quiet = true
+		}
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	until("the removal", 0)
+	conflictFile(t, path) // the same failure again is news once more
+	until("the conflict after the removal", 1)
+}
+
+// A directory move sends no event per file: an archive moved away still tells of
+// the unreadable file it held, which no item stood for.
+func TestMovedArchiveDropsItsUnreadableFile(t *testing.T) {
+	core, file := threeItemStore(t)
+	root := filepath.Dir(file)
+	archive := filepath.Join(root, ArchiveDir)
+	if err := os.MkdirAll(archive, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := core.StartWatching(); err != nil {
+		t.Fatal(err)
+	}
+	defer core.Unwatch()
+	events, unsubscribe := core.Subscribe()
+	defer unsubscribe()
+
+	conflictFile(t, filepath.Join(archive, "tp-zzzz--x.md"))
+	for nextBatch(t, events, "the conflict"); len(core.UnreadableFiles()) != 1; nextBatch(t, events, "the conflict") {
+	}
+	if err := os.Rename(archive, filepath.Join(t.TempDir(), "gone")); err != nil {
+		t.Fatal(err)
+	}
+	nextBatch(t, events, "the move")
 }

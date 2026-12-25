@@ -210,7 +210,10 @@ type Query {
 The findings of one check of the store.
 """
 type Integrity {
-  "Findings that make `lif check` fail"
+  """
+  Findings that are no warning. `lif check` fails on each of them, except on an
+  unreadable file of a worktree, which it does not read.
+  """
   issueCount: Int!
   "Policy findings, which make `lif check` fail only with --strict"
   warningCount: Int!
@@ -245,13 +248,13 @@ type IntegrityFinding {
   commit field, or the configuration key (default_type, default_priority,
   default_tags, agent.default_effort, display.theme, statuses.color,
   types.color). cycle: the links it runs over, blocking, parent or
-  blocking+parent. unreadable-file: conflict-markers when the file holds them.
+  blocking+parent.
   """
   field: String!
   """
   The bad value of field: the status, tag, parent or missing link target; the
-  recorded ID; the commit hash; the configured value. conflict-markers: the line
-  of the first marker. Empty when the rule has none.
+  recorded ID; the commit hash; the configured value. Empty when the rule has
+  none.
   """
   value: String!
   """
@@ -268,6 +271,10 @@ type IntegrityFinding {
   file: String!
   "unreadable-file: why the file cannot be read. Else empty."
   reason: String!
+  "unreadable-file: the line of the first Git conflict marker, 0 without one. Else 0."
+  conflictLine: Int!
+  "unreadable-file: the worktree that holds the file, empty for the main store. Else empty."
+  worktree: String!
   "The finding as `lif check` words it"
   text: String!
   "`lif check --fix` repairs it"

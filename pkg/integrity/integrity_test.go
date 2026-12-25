@@ -264,3 +264,99 @@ func TestCycleAndRedundantEdgeInPathOrder(t *testing.T) {
 		t.Errorf("edge items = %+v, want %+v", edge.Items, want)
 	}
 }
+
+// load reads a configuration file.
+func load(t *testing.T, yml string) *config.Config {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), ".lif.yml")
+	if err := os.WriteFile(path, []byte(yml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
+func TestSettingsFindingsCarryTheConfiguredValue(t *testing.T) {
+	cfg := load(t, `lif:
+    default_type: nope
+    default_priority: bogus
+    default_tags: ["Bad Tag"]
+statuses:
+    - name: todo
+      color: nocolour
+types:
+    - name: task
+      color: nohue
+agent:
+    default_effort: huge
+`)
+	report := Check(store(t, cfg, map[string]string{}), cfg, "")
+
+	for rule, want := range map[Rule][2]string{
+		DefaultType:     {"default_type", "nope"},
+		DefaultPriority: {"default_priority", "bogus"},
+		DefaultTags:     {"default_tags", "Bad Tag"},
+		StatusColor:     {"statuses.color", "nocolour"},
+		TypeColor:       {"types.color", "nohue"},
+		DefaultEffort:   {"agent.default_effort", "huge"},
+	} {
+		if f := found(t, report, rule); f.Field != want[0] || f.Value != want[1] {
+			t.Errorf("%s: field, value = %q, %q, want %q, %q", rule, f.Field, f.Value, want[0], want[1])
+		}
+	}
+}
+
+// A file renamed by hand: the finding names the recorded ID and the file, and
+// --fix keeps the link that still points at that ID.
+func TestRenamedFileAndItsKeptLink(t *testing.T) {
+	cfg := config.Default()
+	core := store(t, cfg, map[string]string{
+		"new--x.md": "---\n# old\ntitle: T\nstatus: todo\ntype: task\n---\n",
+		"r--r.md":   file("blocked_by: [old]\n"),
+	})
+
+	report := Check(core, cfg, "")
+
+	if f := found(t, report, FileIDMismatch); f.Field != "id" || f.Value != "old" || f.File != "new--x.md" {
+		t.Errorf("file-id-mismatch: field %q value %q file %q, want id, old, new--x.md", f.Field, f.Value, f.File)
+	}
+	if f := found(t, report, BrokenLink); f.Fixable {
+		t.Errorf("broken link to the recorded ID is fixable: %+v", f)
+	}
+}
+
+// Findings of one rule come in ID order, and the text of the prefix finding
+// lists the prefixes in order: a report must not differ from call to call.
+func TestFindingsKeepOneOrder(t *testing.T) {
+	cfg := load(t, "lif:\n    prefix: ex-\n")
+	files := map[string]string{}
+	ids := []string{"aa-1", "bb-1", "cc-1", "dd-1", "ee-1", "ff-1"}
+	for _, id := range ids {
+		files[id+"--x.md"] = "---\ntitle: T\nstatus: bogus\ntype: task\n---\n"
+	}
+	files["aa-1--y.md"] = files["aa-1--x.md"]
+	core := store(t, cfg, files)
+
+	var report Report
+	// The store hands out its items in a random order: one call can be in order
+	// by chance.
+	for range 20 {
+		report = Check(core, cfg, "")
+		var got []string
+		for _, f := range report.Findings {
+			if f.Rule == UnknownStatus {
+				got = append(got, f.ItemIDs...)
+			}
+		}
+		if !slices.Equal(got, ids) {
+			t.Fatalf("unknown-status order = %v, want %v", got, ids)
+		}
+	}
+	if f := found(t, report, PrefixConsistency); !strings.Contains(f.Text, "[aa- bb- cc- dd- ee- ff-]") {
+		t.Errorf("prefixes out of order: %s", f.Text)
+	}
+	found(t, report, DuplicateID)
+}

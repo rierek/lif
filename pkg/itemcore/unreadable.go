@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -36,7 +37,7 @@ func (c *Core) noteReadLocked(path, worktreePath string, err error) {
 	if err == nil || errors.Is(err, fs.ErrNotExist) {
 		if had {
 			delete(c.unreadableFiles, path)
-			c.unreadableGen.Add(1)
+			c.problemGen.Add(1)
 		}
 		return
 	}
@@ -55,7 +56,7 @@ func (c *Core) noteReadLocked(path, worktreePath string, err error) {
 		return
 	}
 	c.unreadableFiles[path] = f
-	c.unreadableGen.Add(1)
+	c.problemGen.Add(1)
 }
 
 // forgetUnreadableLocked drops the record of every file of one store: the main
@@ -65,7 +66,7 @@ func (c *Core) forgetUnreadableLocked(worktreePath string) {
 	for path, f := range c.unreadableFiles {
 		if f.worktreePath == worktreePath {
 			delete(c.unreadableFiles, path)
-			c.unreadableGen.Add(1)
+			c.problemGen.Add(1)
 		}
 	}
 }
@@ -85,4 +86,41 @@ func (c *Core) UnreadableFiles() []UnreadableFile {
 		return cmp.Or(strings.Compare(a.Worktree, b.Worktree), strings.Compare(a.File, b.File))
 	})
 	return out
+}
+
+// noteDuplicateLocked keeps duplicates[id] equal to the main-store files that
+// carry id, out of those recorded for it, the item's own file and the file rel
+// that was just read; "" for none. The next fanOut tells subscribers of a
+// change. Must be called with c.mu held for writing.
+func (c *Core) noteDuplicateLocked(id, rel string) {
+	known, main := c.duplicates[id], c.mainPaths[id]
+	if len(known) == 0 && (rel == "" || main == "" || rel == main) {
+		return
+	}
+	var files []string
+	var seen []os.FileInfo
+	for _, path := range append(slices.Clone(known), main, rel) {
+		if path == "" || slices.Contains(files, path) {
+			continue
+		}
+		info, err := os.Stat(filepath.Join(c.root, path))
+		// One file under two names, as after a change of case on a disk that
+		// ignores it, is no duplicate.
+		if err != nil || slices.ContainsFunc(seen, func(o os.FileInfo) bool { return os.SameFile(o, info) }) {
+			continue
+		}
+		files, seen = append(files, path), append(seen, info)
+	}
+	if len(files) < 2 {
+		files = nil
+	}
+	if slices.Equal(files, known) {
+		return
+	}
+	if files == nil {
+		delete(c.duplicates, id)
+	} else {
+		c.duplicates[id] = files
+	}
+	c.problemGen.Add(1)
 }

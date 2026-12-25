@@ -34,6 +34,29 @@ test.describe('the drawer while the server is away', () => {
     await lif.startServer();
   });
 
+  test('as a sheet it takes the focus, keeps it while it tries, and the page under it leaves the tab order', async ({ page, app, lif }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await cut(page);
+    await app.goto('/items');
+    await expect(app.items.row('Offline Alpha')).toBeVisible();
+    await lif.stopServer();
+    await app.items.row('Offline Alpha').click();
+    const retry = lost(page).getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(lost(page).getByRole('button', { name: 'Reload' })).toBeVisible();
+    await expect(retry).toBeFocused();
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.getElementById('root')!.contains(document.activeElement))).toBe(false);
+    }
+    await retry.focus();
+    await page.keyboard.press('Escape');
+    await expect(lost(page)).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('tr')?.textContent)).toContain('Offline Alpha');
+    await lif.startServer();
+  });
+
   test('it loads by itself once the connection is live again', async ({ page, app, lif }) => {
     await cut(page);
     await app.goto('/items');

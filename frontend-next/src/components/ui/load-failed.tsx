@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
@@ -62,6 +62,20 @@ export function LoadFailed({ drawer }: LoadFailedProps) {
   /** The server's last word: `true` it did not answer, `undefined` not asked yet. */
   const [silent, setSilent] = useState<boolean>();
   const onClose = drawer?.onClose;
+  const sheet = drawer !== undefined && !drawer.slot;
+  const retry = useRef<HTMLButtonElement>(null);
+  // As a sheet it covers the page: the focus goes to "Try again" and the page leaves the tab order, as under the drawer.
+  useEffect(() => {
+    if (!sheet) return;
+    const page = document.getElementById('root');
+    const opener = document.activeElement;
+    if (page) page.inert = true;
+    retry.current?.focus();
+    return () => {
+      if (page) page.inert = false;
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [sheet]);
   // The drawer's notice says why: asked when it appears and after each try.
   const asks = drawer !== undefined && !trying;
   useEffect(() => {
@@ -106,9 +120,12 @@ export function LoadFailed({ drawer }: LoadFailedProps) {
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
+          ref={retry}
           appearance="primary"
-          disabled={trying}
+          // Not `disabled`: the button keeps the focus while it tries.
+          aria-disabled={trying}
           onClick={() => {
+            if (trying) return;
             setTrying(true);
             void drawer.onRetry().finally(() => {
               setTrying(false);
@@ -125,5 +142,5 @@ export function LoadFailed({ drawer }: LoadFailedProps) {
       </div>
     </div>
   );
-  return drawer.slot ? createPortal(notice, drawer.slot) : notice;
+  return createPortal(notice, drawer.slot ?? document.body);
 }

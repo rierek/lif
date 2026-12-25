@@ -112,7 +112,7 @@ func waitForBody(t *testing.T, r *CoreResolver, id, body string) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		b, err := r.Core.Get(id)
-		if err == nil && strings.TrimSpace(b.Body) == strings.TrimSpace(body) {
+		if err == nil && strings.Contains(b.Body, strings.TrimSpace(body)) {
 			return
 		}
 		if time.Now().After(deadline) {

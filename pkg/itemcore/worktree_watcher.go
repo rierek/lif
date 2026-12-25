@@ -254,20 +254,12 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 	loaded := make(map[string]bool)
 
 	for path, op := range changes {
-		isDelete := op&fsnotify.Remove != 0 || op&fsnotify.Rename != 0
-		isCreateOrWrite := op&fsnotify.Create != 0 || op&fsnotify.Write != 0
-
-		if isDelete && !isCreateOrWrite {
-			gone = append(gone, path)
-			continue
-		}
-
-		if !isCreateOrWrite {
-			continue
-		}
-
-		// Check the file still exists (handles rapid create+delete)
-		if _, err := os.Stat(path); os.IsNotExist(err) {
+		// The disk decides, not the bits: Write and Remove of one path can
+		// share a batch.
+		if op&(fsnotify.Create|fsnotify.Write) == 0 || !c.fileExists(path) {
+			if op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+				gone = append(gone, path)
+			}
 			continue
 		}
 
@@ -329,12 +321,17 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 		}
 	}
 
+	var live map[string]bool // scanned once for the whole batch
+	if len(gone) > 0 {
+		live = worktreeItemIDs(wt.itemsDir)
+	}
+
 	for _, path := range gone {
 		// File was deleted in the worktree. Either revert to the main-repo
 		// version or remove the item from runtime, unless the item lives on
 		// in another file of the worktree (a re-slug).
 		id, _ := item.ParseFilename(filepath.Base(path))
-		if id == "" || loaded[id] || worktreeHasItem(wt.itemsDir, id) {
+		if id == "" || loaded[id] || live[id] {
 			continue
 		}
 
@@ -389,14 +386,32 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 	}
 }
 
-// worktreeHasItem reports whether a live file for the item ID exists below
-// dir, whatever its slug.
-func worktreeHasItem(dir, id string) bool { return worktreeItemFile(dir, id) != "" }
+// worktreeItemIDs are the IDs that have a live file below dir, whatever its
+// slug.
+func worktreeItemIDs(dir string) map[string]bool {
+	ids := map[string]bool{}
+	walkWorktreeItems(dir, func(id, _ string) bool {
+		ids[id] = true
+		return true
+	})
+	return ids
+}
 
 // worktreeItemFile is the live file of the item ID below dir, or "".
-// Dot-directories and archive/ do not count.
 func worktreeItemFile(dir, id string) string {
 	found := ""
+	walkWorktreeItems(dir, func(fid, path string) bool {
+		if fid == id {
+			found = path
+		}
+		return found == ""
+	})
+	return found
+}
+
+// walkWorktreeItems calls visit for every live item file below dir until it
+// returns false. Dot-directories and archive/ do not count.
+func walkWorktreeItems(dir string, visit func(id, path string) bool) {
 	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -408,13 +423,14 @@ func worktreeItemFile(dir, id string) string {
 			}
 			return nil
 		}
-		if fid, _ := item.ParseFilename(d.Name()); fid == id && strings.HasSuffix(d.Name(), ".md") {
-			found = path
+		if !strings.HasSuffix(d.Name(), ".md") {
+			return nil
+		}
+		if id, _ := item.ParseFilename(d.Name()); !visit(id, path) {
 			return filepath.SkipAll
 		}
 		return nil
 	})
-	return found
 }
 
 // findMainItemFile returns the full path of the main store's file for the given

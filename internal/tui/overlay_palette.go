@@ -375,7 +375,8 @@ func (m model) paletteBox() string {
 	if m.height > 0 {
 		labels := make([]string, len(items))
 		for i, it := range items {
-			labels[i] = it.label
+			// as the box wraps it, behind menuList's two-column marker
+			labels[i] = wrapText("  "+it.label, modalContentWidth(width))
 		}
 		lo, hi = rowWindow(labels, m.palList.cursor, max(m.height-paletteChromeLines(hint, width), pickerMinRows))
 	}

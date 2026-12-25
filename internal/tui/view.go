@@ -64,7 +64,11 @@ func wrapText(s string, w int) string {
 	if w < 1 {
 		w = 1
 	}
-	return ansi.Hardwrap(ansi.Wordwrap(s, w, ""), w, true)
+	// A hint separator stays with the entry before it, so no wrapped line
+	// starts with it.
+	s = strings.ReplaceAll(s, " · ", nbsp+"· ")
+	s = ansi.Hardwrap(ansi.Wordwrap(s, w, ""), w, true)
+	return strings.ReplaceAll(s, nbsp+"·", " ·")
 }
 
 // statusBar renders footer Zone 4 (devd wireframe): the scroll indicator

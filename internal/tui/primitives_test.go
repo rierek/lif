@@ -146,6 +146,19 @@ func TestRenderBindingsKeepsMultiWordDescTogether(t *testing.T) {
 	}
 }
 
+// TestWrappedHintLineNeverStartsWithSeparator wraps a real hint line at every
+// width that holds its longest entry plus the separator.
+func TestWrappedHintLineNeverStartsWithSeparator(t *testing.T) {
+	hint := renderBindings(paletteLocalBindings())
+	for w := 16; w <= 60; w++ {
+		for _, line := range strings.Split(wrapText(hint, w), "\n") {
+			if strings.HasPrefix(ansi.Strip(line), "·") {
+				t.Errorf("width %d: line starts with the separator: %q", w, wrapText(hint, w))
+			}
+		}
+	}
+}
+
 // TestMasterDetailWidthsIsOneThirdTwoThirds guards the 1fr:2fr split on a
 // wide terminal where the floor/cap don't kick in.
 func TestMasterDetailWidthsIsOneThirdTwoThirds(t *testing.T) {

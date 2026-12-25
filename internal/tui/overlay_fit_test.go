@@ -155,7 +155,7 @@ func TestPaletteKeepsCursorVisibleWhileScrolling(t *testing.T) {
 // terminal the hint wraps to more lines, and the window shrinks by exactly
 // that much, so the box still fits and shows its bottom border.
 func TestPaletteFitsWhereItsHintWrapsLonger(t *testing.T) {
-	for _, w := range []int{80, 48, 40, 34} {
+	for _, w := range []int{80, 48, 40, 34, 26} {
 		m := fitModel(t)
 		m = step(t, m, tea.WindowSizeMsg{Width: w, Height: fitH})
 		m = step(t, m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'K'}})

@@ -89,7 +89,7 @@ A plain success with a message, for example `lif next --json` when nothing is re
 
 With a filter the message is `no ready items found matching <flags>`. If an item is ready, the output equals `lif show --json`.
 
-`lif archive --json` returns the same envelope: `{"success": true, "message": "Archived N item(s) to .lif/archive/"}`, or the message `No items to archive` when nothing qualifies.
+`lif archive --json` returns the same envelope: `{"success": true, "message": "Archived N item(s) to .lif/archive/"}`, or the message `No items to archive` when nothing qualifies. When an item is refused, it archives the others and exits with 1: `success` is `false`, `message` and `count` tell what was archived, `refused` lists `{id, error}` per item left in place, and `code` is `VALIDATION_ERROR` when every refusal is a rule, else `FILE_ERROR`.
 
 `update`, `tag` and `start` with `--json` return the item itself, not an envelope: one object for one ID, an array for several IDs. All changes of one `update` call land in one write under one etag.
 

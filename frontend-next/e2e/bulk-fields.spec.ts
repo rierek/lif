@@ -143,6 +143,8 @@ test.describe('bulk field actions', () => {
       await shows('todo');
       await pick();
       for (const id of ids) await expect.poll(metaOf(lif, id)).toContain('status: in-progress');
+      // The files change before the server answers: the test ends only after `route.fetch` has that answer, else the teardown of `app` closes the proxy under it.
+      await page.unrouteAll({ behavior: 'wait' });
     });
   }
 

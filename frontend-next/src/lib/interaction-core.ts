@@ -141,7 +141,7 @@ export interface ItemActionVerbs {
 
 /**
  * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", Complete, Scrap, "Copy", "New child", then Delete, the destructive one,
- * last (owner pick, beans-o0w9). Only "Copy N selected", a group about the checked items, follows it. An action the rules refuse is left out. Every write action is off with the reason while `connection`
+ * last (owner pick, beans-o0w9). "Copy N selected", about the checked items, is a group of its own before Delete. An action the rules refuse is left out. Every write action is off with the reason while `connection`
  * forbids writes; Complete and Scrap also while `itemOff` names a reason for the item (j5m4-1).
  */
 export function itemActions(id: string, { open, edit, scope, complete, scrap, remove, create, copy, selected, childless, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
@@ -150,9 +150,9 @@ export function itemActions(id: string, { open, edit, scope, complete, scrap, re
   // The verb `scope` is there only for an item with children; the menu shows no status name.
   const facts = { status: '', archived, container: scope !== undefined };
   const actions: ItemAction[] = [];
-  const add = (action: ItemActionId, run: ((trigger: HTMLElement | null) => void) | undefined, disabled?: string) => {
+  const add = (action: ItemActionId, run: ((trigger: HTMLElement | null) => void) | undefined, disabled?: string, separated?: boolean) => {
     if (!run || allowed(action, facts) !== true) return;
-    actions.push({ id: action, label: interactionLabel(action), appearance: action === 'item.delete' ? 'danger' : undefined, disabled, run });
+    actions.push({ id: action, label: interactionLabel(action), appearance: action === 'item.delete' ? 'danger' : undefined, separated, disabled, run });
   };
   add('item.open', open && (() => open(id)));
   add('item.edit', edit && (() => edit(id)), off);
@@ -163,8 +163,8 @@ export function itemActions(id: string, { open, edit, scope, complete, scrap, re
   const copying: ItemAction | undefined = copy && {
     id: 'item.copy',
     label: selected ? `Copy ${ids.length} selected` : interactionLabel('item.copy'),
-    // "Copy N selected" acts on other items than the entries of this one: a group of its own, after them.
-    separated: selected !== undefined,
+    // "Copy N selected" acts on other items than the entries of this one: a group of its own, before Delete.
+    separated: !!selected,
     run: () => {},
     items: copyFormats(ids.length, childless).map((format, i) => ({
       id: format.id,
@@ -177,7 +177,8 @@ export function itemActions(id: string, { open, edit, scope, complete, scrap, re
   };
   if (copying && !selected) actions.push(copying);
   add('item.create', create && (() => create(id)), off);
-  add('item.delete', remove && ((trigger) => remove(id, trigger)), off);
   if (copying && selected) actions.push(copying);
+  // Behind "Copy N selected", Delete starts a group again: it acts on this item alone.
+  add('item.delete', remove && ((trigger) => remove(id, trigger)), off, !!selected);
   return actions;
 }

@@ -123,12 +123,15 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
       {/* Stays under the header of the phone while the cards scroll: they carry no status. */}
       <div className="sticky top-12 z-20 flex items-center gap-1 bg-canvas">
         <div ref={setStrip} onScroll={readStrip} className="min-w-0 flex-1 overflow-x-auto py-1 [scrollbar-width:none]">
-          <ToggleGroup
-            label="Status"
-            options={columns.map((column) => ({ value: column.status.name, label: `${column.status.name} ${column.count}` }))}
-            value={[status]}
-            onValueChange={([name]) => setPicked(name)}
-          />
+          {/* As wide as its options: the group clips what does not fit, the strip scrolls it. */}
+          <div className="w-max">
+            <ToggleGroup
+              label="Status"
+              options={columns.map((column) => ({ value: column.status.name, label: `${column.status.name} ${column.count}` }))}
+              value={[status]}
+              onValueChange={([name]) => setPicked(name)}
+            />
+          </div>
         </div>
         {stripGoesOn && (
           <Button icon={ChevronRight} label="More statuses" tabIndex={-1} onClick={() => strip!.scrollBy({ left: strip!.clientWidth / 2 })} />

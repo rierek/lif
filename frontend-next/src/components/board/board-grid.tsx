@@ -1,4 +1,4 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { BoardCard } from '@/components/board/board-card';
@@ -45,14 +45,18 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   // The view of the box in rem: `step` counts the whole card pitches scrolled, so a scroll renders only when one has passed.
   const [view, setView] = useState(() => ({ step: 0, height: window.innerHeight / 16, width: 0 }));
   const rem = useRef(16);
-  // The first column that lies outside to the right (all columns: none does), and whether the board is wider than its box.
+  // How many columns lie outside to the left, the first one outside to the right (all columns: none does), and whether the board is
+  // wider than its box.
+  const [before, setBefore] = useState(0);
   const [beyond, setBeyond] = useState(Number.POSITIVE_INFINITY);
   const [wide, setWide] = useState(false);
   const heads = () => [...box!.querySelectorAll<HTMLElement>('[data-testid="board-head"]')];
   const readEdge = () => {
     const right = box!.scrollLeft + box!.clientWidth;
     const all = heads();
-    const at = all.findIndex((head) => head.offsetLeft + head.offsetWidth / 2 > right);
+    const centre = (head: HTMLElement) => head.offsetLeft + head.offsetWidth / 2;
+    setBefore(all.filter((head) => centre(head) < box!.scrollLeft).length);
+    const at = all.findIndex((head) => centre(head) > right);
     setBeyond(at < 0 ? all.length : at);
     setWide(box!.scrollWidth > box!.clientWidth + 1);
   };
@@ -181,26 +185,35 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${COLUMN}rem, 1fr))` };
   const scrolled = view.step * PITCH;
 
-  const outside = columns.slice(beyond);
-  const reveal = () => {
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    box!.scrollTo({ left: heads()[beyond]!.offsetLeft - GAP * rem.current, behavior: smooth ? 'smooth' : 'auto' });
+  // A hint names the columns off one side and leads there. It floats in a lower corner: it takes no room, so nothing jumps, and it
+  // covers no column head. For the pointer: the arrows of the board reach every column, and the focus stays where it is.
+  const hint = (side: 'left' | 'right') => {
+    const outside = side === 'left' ? columns.slice(0, before) : columns.slice(beyond);
+    if (outside.length === 0) return null;
+    const reveal = () => {
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const left = side === 'left' ? 0 : heads()[beyond]!.offsetLeft - GAP * rem.current;
+      box!.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+    };
+    return (
+      <>
+        <div aria-hidden className={`pointer-events-none absolute inset-y-px z-30 w-10 from-canvas to-transparent ${side === 'left' ? 'left-px rounded-l-md bg-linear-to-r' : 'right-px rounded-r-md bg-linear-to-l'}`} />
+        <div className={`absolute bottom-2 z-30 rounded-md bg-canvas shadow-md ${side === 'left' ? 'left-2' : 'right-2'}`}>
+          <Button appearance="outline" size="small" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={reveal}>
+            {side === 'left' && <Icon glyph={ChevronLeft} size="small" />}
+            {outside.length > 2 ? `${outside.length} more columns` : outside.map(({ status, count }) => `${status.name} ${count}`).join(' · ')}
+            {side === 'right' && <Icon glyph={ChevronRight} size="small" />}
+          </Button>
+        </div>
+      </>
+    );
   };
 
   return (
     <section aria-label="Board">
-      {/* Its own line, kept while the board is wider than the box: it covers no column head and nothing jumps at the end. */}
-      {wide && (
-        <div className="flex justify-end pb-1">
-          {/* For the pointer: the arrows of the board reach every column, and the focus stays where it is. */}
-          <Button appearance="outline" size="small" tabIndex={-1} className={outside.length === 0 ? 'invisible' : undefined} onMouseDown={(event) => event.preventDefault()} onClick={reveal}>
-            {outside.length > 2 ? `${outside.length} more columns` : outside.map(({ status, count }) => `${status.name} ${count}`).join(' · ')}
-            <Icon glyph={ChevronRight} size="small" />
-          </Button>
-        </div>
-      )}
       <div className="relative">
-      {outside.length > 0 && <div aria-hidden className="pointer-events-none absolute inset-y-px right-px z-30 w-10 rounded-r-md bg-linear-to-l from-canvas to-transparent" />}
+      {hint('left')}
+      {hint('right')}
       <div
         ref={setBox}
         data-board=""
@@ -219,7 +232,8 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
         onFocus={onFocus}
         onBlur={focus.onBlur}
       >
-        <div className="flex min-h-full flex-col px-1.5 pb-1.5" style={{ minWidth: `${columns.length * COLUMN + (columns.length - 1) * GAP + 0.75}rem` }}>
+        {/* A wider board keeps room at its end, so the last card scrolls clear of the hints. */}
+        <div className={`flex min-h-full flex-col px-1.5 ${wide ? 'pb-11' : 'pb-1.5'}`} style={{ minWidth: `${columns.length * COLUMN + (columns.length - 1) * GAP + 0.75}rem` }}>
           <div className="sticky top-0 z-20 grid shrink-0 items-center gap-x-2 bg-canvas" style={{ ...template, height: `${HEAD}rem` }}>
             {columns.map(({ status, count }) => (
               <div key={status.name} data-testid="board-head" className="min-w-0 truncate px-2" title={status.known ? undefined : 'This status is not configured.'}>

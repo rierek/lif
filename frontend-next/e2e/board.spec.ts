@@ -73,6 +73,25 @@ test.describe('phone', () => {
     await expect(page.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'todo 1' })).toBeFocused();
   });
 
+  test('every status of the strip can be reached, also with seven of them', async ({ page, lif, app }) => {
+    writeFiles(lif, ['in-progress', 'todo', 'draft', 'completed', 'scrapped', 'accepted', 'to-review'].map((status, i) => ({ slug: `s${i}`, title: `Card ${i}`, status })));
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await app.goto('/items?view=board');
+      const group = page.getByRole('group', { name: 'Status' });
+      const more = page.getByRole('button', { name: 'More statuses' });
+      await expect(more).toBeVisible();
+      // No option is clipped by its group.
+      expect(await group.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await group.evaluate((el) => {
+        const strip = el.parentElement!.parentElement!;
+        strip.scrollTo(strip.scrollWidth, 0);
+      });
+      await expect(more).toHaveCount(0);
+      await expect(group.getByRole('button').last()).toBeInViewport({ ratio: 1 });
+    }
+  });
+
   test('a long status draws only the cards in view', async ({ page, lif, app }) => {
     lif.writeItems(300);
     await app.goto('/items?view=board');
@@ -171,6 +190,10 @@ test.describe('desk', () => {
     await hint.click();
     await expect(card(page, 'Stack the chairs')).toBeInViewport({ ratio: 0.9 });
     await expect(hint).toHaveCount(0);
+    const back = board(page).getByRole('button', { name: 'in-progress 0 · todo 1' });
+    await back.click();
+    await expect(card(page, 'Book the hall')).toBeInViewport({ ratio: 0.9 });
+    await expect(back).toHaveCount(0);
 
     const mark = board(page).locator(`[data-board-item="${hall}"] [title="high priority"]`);
     await mark.click();

@@ -132,7 +132,8 @@ test.describe('items table', () => {
   });
 
   test('beside the drawer at 1024 px the status and the row menu stay inside the list', async ({ page, lif, app }) => {
-    await lif.create('A rather long title that has to give its room to the columns', { status: 'in-progress' });
+    const blocker = await lif.create('Comes first');
+    await lif.create('A rather long title that has to give its room to the columns', { status: 'in-progress', blockedBy: blocker });
     await page.setViewportSize({ width: 1024, height: 768 });
     await app.goto('/items');
     const title = /A rather long title/;
@@ -149,6 +150,25 @@ test.describe('items table', () => {
       const box = (await part.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(room.x + room.width);
     }
+    // The status column is as wide as its glyph, its head shows a glyph and keeps the name; the title has the room.
+    const head = (name: RegExp) => page.getByRole('columnheader').filter({ has: page.getByRole('button', { name }) });
+    const sorter = page.getByRole('button', { name: /^Status, column menu/ });
+    await expect(sorter).toHaveText('');
+    await expect(sorter).toHaveAttribute('title', 'Status');
+    const widthOf = async (name: RegExp) => Math.round((await head(name).boundingBox())!.width);
+    expect(await widthOf(/^Status, column menu/)).toBe(40);
+    expect(await widthOf(/^Title, column menu/)).toBeGreaterThanOrEqual(140);
+    // The Blocked mark stands before the title, and the row keeps its height.
+    const blocked = app.items.domRow('A rather long');
+    await expect(blocked.getByRole('img', { name: 'Blocked' })).toBeVisible();
+    if (await page.evaluate(() => !matchMedia('(pointer: coarse)').matches)) expect(Math.round((await blocked.boundingBox())!.height)).toBe(38);
+    // The menu of the head sorts, by keyboard. The page orders by status itself, so the table draws no arrow here (the kit's story does).
+    await sorter.press('Enter');
+    await page.getByRole('menuitemradio', { name: 'Ascending' }).click();
+    await expect(page).toHaveURL(/sort=status/);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    expect(await widthOf(/^Status, column menu/)).toBe(40);
     const menu = app.items.rowMenu('A rather long');
     // On touch the menu takes a press anywhere in 44 by 44 px of its row.
     if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches)) {

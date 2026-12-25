@@ -245,9 +245,18 @@ function HeaderMenu<T>({
       <button
         {...props}
         aria-label={labels.columnMenu(column.title, chosen.length > 0, sort.desc === null ? null : { desc: sort.desc, rank: sort.rank })}
-        className={cn("-mx-1.5 -my-0.5 inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", FOCUS)}
+        title={column.headGlyph === undefined ? undefined : column.title}
+        className={cn("-mx-1.5 -my-0.5 inline-flex min-h-5 max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", FOCUS)}
       >
-        <span className="truncate">{column.title}</span>
+        {column.headGlyph === undefined ? (
+          <span className="truncate">{column.title}</span>
+        ) : (
+          sort.desc === null && (
+            <span aria-hidden className="inline-flex h-4 shrink-0 items-center">
+              {column.headGlyph}
+            </span>
+          )
+        )}
         {chosen.length > 0 && <span aria-hidden className="size-1.5 rounded-full bg-brand" />}
         {sort.desc !== null && <Arrow desc={sort.desc} />}
         {/* Generated content: the rank is in the button name, not in its visible text, which axe `label-content-name-mismatch` compares with the name. */}

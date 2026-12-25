@@ -1,3 +1,4 @@
+import { CircleDot } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
@@ -12,6 +13,7 @@ import { Stack } from '@/components/ui/stack';
 import { useWorkflow } from '@/lib/workflow';
 import { itemTableColumns, ofItem } from './columns';
 import { BlockedGlyph } from '@/components/item/blocked-glyph';
+import { Icon } from '@/components/ui/icon';
 import { PriorityLabel } from '@/components/item/priority-label';
 import { StatusLabel } from '@/components/item/status-label';
 import { TypeGlyph } from '@/components/item/type-glyph';
@@ -77,10 +79,11 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
   const maxHeight = useFillHeight(root, FALLBACK_HEIGHT);
   const columns = useMemo(() => {
     const cells: Partial<Record<string, (line: Line) => ReactNode>> = {
+      // Beside the drawer the column is as narrow as this glyph; the Blocked mark then stands before the title.
       status: ofItem(
         (l) => (
           <>
-            <StatusLabel status={l.row.status} glyphOnly={tight} /> {blockedHidden && <BlockedGlyph id={l.row.id} />}
+            <StatusLabel status={l.row.status} glyphOnly={tight} /> {blockedHidden && !tight && <BlockedGlyph id={l.row.id} />}
           </>
         ),
         null
@@ -103,15 +106,18 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
           </GroupLabel>
         ) : (
           // `data-id` marks the row for the focus return after the side sheet closes (use-return-focus.ts).
-          <Text variant="body" title={line.row.title} data-testid="title" data-id={line.row.id}>
-            {line.row.title}
-          </Text>
+          <>
+            {tight && blockedHidden && <BlockedGlyph id={line.row.id} />}
+            <Text variant="body" title={line.row.title} data-testid="title" data-id={line.row.id}>
+              {line.row.title}
+            </Text>
+          </>
         )
     };
     return itemTableColumns(workflow, blocked).map((column) => ({
       ...column,
-      // Room for the glyph, the blocked glyph and the column's head.
-      ...(tight && column.id === 'status' && { width: 80 }),
+      // Room for the status glyph alone, in the cells and in the head.
+      ...(tight && column.id === 'status' && { width: 40, headGlyph: <Icon glyph={CircleDot} /> }),
       cell: cells[column.id]
     }));
   }, [workflow, blocked, blockedHidden, tight]);

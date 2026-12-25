@@ -126,7 +126,14 @@ export function describe(finding: Finding, context: Context): Problem {
   if (rule === 'cycle') {
     const names = itemIds.flatMap((id, i): Part[] => [...(i ? [', '] : []), ...quote(ref(id))]);
     const links = loopLinks(context.rows, finding.via.length ? finding.via : itemIds);
-    return done(['These items wait for each other: ', ...names, '.'], links.length ? { kind: 'loop', links } : null);
+    const way: Way | null = links.length ? { kind: 'loop', links } : null;
+    if (field === 'parent') return done(['These items are parents of each other: ', ...names, '.'], way);
+    const sentence: Part[] = ['These items wait for each other: ', ...names, '.'];
+    // A loop through a parent makes sense only with the parent and child that close it: a parent waits for its children.
+    const path = finding.via.length ? finding.via : itemIds;
+    const child = field === 'blocking+parent' ? path.findIndex((id, i) => context.rows.get(id)?.parentId === path[(i + 1) % path.length]) : -1;
+    if (child >= 0) sentence.push(' ', ...quote(ref(path[child]!)), ' stands under ', ...quote(ref(path[(child + 1) % path.length]!)), ', and a parent waits for its children.');
+    return done(sentence, way);
   }
   if (rule === 'redundant-edge' && first !== undefined && second !== undefined) {
     const through = finding.via.flatMap((id, i): Part[] => [...(i ? [', '] : []), ...quote(ref(id))]);

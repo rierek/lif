@@ -41,6 +41,12 @@ suite('the sentence and way out of each rule', () => {
     expect(plain(problem.sentence)).toBe('These items wait for each other: “A”, “B”.');
     expect(problem.way).toMatchObject({ kind: 'loop', links: [{ owner: 'demo-a', field: 'blocking' }, { owner: 'demo-b', field: 'blocking' }] });
     expect(one({ rule: 'cycle', itemIds: ['demo-a', 'demo-b'] }).way).toBeUndefined();
+    const family = { rule: 'cycle', itemIds: ['demo-a', 'demo-b'], items: [titled('demo-a', 'Task'), titled('demo-b', 'Epic')], via: ['demo-a', 'demo-b'] };
+    const nested = context(row('demo-a', { parentId: 'demo-b' }), row('demo-b', { blockingIds: ['demo-a'] }));
+    expect(plain(one({ ...family, field: 'blocking+parent' }, nested).sentence)).toBe(
+      'These items wait for each other: “Task”, “Epic”. “Task” stands under “Epic”, and a parent waits for its children.'
+    );
+    expect(plain(one({ ...family, field: 'parent' }).sentence)).toBe('These items are parents of each other: “Task”, “Epic”.');
   });
 
   it('writes a link that is not needed on the item whose file declares it', () => {

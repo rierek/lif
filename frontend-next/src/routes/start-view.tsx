@@ -191,7 +191,9 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
     </StartSection>
   );
 
-  const readyRows = found.ids ? found.rows : [];
+  // Items and Start share one ID set: until the server has answered for `ready`, it holds what the list asked before.
+  const answered = found.ids !== undefined && !found.pending;
+  const readyRows = answered ? found.rows : [];
   const chips = (row: Row, at: number): RowChip[] => [
     ...(at === 0 ? [{ label: 'next', icon: CirclePlay }] : []),
     ...(row.priority && row.priority !== workflow.defaults.priority ? [row.priority] : [])
@@ -200,9 +202,9 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   const readySection = (
     <StartSection
       title="Ready to start"
-      total={ready && found.ids ? readyRows.length : undefined}
+      total={ready && answered ? readyRows.length : undefined}
       keys={readyRows.slice(0, LIMIT).map((row) => row.id)}
-      loading={!ready || !found.ids}
+      loading={!ready || !answered}
       error={found.error && `The ready items could not be loaded: ${found.error}`}
       empty={readyRows.length === 0 ? `Nothing is ready to start.${waiting ? ` ${count(waiting, 'item is', 'items are')} blocked.` : ''}` : undefined}
       foot={readyRows.length > LIMIT ? { label: `Show all ${readyRows.length} in the list`, onClick: () => showList({ ready: true }) } : undefined}

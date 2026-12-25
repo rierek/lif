@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from './app';
 import type { LifCLI } from './fixtures';
+import { ItemToolbarPage } from './pages';
 import type { Page } from '@playwright/test';
 
 const section = (page: Page, name: string) => page.locator('[data-start-section]').filter({ has: page.getByRole('heading', { level: 2, name: new RegExp(`^${name}`) }) });
@@ -304,5 +305,29 @@ test.describe('start: quick capture', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Caught in passing' })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe('/lif/start');
+  });
+});
+
+test.describe('start: after the list', () => {
+  test('a filtered list leaves no row behind in "Ready to start", also while the server is away', async ({ lif, app, page }) => {
+    await lif.create('Foo draft', { type: 'task', status: 'draft' });
+    await lif.create('Foo done', { type: 'task', status: 'completed' });
+    await lif.create('Real work', { type: 'task', status: 'todo' });
+    // Start first, so that its code is there when the server is not.
+    await app.goto('/start');
+    await expect(rowsOf(page, 'Ready to start')).toHaveCount(1);
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    await nav.getByRole('link', { name: 'Items' }).click();
+    await (await new ItemToolbarPage(page).openSearch()).fill('Foo');
+    await expect(app.items.row(/Foo draft/)).toBeVisible();
+    await expect(app.items.row(/Real work/)).toHaveCount(0);
+    await lif.stopServer();
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'stale');
+    await nav.getByRole('link', { name: 'Start' }).click();
+    await expect(section(page, 'Ready to start').getByRole('status')).toHaveText('Loading');
+    await expect(rowsOf(page, 'Ready to start')).toHaveCount(0);
+    await lif.startServer();
+    await expect(rowsOf(page, 'Ready to start')).toHaveCount(1);
+    await expect(rowsOf(page, 'Ready to start')).toContainText('Real work');
   });
 });

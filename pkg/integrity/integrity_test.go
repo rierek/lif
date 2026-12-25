@@ -2,6 +2,7 @@ package integrity
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -172,5 +173,94 @@ func TestCheckFindingsOfAStore(t *testing.T) {
 	}
 	if issues, warnings := report.IssueCount(), report.WarningCount(); issues != 4 || warnings != 1 {
 		t.Errorf("counts = %d, %d, want 4 issues and 1 warning", issues, warnings)
+	}
+}
+
+// found returns the one finding of rule.
+func found(t *testing.T, r Report, rule Rule) Finding {
+	t.Helper()
+	var out []Finding
+	for _, f := range r.Findings {
+		if f.Rule == rule {
+			out = append(out, f)
+		}
+	}
+	if len(out) != 1 {
+		t.Fatalf("findings of %s = %+v, want one", rule, out)
+	}
+	return out[0]
+}
+
+func TestFindingsCarryFieldAndValue(t *testing.T) {
+	cfg := config.Default()
+	cfg.Display.Theme = "nix"
+	cfg.Items.RequireFieldsOn = map[string][]string{"completed": {"commit"}}
+	core := store(t, cfg, map[string]string{
+		"a--a.md":                  "---\ntitle: A\nstatus: bogus\ntype: chore\npriority: urgentest\ntags: [\"Bad Tag\"]\nblocked_by: [gone]\n---\n",
+		"m--m.md":                  "---\ntitle: M\nstatus: todo\ntype: milestone\nparent: t\n---\n",
+		"t--t.md":                  file("blocking: [t]\n"),
+		"c--c.md":                  "---\ntitle: C\nstatus: completed\ntype: task\ncommit: deadbeef\n---\n",
+		"attachments/nobody/f.txt": "x",
+	})
+	repo := t.TempDir()
+	if out, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v: %s", err, out)
+	}
+
+	report := Check(core, cfg, repo)
+
+	for rule, want := range map[Rule][2]string{
+		Theme:            {"display.theme", "nix"},
+		UnknownType:      {"type", "chore"},
+		UnknownStatus:    {"status", "bogus"},
+		UnknownPriority:  {"priority", "urgentest"},
+		InvalidTag:       {"tags", "Bad Tag"},
+		InvalidParent:    {"parent", "t"},
+		BrokenLink:       {"blocked_by", "gone"},
+		SelfLink:         {"blocking", "t"},
+		CommitNotFound:   {"commit", "deadbeef"},
+		AttachmentOrphan: {"", ""},
+	} {
+		if f := found(t, report, rule); f.Field != want[0] || f.Value != want[1] {
+			t.Errorf("%s: field, value = %q, %q, want %q, %q", rule, f.Field, f.Value, want[0], want[1])
+		}
+	}
+	if f := found(t, report, AttachmentOrphan); f.File != "attachments/nobody" {
+		t.Errorf("attachment-orphan file = %q", f.File)
+	}
+	want := []ItemRef{{ID: "m", Title: "M"}, {ID: "t", Title: "T"}}
+	if f := found(t, report, InvalidParent); !slices.Equal(f.Items, want) {
+		t.Errorf("invalid-parent items = %+v, want %+v", f.Items, want)
+	}
+}
+
+// via is the path in order, which the sorted itemIds do not give, and items
+// names what is archived too.
+func TestCycleAndRedundantEdgeInPathOrder(t *testing.T) {
+	cfg := config.Default()
+	core := store(t, cfg, map[string]string{
+		// a blocks c, c blocks b, b blocks a
+		"a--a.md": file("blocking: [c]\n"),
+		"b--b.md": file("blocking: [a]\n"),
+		"c--c.md": file("blocking: [b]\n"),
+		// x blocks z, z blocks y, and x blocks y directly
+		"x--x.md":         file("blocking: [y, z]\n"),
+		"archive/z--z.md": file("blocking: [y]\n"),
+		"y--y.md":         file(""),
+	})
+
+	report := Check(core, cfg, t.TempDir())
+
+	cycle := found(t, report, Cycle)
+	if !slices.Equal(cycle.ItemIDs, []string{"a", "b", "c"}) || !slices.Equal(cycle.Via, []string{"a", "c", "b"}) || cycle.Field != "blocking" {
+		t.Errorf("cycle itemIds %v via %v field %q, want [a b c], [a c b], blocking", cycle.ItemIDs, cycle.Via, cycle.Field)
+	}
+	edge := found(t, report, RedundantEdge)
+	if !slices.Equal(edge.ItemIDs, []string{"x", "y"}) || !slices.Equal(edge.Via, []string{"z"}) {
+		t.Errorf("edge itemIds %v via %v, want [x y], [z]", edge.ItemIDs, edge.Via)
+	}
+	want := []ItemRef{{ID: "x", Title: "T"}, {ID: "y", Title: "T"}, {ID: "z", Title: "T", Archived: true}}
+	if !slices.Equal(edge.Items, want) {
+		t.Errorf("edge items = %+v, want %+v", edge.Items, want)
 	}
 }

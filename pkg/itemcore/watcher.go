@@ -1,6 +1,8 @@
 package itemcore
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,8 +96,11 @@ func (c *Core) Subscribe() (<-chan []ItemEvent, func()) {
 // blocking the others, and is marked for resync: the next fan-out that finds
 // room leads with an EventResync, so a client that missed events reloads its
 // state instead of drifting on top of an incomplete history.
+// An empty batch tells subscribers that no item changed but the unreadable files
+// did (UnreadableFiles).
 func (c *Core) fanOut(events []ItemEvent) {
-	if len(events) == 0 {
+	gen := c.unreadableGen.Load()
+	if c.announcedGen.Swap(gen) == gen && len(events) == 0 {
 		return
 	}
 
@@ -359,6 +364,9 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	}
 
 	for _, path := range gone {
+		if !c.fileExists(path) {
+			c.noteReadLocked(path, "", fs.ErrNotExist)
+		}
 		id, _ := item.ParseFilename(filepath.Base(path))
 		rel, err := filepath.Rel(c.root, path)
 		if _, exists := c.items[id]; !exists || err != nil || c.fileExists(path) || c.mainPaths[id] != rel {
@@ -373,12 +381,15 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 			continue
 		}
 		// Moved to a file that cannot be read: keep the last known state.
-		if moved := c.idFile(id); moved != "" && c.checkOverwrite(moved, "") != nil {
-			// Its path from now on, so that removing that file removes the item.
-			if rel, err := filepath.Rel(c.root, moved); err == nil {
-				c.mainPaths[id] = rel
+		if moved := c.idFile(id); moved != "" {
+			if _, loadErr := c.loadItem(moved); loadErr != nil && !errors.Is(loadErr, fs.ErrNotExist) {
+				c.noteReadLocked(moved, "", loadErr)
+				// Its path from now on, so that removing that file removes the item.
+				if rel, err := filepath.Rel(c.root, moved); err == nil {
+					c.mainPaths[id] = rel
+				}
+				continue
 			}
-			continue
 		}
 		c.removeItemLocked(id)
 		delete(c.mainPaths, id)
@@ -406,6 +417,7 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 // returns the Created or Updated event. Must be called with c.mu held.
 func (c *Core) loadChangedLocked(path string) (ItemEvent, bool) {
 	newItem, err := c.loadItem(path)
+	c.noteReadLocked(path, "", err)
 	if err != nil {
 		c.logWarn("failed to load item from %s: %v", path, err)
 		return ItemEvent{}, false

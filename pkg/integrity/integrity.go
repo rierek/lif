@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/rierek/lif/internal/gitutil"
@@ -39,6 +40,9 @@ const (
 	TypeColor         Rule = "type-color"
 	PrefixConsistency Rule = "prefix-consistency"
 )
+
+// UnreadableFile is an item file a running server could not read.
+const UnreadableFile Rule = "unreadable-file"
 
 // The rules on links and attachments.
 const (
@@ -74,6 +78,28 @@ type Finding struct {
 	Fixable bool
 	// Warning marks a policy finding: `lif check` fails on it only with --strict.
 	Warning bool
+	// Field names what holds the bad value and Value is that value, both "" for
+	// a rule that has none: the front-matter field (status, type, priority,
+	// tags, parent, blocking, blocked_by, id, the commit field), the
+	// configuration key, the links a cycle runs over, or "conflict-markers"
+	// with the line of the first marker.
+	Field, Value string
+	// Via are items in path order: of a cycle all of them, of a redundant edge
+	// those between its two ends.
+	Via []string
+	// File is the file or directory concerned, relative to its store.
+	File string
+	// Reason says why an unreadable file cannot be read.
+	Reason string
+	// Items describes every stored item ItemIDs and Via name.
+	Items []ItemRef
+}
+
+// ItemRef is what a client needs to name an item it may not hold.
+type ItemRef struct {
+	ID       string
+	Title    string
+	Archived bool
 }
 
 // Report is the outcome of one check.
@@ -119,6 +145,7 @@ func Check(core *itemcore.Core, cfg *config.Config, repoDir string) Report {
 	slices.SortFunc(items, func(a, b *item.Item) int { return strings.Compare(a.ID, b.ID) })
 
 	var r Report
+	r.unreadableFiles(core.UnreadableFiles(), items)
 	r.defaultType(cfg)
 	r.unknownTypes(cfg, items)
 	r.itemFields(cfg, items)
@@ -133,20 +160,70 @@ func Check(core *itemcore.Core, cfg *config.Config, repoDir string) Report {
 	r.requiredFields(cfg, items, repoDir)
 	r.redundantEdges(items)
 	r.parentless(cfg, items)
+	r.describeItems(items)
 	return r
 }
 
-func (r *Report) add(rule Rule, text string, itemIDs ...string) {
+// add appends a finding and returns it for its structured values, valid until
+// the next append.
+func (r *Report) add(rule Rule, text string, itemIDs ...string) *Finding {
 	r.Findings = append(r.Findings, Finding{Rule: rule, Text: text, ItemIDs: itemIDs})
+	return &r.Findings[len(r.Findings)-1]
 }
 
-func (r *Report) warn(rule Rule, text string, itemIDs ...string) {
-	r.Findings = append(r.Findings, Finding{Rule: rule, Text: text, ItemIDs: itemIDs, Warning: true})
+func (r *Report) warn(rule Rule, text string, itemIDs ...string) *Finding {
+	f := r.add(rule, text, itemIDs...)
+	f.Warning = true
+	return f
+}
+
+func (f *Finding) set(field, value string) { f.Field, f.Value = field, value }
+
+// describeItems fills Items of every finding from the items already read.
+func (r *Report) describeItems(items []*item.Item) {
+	if len(r.Findings) == 0 {
+		return
+	}
+	byID := make(map[string]*item.Item, len(items))
+	for _, b := range items {
+		byID[b.ID] = b
+	}
+	for i := range r.Findings {
+		f := &r.Findings[i]
+		for _, id := range slices.Concat(f.ItemIDs, f.Via) {
+			b := byID[id]
+			if b == nil || slices.ContainsFunc(f.Items, func(ref ItemRef) bool { return ref.ID == id }) {
+				continue
+			}
+			f.Items = append(f.Items, ItemRef{ID: id, Title: b.Title, Archived: itemcore.IsArchivedPath(b.Path)})
+		}
+	}
+}
+
+// unreadableFiles reports the item files the store could not read. A command
+// fails on such a file while it loads the store; a running server goes on with
+// the state it had.
+func (r *Report) unreadableFiles(files []itemcore.UnreadableFile, items []*item.Item) {
+	for _, u := range files {
+		name := u.File
+		if u.Worktree != "" {
+			name += " in worktree " + u.Worktree
+		}
+		var ids []string
+		if slices.ContainsFunc(items, func(b *item.Item) bool { return b.ID == u.ID }) {
+			ids = []string{u.ID}
+		}
+		f := r.add(UnreadableFile, fmt.Sprintf("%s cannot be read: %s", name, u.Reason), ids...)
+		f.File, f.Reason = u.File, u.Reason
+		if u.ConflictLine > 0 {
+			f.set("conflict-markers", strconv.Itoa(u.ConflictLine))
+		}
+	}
 }
 
 func (r *Report) defaultType(cfg *config.Config) {
 	if t := cfg.GetDefaultType(); t != "" && !cfg.IsValidType(t) {
-		r.add(DefaultType, fmt.Sprintf("default_type '%s' is not a valid type", t))
+		r.add(DefaultType, fmt.Sprintf("default_type '%s' is not a valid type", t)).set("default_type", t)
 	}
 }
 
@@ -155,7 +232,7 @@ func (r *Report) defaultType(cfg *config.Config) {
 func (r *Report) unknownTypes(cfg *config.Config, items []*item.Item) {
 	for _, b := range items {
 		if b.Type != "" && !cfg.IsValidType(b.Type) {
-			r.add(UnknownType, fmt.Sprintf("item %s carries type '%s', which the configuration does not define", b.ID, b.Type), b.ID)
+			r.add(UnknownType, fmt.Sprintf("item %s carries type '%s', which the configuration does not define", b.ID, b.Type), b.ID).set("type", b.Type)
 		}
 	}
 }
@@ -171,20 +248,20 @@ func (r *Report) itemFields(cfg *config.Config, items []*item.Item) {
 	}
 	for _, b := range items {
 		if b.Status != "" && !cfg.IsValidStatus(b.Status) {
-			r.add(UnknownStatus, fmt.Sprintf("item %s carries unknown status '%s'", b.ID, b.Status), b.ID)
+			r.add(UnknownStatus, fmt.Sprintf("item %s carries unknown status '%s'", b.ID, b.Status), b.ID).set("status", b.Status)
 		}
 		if !cfg.IsValidPriority(b.Priority) {
-			r.add(UnknownPriority, fmt.Sprintf("item %s carries unknown priority '%s'", b.ID, b.Priority), b.ID)
+			r.add(UnknownPriority, fmt.Sprintf("item %s carries unknown priority '%s'", b.ID, b.Priority), b.ID).set("priority", b.Priority)
 		}
 		for _, tag := range b.Tags {
 			if err := item.ValidateTag(tag); err != nil {
-				r.add(InvalidTag, fmt.Sprintf("item %s carries invalid tag '%s': %v", b.ID, tag, err), b.ID)
+				r.add(InvalidTag, fmt.Sprintf("item %s carries invalid tag '%s': %v", b.ID, tag, err), b.ID).set("tags", tag)
 			}
 		}
 		if p, ok := byID[b.Parent]; ok && cfg.IsValidType(b.Type) && cfg.IsValidType(p.Type) &&
 			!itemcore.IsValidParent(cfg, b.Type, p.Type) {
 			r.add(InvalidParent, fmt.Sprintf("item %s (%s) cannot sit under parent %s (%s): %s",
-				b.ID, b.Type, p.ID, p.Type, parentRuleHint(cfg, b.Type)), b.ID, p.ID)
+				b.ID, b.Type, p.ID, p.Type, parentRuleHint(cfg, b.Type)), b.ID, p.ID).set("parent", p.ID)
 		}
 	}
 }
@@ -218,7 +295,9 @@ func (r *Report) fileIDs(items []*item.Item, prefixes []string) {
 				msg += fmt.Sprintf("; links to %s dangle: %s", b.RecordedID, strings.Join(dangling, ", "))
 			}
 		}
-		r.add(FileIDMismatch, msg, b.ID)
+		f := r.add(FileIDMismatch, msg, b.ID)
+		f.set("id", b.RecordedID)
+		f.File = b.Path
 	}
 }
 
@@ -259,31 +338,31 @@ func (r *Report) duplicateIDs(dups map[string][]string) {
 // settings judges the configured values no write checks.
 func (r *Report) settings(cfg *config.Config) {
 	if effort := cfg.GetDefaultEffort(); effort != "" && !config.IsValidEffortLevel(effort) {
-		r.add(DefaultEffort, fmt.Sprintf("agent.default_effort '%s' is not valid (use low, medium, high, or max)", effort))
+		r.add(DefaultEffort, fmt.Sprintf("agent.default_effort '%s' is not valid (use low, medium, high, or max)", effort)).set("agent.default_effort", effort)
 	}
 	// The renderer falls back to the default on an unknown theme, so this is the
 	// only place a typo in display.theme becomes visible.
 	if cfg != nil && !ui.IsValidTheme(cfg.GetTheme()) {
-		r.add(Theme, fmt.Sprintf("unknown display.theme '%s': expected latte, frappe, macchiato or mocha", cfg.GetTheme()))
+		r.add(Theme, fmt.Sprintf("unknown display.theme '%s': expected latte, frappe, macchiato or mocha", cfg.GetTheme())).set("display.theme", cfg.GetTheme())
 	}
 	if p := cfg.GetDefaultPriority(); !cfg.IsValidPriority(p) {
-		r.add(DefaultPriority, fmt.Sprintf("default_priority '%s' is not a known priority", p))
+		r.add(DefaultPriority, fmt.Sprintf("default_priority '%s' is not a known priority", p)).set("default_priority", p)
 	}
 	for _, tag := range cfg.GetDefaultTags() {
 		if err := item.ValidateTag(tag); err != nil {
-			r.add(DefaultTags, fmt.Sprintf("default_tags entry '%s' is not valid: %v", tag, err))
+			r.add(DefaultTags, fmt.Sprintf("default_tags entry '%s' is not valid: %v", tag, err)).set("default_tags", tag)
 		}
 	}
 	// The merged lists, not the built-in ones, so that a configured colour is
 	// judged. An empty colour means "the muted default", not an invalid one.
 	for _, s := range cfg.StatusList() {
 		if s.Color != "" && !ui.IsValidColor(s.Color) {
-			r.add(StatusColor, fmt.Sprintf("invalid color '%s' for status '%s'", s.Color, s.Name))
+			r.add(StatusColor, fmt.Sprintf("invalid color '%s' for status '%s'", s.Color, s.Name)).set("statuses.color", s.Color)
 		}
 	}
 	for _, t := range cfg.TypeList() {
 		if t.Color != "" && !ui.IsValidColor(t.Color) {
-			r.add(TypeColor, fmt.Sprintf("invalid color '%s' for type '%s'", t.Color, t.Name))
+			r.add(TypeColor, fmt.Sprintf("invalid color '%s' for type '%s'", t.Color, t.Name)).set("types.color", t.Color)
 		}
 	}
 }
@@ -301,16 +380,20 @@ func (r *Report) links(res *itemcore.LinkCheckResult, away map[string]string) {
 	r.Links = res
 	for _, l := range res.BrokenLinks {
 		_, renamed := away[l.Target]
-		r.add(BrokenLink, fmt.Sprintf("%s: broken link %s:%s", l.ItemID, l.LinkType, l.Target), l.ItemID)
-		r.Findings[len(r.Findings)-1].Fixable = !renamed
+		f := r.add(BrokenLink, fmt.Sprintf("%s: broken link %s:%s", l.ItemID, l.LinkType, l.Target), l.ItemID)
+		f.set(l.LinkType, l.Target)
+		f.Fixable = !renamed
 	}
 	for _, l := range res.SelfLinks {
-		r.add(SelfLink, fmt.Sprintf("%s: self-reference in %s link", l.ItemID, l.LinkType), l.ItemID)
-		r.Findings[len(r.Findings)-1].Fixable = true
+		f := r.add(SelfLink, fmt.Sprintf("%s: self-reference in %s link", l.ItemID, l.LinkType), l.ItemID)
+		f.set(l.LinkType, l.ItemID)
+		f.Fixable = true
 	}
 	for _, c := range res.Cycles {
 		// The path closes on its first item; name each item once.
-		r.add(Cycle, "Circular dependency: "+DescribeCycle(c), slices.Compact(slices.Sorted(slices.Values(c.Path)))...)
+		path := c.Path[:len(c.Path)-1]
+		f := r.add(Cycle, "Circular dependency: "+DescribeCycle(c), slices.Sorted(slices.Values(path))...)
+		f.Field, f.Via = c.LinkType, path
 	}
 }
 
@@ -330,11 +413,12 @@ func DescribeCycle(c itemcore.Cycle) string {
 func (r *Report) attachments(core *itemcore.Core) {
 	orphans, err := core.OrphanAttachments()
 	if err != nil {
-		r.add(AttachmentOrphan, fmt.Sprintf("cannot read %s: %v", itemcore.AttachmentsDir, err))
+		r.add(AttachmentOrphan, fmt.Sprintf("cannot read %s: %v", itemcore.AttachmentsDir, err)).File = itemcore.AttachmentsDir
 		return
 	}
 	for _, id := range orphans {
-		r.add(AttachmentOrphan, fmt.Sprintf("%s/%s has no item %s", itemcore.AttachmentsDir, id, id))
+		dir := itemcore.AttachmentsDir + "/" + id
+		r.add(AttachmentOrphan, fmt.Sprintf("%s has no item %s", dir, id)).File = dir
 	}
 }
 
@@ -373,7 +457,7 @@ func (r *Report) requiredFields(cfg *config.Config, items []*item.Item, repoDir 
 	}
 	for _, ref := range refs {
 		if !exist[ref.sha] {
-			r.warn(CommitNotFound, fmt.Sprintf("%s: commit %s not found in this repository", ref.itemID, ref.sha), ref.itemID)
+			r.warn(CommitNotFound, fmt.Sprintf("%s: commit %s not found in this repository", ref.itemID, ref.sha), ref.itemID).set(commitField, ref.sha)
 		}
 	}
 }
@@ -400,8 +484,8 @@ func (r *Report) redundantEdges(items []*item.Item) {
 	}
 	r.Redundant = item.RedundantEdges(edges)
 	for _, e := range r.Redundant {
-		r.warn(RedundantEdge, "redundant edge "+DescribeEdge(e), e.From, e.To)
-		r.Findings[len(r.Findings)-1].Fixable = true
+		f := r.warn(RedundantEdge, "redundant edge "+DescribeEdge(e), e.From, e.To)
+		f.Fixable, f.Via = true, e.Via
 	}
 }
 
@@ -419,7 +503,7 @@ func (r *Report) parentless(cfg *config.Config, items []*item.Item) {
 			continue
 		}
 		if t := cfg.GetType(b.Type); t != nil && len(t.Parents) > 0 {
-			r.warn(Parentless, fmt.Sprintf("%s: %s has no parent (allowed parent types: %s)", b.ID, b.Type, strings.Join(t.Parents, ", ")), b.ID)
+			r.warn(Parentless, fmt.Sprintf("%s: %s has no parent (allowed parent types: %s)", b.ID, b.Type, strings.Join(t.Parents, ", ")), b.ID).Field = "parent"
 		}
 	}
 }

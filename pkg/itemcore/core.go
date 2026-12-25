@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rierek/lif/internal/filelock"
@@ -175,6 +176,13 @@ type Core struct {
 	// the paths (relative to root) of all of them. Only one wins in items.
 	duplicates map[string][]string
 
+	// unreadableFiles records, by absolute path, the item files the last read
+	// of them failed on. unreadableGen counts its changes, announcedGen is the
+	// count subscribers were last told of.
+	unreadableFiles map[string]UnreadableFile
+	unreadableGen   atomic.Uint64
+	announcedGen    atomic.Uint64
+
 	// Search index (optional, lazy-initialized)
 	searchIndex *search.Index
 
@@ -198,15 +206,16 @@ type Core struct {
 // New creates a new Core with the given root path and configuration.
 func New(root string, cfg *config.Config) *Core {
 	return &Core{
-		root:          root,
-		config:        cfg,
-		items:         make(map[string]*item.Item),
-		dirty:         make(map[string]bool),
-		worktreeLinks: make(map[string]string),
-		mainPaths:     make(map[string]string),
-		written:       make(map[string]string),
-		subscribers:   make(map[uint64]*subscription),
-		warnWriter:    os.Stderr,
+		root:            root,
+		config:          cfg,
+		items:           make(map[string]*item.Item),
+		dirty:           make(map[string]bool),
+		worktreeLinks:   make(map[string]string),
+		mainPaths:       make(map[string]string),
+		written:         make(map[string]string),
+		unreadableFiles: make(map[string]UnreadableFile),
+		subscribers:     make(map[uint64]*subscription),
+		warnWriter:      os.Stderr,
 	}
 }
 
@@ -482,6 +491,7 @@ func (c *Core) walkStoreLocked() error {
 		}
 		b, loadErr := c.loadItem(path)
 		if loadErr != nil {
+			c.noteReadLocked(path, "", loadErr)
 			return fmt.Errorf("loading %s: %w", path, loadErr)
 		}
 
@@ -498,6 +508,7 @@ func (c *Core) walkStoreLocked() error {
 	if err != nil {
 		return err
 	}
+	c.forgetUnreadableLocked("") // every main file was read
 	c.items, c.mainPaths, c.duplicates = items, mainPaths, duplicates
 	c.dirty = make(map[string]bool)
 	c.invalidateIncomingLocked()
@@ -1453,15 +1464,25 @@ func (c *Core) unreadable(path, worktree string, err error) error {
 	if worktree != "" {
 		name += " in worktree " + filepath.Base(worktree)
 	}
+	reason, line := readFailure(path, err)
+	if line > 0 {
+		return fmt.Errorf("cannot read %s, nothing was written: %w. Resolve them in the file, then try again.", name, reason)
+	}
+	return fmt.Errorf("cannot read %s, nothing was written: %w", name, reason)
+}
+
+// readFailure is why the file at path, whose read ended in err, cannot be read,
+// and the line of its first Git conflict marker, 0 without one.
+func readFailure(path string, err error) (reason error, conflictLine int) {
 	// A person can act on a conflict, not on the parser error it causes.
 	if line := conflictMarkerLine(path); line > 0 {
-		return fmt.Errorf("cannot read %s, nothing was written: the file holds unresolved Git conflict markers (line %d). Resolve them in the file, then try again.", name, line)
+		return fmt.Errorf("the file holds unresolved Git conflict markers (line %d)", line), line
 	}
 	var pathErr *fs.PathError
 	if errors.As(err, &pathErr) {
 		err = pathErr.Err // it repeats the full path
 	}
-	return fmt.Errorf("cannot read %s, nothing was written: %w", name, err)
+	return err, 0
 }
 
 // conflictMarkerLine is the line of the first Git conflict marker in the file

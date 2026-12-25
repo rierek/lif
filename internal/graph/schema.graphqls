@@ -220,7 +220,8 @@ type Integrity {
 
 type IntegrityFinding {
   """
-  Stable name of the broken rule. On the configuration and item fields:
+  Stable name of the broken rule. On files a running server cannot read:
+  unreadable-file. On the configuration and item fields:
   default-type, unknown-type, unknown-status, unknown-priority, invalid-tag,
   invalid-parent, file-id-mismatch, duplicate-id, default-effort, theme,
   default-priority, default-tags, status-color, type-color,
@@ -229,14 +230,58 @@ type IntegrityFinding {
   commit-unverified, redundant-edge, parentless. Later versions may add names.
   """
   rule: String!
-  "The items concerned; empty for a finding on the configuration or the store as a whole"
+  """
+  The items concerned; empty for a finding on the configuration or the store as
+  a whole. redundant-edge: the item waited for, then the waiting one.
+  unreadable-file: the item the file holds, when the store knows it.
+  invalid-parent: the item, then the parent.
+  """
   itemIds: [ID!]!
+  "What itemIds and via name, so that a client needs no second query for a title"
+  items: [IntegrityItem!]!
+  """
+  What holds the bad value, empty when the rule has none: status, type,
+  priority, tags, parent, blocking, blocked_by, id (file-id-mismatch), the
+  commit field, or the configuration key (default_type, default_priority,
+  default_tags, agent.default_effort, display.theme, statuses.color,
+  types.color). cycle: the links it runs over, blocking, parent or
+  blocking+parent. unreadable-file: conflict-markers when the file holds them.
+  """
+  field: String!
+  """
+  The bad value of field: the status, tag, parent or missing link target; the
+  recorded ID; the commit hash; the configured value. conflict-markers: the line
+  of the first marker. Empty when the rule has none.
+  """
+  value: String!
+  """
+  Items in path order. cycle: all of them; each entry blocks the next (field
+  blocking), has the next as parent (field parent) or either (blocking+parent),
+  and the last closes on the first. redundant-edge: the items between the two
+  of itemIds, from the one waited for to the waiting one.
+  """
+  via: [ID!]!
+  """
+  The file or directory concerned, relative to its store: unreadable-file,
+  file-id-mismatch, attachment-orphan. Else empty.
+  """
+  file: String!
+  "unreadable-file: why the file cannot be read. Else empty."
+  reason: String!
   "The finding as `lif check` words it"
   text: String!
   "`lif check --fix` repairs it"
   fixable: Boolean!
   "A policy finding, counted in warningCount"
   warning: Boolean!
+}
+
+"An item a finding names, also when it is archived"
+type IntegrityItem {
+  id: ID!
+  title: String!
+  "The item lies in the archive"
+  archived: Boolean!
 }
 
 """
@@ -436,7 +481,8 @@ type Subscription {
   Subscribe to what the query integrity returns: the current report first, then
   a new one whenever a change to the items alters it (once per change batch at
   most). A change outside the item files, to an attachment directory or the
-  git history, shows with the next item change.
+  git history, shows with the next item change. A file that becomes unreadable,
+  and its repair, send a report.
   """
   integrityChanged: Integrity!
 }

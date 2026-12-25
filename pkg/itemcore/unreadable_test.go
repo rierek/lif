@@ -285,3 +285,27 @@ func TestSaveItemRefusesToOverwriteAnUnreadableFile(t *testing.T) {
 		t.Errorf("file changed to %q", after)
 	}
 }
+
+// A file of a watched worktree is recorded under the worktree's name, and leaves
+// the record with the watch.
+func TestUnreadableWorktreeFileIsRecordedWhileWatched(t *testing.T) {
+	core, _ := setupTestCore(t)
+	wtDir := t.TempDir()
+	wtItems := filepath.Join(wtDir, config.DefaultStoreDir)
+	if err := os.MkdirAll(wtItems, 0755); err != nil {
+		t.Fatal(err)
+	}
+	conflictFile(t, filepath.Join(wtItems, "wt-1--x.md"))
+
+	if err := core.WatchWorktreeItems(wtDir); err != nil {
+		t.Fatal(err)
+	}
+	got := core.UnreadableFiles()
+	if len(got) != 1 || got[0].File != "wt-1--x.md" || got[0].Worktree != filepath.Base(wtDir) || got[0].ConflictLine == 0 {
+		t.Fatalf("UnreadableFiles() = %+v, want wt-1--x.md of the worktree", got)
+	}
+	core.UnwatchWorktreeItems(wtDir)
+	if got := core.UnreadableFiles(); len(got) != 0 {
+		t.Errorf("UnreadableFiles() after unwatch = %+v, want none", got)
+	}
+}

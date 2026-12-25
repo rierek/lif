@@ -5,7 +5,7 @@ import "testing"
 // hopsOfEdge returns the hops of the drawn edge from -> to.
 func hopsOfEdge(t *testing.T, b *Board, from, to string) []hop {
 	t.Helper()
-	for i, e := range b.edges {
+	for i, e := range b.Edges {
 		if e.From == from && e.To == to && b.routes[i] != nil {
 			return b.routes[i].hops
 		}
@@ -24,15 +24,15 @@ func firstLane(t *testing.T, b *Board, from, to string) int {
 func assertNoEdgeInsideCards(t *testing.T, b *Board) {
 	t.Helper()
 	inside := func(x, y int) string {
-		for _, c := range b.byRank {
-			cx, cy := b.colX[c.col], y0(c.row)
+		for _, c := range b.Cards {
+			cx, cy := b.colX[c.Col], y0(c.Row)
 			if x >= cx && x < cx+cardW && y >= cy && y < cy+cardH {
-				return c.id
+				return c.ID
 			}
 		}
 		return ""
 	}
-	for i := range b.edges {
+	for i := range b.Edges {
 		if !b.drawn(i) {
 			continue
 		}
@@ -40,13 +40,13 @@ func assertNoEdgeInsideCards(t *testing.T, b *Board) {
 			for x := min(s.x1, s.x2); x <= max(s.x1, s.x2); x++ {
 				for y := min(s.y1, s.y2); y <= max(s.y1, s.y2); y++ {
 					if id := inside(x, y); id != "" {
-						t.Errorf("edge %s->%s runs through card %s at %d,%d", b.edges[i].From, b.edges[i].To, id, x, y)
+						t.Errorf("edge %s->%s runs through card %s at %d,%d", b.Edges[i].From, b.Edges[i].To, id, x, y)
 					}
 				}
 			}
 		}
 		if x, y := b.arrow(i); inside(x, y) != "" {
-			t.Errorf("arrowhead of %s->%s lies inside a card", b.edges[i].From, b.edges[i].To)
+			t.Errorf("arrowhead of %s->%s lies inside a card", b.Edges[i].From, b.Edges[i].To)
 		}
 	}
 }
@@ -134,7 +134,7 @@ func TestLongEdgesAvoidCards(t *testing.T) {
 		})
 	}
 	// Below the cards: the pass-through line runs under the last card of column 1.
-	for i, e := range below.edges {
+	for i, e := range below.Edges {
 		if e.From == "x" && e.To == "t" {
 			v := below.routes[i].vias
 			if len(v) != 1 || v[0].y != midY(2) {

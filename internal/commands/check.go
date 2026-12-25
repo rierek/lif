@@ -16,7 +16,6 @@ import (
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
-	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/spf13/cobra"
 )
 
@@ -491,7 +490,7 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 
 		// Redundant blocking edges: a policy warning, removed by --fix.
 		var redundantWarnings []string
-		redundant := itemgraph.RedundantEdges(blockingEdges(buildGraphEdges(allItems)))
+		redundant := item.RedundantEdges(blockingEdges(buildGraphEdges(allItems)))
 		if checkFix && len(redundant) > 0 {
 			remove := make([]itemcore.BlockingEdge, 0, len(redundant))
 			for _, r := range redundant {

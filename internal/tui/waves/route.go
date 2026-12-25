@@ -47,9 +47,9 @@ func (s segment) vertical() bool { return s.x1 == s.x2 && s.y1 != s.y2 }
 // route builds the hops of every drawn edge, assigns the lanes of every gap
 // and fixes the left cell of every column.
 func (b *Board) route() {
-	b.routes = make([]*route, len(b.edges))
+	b.routes = make([]*route, len(b.Edges))
 	byGap := map[int][]hopRef{}
-	for i := range b.edges {
+	for i := range b.Edges {
 		if !b.drawn(i) {
 			continue
 		}
@@ -90,13 +90,13 @@ type hopRef struct {
 // target card ends in inner row 1 when it comes from above, inner row 3 when
 // it comes from below and inner row 2 when it runs straight in.
 func (b *Board) hopsOf(i int) *route {
-	e := b.edges[i]
-	from, to := b.cards[e.From], b.cards[e.To]
-	ys := []int{midY(from.row)}
+	e := b.Edges[i]
+	from, to := b.ByID[e.From], b.ByID[e.To]
+	ys := []int{midY(from.Row)}
 	for _, r := range b.via[i] {
 		ys = append(ys, midY(r))
 	}
-	target := midY(to.row)
+	target := midY(to.Row)
 	entry := target
 	switch last := ys[len(ys)-1]; {
 	case last < target:
@@ -110,9 +110,9 @@ func (b *Board) hopsOf(i int) *route {
 		if k+1 < len(ys) {
 			y2 = ys[k+1]
 		}
-		r.hops = append(r.hops, hop{gap: from.col + k, y1: y, y2: y2, lane: -1})
+		r.hops = append(r.hops, hop{gap: from.Col + k, y1: y, y2: y2, lane: -1})
 		if k > 0 {
-			r.vias = append(r.vias, via{col: from.col + k, y: y})
+			r.vias = append(r.vias, via{col: from.Col + k, y: y})
 		}
 	}
 	return r
@@ -128,13 +128,13 @@ func (b *Board) assignLanes(refs []hopRef) []*laneGroup {
 	straight := map[station]bool{}
 	for _, ref := range refs {
 		if ref.hop.y1 == ref.hop.y2 {
-			straight[station{b.edges[ref.edge].From, ref.hop.y1}] = true
+			straight[station{b.Edges[ref.edge].From, ref.hop.y1}] = true
 		}
 	}
 	// A collector needs two or more hops from the same side into one target.
 	collect := map[string]int{}
 	collectKey := func(ref hopRef) string {
-		return "t" + b.edges[ref.edge].To + "@" + strconv.Itoa(ref.hop.y2)
+		return "t" + b.Edges[ref.edge].To + "@" + strconv.Itoa(ref.hop.y2)
 	}
 	for _, ref := range refs {
 		if ref.final && ref.hop.y1 != ref.hop.y2 {
@@ -151,7 +151,7 @@ func (b *Board) assignLanes(refs []hopRef) []*laneGroup {
 		}
 		key := collectKey(ref)
 		if !ref.final || collect[key] < 2 {
-			from := b.edges[ref.edge].From
+			from := b.Edges[ref.edge].From
 			key = "s" + from + "@" + strconv.Itoa(h.y1)
 			if straight[station{from, h.y1}] { // a 4-way junction would look like a crossing
 				dir := "d"
@@ -263,10 +263,10 @@ func (b *Board) arrow(i int) (x, y int) {
 // pass-through runs below the cards, the row under it.
 func (b *Board) height() int {
 	h := 0
-	for _, c := range b.byRank {
-		h = max(h, y0(c.row)+cardH)
+	for _, c := range b.Cards {
+		h = max(h, y0(c.Row)+cardH)
 	}
-	for i := range b.edges {
+	for i := range b.Edges {
 		if b.drawn(i) {
 			for _, s := range b.segments(i) {
 				h = max(h, s.y1+1, s.y2+1)

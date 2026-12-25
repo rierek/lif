@@ -38,11 +38,11 @@ func mixed() *Board {
 func dumpLayout(b *Board) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "columns %v loose %v\n", b.Columns, b.Loose)
-	for _, c := range b.byRank {
-		fmt.Fprintf(&out, "card %s col %d row %d ext %d/%d redundant %d critical %v\n", c.id, c.col, c.row, c.extIn, c.extOut, b.Redundant(c.id), b.critCard[c.id])
+	for _, c := range b.Cards {
+		fmt.Fprintf(&out, "card %s col %d row %d ext %d/%d redundant %d critical %v\n", c.ID, c.Col, c.Row, c.ExtIn, c.ExtOut, b.Redundant(c.ID), c.Critical)
 	}
-	for i, e := range b.edges {
-		fmt.Fprintf(&out, "edge %s>%s lifted %v hidden %v critical %v\n", e.From, e.To, e.Lifted, e.Hidden, b.critEdge[i])
+	for i, e := range b.Edges {
+		fmt.Fprintf(&out, "edge %s>%s lifted %v hidden %v critical %v\n", e.From, e.To, e.Lifted, e.Hidden, b.Edges[i].Critical)
 	}
 	return out.String()
 }

@@ -1,4 +1,4 @@
-package itemgraph
+package item
 
 import (
 	"reflect"

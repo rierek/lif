@@ -129,6 +129,14 @@ describe('moveItem among siblings', () => {
     expect((await moveItem('c', { position: Placement.Up }, config, true)).message).toBe('Moved “C” to place 2 of 3 in “Plan”.');
   });
 
+  it('names no place once the group has other members than the ones it was asked in', async () => {
+    placeItem.mockImplementationOnce(async (id: string) => {
+      store.delete('a');
+      return puts('0')(id);
+    });
+    expect((await moveItem('c', { position: Placement.Up }, config, true)).message).toBe('Moved “C”.');
+  });
+
   it('undoes the move of a first item with FIRST, and says where the view keeps its own order', async () => {
     placeItem.mockImplementation(puts('d'));
     const said = await moveItem('a', { position: Placement.Last }, config, false);

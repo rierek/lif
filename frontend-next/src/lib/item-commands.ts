@@ -127,7 +127,7 @@ async function place(item: Row, to: { position: Placement; anchorId?: string }, 
     if (undoes) return { message: `Restored ${quoted(item.title)}.` };
     const back = before ? { position: Placement.After, anchorId: before.id } : { position: Placement.First };
     return {
-      message: (await placed(item, group, to, etag)) + (ordered ? '' : ' This view keeps its own order.'),
+      message: (await placed(item, group, to, etag, config)) + (ordered ? '' : ' This view keeps its own order.'),
       undo: async () => {
         const now = liveStore.getSnapshot().rows.get(id);
         const held = heldBack(id);
@@ -152,11 +152,14 @@ async function place(item: Row, to: { position: Placement; anchorId?: string }, 
 
 /**
  * Where `to` took the item among the `group` it was written in. Counted from the ask, not from the list: the siblings the server
- * gave a place before the item may reach the list after it.
+ * gave a place before the item may reach the list after it. Once the group has other members, no place is named.
  */
-async function placed(item: Row, group: readonly Row[], to: { position: Placement; anchorId?: string }, etag: string): Promise<string> {
+async function placed(item: Row, group: readonly Row[], to: { position: Placement; anchorId?: string }, etag: string, config: OrderConfig): Promise<string> {
   const { rows } = liveStore.getSnapshot();
-  if (rows.get(item.id)?.etag !== etag) return `Moved ${quoted(item.title)}.`;
+  const now = rows.get(item.id);
+  const members = new Set(group.map((row) => row.id));
+  const after = now?.etag === etag ? siblingGroup(rows, now, config) : [];
+  if (after.length !== group.length || !after.every((row) => members.has(row.id))) return `Moved ${quoted(item.title)}.`;
   const from = group.findIndex((row) => row.id === item.id);
   const anchor = group.filter((row) => row.id !== item.id).findIndex((row) => row.id === to.anchorId);
   const at = { FIRST: 0, UP: from - 1, DOWN: from + 1, LAST: group.length - 1, BEFORE: anchor, AFTER: anchor + 1 }[to.position];

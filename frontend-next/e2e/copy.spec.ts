@@ -302,6 +302,24 @@ test.describe('copy', () => {
     await expect(hint(page)).toHaveCount(0);
   });
 
+  test('a refused clipboard with a failed answer, or no clipboard and no code, leaves no unhandled rejection', async ({ page, lif, app }) => {
+    await family(lif);
+    const unhandled: string[] = [];
+    page.on('pageerror', (error) => unhandled.push(error.message));
+    await page.route(isCopy, (route) => route.abort());
+    await app.goto('/items');
+    await page.context().clearPermissions();
+    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await expect(message(page, 'Could not copy')).toBeVisible();
+
+    await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+    await page.route(/copy-flow.*\.js$/, (route) => route.abort());
+    await app.goto('/items');
+    await copyFromRow(page, 'Parent', 'Copy front matter');
+    await expect(page.getByText(/could not be loaded/i)).toBeVisible();
+    expect(unhandled).toEqual([]);
+  });
+
   test('the clipboard is written inside the press, before the server has answered', async ({ page, lif, app }, info) => {
     const { parent } = await family(lif);
     // Safari and Firefox refuse a write that starts after an awaited request: note whether it starts in the task of the event.

@@ -33,8 +33,12 @@ export function withCopy(run: (flow: Flow) => void): void {
  * Writes `text` to the clipboard; call it inside the gesture. It rejects when the text does, when the browser refuses and on an
  * address without a clipboard; the text is then offered to copy by hand.
  */
-const write = (text: Promise<string>): Promise<void> =>
-  navigator.clipboard?.write?.([new ClipboardItem({ 'text/plain': text.then((value) => new Blob([value], { type: 'text/plain' })) })]) ?? Promise.reject();
+const write = (text: Promise<string>): Promise<void> => {
+  const blob = text.then((value) => new Blob([value], { type: 'text/plain' }));
+  // A browser that takes no write never reads it, and without a clipboard nothing does; `report` says how `text` ended.
+  blob.catch(() => {});
+  return navigator.clipboard?.write?.([new ClipboardItem({ 'text/plain': blob })]) ?? Promise.reject();
+};
 
 /** Copies the items in a format and says what happened. Call it from the event of the press. */
 export function copyItems(ids: readonly string[], format: CopyId): void {

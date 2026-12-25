@@ -19,8 +19,11 @@ export interface Interaction {
   keys?: readonly string[];
 }
 
-/** One format of Copy; `second` is the key after `y`, the TUI's yank key (`yu`, the address, is the web UI's own). */
-const copy = <Id extends string>(id: Id, label: string, second: string) => ({ id, label, group: 'Item', scope: 'item', keys: [`y ${second}`] }) as const;
+/**
+ * One format of Copy; `second` is the key after `y`, the TUI's yank key (`yu`, the address, is the web UI's own). `starts`:
+ * the submenu draws a separator before it, for the three groups item, reference and children.
+ */
+const copy = <Id extends string>(id: Id, label: string, second: string, starts?: true) => ({ id, label, group: 'Item', scope: 'item', keys: [`y ${second}`], starts }) as const;
 
 export const CORE_INTERACTIONS = [
   { id: 'app.palette', label: 'Find an item or action', group: 'App', scope: 'app', keys: ['Mod+k', ':'] },
@@ -39,10 +42,10 @@ export const CORE_INTERACTIONS = [
   copy('copy.item', 'Copy item', 'y'),
   copy('copy.meta', 'Copy front matter', 'm'),
   copy('copy.toc', 'Copy front matter and outline', 't'),
-  copy('copy.line', 'Copy ID and title', 'i'),
-  copy('copy.children', 'Copy with children', 'l'),
-  copy('copy.children-full', 'Copy with children in full', 'f'),
-  copy('copy.link', 'Copy address', 'u')
+  copy('copy.line', 'Copy ID and title', 'i', true),
+  copy('copy.link', 'Copy address', 'u'),
+  copy('copy.children', 'Copy list with open children', 'l', true),
+  copy('copy.children-full', 'Copy open children in full', 'f')
 ] as const satisfies readonly Interaction[];
 
 export type CoreId = (typeof CORE_INTERACTIONS)[number]['id'];
@@ -51,11 +54,20 @@ export type CopyId = Extract<CoreId, `copy.${string}`>;
 
 type CoreEntry = (typeof CORE_INTERACTIONS)[number];
 
-/** The formats that fit `count` items, in menu order: several items give one line each, so only ID and title, and the address. */
-export const copyFormats = (count: number) =>
-  CORE_INTERACTIONS.filter((entry): entry is Extract<CoreEntry, { id: CopyId }> => entry.id.startsWith('copy.') && (count === 1 || /line|link/.test(entry.id)));
+/**
+ * The formats that fit `count` items, in menu order: several items give one line each, so only ID and title, and the address.
+ * `childless`: the one item has no open child; the server leaves done ones out, so "with children" would name none and is off.
+ */
+export const copyFormats = (count: number, childless = false) =>
+  CORE_INTERACTIONS.filter((entry): entry is Extract<CoreEntry, { id: CopyId }> => entry.id.startsWith('copy.') && (count === 1 || /line|link/.test(entry.id))).map((entry) => ({
+    ...entry,
+    off: childless && entry.id.startsWith('copy.children') ? 'No open children' : undefined
+  }));
 
 export const interactionLabel = (id: CoreId) => CORE_INTERACTIONS.find((entry) => entry.id === id)!.label;
+
+/** The name of a format where "Copy" already stands around it (the submenu, the key hint): "Front matter". */
+export const formatName = (label: string) => label[5]!.toUpperCase() + label.slice(6);
 
 /** What the rules need to know of the item an action is asked for. */
 export interface ItemFacts {
@@ -79,6 +91,8 @@ export interface ItemAction {
   label: string;
   /** The keys that do the same outside the menu, as the row shows them. */
   keys?: string;
+  /** The menu draws a separator before it: a new group starts. */
+  separated?: boolean;
   /** A submenu; the entry itself then does nothing. */
   items?: readonly ItemAction[];
   /** `danger` for a destructive action (Delete). */
@@ -115,6 +129,8 @@ export interface ItemActionVerbs {
   copy?: (ids: readonly string[], format: CopyId) => void;
   /** The checked items in list order, when the item is one of several checked: "Copy" then copies all of them. */
   selected?: readonly string[];
+  /** The item has no child that is not done (`openParentIds`): the formats "with children" are off. */
+  childless?: boolean;
   /** The item is in an archive status: it has no Complete and no Scrap (they would set one). */
   archived?: boolean;
   /** The connection state: a write action is off while the rows may be old or the server refuses writes. */
@@ -125,34 +141,44 @@ export interface ItemActionVerbs {
 
 /**
  * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", Complete, Scrap, "Copy", "New child", then Delete, the destructive one,
- * last (owner pick, beans-o0w9). An action the rules refuse is left out. Every write action is off with the reason while `connection`
+ * last (owner pick, beans-o0w9). "Copy N selected", about the checked items, is a group of its own before Delete. An action the rules refuse is left out. Every write action is off with the reason while `connection`
  * forbids writes; Complete and Scrap also while `itemOff` names a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { open, edit, scope, complete, scrap, remove, create, copy, selected, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { open, edit, scope, complete, scrap, remove, create, copy, selected, childless, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const closeOff = off ?? itemOff?.(id);
   // The verb `scope` is there only for an item with children; the menu shows no status name.
   const facts = { status: '', archived, container: scope !== undefined };
   const actions: ItemAction[] = [];
-  const add = (action: ItemActionId, run: ((trigger: HTMLElement | null) => void) | undefined, disabled?: string) => {
+  const add = (action: ItemActionId, run: ((trigger: HTMLElement | null) => void) | undefined, disabled?: string, separated?: boolean) => {
     if (!run || allowed(action, facts) !== true) return;
-    actions.push({ id: action, label: interactionLabel(action), appearance: action === 'item.delete' ? 'danger' : undefined, disabled, run });
+    actions.push({ id: action, label: interactionLabel(action), appearance: action === 'item.delete' ? 'danger' : undefined, separated, disabled, run });
   };
   add('item.open', open && (() => open(id)));
   add('item.edit', edit && (() => edit(id)), off);
   add('item.scope', scope && (() => scope(id)));
   add('item.complete', complete && ((trigger) => complete(id, trigger)), closeOff);
   add('item.scrap', scrap && ((trigger) => scrap(id, trigger)), closeOff);
-  if (copy) {
-    const ids = selected ?? [id];
-    actions.push({
-      id: 'item.copy',
-      label: selected ? `Copy ${ids.length} selected` : interactionLabel('item.copy'),
-      run: () => {},
-      items: copyFormats(ids.length).map((format) => ({ id: format.id, label: format.label, keys: format.keys[0], run: () => copy(ids, format.id) }))
-    });
-  }
+  const ids = selected ?? [id];
+  const copying: ItemAction | undefined = copy && {
+    id: 'item.copy',
+    label: selected ? `Copy ${ids.length} selected` : interactionLabel('item.copy'),
+    // "Copy N selected" acts on other items than the entries of this one: a group of its own, before Delete.
+    separated: !!selected,
+    run: () => {},
+    items: copyFormats(ids.length, childless).map((format, i) => ({
+      id: format.id,
+      label: formatName(format.label),
+      keys: format.keys[0],
+      disabled: format.off,
+      separated: i > 0 && format.starts,
+      run: () => copy(ids, format.id)
+    }))
+  };
+  if (copying && !selected) actions.push(copying);
   add('item.create', create && (() => create(id)), off);
-  add('item.delete', remove && ((trigger) => remove(id, trigger)), off);
+  if (copying && selected) actions.push(copying);
+  // Behind "Copy N selected", Delete starts a group again: it acts on this item alone.
+  add('item.delete', remove && ((trigger) => remove(id, trigger)), off, !!selected);
   return actions;
 }

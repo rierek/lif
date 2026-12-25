@@ -1,7 +1,7 @@
 import { CircleCheckBig, CircleX, Copy, EllipsisVertical, Focus, PanelRightOpen, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { ItemAction, ItemActionId } from '@/lib/interaction-core';
 
 /** The glyph of each action; here, not in `interactions.ts`, so the list's first load carries no menu glyphs. */
@@ -30,9 +30,12 @@ export function ItemMenu({ title, actions, size = 'default', tabbable = true }: 
           return action.items ? (
             <DropdownMenuSub key={action.id} glyph={glyph} label={action.label}>
               {action.items.map((entry) => (
-                <DropdownMenuItem key={entry.id} keyHint={entry.keys} onClick={() => entry.run(trigger.current)}>
-                  {entry.label}
-                </DropdownMenuItem>
+                <Fragment key={entry.id}>
+                  {entry.separated && <DropdownMenuSeparator />}
+                  <DropdownMenuItem keyHint={entry.keys} disabled={entry.disabled} onClick={() => entry.run(trigger.current)}>
+                    {entry.label}
+                  </DropdownMenuItem>
+                </Fragment>
               ))}
             </DropdownMenuSub>
           ) : (

@@ -92,7 +92,8 @@ export function Root() {
   // `n`, `c` and `y` do nothing over the form of an item, an open popover or a menu.
   const clear = () => free() && !document.querySelector('form[data-save-key], [role="dialog"][data-side], [role="menu"]');
   const start = ({ key }: KeyboardEvent) => clear() && void startWays().then((m) => m.startByKey(router, key));
-  const copyChord = () => clear() && withCopy((flow) => flow.startChord());
+  // Asked again when the code is there: a form may have opened meanwhile.
+  const copyChord = () => clear() && withCopy((flow) => clear() && flow.startChord());
   useShortcuts({
     'app.help': () => free() && overlays.openHelp(),
     'item.new': start,

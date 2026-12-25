@@ -210,7 +210,7 @@ export function RowActionsPopup<T>({ popup, actions, data }: { popup: Omit<Popup
         </Menu.SubmenuTrigger>
         <Menu.Portal>
           <Menu.Positioner sideOffset={4} className="z-50">
-            <Menu.Popup className={POPUP}>{a.items.map(entry)}</Menu.Popup>
+            <Menu.Popup className={POPUP}>{entries(a.items)}</Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.SubmenuRoot>
@@ -241,9 +241,12 @@ export function RowActionsPopup<T>({ popup, actions, data }: { popup: Omit<Popup
         )}
       </Menu.Item>
     )
+  function entries(list: readonly RowAction<T>[]) {
+    return list.flatMap((a) => (a.separated ? [<Menu.Separator key={`before-${a.id}`} className="my-1 h-px bg-border" />, entry(a)] : entry(a)))
+  }
   return (
     <MenuPopup {...popup} align="end">
-      {actions.map(entry)}
+      {entries(actions)}
     </MenuPopup>
   )
 }

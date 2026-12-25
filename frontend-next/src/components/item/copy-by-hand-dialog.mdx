@@ -24,12 +24,10 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   CopyByHandDialog["CopyByHandDialog (Molecule)"]:::self
-  Stack["Stack (Layout)"]
-  Stack --> CopyByHandDialog
   Text["Text (Atom)"]
   Text -->|"variant=body"| CopyByHandDialog
   TextField["TextField (Atom)"]
-  TextField -->|"aria-label=Text to copy"| CopyByHandDialog
+  TextField -->|"stretch=true, readOnly=true, aria-label=Text to copy"| CopyByHandDialog
   CopyFlow["CopyFlow (Page)"]
   CopyByHandDialog -->|"open=true"| CopyFlow
   classDef self stroke-width:3px

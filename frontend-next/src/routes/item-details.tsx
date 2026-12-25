@@ -8,6 +8,7 @@ import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DrawerSpine } from '@/components/ui/drawer-spine';
 import { SheetStack } from '@/components/ui/sheet-stack';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
+import { openParentIds } from '@/lib/scope';
 import { layoutSteps } from '@/lib/sheet-stack';
 import { useItemEdit } from '@/lib/use-item-edit';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
@@ -80,7 +81,7 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
     <ItemSideSheet
       {...sheet}
       id={path[index]}
-      actions={itemActions(path[index], { ...verbs, create: workflow.type(rows.get(path[index])?.type ?? '').childTypes?.length === 0 ? undefined : verbs.create, archived: workflow.status(rows.get(path[index])?.status ?? '').archive, connection })}
+      actions={itemActions(path[index], { ...verbs, create: workflow.type(rows.get(path[index])?.type ?? '').childTypes?.length === 0 ? undefined : verbs.create, childless: !openParentIds(rows.values(), workflow).has(path[index]), archived: workflow.status(rows.get(path[index])?.status ?? '').archive, connection })}
       edit={index === top ? edit : undefined}
       // The host makes the sheet of an older step the newest first: only the top step holds a form.
       onEditingChange={(open) => onEditingChange(open ? path[index] : null)}

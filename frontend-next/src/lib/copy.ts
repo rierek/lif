@@ -33,15 +33,25 @@ export function withCopy(run: (flow: Flow) => void): void {
  * Writes `text` to the clipboard; call it inside the gesture. It rejects when the text does, when the browser refuses and on an
  * address without a clipboard; the text is then offered to copy by hand.
  */
-const write = (text: Promise<string>): Promise<void> =>
-  navigator.clipboard?.write?.([new ClipboardItem({ 'text/plain': text.then((value) => new Blob([value], { type: 'text/plain' })) })]) ?? Promise.reject();
+const write = (text: Promise<string>): Promise<void> => {
+  const blob = text.then((value) => new Blob([value], { type: 'text/plain' }));
+  // A browser that takes no write never reads it, and without a clipboard nothing does; `report` says how `text` ended.
+  blob.catch(() => {});
+  return navigator.clipboard?.write?.([new ClipboardItem({ 'text/plain': blob })]) ?? Promise.reject();
+};
+
+/** How many copies were asked for: only the last one writes and speaks. */
+let asked = 0;
 
 /** Copies the items in a format and says what happened. Call it from the event of the press. */
 export function copyItems(ids: readonly string[], format: CopyId): void {
+  const turn = ++asked;
+  const superseded = () => turn !== asked;
   const loading = loadCopy();
-  const text = loading.then((loaded) => loaded.copyText(ids, format));
+  // A text that arrives after a newer press never reaches the clipboard.
+  const text = loading.then((loaded) => loaded.copyText(ids, format)).then((value) => (superseded() ? Promise.reject() : value));
   const written = write(text);
   // `report` reads it; without its code nothing does.
   written.catch(() => {});
-  void loading.then((loaded) => loaded.report(ids, format, text, written), reportLoadFailed);
+  void loading.then((loaded) => loaded.report(ids, format, text, written, superseded), reportLoadFailed);
 }

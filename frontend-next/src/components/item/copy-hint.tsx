@@ -3,8 +3,8 @@ import { MENU_KEY, MENU_SURFACE } from '@/components/ui/menu-surface';
 import { cn } from '@/lib/utils';
 
 type CopyHintProps = {
-  /** The formats on offer: the second key and the name of each. */
-  formats: readonly { second: string; label: string }[];
+  /** The formats on offer: the second key and the name of each, and why one is off (its key then does nothing). */
+  formats: readonly { second: string; label: string; off?: string }[];
   /** What would be copied: an item title, or "3 items". */
   of: string;
 };
@@ -21,7 +21,12 @@ export function CopyHint({ formats, of }: CopyHintProps) {
           <li key={format.second} className="flex items-center gap-2">
             {/* The hint answers a key press, so it prints its keys also on a touch screen with a keyboard. */}
             <kbd className={cn(MENU_KEY, 'pointer-coarse:inline')}>{format.second}</kbd>
-            <Text variant="body">{format.label}</Text>
+            <span className="grid">
+              <Text variant="body" tone={format.off ? 'dim' : undefined}>
+                {format.label}
+              </Text>
+              {format.off && <Text variant="meta">{format.off}</Text>}
+            </span>
           </li>
         ))}
       </ul>

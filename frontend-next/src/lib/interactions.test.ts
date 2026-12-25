@@ -66,7 +66,9 @@ describe('Copy in the item menu', () => {
     const copy = vi.fn();
     const entry = copyOf({ copy, archived: true, connection: 'stale' });
     expect(entry.disabled).toBeUndefined();
-    expect(entry.items!.map((format) => format.keys)).toEqual(['y y', 'y m', 'y t', 'y i', 'y l', 'y f', 'y u']);
+    expect(entry.items!.map((format) => format.keys)).toEqual(['y y', 'y m', 'y t', 'y i', 'y u', 'y l', 'y f']);
+    // Three groups: the item, the reference to it, its children.
+    expect(entry.items!.filter((format) => format.separated).map((format) => format.id)).toEqual(['copy.line', 'copy.children']);
     entry.items![1].run(null);
     expect(copy).toHaveBeenCalledWith(['a'], 'copy.meta');
   });
@@ -75,6 +77,9 @@ describe('Copy in the item menu', () => {
     const copy = vi.fn();
     const entry = copyOf({ copy, selected: ['b', 'a'] });
     expect(entry.label).toBe('Copy 2 selected');
+    // A group of its own, and Delete stays last, behind a separator again.
+    const menu = itemActions('a', { ...all(), copy, selected: ['b', 'a'] });
+    expect(menu.slice(-2).map((action) => [action.id, action.separated])).toEqual([['item.copy', true], ['item.delete', true]]);
     expect(entry.items!.map((format) => format.id)).toEqual(['copy.line', 'copy.link']);
     entry.items![0].run(null);
     expect(copy).toHaveBeenCalledWith(['b', 'a'], 'copy.line');

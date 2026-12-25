@@ -26,8 +26,6 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Stack["Stack (Layout)"]:::self
-  CopyByHandDialog["CopyByHandDialog (Molecule)"]
-  Stack --> CopyByHandDialog
   HelpDialog["HelpDialog (Organism)"]
   Stack -->|"direction=row, align=center"| HelpDialog
   ItemCreate["ItemCreate (Page)"]

@@ -28,7 +28,7 @@ Relationships (parent, blocking) are preserved in archived items.`,
 		var archiveItems []*item.Item
 		archiveSet := make(map[string]bool)
 		for _, b := range allItems {
-			if cfg.IsArchiveStatus(b.Status) {
+			if cfg.IsArchiveStatus(b.Status) && !core.IsArchived(b.ID) {
 				archiveItems = append(archiveItems, b)
 				archiveSet[b.ID] = true
 			}

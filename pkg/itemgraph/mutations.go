@@ -321,7 +321,7 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 // in skip), after hooks.
 func (r *CoreResolver) writeUpdate(prev, b *item.Item, ifMatch *string, removed []itemcore.BlockingEdge, skip map[string]bool, reslug bool, opts []itemcore.UpdateOption) (*item.Item, error) {
 	// All input is applied and nothing is written yet: the gate point.
-	opts, err := r.beforeUpdate(prev, b, ifMatch, opts)
+	gateRan, err := r.gate(prev, b, ifMatch, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -329,6 +329,13 @@ func (r *CoreResolver) writeUpdate(prev, b *item.Item, ifMatch *string, removed 
 	// ETag validation now happens inside Update() under write lock.
 	// If the item is linked to a worktree, Core auto-routes the write there.
 	if err := r.Core.Update(b, ifMatch, opts...); err != nil {
+		// A gate task that wrote its own item fails the write for good: a retry
+		// would run it, and let it write, again. A write of this process is not
+		// the task's, so that one is retried, gates included.
+		var mismatch *itemcore.ETagMismatchError
+		if gateRan && errors.As(err, &mismatch) && r.Core.WrittenElsewhere(prev) {
+			mismatch.Implicit = false
+		}
 		return nil, err
 	}
 
@@ -589,13 +596,18 @@ func (r *CoreResolver) ArchiveItem(ctx context.Context, id string) (bool, error)
 
 // retryStale runs write, which reads the item, applies a change and writes it.
 // A write without an If-Match fails with an implicit ETagMismatchError when
-// another process wrote the item after this one loaded it; write then runs
-// again on the item reloaded from disk, so neither change is lost. A caller's
+// another write, of this or another process, replaced the item after it was
+// read; write then runs again on the item reloaded from disk, so neither change
+// is lost. A caller's
 // own If-Match is never retried. After a hook ran, the item is reloaded first:
 // the hook task may have written it through another process.
 func (r *CoreResolver) retryStale(id string, ifMatch *string, write func() (*item.Item, error)) (*item.Item, error) {
 	if ifMatch != nil && *ifMatch != "" {
 		return write()
+	}
+	// ReloadItem knows full IDs only; with a short one it loads the whole store.
+	if full, ok := r.Core.NormalizeID(id); ok {
+		id = full
 	}
 	if r.hooksRan.Load() {
 		if err := r.Core.ReloadItem(id); err != nil && !errors.Is(err, itemcore.ErrNotFound) {

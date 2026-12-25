@@ -12,13 +12,23 @@ export function itemAt(from: Element | null): string | null {
   return row?.querySelector('[data-id]')?.getAttribute('data-id') ?? row?.getAttribute('data-key') ?? null;
 }
 
+/** The key or menu that asked leaves with the old view: once the board is there, its current card takes the focus nothing else took. */
+function focusCard(tries = 60) {
+  requestAnimationFrame(() => {
+    const at = document.activeElement;
+    const card = document.querySelector<HTMLElement>('[data-wave-card][tabindex="0"]');
+    if (card && (at === null || at === document.body || !at.isConnected)) card.focus();
+    else if (tries > 0) focusCard(tries - 1);
+  });
+}
+
 /**
  * Opens the waves of item `id`: the Items page with the view Waves and the item as its root, search and filters gone. One step of the
  * history, so Back returns to the view before. An item without children has no waves: a notice says so.
  */
 export function showWaves(router: AnyRouter, id: string): Promise<void> | void {
   if (!scopableIds(liveStore.getSnapshot().rows.values()).has(id)) return addNotice('This item has no children.');
-  return router.navigate({ to: '/items', search: (prev: ViewSearch) => ({ ...wavesSearch(prev, id), item: prev.item }), state: () => ({}) });
+  return router.navigate({ to: '/items', search: (prev: ViewSearch) => ({ ...wavesSearch(prev, id), item: prev.item }), state: () => ({}) }).then(() => focusCard());
 }
 
 /** `W`: the waves of the focused card or row, else of the item in the drawer, else of the scope. Checked rows play no part. */

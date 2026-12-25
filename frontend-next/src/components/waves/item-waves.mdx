@@ -31,7 +31,7 @@ flowchart LR
   Breadcrumb["Breadcrumb (Molecule)"]
   Breadcrumb -->|"label=Above this item, nowrap=true"| ItemWaves
   Button["Button (Atom)"]
-  Button -->|"appearance=outline"| ItemWaves
+  Button -->|"label=Zoom out, label=Zoom in, label=Fit"| ItemWaves
   EmptyState["EmptyState (Molecule)"]
   EmptyState -->|"title=Choose an item, message=Waves shows the children of one item., title=This item does not exist."| ItemWaves
   ItemPicker["ItemPicker (Molecule)"]
@@ -42,6 +42,8 @@ flowchart LR
   Text -->|"variant=title, truncate=true, variant=body"| ItemWaves
   ValueMenu["ValueMenu (Molecule)"]
   ValueMenu -->|"field=Waves of"| ItemWaves
+  WaveCanvas["WaveCanvas (Molecule)"]
+  WaveCanvas --> ItemWaves
   WaveLine["WaveLine (Molecule)"]
   WaveLine --> ItemWaves
   WaveList["WaveList (Organism)"]

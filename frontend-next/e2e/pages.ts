@@ -103,7 +103,7 @@ export class ItemsPage {
   /** The item menu of the open drawer, right of the ID. */
   drawerMenu = () => this.drawer().getByRole('button', { name: /^Actions for / });
   /** An entry of the open menu. */
-  menuEntry = (name: string) => this.page.getByRole('menuitem', { name });
+  menuEntry = (name: string | RegExp) => this.page.getByRole('menuitem', { name });
   /** Escape on an open row or item menu: only once the focus is in it, else the key reaches the drawer too. */
   closeMenu = async () => {
     await expect(this.page.locator('[role="menu"]:focus, [role="menu"] :focus')).toHaveCount(1);

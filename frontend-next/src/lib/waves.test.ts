@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boardOf, fair, FAIR, manyCards } from '@/testing/waves';
-import { cardName, edgeName, firstView, fitView, hasLoose, inView, keptCard, loopEdges, move, summary, wavesOf } from './waves';
+import { cardName, edgeName, firstView, fitView, hasLoose, intoView, keptCard, loopEdges, move, summary, wavesOf } from './waves';
 
 const board = boardOf(fair, FAIR);
 const ids = (nodes: { item: { id: string } }[]) => nodes.map((node) => node.item.id);
@@ -63,11 +63,19 @@ it('fits a small board into the pane and shows a large one from its top left cor
   const small = firstView(board, pane);
   expect(small).toEqual(fitView(board, pane));
   expect(small.zoom).toBeGreaterThanOrEqual(0.6);
-  for (const node of board.nodes) expect(inView(node, small, pane)).toBe(true);
+  for (const node of board.nodes) expect(intoView(node, small, pane)).toBeNull();
   const large = boardOf(manyCards(), 'demo-big');
   expect(firstView(large, pane).zoom).toBe(0.8);
   expect(fitView(large, pane).zoom).toBeLessThan(0.6);
-  expect(inView(large.nodes.at(-1)!, firstView(large, pane), pane)).toBe(false);
+  const far = large.nodes.at(-1)!;
+  const moved = intoView(far, firstView(large, pane), pane)!;
+  expect(moved.zoom).toBe(0.8);
+  expect(intoView(far, moved, pane)).toBeNull();
+});
+
+it('moves only the axis on which a card is cut', () => {
+  const node = { column: 3, row: 0 };
+  expect(intoView(node, { x: 0, y: 20, zoom: 1 }, { width: 600, height: 400 })).toEqual({ zoom: 1, x: 300 - (912 + 120), y: 20 });
 });
 
 it('names a card and an arrow for a screen reader', () => {

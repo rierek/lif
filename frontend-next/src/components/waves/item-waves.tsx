@@ -1,5 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Maximize, ZoomIn, ZoomOut } from 'lucide-react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ItemPicker } from '@/components/item-picker/item-picker';
+import { useRoomBelow } from '@/components/items-table/use-fill-height';
 import { Alert } from '@/components/ui/alert';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
@@ -9,11 +11,16 @@ import { Text } from '@/components/ui/text';
 import { ValueMenu } from '@/components/ui/value-menu';
 import { WaveLine } from '@/components/waves/wave-line';
 import { WaveList } from '@/components/waves/wave-list';
+import type { WaveCanvasHandle } from '@/components/waves/wave-canvas';
 import { fetchItemIds, type FetchIds } from '@/lib/item-ids';
+import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useSnapshot } from '@/lib/use-items';
 import type { WavesData, WavesProblem } from '@/lib/use-waves';
 import { loopEdges, summary } from '@/lib/waves';
+
+// The board and React Flow load with the first board that is shown, never on a phone.
+const WaveCanvas = lazyPart(() => import('@/components/waves/wave-canvas').then((m) => m.WaveCanvas));
 
 /** A read that takes longer says so; a faster one only shows its board. */
 const SLOW_MS = 1000;
@@ -56,9 +63,12 @@ export interface ItemWavesProps {
 }
 
 /** The Waves view of one item in every state: the line above the board, then the board (a list on a phone) or what stands in its place. */
-export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothing, openId, critical, onRoot, onOpen, onNewChild, newChildOff }: ItemWavesProps) {
+export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothing, openId, from, critical, redundant, onTogglePath, onRoot, onOpen, onEscape, onNewChild, newChildOff }: ItemWavesProps) {
   const { rows } = useSnapshot();
   const [slow, setSlow] = useState(false);
+  const [area, setArea] = useState<HTMLDivElement | null>(null);
+  const room = useRoomBelow(area);
+  const canvas = useRef<WaveCanvasHandle>(null);
   const loading = root !== null && !data && !problem;
   useEffect(() => {
     if (!loading) return;
@@ -91,6 +101,8 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
   const empty = board?.nodes.length === 0;
   const cards = board && matched ? board.nodes.filter((node) => matched.has(node.item.id)).length : null;
 
+  const drawn = board && !empty && !phone;
+
   return (
     <Stack gap={2}>
       <WaveLine
@@ -109,6 +121,15 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
           )
         }
         note={board && !empty ? summary(board) : undefined}
+        zoom={
+          drawn && (
+            <>
+              <Button icon={ZoomOut} label="Zoom out" onClick={() => canvas.current?.zoomOut()} />
+              <Button icon={ZoomIn} label="Zoom in" onClick={() => canvas.current?.zoomIn()} />
+            </>
+          )
+        }
+        fit={drawn && <Button icon={Maximize} label="Fit" aria-keyshortcuts="f" onClick={() => canvas.current?.fit()} />}
       />
       {loading && slow && (
         <Text variant="body" role="status">
@@ -142,7 +163,35 @@ export function ItemWaves({ root, data, problem, onRetry, phone, matched, nothin
           }
         />
       ) : (
-        board && (phone && cards === 0 ? nothing : <WaveList board={board} matched={phone ? matched : null} critical={critical} onOpen={onOpen} />)
+        board &&
+        phone &&
+        (cards === 0 ? nothing : <WaveList board={board} matched={matched} critical={critical} onOpen={onOpen} />)
+      )}
+      {drawn && (
+        // The canvas fills the rest of the window, so the page does not scroll.
+        <Stack ref={setArea}>
+          {room && (
+            <Suspense fallback={null}>
+              <WaveCanvas
+                key={root}
+                ref={canvas}
+                board={board}
+                title={title}
+                height={room}
+                openId={openId}
+                from={from}
+                matched={matched}
+                critical={critical}
+                redundant={redundant}
+                onOpen={onOpen}
+                onInto={onRoot}
+                onUp={() => item?.parentId && onRoot(item.parentId)}
+                onTogglePath={onTogglePath}
+                onEscape={onEscape}
+              />
+            </Suspense>
+          )}
+        </Stack>
       )}
     </Stack>
   );

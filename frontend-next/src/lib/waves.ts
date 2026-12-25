@@ -120,10 +120,16 @@ export function firstView(board: Board, pane: Pane): Viewport {
   return fit.zoom >= 0.6 ? fit : { zoom: 0.8, x: EDGE + LANE_PAD * 0.8, y: EDGE };
 }
 
-/** The whole card is inside the pane. */
-export function inView(node: Pick<WaveNode, 'column' | 'row'>, { x, y, zoom }: Viewport, pane: Pane): boolean {
+/**
+ * The view that brings a card into the pane at the same zoom: an axis on which the card is cut centres it, the other stays where it
+ * is. `null` while the whole card shows.
+ */
+export function intoView(node: Pick<WaveNode, 'column' | 'row'>, { x, y, zoom }: Viewport, pane: Pane): Viewport | null {
   const at = cardPosition(node);
-  return at.x * zoom + x >= 0 && at.y * zoom + y >= 0 && (at.x + CARD.width) * zoom + x <= pane.width && (at.y + CARD.height) * zoom + y <= pane.height;
+  const axis = (offset: number, start: number, length: number, room: number) =>
+    start * zoom + offset >= 0 && (start + length) * zoom + offset <= room ? offset : room / 2 - (start + length / 2) * zoom;
+  const next = { zoom, x: axis(x, at.x, CARD.width, pane.width), y: axis(y, at.y, CARD.height, pane.height) };
+  return next.x === x && next.y === y ? null : next;
 }
 
 /** What a card says to a screen reader: the card, its wave, its direct links and what marks it. */

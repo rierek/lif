@@ -28,7 +28,8 @@ const KEY_SECTIONS: readonly [InteractionScope, string][] = [
   ['views', 'Keys of the views'],
   ['palette', 'Keys of the palette'],
   ['list', 'Keys of the list'],
-  ['roadmap', 'Keys of the Roadmap tree']
+  ['roadmap', 'Keys of the Roadmap tree'],
+  ['waves', 'Keys of Waves']
 ];
 
 /**

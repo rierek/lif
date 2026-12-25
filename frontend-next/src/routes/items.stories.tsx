@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { items, workflow } from '@/testing/items';
+import { CARD_NAME_A11Y } from '@/testing/waves';
 
 // Every item closed: the first archive status of the sample workflow is done work, the closed ones keep theirs.
 const archive = workflow.statuses.filter((s) => s.archive).map((s) => s.name);
@@ -43,7 +44,7 @@ export const varRoadmap: Story = {
 
 /** The Waves view: the children of the scope by what blocks what. The same toolbar without scope chip and Sort, the view switch on Waves. */
 export const varWaves: Story = {
-  parameters: { app: { url: '/items?view=waves&scope=demo-e002' } },
+  parameters: { app: { url: '/items?view=waves&scope=demo-e002' }, a11y: CARD_NAME_A11Y },
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole('button', { name: 'View: Waves' }, LAZY)).toBeInTheDocument();
     await expect(await canvas.findByText('2 waves', {}, LAZY)).toBeVisible();

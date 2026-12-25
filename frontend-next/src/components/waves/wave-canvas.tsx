@@ -1,0 +1,341 @@
+import { Handle, MarkerType, Position, ReactFlow, ViewportPortal, type Edge, type Node, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type Ref } from 'react';
+import '@/styles/waves.css';
+import { ItemCard, type ItemCardProps } from '@/components/item/item-card';
+import { Text } from '@/components/ui/text';
+import { useBlockedIds } from '@/lib/blocked';
+import { useSnapshot } from '@/lib/use-items';
+import { useWaveKeys, type WaveKey } from '@/lib/use-wave-keys';
+import { boardBounds, CARD, cardName, cardPosition, edgeName, firstView, fitView, intoView, keptCard, LANE_PAD, loopEdges, move, wavesOf, type Board, type WaveEdge } from '@/lib/waves';
+import { useWorkflow } from '@/lib/workflow';
+
+/** What the zoom buttons above the board call. */
+export interface WaveCanvasHandle {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  fit: () => void;
+}
+
+export interface WaveCanvasProps {
+  /** Zoom in, zoom out and fit, for the buttons above the board. */
+  ref?: Ref<WaveCanvasHandle>;
+  /** The layout of the server. */
+  board: Board;
+  /** The title of the root: the canvas is named "Waves of <title>". */
+  title: string;
+  /** The height as a CSS length: the rest of the window. */
+  height: string;
+  /** The item open in the drawer. */
+  openId: string | null;
+  /** The root shown before this one: its card, or that of its ancestor, is the current one. */
+  from: string | null;
+  /** The IDs a search or filter matches; `null`: no filter. The other cards recede and stay in place. */
+  matched: ReadonlySet<string> | null;
+  /** Critical path is on. */
+  critical: boolean;
+  /** Redundant dependencies are drawn. */
+  redundant: boolean;
+  /** Opens a card in the drawer (click, Enter, Space). */
+  onOpen: (id: string) => void;
+  /** Shows the waves of a card with children (double click, `o`). */
+  onInto: (id: string) => void;
+  /** Shows the waves of the parent (Backspace). */
+  onUp: () => void;
+  /** Switches Critical path (`c`). */
+  onTogglePath: () => void;
+  /** Escape: `true` when there was something to leave. */
+  onEscape: () => boolean;
+}
+
+type CardNodeType = Node<ItemCardProps & Record<string, unknown>, 'card'>;
+
+function CardNode({ data }: NodeProps<CardNodeType>) {
+  return (
+    <>
+      <Handle type="target" position={Position.Left} isConnectable={false} aria-hidden />
+      <ItemCard {...data} />
+      <Handle type="source" position={Position.Right} isConnectable={false} aria-hidden />
+    </>
+  );
+}
+
+const NODE_TYPES = { card: CardNode };
+const SIZE = { width: CARD.width, height: CARD.height };
+
+// The library texts speak of moving and deleting; nothing points to them, and they say the truth all the same.
+const HINT = 'Arrow keys move between cards. Enter opens the item. Question mark lists all keys.';
+const ARIA = { 'node.a11yDescription.default': HINT, 'node.a11yDescription.keyboardDisabled': HINT, 'edge.a11yDescription.default': 'A dependency between two items.' };
+
+const stroke = (color: string, width: number, dash?: string) => ({
+  style: { stroke: color, strokeWidth: width, strokeDasharray: dash },
+  markerEnd: { type: MarkerType.ArrowClosed, color, width: 12, height: 12, markerUnits: 'userSpaceOnUse' }
+});
+
+const cardOf = (from: EventTarget | null) => (from instanceof Element ? (from.closest('[data-wave-card]')?.getAttribute('data-wave-card') ?? null) : null);
+
+/**
+ * The Waves board: cards at the places the server gave them, an arrow from each blocker to the item that waits, a lane per wave.
+ * It is one tab stop, the current card. It alone uses React Flow and is loaded on the first open of Waves.
+ */
+export function WaveCanvas({ ref, board, title, height, openId, from, matched, critical, redundant, onOpen, onInto, onUp, onTogglePath, onEscape }: WaveCanvasProps) {
+  const { rows } = useSnapshot();
+  const blocked = useBlockedIds();
+  const workflow = useWorkflow();
+  const hintId = useId();
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const flow = useRef<ReactFlowInstance<CardNodeType> | null>(null);
+  const size = () => ({ width: box?.clientWidth ?? 0, height: box?.clientHeight ?? 0 });
+
+  // A layout that arrives while a pointer drags the board waits for the drop.
+  const [dragging, setDragging] = useState(false);
+  const [shown, setShown] = useState(board);
+  if (shown !== board && !dragging) setShown(board);
+
+  const childCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const row of rows.values()) if (row.parentId) counts.set(row.parentId, (counts.get(row.parentId) ?? 0) + 1);
+    return counts;
+  }, [rows]);
+
+  const [current, setCurrent] = useState(() => {
+    const on = new Set(board.nodes.map((node) => node.item.id));
+    if (openId && on.has(openId)) return openId;
+    let id = from;
+    for (let steps = 0; id && !on.has(id) && steps < 20; steps++) id = rows.get(id)?.parentId ?? null;
+    return id && on.has(id) ? id : keptCard(undefined, board, null);
+  });
+  const [focused, setFocused] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+
+  /** Brings the card into view at the same zoom. */
+  const reveal = useCallback(
+    (id: string | null) => {
+      const node = shown.nodes.find((entry) => entry.item.id === id);
+      const instance = flow.current;
+      if (!node || !instance || !box) return;
+      const next = intoView(node, instance.getViewport(), { width: box.clientWidth, height: box.clientHeight });
+      if (next) void instance.setViewport(next);
+    },
+    [shown, box]
+  );
+  const focusCard = (id: string | null) => {
+    if (!id) return;
+    setCurrent(id);
+    box?.querySelector<HTMLElement>(`[data-wave-card="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  };
+
+  // An opened drawer narrows the canvas: the open or focused card stays in view.
+  const wanted = useRef<string | null>(null);
+  wanted.current = openId ?? focused;
+  const revealLatest = useRef(reveal);
+  revealLatest.current = reveal;
+  useEffect(() => {
+    if (!box) return;
+    const observer = new ResizeObserver(() => revealLatest.current(wanted.current));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [box]);
+
+  // A new layout: the focus stays on the same item; when it is gone, on the nearest card of its wave.
+  const before = useRef(shown);
+  useLayoutEffect(() => {
+    if (before.current === shown) return;
+    const next = keptCard(before.current, shown, current);
+    before.current = shown;
+    setCurrent(next);
+    // The card that had the focus is gone with it: the page has the focus now.
+    if (focused && (document.activeElement === document.body || cardOf(document.activeElement) === focused)) {
+      requestAnimationFrame(() => focusCard(next));
+    }
+    reveal(openId ?? (focused ? next : null));
+  });
+
+  const loops = useMemo(() => loopEdges(shown), [shown]);
+  const baseNodes = useMemo(() => {
+    const status = new Map(shown.nodes.map((node) => [node.item.id, node.item.status]));
+    const looped = new Set([...loops].flatMap((edge) => [edge.from, edge.to]));
+    return wavesOf(shown).flatMap((wave) =>
+      wave.nodes.map((node): CardNodeType => {
+        const { id, status: own } = node.item;
+        const waitsFor = shown.edges.filter((edge) => edge.to === id);
+        const outside = blocked.has(id) && !waitsFor.some((edge) => !workflow.status(status.get(edge.from)!).archive);
+        const onPath = critical && node.critical;
+        const matches = !matched || matched.has(id);
+        const open = openId === id;
+        return {
+          id,
+          type: 'card',
+          position: cardPosition(node),
+          ...SIZE,
+          measured: SIZE,
+          data: { item: node.item, childCount: childCounts.get(id), outside, open, critical: onPath, loop: looped.has(id), dim: !matches || workflow.status(own).archive },
+          ariaRole: 'button',
+          ariaLabel: cardName(node, { wave: wave.loose ? 'Not linked' : wave.title, waitsFor: waitsFor.length, blocks: shown.edges.filter((edge) => edge.from === id).length, critical: onPath, outside, matches }),
+          // The attributes of the node are the button of the card: nothing sits inside another button.
+          domAttributes: { tabIndex: -1, 'data-wave-card': id, 'aria-roledescription': 'card', 'aria-describedby': hintId, 'aria-current': open || undefined } as CardNodeType['domAttributes']
+        };
+      })
+    );
+  }, [shown, loops, blocked, workflow, critical, matched, openId, childCounts, hintId]);
+  // Only the current card is a tab stop; the others keep their object, so 300 cards are not drawn anew for one move.
+  const nodes = useMemo(() => baseNodes.map((node) => (node.id === current ? { ...node, domAttributes: { ...node.domAttributes, tabIndex: 0 } } : node)), [baseNodes, current]);
+
+  const hot = hovered ?? focused;
+  const baseEdges = useMemo(() => {
+    const titles = new Map(shown.nodes.map((node) => [node.item.id, node.item.title]));
+    const look = (edge: WaveEdge, own: boolean) => {
+      const loop = loops.has(edge);
+      if (loop) return stroke('var(--status-danger)', 3, '8 4');
+      const dash = edge.hidden ? '6 4' : edge.lifted ? '2 4' : undefined;
+      if (critical && edge.critical) return stroke('var(--brand)', 3, dash);
+      return own ? stroke('var(--text)', 2, dash) : stroke('var(--border-strong)', 1.5, dash);
+    };
+    return shown.edges
+      .filter((edge) => redundant || !edge.hidden || loops.has(edge))
+      .map((edge) => {
+        const base: Edge = {
+          id: `${edge.from}>${edge.to}`,
+          source: edge.from,
+          target: edge.to,
+          interactionWidth: 20,
+          ariaRole: 'button',
+          ariaLabel: edgeName(edge, (id) => titles.get(id) ?? id, loops.has(edge)),
+          domAttributes: { tabIndex: -1, 'aria-roledescription': 'dependency' },
+          ...look(edge, false)
+        };
+        return { base, own: { ...base, ...look(edge, true) } };
+      });
+  }, [shown, loops, critical, redundant]);
+  // The arrows of the focused or hovered card stand out, also where they run behind another card.
+  const edges = useMemo(() => baseEdges.map(({ base, own }) => (base.source === hot || base.target === hot ? own : base)), [baseEdges, hot]);
+
+  const lanes = useMemo(() => wavesOf(shown), [shown]);
+  const bounds = boardBounds(shown);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      zoomIn: () => void flow.current?.zoomIn(),
+      zoomOut: () => void flow.current?.zoomOut(),
+      fit: () => void flow.current?.setViewport(fitView(shown, size()))
+    }),
+    [shown, box] // eslint-disable-line react-hooks/exhaustive-deps -- `size` reads `box`
+  );
+
+  useWaveKeys(box, (id: WaveKey, key) => {
+    switch (id) {
+      case 'waves.wave':
+      case 'waves.across':
+      case 'waves.ends':
+        if (!current) return false;
+        // The first key from the page lands on the current card.
+        focusCard(focused || key === 'Home' || key === 'End' ? move(shown, current, key) : current);
+        return true;
+      case 'waves.open':
+        if (!current) return false;
+        onOpen(current);
+        return true;
+      case 'waves.into':
+        if (!current || !childCounts.has(current)) return false;
+        onInto(current);
+        return true;
+      case 'waves.parent':
+        onUp();
+        return true;
+      case 'waves.fit':
+        void flow.current?.setViewport(fitView(shown, size()));
+        return true;
+      case 'waves.path':
+        onTogglePath();
+        return true;
+      case 'waves.escape':
+        return onEscape();
+    }
+  });
+
+  const onFocus = (event: FocusEvent) => {
+    const id = cardOf(event.target);
+    if (!id) return;
+    setCurrent(id);
+    setFocused(id);
+    // A click keeps the board where it is: moving it under the pointer would lose the click.
+    if (event.target.matches(':focus-visible')) reveal(id);
+  };
+
+  return (
+    <div
+      ref={setBox}
+      data-testid="wave-canvas"
+      style={{ height }}
+      className="relative overflow-hidden rounded-md border border-border bg-canvas"
+      onFocus={onFocus}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null);
+      }}
+    >
+      <ReactFlow<CardNodeType>
+        aria-label={`Waves of ${title}`}
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={NODE_TYPES}
+        onInit={(instance) => {
+          flow.current = instance;
+          void instance.setViewport(firstView(shown, size())).then(() => {
+            reveal(openId);
+            // After a way up or down inside Waves the card takes the focus the removed button or card had.
+            if (from !== null && document.activeElement === document.body) requestAnimationFrame(() => focusCard(current));
+          });
+        }}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        nodesFocusable={false}
+        edgesFocusable={false}
+        elementsSelectable={false}
+        disableKeyboardA11y
+        deleteKeyCode={null}
+        selectionKeyCode={null}
+        multiSelectionKeyCode={null}
+        panActivationKeyCode={null}
+        autoPanOnNodeFocus={false}
+        zoomOnDoubleClick={false}
+        panOnScroll
+        minZoom={0.05}
+        maxZoom={2}
+        ariaLabelConfig={ARIA}
+        onNodeClick={(_, node) => {
+          setCurrent(node.id);
+          onOpen(node.id);
+        }}
+        onNodeDoubleClick={(_, node) => {
+          if (childCounts.has(node.id)) onInto(node.id);
+        }}
+        onNodeMouseEnter={(_, node) => setHovered(node.id)}
+        onNodeMouseLeave={() => setHovered(null)}
+        onMoveStart={(event) => {
+          if (event && event.type !== 'wheel') setDragging(true);
+        }}
+        onMoveEnd={() => setDragging(false)}
+      >
+        <ViewportPortal>
+          {lanes.map((wave) => (
+            <div
+              key={wave.column}
+              aria-hidden
+              data-lane={wave.column}
+              className="absolute top-0 left-0 rounded-md bg-shell"
+              style={{ transform: `translateX(${wave.column * CARD.pitchX - LANE_PAD}px)`, width: CARD.width + 2 * LANE_PAD, height: bounds.height, zIndex: -1 }}
+            >
+              <div className="flex h-10 items-center justify-between px-3">
+                <Text variant="label">{wave.title}</Text>
+                <Text variant="meta">{wave.nodes.length}</Text>
+              </div>
+            </div>
+          ))}
+        </ViewportPortal>
+      </ReactFlow>
+      <span id={hintId} className="sr-only">
+        {HINT}
+      </span>
+    </div>
+  );
+}

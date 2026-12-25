@@ -5,7 +5,7 @@ import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
 import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
-import { boardOf, fair, FAIR } from '@/testing/waves';
+import { boardOf, CARD_NAME_A11Y, fair, FAIR } from '@/testing/waves';
 import { ItemWaves } from './item-waves';
 
 const rows = [...items, ...fair];
@@ -19,7 +19,7 @@ const loop = boardOf(
 const meta = {
   title: 'Organisms/ItemWaves',
   component: ItemWaves,
-  parameters: { layout: 'padded' },
+  parameters: { layout: 'padded', a11y: CARD_NAME_A11Y },
   args: {
     root: FAIR,
     data: { root, board },

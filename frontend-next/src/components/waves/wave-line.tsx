@@ -22,12 +22,13 @@ export function WaveLine({ trail, root, note, zoom, fit }: WaveLineProps) {
   return (
     <div data-testid="wave-line" className="@container">
       <div className="flex h-10 min-w-0 items-center gap-3 overflow-hidden px-0.5 pointer-coarse:h-11">
+        {/* The trail gives way first, then the count, the root last. */}
         <div className="flex min-w-0 items-center gap-1">
-          {trail && <div className="min-w-0 shrink @max-[30rem]:hidden">{trail}</div>}
-          <div className="min-w-12 shrink-0 max-w-[60%] *:max-w-full @max-[30rem]:max-w-none @max-[30rem]:shrink">{root}</div>
+          {trail && <div className="min-w-0 shrink-[4] @max-[30rem]:hidden">{trail}</div>}
+          <div className="min-w-12 shrink *:max-w-full">{root}</div>
         </div>
         {note && (
-          <div className="min-w-0 shrink @max-[30rem]:hidden">
+          <div className="min-w-0 shrink-[2] @max-[30rem]:hidden">
             <Text variant="meta" truncate title={note}>
               {note}
             </Text>

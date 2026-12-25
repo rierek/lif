@@ -20,6 +20,8 @@ import { useWorkflow } from '@/lib/workflow';
 
 /** A finding that stands this long after the answer of its fix takes a press again. */
 const AGAIN_MS = 2_000;
+/** How many changes the server takes in one call. */
+const MAX_CHANGES = 5_000;
 
 type ProblemsViewProps = {
   /** The drawers of the page: a title opens one. */
@@ -94,6 +96,8 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
     // One change for each file, so an item with two such links is written once.
     const changes = new Map<string, { patch: Record<string, string[]>; back: Record<string, string[]>; links: number }>();
     for (const link of links) {
+      // One call takes no more files: what stays out is neither written nor counted.
+      if (changes.size === MAX_CHANGES && !changes.has(link.owner)) continue;
       const change = changes.get(link.owner) ?? { patch: {}, back: {}, links: 0 };
       change.links++;
       changes.set(link.owner, change);

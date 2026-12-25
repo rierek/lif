@@ -110,7 +110,7 @@ export async function removeLinks(changes: readonly { row: Row; patch: ItemPatch
       (reason) => ({ message: `${undoing ? 'Nothing was undone.' : 'Nothing was changed.'} ${reason}` })
     );
   return write(
-    changes.map(({ row, patch }) => ({ id: row.id, etag: itemWriter.version(row.id) ?? row.etag, patch })).slice(0, 5_000),
+    changes.map(({ row, patch }) => ({ id: row.id, etag: itemWriter.version(row.id) ?? row.etag, patch })),
     false
   );
 }

@@ -50,13 +50,10 @@ export function LaneHead({ heading: { label, item, priority, type, count, done, 
         >
           {item && <TypeGlyph type={item.type} decorative />}
           {type !== undefined && <TypeGlyph type={type} decorative />}
-          {priority !== undefined ? (
-            <PriorityLabel priority={priority} />
-          ) : (
-            <Text variant="label" truncate>
-              {label}
-            </Text>
-          )}
+          {priority !== undefined && <PriorityLabel priority={priority} symbolOnly />}
+          <Text variant="label" truncate>
+            {label}
+          </Text>
           {/* The words of the visible name stay apart, so the accessible name holds them. */}{' '}
           <Text variant="description">{count}</Text>
         </Button>

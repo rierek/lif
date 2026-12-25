@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
 import { ItemToolbarPage } from './pages';
@@ -109,6 +111,20 @@ test('cards found only in lanes that were not picked are counted, with a way to 
   await page.getByRole('button', { name: 'Show all', exact: true }).click();
   await expect(card(page, 'Print the poster')).toBeVisible();
   expect(view(page).getAll('lane')).toEqual([]);
+});
+
+test('a saved view of the board opens as saved, and "Changed" appears only after a change', async ({ page, lif, app }) => {
+  writeFileSync(join(lif.lifPath, 'views.yml'), `views:\n  - id: epics\n    name: "By epic"\n    query: "view=board&group=epic&lane=${fair}&hidecol=scrapped"\n`);
+  await app.goto('/items');
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'By epic' }).click();
+  await expect(laneNames(page)).toHaveText([/^Summer fair/]);
+  await expect(page.getByTestId('board-head')).toHaveText([/^in-progress/, /^todo/, /^draft/, /^completed/]);
+  const changed = page.getByRole('main').getByText('Changed', { exact: true });
+  await expect(changed).toHaveCount(0);
+  await page.getByRole('button', { name: 'View settings' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'draft' }).click();
+  await page.keyboard.press('Escape');
+  await expect(changed).toBeVisible();
 });
 
 test('phone: a grouped board shows one section per lane of the picked status', async ({ page, app }) => {

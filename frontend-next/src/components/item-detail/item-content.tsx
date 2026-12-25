@@ -176,7 +176,7 @@ export function ItemContent({ id, nav, detail, childMenu }: ItemContentProps) {
         ),
         kids.length > 0 && (
           <Section key="children" title="Children" count={kids.length}>
-            <ItemList label="Children" entries={kids} href={nav.href} onOpen={nav.open} />
+            <ItemList label="Children" of={id} entries={kids} href={nav.href} onOpen={nav.open} />
           </Section>
         ),
         // Always there, so its place never moves; an empty group says so in one muted line.

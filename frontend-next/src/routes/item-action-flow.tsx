@@ -60,11 +60,11 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     setOpen(ask);
   }
 
-  /** A list of children of `id`'s parent is on a sheet, or the view is the Roadmap without a sort: the hand order is on screen. */
+  /** The list of children of `id`'s parent is on screen (a folded or covered step draws none), or the view is the Roadmap without a sort: the hand order is on screen. */
   const showsOrder = (id: string) => {
     const parent = liveStore.getSnapshot().rows.get(id)?.parentId;
     const search = router.state.location.search as Parameters<typeof readPage>[0];
-    return (!!parent && path.includes(parent)) || (readPage(search).view === 'roadmap' && searchToView(search).sort.length === 0);
+    return (!!parent && !!document.querySelector(`[data-of="${CSS.escape(parent)}"]`)) || (readPage(search).view === 'roadmap' && searchToView(search).sort.length === 0);
   };
 
   // The menu is still open: its button marks itself, and gets the focus back when the dialog closes. A row that moved (a completed item

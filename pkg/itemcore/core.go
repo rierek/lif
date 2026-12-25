@@ -184,6 +184,7 @@ type Core struct {
 	onChange               func()                      // callback when items change (legacy API)
 	worktreeWatchers       map[string]*worktreeWatcher // worktree path -> watcher
 	onWorktreeItemsChanged func()                      // called when worktree item files change
+	goneWorktrees          map[string]bool             // dropped because their store dir was gone
 
 	// Event subscribers (for channel-based API)
 	subscribers map[uint64]*subscription
@@ -1184,7 +1185,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 
 	// A linked item lives in its worktree: that file is what an etag is compared
 	// with and what the lock guards, not the main store's and not what memory
-	// holds, which a change of the main file replaces.
+	// holds, which can be behind it.
 	linked := o.worktreePath == "" && wtPath != ""
 
 	// ifMatch names the state the caller means, read the state b was built on.

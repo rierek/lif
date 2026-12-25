@@ -70,12 +70,10 @@ var behind = map[string]func(t *testing.T, c *Core, mainFile, worktreeFile strin
 	"another process wrote the worktree file": func(t *testing.T, _ *Core, _, worktreeFile string) {
 		writeAfter(t, worktreeFile, worktreeFile, "added by another process\n")
 	},
-	"the watcher took the changed main file": func(t *testing.T, c *Core, mainFile, _ string) {
+	"the store was loaded again after a change of the main file": func(t *testing.T, c *Core, mainFile, _ string) {
 		writeAfter(t, mainFile, mainFile, "changed in main\n")
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if _, ok := c.loadChangedLocked(mainFile); !ok {
-			t.Fatal("the main file did not load")
+		if err := c.Load(); err != nil {
+			t.Fatal(err)
 		}
 	},
 }
@@ -157,7 +155,7 @@ func TestDeleteOfALinkedItem(t *testing.T) {
 		worktreeOnly bool
 	}{
 		"linked":                          {arrange: func(*testing.T, *Core, string, string) {}},
-		"after a change of the main file": {arrange: behind["the watcher took the changed main file"]},
+		"after a change of the main file": {arrange: behind["the store was loaded again after a change of the main file"]},
 		"only in the worktree":            {worktreeOnly: true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -304,7 +302,7 @@ func TestWriteOfALinkedItemFollowsTheRenamedWorktreeFile(t *testing.T) {
 	if err := os.Rename(worktreeFile, renamed); err != nil {
 		t.Fatal(err)
 	}
-	behind["the watcher took the changed main file"](t, core, mainFile, renamed)
+	behind["the store was loaded again after a change of the main file"](t, core, mainFile, renamed)
 
 	for attempt := range 2 {
 		b, err := core.Get(id)

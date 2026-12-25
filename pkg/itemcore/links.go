@@ -577,8 +577,10 @@ func (c *Core) removeLinksToLocked(targetID string) (int, error) {
 			}
 			return changed
 		}
-		err := c.editLinksLocked(id, drop, drop)
-		removed += len(gone)
+		done, err := c.editLinksOrWarnLocked(id, drop)
+		if done {
+			removed += len(gone)
+		}
 		if err != nil {
 			return removed, err
 		}
@@ -660,8 +662,10 @@ func (c *Core) FixBrokenLinks() (int, error) {
 		if c.worktreeLinks[id] == "" && !fix(b.Clone()) {
 			continue
 		}
-		err := c.editLinksLocked(id, fix, fix)
-		fixed += len(gone)
+		done, err := c.editLinksOrWarnLocked(id, fix)
+		if done {
+			fixed += len(gone)
+		}
 		if err != nil {
 			return fixed, err
 		}

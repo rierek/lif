@@ -9,13 +9,16 @@ import (
 
 	"github.com/rierek/lif/internal/worktree"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/itemcore"
 )
 
-// A worktree that git refuses to remove stays watched.
-func TestRemoveWorktreeFailureKeepsWorktreeState(t *testing.T) {
-	r, core := setupTestResolver(t)
+// linkedWorktree is a resolver with a repository that has one worktree, which
+// changes the returned item.
+func linkedWorktree(t *testing.T) (r *Resolver, core *itemcore.Core, b *item.Item, wt *worktree.Worktree, git func(...string)) {
+	t.Helper()
+	r, core = setupTestResolver(t)
 	repo := t.TempDir()
-	git := func(args ...string) {
+	git = func(args ...string) {
 		t.Helper()
 		args = append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"}, args...)
 		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
@@ -29,9 +32,7 @@ func TestRemoveWorktreeFailureKeepsWorktreeState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	git("worktree", "lock", wt.Path)
-
-	b := &item.Item{ID: "beans-b", Slug: "b", Title: "B", Status: "todo", Type: "task"}
+	b = &item.Item{ID: "beans-b", Slug: "b", Title: "B", Status: "todo", Type: "task"}
 	if err := core.Create(b); err != nil {
 		t.Fatal(err)
 	}
@@ -50,6 +51,37 @@ func TestRemoveWorktreeFailureKeepsWorktreeState(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(core.UnwatchAllWorktrees)
+	return r, core, b, wt, git
+}
+
+// A worktree that is moved away and back is watched again once it is listed.
+func TestReturnedWorktreeIsWatchedAgain(t *testing.T) {
+	r, core, b, wt, _ := linkedWorktree(t)
+	if err := os.Rename(wt.Path, wt.Path+"-away"); err != nil {
+		t.Fatal(err)
+	}
+	if err := core.SaveItem(b.ID); err != nil { // any write drops the gone worktree
+		t.Fatal(err)
+	}
+	if got := core.WorktreeForItem(b.ID); got != "" {
+		t.Fatalf("still linked to %q", got)
+	}
+	if err := os.Rename(wt.Path+"-away", wt.Path); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := r.Query().Worktrees(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := core.WorktreeForItem(b.ID); got != wt.Path {
+		t.Errorf("linked to %q, want %q", got, wt.Path)
+	}
+}
+
+// A worktree that git refuses to remove stays watched.
+func TestRemoveWorktreeFailureKeepsWorktreeState(t *testing.T) {
+	r, core, b, wt, git := linkedWorktree(t)
+	git("worktree", "lock", wt.Path)
 
 	if _, err := r.Mutation().RemoveWorktree(context.Background(), wt.ID); err == nil {
 		t.Fatal("removing a locked worktree succeeded")

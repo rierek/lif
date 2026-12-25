@@ -127,7 +127,7 @@ Example, a file renamed by hand from `ex-zyo0--write-docs.md` to `ex-new1--write
 Do not remove that link by hand or with `lif check --fix`: `--fix` keeps it and prints `kept broken link blocked_by:ex-zyo0`. Rename the file back, or run `lif rename ex-new1 ex-zyo0`, and the link works again.
 
 :::caution
-Duplicate IDs silently overwrite each other on load. A parse error stops loading. Run `lif check` after hand edits.
+Of several files with one ID only the last in path order is shown. `lif delete` moves that file to the trash and shows another one at once; links and attachments stay with the ID. The delete is refused when no other file with the ID can be read. A parse error stops loading. Run `lif check` after hand edits.
 :::
 
 ## Legacy names

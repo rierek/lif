@@ -85,7 +85,10 @@ for example while the prompt was open.`,
 				return cmdError(deleteJSON, mutationErrorCode(err), "failed to delete item %s: %v", target.item.ID, err)
 			}
 			deleted = append(deleted, target.item)
-			totalLinksRemoved += len(target.links)
+			// Another file with the ID keeps the links.
+			if _, err := core.Get(target.item.ID); err != nil {
+				totalLinksRemoved += len(target.links)
+			}
 		}
 
 		// Output results

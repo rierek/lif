@@ -1801,10 +1801,16 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 // Restore repairs. Once they are gone the record says what the files of the
 // linking items held, which another process may have changed since this one
 // read them.
+//
+// Of an ID that several files carry, the file that goes is the one the item
+// shows, the last in path order: it is the one the caller saw and the one
+// ifMatch names. Another one takes over at once and subscribers get UPDATED, not
+// DELETED. The links and the attachments belong to the ID, so they stay. When
+// none of the others can be read, the delete is refused.
 func (c *Core) Delete(id string, ifMatch *string) error {
 	c.mu.Lock()
 	events := c.dropGoneWorktreesLocked()
-	targetID, err := c.deleteLocked(id, ifMatch)
+	deleted, err := c.deleteLocked(id, ifMatch)
 	events = append(events, c.takeVanishedLocked()...)
 	var mismatch *ETagMismatchError
 	if errors.As(err, &mismatch) {
@@ -1815,19 +1821,17 @@ func (c *Core) Delete(id string, ifMatch *string) error {
 		}
 	}
 	c.mu.Unlock()
-	// targetID is set once the item has left the store, also when removing the
-	// links failed afterwards.
-	if targetID != "" {
-		events = append(events, ItemEvent{Type: EventDeleted, ItemID: targetID})
-	}
-	c.fanOut(events)
+	c.fanOut(append(events, deleted...))
 	return err
 }
 
-func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
+// deleteLocked is Delete with c.mu held for writing. It returns the event to
+// publish once the file has left the store, also when removing the links failed
+// afterwards.
+func (c *Core) deleteLocked(id string, ifMatch *string) ([]ItemEvent, error) {
 	targetID, err := c.resolveIDLocked(id)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	targetItem := c.items[targetID]
 	path := filepath.Join(c.root, targetItem.Path)
@@ -1835,7 +1839,7 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 	// The item's own files have to be readable. A linking item that is not is
 	// skipped with a warning when the links go.
 	if err := c.movableLocked(targetItem); err != nil {
-		return "", err
+		return nil, err
 	}
 
 	// What moves to the trash is the main store's file, or the worktree's of an
@@ -1853,20 +1857,38 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 		}
 		targetItem = trashedItem
 	}
+	next, err := c.nextFileLocked(targetID, path)
+	if err != nil {
+		return nil, err
+	}
 
 	if ifMatch != nil && *ifMatch != "" {
 		if err := c.checkMoveETag(targetID, backing, *ifMatch); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
 
-	trashed, err := c.prepareTrashLocked(targetItem)
+	trashed, err := c.prepareTrashLocked(targetItem, next == "")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if err := trashed.moveIn(path, filepath.Join(c.root, AttachmentsDir, targetID)); err != nil {
+	attachments := ""
+	if next == "" {
+		attachments = filepath.Join(c.root, AttachmentsDir, targetID)
+	}
+	if err := trashed.moveIn(path, attachments); err != nil {
 		trashed.discard()
-		return "", err
+		return nil, err
+	}
+
+	if next != "" {
+		delete(c.worktreeLinks, targetID)
+		delete(c.dirty, targetID)
+		if ev, ok := c.loadChangedLocked(next); ok {
+			c.logWarn("%s was carried by several files: %s is in the trash, %s is the item now", targetID, targetItem.Path, ev.Item.Path)
+			return []ItemEvent{ev}, nil
+		}
+		// Gone since nextFileLocked read it.
 	}
 
 	// Remove from in-memory map
@@ -1882,14 +1904,40 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 		}
 	}
 
+	deleted := []ItemEvent{{Type: EventDeleted, ItemID: targetID}}
 	_, found, err := c.removeLinksToLocked(targetID)
 	if werr := trashed.correctLinks(found); werr != nil {
 		c.logWarn("failed to update the trash record of %s: %v", targetID, werr)
 	}
 	if err != nil {
-		return targetID, &PartialWriteError{Err: fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)}
+		return deleted, &PartialWriteError{Err: fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)}
 	}
-	return targetID, nil
+	return deleted, nil
+}
+
+// nextFileLocked is the file that takes over the item id once path, the one it
+// has now, is gone: the last readable one of the others, as in a load, or ""
+// without another. It is an error when there are others and none can be read.
+func (c *Core) nextFileLocked(id, path string) (string, error) {
+	own, _ := os.Stat(path)
+	next := ""
+	var unreadable error
+	for _, other := range c.itemFilesByID()[id] {
+		// One file can answer to two names, on a disk that ignores case.
+		info, err := os.Stat(other)
+		if err != nil || own != nil && os.SameFile(own, info) {
+			continue
+		}
+		if err := c.checkOverwrite(other, ""); err != nil {
+			unreadable = err
+			continue
+		}
+		next = other
+	}
+	if next == "" {
+		return "", unreadable
+	}
+	return next, nil
 }
 
 // checkMoveETag compares ifMatch with the etag of the item file under the lock

@@ -309,7 +309,7 @@ export function DataViewToolbar<T>({
                     type="button"
                     aria-label={labels.removeField(chip.title)}
                     onClick={(e) => remove(e.currentTarget, chip.field)}
-                    className={cn("grid size-6 place-items-center rounded text-text-muted hover:text-text", FOCUS)}
+                    className={cn("relative grid size-6 place-items-center rounded text-text-muted after:absolute after:-inset-[calc((var(--row-height)-1.5rem)/2)] hover:text-text", FOCUS)}
                   >
                     <Icon>
                       <path d="m4 4 8 8M12 4l-8 8" />
@@ -361,7 +361,7 @@ function CompactSearch({ value, onChange, labels }: { value: string; onChange: (
     button.current?.focus()
   }
   return (
-    <div data-slot="search" className={cn("flex items-center rounded-md border", open ? "border-border-strong bg-canvas focus-within:border-focus-ring" : "border-transparent")}>
+    <div data-slot="search" className={cn("flex items-center rounded-md border", open ? "border-border-strong bg-canvas has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus-ring" : "border-transparent")}>
       <Button
         ref={button}
         icon={SearchIcon}

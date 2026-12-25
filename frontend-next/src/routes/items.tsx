@@ -1,7 +1,8 @@
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark, Plus } from 'lucide-react';
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemAsk } from '@/routes/item-action-flow';
+import type { ItemDetailsProps } from '@/routes/item-details';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
@@ -16,6 +17,7 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { PageHeader } from '@/components/shell/page-header';
 import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
+import { LoadFailed } from '@/components/ui/load-failed';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
@@ -25,22 +27,31 @@ import { copyItems } from '@/lib/copy';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
+import { liveStore } from '@/lib/live-store';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
-import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
+import { docksBeside, sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 import { WRITES_OFF } from '@/lib/connection';
+import { FLAT_ORDER } from '@/lib/order';
 
 // The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
 // Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
 const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => m.BulkBar));
 const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
 const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewHeader));
-const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
+const ItemDetails = lazyPart(
+  () => import('@/routes/item-details').then((m) => m.default),
+  // In the drawer's place, with a way to try again and one out (beans-pxpk).
+  ({ path, dock, onKeep }: ItemDetailsProps, again) => {
+    const id = path.at(-1)!;
+    return createElement(LoadFailed, { drawer: { title: liveStore.getSnapshot().rows.get(id)?.title ?? id, slot: dock, onRetry: again, onClose: () => onKeep(0) } });
+  }
+);
 const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));
@@ -49,8 +60,7 @@ const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
 const SHORT_TITLE_REM = 40;
 
-// How the list is ordered while no sort key is set (`orderRows`, the roadmap's own order); a search in the list orders by relevance.
-const LIST_ORDER = 'status, manual order, priority, type, title';
+// How the list is ordered while no sort key is set is `FLAT_ORDER`; a search in the list orders by relevance.
 const ROADMAP_ORDER = 'roadmap order';
 
 /**
@@ -61,7 +71,15 @@ const ROADMAP_ORDER = 'roadmap order';
 export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: '/items' });
-  const sheet = useItemSheet();
+  // The page area is the list and the side column together (the frame of the list): it says whether the drawer docks beside the list.
+  const [area, setArea] = useState<HTMLElement | null>(null);
+  const areaRem = useWidthRem(area?.parentElement ?? null);
+  // The list needs its width beside the drawer; the Roadmap and Waves have layouts of their own for a narrow column. An area that is not
+  // drawn yet (0) does not say.
+  const page = readPage(search);
+  // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it.
+  const [editing, setEditing] = useState<string | null>(null);
+  const sheet = useItemSheet(areaRem === 0 ? null : page.view !== 'list' || docksBeside(areaRem), editing !== null);
   // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
   const closed = sheet.path.length === 0;
   useEffect(() => {
@@ -76,12 +94,10 @@ export function ItemsPage() {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
-  const [area, setArea] = useState<HTMLElement | null>(null);
   const narrow = useNarrowArea(area);
-  // The page area is the list and the side column together (the frame of the list): two full drawers need room for both and a readable list.
-  const sheets = sheetsFor(sheet.shown.length, useWidthRem(area?.parentElement ?? null));
+  // Two full drawers need room for both and a readable list.
+  const sheets = sheetsFor(sheet.shown.length, areaRem);
   const state = useMemo(() => searchToView(search, narrow), [search, narrow]);
-  const page = readPage(search);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
@@ -158,10 +174,8 @@ export function ItemsPage() {
     </Button>
   );
   const verbs = { copy: copyItems, waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)), complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
-  // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
-  // another item (the drawer closes, another item opens).
+  // The edit form goes when the top step changes to another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
-  const [editing, setEditing] = useState<string | null>(null);
   const [editNext, setEditNext] = useState<string | null>(null);
   // Under the form of a new item no item is on top: an edit form there was left.
   const top = sheet.creating ? null : (sheet.path.at(-1) ?? null);
@@ -220,7 +234,7 @@ export function ItemsPage() {
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             scopes={scopes}
             rooted={waves}
-            defaultOrder={roadmap ? ROADMAP_ORDER : LIST_ORDER}
+            defaultOrder={roadmap ? ROADMAP_ORDER : FLAT_ORDER}
             relevance={!roadmap && state.search.trim() !== ''}
             error={found.error}
             views={<ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
@@ -322,8 +336,8 @@ export function ItemsPage() {
             <ItemDetails
               path={sheet.shown}
               sheets={sheets}
-              open={sheet.path.length > 0 && (!sheet.desk || sheet.dock !== null)}
-              docked={sheet.desk}
+              open={sheet.path.length > 0 && (!sheet.docks || sheet.dock !== null)}
+              docked={sheet.docks}
               dock={sheet.dock}
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}

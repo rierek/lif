@@ -23,7 +23,7 @@ const WORD: Record<MediaKind, string> = { image: 'image', video: 'video', pdf: '
 
 // Headings of a description stay below the title of the item (16px): they structure the text, they do not compete with it.
 const HEADINGS =
-  '[&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:leading-snug [&_:is(h1,h2)]:text-base [&_:is(h3,h4,h5,h6)]:text-sm';
+  "[&_:is(h1,h2,h3,h4,h5,h6)]:font-semibold [&_:is(h1,h2,h3,h4,h5,h6)]:leading-snug [&_:is([data-level='1'],[data-level='2'])]:text-base [&_:is([data-level='3'],[data-level='4'],[data-level='5'],[data-level='6'])]:text-sm";
 
 // A cell wraps between words only, so a wide table scrolls in the box of the view instead of breaking its words letter by letter.
 const TABLES = '[&_:is(th,td,th_a,td_a)]:wrap-break-word';
@@ -93,13 +93,15 @@ type GatedMarkdownProps = {
   onLoad: (key: string) => void;
   /** Turns item IDs of the text into links; without it they stay text. */
   itemLinks?: ItemLinks;
+  /** The level of the heading above the text: its own headings follow one level below (`headingsUnder` of the view). Default 3, under the "Description" section of the drawer. */
+  headingsUnder?: 2 | 3;
   /** A reading width (80ch), centred: the whole description in a wide dialog. */
   readingWidth?: boolean;
   /** A click on a task box; `from` is the offset in `source` of the box's marker (`[`). Without it the boxes are off. */
   onTaskToggle?: (from: number) => void;
 };
 
-export function GatedMarkdown({ source, loaded, onLoad, itemLinks, readingWidth = false, onTaskToggle }: GatedMarkdownProps) {
+export function GatedMarkdown({ source, loaded, onLoad, itemLinks, headingsUnder = 3, readingWidth = false, onTaskToggle }: GatedMarkdownProps) {
   const tokens = useMemo(() => (source.length > BODY_MAX ? [] : refTokens(source)), [source]);
   // The view below is drawn again only when something it shows changes: a click reads the handler of this render.
   const toggle = useRef(onTaskToggle);
@@ -133,6 +135,7 @@ export function GatedMarkdown({ source, loaded, onLoad, itemLinks, readingWidth 
     const view = (
       <MarkdownView
         value={source}
+        headingsUnder={headingsUnder}
         labels={LABELS}
         maxLength={BODY_MAX}
         renderMedia={renderMedia}
@@ -142,7 +145,7 @@ export function GatedMarkdown({ source, loaded, onLoad, itemLinks, readingWidth 
       />
     );
     return { view, linked };
-  }, [source, readingWidth, known, at, toggles]); // eslint-disable-line react-hooks/exhaustive-deps -- `known` and `at` are what `itemLinks` draws
+  }, [source, headingsUnder, readingWidth, known, at, toggles]); // eslint-disable-line react-hooks/exhaustive-deps -- `known` and `at` are what `itemLinks` draws
   const gate = useMemo(() => ({ loaded, onLoad }), [loaded, onLoad]);
   // In the capture phase, before a link of the view reacts itself (a link to a medium opens its preview).
   const click = (event: MouseEvent) => {

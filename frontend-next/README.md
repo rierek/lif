@@ -54,16 +54,22 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 - `data-table-menus.tsx` takes its classes from the lif menu surface (`src/components/ui/menu-surface.ts`).
 - `data-table-model.ts`: `Column.glyph` and `Column.flag`, which the lif filter menus read.
 - `data-table.tsx`: `checkMixed`, the mixed state of a box that stands for several rows (the status headings of the items table); upstream proposal.
+- `data-table.tsx` and `data-view-toolbar.tsx`: under a coarse pointer the button of a column head is 44 by 44 px and a chip's remove button has a 44 px hit area (beans-ph9f); upstream proposal.
+- `data-table.tsx` and `data-table-menus.tsx`: the greyed "Then sort by this column" says why at the last key (beans-l3kh); upstream proposal.
+- `command-palette.tsx`, `data-view-toolbar.tsx`: the palette field and the open search field show the 2 px focus ring (beans-lx4u); upstream proposal.
 - `data-table.tsx`: the row actions button stays `size-8` under a coarse pointer. The FEK `pointer-coarse:size-11` does not fit the 40 px actions column and makes a phone list scroll sideways; upstream bug.
 - `data-table.tsx`: a row actions button that shows on hover (`actionsOnHover`) also shows on the open row; upstream proposal.
 - `data-table.tsx`: `MIN_REST` is 80, not 160, and the cells of a row that stands out (a group heading) do not cut their text, so the narrow list beside a drawer keeps the status and the row menu and a heading runs on into the empty cells; upstream proposal.
 - `data-table.tsx`, checked rows (upstream proposals): a grid with boxes is `aria-multiselectable` and `aria-selected` marks the checked rows, the open row has `aria-current`; `checkInRange` keeps a Shift range off group boxes; the head box is mixed while a group box is; a hovered row with boxes is on `group`, a checked one on `inset`; the checkbox column is 44 px and each box a 44 px target under a coarse pointer.
 - `data-table.tsx`: `presorted`, rows the host sorted by `view.sort` (the head shows the sort, the table keeps the order); checked items of the list are copied in that order (beans-ru8z); upstream proposal.
+- `data-view.tsx`: with `presorted` the view keeps a sort key that is no column of the table, so a header adds to it instead of replacing it (beans-l3kh); upstream proposal.
 - `data-table-model.ts` and `data-table-menus.tsx`: a row action may hold a submenu (`items`), print its keys (`keys`) and start a group after a separator (`separated`); the item menu's "Copy" uses both (beans-ru8z); upstream proposal.
 
 `data-table/menu-trigger.ts` and `data-view-toolbar/lazy-popup.ts` report a menu that cannot be loaded (`reportLoadFailed`), where the kit only closes it; upstream proposal.
 
 `combobox` has two lif-only props: `popupAnchor`, the element the list opens below, so a panel's last row stays in reach, and `defaultOpen`, for a box opened by a button ("Add key").
+
+`markdown.tsx` has a lif-only prop, `headingsUnder`: the headings of a body nest below the heading of the drawer or dialog, with no level skipped; `data-level` keeps the look of the source level (beans-24oy); upstream proposal.
 
 `data-view`: the state has `ready` (URL `ready=1`, only rows that are ready to work on) in place of the kit's `blocked` and `blocking`.
 

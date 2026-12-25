@@ -28,7 +28,7 @@ import { useWorkflow } from '@/lib/workflow';
 
 export type ItemCreateProps = {
   /** The side sheets of the page; the form takes their column. */
-  sheet: Pick<ReturnType<typeof useItemSheet>, 'desk' | 'dock' | 'expanded' | 'setExpanded'>;
+  sheet: Pick<ReturnType<typeof useItemSheet>, 'docks' | 'dock' | 'expanded' | 'setExpanded'>;
   /** The list behind the form: a new item its filters hide is told in the message region. */
   state: DataViewState;
   view: ItemsView;
@@ -41,7 +41,7 @@ export type ItemCreateProps = {
  * new item.
  */
 export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
-  const { desk: docked, dock, expanded, setExpanded: onExpandedChange } = sheet;
+  const { docks: docked, dock, expanded, setExpanded: onExpandedChange } = sheet;
   const { parent } = useSearch({ strict: false }) as { parent?: string };
   const router = useRouter();
   const { history } = router;

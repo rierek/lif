@@ -122,6 +122,12 @@ type MarkdownViewProps = Omit<React.ComponentProps<"div">, "children"> & {
   /** Semantic level = source level + offset, at most 6. The look stays that of the source level. Default 0. */
   headingOffset?: number
   /**
+   * The level of the heading the view sits under. The headings of the view then follow their nesting: the topmost ones one level
+   * below, each deeper one one more, so no level is skipped whatever the source writes. It replaces `headingOffset`. The look
+   * stays that of the source level, which `data-level` names.
+   */
+  headingsUnder?: number
+  /**
    * The longest source the view parses, in characters. A longer source shows as plain text, unparsed: the inline parser is quadratic on
    * some input. Default `DEFAULT_MAX_LENGTH`.
    */
@@ -144,6 +150,8 @@ type Context = {
   profile: MarkdownProfile
   labels: MarkdownViewLabels
   headingOffset: number
+  /** The semantic level of every heading by the start of its node, with `headingsUnder`. */
+  levels?: Map<number, number>
   /** The id prefix of this view, so two views on one page never share an id. */
   prefix: string
   /** The slug of every heading by the start of its node. */
@@ -740,12 +748,24 @@ function list(node: SyntaxNode, ctx: Context): ReactNode {
 
 function heading(node: SyntaxNode, ctx: Context): ReactNode {
   const { level, from, to } = headingRange(node, ctx.source)
-  const semantic = Math.min(6, Math.max(1, level + ctx.headingOffset))
+  const semantic = Math.min(6, ctx.levels?.get(node.from) ?? Math.max(1, level + ctx.headingOffset))
   const slug = ctx.slugs.get(node.from)
   return createElement(
     `h${semantic}`,
-    { key: node.from, id: slug === undefined ? undefined : `${ctx.prefix}-${slug}`, className: markdownClasses.heading[headingLook(level, ctx.profile)] },
+    { key: node.from, id: slug === undefined ? undefined : `${ctx.prefix}-${slug}`, 'data-level': level, className: markdownClasses.heading[headingLook(level, ctx.profile)] },
     inline(node, ctx, { from, to }),
+  )
+}
+
+/** The semantic level of each heading under one of level `under`: its depth among the headings before it that rank above it. */
+function nestedLevels(headings: readonly MarkdownHeading[], under: number): Map<number, number> {
+  const open: number[] = []
+  return new Map(
+    headings.map(({ node, level }) => {
+      while (open.length > 0 && open[open.length - 1]! >= level) open.pop()
+      open.push(level)
+      return [node.from, under + open.length]
+    }),
   )
 }
 
@@ -933,7 +953,7 @@ function offsetInValue(value: string, at: number): number {
  * allowed target (`isAllowedHref`) and an image an allowed source (`isAllowedSrc`); any other shows its source as text.
  * Wikilinks, embeds, footnotes, math and `%%comment%%` are not part of the dialect and stay text.
  */
-function MarkdownView({ value, labels, profile = "document", headingOffset = 0, maxLength = DEFAULT_MAX_LENGTH, renderMedia, autoLink, onTaskToggle, className, ...props }: MarkdownViewProps) {
+function MarkdownView({ value, labels, profile = "document", headingOffset = 0, headingsUnder, maxLength = DEFAULT_MAX_LENGTH, renderMedia, autoLink, onTaskToggle, className, ...props }: MarkdownViewProps) {
   const prefix = useId()
   const tooLong = value.length > maxLength
   // Only the text and the profile cost a parse; `labels` is usually a new object on every render of the host.
@@ -973,8 +993,8 @@ function MarkdownView({ value, labels, profile = "document", headingOffset = 0, 
       pattern: new RegExp(autoLink.pattern, `${autoLink.pattern.flags.replace(/[gy]/g, "")}g`),
       link: (match) => autoLink.link(match),
     }
-    return blocks(parsed.tree.topNode, { ...parsed, profile, labels: { copyCode, copied, tocTitle, diagramLoading, diagramError, task }, headingOffset, prefix, renderMedia, autoLink: auto, onTaskToggle: toggles ? report : undefined, depth: 0, cells: 0, tocWork: 0, diagrams: 0, links: 0 }, false)
-  }, [parsed, profile, headingOffset, prefix, renderMedia, autoLink, toggles, copyCode, copied, tocTitle, diagramLoading, diagramError, task])
+    return blocks(parsed.tree.topNode, { ...parsed, profile, labels: { copyCode, copied, tocTitle, diagramLoading, diagramError, task }, headingOffset, levels: headingsUnder === undefined ? undefined : nestedLevels(parsed.headings, headingsUnder), prefix, renderMedia, autoLink: auto, onTaskToggle: toggles ? report : undefined, depth: 0, cells: 0, tocWork: 0, diagrams: 0, links: 0 }, false)
+  }, [parsed, profile, headingOffset, headingsUnder, prefix, renderMedia, autoLink, toggles, copyCode, copied, tocTitle, diagramLoading, diagramError, task])
   return (
     <div className={cn(markdownClasses.root, className)} {...props}>
       <MarkdownMediaHost labels={labels.media}>{content ?? <p className={markdownClasses.plain}>{value}</p>}</MarkdownMediaHost>

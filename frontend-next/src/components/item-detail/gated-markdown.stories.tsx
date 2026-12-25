@@ -6,7 +6,7 @@ import { GatedMarkdown, type ItemLinks } from './gated-markdown';
 
 const source = '## Story-only notes\n\nAn image from another origin:\n\n![A sample chart](https://example.org/chart.png)\n';
 
-type StatefulProps = { source: string; readingWidth?: boolean; itemLinks?: ItemLinks; onTaskToggle?: (from: number) => void };
+type StatefulProps = { source: string; headingsUnder?: 2 | 3; readingWidth?: boolean; itemLinks?: ItemLinks; onTaskToggle?: (from: number) => void };
 
 /** Holds the loaded embeds, as the item content does. */
 function Stateful({ source: text, ...props }: StatefulProps) {
@@ -18,9 +18,10 @@ const meta = {
   title: 'Molecules/GatedMarkdown',
   component: GatedMarkdown,
   parameters: { layout: 'padded' },
+  argTypes: { headingsUnder: { control: 'radio', options: [2, 3] } },
   args: { source, loaded: new Set<string>(), onLoad: fn() },
   render: function Render(args) {
-    return <Stateful source={args.source} readingWidth={args.readingWidth} />;
+    return <Stateful source={args.source} headingsUnder={args.headingsUnder} readingWidth={args.readingWidth} />;
   }
 } satisfies Meta<typeof GatedMarkdown>;
 export default meta;

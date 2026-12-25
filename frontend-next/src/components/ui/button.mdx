@@ -64,6 +64,8 @@ flowchart LR
   Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   Button -->|"type=submit, appearance=primary"| ItemCloseDialog
+  ItemContent["ItemContent (Organism)"]
+  Button -->|"appearance=outline"| ItemContent
   ItemCreate["ItemCreate (Page)"]
   Button -->|"appearance=link"| ItemCreate
   ItemCreateForm["ItemCreateForm (Organism)"]
@@ -83,7 +85,7 @@ flowchart LR
   ItemWaves["ItemWaves (Organism)"]
   Button -->|"appearance=outline, label=Zoom out, label=Zoom in"| ItemWaves
   LoadFailed["LoadFailed (Molecule)"]
-  Button -->|"appearance=outline"| LoadFailed
+  Button -->|"appearance=outline, appearance=primary"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
   PaletteItem["PaletteItem (Page)"]

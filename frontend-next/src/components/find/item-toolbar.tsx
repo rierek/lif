@@ -8,6 +8,7 @@ import { Chip } from '@/components/ui/chip';
 import { Stack } from '@/components/ui/stack';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
+import { FLAT_ORDER } from '@/lib/order';
 
 export interface ItemToolbarProps {
   /** The data view state the toolbar edits: search, facets, sort, Ready and scope. */
@@ -28,7 +29,7 @@ export interface ItemToolbarProps {
   scopes?: readonly ScopeOption[];
   /** How the shown view is ordered while no sort key is set, as a phrase: the Sort button names it and the Sort menu says it (beans-td3t). */
   defaultOrder: string;
-  /** A search without a sort key orders by relevance: the button is then named "Sort: relevance" and the menu says the best match comes first. */
+  /** A search orders the list by relevance where no sort key does: without one the button is named "Sort: relevance" and the menu says the best match comes first. */
   relevance?: boolean;
   /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after Ready. */
   views?: ReactNode;
@@ -42,11 +43,22 @@ export interface ItemToolbarProps {
   cover?: ReactNode;
 }
 
-const labelsFor = (filtered: boolean, relevance: boolean): Partial<DataViewToolbarLabels> => ({
+/**
+ * The line under the sort keys, when it is not the default order. With keys it says what breaks their ties (`orderRows`): the ID;
+ * after the Blocked mark, which only splits the rows, the order they came in, in the List and in the Roadmap alike. The manual
+ * order wins over a search.
+ */
+const sortNote = (sort: DataViewState['sort'], relevance: boolean) => {
+  if (sort[0]?.id === 'order') return undefined;
+  if (sort.length > 0) return () => `Then by: ${sort.some((key) => key.id === 'blocked') ? (relevance ? 'best match' : FLAT_ORDER) : 'ID'}`;
+  return relevance ? () => 'Best match first.' : undefined;
+};
+
+const labelsFor = (filtered: boolean, relevance: boolean, note: ((order: string) => string) | undefined): Partial<DataViewToolbarLabels> => ({
   search: 'Search this list',
   // The icon button's tooltip and name: "Sort: default order", with keys "Sort: Priority, Title, 2 keys" (the count badge is visible text of the button).
   sortDefault: relevance ? 'relevance' : 'default order',
-  ...(relevance && { sortNote: () => 'Best match first.' }),
+  ...(note && { sortNote: note }),
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
 
@@ -76,7 +88,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
   // The toolbar offers a filter only for a column that is shown; the page has no table column for most of them, so it never hides one.
   const shown = useMemo(() => ({ ...state, search: text, hidden: [] }), [state, text]);
   const filtered = isFiltered(rooted ? { ...state, scope: null } : state);
-  const labels = useMemo(() => labelsFor(filtered, relevance), [filtered, relevance]);
+  const labels = useMemo(() => labelsFor(filtered, relevance, sortNote(state.sort, relevance)), [filtered, relevance, state.sort]);
   const change = (next: DataViewState) => {
     const typed = next.search !== text;
     if (typed) {

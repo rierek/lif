@@ -8,11 +8,7 @@ import { ItemMenu } from './item-menu';
 const scope = fn();
 const remove = fn();
 const verbs = { place: fn(), unparent: fn(), moveToParent: fn() };
-const types = [
-  { name: 'epic', rank: 0, allowedParents: null },
-  { name: 'task', rank: 1, allowedParents: null }
-];
-const moves = moveActions(items[1].id, { type: 'task', parentId: items[0].id }, { at: 1, of: 3 }, types, verbs);
+const moves = moveActions(items[1].id, { type: items[1].type, parentId: items[0].id }, { at: 1, of: 3 }, [], verbs);
 
 const meta = {
   title: 'Molecules/ItemMenu',

@@ -139,6 +139,24 @@ test.describe('move by menu', () => {
     await expect(entry(page, 'One down')).toBeEnabled();
   });
 
+  test('in Roadmap without a sort the hand order is on screen, and the message does not say otherwise', async ({ lif, app, page }) => {
+    const { ids } = await plan(lif);
+    await app.goto(`/items?view=roadmap&item=${ids.Alpha}`);
+    await app.items.drawerMenu().click();
+    await move(page, 'One down');
+    await expect(said(page, 'Moved “Alpha” to place 2 of 3 in “Plan”.')).toBeVisible();
+    await expect(said(page, 'This view keeps its own order.')).toHaveCount(0);
+  });
+
+  test('the children of an archived item have no menu', async ({ lif, app }) => {
+    const { parent, ids } = await plan(lif, ['Alpha'], 'completed');
+    lif.run(['update', ids.Alpha!, '-s', 'completed']);
+    for (const id of [ids.Alpha!, parent]) await lif.graphql(`mutation { archiveItem(id: "${id}") }`);
+    await app.goto(`/items?item=${parent}`);
+    await expect(childRows(app)).toContainText(['Alpha']);
+    await expect(rowMenu(app, 'Alpha')).toHaveCount(0);
+  });
+
   test('an only child and a top-level item are off with their reasons', async ({ lif, app, page }) => {
     const { parent } = await plan(lif, ['Alpha']);
     await app.goto(`/items?item=${parent}`);

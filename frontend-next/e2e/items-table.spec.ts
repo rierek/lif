@@ -161,7 +161,7 @@ test.describe('items table', () => {
     }
     await menu.click();
     await expect(app.items.menuEntry('Edit')).toBeVisible();
-    await page.keyboard.press('Escape');
+    await app.items.closeMenu();
 
     // With a row checked, every control of the bulk bar stays inside it: none wraps over the column header.
     await app.bulk.box('A rather long title that has to give its room to the columns').check();

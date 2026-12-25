@@ -104,6 +104,11 @@ export class ItemsPage {
   drawerMenu = () => this.drawer().getByRole('button', { name: /^Actions for / });
   /** An entry of the open menu. */
   menuEntry = (name: string) => this.page.getByRole('menuitem', { name });
+  /** Escape on an open row or item menu: only once the focus is in it, else the key reaches the drawer too. */
+  closeMenu = async () => {
+    await expect(this.page.locator('[role="menu"]:focus, [role="menu"] :focus')).toHaveCount(1);
+    await this.page.keyboard.press('Escape');
+  };
   /** The delete dialog and what it holds. */
   deleteDialog = () => this.page.getByRole('dialog', { name: 'Delete item' });
   /** The message after a delete (and after Undo): a live region in the bottom corner. */

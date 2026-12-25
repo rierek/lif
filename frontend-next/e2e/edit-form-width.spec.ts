@@ -443,7 +443,7 @@ test.describe('ways out of a changed form', () => {
     // Without its sheet, the row menu keeps Complete and Scrap off.
     await app.items.rowMenu('Parent on its way').click();
     for (const entry of ['Complete', 'Scrap']) await expect(app.items.menuEntry(entry)).toHaveAttribute('aria-disabled', 'true');
-    await page.keyboard.press('Escape');
+    await app.items.closeMenu();
     await app.items.select('Parent on its way');
     await expect(app.edit.menuButton('Status')).toHaveAttribute('aria-disabled', 'true');
     await expect(app.edit.pencil()).toBeDisabled();

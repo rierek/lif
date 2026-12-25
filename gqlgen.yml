@@ -30,6 +30,8 @@ models:
     model: github.com/rierek/lif/pkg/views.View
   SavedViewInput:
     model: github.com/rierek/lif/pkg/views.View
+  ContainerProgress:
+    model: github.com/rierek/lif/pkg/roadmap.Progress
   RestoreResult:
     model: github.com/rierek/lif/pkg/itemgraph.RestoreResult
   TrashedItem:

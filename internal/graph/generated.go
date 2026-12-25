@@ -19,6 +19,7 @@ import (
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/roadmap"
 	"github.com/rierek/lif/pkg/views"
 	gqlparser "github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
@@ -115,6 +116,13 @@ type ComplexityRoot struct {
 		Roadmap        func(childComplexity int) int
 		Short          func(childComplexity int) int
 		Symbol         func(childComplexity int) int
+	}
+
+	ContainerProgress struct {
+		Completed func(childComplexity int) int
+		ID        func(childComplexity int) int
+		Percent   func(childComplexity int) int
+		Total     func(childComplexity int) int
 	}
 
 	CreateDefaults struct {
@@ -257,6 +265,7 @@ type ComplexityRoot struct {
 		ListFiles             func(childComplexity int, workspaceID *string, prefix string, limit *int) int
 		MainBranch            func(childComplexity int) int
 		Priorities            func(childComplexity int) int
+		Progress              func(childComplexity int) int
 		ProjectName           func(childComplexity int) int
 		Statuses              func(childComplexity int) int
 		Theme                 func(childComplexity int) int
@@ -307,6 +316,7 @@ type ComplexityRoot struct {
 		ItemChanged         func(childComplexity int, includeInitial *bool, includeArchived *bool) int
 		ItemCountsChanged   func(childComplexity int, filters []*model.ItemFilter) int
 		ItemIdsChanged      func(childComplexity int, filter *model.ItemFilter) int
+		ProgressChanged     func(childComplexity int) int
 		WorkspaceStatuses   func(childComplexity int) int
 		WorktreesChanged    func(childComplexity int) int
 	}
@@ -449,6 +459,7 @@ type QueryResolver interface {
 	Views(ctx context.Context) (*model.SavedViews, error)
 	CopyText(ctx context.Context, ids []string, format model.CopyFormat) (string, error)
 	Waves(ctx context.Context, id string) (*model.Waves, error)
+	Progress(ctx context.Context) ([]*roadmap.Progress, error)
 }
 type SubscriptionResolver interface {
 	ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error)
@@ -458,6 +469,7 @@ type SubscriptionResolver interface {
 	WorkspaceStatuses(ctx context.Context) (<-chan []*model.WorkspaceStatus, error)
 	ItemIdsChanged(ctx context.Context, filter *model.ItemFilter) (<-chan []string, error)
 	ItemCountsChanged(ctx context.Context, filters []*model.ItemFilter) (<-chan []*int, error)
+	ProgressChanged(ctx context.Context) (<-chan []*roadmap.Progress, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
@@ -762,6 +774,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ConfigValue.Symbol(childComplexity), true
+
+	case "ContainerProgress.completed":
+		if e.ComplexityRoot.ContainerProgress.Completed == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ContainerProgress.Completed(childComplexity), true
+	case "ContainerProgress.id":
+		if e.ComplexityRoot.ContainerProgress.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ContainerProgress.ID(childComplexity), true
+	case "ContainerProgress.percent":
+		if e.ComplexityRoot.ContainerProgress.Percent == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ContainerProgress.Percent(childComplexity), true
+	case "ContainerProgress.total":
+		if e.ComplexityRoot.ContainerProgress.Total == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ContainerProgress.Total(childComplexity), true
 
 	case "CreateDefaults.priority":
 		if e.ComplexityRoot.CreateDefaults.Priority == nil {
@@ -1673,6 +1710,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Priorities(childComplexity), true
+	case "Query.progress":
+		if e.ComplexityRoot.Query.Progress == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Query.Progress(childComplexity), true
 	case "Query.projectName":
 		if e.ComplexityRoot.Query.ProjectName == nil {
 			break
@@ -1901,6 +1944,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Subscription.ItemIdsChanged(childComplexity, args["filter"].(*model.ItemFilter)), true
+	case "Subscription.progressChanged":
+		if e.ComplexityRoot.Subscription.ProgressChanged == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Subscription.ProgressChanged(childComplexity), true
 	case "Subscription.workspaceStatuses":
 		if e.ComplexityRoot.Subscription.WorkspaceStatuses == nil {
 			break
@@ -2381,6 +2430,20 @@ func (ec *executionContext) childFields_ConfigValue(ctx context.Context, field g
 		return ec.fieldContext_ConfigValue_childTypes(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ConfigValue", field.Name)
+}
+
+func (ec *executionContext) childFields_ContainerProgress(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_ContainerProgress_id(ctx, field)
+	case "completed":
+		return ec.fieldContext_ContainerProgress_completed(ctx, field)
+	case "total":
+		return ec.fieldContext_ContainerProgress_total(ctx, field)
+	case "percent":
+		return ec.fieldContext_ContainerProgress_percent(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type ContainerProgress", field.Name)
 }
 
 func (ec *executionContext) childFields_CreateDefaults(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -5120,6 +5183,98 @@ func (ec *executionContext) _ConfigValue_childTypes(ctx context.Context, field g
 }
 func (ec *executionContext) fieldContext_ConfigValue_childTypes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, "String")
+}
+
+func (ec *executionContext) _ContainerProgress_id(ctx context.Context, field graphql.CollectedField, obj *roadmap.Progress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ContainerProgress_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ContainerProgress_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ContainerProgress", field, false, false, "ID")
+}
+
+func (ec *executionContext) _ContainerProgress_completed(ctx context.Context, field graphql.CollectedField, obj *roadmap.Progress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ContainerProgress_completed(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Completed, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ContainerProgress_completed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ContainerProgress", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ContainerProgress_total(ctx context.Context, field graphql.CollectedField, obj *roadmap.Progress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ContainerProgress_total(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Total, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ContainerProgress_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ContainerProgress", field, false, false, "Int")
+}
+
+func (ec *executionContext) _ContainerProgress_percent(ctx context.Context, field graphql.CollectedField, obj *roadmap.Progress) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ContainerProgress_percent(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Percent(), nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ContainerProgress_percent(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ContainerProgress", field, true, false, "Int")
 }
 
 func (ec *executionContext) _CreateDefaults_status(ctx context.Context, field graphql.CollectedField, obj *model.CreateDefaults) (ret graphql.Marshaler) {
@@ -9111,6 +9266,38 @@ func (ec *executionContext) fieldContext_Query_waves(ctx context.Context, field 
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_progress(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_progress(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Query().Progress(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*roadmap.Progress) graphql.Marshaler {
+			return ec.marshalNContainerProgress2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋroadmapᚐProgressᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_progress(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ContainerProgress(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query___type(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -9827,6 +10014,38 @@ func (ec *executionContext) fieldContext_Subscription_itemCountsChanged(ctx cont
 	if fc.Args, err = ec.field_Subscription_itemCountsChanged_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Subscription_progressChanged(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
+	return graphql.ResolveFieldStream(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Subscription_progressChanged(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Subscription().ProgressChanged(ctx)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*roadmap.Progress) graphql.Marshaler {
+			return ec.marshalNContainerProgress2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋroadmapᚐProgressᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Subscription_progressChanged(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Subscription",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_ContainerProgress(ctx, field)
+		},
 	}
 	return fc, nil
 }
@@ -12999,6 +13218,54 @@ func (ec *executionContext) _ConfigValue(ctx context.Context, sel ast.SelectionS
 	return out
 }
 
+var containerProgressImplementors = []string{"ContainerProgress"}
+
+func (ec *executionContext) _ContainerProgress(ctx context.Context, sel ast.SelectionSet, obj *roadmap.Progress) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, containerProgressImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ContainerProgress")
+		case "id":
+			out.Values[i] = ec._ContainerProgress_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "completed":
+			out.Values[i] = ec._ContainerProgress_completed(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "total":
+			out.Values[i] = ec._ContainerProgress_total(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "percent":
+			out.Values[i] = ec._ContainerProgress_percent(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var createDefaultsImplementors = []string{"CreateDefaults"}
 
 func (ec *executionContext) _CreateDefaults(ctx context.Context, sel ast.SelectionSet, obj *model.CreateDefaults) graphql.Marshaler {
@@ -14023,6 +14290,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_waves(ctx, field)
 				})
+		case "progress":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_progress(ctx, field)
+				})
 		case "__type":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___type(ctx, field)
@@ -14296,6 +14569,8 @@ func (ec *executionContext) _Subscription(ctx context.Context, sel ast.Selection
 		return ec._Subscription_itemIdsChanged(ctx, fields[0])
 	case "itemCountsChanged":
 		return ec._Subscription_itemCountsChanged(ctx, fields[0])
+	case "progressChanged":
+		return ec._Subscription_progressChanged(ctx, fields[0])
 	default:
 		panic("unknown field " + strconv.Quote(fields[0].Name))
 	}
@@ -15196,6 +15471,30 @@ func (ec *executionContext) marshalNConfigValue2ᚖgithubᚗcomᚋrierekᚋlif�
 		return graphql.Null
 	}
 	return ec._ConfigValue(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNContainerProgress2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋroadmapᚐProgressᚄ(ctx context.Context, sel ast.SelectionSet, v []*roadmap.Progress) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNContainerProgress2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋroadmapᚐProgress(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNContainerProgress2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋroadmapᚐProgress(ctx context.Context, sel ast.SelectionSet, v *roadmap.Progress) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ContainerProgress!")
+		return graphql.Null
+	}
+	return ec._ContainerProgress(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNCopyFormat2githubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCopyFormat(ctx context.Context, v any) (model.CopyFormat, error) {

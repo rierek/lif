@@ -12,6 +12,7 @@ import (
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/roadmap"
 )
 
 // ErrUnknownRoot marks a descendantsOf, eligibleParentFor or eligibleLinkFor
@@ -186,4 +187,10 @@ func (r *CoreResolver) MainBranch(ctx context.Context, projectRoot string) (stri
 		return branch, nil
 	}
 	return "main", nil
+}
+
+// Progress returns the progress of every item that holds work (see
+// roadmap.ContainerProgress), from one read of the store.
+func (r *CoreResolver) Progress() []*roadmap.Progress {
+	return roadmap.ContainerProgress(r.validationConfig(), r.Core.All())
 }

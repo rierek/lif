@@ -189,6 +189,29 @@ type Query {
   error.
   """
   waves(id: ID!): Waves!
+
+  """
+  The progress of every item that holds work: each item of a container type
+  (milestone, epic and feature by default), with or without content, and each
+  other item that has children. Ordered by ID. The rule is the one of
+  `lif progress` and `lif milestones`; see ContainerProgress.
+  """
+  progress: [ContainerProgress!]!
+}
+
+"""
+The completion of the work below one item. It counts every item below it, at
+any depth, and not the item itself. A type with roadmap: false below it is left
+out with its whole subtree.
+"""
+type ContainerProgress {
+  id: ID!
+  "Counted items in an archive status other than scrapped"
+  completed: Int!
+  "Counted items that are not scrapped"
+  total: Int!
+  "completed of total in percent, rounded down; 0 when total is 0"
+  percent: Int!
 }
 
 """
@@ -362,6 +385,12 @@ type Subscription {
   descendantsOf root that does not exist.
   """
   itemCountsChanged(filters: [ItemFilter!]!): [Int]!
+
+  """
+  Subscribe to what the query progress returns: the whole list first, then the
+  whole list again whenever a change alters it (once per change batch at most).
+  """
+  progressChanged: [ContainerProgress!]!
 }
 
 """
@@ -925,6 +954,8 @@ input ItemFilter {
   Include only items that are ready to work on: the rule of `lif list --ready` and `lif next`. Not blocked (an ancestor's
   blocker counts), not in progress, draft or in an archive status, no scrapped or completed ancestor, and not a container
   type. It is added to the other fields of the filter; with `isBlocked: true` nothing can match.
+  The next item to start, the one `lif next` shows, is the first ID of `itemIds(filter: {ready: true})`; subscribe with
+  itemIdsChanged to follow it.
   """
   ready: Boolean
   "Include only the items that may become the parent of all of these items: valid parent type, not one of them, not a descendant of one of them, not in an archive status. An unknown ID is an error."

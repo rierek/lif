@@ -26,6 +26,7 @@ import (
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/roadmap"
 	"github.com/rierek/lif/pkg/views"
 )
 
@@ -1119,6 +1120,11 @@ func (r *queryResolver) Waves(ctx context.Context, id string) (*model.Waves, err
 	return r.CoreResolver.Waves(ctx, id)
 }
 
+// Progress is the resolver for the progress field.
+func (r *queryResolver) Progress(ctx context.Context) ([]*roadmap.Progress, error) {
+	return r.CoreResolver.Progress(), nil
+}
+
 // ItemChanged is the resolver for the itemChanged field.
 func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error) {
 	// Subscribe to item events from itemcore
@@ -1637,6 +1643,11 @@ func (r *subscriptionResolver) ItemCountsChanged(ctx context.Context, filters []
 	}()
 
 	return out, nil
+}
+
+// ProgressChanged is the resolver for the progressChanged field.
+func (r *subscriptionResolver) ProgressChanged(ctx context.Context) (<-chan []*roadmap.Progress, error) {
+	return live(ctx, r.Core, r.CoreResolver.Progress), nil
 }
 
 // Item returns ItemResolver implementation.

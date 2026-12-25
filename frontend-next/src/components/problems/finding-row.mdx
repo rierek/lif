@@ -35,7 +35,7 @@ flowchart LR
   ItemLink["ItemLink (Molecule)"]
   ItemLink -->|"inline=true"| FindingRow
   Text["Text (Atom)"]
-  Text -->|"variant=id, variant=body, variant=meta"| FindingRow
+  Text -->|"variant=code, variant=id, variant=body"| FindingRow
   FindingGroup["FindingGroup (Molecule)"]
   FindingRow --> FindingGroup
   classDef self stroke-width:3px

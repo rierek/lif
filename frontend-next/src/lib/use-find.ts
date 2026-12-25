@@ -7,9 +7,7 @@ import type { Row } from '@/lib/live-store';
 import { useSnapshot } from '@/lib/use-items';
 
 // One items view per page, so one ID set.
-const idSets = createIdSetStore((filter, sink) =>
-  wsClient.subscribe({ query: stringifyDocument(ItemIdsChangedDocument), variables: { filter: unarchived(filter) } }, sink)
-);
+const idSets = createIdSetStore((filter, sink) => wsClient.subscribe({ query: stringifyDocument(ItemIdsChangedDocument), variables: { filter } }, sink));
 
 export interface Found {
   /** The rows to show: the live rows the server's ID set names, in its order; all rows while no filter is on. */
@@ -24,12 +22,15 @@ export interface Found {
 
 /**
  * Narrows the live rows to what the server finds for `filter`. A changed search text waits for the debounce;
- * a changed facet goes out at once. Pass `undefined` for no filter at all.
+ * a changed facet goes out at once. Pass `undefined` for no filter at all. Archived items are left out, as the rows of the store
+ * hold none; `archived` keeps them in the ID set, for a view that shows them (the Waves board).
  */
-export function useFound(filter: ItemFilter | undefined): Found {
+export function useFound(filter: ItemFilter | undefined, archived = false): Found {
   const { rows: all } = useSnapshot();
   const { ids, error, pending } = useSyncExternalStore(idSets.subscribe, idSets.getState);
-  const key = filter && JSON.stringify(filter);
+  // The key is the filter as asked, so a change of the view alone asks again.
+  const asked = filter && (archived ? filter : unarchived(filter));
+  const key = asked && JSON.stringify(asked);
   const search = useRef<string | undefined>(undefined);
   const started = useRef(false);
   useEffect(() => {

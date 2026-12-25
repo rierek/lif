@@ -42,6 +42,8 @@ export function FindingGroup({ group, problems, nav, writesOff, offOf, saving, o
   const offFor = ({ way }: Problem) => {
     if (writesOff) return way?.kind === 'copy' ? undefined : writesOff;
     if (way?.kind === 'unlink') return offLink(way.link);
+    // With every link of a loop held, the row says why before the menu opens.
+    if (way?.kind === 'loop') return way.links.every(offLink) ? offLink(way.links[0]!) : undefined;
     return way?.kind === 'tag' || way?.kind === 'unparent' ? offOf(way.id) : undefined;
   };
   return (
@@ -62,6 +64,7 @@ export function FindingGroup({ group, problems, nav, writesOff, offOf, saving, o
               problem={problem}
               nav={nav}
               off={offFor(problem)}
+              offLink={offLink}
               saving={saving.has(problem.key)}
               dim={!!writesOff}
               onFix={(fix) => onFix(problem.key, fix)}

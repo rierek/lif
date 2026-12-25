@@ -21,6 +21,8 @@ type FindingRowProps = {
   nav: Pick<ItemNav, 'href' | 'open'>;
   /** Why the button takes no press now. */
   off?: string;
+  /** For a loop: why this link of it cannot be removed now. */
+  offLink?: (link: Link) => string | undefined;
   /** Its write is on the way. */
   saving?: boolean;
   /** The row recedes: nothing can be written. */
@@ -30,7 +32,7 @@ type FindingRowProps = {
 };
 
 /** One finding: its glyph, one sentence and at most one way out. The button stands at the end; in a narrow list under the sentence. */
-export function FindingRow({ problem, nav, off, saving = false, dim = false, onFix }: FindingRowProps) {
+export function FindingRow({ problem, nav, off, offLink, saving = false, dim = false, onFix }: FindingRowProps) {
   const { sentence, way, finding } = problem;
   const button = () => {
     if (!way) return null;
@@ -49,7 +51,7 @@ export function FindingRow({ problem, nav, off, saving = false, dim = false, onF
           />
           <DropdownMenuContent>
             {way.links.map((link) => (
-              <DropdownMenuItem key={`${link.blocker} ${link.waiting}`} onClick={() => onFix({ kind: 'unlink', link })}>
+              <DropdownMenuItem key={`${link.blocker} ${link.waiting}`} disabled={offLink?.(link) || undefined} onClick={() => onFix({ kind: 'unlink', link })}>
                 {`${of(link.waiting)} no longer waits for ${of(link.blocker)}`}
               </DropdownMenuItem>
             ))}

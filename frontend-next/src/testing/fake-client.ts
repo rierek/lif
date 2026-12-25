@@ -120,6 +120,8 @@ function answer(name: string, variables: Record<string, unknown>): object {
     case 'SetViews':
       saved = { views: variables.views as SavedViewsAllFragment['views'], home: (variables.home as string | null) ?? null, version: String(Number(saved.version) + 1) };
       return { setViews: saved };
+    case 'ProjectName':
+      return { projectName: 'demo' };
     case 'BlockedCauses': {
       // `activeBlockers`: the row's own unfinished blockers and those of its ancestors.
       const chain = (r: ItemRowFragment | undefined): ItemRowFragment[] => (r ? [...activeBlockers(r), ...chain(r.parentId === null ? undefined : byId(r.parentId))] : []);

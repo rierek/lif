@@ -1,4 +1,6 @@
 // Start (`/start`): what is in progress, what is blocked and why, what is ready. Figures and order are the CLI's own.
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test, expect } from './app';
 import type { LifCLI } from './fixtures';
 import type { Page } from '@playwright/test';
@@ -172,5 +174,94 @@ test.describe('start', () => {
       await expect(app.items.row(/Quick fix/)).toBeVisible();
       await expect(app.items.row(/Export to CSV/)).toHaveCount(0);
     }
+  });
+});
+
+/** Rewrites the stored visit so that Start was last seen `minutes` ago. */
+const age = (page: Page, minutes: number) =>
+  page.evaluate((ms) => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('lif.start:'))!;
+    const record = JSON.parse(localStorage.getItem(key)!) as { last: { at: number } };
+    record.last.at -= ms;
+    localStorage.setItem(key, JSON.stringify(record));
+  }, minutes * 60_000);
+
+/** A change no program of lif made: the text of the file, its times as they were. */
+function editByHand(lif: LifCLI, id: string, find: string, put: string) {
+  const file = readdirSync(lif.lifPath).find((name) => name.startsWith(id))!;
+  const path = join(lif.lifPath, file);
+  writeFileSync(path, readFileSync(path, 'utf8').replace(find, put));
+}
+
+const changed = (page: Page) => section(page, '(Changed|Latest)');
+
+test.describe('start: changed since the last visit', () => {
+  test('a first visit says so and shows the 5 latest changes', async ({ lif, app, page }) => {
+    for (let i = 1; i <= 7; i++) await lif.create(`Early ${i}`, { type: 'task', status: 'draft' });
+    await app.goto('/start');
+    await expect(changed(page)).toContainText('This browser has not shown Start before.');
+    await expect(rowsOf(page, 'Changed')).toHaveCount(5);
+    await expect(rowsOf(page, 'Changed').filter({ hasText: 'new' })).toHaveCount(0);
+  });
+
+  test('after 30 minutes away it lists what is new or different, also after a hand edit, and keeps the list for the next half hour', async ({ lif, app, page, context }) => {
+    const hand = await lif.create('Edited by hand', { type: 'task', status: 'todo' });
+    const moved = await lif.create('Moves on', { type: 'task', status: 'todo' });
+    await lif.create('Stays put', { type: 'task', status: 'todo' });
+    const gone = await lif.create('Goes away', { type: 'task', status: 'todo' });
+    await app.goto('/start');
+    await expect(rowsOf(page, 'Changed')).toHaveCount(4);
+    await app.goto('/items');
+    await age(page, 31);
+    editByHand(lif, hand, 'Edited by hand', 'Rewritten by hand');
+    lif.update(moved, { status: 'in-progress' });
+    lif.run(['delete', gone, '-f']);
+    await lif.create('Brand new', { type: 'task', status: 'todo' });
+    await app.goto('/start');
+    const rows = rowsOf(page, 'Changed');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.filter({ hasText: 'Brand new' })).toContainText('new');
+    await expect(rows.filter({ hasText: 'Moves on' })).toContainText('was todo');
+    await expect(rows.filter({ hasText: 'Rewritten by hand' })).toContainText('edited');
+    await expect(changed(page)).toContainText('1 new, 1 with another status, 1 edited, 1 archived or deleted');
+    await expect(changed(page).getByRole('heading')).toContainText(/Changed since \d{4}-\d{2}-\d{2} \d{2}:\d{2}\s*\(3\)/);
+
+    await page.reload();
+    await expect(rows).toHaveCount(3);
+    const second = await context.newPage();
+    await second.goto(app.url('/start'));
+    await expect(rowsOf(second, 'Changed')).toHaveCount(3);
+  });
+
+  test('rows do not move while the pointer or the focus is in the section', async ({ lif, app, page }) => {
+    await lif.create('Seen', { type: 'task', status: 'todo' });
+    await app.goto('/start');
+    await expect(rowsOf(page, 'Changed')).toHaveCount(1);
+    await app.goto('/items');
+    await age(page, 31);
+    await lif.create('While away', { type: 'task', status: 'todo' });
+    await app.goto('/start');
+    const rows = rowsOf(page, 'Changed');
+    await expect(rows).toHaveCount(1);
+    await rows.first().focus();
+    await lif.create('Just now', { type: 'task', status: 'todo' });
+    await expect(changed(page).getByRole('heading')).toContainText('(2)');
+    await expect(rows).toHaveCount(1);
+    await page.getByRole('heading', { level: 1 }).click();
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('Just now');
+  });
+
+  test('"Show N more" opens the rest in place', async ({ lif, app, page }) => {
+    await lif.create('Seen', { type: 'task', status: 'todo' });
+    await app.goto('/start');
+    await expect(rowsOf(page, 'Changed')).toHaveCount(1);
+    await app.goto('/items');
+    await age(page, 31);
+    for (let i = 1; i <= 8; i++) await lif.create(`Later ${i}`, { type: 'task', status: 'draft' });
+    await app.goto('/start');
+    await expect(rowsOf(page, 'Changed')).toHaveCount(5);
+    await changed(page).getByRole('button', { name: 'Show 3 more' }).click();
+    await expect(rowsOf(page, 'Changed')).toHaveCount(8);
   });
 });

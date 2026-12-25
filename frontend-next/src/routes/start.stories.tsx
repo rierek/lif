@@ -51,6 +51,17 @@ export const stateLoading: Story = {
   }
 };
 
+const firstVisit = () => Object.keys(localStorage).forEach((key) => key.startsWith('lif.start:') && localStorage.removeItem(key));
+
+/** This browser has not shown Start before: the section says so and shows the latest changes. */
+export const stateFirstVisit: Story = {
+  beforeEach: firstVisit,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('heading', { level: 2, name: /^Latest changes/ }, LAZY)).toBeInTheDocument();
+    await expect(canvas.getByText(/has not shown Start before/)).toBeInTheDocument();
+  }
+};
+
 /** A project without items: how to create the first one. */
 export const stateEmptyStore: Story = {
   parameters: { app: { url: '/start', rows: [] } },
@@ -98,11 +109,13 @@ export const stateItemPreview: Story = {
 
 /** The keys of Start: the arrows move over the rows of all sections, each section is one tab stop. */
 export const interactionKeys: Story = {
+  beforeEach: firstVisit,
   play: async ({ canvas, canvasElement }) => {
     await canvas.findByRole('grid', { name: 'Ready to start' }, LAZY);
     await canvas.findAllByTestId('cause-row');
+    await canvas.findByRole('grid', { name: 'Changed' });
     const rows = () => [...canvasElement.querySelectorAll<HTMLElement>('[data-start-view] [role="row"]')];
-    await waitFor(() => expect(canvasElement.querySelectorAll('[data-start-section] [role="row"][tabindex="0"]')).toHaveLength(3));
+    await waitFor(() => expect(canvasElement.querySelectorAll('[data-start-section] [role="row"][tabindex="0"]')).toHaveLength(4));
     rows()[0]!.focus();
     await userEvent.keyboard('{ArrowDown}');
     await expect(rows()[1]).toHaveFocus();

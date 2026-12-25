@@ -33,7 +33,7 @@ flowchart LR
   Stack["Stack (Layout)"]
   Stack -->|"align=start"| StartSection
   Text["Text (Atom)"]
-  Text -->|"variant=description, role=status"| StartSection
+  Text -->|"variant=description, role=status, variant=meta"| StartSection
   StartView["StartView (Page)"]
   StartSection -->|"title=In progress, title=Blocked, title=Ready to start"| StartView
   classDef self stroke-width:3px

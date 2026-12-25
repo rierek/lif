@@ -22,6 +22,7 @@ The home page: what is in progress, what is blocked and why, and what is ready t
 
 - Another body of the Items page (beans-rxww): drawer, edit form, dialogs and Back are those of Items.
 - "Ready to start" is the server's ready list in its order (`lif next`); "Blocked" is the server's rule with the blockers it names.
+- "Changed" compares versions (etags), not times, with what this browser last saw: a new visit begins after 30 minutes out of sight (`lib/visit.ts`).
 - Two columns from 60rem of page area, one below.
 
 ## States
@@ -35,6 +36,20 @@ The server has not answered.
 #### Preview
 
 <Canvas of={Stories.stateLoading} />
+
+#### Decisions & Information
+
+None.
+
+### FirstVisit
+
+#### Purpose
+
+No earlier visit in this browser.
+
+#### Preview
+
+<Canvas of={Stories.stateFirstVisit} />
 
 #### Decisions & Information
 

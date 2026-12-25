@@ -12,6 +12,11 @@ subscription ItemCountsChanged($filters: [ItemFilter!]!) {
   itemIdsChanged: itemCountsChanged(filters: $filters)
 }
 
+# The name of the project, for the key under which the browser keeps the last visit of Start (src/lib/use-visit.ts).
+query ProjectName {
+  projectName
+}
+
 # The blocked items of Start with what keeps each one blocked (src/lib/use-blockers.ts).
 query BlockedCauses($finished: [String!]!) {
   items(filter: { isBlocked: true, excludeStatus: $finished }) {

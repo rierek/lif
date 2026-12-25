@@ -1,7 +1,7 @@
-// The body of `/start`: what is in progress, what is blocked and why, and what is ready to start. The rules are the server's
-// (ready, blocked, progress, the status `lif start` sets); this view picks, orders and draws.
+// The body of `/start`: what is in progress, what is blocked and why, what is ready to start, and what changed since the last
+// visit. The rules are the server's (ready, blocked, progress, the status `lif start` sets); this view picks, orders and draws.
 import { useNavigate } from '@tanstack/react-router';
-import { CirclePlay, Plus } from 'lucide-react';
+import { CirclePlay, History, Pencil, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, type FocusEvent, type KeyboardEvent } from 'react';
 import { toTableView, type DataViewState } from '@/components/data-view/data-view';
 import { ItemList, type ItemListEntry } from '@/components/item/item-list';
@@ -22,12 +22,16 @@ import { sortItems } from '@/lib/order';
 import { useProgress } from '@/lib/progress';
 import { useRowActions } from '@/lib/row-actions';
 import { useBlockers } from '@/lib/use-blockers';
+import { SHOWN, useShownChanges } from '@/lib/use-changed';
 import type { Found } from '@/lib/use-find';
+import { useVisit } from '@/lib/use-visit';
+import { changesSince, type Change } from '@/lib/visit';
 import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useOrderConfig } from '@/lib/use-order-config';
 import { startRowKey, useReturnFocus } from '@/lib/use-return-focus';
 import { searchToView, viewToSearch } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
+import { formatStamp } from '@/components/item-detail/item-detail-model';
 
 /** Rows a section shows before its foot; containers in progress come below the work. */
 const LIMIT = 5;
@@ -49,6 +53,8 @@ interface StartViewProps {
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const chipOf = (change: Change): RowChip => (change.kind === 'new' ? { label: 'new', icon: Plus } : change.kind === 'status' ? { label: `was ${change.was}`, icon: History } : { label: 'edited', icon: Pencil });
 
 export default function StartView({ found, itemId, held, onOpen, onClose, onNewItem, onScope, verbs }: StartViewProps) {
   const { rows: all } = useSnapshot();
@@ -205,6 +211,66 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
     </StartSection>
   );
 
+  const base = useVisit(all, loaded);
+  const since = useMemo(() => {
+    if (base === undefined) return undefined;
+    const rows = [...all.values()];
+    if (base) return changesSince(base.rows, rows);
+    // The first visit of this browser: the latest changes, without saying what happened.
+    return { changed: rows.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')).slice(0, SHOWN).map((row) => ({ row, change: undefined })), gone: 0 };
+  }, [base, all]);
+  const byId = useMemo(() => new Map(since?.changed.map((entry) => [entry.row.id, entry.change])), [since]);
+  const changes = useShownChanges([...byId.keys()]);
+  const summary = () => {
+    const of = (kind: Change['kind']) => since!.changed.filter((entry) => entry.change?.kind === kind).length;
+    return [
+      [of('new'), 'new'],
+      [of('status'), 'with another status'],
+      [of('edited'), 'edited'],
+      [since!.gone, 'archived or deleted']
+    ]
+      .flatMap(([n, what]) => (n ? [`${n} ${what}`] : []))
+      .join(', ');
+  };
+  const rest = base ? byId.size - changes.shown.length : 0;
+  const changedSection = (
+    <StartSection
+      title={base === null ? 'Latest changes' : base ? `Changed since ${formatStamp(new Date(base.at).toISOString())}` : 'Changed'}
+      total={base ? byId.size : undefined}
+      keys={changes.shown}
+      loading={!ready || since === undefined}
+      note={base === null ? 'This browser has not shown Start before. The next visit lists what changed since now.' : base && since ? summary() || undefined : undefined}
+      empty={base && since && byId.size === 0 && since.gone === 0 ? 'Nothing changed since your last visit.' : undefined}
+      foot={
+        rest > 0 && !changes.open
+          ? {
+              label: `Show ${Math.min(rest, 100 - changes.shown.length)} more`,
+              // The button leaves: the focus goes to the first of the rows it opened.
+              onClick: (section) => {
+                changes.showAll();
+                requestAnimationFrame(() => section.querySelectorAll<HTMLElement>('[role="row"]')[SHOWN]?.focus());
+              }
+            }
+          : changes.over
+            ? { text: changes.over, label: 'Show the list, last changed first', onClick: () => showList({ sort: [{ id: 'updated', desc: true }] }) }
+            : undefined
+      }
+      onHold={changes.hold}
+    >
+      {(tabStop) =>
+        changes.shown.length > 0 &&
+        list(
+          'Changed',
+          changes.shown.map((id) => {
+            const change = byId.get(id);
+            return entry(all.get(id)!, { chips: change && [chipOf(change)] });
+          }),
+          tabStop
+        )
+      }
+    </StartSection>
+  );
+
   const empty = loaded && all.size === 0;
   const done = ready && !empty && [...all.values()].every((row) => workflow.status(row.status).archive);
   if (empty)
@@ -233,6 +299,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
         {!done && inProgress}
         {!done && blockedSection}
         {!done && readySection}
+        {changedSection}
       </SectionGrid>
     </Stack>
   );

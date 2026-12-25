@@ -375,3 +375,43 @@ func TestHandleWorktreeChangesWriteThenRemove(t *testing.T) {
 		t.Fatalf("events = %+v, want one DELETED for wr1", evs)
 	}
 }
+
+// Moving archive/ itself away sends no event per file: the items below it are
+// gone all the same, and they return with the directory.
+func TestWatcherMovedArchiveDirDropsItsItems(t *testing.T) {
+	core, ch := startedCore(t)
+
+	createTestItem(t, core, "mv1", "before", "completed")
+	createTestItem(t, core, "mv2", "before", "todo")
+	if err := core.Archive("mv1"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * debounceDelay)
+	drainEvents(ch)
+	archive := filepath.Join(core.Root(), ArchiveDir)
+	elsewhere := filepath.Join(t.TempDir(), ArchiveDir)
+	if err := os.Rename(archive, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+
+	var evs []ItemEvent
+	eventually(t, "DELETED for the item below archive/", func() bool {
+		evs = append(evs, drainEvents(ch)...)
+		_, err := core.Get("mv1")
+		return err != nil && len(evs) > 0
+	})
+	if len(evs) != 1 || evs[0].Type != EventDeleted || evs[0].ItemID != "mv1" {
+		t.Fatalf("events = %+v, want one DELETED for mv1", evs)
+	}
+	if _, err := core.Get("mv2"); err != nil {
+		t.Fatalf("item outside archive/ lost: %v", err)
+	}
+
+	if err := os.Rename(elsewhere, archive); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the item of the returned archive/", func() bool {
+		_, err := core.Get("mv1")
+		return err == nil
+	})
+}

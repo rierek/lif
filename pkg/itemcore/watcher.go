@@ -229,24 +229,8 @@ func (c *Core) watchLoop(watcher *fsnotify.Watcher) {
 	var pendingMu sync.Mutex
 	pendingChanges := make(map[string]fsnotify.Op)
 
-	// queue adds one item file to the running debounce batch.
-	queue := func(name string, op fsnotify.Op) {
-		// Only care about .md files within the .beans directory tree
-		if !strings.HasSuffix(name, ".md") {
-			return
-		}
-
-		// Verify the file is within the .beans directory
-		relPath, err := filepath.Rel(c.root, name)
-		if err != nil || strings.HasPrefix(relPath, "..") {
-			return
-		}
-
-		// Skip events from dot-prefixed subdirectories (e.g. .worktrees/, .conversations/)
-		if topDir, _, ok := strings.Cut(relPath, string(filepath.Separator)); ok && strings.HasPrefix(topDir, ".") {
-			return
-		}
-
+	// add puts one path into the running debounce batch.
+	add := func(name string, op fsnotify.Op) {
 		// Accumulate changes during debounce window
 		pendingMu.Lock()
 		pendingChanges[name] |= op
@@ -267,6 +251,27 @@ func (c *Core) watchLoop(watcher *fsnotify.Watcher) {
 		})
 	}
 
+	// queue adds one item file to the batch.
+	queue := func(name string, op fsnotify.Op) {
+		// Only care about .md files within the .beans directory tree
+		if !strings.HasSuffix(name, ".md") {
+			return
+		}
+
+		// Verify the file is within the .beans directory
+		relPath, err := filepath.Rel(c.root, name)
+		if err != nil || strings.HasPrefix(relPath, "..") {
+			return
+		}
+
+		// Skip events from dot-prefixed subdirectories (e.g. .worktrees/, .conversations/)
+		if topDir, _, ok := strings.Cut(relPath, string(filepath.Separator)); ok && strings.HasPrefix(topDir, ".") {
+			return
+		}
+
+		add(name, op)
+	}
+
 	for {
 		select {
 		case <-c.done:
@@ -280,13 +285,19 @@ func (c *Core) watchLoop(watcher *fsnotify.Watcher) {
 				return
 			}
 
-			// The first archive of a store creates archive/: watch it from now
-			// on and take the files that got there before the watch.
-			if event.Op&fsnotify.Create != 0 && event.Name == filepath.Join(c.root, ArchiveDir) {
-				_ = watcher.Add(event.Name)
-				entries, _ := os.ReadDir(event.Name)
-				for _, entry := range entries {
-					queue(filepath.Join(event.Name, entry.Name()), fsnotify.Create)
+			if event.Name == filepath.Join(c.root, ArchiveDir) {
+				// The first archive of a store creates archive/: watch it from
+				// now on and take the files that got there before the watch.
+				if event.Op&fsnotify.Create != 0 {
+					_ = watcher.Add(event.Name)
+					entries, _ := os.ReadDir(event.Name)
+					for _, entry := range entries {
+						queue(filepath.Join(event.Name, entry.Name()), fsnotify.Create)
+					}
+				}
+				// archive/ itself moved or removed; fsnotify drops its watch.
+				if event.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+					add(event.Name, event.Op&(fsnotify.Remove|fsnotify.Rename))
 				}
 				continue
 			}
@@ -328,6 +339,16 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	// so a re-slug, a move or an A->B->A rename publishes no DELETED.
 	var gone []string
 	for path, op := range changes {
+		if path == filepath.Join(c.root, ArchiveDir) {
+			// A directory move sends no event per file: every item loaded
+			// below it may be gone.
+			for _, rel := range c.mainPaths {
+				if IsArchivedPath(rel) {
+					gone = append(gone, filepath.Join(c.root, rel))
+				}
+			}
+			continue
+		}
 		if op&(fsnotify.Create|fsnotify.Write) != 0 && c.fileExists(path) {
 			if ev, ok := c.loadChangedLocked(path); ok {
 				events = append(events, ev)

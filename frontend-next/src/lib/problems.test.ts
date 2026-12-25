@@ -1,6 +1,6 @@
 import { describe as suite, expect, it } from 'vitest';
 import { BROKEN_LINK, CONFLICTED_FILE, finding, REDUNDANT } from '@/testing/problems';
-import { describe, grouped, linkOf, nextKey, plain, summary, unlinkPatch, type Context } from './problems';
+import { describe, describeAll, grouped, linkOf, nextKey, plain, summary, unlinkPatch, type Context } from './problems';
 import type { Row } from './live-store';
 
 const row = (id: string, fields: Partial<Row> = {}) => ({ id, type: 'task', blockedByIds: [], blockingIds: [], ...fields }) as unknown as Row;
@@ -84,6 +84,12 @@ suite('the page', () => {
   it('keys a finding by what it is about, not by its place', () => {
     expect(describe(BROKEN_LINK, context()).key).toBe(describe({ ...BROKEN_LINK, text: 'other words' }, context()).key);
     expect(describe(BROKEN_LINK, context()).key).not.toBe(describe({ ...BROKEN_LINK, value: 'demo-x8' }, context()).key);
+  });
+
+  it('numbers the rows of findings about the same thing', () => {
+    const keys = describeAll([BROKEN_LINK, BROKEN_LINK, BROKEN_LINK], context()).map((problem) => problem.key);
+    expect(new Set(keys).size).toBe(3);
+    expect(keys[0]).toBe(describe(BROKEN_LINK, context()).key);
   });
 
   it('counts in the head and finds where the focus goes', () => {

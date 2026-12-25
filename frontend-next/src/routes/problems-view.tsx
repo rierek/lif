@@ -14,7 +14,7 @@ import { useIntegrity } from '@/lib/integrity-store';
 import { fixItem, removeLinks, type Said } from '@/lib/item-commands';
 import { noParentReason } from '@/lib/interactions';
 import { shortTitle } from '@/lib/palette';
-import { describe, summary, unlinkPatch, type Context, type Link } from '@/lib/problems';
+import { describeAll, summary, unlinkPatch, type Context, type Link } from '@/lib/problems';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 
@@ -54,7 +54,7 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
       }
     };
   }, [rows, workflow]);
-  const problems = useMemo(() => report?.findings.map((finding) => describe(finding, context)), [report, context]);
+  const problems = useMemo(() => report && describeAll(report.findings, context), [report, context]);
   // Archived items are not in the live rows: their titles come with the report.
   const titles = useMemo(() => new Map(report?.findings.flatMap((finding) => finding.items.map((item) => [item.id, item.title] as const))), [report]);
   const titleOf = (id: string) => rows.get(id)?.title ?? titles.get(id);

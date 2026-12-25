@@ -155,6 +155,17 @@ export function describe(finding: Finding, context: Context): Problem {
   return done([text]);
 }
 
+/** Every finding of the report in its order. Findings about the same thing get a number each, so each row has a key of its own. */
+export function describeAll(findings: readonly Finding[], context: Context): Problem[] {
+  const seen = new Map<string, number>();
+  return findings.map((finding) => {
+    const problem = describe(finding, context);
+    const nth = (seen.get(problem.key) ?? 0) + 1;
+    seen.set(problem.key, nth);
+    return nth === 1 ? problem : { ...problem, key: `${problem.key}${nth}` };
+  });
+}
+
 /** The findings of one half (errors or warnings) by group, in the order of the page; the server's order within. */
 export function grouped(problems: readonly Problem[], warning: boolean): { group: Group; problems: Problem[] }[] {
   const of = new Map<Group, Problem[]>(GROUPS.map((group) => [group, []]));

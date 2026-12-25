@@ -174,9 +174,10 @@ func TestPaletteFitsWhereItsHintWrapsLonger(t *testing.T) {
 }
 
 // TestModalsAndToastFitNarrowTerminals guards GEN-1 below the width floors:
-// the terminal cap wins, so no box is wider than the screen.
+// the terminal cap wins, so neither a box nor the frame that places it is
+// wider than the screen.
 func TestModalsAndToastFitNarrowTerminals(t *testing.T) {
-	for _, w := range []int{20, 27, 35} {
+	for _, w := range []int{20, 27, 35, 40, 50, 53} {
 		for _, c := range fitCases() {
 			t.Run(fmt.Sprintf("%s/%d", c.name, w), func(t *testing.T) {
 				m := c.open(t, fitModel(t))
@@ -184,6 +185,10 @@ func TestModalsAndToastFitNarrowTerminals(t *testing.T) {
 				box := c.box(m)
 				if got := lipgloss.Width(box); got > w {
 					t.Errorf("box is %d cells wide, want <= %d:\n%s", got, w, ansi.Strip(box))
+				}
+				// Below 27 columns the frame itself does not fit.
+				if got := lipgloss.Width(m.View()); w >= 27 && got > w {
+					t.Errorf("View() is %d cells wide, want <= %d:\n%s", got, w, ansi.Strip(m.View()))
 				}
 			})
 		}

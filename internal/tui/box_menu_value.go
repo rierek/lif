@@ -434,8 +434,9 @@ func valueMenuPopupY(anchorY, anchorH, fgH, canvasH, minY int) int {
 // x (Slice C B02 fix, PO-Entscheidung 2026-07-20): left-aligned to rx
 // (the field's own x) by default -- ONLY shifted LEFT when the (now
 // content-width-sized, valueMenuContentWidth) popup would run past the
-// canvas' own RIGHT edge, and NEVER shifted past boxFormPaneContentLeft(m)
-// (the pane's own left content edge, box_nav_field.go) -- so Type and
+// canvas' own RIGHT edge, and past boxFormPaneContentLeft(m) (the pane's own
+// left content edge, box_nav_field.go) only where it would not fit on the
+// screen otherwise -- so Type and
 // Priority, anchored at visibly different field columns, now render at
 // visibly different popup columns too (the B02 bug: a fixed-width-40 popup
 // forced BOTH onto the SAME clamped column on an 80-column canvas).
@@ -488,13 +489,9 @@ func (m model) valueMenuPopupRect() (x, y, w, h int, ok bool) {
 		}
 	}
 
-	x = rx
-	if fgW < ww && x+fgW > ww {
-		x = ww - fgW // right-edge overflow: shift left, never past the field's own line
-	}
-	if paneLeft := boxFormPaneContentLeft(m); x < paneLeft {
-		x = paneLeft // never cross into the Tree/Ready/Flat pane on the left
-	}
+	// Never cross into the Tree/Ready/Flat pane on the left, unless the popup
+	// would leave the screen there: the right edge wins.
+	x = max(0, min(max(rx, boxFormPaneContentLeft(m)), ww-fgW))
 	y = valueMenuPopupY(ry, rh, fgH, hh, boxFormPopupChromeFloor(m))
 
 	return x, y, fgW, fgH, true

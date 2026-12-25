@@ -62,8 +62,7 @@ func RedundantEdges(edges []Edge) []RedundantEdge {
 	comp, nComp := stronglyConnected(adj)
 
 	// Tarjan numbers components in reverse topological order: every edge
-	// between components runs from a higher number to a lower one. reach[c]
-	// holds every component reachable from c over one or more edges.
+	// between components runs from a higher number to a lower one.
 	succ := make([]map[int]struct{}, nComp)
 	for u, out := range adj {
 		for _, v := range out {
@@ -75,13 +74,19 @@ func RedundantEdges(edges []Edge) []RedundantEdge {
 			}
 		}
 	}
-	reach := make([]map[int]struct{}, nComp)
+	// One bit set per component, in one slab: bit d of reach(c) says that c
+	// reaches d over one or more edges. A map per component would grow with the
+	// square of a long chain.
+	words := (nComp + 63) / 64
+	bits := make([]uint64, nComp*words)
+	reach := func(c int) []uint64 { return bits[c*words : (c+1)*words] }
 	for c := range nComp {
-		reach[c] = make(map[int]struct{})
+		row := reach(c)
 		for d := range succ[c] {
-			reach[c][d] = struct{}{}
-			for r := range reach[d] {
-				reach[c][r] = struct{}{}
+			row[d/64] |= 1 << (d % 64)
+			// d reaches lower numbers only, so its words above d are empty.
+			for i, w := range reach(d)[:d/64+1] {
+				row[i] |= w
 			}
 		}
 	}
@@ -89,10 +94,7 @@ func RedundantEdges(edges []Edge) []RedundantEdge {
 	// A component edge c->d is redundant when another successor of c reaches d.
 	redundantComp := func(c, d int) bool {
 		for z := range succ[c] {
-			if z == d {
-				continue
-			}
-			if _, ok := reach[z][d]; ok {
+			if z != d && reach(z)[d/64]&(1<<(d%64)) != 0 {
 				return true
 			}
 		}

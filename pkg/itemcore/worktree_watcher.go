@@ -247,56 +247,18 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 
 	var events []ItemEvent
 
+	// Loads first, deletions after: a re-slug in the worktree delivers the gone
+	// old path and the new path of one item in a single batch, and map order
+	// must not decide whether the removal wipes the item the new path loaded.
+	var gone []string
+	loaded := make(map[string]bool)
+
 	for path, op := range changes {
 		isDelete := op&fsnotify.Remove != 0 || op&fsnotify.Rename != 0
 		isCreateOrWrite := op&fsnotify.Create != 0 || op&fsnotify.Write != 0
 
 		if isDelete && !isCreateOrWrite {
-			// File was deleted in the worktree. Either revert to the
-			// main-repo version or remove the item from runtime.
-			filename := filepath.Base(path)
-			id, _ := item.ParseFilename(filename)
-			if id == "" {
-				continue
-			}
-
-			// Try to load from the main store directory.
-			// The filename may differ (different slug), so search by ID.
-			mainPath := c.findMainItemFile(id)
-			if mainPath != "" {
-				mainItem, err := c.loadItemFrom(mainPath, c.root)
-				if err != nil {
-					continue
-				}
-				// Item exists in main — revert to that version
-				c.setItemLocked(id, mainItem)
-				delete(c.dirty, id)
-				delete(c.worktreeLinks, id)
-
-				if c.searchIndex != nil {
-					_ = c.searchIndex.IndexItem(mainItem)
-				}
-
-				events = append(events, ItemEvent{
-					Type:   EventUpdated,
-					Item:   mainItem.Clone(),
-					ItemID: id,
-				})
-			} else if _, existed := c.items[id]; existed {
-				// Item was worktree-only — remove from runtime
-				c.removeItemLocked(id)
-				delete(c.dirty, id)
-				delete(c.worktreeLinks, id)
-
-				if c.searchIndex != nil {
-					_ = c.searchIndex.DeleteItem(id)
-				}
-
-				events = append(events, ItemEvent{
-					Type:   EventDeleted,
-					ItemID: id,
-				})
-			}
+			gone = append(gone, path)
 			continue
 		}
 
@@ -314,6 +276,7 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 			c.logWarn("failed to load worktree item from %s: %v", path, err)
 			continue
 		}
+		loaded[newItem.ID] = true
 
 		// Compare against the main repo's version on disk.
 		// If they match (e.g. after a rebase), don't link — this item
@@ -366,6 +329,54 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 		}
 	}
 
+	for _, path := range gone {
+		// File was deleted in the worktree. Either revert to the main-repo
+		// version or remove the item from runtime, unless the item lives on
+		// in another file of the worktree (a re-slug).
+		id, _ := item.ParseFilename(filepath.Base(path))
+		if id == "" || loaded[id] || worktreeHasItem(wt.itemsDir, id) {
+			continue
+		}
+
+		// Try to load from the main store directory.
+		// The filename may differ (different slug), so search by ID.
+		mainPath := c.findMainItemFile(id)
+		if mainPath != "" {
+			mainItem, err := c.loadItemFrom(mainPath, c.root)
+			if err != nil {
+				continue
+			}
+			// Item exists in main — revert to that version
+			c.setItemLocked(id, mainItem)
+			delete(c.dirty, id)
+			delete(c.worktreeLinks, id)
+
+			if c.searchIndex != nil {
+				_ = c.searchIndex.IndexItem(mainItem)
+			}
+
+			events = append(events, ItemEvent{
+				Type:   EventUpdated,
+				Item:   mainItem.Clone(),
+				ItemID: id,
+			})
+		} else if _, existed := c.items[id]; existed {
+			// Item was worktree-only — remove from runtime
+			c.removeItemLocked(id)
+			delete(c.dirty, id)
+			delete(c.worktreeLinks, id)
+
+			if c.searchIndex != nil {
+				_ = c.searchIndex.DeleteItem(id)
+			}
+
+			events = append(events, ItemEvent{
+				Type:   EventDeleted,
+				ItemID: id,
+			})
+		}
+	}
+
 	c.mu.Unlock()
 
 	// Fan out events to subscribers
@@ -376,6 +387,30 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 	if len(events) > 0 && c.onWorktreeItemsChanged != nil {
 		c.onWorktreeItemsChanged()
 	}
+}
+
+// worktreeHasItem reports whether a live file for the item ID exists below
+// dir, whatever its slug. Dot-directories and archive/ do not count.
+func worktreeHasItem(dir, id string) bool {
+	found := false
+	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			// archive/ is not a live location: an item moved there is gone.
+			if path != dir && (strings.HasPrefix(d.Name(), ".") || path == filepath.Join(dir, ArchiveDir)) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if fid, _ := item.ParseFilename(d.Name()); fid == id && strings.HasSuffix(d.Name(), ".md") {
+			found = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 // findMainItemFile returns the full path of the main store's file for the given

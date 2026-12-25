@@ -131,7 +131,7 @@ With `--json` an error is one JSON object on stdout and the exit code is 1:
 
 Each code is set by the command that fails. `VALIDATION_ERROR` examples: `blocker item not found: zzzz`, `invalid status: bogus (must be in-progress, todo, draft, completed, scrapped)`.
 
-`lif graphql` and `lif list --search` do not use this envelope. A failing GraphQL call prints `Error: graphql: <message>` on stderr, a failing search `Error: querying items: <message>`. Both exit with 1.
+`lif graphql` and `lif list --search` do not use this envelope. A failing GraphQL call prints `Error: graphql: <message>` on stderr, a search that fails `Error: querying items: <message>`. Both exit with 1. An invalid search query is no failure (see [Search syntax](../search-syntax/#limits)).
 
 ## Without `--json`
 

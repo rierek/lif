@@ -4,13 +4,12 @@ import { client } from '@/lib/client';
 import type { Row } from '@/lib/live-store';
 import { useConnectionState } from '@/lib/use-items';
 import { basepath } from '@/lib/paths';
-import { arrive, leave, versionsOf, type Visit, type VisitRecord } from '@/lib/visit';
+import { arrive, leave, parseRecord, versionsOf, type Visit, type VisitRecord } from '@/lib/visit';
 
 // Storage refused or full: every visit is a first one, without an error.
 function read(key: string): VisitRecord | null {
   try {
-    const record = JSON.parse(localStorage.getItem(key) ?? 'null') as VisitRecord | null;
-    return record?.last?.rows ? record : null;
+    return parseRecord(localStorage.getItem(key));
   } catch {
     return null;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrive, changesSince, leave, NEW_VISIT_MS, versionsOf } from './visit';
+import { arrive, changesSince, leave, NEW_VISIT_MS, parseRecord, versionsOf } from './visit';
 
 const item = (id: string, etag: string, status = 'a', updatedAt?: string) => ({ id, etag, status, updatedAt });
 const T = 1_000_000_000;
@@ -22,6 +22,15 @@ describe('the visit rule', () => {
     expect(arrive(next, versionsOf([item('x', '3')]), T + NEW_VISIT_MS + 5).base).toEqual(next.base);
     // A visit that was never left (the browser was killed) shows too much next time, never too little.
     expect(arrive(next, versionsOf([item('x', '3')]), T + 3 * NEW_VISIT_MS).base!.rows).toEqual(first);
+  });
+
+  it('takes a damaged record for none', () => {
+    const last = { at: T, rows: first };
+    expect(parseRecord(JSON.stringify({ base: null, last }))).toEqual({ base: null, last });
+    for (const damaged of [{ base: { at: T }, last }, { base: 'yesterday', last }, { base: { rows: first }, last }, { base: null, last: { rows: first } }, { base: null, last: { at: T, rows: 'x' } }]) {
+      expect(parseRecord(JSON.stringify(damaged)), JSON.stringify(damaged)).toBeNull();
+    }
+    expect([parseRecord('{'), parseRecord(null)]).toEqual([null, null]);
   });
 
   it('takes a record that shares no item with the store for no record', () => {

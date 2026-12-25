@@ -18,6 +18,19 @@ export interface VisitRecord {
   last: Visit;
 }
 
+const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isVisit = (value: unknown): value is Visit => isObject(value) && Number.isFinite((value as Visit).at) && isObject((value as Visit).rows);
+
+/** The record as stored; anything else (damaged, another format) is no record. */
+export function parseRecord(text: string | null): VisitRecord | null {
+  try {
+    const record = JSON.parse(text ?? 'null') as VisitRecord | null;
+    return record && isVisit(record.last) && (record.base === null || isVisit(record.base)) ? record : null;
+  } catch {
+    return null;
+  }
+}
+
 /** This long out of sight, and Start begins a new visit. */
 export const NEW_VISIT_MS = 30 * 60_000;
 

@@ -403,6 +403,26 @@ test.describe('an empty store, short title lines and the row of a new item', () 
     await expect(page.getByText('No items yet')).toHaveCount(0);
   });
 
+  test('an empty store does not stay on "Loading" when the server refuses writes or is gone', async ({ page, lif, app }) => {
+    await page.route(/\/api\/graphql/, (route) => (isCreate(route.request()) ? route.fulfill({ status: 403, body: 'forbidden' }) : route.fallback()));
+    await open(app);
+    await title(app).fill('Refused');
+    await create(app).click();
+    await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'read-only');
+    await cancel(app).click();
+    await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
+
+    // Only the button of the title line is left, off.
+    const emptyWithoutButton = async () => {
+      await expect(page.getByText('No items yet')).toBeVisible();
+      await expect(newItem(app, page)).toHaveCount(1);
+    };
+    await emptyWithoutButton();
+    await lif.stopServer();
+    await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'stale');
+    await emptyWithoutButton();
+  });
+
   test('"New item" has its words where the title line has room, else the plus alone with its key in the tooltip', async ({ page, lif, app, viewport }) => {
     test.skip(viewport!.width < SIZES.tablet.width, 'a desktop window of several widths');
     const id = await lif.create('One row');

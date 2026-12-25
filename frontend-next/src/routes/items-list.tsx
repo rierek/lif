@@ -14,7 +14,7 @@ import { orderRows, type OrderConfig } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
 import { scopableIds } from '@/lib/scope';
 import { useReturnFocus } from '@/lib/use-return-focus';
-import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 
 const FoundNothing = lazyPart(() => import('@/components/find/found-nothing').then((m) => m.FoundNothing));
@@ -43,6 +43,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   const workflow = useWorkflow();
   const connection = useConnectionState();
   const live = connection === 'live';
+  const loaded = useStoreLoaded();
   const phone = useBreakpoint() === 'phone';
 
   const config = useMemo<OrderConfig>(
@@ -75,7 +76,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   return (
     <ItemTable
       rows={rows}
-      loading={!workflow.ready || (all.size === 0 && !live)}
+      loading={!workflow.ready || !loaded}
       filtered={filtered}
       state={state}
       onStateChange={onChange}

@@ -47,6 +47,7 @@ export const frameOrTimer: Schedule = (run) => (document.hidden ? setTimeout(run
  */
 export function createLiveStore(schedule: Schedule = frameOrTimer) {
   let snapshot: Snapshot = { rows: new Map() };
+  const none = snapshot;
   let queue = new Map<string, ChangeEvent>();
   let scheduled = false;
   const listeners = new Set<() => void>();
@@ -71,6 +72,8 @@ export function createLiveStore(schedule: Schedule = frameOrTimer) {
 
   return {
     getSnapshot: (): Snapshot => snapshot,
+    /** True once a snapshot has arrived: the rows are then what the server said, also when they are none. */
+    loaded: (): boolean => snapshot !== none,
     subscribe(fn: () => void): () => void {
       listeners.add(fn);
       return () => listeners.delete(fn);

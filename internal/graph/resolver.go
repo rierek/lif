@@ -211,3 +211,11 @@ func priorityValues(cfg *config.Config) []*model.ConfigValue {
 	}
 	return out
 }
+
+// equalCount compares two counts; nil is a filter that cannot be answered.
+func equalCount(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}

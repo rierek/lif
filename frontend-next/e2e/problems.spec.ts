@@ -338,6 +338,20 @@ test.describe('problems page', () => {
       await expect(row(page, 'demo-x8').getByRole('button', { name: /^Remove link/ })).toBeEnabled();
     });
 
+    test('the focus moves on when the row goes while the palette is open', async ({ lif, app, page }) => {
+      put(lif, 'demo-t', { title: 'Rate limit', parent: 'demo-x9' });
+      await lif.waitCount(1);
+      await open(app);
+      await row(page, 'demo-x9').getByRole('button', { name: /^Move to parent…/ }).press('Enter');
+      await expect(palette(page)).toBeVisible();
+      put(lif, 'demo-t', { title: 'Rate limit' });
+      await expect(page.locator('[data-problem]')).toHaveCount(0);
+      // Longer than the closing of a dialog takes.
+      await page.waitForTimeout(1500);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeFocused();
+    });
+
     test('a loop of parents is broken by "Move to another parent…"', async ({ lif, app, page }) => {
       put(lif, 'demo-a', { title: 'Alpha', type: 'epic', parent: 'demo-b' });
       put(lif, 'demo-b', { title: 'Beta', type: 'epic', parent: 'demo-a' });

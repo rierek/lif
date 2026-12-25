@@ -104,13 +104,13 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
     const was = last.current;
     if (!was || drawerOpen || !root.current || rows().has(was.key)) return;
     let frame = 0;
-    const back = (tries: number) => {
-      // The palette of a step keeps the focus until it has closed.
-      if (dialogOpen(true) && tries > 0) return void (frame = requestAnimationFrame(() => back(tries - 1)));
+    const back = () => {
+      // The palette of a step keeps the focus until it has closed, however long it stays.
+      if (dialogOpen(true)) return void (frame = requestAnimationFrame(back));
       if (document.activeElement === document.body || !document.activeElement?.isConnected) giveBack();
       last.current = null;
     };
-    back(60);
+    back();
     return () => cancelAnimationFrame(frame);
   }, [problems]);
   // A button lets the focus go while its write is on the way. Once the write has ended (a refusal keeps the row), it comes back.

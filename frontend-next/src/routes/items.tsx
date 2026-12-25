@@ -33,6 +33,7 @@ import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
+import { showWaves } from '@/lib/show-waves';
 import { WRITES_OFF } from '@/lib/connection';
 
 // The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
@@ -43,6 +44,7 @@ const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((
 const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
 const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
+const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));
 
 const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
@@ -53,9 +55,9 @@ const LIST_ORDER = 'status, manual order, priority, type, title';
 const ROADMAP_ORDER = 'roadmap order';
 
 /**
- * The items page: one header and one search, filter and sort bar over the same items in two views, List (the table with its
- * status sections) and Roadmap (the tree by line). The bar is the page's, so it stands while a view loads. The view and the
- * Roadmap settings live in the URL beside the data view (`lib/view-url.ts`); an open item shows in the side sheet.
+ * The items page: one header and one search, filter and sort bar over the same items in three views, List (the table with its
+ * status sections), Roadmap (the tree by line) and Waves (the children of the scope by what blocks what). The bar is the page's, so it stands while a view loads. The view and the
+ * settings of the views live in the URL beside the data view (`lib/view-url.ts`); an open item shows in the side sheet.
  */
 export function ItemsPage() {
   const navigate = useNavigate();
@@ -97,10 +99,11 @@ export function ItemsPage() {
 
   const found = useFound(useMemo(() => toItemFilter(state), [state]));
   const roadmap = page.view === 'roadmap';
+  const waves = page.view === 'waves';
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.
   const [counted, setCounted] = useState<RoadmapCount | null>(null);
-  const count = (roadmap && counted) || { rows: found.rows, total: all.size };
+  const count = ((roadmap || waves) && counted) || { rows: found.rows, total: all.size };
   const blocked = useBlockedIds();
   const blocking = useMemo(() => blockingIds([...all.values()], (status) => workflow.status(status).archive), [all, workflow]);
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values()), { blocked, blocking }), [workflow, all, blocked, blocking]);
@@ -153,7 +156,7 @@ export function ItemsPage() {
       {!short && 'New item'}
     </Button>
   );
-  const verbs = { copy: copyItems, complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
+  const verbs = { copy: copyItems, waves: (id: string) => void showWaves(router, id), complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
   // another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
@@ -204,7 +207,7 @@ export function ItemsPage() {
               (checked.size > 0 || keepBar) &&
               sheet.desk && (
                 <Suspense fallback={null}>
-                  <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap} onKeep={setKeepBar} />
+                  <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap || waves} onKeep={setKeepBar} />
                 </Suspense>
               )
             }
@@ -215,12 +218,13 @@ export function ItemsPage() {
             total={count.total}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             scopes={scopes}
+            rooted={waves}
             defaultOrder={roadmap ? ROADMAP_ORDER : LIST_ORDER}
             relevance={!roadmap && state.search.trim() !== ''}
             error={found.error}
-            views={<ViewSwitcher value={page.view} onValueChange={switchView} />}
+            views={<ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
             settings={
-              <ViewSettingsMenu
+              !waves && <ViewSettingsMenu
                 columns={roadmap ? undefined : { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }}
                 options={
                   roadmap
@@ -235,7 +239,24 @@ export function ItemsPage() {
             }
             help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
           />
-          {roadmap ? (
+          {waves ? (
+            <Suspense fallback={null}>
+              <WavesView
+                state={state}
+                onChange={change}
+                found={found.rows}
+                settings={page}
+                onSettings={setSettings}
+                itemId={sheet.itemId}
+                held={sheet.held}
+                onOpen={sheet.open}
+                onClose={sheet.close}
+                onCount={setCounted}
+                onNewChild={newItem}
+                newChildOff={writesOff}
+              />
+            </Suspense>
+          ) : roadmap ? (
             // Only the tree loads on demand; the header and the bar above stand at once.
             <Suspense
               fallback={

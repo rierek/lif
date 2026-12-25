@@ -48,6 +48,8 @@ flowchart LR
   Alert -->|"appearance=banner, heading=This item left the list (deleted or archived on disk). Your changes were not saved."| ItemSideSheet
   ItemToolbar["ItemToolbar (Organism)"]
   Alert --> ItemToolbar
+  ItemWaves["ItemWaves (Organism)"]
+  Alert -->|"appearance=banner, tone=warning"| ItemWaves
   PaletteItem["PaletteItem (Page)"]
   Alert -->|"appearance=banner"| PaletteItem
   SavedViewList["SavedViewList (Molecule)"]

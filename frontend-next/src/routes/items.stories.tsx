@@ -41,6 +41,18 @@ export const varRoadmap: Story = {
   }
 };
 
+/** The Waves view: the children of the scope by what blocks what. The same toolbar without scope chip and Sort, the view switch on Waves. */
+export const varWaves: Story = {
+  parameters: { app: { url: '/items?view=waves&scope=demo-e002' } },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('button', { name: 'View: Waves' }, LAZY)).toBeInTheDocument();
+    await expect(await canvas.findByText('2 waves', {}, LAZY)).toBeVisible();
+    await expect(await canvas.findByText('Search and facets', {}, LAZY)).toBeInTheDocument();
+    await expect(canvas.queryByTestId('scope')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: /^Sort/ })).toBeNull();
+  }
+};
+
 /** Ready is on (`ready=1`): the rule of the CLI leaves out the containers, the work in progress, the blocked work and what sits under a done parent. */
 export const stateReady: Story = {
   parameters: { app: { url: '/items?ready=1' } },

@@ -1,0 +1,188 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-waves.stories';
+
+<Meta of={Stories} />
+
+# ItemWaves
+
+## Purpose
+
+The Waves view of one item in every state: the line above the board, then the board (a list on a phone) or what stands in its place.
+
+The Items page shows it for `view=waves`; the scope is the root.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemWaves["ItemWaves (Organism)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert -->|"appearance=banner, tone=warning"| ItemWaves
+  Breadcrumb["Breadcrumb (Molecule)"]
+  Breadcrumb -->|"label=Above this item, nowrap=true"| ItemWaves
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| ItemWaves
+  EmptyState["EmptyState (Molecule)"]
+  EmptyState -->|"title=Choose an item, message=Waves shows the children of one item., title=This item does not exist."| ItemWaves
+  ItemPicker["ItemPicker (Molecule)"]
+  ItemPicker -->|"label=Item"| ItemWaves
+  Stack["Stack (Layout)"]
+  Stack --> ItemWaves
+  Text["Text (Atom)"]
+  Text -->|"variant=title, truncate=true, variant=body"| ItemWaves
+  ValueMenu["ValueMenu (Molecule)"]
+  ValueMenu -->|"field=Waves of"| ItemWaves
+  WaveLine["WaveLine (Molecule)"]
+  WaveLine --> ItemWaves
+  WaveList["WaveList (Organism)"]
+  WaveList --> ItemWaves
+  WavesView["WavesView (Page)"]
+  ItemWaves --> WavesView
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The server lays out; the page only draws (`src/lib/waves.ts`, `pkg/waves/layout.go`).
+- A later read that fails keeps the last board and says so: nothing a person was reading goes away.
+- No skeleton cards: after one second the text "Loading waves".
+
+## Variants
+
+None.
+
+## States
+
+### Choose
+
+#### Purpose
+
+No scope: a picker of the items with children.
+
+#### Preview
+
+<Canvas of={Stories.stateChoose} />
+
+#### Decisions & Information
+
+None.
+
+### Unknown
+
+#### Purpose
+
+The server does not know the root.
+
+#### Preview
+
+<Canvas of={Stories.stateUnknown} />
+
+#### Decisions & Information
+
+None.
+
+### Loading
+
+#### Purpose
+
+The first read takes longer than a second.
+
+#### Preview
+
+<Canvas of={Stories.stateLoading} />
+
+#### Decisions & Information
+
+None.
+
+### Failed
+
+#### Purpose
+
+No answer and nothing shown yet.
+
+#### Preview
+
+<Canvas of={Stories.stateFailed} />
+
+#### Decisions & Information
+
+None.
+
+### Stale
+
+#### Purpose
+
+A later read failed: the last board stays.
+
+#### Preview
+
+<Canvas of={Stories.stateStale} />
+
+#### Decisions & Information
+
+None.
+
+### Loop
+
+#### Purpose
+
+The files hold a loop.
+
+#### Preview
+
+<Canvas of={Stories.stateLoop} />
+
+#### Decisions & Information
+
+None.
+
+### NoChildren
+
+#### Purpose
+
+The item has no child to show.
+
+#### Preview
+
+<Canvas of={Stories.stateNoChildren} />
+
+#### Decisions & Information
+
+None.
+
+### NoDependencies
+
+#### Purpose
+
+No link between the children.
+
+#### Preview
+
+<Canvas of={Stories.stateNoDependencies} />
+
+#### Decisions & Information
+
+None.
+
+## Accessibility
+
+Failures and the loop are alerts; "Loading waves" is a status. The root menu is a button named "Waves of: title".
+
+<Canvas of={Stories.interactionRootMenu} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, Table2, Trash2 } from 'lucide-react';
+import { CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, Table2, Trash2, Waves } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
@@ -26,7 +26,7 @@ import { focusList } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { dialogOpen } from '@/lib/use-shortcuts';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
-import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
+import { readPage, searchToView, viewToSearch, withPage, type ItemsView } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 import type { ItemAsk } from './item-action-flow';
 import { noItem, usePaletteItem, type Entry, type ItemStep, type Said } from './palette-item';
@@ -62,7 +62,7 @@ function focusMain(tries = 30) {
   requestAnimationFrame(() => {
     // While the palette is still there it keeps the focus to itself.
     if (dialogOpen(true) && tries > 0) return focusMain(tries - 1);
-    const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"]');
+    const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"]');
     if (row) {
       row.focus();
       return stay(row, tries);
@@ -218,15 +218,18 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     return { id, name: entry.label, other: entry.other, icon: <Icon glyph={glyph} />, keyHint: entry.keys?.[0], onRun, ...more };
   };
   const view = onItems ? readPage(search).view : undefined;
-  const switchView = (next: 'list' | 'roadmap') => () =>
+  // Waves shows the children of the scope: without one there is nothing to show it of.
+  const scoped = onItems && searchToView(search).scope !== null;
+  const switchView = (next: ItemsView) => () =>
     go(() => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view: next }), state: () => ({}) }), focusMain);
   // The saved views, in the order of the sidebar; none while they load or cannot be read (the sidebar says why).
   const saved = useOpenView();
   // A view of that name that shows the plain Roadmap stands for the row under "Go to".
   const roadmapListed = saved.views?.some((entry) => entry.name === interaction('go.roadmap').label && sameList(entry.query, ROADMAP));
   const goTo: Entry[] = [
-    ...(view === 'list' ? [action('go.as-roadmap', Map, switchView('roadmap'))] : []),
-    ...(view === 'roadmap' ? [action('go.as-list', Table2, switchView('list'))] : []),
+    ...(view && view !== 'roadmap' ? [action('go.as-roadmap', Map, switchView('roadmap'))] : []),
+    ...(view && view !== 'list' ? [action('go.as-list', Table2, switchView('list'))] : []),
+    ...(view !== 'waves' && scoped ? [action('go.as-waves', Waves, switchView('waves'))] : []),
     ...(onItems ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
     ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),

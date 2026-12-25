@@ -32,6 +32,8 @@ flowchart LR
   TypeGlyph --> ItemPicker
   BulkLinkMenu["BulkLinkMenu (Molecule)"]
   ItemPicker -->|"autoFocus=true"| BulkLinkMenu
+  ItemWaves["ItemWaves (Organism)"]
+  ItemPicker -->|"label=Item"| ItemWaves
   ParentPicker["ParentPicker (Molecule)"]
   ItemPicker --> ParentPicker
   RelationField["RelationField (Molecule)"]

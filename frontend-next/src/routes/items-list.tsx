@@ -31,7 +31,7 @@ interface ItemsListProps {
   held: boolean;
   onOpen: (id: string) => void;
   /** What the menu of a row asks of the page: Edit, Complete, Scrap, Delete. */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'complete' | 'scrap' | 'remove' | 'create'>;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'create'>;
   /** "New item" of the list of a store without any item. */
   onNewItem: () => void;
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). */
@@ -79,6 +79,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       selected: selected.length > 1 && checked.has(row.id) ? selected.map((entry) => entry.id) : undefined,
       childless: !openParents.has(row.id),
       scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
+      waves: scopable.has(row.id) ? verbs.waves : undefined,
       archived: workflow.status(row.status).archive,
       create: workflow.type(row.type).childTypes?.length === 0 ? undefined : verbs.create,
       connection

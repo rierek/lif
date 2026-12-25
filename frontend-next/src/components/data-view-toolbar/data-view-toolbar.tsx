@@ -120,6 +120,8 @@ export interface DataViewToolbarProps<T> {
   groups?: readonly ReactNode[]
   /** The rows the view can be limited to (`state.scope`): the Filter menu gets a Scope field that sets one. Leave it out for a view without scopes. */
   scopes?: readonly ScopeOption[]
+  /** The view takes an order. `false` leaves out the Sort button, for a view whose places the server sets. Default: `true`. (lif, beans-hr5l) */
+  sortable?: boolean
   /**
    * How the view is ordered when no sort key is set, as a phrase ("status, then priority, type and title"). With it the Sort button names the order ("Sort: Default", then "Sort: <title of the first key>")
    * and the Sort popover says the default in a muted line above the add button. Default: the button says "Sort" and the popover has no line. (FEK f2c1764, beans-td3t.)
@@ -191,6 +193,7 @@ export function DataViewToolbar<T>({
   clear = clearAll,
   active: activeGiven,
   cover,
+  sortable = true,
 }: DataViewToolbarProps<T>) {
   const labels = useMemo(() => ({ ...DEFAULT_LABELS, ...given }), [given])
   const root = useRef<HTMLDivElement>(null)
@@ -261,13 +264,15 @@ export function DataViewToolbar<T>({
               </span>
             )}
           </Button>
-          <Button {...sortPopup.props} label={sortName} icon={SortIcon} className={ICON_CELL}>
-            {state.sort.length > 0 && (
-              <span aria-hidden className={ICON_COUNT} data-slot="sort-count">
-                {state.sort.length}
-              </span>
-            )}
-          </Button>
+          {sortable && (
+            <Button {...sortPopup.props} label={sortName} icon={SortIcon} className={ICON_CELL}>
+              {state.sort.length > 0 && (
+                <span aria-hidden className={ICON_COUNT} data-slot="sort-count">
+                  {state.sort.length}
+                </span>
+              )}
+            </Button>
+          )}
           {menu}
         </div>
         {extra}

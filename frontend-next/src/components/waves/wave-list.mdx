@@ -1,0 +1,73 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './wave-list.stories';
+
+<Meta of={Stories} />
+
+# WaveList
+
+## Purpose
+
+The waves of an item as a list, for a window below 48rem.
+
+Use it where the board has no room. Dependencies change in the item form, not here.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  WaveList["WaveList (Organism)"]:::self
+  ItemList["ItemList (Organism)"]
+  ItemList --> WaveList
+  Section["Section (Molecule)"]
+  Section -->|"level=view"| WaveList
+  Stack["Stack (Layout)"]
+  Stack --> WaveList
+  ItemWaves["ItemWaves (Organism)"]
+  WaveList --> ItemWaves
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- One section per wave, "Not linked" last; the rows are the ItemRows of every list (beans-hr5l, D107).
+- A filter leaves rows out, as in every list; the board keeps them and makes them recede.
+
+## Variants
+
+None.
+
+## States
+
+### Filtered
+
+#### Purpose
+
+Only the rows a search or filter matches.
+
+#### Preview
+
+<Canvas of={Stories.stateFiltered} />
+
+#### Decisions & Information
+
+None.
+
+## Accessibility
+
+Each wave is a section named by its heading, with a tree grid of the same name. A row on the critical path says "Critical path" in words beside an icon.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

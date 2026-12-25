@@ -1,11 +1,11 @@
-import { CircleCheckBig, CircleX, Copy, EllipsisVertical, Focus, PanelRightOpen, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CircleCheckBig, CircleX, Copy, EllipsisVertical, Focus, PanelRightOpen, Pencil, Plus, Trash2, Waves } from 'lucide-react';
 import { Fragment, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { ItemAction, ItemActionId } from '@/lib/interaction-core';
 
 /** The glyph of each action; here, not in `interactions.ts`, so the list's first load carries no menu glyphs. */
-const GLYPH = { 'item.open': PanelRightOpen, 'item.edit': Pencil, 'item.scope': Focus, 'item.complete': CircleCheckBig, 'item.scrap': CircleX, 'item.create': Plus, 'item.delete': Trash2, 'item.copy': Copy } satisfies Record<ItemActionId, unknown>;
+const GLYPH = { 'item.open': PanelRightOpen, 'item.edit': Pencil, 'item.scope': Focus, 'go.waves': Waves, 'item.complete': CircleCheckBig, 'item.scrap': CircleX, 'item.create': Plus, 'item.delete': Trash2, 'item.copy': Copy } satisfies Record<ItemActionId, unknown>;
 
 interface ItemMenuProps {
   /** The item title: the trigger is named "Actions for <title>". */
@@ -39,7 +39,7 @@ export function ItemMenu({ title, actions, size = 'default', tabbable = true }: 
               ))}
             </DropdownMenuSub>
           ) : (
-            <DropdownMenuItem key={action.id} glyph={glyph} keys={action.id === 'item.create' ? 'c' : undefined} appearance={action.appearance} disabled={action.disabled} onClick={() => action.run(trigger.current)}>
+            <DropdownMenuItem key={action.id} glyph={glyph} keys={action.id === 'item.create' ? 'c' : action.id === 'go.waves' ? 'W' : undefined} appearance={action.appearance} disabled={action.disabled} onClick={() => action.run(trigger.current)}>
               {action.label}
             </DropdownMenuItem>
           );

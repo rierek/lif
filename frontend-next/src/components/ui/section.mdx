@@ -30,6 +30,8 @@ flowchart LR
   Section -->|"title=Type, the icon before a title, title=Status, the glyph in its column, title=Priority, the symbol before a name"| HelpDialog
   ItemContent["ItemContent (Organism)"]
   Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
+  WaveList["WaveList (Organism)"]
+  Section -->|"level=view"| WaveList
   classDef self stroke-width:3px
 ```
 
@@ -38,6 +40,7 @@ flowchart LR
 ## Decisions & Information
 
 - Was the inline `Group` and `Heading` of ItemContent (wave 6d), catalogue 29.
+- `level="view"` is a section directly under the page title, headed by an `h2` (a wave of the Waves list, beans-hr5l).
 - `level="group"` heads a group inside a section with an `h4` (Blocked by and Blocking in the Dependencies of an item, beans-d3tb). `labelOnly` went with the State section of the item drawer.
 
 ### Information

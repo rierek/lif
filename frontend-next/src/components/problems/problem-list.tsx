@@ -44,7 +44,8 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
 
   const remember = (event: MouseEvent<HTMLElement>) => {
     const control = (event.target as HTMLElement).closest<HTMLElement>('button, a');
-    const key = control?.closest<HTMLElement>('[data-problem]')?.dataset.problem;
+    // A button of a group ("Remove all") belongs to no row: the first row of its group stands for it.
+    const key = (control?.closest<HTMLElement>('[data-problem]') ?? control?.closest('section')?.querySelector<HTMLElement>('[data-problem]'))?.dataset.problem;
     if (control && key !== undefined) last.current = { key, control, order: [...root.current!.querySelectorAll<HTMLElement>('[data-problem]')].map((row) => row.dataset.problem!) };
   };
   const rows = () => new Map([...root.current!.querySelectorAll<HTMLElement>('[data-problem]')].map((row) => [row.dataset.problem!, row]));
@@ -76,6 +77,12 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
     if (document.activeElement === document.body || !document.activeElement?.isConnected) giveBack();
     last.current = null;
   }, [problems]);
+  // A button lets the focus go while its write is on the way. Once the write has ended (a refusal keeps the row), it comes back.
+  useEffect(() => {
+    const was = last.current;
+    if (!was || drawerOpen || (was.control.isConnected && was.control.matches(':disabled'))) return;
+    if (document.activeElement === document.body) giveBack();
+  }, [saving]);
 
   return (
     <Stack gap={4} ref={root} onClickCapture={remember}>

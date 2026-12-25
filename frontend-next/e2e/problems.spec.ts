@@ -210,6 +210,29 @@ test.describe('problems page', () => {
   });
   });
 
+  test('the focus stays on the page after "Remove all" and after a refused fix', async ({ lif, app, page }) => {
+    chain(lif, '1');
+    chain(lif, '2');
+    await lif.waitCount(6);
+    let refuse = true;
+    await page.route('**/api/graphql', async (route) => {
+      if (refuse && route.request().postData()?.includes('mutation UpdateItem(')) {
+        refuse = false;
+        put(lif, 'demo-c1', { title: 'Deploy1', priority: 'high', blocked_by: '[demo-a1, demo-b1]' });
+      }
+      await route.continue();
+    });
+    await open(app);
+    const single = row(page, 'Deploy1').getByRole('button', { name: /^Remove link/ });
+    await single.press('Enter');
+    await expect(said(page, 'changed on disk')).toBeVisible();
+    await expect(single).toBeEnabled();
+    await expect(single).toBeFocused();
+    await page.getByRole('button', { name: 'Remove all 2' }).press('Enter');
+    await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeFocused();
+  });
+
   test('a change on disk since the page read the item: nothing is written and the page says so', async ({ lif, app, page }) => {
     put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
     await lif.waitCount(1);

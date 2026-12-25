@@ -4,7 +4,7 @@ import { createDrafts } from '@/lib/drafts';
 import { mergePatch } from '@/lib/patch-merge';
 import { applyPatch, createItemWriter, differences, settledBy } from '@/lib/item-write';
 import { createLiveStore } from '@/lib/live-store';
-import { ConflictError, WriteError, type Mutator } from '@/lib/mutate';
+import { ConflictError, type Mutator, PartialWriteError, WriteError } from '@/lib/mutate';
 
 const row = (over: Partial<ItemRowFragment> = {}): ItemRowFragment => ({
   id: 'x-1',
@@ -100,7 +100,13 @@ function setup() {
     store.push({ type: ChangeType.Updated, itemId: 'x-1', item: current });
     flush();
   }
-  return { store, drafts, writer, updateItem, answer, refuse, foreign, live, flush };
+  /** Writes the oldest write and fails a later step, as a link that could not be removed from another file does. */
+  function answerInPart(): void {
+    const call = pending.shift()!;
+    current = applyPatch({ ...current, etag: `e${++version}` }, call.patch);
+    call.reject(new PartialWriteError('written, but a link stays', 'written, but a link stays', current.etag));
+  }
+  return { store, drafts, writer, updateItem, answer, answerInPart, refuse, foreign, live, flush };
 }
 
 describe('a removed link that only the other file declares', () => {
@@ -569,5 +575,32 @@ describe('writer', () => {
     t.writer.edit('x-1', { title: 'mine' });
     t.foreign({ title: 'theirs' });
     expect(t.writer.view('x-1')).toBe(t.writer.view('x-1'));
+  });
+});
+
+describe('a write that is done while a later step failed', () => {
+  it('settles the draft, says so, and takes its own live event for no conflict', async () => {
+    const t = setup();
+    const done = t.writer.write('x-1', { title: 'new' });
+    t.answerInPart();
+    await done;
+    expect(t.writer.view('x-1')).toEqual({ state: 'failed', message: 'written, but a link stays', inPart: true });
+    expect(t.writer.unsaved('x-1')).toBe(false);
+    t.live();
+    t.writer.dismiss('x-1');
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+  });
+
+  it('rejects for a form that keeps its draft, with nothing left unsaved and the next write on the new etag', async () => {
+    const t = setup();
+    t.writer.edit('x-1', { title: 'new' });
+    const done = t.writer.save('x-1', { keepOnRefusal: true });
+    t.answerInPart();
+    await expect(done).rejects.toBeInstanceOf(PartialWriteError);
+    expect(t.writer.unsaved('x-1')).toBe(false);
+    expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
+    const version = t.writer.version('x-1');
+    void t.writer.write('x-1', { title: 'again' });
+    expect(t.updateItem).toHaveBeenLastCalledWith('x-1', version, { title: 'again' });
   });
 });

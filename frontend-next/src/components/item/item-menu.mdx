@@ -30,10 +30,14 @@ flowchart LR
   Button -->|"appearance=outline"| ItemMenu
   DropdownMenu["DropdownMenu (Molecule)"]
   DropdownMenu --> ItemMenu
+  BoardCard["BoardCard (Molecule)"]
+  ItemMenu -->|"size=small"| BoardCard
   ItemRow["ItemRow (Organism)"]
   ItemMenu -->|"size=small"| ItemRow
   ItemSideSheet["ItemSideSheet (Organism)"]
   ItemMenu -->|"size=small"| ItemSideSheet
+  LaneHead["LaneHead (Molecule)"]
+  ItemMenu -->|"size=small"| LaneHead
   classDef self stroke-width:3px
 ```
 

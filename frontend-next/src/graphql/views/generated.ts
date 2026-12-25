@@ -56,6 +56,8 @@ export type ItemFilter = {
    * Include only items that are ready to work on: the rule of `lif list --ready` and `lif next`. Not blocked (an ancestor's
    * blocker counts), not in progress, draft or in an archive status, no scrapped or completed ancestor, and not a container
    * type. It is added to the other fields of the filter; with `isBlocked: true` nothing can match.
+   * The next item to start, the one `lif next` shows, is the first ID of `itemIds(filter: {ready: true})`; subscribe with
+   * itemIdsChanged to follow it.
    */
   ready?: boolean | null | undefined;
   /**

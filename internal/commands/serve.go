@@ -485,8 +485,10 @@ func centralPlanningPrompt(root string) string {
 
 // presentGraphQLError adds extensions.code to the errors of a write that a
 // client has to tell apart: CONFLICT (ETag), POLICY_VIOLATION (a status
-// policy or a gate) and VALIDATION_ERROR, the codes of `--json`. A gate block
-// also names the hook, the item and the gate output.
+// policy or a gate), VALIDATION_ERROR and PARTIAL_WRITE (the write is done, a
+// later step failed; "written" holds the new etag, none after a delete), the
+// codes of `--json`. A gate block also names the hook, the item and the gate
+// output.
 func presentGraphQLError(ctx context.Context, err error) *gqlerror.Error {
 	out := graphql.DefaultErrorPresenter(ctx, err)
 	code := mutationErrorCode(err)
@@ -501,6 +503,11 @@ func presentGraphQLError(ctx context.Context, err error) *gqlerror.Error {
 	out.Extensions["code"] = code
 	if isBatch {
 		presentBatchError(out, batch)
+	}
+	// The mutation returns no item with an error, so the new etag travels here.
+	var partial *itemcore.PartialWriteError
+	if !isBatch && errors.As(err, &partial) && partial.Item != nil {
+		out.Extensions["written"] = []map[string]any{{"id": partial.Item.ID, "etag": partial.Item.ETag()}}
 	}
 	var blocked *hooks.BlockedError
 	if errors.As(err, &blocked) {

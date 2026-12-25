@@ -17,7 +17,7 @@ The items list in `src/routes/items.tsx` and the preview of one item in `src/rou
 
 ## Behaviour
 
-1. On a wide screen (the specs check 1280 px), the preview docks in a 28 rem column beside the list. The list stays usable: search, facets and sort change while the preview is open and keep the open item.
+1. Where the table of the List view keeps at least 22 rem beside it (a page area from 51 rem; the specs check 1280 px), the preview docks in a 28 rem column beside the list; in a narrower area (a tablet in most layouts) it is the modal bottom sheet of the phone (beans-ugtn). The list stays usable: search, facets and sort change while the preview is open and keep the open item.
 2. On a narrow screen (the specs check 390 px), the preview is a modal bottom sheet over the list.
 3. A click or Enter on a focused row opens the preview. The row is selected, `item=<id>` is in the URL, and focus moves to the title of the preview. Enter shows a focus ring on the title; a click does not.
 4. An open from the list adds one history entry. A load with `item=<id>` shows the list and the preview on that item.
@@ -37,7 +37,6 @@ The items list in `src/routes/items.tsx` and the preview of one item in `src/rou
 Known limits. Each is an open decision, not a rule:
 
 - The expanded view has no address of its own: a reload or a shared link opens the docked preview.
-- At tablet widths, the docked preview leaves too little room for the list.
 - The list position is lost on reload.
 
 Cases the specs cover:

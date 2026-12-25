@@ -96,6 +96,10 @@ const (
 	DefaultMaxWidth = 110
 )
 
+// StatusScrapped is the built-in status of dropped work. It is an archive status
+// that never counts as done.
+const StatusScrapped = "scrapped"
+
 // DefaultStatuses defines the built-in status table. Config.Statuses can
 // override individual entries; see (*Config).StatusList.
 // Order determines sort priority: in-progress first (active work), then todo, draft, and done states last.

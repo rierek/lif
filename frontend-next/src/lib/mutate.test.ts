@@ -108,6 +108,21 @@ describe('answers', () => {
   });
 });
 
+describe('a write that is done while a later step failed', () => {
+  const inPart = (extensions: object) =>
+    new CombinedError({ graphQLErrors: [{ message: 'x-1 is written, but a link stays', extensions: { code: 'PARTIAL_WRITE', ...extensions } }], response: { status: 200 } });
+
+  it('carries the etag of the written item', async () => {
+    const { mutator } = setup({ error: inPart({ written: [{ id: 'x-1', etag: 'e2' }] }) });
+    await expect(mutator.updateItem('x-1', 'e1', {})).rejects.toMatchObject({ name: 'PartialWriteError', code: 'PARTIAL_WRITE', etag: 'e2' });
+  });
+
+  it('has no etag after a delete', async () => {
+    const { mutator } = setup({ error: inPart({}) });
+    await expect(mutator.deleteItem('x-1', 'e1')).rejects.toMatchObject({ name: 'PartialWriteError', etag: undefined });
+  });
+});
+
 describe('createItem', () => {
   it('sends the input as it is and no ifMatch', async () => {
     const { mutation, mutator } = setup();

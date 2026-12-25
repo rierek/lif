@@ -328,6 +328,8 @@ type ItemFilter struct {
 	// Include only items that are ready to work on: the rule of `lif list --ready` and `lif next`. Not blocked (an ancestor's
 	// blocker counts), not in progress, draft or in an archive status, no scrapped or completed ancestor, and not a container
 	// type. It is added to the other fields of the filter; with `isBlocked: true` nothing can match.
+	// The next item to start, the one `lif next` shows, is the first ID of `itemIds(filter: {ready: true})`; subscribe with
+	// itemIdsChanged to follow it.
 	Ready *bool `json:"ready,omitempty"`
 	// Include only the items that may become the parent of all of these items: valid parent type, not one of them, not a descendant of one of them, not in an archive status. An unknown ID is an error.
 	EligibleParentFor []string `json:"eligibleParentFor,omitempty"`

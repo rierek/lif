@@ -1,9 +1,11 @@
 import { useNavigate, useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark, Plus } from 'lucide-react';
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArchiveCount } from '@/routes/archive-view';
 import type { ItemAsk } from '@/routes/item-action-flow';
+import type { ItemDetailsProps } from '@/routes/item-details';
 import ItemsList from '@/routes/items-list';
+import type { BoardCount } from '@/routes/board-view';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
 import { findColumns } from '@/components/find/find-columns';
@@ -17,6 +19,7 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { PageHeader } from '@/components/shell/page-header';
 import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
+import { LoadFailed } from '@/components/ui/load-failed';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
@@ -26,15 +29,18 @@ import { copyItems } from '@/lib/copy';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
+import { liveStore } from '@/lib/live-store';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
-import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
+import { docksBeside, sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings, type ViewSearch } from '@/lib/view-url';
-import { useWorkflow } from '@/lib/workflow';
+import { focusMain } from '@/lib/use-return-focus';
+import { groupByStatus, useWorkflow } from '@/lib/workflow';
 import { WRITES_OFF } from '@/lib/connection';
+import { FLAT_ORDER } from '@/lib/order';
 
 // The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
 // Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
@@ -42,26 +48,35 @@ const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => 
 const ArchiveBar = lazyPart(() => import('@/components/bulk/archive-bar').then((m) => m.ArchiveBar));
 const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
 const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewHeader));
-const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
+const ItemDetails = lazyPart(
+  () => import('@/routes/item-details').then((m) => m.default),
+  // In the drawer's place, with a way to try again and one out (beans-pxpk).
+  ({ path, dock, onKeep }: ItemDetailsProps, again) => {
+    const id = path.at(-1)!;
+    return createElement(LoadFailed, { drawer: { title: liveStore.getSnapshot().rows.get(id)?.title ?? id, slot: dock, onRetry: again, onClose: () => onKeep(0) } });
+  }
+);
 const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));
+const BoardView = lazyPart(() => import('@/routes/board-view').then((m) => m.default));
+const LaneMenu = lazyPart(() => import('@/components/board/lane-menu').then((m) => m.LaneMenu));
 const ArchiveView = lazyPart(() => import('@/routes/archive-view').then((m) => m.default));
 
 const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
 const SHORT_TITLE_REM = 40;
 
-// How the list is ordered while no sort key is set (`orderRows`, the roadmap's own order); a search in the list orders by relevance.
-const LIST_ORDER = 'status, manual order, priority, type, title';
+// How the list is ordered while no sort key is set is `FLAT_ORDER`; a search in the list orders by relevance.
 const ROADMAP_ORDER = 'roadmap order';
 const ARCHIVE_ORDER = 'last changed first';
 const NO_ARCHIVE: ArchiveCount = { rows: [], total: 0, all: new Map() };
 
 /**
- * The items page: one header and one search, filter and sort bar over the same items in three views, List (the table with its
- * status sections), Roadmap (the tree by line) and Waves (the children of the scope by what blocks what). The bar is the page's, so it stands while a view loads. The view and the
- * settings of the views live in the URL beside the data view (`lib/view-url.ts`); an open item shows in the side sheet.
+ * The items page: one header and one search, filter and sort bar over the same items in four views, List (the table with its
+ * status sections), Roadmap (the tree by line), Board (one column per status) and Waves (the children of the scope by what blocks
+ * what). The bar is the page's, so it stands while a view loads. The view and the settings of the views live in the URL beside the
+ * data view (`lib/view-url.ts`); an open item shows in the side sheet.
  *
  * At `/archive` the same page shows the archived items: one list with its search, filters, sort and columns, and no view, scope or
  * "New item".
@@ -70,7 +85,16 @@ export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as ViewSearch;
   const archive = useRouterState({ select: (s) => s.location.pathname.endsWith('/archive') });
-  const sheet = useItemSheet();
+  // The page area is the list and the side column together (the frame of the list): it says whether the drawer docks beside the list.
+  const [area, setArea] = useState<HTMLElement | null>(null);
+  const areaRem = useWidthRem(area?.parentElement ?? null);
+  // The view and its saved view belong to `/items`: the archive is always the list.
+  const page = archive ? { ...readPage(search), view: 'list' as const, saved: null } : readPage(search);
+  // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it.
+  const [editing, setEditing] = useState<string | null>(null);
+  // The list needs its width beside the drawer; the Roadmap, the Board and Waves have layouts of their own for a narrow column. An area
+  // that is not drawn yet (0) does not say.
+  const sheet = useItemSheet(areaRem === 0 ? null : page.view !== 'list' || docksBeside(areaRem), editing !== null);
   // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
   const closed = sheet.path.length === 0;
   useEffect(() => {
@@ -85,16 +109,13 @@ export function ItemsPage() {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   // The columns follow the room of the list, not of the window: a docked drawer takes room from it.
-  const [area, setArea] = useState<HTMLElement | null>(null);
   const narrow = useNarrowArea(area);
-  // The page area is the list and the side column together (the frame of the list): two full drawers need room for both and a readable list.
-  const sheets = sheetsFor(sheet.shown.length, useWidthRem(area?.parentElement ?? null));
+  // Two full drawers need room for both and a readable list.
+  const sheets = sheetsFor(sheet.shown.length, areaRem);
   const state = useMemo(() => {
     const view = searchToView(search, narrow);
     return archive ? { ...view, scope: null, ready: false } : view;
   }, [search, narrow, archive]);
-  // The view and its saved view belong to `/items`: the archive is always the list.
-  const page = archive ? { ...readPage(search), view: 'list' as const, saved: undefined } : readPage(search);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
@@ -109,17 +130,34 @@ export function ItemsPage() {
   const switchView = (view: ItemsView) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
   const setSettings = (next: Partial<PageSettings>) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace: true });
 
+  // "Show all in the list" of a board column is one step: the List with this status, newest first, the rest as it is.
+  const showAll = (status: string) => {
+    const next: DataViewState = { ...state, facets: { ...state.facets, status: { include: [status], exclude: [] } }, sort: [{ id: 'updated', desc: true }] };
+    navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), { ...readPage(prev), view: 'list' }), item: prev.item }), state: () => ({}) });
+  };
+
+  // Leaving or entering the Board can take the focused control with it ("Show all in the list", Back): the focus goes to what
+  // opened. Waves takes care of its own. A view left before its focus arrived gives up.
+  const shownView = useRef(page.view);
+  useEffect(() => {
+    const views = [shownView.current, page.view];
+    shownView.current = page.view;
+    if (views[0] !== views[1] && views.includes('board') && !views.includes('waves') && document.activeElement === document.body) return focusMain();
+  }, [page.view]);
+
   const roadmap = page.view === 'roadmap';
+  const board = page.view === 'board';
   const waves = page.view === 'waves';
+  const list = page.view === 'list';
   // In Waves the scope is the root of the board, not a filter: the board says itself what an unknown root is. The board holds archived
   // children, so its search finds them too.
   const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]), waves || archive);
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.
-  const [counted, setCounted] = useState<(RoadmapCount & { redundant?: number }) | null>(null);
+  const [counted, setCounted] = useState<(RoadmapCount & { redundant?: number; group?: BoardCount['group']; lanes?: BoardCount['lanes'] }) | null>(null);
   // The archive counts its own store; until its view has reported, it holds nothing.
   const [archived, setArchived] = useState<ArchiveCount>(NO_ARCHIVE);
-  const count = archive ? archived : ((roadmap || waves) && counted) || { rows: found.rows, total: all.size };
+  const count = archive ? archived : (!list && counted) || { rows: found.rows, total: all.size };
   const blocked = useBlockedIds();
   const blocking = useMemo(() => blockingIds([...all.values()], (status) => workflow.status(status).archive), [all, workflow]);
   const tagged = archive ? archived.all : all;
@@ -133,6 +171,8 @@ export function ItemsPage() {
     [all]
   );
   const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
+  // The columns of the Board: the configured statuses, then those an item has beyond them.
+  const statusColumns = useMemo(() => groupByStatus(workflow, all.values()).map(({ status }) => ({ id: status.name, title: status.name })), [all, workflow]);
 
   // The checked rows of the List view (not on a phone). The bar drops the ones that left the view.
   const [checked, setChecked] = useState(NONE);
@@ -186,10 +226,8 @@ export function ItemsPage() {
     create: newItem,
     itemOff: (id: string) => offs.get(id)
   };
-  // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
-  // another item (the drawer closes, another item opens).
+  // The edit form goes when the top step changes to another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
-  const [editing, setEditing] = useState<string | null>(null);
   const [editNext, setEditNext] = useState<string | null>(null);
   // Under the form of a new item no item is on top: an edit form there was left.
   const top = sheet.creating ? null : (sheet.path.at(-1) ?? null);
@@ -249,7 +287,7 @@ export function ItemsPage() {
                       checked={checked}
                       onCheckedChange={setChecked}
                       rows={found.rows}
-                      hidden={roadmap || waves}
+                      hidden={!list}
                       onKeep={setKeepBar}
                       onOpenArchive={(id) => void navigate({ to: '/archive', state: { reveal: id } })}
                     />
@@ -265,13 +303,41 @@ export function ItemsPage() {
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             scopes={archive ? undefined : scopes}
             rooted={waves}
-            defaultOrder={archive ? ARCHIVE_ORDER : roadmap ? ROADMAP_ORDER : LIST_ORDER}
-            relevance={!roadmap && state.search.trim() !== ''}
+            sortable={!board}
+            unit={board ? 'card' : undefined}
+            defaultOrder={archive ? ARCHIVE_ORDER : roadmap ? ROADMAP_ORDER : FLAT_ORDER}
+            relevance={!roadmap && !board && state.search.trim() !== ''}
             error={found.error}
-            views={!archive && <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
+            views={
+              !archive && (
+                <>
+                  <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />
+                  {/* A phone has no room for it in the toolbar row: there the View settings hold the columns. */}
+                  {board && sheet.desk && statusColumns.some(({ id }) => page.hiddenColumns.includes(id)) && (
+                    <ViewSettingsMenu
+                      text={`${statusColumns.filter(({ id }) => !page.hiddenColumns.includes(id)).length} of ${statusColumns.length} columns`}
+                      columns={{ columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }}
+                    />
+                  )}
+                  {board && counted?.lanes && (
+                    <Suspense fallback={null}>
+                      <LaneMenu {...counted.lanes} phone={!sheet.desk} onPick={(lanes) => setSettings({ lanes })} />
+                    </Suspense>
+                  )}
+                </>
+              )
+            }
             settings={
               <ViewSettingsMenu
-                columns={roadmap || waves ? undefined : { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }}
+                // Another group has other lanes: the picked ones go.
+                choice={board && counted?.group ? { label: 'Group by', ...counted.group, onPick: (value) => setSettings({ group: value || null, lanes: [] }) } : undefined}
+                columns={
+                  list
+                    ? { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }
+                    : board
+                    ? { columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }
+                    : undefined
+                }
                 options={
                   waves
                     ? [
@@ -287,6 +353,8 @@ export function ItemsPage() {
                         { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) },
                         { label: 'Progress', checked: page.progress, onChange: (on) => setSettings({ progress: on }) }
                       ]
+                    : board
+                    ? [{ label: 'Show containers', checked: page.containers, onChange: (on) => setSettings({ containers: on }) }]
                     : undefined
                 }
               />
@@ -323,6 +391,30 @@ export function ItemsPage() {
                 onCount={setCounted}
                 onNewChild={newItem}
                 newChildOff={writesOff}
+              />
+            </Suspense>
+          ) : board ? (
+            <Suspense
+              fallback={
+                <Text variant="body" role="status">
+                  Loading
+                </Text>
+              }
+            >
+              <BoardView
+                state={state}
+                onChange={change}
+                found={found.rows}
+                settings={page}
+                onSettings={setSettings}
+                itemId={sheet.itemId}
+                held={sheet.held}
+                onOpen={sheet.open}
+                onClose={sheet.close}
+                onCount={setCounted}
+                onShowAll={showAll}
+                onNewItem={() => newItem()}
+                verbs={{ ...verbs, edit }}
               />
             </Suspense>
           ) : roadmap ? (
@@ -374,7 +466,7 @@ export function ItemsPage() {
             <ItemCreate
               sheet={sheet}
               state={state}
-              view={page.view}
+              page={page}
             />
           </Suspense>
         ) : sheet.shown.length > 0 && (
@@ -382,8 +474,8 @@ export function ItemsPage() {
             <ItemDetails
               path={sheet.shown}
               sheets={sheets}
-              open={sheet.path.length > 0 && (!sheet.desk || sheet.dock !== null)}
-              docked={sheet.desk}
+              open={sheet.path.length > 0 && (!sheet.docks || sheet.dock !== null)}
+              docked={sheet.docks}
               dock={sheet.dock}
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}

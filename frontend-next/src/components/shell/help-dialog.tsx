@@ -1,4 +1,4 @@
-import { CircleQuestionMark } from 'lucide-react';
+import { Ban, CircleQuestionMark } from 'lucide-react';
 import { Dialog } from '@/components/dialog/dialog';
 import { PriorityLabel } from '@/components/item/priority-label';
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,7 @@ const KEY_SECTIONS: readonly [InteractionScope, string][] = [
   ['palette', 'Keys of the palette'],
   ['list', 'Keys of the list'],
   ['roadmap', 'Keys of the Roadmap tree'],
+  ['board', 'Keys of the Board'],
   ['waves', 'Keys of Waves']
 ];
 
@@ -91,6 +92,16 @@ export function HelpDialog({ open, onOpenChange, trigger = true, waves = false }
                 </Stack>
               </DescriptionItem>
             ))}
+          </DescriptionList>
+        </Section>
+        <Section title="Mark, on a card and a row">
+          <DescriptionList>
+            <DescriptionItem label="blocked">
+              <Stack direction="row" gap={2} align="center">
+                <Icon glyph={Ban} tone="red" />
+                <Text variant="body">Waits for another item.</Text>
+              </Stack>
+            </DescriptionItem>
           </DescriptionList>
         </Section>
         {waves && (

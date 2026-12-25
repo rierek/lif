@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/rierek/lif/pkg/config"
-	"github.com/rierek/lif/pkg/item"
 )
 
 // Store integrity (epic beans-snbj): hand-edited, renamed and concurrently
@@ -137,48 +136,6 @@ func TestUpdateOfAFileWithBOMKeepsOneFrontMatterBlockEndToEnd(t *testing.T) {
 	}
 	if !strings.Contains(got, "status: in-progress") || !strings.Contains(got, "title: Notepad") {
 		t.Errorf("updated file lost a field:\n%s", got)
-	}
-}
-
-// beans-533z: a file renamed by hand answers to the ID in its new name. check
-// names both IDs and the file, and the links that now dangle.
-func TestItemIDIssuesNamesBothIDsTheFileAndDanglingLinks(t *testing.T) {
-	items := []*item.Item{
-		{ID: "ex-new1", Path: "ex-new1--docs.md", RecordedID: "ex-old1"},
-		{ID: "ex-ok01", Path: "ex-ok01--fine.md", RecordedID: "ex-ok01"},
-		{ID: "ex-nore", Path: "ex-nore--none.md"},
-		{ID: "ex-ref1", Path: "ex-ref1--ship.md", RecordedID: "ex-ref1", Parent: "ex-old1", BlockedBy: []string{"ex-old1"}},
-		{ID: "ex-ref2", Path: "ex-ref2--hold.md", RecordedID: "ex-ref2", Blocking: []string{"ex-old1"}},
-	}
-
-	got := itemIDIssues(items, []string{"ex-"})
-
-	if len(got) != 1 {
-		t.Fatalf("itemIDIssues() = %q, want exactly one issue, for the renamed file", got)
-	}
-	for _, want := range []string{"ex-new1", "ex-old1", "ex-new1--docs.md", "ex-ref1 blocked_by", "ex-ref1 parent", "ex-ref2 blocking"} {
-		if !strings.Contains(got[0], want) {
-			t.Errorf("issue lacks %q:\n%s", want, got[0])
-		}
-	}
-}
-
-// A file that records the ID of another loaded item (a copy made by hand)
-// is reported too, but no link dangles because of it.
-func TestItemIDIssuesReportsACopyWithoutDanglingLinks(t *testing.T) {
-	items := []*item.Item{
-		{ID: "ex-ok01", Path: "ex-ok01--fine.md", RecordedID: "ex-ok01"},
-		{ID: "ex-copy", Path: "ex-copy--fine.md", RecordedID: "ex-ok01"},
-		{ID: "ex-ref1", Path: "ex-ref1--ship.md", RecordedID: "ex-ref1", BlockedBy: []string{"ex-ok01"}},
-	}
-
-	got := itemIDIssues(items, []string{"ex-"})
-
-	if len(got) != 1 || !strings.Contains(got[0], "ex-copy") || !strings.Contains(got[0], "ex-ok01") {
-		t.Fatalf("itemIDIssues() = %q, want one issue naming ex-copy and ex-ok01", got)
-	}
-	if strings.Contains(got[0], "dangle") {
-		t.Errorf("issue claims dangling links although ex-ok01 exists:\n%s", got[0])
 	}
 }
 

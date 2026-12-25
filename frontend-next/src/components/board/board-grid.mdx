@@ -1,0 +1,144 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './board-grid.stories';
+
+<Meta of={Stories} />
+
+# BoardGrid
+
+## Purpose
+
+The columns of the Board with their cards in one box that scrolls both ways. It draws a desk and a tablet; a phone gets no grid.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  BoardGrid["BoardGrid (Molecule)"]:::self
+  BoardCard["BoardCard (Molecule)"]
+  BoardCard -->|"placed=true"| BoardGrid
+  BoardFoot["BoardFoot (Molecule)"]
+  BoardFoot --> BoardGrid
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, size=small"| BoardGrid
+  GroupLabel["GroupLabel (Molecule)"]
+  GroupLabel --> BoardGrid
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| BoardGrid
+  LaneHead["LaneHead (Molecule)"]
+  LaneHead --> BoardGrid
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel -->|"decorative=true"| BoardGrid
+  ItemBoard["ItemBoard (Organism)"]
+  BoardGrid --> ItemBoard
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+The box fills the window below the toolbar, so the page does not scroll. The column heads stick to its top; a column is at least 15rem wide. Only the cards in view and two on each side are in the DOM, with the current and the open card, which hold the focus; a cell keeps its full height. One scroll listener renders again only when a whole card has passed. No virtualisation library: it would need one instance per cell.
+
+A card that goes to another column or lane is a new node: when it had the focus and nothing else took it, the new one gets it. When the current card is gone, the next card of its cell becomes the current one, else the one before.
+
+## Variants
+
+### Lanes
+
+#### Purpose
+
+"Group by" a container type, priority or type.
+
+#### Preview
+
+<Canvas of={Stories.varLanes} />
+
+#### Decisions & Information
+
+A lane starts open when it has a card in the first status that is not finished, else only the first one; the first fold by a person takes this over, and a search opens all lanes. A finished cell shows 3 cards and "N more", which opens this cell only.
+
+## States
+
+### StatusUnknown
+
+#### Purpose
+
+An item has a status the configuration lacks.
+
+#### Preview
+
+<Canvas of={Stories.stateStatusUnknown} />
+
+#### Decisions & Information
+
+The column stands behind the configured ones, its head dim, with a tooltip that says why.
+
+### CardOpen
+
+#### Purpose
+
+An item is open in the drawer.
+
+#### Preview
+
+<Canvas of={Stories.stateCardOpen} />
+
+#### Decisions & Information
+
+The open card is scrolled into view when the drawer takes room from the box.
+
+### WritesOff
+
+#### Purpose
+
+The connection is stale or the server refuses changes.
+
+#### Preview
+
+<Canvas of={Stories.stateWritesOff} />
+
+#### Decisions & Information
+
+The board stays; the writing entries of the card menu are off with the reason.
+
+### ColumnLarge
+
+#### Purpose
+
+A column with 2,000 cards.
+
+#### Preview
+
+<Canvas of={Stories.stateColumnLarge} />
+
+#### Decisions & Information
+
+Fewer than 100 cards are in the DOM.
+
+## Accessibility
+
+A region “Board”; each cell is a list named by status and count, and each card says its place in it (`aria-posinset`, `aria-setsize`). The board is one tab stop, the current card; the next stop is its menu. The keys are those of the interaction map, listed in the help dialog; a held Enter or Space opens nothing twice.
+
+<Canvas of={Stories.interactionKeys} />
+
+A finished column that is cut ends with “20 of N, newest first” and the way to all of them.
+
+<Canvas of={Stories.interactionShowAll} />
+
+On a lane head left and right fold and unfold, Enter and Space too; the arrows go from a head into its lane and back.
+
+<Canvas of={Stories.interactionLanes} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

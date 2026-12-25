@@ -1,0 +1,96 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './lane-menu.stories';
+
+<Meta of={Stories} />
+
+# LaneMenu
+
+## Purpose
+
+"Lanes" of a grouped Board: which lanes show. It stands beside the view switch, only while the board is grouped.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  LaneMenu["LaneMenu (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button --> LaneMenu
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> LaneMenu
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| LaneMenu
+  Items["Items (Page)"]
+  LaneMenu --> Items
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+A project can hold dozens of containers, so a person picks the lanes they want instead of unchecking all others: two of them take two clicks and two short address parameters. The picked lanes stand in the address (`lane=<key>`).
+
+## Variants
+
+### ManyLanes
+
+#### Purpose
+
+Forty lanes.
+
+#### Preview
+
+<Canvas of={Stories.varManyLanes} />
+
+#### Decisions & Information
+
+The menu scrolls.
+
+### Phone
+
+#### Purpose
+
+A window below 48rem.
+
+#### Preview
+
+<Canvas of={Stories.varPhone} />
+
+#### Decisions & Information
+
+The icon alone, named by the text.
+
+## States
+
+### TwoPicked
+
+#### Purpose
+
+Two lanes are picked.
+
+#### Preview
+
+<Canvas of={Stories.stateTwoPicked} />
+
+#### Decisions & Information
+
+"All lanes" drops the picks; so does taking the last one away.
+
+## Accessibility
+
+A button named "Lanes: 2 of 15" that opens a menu of checkbox items; the menu stays open on a pick.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

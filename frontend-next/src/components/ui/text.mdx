@@ -28,6 +28,12 @@ flowchart LR
   Text["Text (Atom)"]:::self
   Alert["Alert (Molecule)"]
   Text -->|"variant=body, tone=danger, variant=label"| Alert
+  BoardCard["BoardCard (Molecule)"]
+  Text -->|"variant=id, tone=dim, variant=meta"| BoardCard
+  BoardFoot["BoardFoot (Molecule)"]
+  Text -->|"variant=meta"| BoardFoot
+  BoardList["BoardList (Molecule)"]
+  Text -->|"variant=body"| BoardList
   BulkLinkMenu["BulkLinkMenu (Molecule)"]
   Text -->|"variant=meta, variant=id, tone=dim"| BulkLinkMenu
   BulkPanel["BulkPanel (Molecule)"]
@@ -64,6 +70,8 @@ flowchart LR
   Text -->|"variant=label, variant=description"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
   Text -->|"variant=body"| HelpDialog
+  ItemBoard["ItemBoard (Organism)"]
+  Text -->|"variant=body, role=status"| ItemBoard
   ItemCard["ItemCard (Molecule)"]
   Text -->|"variant=id, tone=dim, variant=meta"| ItemCard
   ItemContent["ItemContent (Organism)"]
@@ -75,7 +83,7 @@ flowchart LR
   ItemEditForm["ItemEditForm (Organism)"]
   Text -->|"variant=meta"| ItemEditForm
   ItemMeta["ItemMeta (Molecule)"]
-  Text -->|"variant=meta, aria-hidden=true"| ItemMeta
+  Text -->|"variant=meta"| ItemMeta
   ItemPicker["ItemPicker (Molecule)"]
   Text -->|"variant=meta, variant=id"| ItemPicker
   ItemRoadmap["ItemRoadmap (Organism)"]
@@ -92,6 +100,8 @@ flowchart LR
   Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
   ItemWaves["ItemWaves (Organism)"]
   Text -->|"variant=title, truncate=true, variant=body"| ItemWaves
+  LaneHead["LaneHead (Molecule)"]
+  Text -->|"variant=label, truncate=true, variant=description"| LaneHead
   PaletteFlow["PaletteFlow (Page)"]
   Text -->|"variant=meta"| PaletteFlow
   PaletteItem["PaletteItem (Page)"]

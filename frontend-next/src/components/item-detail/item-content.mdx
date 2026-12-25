@@ -27,9 +27,11 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   ItemContent["ItemContent (Organism)"]:::self
   Alert["Alert (Molecule)"]
-  Alert --> ItemContent
+  Alert -->|"appearance=banner"| ItemContent
   Breadcrumb["Breadcrumb (Molecule)"]
   Breadcrumb -->|"label=Ancestors"| ItemContent
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| ItemContent
   DescriptionList["DescriptionList (Molecule)"]
   DescriptionList --> ItemContent
   DescriptionModal["DescriptionModal (Organism)"]

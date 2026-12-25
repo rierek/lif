@@ -30,6 +30,8 @@ flowchart LR
   ArchiveBar --> Items
   ArchiveView["ArchiveView (Page)"]
   ArchiveView --> Items
+  BoardView["BoardView (Page)"]
+  BoardView --> Items
   BulkBar["BulkBar (Organism)"]
   BulkBar --> Items
   Button["Button (Atom)"]
@@ -44,6 +46,10 @@ flowchart LR
   ItemsList --> Items
   ItemToolbar["ItemToolbar (Organism)"]
   ItemToolbar --> Items
+  LaneMenu["LaneMenu (Molecule)"]
+  LaneMenu --> Items
+  LoadFailed["LoadFailed (Molecule)"]
+  LoadFailed --> Items
   PageHeader["PageHeader (Layout)"]
   PageHeader -->|"title=Archive, keepTitle=true"| Items
   RoadmapView["RoadmapView (Page)"]
@@ -68,9 +74,10 @@ flowchart LR
 ## Decisions & Information
 
 - A Page only wires state to Organisms: the URL to the view, the live store to the rows, the side sheet to the open item (`src/lib/use-item-sheet.ts`).
-- The view switch is one dropdown button that lists List and Roadmap ("Roadmap" is the word of the terminal interface). List is the default and opens first. The views are listed once, in `ITEMS_VIEWS` (`src/lib/view-url.ts`). With a scope the button also lists Waves.
+- The view switch is one dropdown button that lists List, Roadmap ("Roadmap" is the word of the terminal interface) and Board. List is the default and opens first. The views are listed once, in `ITEMS_VIEWS` (`src/lib/view-url.ts`). With a scope the button also lists Waves.
+- The Board has a fixed order, so its toolbar has no Sort; a sort in the address stays for the List. Its count counts cards. "Show containers" in the View settings makes milestones and epics cards too.
 - Switching the view is one Back step. A setting (Hide done, fold completed runs, Progress) replaces the entry.
-- The View settings cog holds what tunes the shown view: the Columns in List, the Options (Hide done, Fold completed runs) in Roadmap, Critical path and Redundant dependencies in Waves (the latter not on a phone). The Roadmap settings stay in the URL while List shows, so they are as they were when the person comes back.
+- The View settings cog holds what tunes the shown view: the Columns in List and in Board (one per status; the last shown one stays; "Clear all" leaves them as they are), the Options (Hide done, Fold completed runs) in Roadmap, Critical path and Redundant dependencies in Waves (the latter not on a phone). The Roadmap settings stay in the URL while List shows, so they are as they were when the person comes back.
 - The Roadmap view has no list of its own: its table is the List view. An old `/roadmap` link redirects to `/items?view=roadmap` with its search keys; `layout=list` leads to List.
 - No status or type name in the Roadmap code: lines, containers, done work and the active status come from the workflow traits (rank, archive, roadmap) in `src/lib/roadmap.ts`.
 - The header and the toolbar are the page's, one for both views, so they stand at once on a direct visit to the Roadmap view; only the tree loads on demand and shows "Loading" until it is there. The side sheet and its content and the help dialog load on first use too.
@@ -170,6 +177,20 @@ The Roadmap view (`view=roadmap`): the release lines as a tree, under the same t
 #### Decisions & Information
 
 None recorded.
+
+### Board
+
+#### Purpose
+
+The Board view (`view=board`): one column per status, under the same toolbar as List.
+
+#### Preview
+
+<Canvas of={Stories.varBoard} />
+
+#### Decisions & Information
+
+The same search, filters and scope as the List. Open columns order by priority, type and title; finished ones show the newest change first and cut at 20, with "Show all in the list".
 
 ### Waves
 
@@ -420,6 +441,6 @@ In such a series a changed carried field asks before leaving, and a start from o
 - `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the stack of open items (`item=<id>&item=<id>`, the first step first; one `item` is the old single link).
 - `/archive?view=<…>&item=<id>`: the same parameters; `view` holds search, filters, sort and columns. The rows come from `itemChanged(onlyArchived: true)`.
 - `new=1` shows the form of a new item in place of the drawers, `parent=<id>` preselects its parent. "New item" in the title line, the keys `n` and `c` and "New child" in an item menu open it; a title and a type from the command palette travel in the history entry. After "Create" the entry becomes `item=<new id>`; with "Create another" ticked it stays the form, `parent=` follows the created item, and type, priority and tags travel in the history entry.
-- Page settings: `view=roadmap` or `view=waves` (no value is List), `hidedone=1`, `fold=0` and `progress=0` for the Roadmap view, `path=0` (no critical path) and `redundant=1` (redundant links drawn) for Waves. In Waves `scope` is the root of the board; each change of root or view is one Back step, a setting replaces the entry.
+- Page settings: `view=roadmap`, `view=board` or `view=waves` (no value is List), `group=<epic|feature|priority|type>`, `lane=<key>` (a picked lane, repeated: the ID of the container, the priority or type name, `none`), `hidecol=<status>` (a hidden column, repeated) and `containers=1` for the Board, `hidedone=1`, `fold=0` and `progress=0` for the Roadmap view, `path=0` (no critical path) and `redundant=1` (redundant links drawn) for Waves. In Waves `scope` is the root of the board; each change of root or view is one Back step, a setting replaces the entry.
 - In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `ready=1` the quick filter Ready (the Blocked and Blocking fields are `f.blocked=Yes` and `f.blocking=Yes`; old links with `blocked=1` or `blocking=1` still read as those), `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.
 - Data: the rows of the live store (`useSnapshot`, the `ItemChanged` subscription), the workflow (statuses, types, priorities) for sections, order, lines and done work, the blocked marks of the server. The side sheet loads the item body on open.

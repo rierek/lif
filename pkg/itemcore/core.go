@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rierek/lif/internal/filelock"
@@ -80,6 +82,18 @@ func (c *Core) resolveIDLocked(id string) (string, error) {
 	slices.Sort(matches)
 	return "", &AmbiguousIDError{ID: id, Matches: matches}
 }
+
+// PartialWriteError is the failure of a step that follows the write of an
+// item: the write is done, so the call must not be repeated as it was made.
+// Item is the item as written, nil after a delete.
+type PartialWriteError struct {
+	Item *item.Item
+	Err  error
+}
+
+func (e *PartialWriteError) Error() string { return e.Err.Error() }
+
+func (e *PartialWriteError) Unwrap() error { return e.Err }
 
 // ETagMismatchError is returned when an ETag validation fails.
 // This allows callers to distinguish concurrency conflicts from other errors.
@@ -184,6 +198,15 @@ type Core struct {
 	// the paths (relative to root) of all of them. Only one wins in items.
 	duplicates map[string][]string
 
+	// unreadableFiles records, by absolute path, the item files the last read
+	// of them failed on.
+	unreadableFiles map[string]UnreadableFile
+
+	// problemGen counts the changes of unreadableFiles and duplicates,
+	// announcedGen is the count subscribers were last told of.
+	problemGen   atomic.Uint64
+	announcedGen atomic.Uint64
+
 	// Search index (optional, lazy-initialized)
 	searchIndex *search.Index
 
@@ -207,15 +230,17 @@ type Core struct {
 // New creates a new Core with the given root path and configuration.
 func New(root string, cfg *config.Config) *Core {
 	return &Core{
-		root:          root,
-		config:        cfg,
-		items:         make(map[string]*item.Item),
-		dirty:         make(map[string]bool),
-		worktreeLinks: make(map[string]string),
-		mainPaths:     make(map[string]string),
-		written:       make(map[string]string),
-		subscribers:   make(map[uint64]*subscription),
-		warnWriter:    os.Stderr,
+		root:            root,
+		config:          cfg,
+		items:           make(map[string]*item.Item),
+		dirty:           make(map[string]bool),
+		worktreeLinks:   make(map[string]string),
+		mainPaths:       make(map[string]string),
+		written:         make(map[string]string),
+		duplicates:      make(map[string][]string),
+		unreadableFiles: make(map[string]UnreadableFile),
+		subscribers:     make(map[uint64]*subscription),
+		warnWriter:      os.Stderr,
 	}
 }
 
@@ -399,8 +424,9 @@ func (c *Core) ReloadItem(id string) error {
 	return err
 }
 
-// DuplicateIDs returns, per ID that more than one file carried at the last
-// load, the paths of those files. An item answers to one of them only.
+// DuplicateIDs returns, per ID that more than one file of the store carries,
+// the paths of those files: as the last load found them, and as the watcher has
+// seen them since. An item answers to one of them only.
 func (c *Core) DuplicateIDs() map[string][]string {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -491,6 +517,7 @@ func (c *Core) walkStoreLocked() error {
 		}
 		b, loadErr := c.loadItem(path)
 		if loadErr != nil {
+			c.noteReadLocked(path, "", loadErr)
 			return fmt.Errorf("loading %s: %w", path, loadErr)
 		}
 
@@ -506,6 +533,10 @@ func (c *Core) walkStoreLocked() error {
 	})
 	if err != nil {
 		return err
+	}
+	c.forgetUnreadableLocked("") // every main file was read
+	if !maps.EqualFunc(c.duplicates, duplicates, slices.Equal) {
+		c.problemGen.Add(1)
 	}
 	c.items, c.mainPaths, c.duplicates = items, mainPaths, duplicates
 	c.dirty = make(map[string]bool)
@@ -1462,15 +1493,25 @@ func (c *Core) unreadable(path, worktree string, err error) error {
 	if worktree != "" {
 		name += " in worktree " + filepath.Base(worktree)
 	}
+	reason, line := readFailure(path, err)
+	if line > 0 {
+		return fmt.Errorf("cannot read %s, nothing was written: %w. Resolve them in the file, then try again.", name, reason)
+	}
+	return fmt.Errorf("cannot read %s, nothing was written: %w", name, reason)
+}
+
+// readFailure is why the file at path, whose read ended in err, cannot be read,
+// and the line of its first Git conflict marker, 0 without one.
+func readFailure(path string, err error) (reason error, conflictLine int) {
 	// A person can act on a conflict, not on the parser error it causes.
 	if line := conflictMarkerLine(path); line > 0 {
-		return fmt.Errorf("cannot read %s, nothing was written: the file holds unresolved Git conflict markers (line %d). Resolve them in the file, then try again.", name, line)
+		return fmt.Errorf("the file holds unresolved Git conflict markers (line %d)", line), line
 	}
 	var pathErr *fs.PathError
 	if errors.As(err, &pathErr) {
 		err = pathErr.Err // it repeats the full path
 	}
-	return fmt.Errorf("cannot read %s, nothing was written: %w", name, err)
+	return err, 0
 }
 
 // conflictMarkerLine is the line of the first Git conflict marker in the file
@@ -1722,7 +1763,9 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 //
 // The files move first and the links go second. The trash record names every
 // link before the move, so a failure while the links go leaves a delete that
-// Restore repairs.
+// Restore repairs. Once they are gone the record says what the files of the
+// linking items held, which another process may have changed since this one
+// read them.
 func (c *Core) Delete(id string, ifMatch *string) error {
 	c.mu.Lock()
 	events := c.dropGoneWorktreesLocked()
@@ -1804,8 +1847,12 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 		}
 	}
 
-	if _, err := c.removeLinksToLocked(targetID); err != nil {
-		return targetID, fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)
+	_, found, err := c.removeLinksToLocked(targetID)
+	if werr := trashed.correctLinks(found); werr != nil {
+		c.logWarn("failed to update the trash record of %s: %v", targetID, werr)
+	}
+	if err != nil {
+		return targetID, &PartialWriteError{Err: fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)}
 	}
 	return targetID, nil
 }
@@ -2100,6 +2147,7 @@ func (c *Core) ValidatePrefixConsistency() string {
 		for p := range prefixesSeen {
 			prefixes = append(prefixes, p)
 		}
+		slices.Sort(prefixes) // the text must not differ from call to call
 		return fmt.Sprintf("mixed-prefix state detected: items have prefixes %v but config.%s.prefix is %q%s", prefixes, configKey, configPrefix, extraNote)
 	}
 

@@ -30,6 +30,8 @@ flowchart LR
   Icon --> StatusLabel
   Text["Text (Atom)"]
   Text --> StatusLabel
+  BoardGrid["BoardGrid (Molecule)"]
+  StatusLabel -->|"decorative=true"| BoardGrid
   ItemCard["ItemCard (Molecule)"]
   StatusLabel --> ItemCard
   ItemFormFields["ItemFormFields (Organism)"]
@@ -40,6 +42,8 @@ flowchart LR
   StatusLabel --> ItemSideSheet
   ItemTable["ItemTable (Organism)"]
   StatusLabel --> ItemTable
+  LaneHead["LaneHead (Molecule)"]
+  StatusLabel --> LaneHead
   PaletteFlow["PaletteFlow (Page)"]
   StatusLabel --> PaletteFlow
   PaletteItem["PaletteItem (Page)"]

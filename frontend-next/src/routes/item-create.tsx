@@ -16,6 +16,7 @@ import { arrived } from '@/lib/arrived';
 import { closeStep } from '@/lib/history';
 import { fetchItemIds } from '@/lib/item-ids';
 import { searchItems } from '@/lib/item-refs';
+import { groupingOf, isCard, laneKeyOf } from '@/lib/board';
 import { addNotice } from '@/lib/notices';
 import type { NewItemStart } from '@/lib/new-item';
 import { newItemStart, openForm } from '@/lib/start-new-item';
@@ -23,15 +24,16 @@ import { useItemCreate } from '@/lib/use-item-create';
 import { focusList } from '@/lib/use-return-focus';
 import type { useItemSheet } from '@/lib/use-item-sheet';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
-import type { ItemsView } from '@/lib/view-url';
+import type { PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
 export type ItemCreateProps = {
   /** The side sheets of the page; the form takes their column. */
-  sheet: Pick<ReturnType<typeof useItemSheet>, 'desk' | 'dock' | 'expanded' | 'setExpanded'>;
+  sheet: Pick<ReturnType<typeof useItemSheet>, 'docks' | 'dock' | 'expanded' | 'setExpanded'>;
   /** The list behind the form: a new item its filters hide is told in the message region. */
   state: DataViewState;
-  view: ItemsView;
+  /** The shown view and its settings: they say whether the new item has a place in it. */
+  page: PageSettings;
 };
 
 /**
@@ -40,8 +42,8 @@ export type ItemCreateProps = {
  * the entry of the form becomes the entry of the new item, or of the next form ("Create another"): Back never opens a filled form again. The items page loads it with the first
  * new item.
  */
-export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
-  const { desk: docked, dock, expanded, setExpanded: onExpandedChange } = sheet;
+export default function ItemCreate({ sheet, state, page: { view, containers, hiddenColumns, group, lanes } }: ItemCreateProps) {
+  const { docks: docked, dock, expanded, setExpanded: onExpandedChange } = sheet;
   const { parent } = useSearch({ strict: false }) as { parent?: string };
   const router = useRouter();
   const { history } = router;
@@ -89,7 +91,14 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
     }
     await openItem(made.id);
     // Told only when the list does not show it.
-    let hidden = (view === 'roadmap' && !workflow.type(made.type).roadmap) || (view === 'waves' && made.parentId !== state.scope);
+    const grouping = groupingOf(group, workflow);
+    let hidden =
+      (view === 'roadmap' && !workflow.type(made.type).roadmap) ||
+      (view === 'waves' && made.parentId !== state.scope) ||
+      (view === 'board' &&
+        (!isCard(made, workflow, { containers, group: grouping }) ||
+          hiddenColumns.includes(made.status) ||
+          (lanes.length > 0 && grouping !== null && !lanes.includes(laneKeyOf(made, rows, grouping, workflow)))));
     if (!hidden && isFiltered(state)) {
       const ids = await fetchItemIds(toItemFilter(state) ?? {}).catch(() => null);
       hidden = ids !== null && !ids.includes(made.id);

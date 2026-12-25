@@ -32,7 +32,7 @@ export function ItemLink({ nav, id, title, children }: ItemLinkProps) {
     nav.open(id);
   };
   return (
-    <a href={nav.href(id)} onClick={go} title={title} className="min-w-0 flex-1 line-clamp-2 wrap-anywhere underline underline-offset-2 hover:decoration-2">
+    <a href={nav.href(id)} onClick={go} title={title} className="w-fit max-w-full min-w-0 line-clamp-2 wrap-anywhere underline underline-offset-2 hover:decoration-2">
       {children}
     </a>
   );

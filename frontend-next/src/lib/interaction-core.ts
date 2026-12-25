@@ -5,15 +5,15 @@ import { WRITES_OFF, type ConnectionState } from './connection';
  * the item menu. `interactions.ts` holds the whole map; lazy code imports that one.
  */
 
-/** Where an action holds: everywhere, on one item (or the checked ones), in the item form, on the Trash page, in the list, in the Roadmap tree, on the Waves board, in the palette, in the description, on the saved views. */
-export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'list' | 'roadmap' | 'waves' | 'palette' | 'editor' | 'views';
+/** Where an action holds: everywhere, on one item (or the checked ones), in the item form, on the Trash page, in the list, in the Roadmap tree, on the Board, on the Waves board, in the palette, in the description, on the saved views. */
+export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'list' | 'roadmap' | 'board' | 'waves' | 'palette' | 'editor' | 'views';
 
 export interface Interaction {
   id: string;
   label: string;
   /** Other names, found by typing and never shown. */
   other?: string;
-  group: 'App' | 'Go to' | 'Item' | 'Trash' | 'List' | 'Tree' | 'Waves' | 'Palette' | 'Editor' | 'Views';
+  group: 'App' | 'Go to' | 'Item' | 'Trash' | 'List' | 'Tree' | 'Board' | 'Waves' | 'Palette' | 'Editor' | 'Views';
   scope: InteractionScope;
   /** `KeyboardEvent.key` values, or `Mod+key` (Cmd on a Mac, Ctrl elsewhere). Only keys that are built. */
   keys?: readonly string[];

@@ -30,14 +30,18 @@ flowchart LR
   Icon -->|"size=small"| PriorityLabel
   Text["Text (Atom)"]
   Text -->|"variant=label, variant=meta"| PriorityLabel
+  BoardCard["BoardCard (Molecule)"]
+  PriorityLabel --> BoardCard
   HelpDialog["HelpDialog (Organism)"]
   PriorityLabel -->|"symbolOnly=true"| HelpDialog
   ItemFormFields["ItemFormFields (Organism)"]
   PriorityLabel -->|"salient=true"| ItemFormFields
   ItemMeta["ItemMeta (Molecule)"]
-  PriorityLabel -->|"salient=true"| ItemMeta
+  PriorityLabel -->|"salient=true, compact=true"| ItemMeta
   ItemTable["ItemTable (Organism)"]
   PriorityLabel --> ItemTable
+  LaneHead["LaneHead (Molecule)"]
+  PriorityLabel -->|"symbolOnly=true"| LaneHead
   classDef self stroke-width:3px
 ```
 

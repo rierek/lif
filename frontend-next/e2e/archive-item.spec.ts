@@ -130,6 +130,12 @@ test.describe('archive one item', () => {
     if (phone) await button.click();
     else {
       await expect(button).toHaveCount(0);
+      // A narrow tablet has the modal sheet of a phone, and still no button.
+      await page.setViewportSize({ width: 820, height: 900 });
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(app.items.drawerMenu()).toBeVisible();
+      await expect(button).toHaveCount(0);
+      await page.setViewportSize({ width: 1280, height: 900 });
       await app.items.drawerMenu().click();
       await app.items.menuEntry('Archive').click();
     }

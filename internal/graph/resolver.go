@@ -2,6 +2,7 @@ package graph
 
 import (
 	"context"
+	"reflect"
 
 	"github.com/rierek/lif/internal/agent"
 	"github.com/rierek/lif/internal/gitutil"
@@ -219,4 +220,44 @@ func equalCount(a, b *int) bool {
 		return a == b
 	}
 	return *a == *b
+}
+
+// live serves a subscription over a derived value: what read returns now, then
+// every new value a store change produces. Batches that are already waiting are
+// answered by one read, and a value equal to the last one is not sent.
+func live[T any](ctx context.Context, core *itemcore.Core, read func() T) <-chan T {
+	// Subscribe before the first read so no change between the two is lost.
+	eventCh, unsubscribe := core.Subscribe()
+	last := read()
+	out := make(chan T, 4)
+	go func() {
+		// The channel closes last: a closed channel has left the core.
+		defer close(out)
+		defer unsubscribe()
+		for value := last; ; {
+			select {
+			case out <- value:
+			case <-ctx.Done():
+				return
+			}
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case _, ok := <-eventCh:
+					if !ok {
+						return
+					}
+				}
+				for len(eventCh) > 0 {
+					<-eventCh
+				}
+				if value = read(); !reflect.DeepEqual(value, last) {
+					break
+				}
+			}
+			last = value
+		}
+	}()
+	return out
 }

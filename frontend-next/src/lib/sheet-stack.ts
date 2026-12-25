@@ -25,6 +25,9 @@ const LIST_REM = 22;
 /** The gap of the SplitView between the list and the side column. */
 const COLUMN_GAP_REM = 1;
 
+/** Whether a page area `areaRem` wide holds one docked sheet and the list at its minimum. Else the sheet is modal (beans-ugtn). */
+export const docksBeside = (areaRem: number) => areaRem >= LIST_REM + COLUMN_GAP_REM + SHEET_REM;
+
 /** How many full sheets a stack of `count` steps shows beside the list in a page area `areaRem` wide (list and side column together): two when the list keeps its minimum, else one. */
 export function sheetsFor(count: number, areaRem: number): 1 | 2 {
   return count > 1 && areaRem >= LIST_REM + COLUMN_GAP_REM + parseFloat(stackWidth(count, 2)) ? 2 : 1;

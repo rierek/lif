@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { Archive, CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, Table2, Trash2, Waves } from 'lucide-react';
+import { Archive, CircleQuestionMark, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, Waves } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
@@ -24,7 +24,7 @@ import { fetchEveryItemId } from '@/lib/item-ids';
 import { childAllowed, startNewItem } from '@/lib/start-new-item';
 import { openSearch, sameList } from '@/lib/saved-views';
 import { openStep } from '@/lib/use-item-sheet';
-import { focusList } from '@/lib/use-return-focus';
+import { focusMain } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { dialogOpen } from '@/lib/use-shortcuts';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
@@ -47,35 +47,6 @@ const THEMES = [
   ['dark', 'Dark'],
   ['system', 'System']
 ] as const;
-
-/** A narrower list drops rows a moment after the navigation: if the focused one goes, the next cursor row takes over. */
-function stay(row: HTMLElement, tries: number, frames = 10) {
-  requestAnimationFrame(() => {
-    if (!row.isConnected) return focusMain(tries - 1);
-    if (frames > 0) stay(row, tries, frames - 1);
-  });
-}
-
-/**
- * The focus goes to the cursor row of the list or tree of the page that opened, once it is there; after half a second to what stands
- * in its place: an empty list, the search field, else the page title.
- */
-function focusMain(tries = 30) {
-  requestAnimationFrame(() => {
-    // While the palette is still there it keeps the focus to itself.
-    if (dialogOpen(true) && tries > 0) return focusMain(tries - 1);
-    const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"]');
-    if (row) {
-      row.focus();
-      return stay(row, tries);
-    }
-    if (tries > 0) return focusMain(tries - 1);
-    if (focusList(null)) return;
-    const title = document.querySelector<HTMLElement>('main h1');
-    if (title) title.tabIndex = -1;
-    title?.focus();
-  });
-}
 
 /** Watches for half a second whether the focused row leaves the view, and then puts the focus on the list. */
 function recoverFocus(frames = 30) {
@@ -241,6 +212,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const goTo: Entry[] = [
     ...(view && view !== 'roadmap' ? [action('go.as-roadmap', Map, switchView('roadmap'))] : []),
     ...(view && view !== 'list' ? [action('go.as-list', Table2, switchView('list'))] : []),
+    ...(view && view !== 'board' ? [action('go.as-board', SquareKanban, switchView('board'))] : []),
     ...(view !== 'waves' && scoped ? [action('go.as-waves', Waves, switchView('waves'))] : []),
     ...(onPage ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),

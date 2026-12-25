@@ -1,0 +1,80 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './board-list.stories';
+
+<Meta of={Stories} />
+
+# BoardList
+
+## Purpose
+
+The Board on a window below 48rem: one status at a time. A desk and a tablet get BoardGrid.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  BoardList["BoardList (Molecule)"]:::self
+  BoardCard["BoardCard (Molecule)"]
+  BoardCard -->|"tabbable=true, placed=true"| BoardList
+  BoardFoot["BoardFoot (Molecule)"]
+  BoardFoot --> BoardList
+  Button["Button (Atom)"]
+  Button -->|"label=More statuses, appearance=outline"| BoardList
+  Section["Section (Molecule)"]
+  Section -->|"level=view"| BoardList
+  Stack["Stack (Layout)"]
+  Stack -->|"align=start"| BoardList
+  Text["Text (Atom)"]
+  Text -->|"variant=body"| BoardList
+  ToggleGroup["ToggleGroup (Molecule)"]
+  ToggleGroup -->|"label=Status"| BoardList
+  ItemBoard["ItemBoard (Organism)"]
+  BoardList --> ItemBoard
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+A strip of all statuses with their counts picks one and scrolls sideways; the pressed one comes into view. The pick ends when the view is left. The cards keep their height, menu and cap. The page scrolls, not a box of its own. Only the cards in view of the window are in the DOM, with the current card, its neighbours and the open one, so a long column stays cheap on a change. A status without cards says so and offers the first one that has some. Nothing is dragged.
+
+## Variants
+
+### Lanes
+
+#### Purpose
+
+A grouped board.
+
+#### Preview
+
+<Canvas of={Stories.varLanes} />
+
+#### Decisions & Information
+
+One section per lane with cards of the picked status; a phone has no lane heads and no folds. A finished cell shows 3 cards and "N more".
+
+## States
+
+None.
+
+## Accessibility
+
+A group “Status” of buttons with `aria-pressed`, one tab stop with the arrow keys; the cards are a list named by status and count, each title and menu a stop of its own.
+
+<Canvas of={Stories.interactionPick} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

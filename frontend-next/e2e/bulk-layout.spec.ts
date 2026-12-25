@@ -53,7 +53,7 @@ test.describe('the bar and the list', () => {
 
   test('a narrow list keeps the bar on one line: the last menus go into "More" and work from there', async ({ lif, app }) => {
     const id = await lif.create('Nw A', { status: 'todo' });
-    await app.page.setViewportSize({ width: 1024, height: 800 });
+    await app.page.setViewportSize({ width: 1110, height: 800 });
     await app.goto('/items');
     // The docked drawer takes its room from the list.
     await app.items.row('Nw A').click();
@@ -177,7 +177,7 @@ test.describe('the bar in a narrow list', () => {
 
   test('count and result are never cut; what a new parent adds lies over the list', async ({ app }) => {
     // Not even the result fits the bar here: it stands over the list too.
-    await app.page.setViewportSize({ width: 1024, height: 800 });
+    await app.page.setViewportSize({ width: 1110, height: 800 });
     const title = 'A new parent with a title far too long for the one line of the bar';
     await app.bulk.more().click();
     await app.page.getByRole('button', { name: 'Parent', exact: true }).click();
@@ -203,7 +203,7 @@ test.describe('the bar in a narrow list', () => {
   });
 
   test('a result line that lies over the column header can be dismissed', async ({ app }) => {
-    await app.page.setViewportSize({ width: 1024, height: 800 });
+    await app.page.setViewportSize({ width: 1110, height: 800 });
     await app.bulk.more().click();
     await app.page.getByRole('button', { name: 'Priority', exact: true }).click();
     await app.bulk.choice('high').click();
@@ -303,7 +303,8 @@ test.describe('a stale list', () => {
 });
 
 test.describe('the bar beside a drawer on the narrowest desk', () => {
-  test.use({ viewport: { width: 768, height: 900 } });
+  // The narrowest window that docks the drawer beside the table, with the collapsed navigation.
+  test.use({ viewport: { width: 910, height: 900 } });
 
   test('nothing of the bar leaves the room of the toolbar it replaces', async ({ lif, app }) => {
     await lif.create('Nd A', { status: 'todo' });

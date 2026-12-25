@@ -73,6 +73,7 @@ const MENU_LABELS: Pick<DataTableLabels, MenuLabelKey> = {
   sortDescending: "Descending",
   sortThen: "Then sort by this column",
   sortClear: "Remove sort",
+  sortFull: `At most ${MAX_SORT} sort keys.`,
   filter: (title) => `Filter ${title}`,
   noValue: "No value",
   hideColumn: "Hide column",
@@ -103,6 +104,8 @@ export function HeaderPopup<T>({
   const labels = useMemo<DataTableLabels>(() => ({ ...MENU_LABELS, ...given }) as DataTableLabels, [given])
   // The radio shows a direction only when this column is the sole key; as one of several keys it has none, so a pick always applies.
   const direction = view.sort.length === 1 && sort.desc !== null ? (sort.desc ? "desc" : "asc") : ""
+  const full = sort.desc === null && view.sort.length >= MAX_SORT
+  const fullId = useId()
   return (
     <MenuPopup {...popup} align="start">
       <Menu.Group>
@@ -118,11 +121,22 @@ export function HeaderPopup<T>({
           </Menu.RadioItem>
         </Menu.RadioGroup>
         <Menu.Item
-          className={cn(ITEM, "pl-8")}
-          disabled={sort.desc === null && view.sort.length >= MAX_SORT}
+          className={cn(ITEM, "pl-8", full && "py-1")}
+          disabled={full}
+          aria-label={full ? labels.sortThen : undefined}
+          aria-describedby={full ? fullId : undefined}
           onClick={() => onView(withSortThen(view, column.id))}
         >
-          {labels.sortThen}
+          {full ? (
+            <span className="grid">
+              {labels.sortThen}
+              <span id={fullId} className="text-xs text-text-muted">
+                {labels.sortFull}
+              </span>
+            </span>
+          ) : (
+            labels.sortThen
+          )}
         </Menu.Item>
         {sort.desc !== null && (
           <Menu.Item className={cn(ITEM, "pl-8")} onClick={() => onView(withSortOnly(view, column.id, null))}>

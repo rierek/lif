@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DescriptionItem, DescriptionList } from '@/components/ui/description-list';
 import { DetailGrid } from '@/components/ui/detail-grid';
@@ -169,7 +170,19 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
         )
       }
       main={[
-        error && <Alert key="error">The item could not be loaded: {error.message}</Alert>,
+        error && (
+          <Alert
+            key="error"
+            appearance="banner"
+            actions={
+              <Button appearance="outline" onClick={detail.refetch}>
+                Try again
+              </Button>
+            }
+          >
+            The item could not be loaded: {error.message}
+          </Alert>
+        ),
         missing && <Alert key="missing">This item does not exist.</Alert>,
         !data && !error && (
           <Text key="loading" variant="body" role="status">

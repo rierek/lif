@@ -60,4 +60,20 @@ test.describe('the drawer while the server is away', () => {
     await expect(page.getByText('The body of Beta.')).toBeVisible({ timeout: 20_000 });
     await expect(failed).toHaveCount(0);
   });
+
+  test('a dialog that could not load does not open by itself on the return', async ({ page, app, lif }) => {
+    await page.route((url) => url.pathname.includes('/assets/help-dialog-'), (route) => route.abort('connectionrefused'));
+    await app.goto('/items');
+    await expect(app.items.row('Offline Alpha')).toBeVisible();
+    await lif.stopServer();
+    await expect(page.getByTestId('connection')).toContainText('Stale');
+    await page.keyboard.press('?');
+    await expect(page.getByRole('alert').filter({ hasText: 'A part of the page could not be loaded.' }).first()).toBeVisible();
+    await page.unrouteAll();
+    await lif.startServer();
+    await expect(page.getByTestId('connection')).toContainText('Live', { timeout: 20_000 });
+    // Time for a load on the return to arrive and draw.
+    await page.waitForTimeout(1000);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
 });

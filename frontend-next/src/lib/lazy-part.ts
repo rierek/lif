@@ -5,9 +5,10 @@ import { connection } from '@/lib/client';
 /**
  * `React.lazy` for every part that loads on demand. A part whose code does not arrive shows `LoadFailed` in its place (or what
  * `inPlace` draws); without this the error would take the whole page down. The error is logged, also the one of a module that threw
- * while it loaded. Once the connection is live again the part loads by itself and takes that place; `again` does the same on demand.
+ * while it loaded. A part with an `inPlace` (the drawer) also loads by itself once the connection is live again, and `again` does the
+ * same on demand. No other part does: a dialog would open with nobody waiting for it.
  */
-export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>, inPlace: (props: P, again: () => Promise<void>) => ReactNode = () => createElement(LoadFailed)) {
+export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>, inPlace?: (props: P, again: () => Promise<void>) => ReactNode) {
   let failed = false;
   /** Stops the wait for the connection. */
   let stop: (() => void) | undefined;
@@ -35,11 +36,12 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
         (error: unknown) => {
           console.error(error);
           failed = true;
-          stop ??= connection.subscribe(() => {
-            if (connection.getState() === 'live') void again();
-          });
+          if (inPlace)
+            stop ??= connection.subscribe(() => {
+              if (connection.getState() === 'live') void again();
+            });
           listeners.forEach((listener) => listener());
-          return { default: ((props: P) => inPlace(props, again)) as ComponentType<P> };
+          return { default: (inPlace ? (props: P) => inPlace(props, again) : LoadFailed) as ComponentType<P> };
         }
       )
     );

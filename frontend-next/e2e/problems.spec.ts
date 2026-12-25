@@ -39,8 +39,10 @@ const open = async (app: App) => {
   await expect(app.page.getByRole('heading', { level: 1, name: 'Problems' })).toBeVisible();
 };
 
+const PREFIX = 'lif:\n  path: .lif\n  prefix: demo-\n  id_length: 4\n  default_status: todo\n  default_type: task\n';
+
 // The files of the specs carry `demo-` IDs: another prefix in the configuration would be a finding of its own.
-test.use({ lifConfigExtra: 'lif:\n  path: .lif\n  prefix: demo-\n  id_length: 4\n  default_status: todo\n  default_type: task\n' });
+test.use({ lifConfigExtra: PREFIX });
 
 test.describe('problems page', () => {
   test('the navigation lists Problems between Archive and Trash, with the errors counted and nothing at 0', async ({ lif, app, page }) => {
@@ -193,6 +195,19 @@ test.describe('problems page', () => {
     const blocked = row(page, 'demo-c2').filter({ hasText: 'This also holds' });
     await expect(blocked.getByRole('button', { name: /^Remove link/ })).toBeDisabled();
     await expect(blocked).toContainText('cannot be read. Resolve it first, see Files.');
+  });
+
+  test.describe('with a required field', () => {
+    test.use({ lifConfigExtra: `${PREFIX}  require_fields_on:\n    completed: [summary]\n` });
+
+    test('"Edit" of an archived item is off and says why', async ({ lif, app, page }) => {
+    put(lif, 'demo-d', { title: 'Old export', status: 'completed' });
+    await lif.waitCount(1);
+    await lif.graphql('mutation { archiveItem(id: "demo-d") }');
+    await open(app);
+    await expect(row(page, 'summary').getByRole('button', { name: /^Edit/ })).toBeDisabled();
+    await expect(row(page, 'summary')).toContainText('is archived. Unarchive it to change it.');
+  });
   });
 
   test('a change on disk since the page read the item: nothing is written and the page says so', async ({ lif, app, page }) => {

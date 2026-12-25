@@ -44,7 +44,7 @@ export function FindingGroup({ group, problems, nav, writesOff, offOf, saving, o
     if (way?.kind === 'unlink') return offLink(way.link);
     // With every link of a loop held, the row says why before the menu opens.
     if (way?.kind === 'loop') return way.links.every(offLink) ? offLink(way.links[0]!) : undefined;
-    return way?.kind === 'tag' || way?.kind === 'unparent' ? offOf(way.id) : undefined;
+    return way?.kind === 'tag' || way?.kind === 'unparent' || way?.kind === 'edit' ? offOf(way.id) : undefined;
   };
   return (
     <div className="@container">

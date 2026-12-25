@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ItemDeleteInfoDocument, type ItemDeleteInfoQuery } from '@/graphql/writes/generated';
 import { client } from '@/lib/client';
-import { ConflictError } from '@/lib/mutate';
+import { ConflictError, PartialWriteError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 
 /** What a delete of the item changes: the item with its etag, the items that link to it and its attachments. */
@@ -34,7 +34,7 @@ export interface ItemDelete {
  * The delete of one item. It asks the server once for what the delete changes (links, attachments) and for the etag, and sends
  * `deleteItem` with that etag. A conflict keeps the state, says so and asks the server again.
  */
-export function useItemDelete(id: string, onDeleted: (item: { id: string; title: string }) => void): ItemDelete {
+export function useItemDelete(id: string, onDeleted: (item: { id: string; title: string; failed?: string }) => void): ItemDelete {
   const [info, setInfo] = useState<DeleteInfo | null>(null);
   const [asked, setAsked] = useState(0);
   const [conflict, setConflict] = useState(false);
@@ -57,19 +57,25 @@ export function useItemDelete(id: string, onDeleted: (item: { id: string; title:
     setBusy(true);
     setConflict(false);
     setError(null);
+    let failed: string | undefined;
     try {
       await mutator.deleteItem(id, info.etag);
-      onDeleted({ id, title: info.title });
     } catch (failure) {
-      if (failure instanceof ConflictError) {
-        setConflict(true);
-        setInfo(null);
-        setAsked((n) => n + 1);
-      } else {
-        setError(messageOf(failure));
+      // The item is in the trash all the same: a delete that went through, with something to tell.
+      if (failure instanceof PartialWriteError) failed = failure.message;
+      else {
+        if (failure instanceof ConflictError) {
+          setConflict(true);
+          setInfo(null);
+          setAsked((n) => n + 1);
+        } else {
+          setError(messageOf(failure));
+        }
+        setBusy(false);
+        return;
       }
-      setBusy(false);
     }
+    onDeleted({ id, title: info.title, failed });
   }, [id, info, busy, onDeleted]);
 
   return { info, error, conflict, busy, confirm };

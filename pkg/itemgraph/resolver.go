@@ -1,6 +1,7 @@
 package itemgraph
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sync/atomic"
@@ -266,7 +267,8 @@ func (r *CoreResolver) projectRemovals(id string, edges []itemcore.BlockingEdge,
 }
 
 // checkReadable refuses an update of item id that removes the edges removed
-// when a file it would write cannot be read.
+// when a file it would write cannot be read, or when a target is a short ID of
+// more than one item and does not stand in the item's list as written.
 func (r *CoreResolver) checkReadable(id string, removed []itemcore.BlockingEdge, skip map[string]bool) error {
 	if err := r.Core.CheckReadable(id); err != nil {
 		return err
@@ -277,6 +279,18 @@ func (r *CoreResolver) checkReadable(id string, removed []itemcore.BlockingEdge,
 			other = e.Blocker
 		}
 		b, err := r.Core.Get(other)
+		var ambiguous *itemcore.AmbiguousIDError
+		if errors.As(err, &ambiguous) {
+			if own, ownErr := r.Core.Get(id); ownErr == nil {
+				list := own.Blocking
+				if e.Waiting == id {
+					list = own.BlockedBy
+				}
+				if !slices.Contains(list, other) {
+					return err
+				}
+			}
+		}
 		if skip[other] || err != nil {
 			continue
 		}

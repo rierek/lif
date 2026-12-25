@@ -83,6 +83,18 @@ func (c *Core) resolveIDLocked(id string) (string, error) {
 	return "", &AmbiguousIDError{ID: id, Matches: matches}
 }
 
+// PartialWriteError is the failure of a step that follows the write of an
+// item: the write is done, so the call must not be repeated as it was made.
+// Item is the item as written, nil after a delete.
+type PartialWriteError struct {
+	Item *item.Item
+	Err  error
+}
+
+func (e *PartialWriteError) Error() string { return e.Err.Error() }
+
+func (e *PartialWriteError) Unwrap() error { return e.Err }
+
 // ETagMismatchError is returned when an ETag validation fails.
 // This allows callers to distinguish concurrency conflicts from other errors.
 // Current is empty when there is no file to take an etag from: another process
@@ -1742,7 +1754,9 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 //
 // The files move first and the links go second. The trash record names every
 // link before the move, so a failure while the links go leaves a delete that
-// Restore repairs.
+// Restore repairs. Once they are gone the record says what the files of the
+// linking items held, which another process may have changed since this one
+// read them.
 func (c *Core) Delete(id string, ifMatch *string) error {
 	c.mu.Lock()
 	events := c.dropGoneWorktreesLocked()
@@ -1824,8 +1838,12 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 		}
 	}
 
-	if _, err := c.removeLinksToLocked(targetID); err != nil {
-		return targetID, fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)
+	_, found, err := c.removeLinksToLocked(targetID)
+	if werr := trashed.correctLinks(found); werr != nil {
+		c.logWarn("failed to update the trash record of %s: %v", targetID, werr)
+	}
+	if err != nil {
+		return targetID, &PartialWriteError{Err: fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)}
 	}
 	return targetID, nil
 }

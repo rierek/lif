@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DependencyBarState } from '@/components/waves/dependency-bar';
 import { WRITES_OFF } from '@/lib/connection';
 import { heldBack } from '@/lib/held-back';
-import { ConflictError, NoAnswerError, WriteError } from '@/lib/mutate';
+import { ConflictError, mayBeWritten, NoAnswerError, WriteError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { addNotice } from '@/lib/notices';
 import { duplicateOf, loopOf } from '@/lib/refusal';
@@ -200,7 +200,11 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
           const way = [...new Set(loop.path)].map((id) => `“${titleOf(id)}”`).join(', ');
           no(`“${a}” already waits for “${b}” (${way}). Remove one of these links first.${loop.note ? ` Note: ${loop.note}.` : ''}`, { path: loop.path, back: b });
         }
-        else no((error as Error).message);
+        else {
+          no((error as Error).message);
+          // Written in part: the next try needs what the files hold now.
+          if (mayBeWritten(error)) await now.current.refresh();
+        }
       }
     } finally {
       busy.current = false;
@@ -224,7 +228,7 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
       tell(sentence(OTHER[change], arrow, titles, next));
       focusCard(arrow.to, was);
     } catch (error) {
-      if (error instanceof NoAnswerError) tell(error.message);
+      if (mayBeWritten(error)) tell((error as Error).message);
       else tell(`Nothing was undone. ${error instanceof ConflictError ? `“${titles[1]}” changed since.` : (error as Error).message}`);
       await now.current.refresh();
     } finally {

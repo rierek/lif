@@ -10,8 +10,8 @@ export function targetAt(from: Element | null, open: readonly string[] | undefin
   return targetOf({
     drawerFocus: from?.closest('[data-swipe-direction]') ? top : null,
     checked,
-    // A card of an archived child is not in the store: it is on the board all the same.
-    rowFocus: at && (rows.has(at) || from?.closest('[data-wave-card]')) ? at : null,
+    // A card of an archived child is not in the store: it is on the board all the same. So is a row of the Archive view, which marks itself.
+    rowFocus: at && (rows.has(at) || from?.closest('[data-wave-card], [data-archive-view]')) ? at : null,
     drawer: top
   });
 }

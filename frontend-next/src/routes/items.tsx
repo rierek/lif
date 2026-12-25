@@ -129,10 +129,11 @@ export function ItemsPage() {
     setChecked(NONE);
   }
 
-  // Complete, Scrap and Delete: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog, and after a delete offers Undo.
+  // Complete, Scrap, Delete, Archive and Unarchive: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog or writes,
+  // and offers Undo after a delete or a move.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
-  const asking = (kind: ItemAsk['kind']) => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
-  // Why an open item takes no Complete or Scrap now (its conflict, its form with changes): its sheet says, both menus read it.
+  const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
+  // Why an item takes no Complete, Scrap or move now (its conflict, its form with changes, a move on its way): its sheet and the flow say, the menus read it.
   const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
   const reportOff = useCallback(
     (id: string, off: string | null) =>
@@ -157,7 +158,17 @@ export function ItemsPage() {
       {!short && 'New item'}
     </Button>
   );
-  const verbs = { copy: copyItems, waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)), complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
+  const verbs = {
+    copy: copyItems,
+    waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)),
+    complete: asking('complete'),
+    scrap: asking('scrap'),
+    remove: asking('delete'),
+    archive: (id: string, opener: HTMLElement | null) => setAsk({ kind: 'archive', ids: [id], opener }),
+    unarchive: (id: string, opener: HTMLElement | null, title?: string) => setAsk({ kind: 'unarchive', id, title, opener }),
+    create: newItem,
+    itemOff: (id: string) => offs.get(id)
+  };
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
   // another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
@@ -303,7 +314,7 @@ export function ItemsPage() {
           <Announce>{checked.size > 0 && `${checked.size} selected`}</Announce>
           {ask && (
             <Suspense fallback={null}>
-              <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} />
+              <ItemActionFlow ask={ask} path={sheet.path} onKeep={sheet.keep} onItemOff={reportOff} />
             </Suspense>
           )}
         </Stack>

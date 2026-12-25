@@ -5,7 +5,7 @@ import { CopyByHandDialog } from '@/components/item/copy-by-hand-dialog';
 import { CopyHint } from '@/components/item/copy-hint';
 import { Toast } from '@/components/ui/toast';
 import { MESSAGES_ID } from '@/components/ui/toast-region';
-import { CopyFormat, CopyTextDocument } from '@/graphql/writes/generated';
+import { CopyFormat, CopyTextDocument, ItemStateDocument } from '@/graphql/writes/generated';
 import { targetAt } from '@/lib/action-target';
 import { client } from '@/lib/client';
 import { copyItems } from '@/lib/copy';
@@ -44,18 +44,23 @@ const NO_ANSWER = 'The server did not answer';
 export async function copyText(ids: readonly string[], format: CopyId): Promise<string> {
   if (format === 'copy.link') {
     const { rows } = liveStore.getSnapshot();
-    const gone = ids.find((id) => !rows.has(id));
-    if (gone) throw new Error(`${gone}: item not found`);
+    // An item the list does not hold may be archived: its address still opens it.
+    for (const id of ids.filter((id) => !rows.has(id))) {
+      const { item } = await answered(client.query(ItemStateDocument, { id }, { requestPolicy: 'network-only' }).toPromise());
+      if (!item) throw new Error(`${id}: item not found`);
+    }
     return ids.map((id) => apiUrl(`items?item=${encodeURIComponent(id)}`)).join('\n');
   }
+  return (await answered(client.query(CopyTextDocument, { ids: [...ids], format: FORMATS[format] }, { requestPolicy: 'network-only' }).toPromise())).copyText;
+}
+
+/** The data of a query, or the reason there is none: the server's words, or that it did not answer in time. */
+async function answered<Data>(query: Promise<{ data?: Data; error?: { graphQLErrors: readonly { message: string }[] } }>): Promise<Data> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(NO_ANSWER)), ANSWER_MS)));
-  const { data, error } = await Promise.race([
-    client.query(CopyTextDocument, { ids: [...ids], format: FORMATS[format] }, { requestPolicy: 'network-only' }).toPromise(),
-    late
-  ]).finally(() => clearTimeout(timer));
+  const { data, error } = await Promise.race([query, late]).finally(() => clearTimeout(timer));
   if (error || !data) throw new Error(error?.graphQLErrors[0]?.message ?? NO_ANSWER);
-  return data.copyText;
+  return data;
 }
 
 type Chord = { of: string; formats: readonly { second: string; label: string }[] };

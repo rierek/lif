@@ -1,5 +1,5 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { Check, CircleCheckBig, CircleDashed, CircleX, Copy, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Waves, Workflow, type LucideIcon } from 'lucide-react';
+import { Archive, ArchiveRestore, Check, CircleCheckBig, CircleDashed, CircleX, Copy, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Waves, Workflow, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { CommandPaletteRow, CommandPaletteStep } from '@/components/command-palette/command-palette';
 import { tagOptions } from '@/components/find/facet-state';
@@ -11,10 +11,11 @@ import { Icon } from '@/components/ui/icon';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import type { ItemFilter } from '@/graphql/writes/generated';
+import { useArchivedTarget } from '@/lib/use-archived-target';
 import { WRITES_OFF } from '@/lib/connection';
 import { requestEdit } from '@/lib/edit-request';
 import { heldBack } from '@/lib/held-back';
-import { allowed, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
+import { allowed, ARCHIVED_REASON, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
 import { matches, shortTitle } from '@/lib/palette';
@@ -62,8 +63,8 @@ type PaletteItemProps = {
   close: () => void;
   /** Close the palette because `to` takes the person elsewhere; `focus` runs once it is there. */
   leave: (to: () => Promise<void> | void, focus?: () => void) => void;
-  /** Ask for Complete, Scrap or Delete: the existing dialog opens. */
-  ask: (kind: ItemAsk['kind'], id: string) => void;
+  /** Ask for Complete, Scrap, Delete, Archive or Unarchive: the flow of the item menus takes it. `title` names an archived item. */
+  ask: (kind: ItemAsk['kind'], id: string, title?: string) => void;
   say: (said: Said) => void;
   onItems: boolean;
   search: Record<string, unknown> & { item?: readonly string[] };
@@ -95,6 +96,9 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const { rows: all } = useSnapshot();
   const id = target.kind === 'item' ? target.id : '';
   const item: Row | undefined = all.get(id);
+  // An archived item (in a drawer, on a card of Waves) is in no list: the server says what it is.
+  const outside = useArchivedTarget(open && !item ? id : '');
+  const kept = item ? undefined : outside.item;
   /** The write of the palette that is on its way, also after it was closed: its row says so and no other one writes. */
   const [sent, setSent] = useState<{ id: string; row: string } | null>(null);
   const [refusal, setRefusal] = useState<{ message: string; again?: () => void } | null>(null);
@@ -148,8 +152,13 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const taken = useSyncExternalStore(itemWriter.subscribe, () => (id ? heldBack(id) : undefined));
   const unsaved = saving ? undefined : taken;
   const blocked = connection !== 'live' ? WRITES_OFF[connection] : unsaved;
-  const archived = item ? workflow.status(item.status).archive : false;
-  const facts: ItemFacts = { status: item?.status ?? '', archived, container: scopableIds(all.values()).has(id) };
+  const subject = item ?? kept;
+  const facts: ItemFacts = {
+    status: subject?.status ?? '',
+    finished: subject ? workflow.status(subject.status).archive : false,
+    archived: kept !== undefined,
+    container: (kept?.children.length ?? 0) > 0 || scopableIds(all.values()).has(id)
+  };
 
   /** A row that writes: off while nothing can be written (the reason stands once above), and while a write runs. */
   const writes = (entry: Entry): Entry => {
@@ -196,8 +205,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     });
   };
 
-  // The item of a step went away: the step ends and the list filters again.
-  const gone = step !== null && !item;
+  // The item of a step went away: the step ends and the list filters again. An archived item has the one step Copy.
+  const gone = step !== null && !item && !(kept && step === 'copy');
   useEffect(() => {
     if (gone) setStep(null);
   }, [gone, setStep]);
@@ -232,20 +241,31 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         writes(row('item.scrap', CircleX, () => leave(() => ask('scrap', id)), refused('item.scrap'))),
         row('item.copy', Copy, toStep('copy'), { keyHint: 'y' }),
         row('copy.id', Copy, copy),
+        writes(row('item.archive', Archive, () => leave(() => ask('archive', id)), refused('item.archive'))),
         writes(row('item.delete', Trash2, () => leave(() => ask('delete', id))))
+      ]
+    : [];
+  /** What an archived item offers: it reads, and it comes back. */
+  const readOnly: Entry[] = kept
+    ? [
+        row('go.waves', Waves, () => leave(() => showWaves(router, id), focusMain), refused('go.waves')),
+        row('item.copy', Copy, toStep('copy'), { keyHint: 'y' }),
+        row('copy.id', Copy, copy),
+        writes(row('item.unarchive', ArchiveRestore, () => leave(() => ask('unarchive', id, kept.title))))
       ]
     : [];
 
   let line: string | undefined;
   if (target.kind === 'none') line = noItem(false);
-  else if (!item) line = 'This item is gone.';
+  else if (!subject) line = outside.line;
 
   // Without a target the group is one line; its actions are still found by name, off with the reason.
-  const listed: InteractionId[] = ['item.scope', 'go.waves', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.delete'];
+  const listed: InteractionId[] = ['item.scope', 'go.waves', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.archive', 'item.unarchive', 'item.delete'];
   const typedReason = target.kind === 'none' ? noItem(true) : line;
   // Off and found by its name, an action holds the active place: Enter must not run a lesser match in its stead.
   const held = (entry: Entry): Entry => (entry.off ? { ...entry, hold: true } : entry);
-  const absent: Entry[] = line ? listed.map((action) => held(row(action, Workflow, () => {}, { off: typedReason }))) : [];
+  const off = (action: InteractionId, reason: string | undefined) => held(row(action, Workflow, () => {}, { off: reason }));
+  const absent: Entry[] = line ? listed.map((action) => off(action, typedReason)) : [];
 
   const findable = (query: string): Entry[] => {
     if (line) return absent;
@@ -253,17 +273,20 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       query.length < 2
         ? []
         : (['status', 'type', 'priority'] as const).flatMap((field) => valuesOf(field).map((value) => valueRow(field, value, `${interaction(`item.${field}`).label}: ${value}`)));
-    return [...actions.map(held), ...values, ...(query.length < 2 ? [] : copyRows([id], close))];
+    // The writes an archived item has no use for are still found by name, off with the reason.
+    const rows = kept ? [...readOnly, ...listed.filter((action) => !readOnly.some((entry) => entry.id === action) && action !== 'item.archive').map((action) => off(action, ARCHIVED_REASON))] : actions;
+    return [...rows.map(held), ...values, ...(query.length < 2 ? [] : copyRows([id], close))];
   };
 
   let view: PaletteItem['view'];
-  if (step && item) {
+  const fits = (name: string) => matches(text, name);
+  if (step === 'copy' && subject) {
+    const label = interaction('item.copy').label;
+    const rows = copyRows([id], close).filter((entry) => fits(entry.name));
+    view = { step: { id: step, label, placeholder: 'Choose a format' }, heading: label, rows, empty: rows.length ? undefined : `No format matches “${text}”.` };
+  } else if (step && step !== 'copy' && item) {
     const label = interaction(`item.${step}`).label;
-    const fits = (name: string) => matches(text, name);
-    if (step === 'copy') {
-      const rows = copyRows([id], close).filter((entry) => fits(entry.name));
-      view = { step: { id: step, label, placeholder: 'Choose a format' }, heading: label, rows, empty: rows.length ? undefined : `No format matches “${text}”.` };
-    } else if (step === 'status' || step === 'type' || step === 'priority') {
+    if (step === 'status' || step === 'type' || step === 'priority') {
       const rows = valuesOf(step).filter(fits).map((value) => valueRow(step, value, value));
       view = {
         step: { id: step, label, placeholder: `Choose a ${step}`, activeRowId: `${step}:${item[step]}` },
@@ -323,23 +346,24 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   }
 
   const context =
-    target.kind === 'item' && item ? (
+    target.kind === 'item' && subject ? (
       <Stack gap={1}>
         <Stack direction="row" gap={2} align="center">
           <Text variant="meta" nowrap>
             Acts on
           </Text>
-          <StatusLabel status={item.status} decorative />
-          <Text variant="label" clamp title={item.title}>
-            {item.title}
+          <StatusLabel status={subject.status} decorative />
+          <Text variant="label" clamp title={subject.title}>
+            {subject.title}
           </Text>
           {/* A phone has no room for the ID beside the title, as in the search hits. */}
           {!phone && (
             <Text variant="meta" nowrap>
-              {item.id}
+              {subject.id}
             </Text>
           )}
         </Stack>
+        {kept && <Text variant="meta">{ARCHIVED_REASON}</Text>}
         {blocked && <Text variant="meta">{blocked}</Text>}
       </Stack>
     ) : undefined;
@@ -360,7 +384,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   ) : undefined;
 
   return {
-    rows: line ? [{ id: 'item:none', name: line, off: true }] : actions,
+    rows: line ? [{ id: 'item:none', name: line, off: true }] : kept ? readOnly : actions,
     findable,
     context,
     notice,

@@ -18,7 +18,31 @@ describe('itemActions', () => {
   });
 
   it('offers no Complete and no Scrap for an item in an archive status', () => {
-    expect(itemActions('a', { ...all(), archived: true }).map((a) => a.id)).toEqual(['item.edit', 'item.scope', 'item.delete']);
+    expect(itemActions('a', { ...all(), finished: true }).map((a) => a.id)).toEqual(['item.edit', 'item.scope', 'item.delete']);
+  });
+
+  const moves = () => ({ ...all(), waves: vi.fn(), copy: vi.fn(), create: vi.fn(), archive: vi.fn(), unarchive: vi.fn() });
+  const ids = (verbs: Parameters<typeof itemActions>[1]) => itemActions('a', verbs).map((a) => a.id);
+
+  it('offers Archive right before Delete to a finished item only', () => {
+    expect(ids(moves())).toEqual(['item.edit', 'item.scope', 'go.waves', 'item.complete', 'item.scrap', 'item.copy', 'item.create', 'item.delete']);
+    expect(ids({ ...moves(), finished: true })).toEqual(['item.edit', 'item.scope', 'go.waves', 'item.copy', 'item.archive', 'item.delete']);
+    // "Copy N selected" stays directly before Delete, Archive before it.
+    expect(ids({ ...moves(), finished: true, selected: ['a', 'b'] }).slice(-3)).toEqual(['item.archive', 'item.copy', 'item.delete']);
+  });
+
+  it('gives an archived item Show waves, Copy and Unarchive, and nothing that edits or deletes it', () => {
+    expect(ids({ ...moves(), finished: true, archived: true })).toEqual(['go.waves', 'item.copy', 'item.unarchive']);
+  });
+
+  it('turns Archive and Unarchive off with the reason of the connection or of the item', () => {
+    for (const archived of [false, true]) {
+      const move = archived ? 'item.unarchive' : 'item.archive';
+      const off = (verbs: Parameters<typeof itemActions>[1]) => itemActions('a', { ...moves(), finished: true, archived, ...verbs }).find((a) => a.id === move)!.disabled;
+      expect(off({ connection: 'stale' }), move).toBe('The list may be out of date. Changes are paused.');
+      expect(off({ itemOff: () => 'Saving…' }), move).toBe('Saving…');
+      expect(off({}), move).toBeUndefined();
+    }
   });
 
   it('hands the menu button to the host when a dialog verb runs', () => {
@@ -93,12 +117,17 @@ describe('interaction map', () => {
   });
 
   it('gives the reason of the sheet for an item an action does not fit', () => {
-    const done = { status: 'completed', archived: true, container: false };
+    const done = { status: 'completed', finished: true, container: false };
     expect(allowed('item.scope', done)).toBe('This item has no children.');
     expect(allowed('item.complete', done)).toBe('This item is already completed.');
     expect(allowed('item.scrap', { ...done, status: 'scrapped' })).toBe('This item is already scrapped.');
     expect(allowed('item.delete', done)).toBe(true);
-    expect(allowed('item.complete', { status: 'todo', archived: false, container: true })).toBe(true);
+    expect(allowed('item.archive', done)).toBe(true);
+    const open = { status: 'todo', finished: false, container: true };
+    expect(allowed('item.complete', open)).toBe(true);
+    expect(allowed('item.archive', open)).toBe('Only finished items can be archived.');
+    expect(allowed('item.edit', { ...done, archived: true })).toBe('This item is archived. Unarchive it to change it.');
+    expect(allowed('copy.id', { ...done, archived: true })).toBe(true);
   });
 
   it('says from the configuration that a type takes no parent', () => {

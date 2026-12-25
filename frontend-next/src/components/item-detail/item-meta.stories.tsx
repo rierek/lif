@@ -24,12 +24,3 @@ export const Default: Story = {
     await expect(within(line).getByTestId('priority')).toHaveTextContent(row.priority);
   }
 };
-
-/** The whole head where no header names the item (an archived item): the line, the title as an `h2`, the tags. */
-export const varTitle: Story = {
-  args: { title: row.title },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('heading', { level: 2, name: row.title })).toBeVisible();
-    await expect(within(canvasElement).getByRole('list', { name: 'Tags' })).toBeVisible();
-  }
-};

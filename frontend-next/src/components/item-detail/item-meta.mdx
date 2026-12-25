@@ -9,7 +9,7 @@ import * as Stories from './item-meta.stories';
 
 The quiet line under an item's title: the id (a button that copies it), then status, type and priority.
 
-The side sheet header shows it (`ItemHeaderMeta`); ItemContent shows it with the title for an archived item.
+The side sheet header shows it, for a live and for an archived item.
 
 ## Preview
 
@@ -30,14 +30,10 @@ flowchart LR
   CopyButton -->|"what=the id"| ItemMeta
   PriorityLabel["PriorityLabel (Molecule)"]
   PriorityLabel -->|"salient=true"| ItemMeta
-  TagList["TagList (Molecule)"]
-  TagList --> ItemMeta
   Text["Text (Atom)"]
-  Text -->|"variant=meta, aria-hidden=true, variant=heading"| ItemMeta
+  Text -->|"variant=meta, aria-hidden=true"| ItemMeta
   TypeGlyph["TypeGlyph (Molecule)"]
   TypeGlyph --> ItemMeta
-  ItemContent["ItemContent (Organism)"]
-  ItemMeta --> ItemContent
   ItemSideSheet["ItemSideSheet (Organism)"]
   ItemMeta --> ItemSideSheet
   classDef self stroke-width:3px
@@ -48,27 +44,15 @@ flowchart LR
 ## Decisions & Information
 
 - Was `header-meta.tsx` (wave 6d); the id button is CopyButton now.
-- `title` adds the `h2` header an archived item needs, where the side sheet header cannot name it.
+- The head of an archived item is the side sheet's (beans-ld9i): the `title` variant that ItemContent showed is gone.
 
 ### Information
 
-With or without the title.
+With or without a row, with or without the menu.
 
 ## Variants
 
-### Title
-
-#### Purpose
-
-With the title as an `h2` above the line, where no header names the item (an archived item).
-
-#### Preview
-
-<Canvas of={Stories.varTitle} />
-
-#### Decisions & Information
-
-None recorded.
+None.
 
 ## States
 

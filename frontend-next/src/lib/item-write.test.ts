@@ -21,6 +21,7 @@ const row = (over: Partial<ItemRowFragment> = {}): ItemRowFragment => ({
   parentId: null,
   blockingIds: [],
   blockedByIds: [],
+  archived: false,
   ...over
 });
 

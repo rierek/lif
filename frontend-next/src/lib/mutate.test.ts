@@ -18,7 +18,8 @@ const row = (title: string, etag: string): ItemRowFragment => ({
   etag,
   parentId: null,
   blockingIds: [],
-  blockedByIds: []
+  blockedByIds: [],
+  archived: false
 });
 
 type Reply = { data?: Record<string, ItemRowFragment>; error?: CombinedError };

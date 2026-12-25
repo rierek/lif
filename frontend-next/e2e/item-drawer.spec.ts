@@ -218,8 +218,9 @@ test.describe('item drawer', () => {
 
     lif.run(['archive']);
     await expect(app.items.row(/Drawer Done/)).toHaveCount(0);
-    // The server keeps the item: no row names it any more, so the content does.
-    await expect(app.items.drawer().getByRole('heading', { level: 2, name: 'Drawer Done' })).toBeVisible();
+    // The server keeps the item: no row names it any more, so the head takes the answer about it.
+    await expect(app.items.drawer().getByText('Archived', { exact: true })).toBeVisible();
+    await expect(app.items.drawer().getByRole('heading', { name: 'Drawer Done' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 

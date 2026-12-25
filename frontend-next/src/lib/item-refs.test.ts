@@ -16,7 +16,8 @@ const row = (id: string, title: string, updatedAt = '2026-01-01T00:00:00Z'): Row
   etag: '1',
   parentId: null,
   blockingIds: [],
-  blockedByIds: []
+  blockedByIds: [],
+  archived: false
 });
 const byId = (...rows: Row[]) => new Map(rows.map((r) => [r.id, r]));
 

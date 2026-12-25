@@ -7,9 +7,14 @@ import { Text } from '@/components/ui/text';
 import { client, connection } from '@/lib/client';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
+import { itemActions } from '@/lib/interaction-core';
 import { useItemEdit } from '@/lib/use-item-edit';
+import { useWorkflow } from '@/lib/workflow';
 import { reset } from '@/testing/fake-client';
 import { items } from '@/testing/items';
+
+/** The sample, with one finished task moved into the archive. */
+const withArchived = items.map((row) => (row.id === 'demo-t006' ? { ...row, archived: true } : row));
 import { ItemContent } from './item-content';
 import { ItemSideSheet } from './item-side-sheet';
 
@@ -19,10 +24,11 @@ function Host({ id: first, docked, editing: startEditing = false }: { id: string
   // The host opens the item a link names, as the items page does: a link in the content changes the item the sheet shows.
   const [id, setId] = useState(first);
   const nav = { href: (to: string) => `#${to}`, open: setId, scope: () => {} };
-  const [open, setOpen] = useState(docked);
+  const [open, setOpen] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [dock, setDock] = useState<HTMLElement | null>(null);
   const edit = useItemEdit(id, editing, setEditing, { close: () => setOpen(false), stayed: () => {} });
+  const workflow = useWorkflow();
   const sheet = (
     <ItemSideSheet
       id={id}
@@ -35,6 +41,7 @@ function Host({ id: first, docked, editing: startEditing = false }: { id: string
       onClosed={() => {}}
       edit={edit}
       onEditingChange={setEditing}
+      actions={(row) => itemActions(id, { finished: workflow.status(row.status).archive, archived: row.archived, archive: () => {}, unarchive: () => {} })}
     >
       {(detail) => <ItemContent key={id} id={id} nav={nav} detail={detail} />}
     </ItemSideSheet>
@@ -101,6 +108,31 @@ export const stateItemUnknown: Story = {
   args: { id: 'demo-x999' },
   play: async () => {
     await expect(await screen.findByRole('heading', { name: 'demo-x999' })).toBeVisible();
+  }
+};
+
+/**
+ * An archived item is in no list: the head names it from the server's answer, with its status, the mark "Archived" and "Unarchive",
+ * and no control that edits it.
+ */
+export const stateArchived: Story = {
+  args: { id: 'demo-t006' },
+  beforeEach: () => reset(withArchived),
+  play: async () => {
+    const dialog = await screen.findByRole('dialog', { name: /Return focus to the row/ });
+    await expect(within(dialog).getByText('Archived')).toBeVisible();
+    await expect(within(dialog).getByRole('button', { name: 'Unarchive' })).toBeVisible();
+    await expect(within(dialog).queryByRole('button', { name: /^Status: / })).toBeNull();
+    await expect(within(dialog).queryByRole('button', { name: 'Edit item' })).toBeNull();
+  }
+};
+
+/** The phone's sheet of a finished item: the button "Archive" beside the status (the desk has the menu entry only). */
+export const stateFinishedPhone: Story = {
+  args: { id: 'demo-t006', docked: false },
+  globals: { viewport: { value: 'phone' } },
+  play: async () => {
+    await expect(await screen.findByRole('button', { name: 'Archive' })).toBeVisible();
   }
 };
 

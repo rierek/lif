@@ -190,7 +190,10 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     focusMain: phone && onItems && search.item?.length ? focusDrawer : focusMain,
     close,
     leave: go,
-    ask: (kind, id) => setAsked({ kind, id, opener: ask.from as HTMLElement | null }),
+    ask: (kind, id, title) => {
+      const opener = ask.from as HTMLElement | null;
+      setAsked(kind === 'archive' ? { kind, ids: [id], opener } : kind === 'unarchive' ? { kind, id, title, opener } : { kind, id, opener });
+    },
     say: tell,
     onItems,
     search,

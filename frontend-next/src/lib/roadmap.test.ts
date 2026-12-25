@@ -22,6 +22,7 @@ const row = (id: string, type: string, status: string, parentId: string | null =
   parentId,
   blockingIds: [],
   blockedByIds: [],
+  archived: false,
   ...extra
 });
 

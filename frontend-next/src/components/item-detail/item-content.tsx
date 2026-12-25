@@ -15,14 +15,11 @@ import { useWorkflow } from '@/lib/workflow';
 import { ConflictError } from '@/lib/mutate';
 import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
 import type { OrderConfig } from '@/lib/order';
-import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemList } from '@/components/item/item-list';
-import { StatusLabel } from '@/components/item/status-label';
 import { blockers, children as childRows, extraEntries, relations } from './item-detail-model';
 import { GatedMarkdown } from './gated-markdown';
 import type { ItemDetail } from './use-item-detail';
 import { ItemLink, type ItemNav } from './item-link';
-import { ItemMeta } from './item-meta';
 import { setTaskError, useTaskError } from './task-error';
 import { TaskNote } from './task-note';
 import { toggleTask } from './task-toggle';
@@ -94,7 +91,7 @@ type ItemContentProps = {
  */
 export function ItemContent({ id, nav, detail }: ItemContentProps) {
   const workflow = useWorkflow();
-  const { stored, rows, data, error, item, row, chain, loaded, load } = detail;
+  const { rows, data, error, item, row, chain, loaded, load } = detail;
   const missing = data?.item === null; // a request that failed as a whole answers no `data` at all
 
   const config = useMemo<OrderConfig>(
@@ -106,9 +103,12 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
     }),
     [workflow]
   );
-  const kids = useMemo(() => childRows(rows, id, config), [rows, id, config]);
+  // An archived item's children are mostly archived too, so in no list: they come from the answer about it.
+  const kids = useMemo(() => (item?.archived ? relations(item.children, [], rows) : childRows(rows, id, config)), [item, rows, id, config]);
   const extra = useMemo(() => (item ? extraEntries(item.extra) : []), [item]);
   const parent = chain.at(-1);
+  // A parent the list does not hold (archived) keeps its title, from the answer about this item.
+  const parentTitle = parent?.row?.title ?? (item?.parent && item.parent.id === parent?.id ? item.parent.title : undefined);
   const implicit = item?.implicitStatus ? rows.get(item.implicitStatusFrom ?? '') : undefined;
 
   // Blocked by: the links of the item, then the active blockers it inherits from an ancestor.
@@ -131,17 +131,10 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
   return (
     <DetailGrid
       data-testid="details"
-      lead={!stored && item && <ItemMeta key="header" id={id} row={row} title={item.title} />}
       side={
-        // The status of a live item is the drawer head's menu; Properties names it only for an archived one (that head shows no menu).
-        ((!stored && row) || item?.implicitStatus || (row?.parentId && parent) || extra.length > 0) && (
+        (item?.implicitStatus || (row?.parentId && parent) || extra.length > 0) && (
           <Section title="Properties">
             <DescriptionList>
-              {!stored && row && (
-                <DescriptionItem label="Status">
-                  <StatusLabel status={row.status} size="large" /> <BlockedGlyph id={id} />
-                </DescriptionItem>
-              )}
               {item?.implicitStatus && (
                 <DescriptionItem label="Inherited" testId="implicit-status">
                   {item.implicitStatus} from {implicit?.title ?? item.implicitStatusFrom}
@@ -155,9 +148,9 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
                       items={chain.slice(0, -1).map((a) => (a.row ? { id: a.id, label: a.row.title, onSelect: () => nav.scope(a.id) } : { id: a.id, label: a.id }))}
                     />
                   )}
-                  {parent.row ? (
-                    <ItemLink nav={nav} id={parent.id} title={parent.row.title}>
-                      {parent.row.title}
+                  {parentTitle !== undefined ? (
+                    <ItemLink nav={nav} id={parent.id} title={parentTitle}>
+                      {parentTitle}
                     </ItemLink>
                   ) : (
                     <Text variant="id">{parent.id}</Text>

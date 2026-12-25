@@ -37,6 +37,8 @@ export const CORE_INTERACTIONS = [
   { id: 'item.edit', label: 'Edit', group: 'Item', scope: 'item' },
   { id: 'item.complete', label: 'Complete', group: 'Item', scope: 'item' },
   { id: 'item.scrap', label: 'Scrap', group: 'Item', scope: 'item' },
+  { id: 'item.archive', label: 'Archive', group: 'Item', scope: 'item' },
+  { id: 'item.unarchive', label: 'Unarchive', group: 'Item', scope: 'item' },
   { id: 'item.delete', label: 'Delete', group: 'Item', scope: 'item' },
   // The first key of the chord; the formats follow.
   { id: 'item.copy', label: 'Copy', group: 'Item', scope: 'item', keys: ['y'] },
@@ -74,15 +76,26 @@ export const formatName = (label: string) => label[5]!.toUpperCase() + label.sli
 export interface ItemFacts {
   status: string;
   /** The status is an archive status (the item is done or dropped). */
-  archived: boolean;
+  finished: boolean;
   /** It has children. */
   container: boolean;
+  /** Its file lies in the archive. */
+  archived?: boolean;
 }
 
+/** What an archived item offers: it reads, and it comes back. */
+const ON_ARCHIVED: Record<string, true> = { 'item.open': true, 'go.waves': true, 'item.copy': true, 'copy.id': true, 'item.unarchive': true };
+
+/** Why nothing changes an archived item. */
+export const ARCHIVED_REASON = 'This item is archived. Unarchive it to change it.';
+
 /** `true`, or why the action does not fit the item. Menus hide a refused entry; the command palette shows the reason. */
-export function allowed(id: string, { status, archived, container }: ItemFacts): true | string {
+export function allowed(id: string, { status, finished, container, archived = false }: ItemFacts): true | string {
+  if (archived && !ON_ARCHIVED[id]) return ARCHIVED_REASON;
+  if (!archived && id === 'item.unarchive') return 'This item is not archived.';
   if ((id === 'item.scope' || id === 'go.waves') && !container) return 'This item has no children.';
-  if ((id === 'item.complete' || id === 'item.scrap' || id === 'item.create') && archived) return `This item is already ${status}.`;
+  if ((id === 'item.complete' || id === 'item.scrap' || id === 'item.create') && finished) return `This item is already ${status}.`;
+  if (id === 'item.archive' && !finished) return 'Only finished items can be archived.';
   return true;
 }
 
@@ -126,6 +139,10 @@ export interface ItemActionVerbs {
   scrap?: Ask;
   /** Ask to delete the item: the host opens the delete dialog. */
   remove?: Ask;
+  /** Ask to archive the item: the host moves it at once and offers Undo. */
+  archive?: Ask;
+  /** Ask to take the item out of the archive. `title` names it in the message: an archived item has no row of the list. */
+  unarchive?: (id: string, trigger: HTMLElement | null, title?: string) => void;
   /** Open the form of a new item with this one as parent. Pass it only when the item's type can hold another (the workflow's `childTypes`). */
   create?: (id: string) => void;
   /** Copy the items in a format (`copyItems` of src/lib/copy.ts). */
@@ -134,24 +151,27 @@ export interface ItemActionVerbs {
   selected?: readonly string[];
   /** The item has no child that is not done (`openParentIds`): the formats "with children" are off. */
   childless?: boolean;
-  /** The item is in an archive status: it has no Complete and no Scrap (they would set one). */
+  /** The item is in an archive status: it has no Complete and no Scrap (they would set one), and it can be archived. */
+  finished?: boolean;
+  /** The item's file lies in the archive: its menu reads and unarchives, nothing else. */
   archived?: boolean;
   /** The connection state: a write action is off while the rows may be old or the server refuses writes. */
   connection?: ConnectionState;
-  /** Why the item itself takes no Complete or Scrap now (its conflict, an item not in the list, its form with changes), or `undefined`. */
+  /** Why the item itself takes no Complete, Scrap or move now (its conflict, a write on its way, its form with changes), or `undefined`. */
   itemOff?: (id: string) => string | undefined;
 }
 
 /**
- * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", "Show waves", Complete, Scrap, "Copy", "New child", then Delete, the destructive one,
- * last (owner pick, beans-o0w9). "Copy N selected", about the checked items, is a group of its own before Delete. An action the rules refuse is left out. Every write action is off with the reason while `connection`
- * forbids writes; Complete and Scrap also while `itemOff` names a reason for the item (j5m4-1).
+ * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", "Show waves", Complete, Scrap, "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
+ * last (owner pick, beans-o0w9). "Copy N selected", about the checked items, is a group of its own before Delete. An action the rules refuse is left out: Complete and Scrap never stand beside Archive,
+ * and an archived item has Show waves, Copy and Unarchive. Every write action is off with the reason while `connection` forbids writes; Complete, Scrap and the moves also while `itemOff` names
+ * a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { open, edit, scope, waves, complete, scrap, remove, create, copy, selected, childless, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { open, edit, scope, waves, complete, scrap, remove, archive, unarchive, create, copy, selected, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const closeOff = off ?? itemOff?.(id);
   // The verbs `scope` and `waves` are there only for an item with children; the menu shows no status name.
-  const facts = { status: '', archived, container: scope !== undefined || waves !== undefined };
+  const facts = { status: '', finished, archived, container: scope !== undefined || waves !== undefined };
   const actions: ItemAction[] = [];
   const add = (action: ItemActionId, run: ((trigger: HTMLElement | null) => void) | undefined, disabled?: string, separated?: boolean) => {
     if (!run || allowed(action, facts) !== true) return;
@@ -181,6 +201,8 @@ export function itemActions(id: string, { open, edit, scope, waves, complete, sc
   };
   if (copying && !selected) actions.push(copying);
   add('item.create', create && (() => create(id)), off);
+  add('item.archive', archive && ((trigger) => archive(id, trigger)), closeOff);
+  add('item.unarchive', unarchive && ((trigger) => unarchive(id, trigger)), closeOff);
   if (copying && selected) actions.push(copying);
   // Behind "Copy N selected", Delete starts a group again: it acts on this item alone.
   add('item.delete', remove && ((trigger) => remove(id, trigger)), off, !!selected);

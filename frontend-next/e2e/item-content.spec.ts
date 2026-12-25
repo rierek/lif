@@ -429,7 +429,7 @@ test.describe('item content', () => {
     const id = await lif.create('Offline body', { body: 'Text that arrives by query.' });
     await app.page.routeWebSocket(() => true, (socket) => socket.close());
     await app.goto(`/items?item=${id}`);
-    await expect(app.items.details().getByTestId('title')).toHaveText('Offline body');
+    await expect(app.items.drawer().getByRole('heading', { name: 'Offline body' })).toBeVisible();
     await expect(app.items.details().getByText('Text that arrives by query.')).toBeVisible();
   });
 
@@ -437,22 +437,22 @@ test.describe('item content', () => {
     const parent = await lif.create('Old parent', { type: 'epic' });
     const id = await lif.create('Old task', { status: 'completed', priority: 'high', tags: ['kept'], parent });
     lif.run(['archive']);
-    // A running server drops an item that moves into the archive; one that starts with it serves it, as after a restart.
-    await lif.stopServer();
-    await lif.startServer();
-    await lif.waitServed(id, 'Old task');
+    // The server keeps an item that another process archives.
+    await expect.poll(async () => (await lif.graphql<{ item: { archived: boolean } | null }>(`{ item(id: "${id}") { archived } }`)).item?.archived).toBe(true);
     const asks: string[] = [];
     app.page.on('request', (request) => {
       if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();
-    await expect(details.getByTestId('title')).toHaveText('Old task');
+    const drawer = app.items.drawer();
+    await expect(drawer.getByRole('heading', { name: 'Old task' })).toBeVisible();
     await expect(details.getByText('Old parent').first()).toBeVisible();
     await app.page.waitForTimeout(1_500);
     expect(asks).toHaveLength(1);
     await expect(app.page.getByRole('list', { name: 'Tags' })).toContainText('kept');
-    await expect(details.getByTestId('status').first()).toHaveAccessibleName('completed');
+    await expect(drawer.getByTestId('status').first()).toHaveAccessibleName('completed');
+    await expect(drawer.getByText('Archived', { exact: true })).toBeVisible();
     await expect(details.locator('time').first()).toHaveAttribute('datetime', /\d{4}-/);
     await expect(details.getByTestId('path')).toContainText(id);
   });

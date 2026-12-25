@@ -15,6 +15,8 @@ const OTHER_NAMES: Record<string, string> = {
   'item.edit': 'edit item set title description rename',
   'item.complete': 'done finish close',
   'item.scrap': 'cancel drop',
+  'item.archive': 'put away',
+  'item.unarchive': 'restore bring back',
   'item.delete': 'delete item remove trash',
   'item.new': 'create item add',
   'item.create': 'create child add'

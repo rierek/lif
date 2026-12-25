@@ -37,10 +37,12 @@ function focusCard(tries = 60) {
 
 /**
  * Opens the waves of item `id`: the Items page with the view Waves and the item as its root, search and filters gone. One step of the
- * history, so Back returns to the view before. An item without children has no waves: a notice says so.
+ * history, so Back returns to the view before. An item without children has no waves: a notice says so. Of an archived item, which is
+ * in no list, the menu that asks knows the children; the board shows them.
  */
 export function showWaves(router: AnyRouter, id: string): Promise<void> | void {
-  if (!scopableIds(liveStore.getSnapshot().rows.values()).has(id)) return addNotice('This item has no children.');
+  const { rows } = liveStore.getSnapshot();
+  if (rows.has(id) && !scopableIds(rows.values()).has(id)) return addNotice('This item has no children.');
   return router.navigate({ to: '/items', search: (prev: ViewSearch) => ({ ...wavesSearch(prev, id), item: prev.item }), state: () => ({}) }).then(() => focusCard());
 }
 

@@ -21,8 +21,8 @@ export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'edit
   sheets: 1 | 2;
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
-  /** What the item menu of a sheet asks of the page: Complete, Scrap, Delete (the page opens their dialogs) and "New child". */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'waves' | 'complete' | 'scrap' | 'remove' | 'create'>;
+  /** What the item menu of a sheet asks of the page: Complete, Scrap, Delete (the page opens their dialogs), Archive, Unarchive and "New child". */
+  verbs: Pick<ItemActionVerbs, 'copy' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'unarchive' | 'create'>;
   /** The item whose edit form is open, or `null`; only the top step shows a form. */
   editing: string | null;
   /** The pencil of a sheet opens its form (`id`); Save, Discard or Cancel close it (`null`). */
@@ -81,7 +81,19 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
     <ItemSideSheet
       {...sheet}
       id={path[index]}
-      actions={itemActions(path[index], { ...verbs, waves: scopableIds(rows.values()).has(path[index]) ? verbs.waves : undefined, create: workflow.type(rows.get(path[index])?.type ?? '').childTypes?.length === 0 ? undefined : verbs.create, childless: !openParentIds(rows.values(), workflow).has(path[index]), archived: workflow.status(rows.get(path[index])?.status ?? '').archive, connection })}
+      actions={(row) =>
+        itemActions(path[index], {
+          ...verbs,
+          // An archived item has no child in the list: the answer about it says whether it has some.
+          waves: scopableIds(rows.values()).has(path[index]) || (row?.archived && row.children?.length) ? verbs.waves : undefined,
+          unarchive: verbs.unarchive && ((id, trigger) => verbs.unarchive!(id, trigger, row?.title)),
+          create: workflow.type(row?.type ?? '').childTypes?.length === 0 ? undefined : verbs.create,
+          childless: !openParentIds(rows.values(), workflow).has(path[index]),
+          finished: workflow.status(row?.status ?? '').archive,
+          archived: row?.archived,
+          connection
+        })
+      }
       edit={index === top ? edit : undefined}
       // The host makes the sheet of an older step the newest first: only the top step holds a form.
       onEditingChange={(open) => onEditingChange(open ? path[index] : null)}

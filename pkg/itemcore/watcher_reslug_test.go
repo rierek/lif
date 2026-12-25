@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/rierek/lif/pkg/config"
@@ -115,10 +116,10 @@ func TestHandleChangesRenameThereAndBack(t *testing.T) {
 	}
 }
 
-// Moving a file into archive/ drops the item from the live store, whether or
+// Moving a file into archive/ keeps the item, at its archive path, whether or
 // not the watcher sees the file arrive there (archive/ may not exist when
 // watching starts) and whatever the batch map order.
-func TestHandleChangesArchiveMoveDropsItem(t *testing.T) {
+func TestHandleChangesArchiveMoveKeepsItem(t *testing.T) {
 	core, ch := startedCore(t)
 
 	for i := range 50 {
@@ -140,10 +141,134 @@ func TestHandleChangesArchiveMoveDropsItem(t *testing.T) {
 		}
 		core.handleChanges(changes)
 
-		if _, err := core.Get(id); err == nil {
-			t.Fatalf("item %s still in the live store after moving to archive/", id)
+		assertNoDeleted(t, drainEvents(ch), id)
+		assertItemAt(t, core, id, filepath.Join(ArchiveDir, filepath.Base(b.Path)))
+	}
+}
+
+// A title edit of an archived item re-slugs it inside archive/: it is the same
+// batch as any re-slug, so the item stays.
+func TestHandleChangesArchivedReslugKeepsItem(t *testing.T) {
+	core, ch := startedCore(t)
+
+	for i := range 20 {
+		id := fmt.Sprintf("y%d", i)
+		createTestItem(t, core, id, "before", "completed")
+		if err := core.Archive(id); err != nil {
+			t.Fatal(err)
+		}
+		oldPath := filepath.Join(core.Root(), ArchiveDir, id+"--before.md")
+		newPath := filepath.Join(core.Root(), ArchiveDir, id+"--after.md")
+		if err := os.Rename(oldPath, newPath); err != nil {
+			t.Fatal(err)
+		}
+		drainEvents(ch)
+
+		core.handleChanges(map[string]fsnotify.Op{oldPath: fsnotify.Rename, newPath: fsnotify.Create})
+
+		assertNoDeleted(t, drainEvents(ch), id)
+		assertItemAt(t, core, id, filepath.Join(ArchiveDir, id+"--after.md"))
+	}
+}
+
+func TestHandleChangesDeletedArchivedItemIsDropped(t *testing.T) {
+	core, _ := startedCore(t)
+
+	createTestItem(t, core, "x1", "before", "completed")
+	if err := core.Archive("x1"); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(core.Root(), ArchiveDir, "x1--before.md")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	core.handleChanges(map[string]fsnotify.Op{path: fsnotify.Remove})
+
+	if _, err := core.Get("x1"); err == nil {
+		t.Fatal("deleted archived item is still loaded")
+	}
+}
+
+// eventually polls ok until it holds, for what the running watcher delivers.
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); !ok(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
 		}
 	}
+}
+
+func TestArchiveKeepsItemWhileWatching(t *testing.T) {
+	core, ch := startedCore(t)
+
+	createTestItem(t, core, "ar1", "before", "completed")
+	time.Sleep(3 * debounceDelay)
+	drainEvents(ch)
+	if err := core.Archive("ar1"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * debounceDelay) // the watcher sees the old path go
+
+	assertNoDeleted(t, drainEvents(ch), "ar1")
+	assertItemAt(t, core, "ar1", filepath.Join(ArchiveDir, "ar1--before.md"))
+}
+
+// Another process moves the file and archive/ did not exist when watching
+// started: the item stays, and later writes inside archive/ are seen.
+func TestWatcherKeepsItemMovedIntoNewArchiveDir(t *testing.T) {
+	core, ch := startedCore(t)
+
+	b := createTestItem(t, core, "na1", "before", "completed")
+	time.Sleep(3 * debounceDelay)
+	drainEvents(ch)
+	archived := filepath.Join(core.Root(), ArchiveDir, filepath.Base(b.Path))
+	if err := os.MkdirAll(filepath.Dir(archived), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(core.Root(), b.Path), archived); err != nil {
+		t.Fatal(err)
+	}
+
+	eventually(t, "the archive path", func() bool {
+		got, err := core.Get("na1")
+		if err != nil {
+			t.Fatalf("item lost: %v", err)
+		}
+		return IsArchivedPath(got.Path)
+	})
+	assertNoDeleted(t, drainEvents(ch), "na1")
+
+	if err := os.WriteFile(archived, []byte("---\ntitle: edited in archive\nstatus: completed\ntype: task\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the edit inside archive/", func() bool {
+		got, err := core.Get("na1")
+		return err == nil && got.Title == "edited in archive"
+	})
+}
+
+// A file that is already in archive/ when the watch of the new directory starts
+// (a checkout, a copy) is loaded too.
+func TestWatcherLoadsFilesOfNewArchiveDir(t *testing.T) {
+	core, _ := startedCore(t)
+
+	staged := filepath.Join(t.TempDir(), ArchiveDir)
+	if err := os.MkdirAll(staged, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(staged, "nb1--old.md"), []byte("---\ntitle: old\nstatus: completed\ntype: task\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(staged, filepath.Join(core.Root(), ArchiveDir)); err != nil {
+		t.Fatal(err)
+	}
+
+	eventually(t, "the archived item", func() bool {
+		_, err := core.Get("nb1")
+		return err == nil
+	})
 }
 
 // The worktree watcher has the same batch: a worktree-only item that is
@@ -214,4 +339,79 @@ func TestHandleWorktreeChangesArchiveMoveDropsItem(t *testing.T) {
 	if _, err := core.Get("wa1"); err == nil {
 		t.Fatal("item archived in the worktree is still in the live store")
 	}
+}
+
+// An editor's atomic save or a quick create-and-delete puts Write and Remove of
+// one path into one batch: the file is gone, so the item is.
+func TestHandleWorktreeChangesWriteThenRemove(t *testing.T) {
+	core, ch := startedCore(t)
+
+	wtDir := t.TempDir()
+	itemsDir := filepath.Join(wtDir, config.DefaultStoreDir)
+	if err := os.MkdirAll(itemsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	wt := &worktreeWatcher{worktreePath: wtDir, itemsDir: itemsDir}
+	path := filepath.Join(itemsDir, "wr1--before.md")
+	if err := os.WriteFile(path, []byte("---\ntitle: before\nstatus: todo\ntype: task\n---\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	core.handleWorktreeChanges(wt, map[string]fsnotify.Op{path: fsnotify.Create})
+	if _, err := core.Get("wr1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	drainEvents(ch)
+
+	core.handleWorktreeChanges(wt, map[string]fsnotify.Op{path: fsnotify.Write | fsnotify.Remove})
+
+	if _, err := core.Get("wr1"); err == nil {
+		t.Fatal("item deleted in the worktree is still loaded")
+	}
+	evs := drainEvents(ch)
+	if len(evs) != 1 || evs[0].Type != EventDeleted || evs[0].ItemID != "wr1" {
+		t.Fatalf("events = %+v, want one DELETED for wr1", evs)
+	}
+}
+
+// Moving archive/ itself away sends no event per file: the items below it are
+// gone all the same, and they return with the directory.
+func TestWatcherMovedArchiveDirDropsItsItems(t *testing.T) {
+	core, ch := startedCore(t)
+
+	createTestItem(t, core, "mv1", "before", "completed")
+	createTestItem(t, core, "mv2", "before", "todo")
+	if err := core.Archive("mv1"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * debounceDelay)
+	drainEvents(ch)
+	archive := filepath.Join(core.Root(), ArchiveDir)
+	elsewhere := filepath.Join(t.TempDir(), ArchiveDir)
+	if err := os.Rename(archive, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+
+	var evs []ItemEvent
+	eventually(t, "DELETED for the item below archive/", func() bool {
+		evs = append(evs, drainEvents(ch)...)
+		_, err := core.Get("mv1")
+		return err != nil && len(evs) > 0
+	})
+	if len(evs) != 1 || evs[0].Type != EventDeleted || evs[0].ItemID != "mv1" {
+		t.Fatalf("events = %+v, want one DELETED for mv1", evs)
+	}
+	if _, err := core.Get("mv2"); err != nil {
+		t.Fatalf("item outside archive/ lost: %v", err)
+	}
+
+	if err := os.Rename(elsewhere, archive); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the item of the returned archive/", func() bool {
+		_, err := core.Get("mv1")
+		return err == nil
+	})
 }

@@ -6,7 +6,7 @@ import { toItemFilter } from '@/components/find/item-filter';
 import type { ItemFilter } from '@/graphql/generated';
 import { ItemCountsChangedDocument } from '@/graphql/views/generated';
 import { wsClient } from '@/lib/client';
-import { createIdSetStore } from '@/lib/query-ids';
+import { createIdSetStore, unarchived } from '@/lib/query-ids';
 import { withoutGone, type SavedView } from '@/lib/saved-views';
 import { searchToView } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
@@ -17,7 +17,7 @@ const known = new Map<string, number | null>();
 // The store of the ID sets fits: one subscription for the newest filters, tried again when the socket drops it.
 const counts = createIdSetStore<ItemFilter[], number | null>((filters, sink) =>
   wsClient.subscribe<{ itemIdsChanged: (number | null)[] }>(
-    { query: stringifyDocument(ItemCountsChangedDocument), variables: { filters } },
+    { query: stringifyDocument(ItemCountsChangedDocument), variables: { filters: filters.map(unarchived) } },
     {
       ...sink,
       next: (result) => {

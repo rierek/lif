@@ -15,6 +15,7 @@ import (
 	"github.com/invopop/jsonschema"
 
 	"github.com/rierek/lif/internal/commands"
+	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -36,6 +37,8 @@ var commentDirs = []string{"pkg/item", "pkg/itemcore", "internal/output", "inter
 type itemJSON struct {
 	item.Item
 	ETag string `json:"etag" jsonschema_description:"Hash of the item file; the value --if-match expects."`
+	// AlsoOrdered is output.SuccessOrdered's field.
+	AlsoOrdered []output.OrderedItem `json:"also_ordered,omitempty" jsonschema_description:"order --json only: the other items the call gave an order key."`
 }
 
 func main() {
@@ -101,6 +104,7 @@ func schemas() (map[string][]byte, error) {
 	}
 	ir.Mapper = nil
 	ir.ExpandedStruct = true
+	ir.DoNotReference = true // only the item definition is carried into the files
 	itemSchema := ir.Reflect(itemJSON{})
 	itemSchema.Version = ""
 	itemSchema.Definitions = nil

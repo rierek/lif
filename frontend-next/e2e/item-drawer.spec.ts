@@ -207,7 +207,7 @@ test.describe('item drawer', () => {
     expect(errors).toEqual([]);
   });
 
-  test('an open item that is archived leaves the list and the drawer says what the server says, without a console error', async ({ page, lif, app }) => {
+  test('an open item that is archived leaves the list and the drawer shows it as the server has it, without a console error', async ({ page, lif, app }) => {
     const done = await lif.create('Drawer Done', { status: 'completed', type: 'task' });
     await lif.create('Drawer Other', { status: 'todo', type: 'task' });
     const errors: string[] = [];
@@ -218,7 +218,8 @@ test.describe('item drawer', () => {
 
     lif.run(['archive']);
     await expect(app.items.row(/Drawer Done/)).toHaveCount(0);
-    await expect(app.items.drawer().getByText('This item does not exist.')).toBeVisible();
+    // The server keeps the item: no row names it any more, so the content does.
+    await expect(app.items.drawer().getByRole('heading', { level: 2, name: 'Drawer Done' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 

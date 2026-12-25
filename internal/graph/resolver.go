@@ -66,6 +66,7 @@ func worktreeToModel(wt *worktree.Worktree, core *itemcore.Core, baseRef string,
 		m.Description = &wt.Description
 	}
 	if core != nil {
+		core.RewatchWorktree(wt.Path) // listed again after it was gone
 		for _, id := range wt.ItemIDs {
 			if b, err := core.Get(id); err == nil {
 				m.Items = append(m.Items, b)

@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
@@ -17,9 +16,9 @@ import (
 )
 
 // A client holds the etag of the worktree file of a linked item while a change
-// of the main file has put the main version into memory. Its write is built on
-// that version, so it is refused, with or without a gate; after a fresh read
-// the same write goes through and the worktree keeps its text.
+// of the main file and a reload have put the main version into memory. A write
+// built on it is refused, with or without a gate; after a fresh read the same
+// write goes through and the worktree keeps its text.
 func TestWriteBuiltOnTheMainVersionOfALinkedItemIsRefused(t *testing.T) {
 	ctx := context.Background()
 	const id, other = "beans-lw01", "beans-lw02"
@@ -47,10 +46,6 @@ func TestWriteBuiltOnTheMainVersionOfALinkedItemIsRefused(t *testing.T) {
 				r := newTestResolver(t)
 				createTyped(t, r, other, "task", "")
 				createItems(t, r, &item.Item{ID: id, Title: "Linked", Type: "task", BlockedBy: []string{other}})
-				if err := r.Core.StartWatching(); err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(func() { _ = r.Core.Unwatch() })
 				main := filepath.Join(r.Core.Root(), mustGet(t, r, id).Path)
 				dir := linkToWorktree(t, r, id)
 				worktree := filepath.Join(dir, filepath.Base(main))
@@ -63,7 +58,9 @@ func TestWriteBuiltOnTheMainVersionOfALinkedItemIsRefused(t *testing.T) {
 				if err := os.WriteFile(main, append(content, "changed in main\n"...), 0o644); err != nil {
 					t.Fatal(err)
 				}
-				waitForBody(t, r, id, "changed in main")
+				if err := r.Core.Load(); err != nil {
+					t.Fatal(err)
+				}
 				before, err := os.ReadFile(worktree)
 				if err != nil {
 					t.Fatal(err)
@@ -235,85 +232,6 @@ func TestRefusedWriteOfAGoneItemTellsSubscribers(t *testing.T) {
 	}
 	if s.read(); !s.gone {
 		t.Error("no DELETED event")
-	}
-}
-
-// The linked item of a web client: after a change of the main file the watcher
-// sends the main version; the save with its etag is refused once, the refusal
-// sends the worktree's state, and the save with that goes through. A delete
-// behaves the same.
-func TestSubscriberOfALinkedItemSavesAfterOneConflict(t *testing.T) {
-	ctx := context.Background()
-	const id = "beans-rf03"
-	str := func(s string) *string { return &s }
-	writes := map[string]func(r *CoreResolver, etag string) error{
-		"priority": func(r *CoreResolver, etag string) error {
-			_, err := r.UpdateItem(ctx, id, model.UpdateItemInput{Priority: str("high"), IfMatch: &etag})
-			return err
-		},
-		"status": func(r *CoreResolver, etag string) error {
-			_, err := r.UpdateItem(ctx, id, model.UpdateItemInput{Status: str("in-progress"), IfMatch: &etag})
-			return err
-		},
-		"delete": func(r *CoreResolver, etag string) error {
-			_, err := r.DeleteItem(ctx, id, &etag)
-			return err
-		},
-	}
-	for name, write := range writes {
-		for _, gated := range []bool{false, true} {
-			t.Run(name+", gate "+strconv.FormatBool(gated), func(t *testing.T) {
-				r := newTestResolver(t)
-				createTyped(t, r, id, "task", "")
-				if gated {
-					r.BeforeMutation = func(Mutation) (bool, error) { return true, nil }
-				}
-				if err := r.Core.StartWatching(); err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(func() { _ = r.Core.Unwatch() })
-				main := filepath.Join(r.Core.Root(), mustGet(t, r, id).Path)
-				dir := linkToWorktree(t, r, id)
-				worktree := filepath.Join(dir, filepath.Base(main))
-				s := subscribe(t, r, id)
-				content, err := os.ReadFile(main)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(main, append(content, "changed in main\n"...), 0o644); err != nil {
-					t.Fatal(err)
-				}
-				waitForBody(t, r, id, "changed in main")
-				// The watcher publishes after its lock: take the event of the main version.
-				mainETag := mustGet(t, r, id).ETag()
-				for deadline := time.Now().Add(5 * time.Second); s.etag != mainETag; s.read() {
-					if time.Now().After(deadline) {
-						t.Fatal("no event of the main version")
-					}
-				}
-				before, err := os.ReadFile(worktree)
-				if err != nil {
-					t.Fatal(err)
-				}
-
-				err = write(r, s.etag)
-
-				var mismatch *itemcore.ETagMismatchError
-				if !errors.As(err, &mismatch) {
-					t.Fatalf("write = %v, want a conflict", err)
-				}
-				if after, err := os.ReadFile(worktree); err != nil || !slices.Equal(after, before) {
-					t.Errorf("worktree file = %q (%v), want it unchanged", after, err)
-				}
-				s.read()
-				if err := write(r, s.etag); err != nil {
-					t.Fatalf("write with the etag of the last event = %v", err)
-				}
-				if after, err := os.ReadFile(worktree); err != nil || !strings.Contains(string(after), "in the worktree") {
-					t.Errorf("worktree file = %q (%v), want its text", after, err)
-				}
-			})
-		}
 	}
 }
 

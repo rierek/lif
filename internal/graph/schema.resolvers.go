@@ -123,6 +123,12 @@ func (r *mutationResolver) UpdateItems(ctx context.Context, changes []*model.Ite
 	return r.CoreResolver.UpdateItems(ctx, batch)
 }
 
+// PlaceItem is the resolver for the placeItem field.
+func (r *mutationResolver) PlaceItem(ctx context.Context, id string, position item.Placement, anchorID *string, ifMatch string) (*item.Item, error) {
+	placed, _, err := r.CoreResolver.PlaceItem(ctx, id, position, anchorID, ifMatch)
+	return placed, err
+}
+
 // DeleteItem is the resolver for the deleteItem field.
 func (r *mutationResolver) DeleteItem(ctx context.Context, id string, ifMatch *string) (bool, error) {
 	return r.CoreResolver.DeleteItem(ctx, id, ifMatch)
@@ -312,14 +318,22 @@ func (r *mutationResolver) RemoveWorktree(ctx context.Context, id string) (bool,
 
 	// Find the worktree path before removing (for unwatching)
 	worktrees, _ := r.WorktreeMgr.List()
+	var path string
 	for _, wt := range worktrees {
 		if wt.ID == id {
-			r.Core.UnwatchWorktreeItems(wt.Path)
+			path = wt.Path
+			r.Core.UnwatchWorktreeItems(path)
 			break
 		}
 	}
 
 	if err := r.WorktreeMgr.Remove(id); err != nil {
+		// The worktree stays (locked, for one): watch it again.
+		if path != "" {
+			if watchErr := r.Core.WatchWorktreeItems(path); watchErr != nil {
+				log.Printf("[worktree] warning: failed to watch worktree items: %v", watchErr)
+			}
+		}
 		return false, err
 	}
 

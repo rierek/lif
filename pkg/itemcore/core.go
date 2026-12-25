@@ -184,6 +184,7 @@ type Core struct {
 	onChange               func()                      // callback when items change (legacy API)
 	worktreeWatchers       map[string]*worktreeWatcher // worktree path -> watcher
 	onWorktreeItemsChanged func()                      // called when worktree item files change
+	goneWorktrees          map[string]bool             // dropped because their store dir was gone
 
 	// Event subscribers (for channel-based API)
 	subscribers map[uint64]*subscription
@@ -851,8 +852,7 @@ func (c *Core) ItemsForWorktree(worktreePath string) []string {
 // SaveDirty persists all dirty items to disk and clears their dirty flags.
 // Returns the number of items saved.
 func (c *Core) SaveDirty() (int, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	saved := 0
 	for id := range c.dirty {
@@ -876,8 +876,7 @@ func (c *Core) SaveDirty() (int, error) {
 
 // SaveItem persists a specific dirty item to disk and clears its dirty flag.
 func (c *Core) SaveItem(id string) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	if !c.dirty[id] {
 		return nil // Not dirty, nothing to do
@@ -1159,8 +1158,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	// subscribers.
 	var events []ItemEvent
 	defer func() { c.fanOut(events) }()
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	// Verify item exists in memory
 	storedItem, ok := c.items[b.ID]
@@ -1187,7 +1185,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 
 	// A linked item lives in its worktree: that file is what an etag is compared
 	// with and what the lock guards, not the main store's and not what memory
-	// holds, which a change of the main file replaces.
+	// holds, which can be behind it.
 	linked := o.worktreePath == "" && wtPath != ""
 
 	// ifMatch names the state the caller means, read the state b was built on.
@@ -1573,8 +1571,9 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 // Restore repairs.
 func (c *Core) Delete(id string, ifMatch *string) error {
 	c.mu.Lock()
+	events := c.dropGoneWorktreesLocked()
 	targetID, err := c.deleteLocked(id, ifMatch)
-	events := c.takeVanishedLocked()
+	events = append(events, c.takeVanishedLocked()...)
 	var mismatch *ETagMismatchError
 	if errors.As(err, &mismatch) {
 		if full, resolveErr := c.resolveIDLocked(id); resolveErr == nil {

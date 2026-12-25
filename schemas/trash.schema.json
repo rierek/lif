@@ -11,6 +11,10 @@
         },
         "to": {
           "type": "string"
+        },
+        "in": {
+          "type": "string",
+          "description": "In says which files of a worktree-linked item held the link, so that\nRestore puts it back there: see linkInBoth."
         }
       },
       "type": "object",

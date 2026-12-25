@@ -34,3 +34,44 @@
   stroke: var(--focus-ring) !important;
   stroke-width: 4 !important;
 }
+
+.react-flow__edge:not(.inactive) {
+  cursor: pointer;
+}
+
+/* The handle a dependency is drawn from: a dot of 12 px at the right edge of a card in a hit area of 24 px (44 px under a coarse
+   pointer). It shows on hover and focus of its card, and always under a coarse pointer. */
+.react-flow__handle.lif-draw-handle {
+  display: flex;
+  visibility: visible;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  pointer-events: all;
+  opacity: 0;
+}
+
+.lif-draw-handle::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--canvas);
+  border-radius: 9999px;
+  background: var(--brand);
+}
+
+.react-flow__node:hover .lif-draw-handle,
+.react-flow__node:focus-within .lif-draw-handle {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .react-flow__handle.lif-draw-handle {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+}

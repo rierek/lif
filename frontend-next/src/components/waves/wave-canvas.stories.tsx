@@ -192,3 +192,14 @@ export const interactionKeys: Story = {
     await expect(args.edit!.select).toHaveBeenCalledWith(expect.objectContaining({ from: 'demo-w01', to: 'demo-w04' }), 'demo-w04');
   }
 };
+
+/** A click on the handle of a card starts to draw, without a drag; it opens no drawer. */
+export const interactionHandle: Story = {
+  args: { edit: editing() },
+  play: async ({ canvasElement, args }) => {
+    await waitFor(() => expect(card(canvasElement, 'demo-w03')!.querySelector('.lif-draw-handle')).not.toBeNull());
+    await userEvent.click(card(canvasElement, 'demo-w03')!.querySelector('.lif-draw-handle')!);
+    await expect(args.edit!.start).toHaveBeenCalledWith('demo-w03');
+    await expect(args.onOpen).not.toHaveBeenCalled();
+  }
+};

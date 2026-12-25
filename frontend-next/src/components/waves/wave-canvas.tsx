@@ -50,14 +50,17 @@ export interface WaveCanvasProps {
   edit?: WaveEditing;
 }
 
-type CardNodeType = Node<ItemCardProps & Record<string, unknown>, 'card'>;
+type CardNodeType = Node<ItemCardProps & { draw: boolean } & Record<string, unknown>, 'card'>;
 
 function CardNode({ data }: NodeProps<CardNodeType>) {
+  const { draw, ...card } = data;
   return (
     <>
       <Handle id="in" type="target" position={Position.Left} isConnectable={false} aria-hidden />
-      <ItemCard {...data} />
+      <ItemCard {...card} />
       <Handle id="out" type="source" position={Position.Right} isConnectable={false} aria-hidden />
+      {/* The handle a dependency is drawn from, by click or drag; `b` is the way without a pointer. */}
+      {draw && <Handle id="draw" type="source" position={Position.Right} isConnectableEnd={false} className="lif-draw-handle" aria-hidden />}
     </>
   );
 }
@@ -84,6 +87,8 @@ const stroke = (color: string, width: number, dash?: string) => ({
 const PREVIEW = { id: 'preview', domAttributes: { 'aria-hidden': true }, ariaRole: 'presentation' as const, zIndex: 1, ...stroke('var(--brand)', 2, '6 4') };
 
 const cardOf = (from: EventTarget | null) => (from instanceof Element ? (from.closest('[data-wave-card]')?.getAttribute('data-wave-card') ?? null) : null);
+/** The card under a point of the window. */
+const cardAt = ({ clientX, clientY }: { clientX: number; clientY: number }) => cardOf(document.elementFromPoint(clientX, clientY));
 
 /** The last value while `same` says the new one holds the same, so that what hangs on it is not built anew. */
 function useSame<T>(next: T, same: (kept: T, next: T) => boolean): T {
@@ -134,6 +139,9 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
     for (let steps = 0; id && !on.has(id) && steps < 20; steps++) id = rows.get(id)?.parentId ?? null;
     return id && on.has(id) ? id : keptCard(undefined, board, null);
   });
+  // A drag from a handle: the pointer aims, and the click that may end it on the handle is no second start.
+  const connecting = useRef(false);
+  const [coarse] = useState(() => window.matchMedia('(pointer: coarse)').matches);
   const [focused, setFocused] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
 
@@ -186,6 +194,7 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
   const refusedPath = edit?.loop;
   const refused = useMemo(() => (refusedPath ? cardsOfPath(shown, refusedPath, (id) => rows.get(id)?.parentId) : undefined), [shown, refusedPath, rows]);
   const marked = critical && !refused;
+  const editable = !!edit?.editable;
   const baseNodes = useMemo(() => {
     const looped = new Set([...loopsOf(shown).broken.flat(), ...(refused ?? [])]);
     // Direct links: what only items inside two cards say does not count.
@@ -210,7 +219,7 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
           position: cardPosition(node),
           ...SIZE,
           measured: SIZE,
-          data: { item: node.item, childCount: childCounts.get(id), outside, open, critical: onPath, loop, filtered: !matches, dim: workflow.status(status).archive },
+          data: { item: node.item, childCount: childCounts.get(id), outside, open, critical: onPath, loop, filtered: !matches, dim: workflow.status(status).archive, draw: editable },
           ariaRole: 'button',
           ariaLabel: cardName(node, { wave: wave.loose ? 'Not linked' : wave.title, waitsFor: waitsFor.get(id) ?? 0, blocks: blocks.get(id) ?? 0, critical: onPath, loop, outside, matches }),
           // The attributes of the node are the button of the card: nothing sits inside another button.
@@ -218,7 +227,7 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
         };
       })
     );
-  }, [shown, blocked, elsewhere, workflow, marked, refused, matched, openId, childCounts, hintId]);
+  }, [shown, blocked, elsewhere, workflow, marked, refused, matched, openId, childCounts, hintId, editable]);
   // While drawing: the two cards are picked, and each card the blocker waits for recedes, as a link to it would close a loop.
   const drawingFrom = edit?.drawing?.from;
   const over = edit?.drawing?.over;
@@ -274,12 +283,15 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
           ariaRole: 'button',
           domAttributes: { tabIndex: -1, 'aria-roledescription': 'dependency' },
           zIndex: id === selectedId ? 1 : 0,
+          // The hit area of the arrow, at full size.
+          interactionWidth: coarse ? 44 : 20,
           ...look(edge, false)
         };
         return { base, own: { ...base, ...look(edge, true) } };
       });
-  }, [shown, cut, loops, marked, redundant, refused, selectedId]);
-  const preview = edit?.preview;
+  }, [shown, cut, loops, marked, redundant, refused, selectedId, coarse]);
+  // While a drag runs, the library draws the line to the pointer.
+  const preview = connecting.current ? undefined : edit?.preview;
   // The arrows of the focused or hovered card stand out, also where they run behind another card.
   const edges = useMemo(() => {
     const drawn = baseEdges.map(({ base, own }) => (base.source === hot || base.target === hot ? own : base));
@@ -381,6 +393,10 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
       ref={setBox}
       data-testid="wave-canvas"
       style={{ height }}
+      onPointerMove={(event) => {
+        const card = connecting.current && cardAt(event);
+        if (card) edit?.point(card);
+      }}
       className="relative overflow-hidden rounded-md border border-border bg-canvas"
       onFocus={onFocus}
       onBlur={(event) => {
@@ -418,10 +434,37 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
         minZoom={MIN_ZOOM}
         maxZoom={2}
         ariaLabelConfig={ARIA}
-        onNodeClick={(_, node) => {
+        connectOnClick={false}
+        connectionDragThreshold={4}
+        connectionLineStyle={{ stroke: 'var(--brand)', strokeWidth: 2, strokeDasharray: '6 4' }}
+        onConnectStart={(_, { nodeId }) => {
+          if (!nodeId) return;
+          connecting.current = true;
+          setDragging(true);
+          edit?.start(nodeId);
+        }}
+        onConnectEnd={(event) => {
+          setDragging(false);
+          // The click of the same release still sees the drag.
+          setTimeout(() => (connecting.current = false));
+          // Escape during the drag ended the mode: the drop then does nothing.
+          if (!edit?.drawing) return;
+          const card = cardAt('changedTouches' in event ? event.changedTouches[0]! : event);
+          if (card) edit.pick(card);
+          else edit.cancel();
+        }}
+        onNodeClick={(event, node) => {
+          if (connecting.current) return;
           setCurrent(node.id);
           if (edit?.drawing) edit.pick(node.id);
+          else if ((event.target as Element).closest('.lif-draw-handle')) edit?.start(node.id);
           else onOpen(node.id);
+        }}
+        onEdgeClick={(_, edge) => {
+          if (!edit || edit.drawing || edge.id === PREVIEW.id) return;
+          const arrow = { from: edge.source, to: edge.target };
+          edit.select(arrow);
+          focusArrow(arrow);
         }}
         onPaneClick={() => (edit?.drawing ? edit.cancel() : edit?.select(null))}
         onNodeMouseEnter={(_, node) => {

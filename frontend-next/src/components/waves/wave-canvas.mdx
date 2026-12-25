@@ -50,6 +50,7 @@ flowchart LR
 - With `edit` the board draws and removes dependencies (beans-8gjn). While drawing, the two cards are picked (dashed frame), every card the blocker waits for recedes, and the link is drawn dashed. A click or `b` picks the second card.
 - A selected arrow is drawn strongly; a hidden (redundant) one appears with the selection. The walk goes into the card by the row of the blocker, then out by the row of the target, and wraps.
 - A refused loop marks its cards and arrows like a loop in the files; the critical path rests while the refusal stands.
+- While writes are on, a card has a handle at its right edge (on hover and focus, always under a coarse pointer): a click starts to draw, a drag from it draws where it ends. The library draws the line of the drag and pans at the edge; its own connecting by two clicks is off.
 
 ## Variants
 
@@ -186,6 +187,8 @@ None.
 The board is one tab stop, the current card; arrows move between cards, Home and End jump, Enter or Space opens, `o` goes into a card, Backspace goes up, `f` fits and `c` switches the critical path. `b` draws from the card, the next `b`, Enter or Space on another card draws to it. `[` and `]`, or Shift with up and down, walk the arrows of the card; on an arrow Delete or Backspace removes and Enter goes to "Remove". Escape goes one step back. The board is named "Waves of" and the title; a card names its wave, direct links and marks; an arrow is a button that says what blocks what, outside the tab order. Lanes are hidden from a screen reader.
 
 <Canvas of={Stories.interactionKeys} />
+
+<Canvas of={Stories.interactionHandle} />
 
 ## Properties
 

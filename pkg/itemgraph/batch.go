@@ -82,7 +82,7 @@ func (r *CoreResolver) UpdateItems(ctx context.Context, changes []ItemChange, op
 		var err error
 		if count[ids[i]] > 1 {
 			err = itemcore.Invalid("%s occurs more than once in the call", c.ID)
-		} else {
+		} else if err = r.checkReadable(ids[i], r.removedEdges(ids[i], c.Input), nil); err == nil {
 			err = r.checkUpdate(projection, c, ids, opts)
 		}
 		if err != nil {

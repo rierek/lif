@@ -372,6 +372,14 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 			}
 			continue
 		}
+		// Moved to a file that cannot be read: keep the last known state.
+		if moved := c.idFile(id); moved != "" && c.checkOverwrite(moved, "") != nil {
+			// Its path from now on, so that removing that file removes the item.
+			if rel, err := filepath.Rel(c.root, moved); err == nil {
+				c.mainPaths[id] = rel
+			}
+			continue
+		}
 		c.removeItemLocked(id)
 		delete(c.mainPaths, id)
 		if c.searchIndex != nil {

@@ -412,6 +412,14 @@ test.describe('copy', () => {
       await expect(row).toBeDisabled();
       await expect(row).toContainText('No open children');
     }
+
+    // Enter does not run a lesser match in place of the row that is off.
+    await lif.create('Copy list with open children of the docs', { status: 'todo' });
+    await page.getByRole('combobox').fill('copy list');
+    await expect(page.getByRole('option', { name: /of the docs/ })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Find an item or action' })).toBeVisible();
+    await expect(page).not.toHaveURL(/item=/);
   });
 
   test('the clipboard is written inside the press, before the server has answered', async ({ page, lif, app }, info) => {

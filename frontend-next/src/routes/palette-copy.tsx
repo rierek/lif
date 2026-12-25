@@ -11,6 +11,8 @@ export const copyRows = (ids: readonly string[], close: () => void): Entry[] =>
     id: format.id,
     name: format.label,
     off: format.off,
+    // Enter must not run a lesser match in its stead.
+    hold: !!format.off,
     other: interaction('copy.id').other,
     icon: <Icon glyph={Copy} />,
     keyHint: format.keys[0],

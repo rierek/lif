@@ -267,3 +267,18 @@ test.describe('lane heads in columns', () => {
     expect(new Set(x).size).toBe(1);
   });
 });
+
+test.describe('lane heads beside the drawer', () => {
+  test('the title of a lane keeps its room at 1200 px with a drawer open', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a phone Board has no lane heads of the grid');
+    const epic = await lif.create('Import and export of trackers', { type: 'epic', status: 'in-progress' });
+    await lif.create('Card', { type: 'task', status: 'todo', parent: epic });
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await app.goto(`/items?view=board&group=epic&item=${epic}`);
+    await expect(page.getByRole('dialog', { name: 'Import and export of trackers' })).toBeVisible();
+    const title = page.locator(`[data-board-key="#${epic}"]`).getByText('Import and export of trackers');
+    await expect(title).toBeVisible();
+    await expect.poll(() => title.evaluate((text) => text.scrollWidth - text.clientWidth)).toBeLessThanOrEqual(0);
+    expect((await title.boundingBox())!.width).toBeGreaterThan(150);
+  });
+});

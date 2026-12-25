@@ -36,8 +36,9 @@ interface LaneHeadProps {
  */
 export const LaneHead = memo(function LaneHead({ heading: { label, item, priority, type, count, done, total }, laneKey, open, tabbable, onToggle, actions, current = false, width }: LaneHeadProps) {
   const name = `${label}, ${count} ${count === 1 ? 'card' : 'cards'}`;
-  // Beside an open drawer the box is narrow: the status is its glyph and the bar goes, so the title stays.
-  const narrow = width !== undefined && width > 0 && width < 400;
+  // Beside an open drawer the box is narrow: the status is its glyph and the bar goes, so the title stays. Under 690 px the
+  // fixed slots of the wide head would take the title's room.
+  const narrow = width !== undefined && width > 0 && width < 690;
   return (
     <div data-board-item={item?.id} data-board-key={`#${laneKey}`} className="scroll-mt-10 border-t border-border" style={{ height: `${LANE_HEAD}rem` }}>
       {/* Above the edge fade of the board, under its column heads. */}

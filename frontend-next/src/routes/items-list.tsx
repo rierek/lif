@@ -66,6 +66,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   const actions = (row: Row) =>
     itemActions(row.id, {
       ...verbs,
+      title: row.title,
       // While rows are checked a click toggles a row, so the menu offers the way in.
       open: checked.size > 0 ? onOpen : undefined,
       selected: selected.length > 1 && checked.has(row.id) ? selected.map((entry) => entry.id) : undefined,

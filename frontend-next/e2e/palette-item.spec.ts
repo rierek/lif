@@ -69,9 +69,9 @@ test.describe('command palette: one item', () => {
     const acts = palette(page);
     await expect(acts).toHaveAccessibleDescription(new RegExp(info.project.name === 'phone' ? 'Acts on.*todo.*Alpha' : `Acts on.*todo.*Alpha.*${id}`));
     await expect(group(page).getByRole('option')).toHaveText([
-      /^Scope to this item/, /^Show waves/, /^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/, /^Edit$/, /^Complete/, /^Scrap/, /^Copyy$/, /^Copy ID/, /^Archive/, /^Delete/
+      /^Show only items in this item/, /^Show waves/, /^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/, /^Edit$/, /^Complete/, /^Scrap/, /^Copyy$/, /^Copy ID/, /^Archive/, /^Delete/
     ]);
-    await expect(option(page, /^Scope to this item/)).toHaveAccessibleDescription('This item has no children.');
+    await expect(option(page, /^Show only items in this item/)).toHaveAccessibleDescription('This item has no children.');
     await escape(page);
 
     await page.getByRole('row', { name: /Alpha/ }).click();
@@ -380,7 +380,7 @@ test.describe('command palette: one item, after the fact', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(epic);
 
     await openOnRow(page, 'Hardening');
-    await pick(page, /^Scope to this item/);
+    await pick(page, /^Show only items in this item/);
     await expect(page).toHaveURL(new RegExp(`scope=${epic}`));
     await expect(page.getByRole('row', { name: /Outside/ })).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="grid"]'))).toBe(true);
@@ -410,7 +410,7 @@ test.describe('command palette: keys and focus of one item', () => {
     await app.goto(`/items?item=${epic}`);
     await expect(page.getByRole('dialog', { name: 'Hardening' })).toBeVisible();
     await page.keyboard.press('Control+k');
-    await pick(page, /^Scope to this item/);
+    await pick(page, /^Show only items in this item/);
     await expect(page).toHaveURL(new RegExp(`scope=${epic}`));
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-swipe-direction]'))).toBe(true);
   });

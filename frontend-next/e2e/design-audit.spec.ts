@@ -2,7 +2,7 @@ import { expect, test } from './app';
 
 const LONG = 'Migration of the whole member archive of the regional associations to the new system';
 
-test('the Parent row: an ancestor opens like any item, the list is narrowed by a named action', async ({ page, app, lif }) => {
+test('the Parent row: an ancestor opens like any item, the list is narrowed by a named action', async ({ page, app, lif, hasTouch }) => {
   const top = await lif.create(LONG, { type: 'milestone' });
   const epic = await lif.create(`Epic: ${LONG}`, { type: 'epic', parent: top });
   const feature = await lif.create('Feature', { type: 'feature', parent: epic });
@@ -19,6 +19,19 @@ test('the Parent row: an ancestor opens like any item, the list is narrowed by a
   await expect(page.getByRole('menuitem', { name: `“Epic: ${LONG}”` })).toBeVisible();
   await page.getByRole('menuitem', { name: '“Feature”' }).click();
   await expect(page.getByTestId('scope')).toContainText('Feature');
+
+  if (hasTouch) {
+    // The drawer covered the list: it closed, the filtered list is seen and has the focus.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[role="grid"]') !== null)).toBe(true);
+    await app.goto(`/items?scope=${feature}&item=${leaf}`);
+  }
+
+  // The ring of a focused ancestor is drawn inside the link, where the one-line row does not cut it.
+  await above.getByRole('link', { name: `Epic: ${LONG}` }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(above.getByRole('link', { name: LONG, exact: true })).toHaveCSS('outline-offset', '-2px');
+  expect((await second.boundingBox())!.height).toBeGreaterThanOrEqual(24);
 
   await second.click();
   await expect(page).toHaveURL(new RegExp(`item=${epic}`));
@@ -48,4 +61,27 @@ test('a first load names what loads, and a lost server says that the app reconne
   await expect(page.getByTestId('connection')).toHaveText('Live', { timeout: 20_000 });
   await lif.stopServer();
   await expect(page.getByTestId('connection')).toHaveText('Reconnecting…');
+  await expect(page.getByText('No connection to lif-serve. Changes are paused until it answers.')).toBeVisible({ timeout: 15_000 });
+  await lif.startServer();
+  await expect(page.getByText('No connection to lif-serve.')).toHaveCount(0, { timeout: 30_000 });
+});
+
+test('a first load without an answer says so at the list', async ({ page, app }) => {
+  await page.routeWebSocket(/.*/, () => {});
+  await app.goto('/items');
+  await expect(page.getByText('No connection to lif-serve. The list appears when it answers.')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('connection')).toHaveAttribute('title', 'Waiting for lif-serve.');
+});
+
+test('"Show only items in" closes the expanded drawer', async ({ page, app, lif, hasTouch }) => {
+  test.skip(hasTouch, 'a phone has no full view');
+  const feature = await lif.create('Feature', { type: 'feature' });
+  const leaf = await lif.create('Leaf task', { parent: feature });
+  await app.goto(`/items?item=${leaf}`);
+  await page.getByRole('button', { name: /^Expand/ }).click();
+  await page.getByRole('button', { name: 'Actions for Leaf task' }).last().click();
+  await page.getByRole('menuitem', { name: 'Show only items in “Feature”' }).click();
+  await expect(page.getByTestId('scope')).toContainText('Feature');
+  await expect(page).not.toHaveURL(/item=/);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('[role="grid"]') !== null)).toBe(true);
 });

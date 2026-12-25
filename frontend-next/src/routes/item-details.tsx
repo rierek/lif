@@ -138,6 +138,7 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
           detail={detail}
           childMenu={(row, at) =>
             menu(row.id, row, at, {
+              title: row.title,
               open: nav(index).open,
               edit: (id) => onEdit(id, index),
               scope: scopable.has(row.id) ? onScope : undefined

@@ -127,6 +127,16 @@ export function ItemsPage() {
       navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item, new: prev.new, parent: prev.parent }), replace, state: () => ({}) }),
     [navigate, narrow]
   );
+  // "Show only items in …" of the drawer. Where the drawer covers the list (not docked, or expanded) it closes, so the result is
+  // seen: one Back step, to the item and the list as they were.
+  const showOnly = (scope: string) => {
+    const covered = !sheet.docks || sheet.expanded;
+    // The archive has no scope: scoping to an item opened there goes to the Items list.
+    if (archive) return void navigate({ to: '/items', search: (prev) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: covered ? undefined : prev.item }) });
+    if (!covered) return void change({ ...state, scope }, true);
+    void navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch({ ...state, scope }, narrow, prev), readPage(prev)) }), state: () => ({}) });
+  };
+
   // Switching the view is one Back step, with search, filters, sort, scope and the open item as they are. A setting replaces the
   // entry: it is no step of the view to go back to.
   const switchView = (view: ItemsView) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
@@ -482,11 +492,7 @@ export function ItemsPage() {
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}
               // The archive has no scope: scoping to an item opened there goes to the Items list.
-            onScope={(scope) =>
-              archive
-                ? void navigate({ to: '/items', search: (prev) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: prev.item }) })
-                : change({ ...state, scope }, true)
-            }
+            onScope={showOnly}
               verbs={verbs}
               onEdit={edit}
               editing={editing}

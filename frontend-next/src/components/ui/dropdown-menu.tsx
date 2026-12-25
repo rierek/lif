@@ -143,8 +143,9 @@ function DropdownMenuSub({ glyph, label, disabled, children }: { glyph?: Glyph; 
         </span>
       </Menu.SubmenuTrigger>
       <Menu.Portal>
-        <Menu.Positioner sideOffset={4} className="z-50 outline-none">
-          <Menu.Popup data-slot="dropdown-menu-sub-content" className={cn('max-h-(--available-height) min-w-40 overflow-y-auto', MENU_SURFACE)}>
+        {/* At the edge of a phone the submenu keeps its distance; long labels wrap with room between the rows. */}
+        <Menu.Positioner sideOffset={4} collisionPadding={8} className="z-50 outline-none">
+          <Menu.Popup data-slot="dropdown-menu-sub-content" className={cn('max-h-(--available-height) max-w-[min(24rem,var(--available-width))] min-w-40 overflow-y-auto [&_[role=menuitem]]:py-1', MENU_SURFACE)}>
             {children}
           </Menu.Popup>
         </Menu.Positioner>

@@ -56,7 +56,7 @@ const lead = (id: string, text: string) => `${text}\n\nSee [the design notes](ht
 export const bodies: Record<string, string> = {
   'demo-m001': lead('m001', 'The web interface does what the terminal interface does for reading and finding items.'),
   'demo-f004': [
-    '## Item drawer',
+    '# Item drawer',
     '',
     'The drawer shows **one item** beside the list. It has three parts:',
     '',

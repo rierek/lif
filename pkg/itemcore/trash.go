@@ -93,7 +93,8 @@ func (c *Core) inTrash(id string) bool {
 
 // pendingTrash is a trash folder that Delete has prepared and not yet filled.
 type pendingTrash struct {
-	dir string
+	dir   string
+	entry TrashEntry // what trash.json says
 }
 
 // prepareTrashLocked creates the trash folder of b with its trash.json, which
@@ -132,18 +133,60 @@ func (c *Core) prepareTrashLocked(b *item.Item) (*pendingTrash, error) {
 			links = append(links, c.linkedIncomingLocked(from, b.ID)...)
 		}
 	}
-	meta, err := json.MarshalIndent(TrashEntry{
+	p := &pendingTrash{dir: dir, entry: TrashEntry{
 		ID: b.ID, Title: b.Title, Type: b.Type,
 		DeletedAt: time.Now().UTC(), Path: b.Path, Links: links,
-	}, "", "  ")
+	}}
+	if err := p.writeMeta(); err != nil {
+		_ = os.RemoveAll(dir)
+		return nil, err
+	}
+	return p, nil
+}
+
+// writeMeta writes the trash record, through a second file: a crash must not
+// leave half a record, which would make the item impossible to restore.
+func (p *pendingTrash) writeMeta() error {
+	meta, err := json.MarshalIndent(p.entry, "", "  ")
 	if err == nil {
-		err = os.WriteFile(filepath.Join(dir, trashMetaFile), meta, 0644)
+		tmp := filepath.Join(p.dir, trashMetaFile+".tmp")
+		if err = os.WriteFile(tmp, meta, 0644); err == nil {
+			err = os.Rename(tmp, filepath.Join(p.dir, trashMetaFile))
+		}
 	}
 	if err != nil {
-		_ = os.RemoveAll(dir)
-		return nil, fmt.Errorf("writing %s: %w", trashMetaFile, err)
+		return fmt.Errorf("writing %s: %w", trashMetaFile, err)
 	}
-	return &pendingTrash{dir: dir}, nil
+	return nil
+}
+
+// correctLinks brings the links of the record, which was built from memory, in
+// line with what removing them found (see removeLinksToLocked): Restore must
+// neither lose a link another process added nor bring back one it removed. An
+// item that is not in found keeps its entries. The record is written again only
+// when it was wrong. found is used up.
+func (p *pendingTrash) correctLinks(found map[string]map[linkRef]bool) error {
+	links := make([]RemovedLink, 0, len(p.entry.Links))
+	for _, l := range p.entry.Links {
+		held, read := found[l.From]
+		ref := linkRef{l.Kind, p.entry.ID}
+		if !read || held[ref] {
+			links = append(links, l)
+			delete(held, ref)
+		}
+	}
+	for _, from := range slices.Sorted(maps.Keys(found)) {
+		for _, kind := range [...]string{"parent", "blocking", "blocked_by"} {
+			if found[from][linkRef{kind, p.entry.ID}] {
+				links = append(links, RemovedLink{From: from, Kind: kind})
+			}
+		}
+	}
+	if slices.Equal(links, p.entry.Links) {
+		return nil
+	}
+	p.entry.Links = links
+	return p.writeMeta()
 }
 
 // writeTrashGitignore creates .gitignore with "*" in the trash. A file that is

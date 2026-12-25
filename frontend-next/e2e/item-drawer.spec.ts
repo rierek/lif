@@ -15,6 +15,88 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('item drawer', () => {
+  test('the drawer docks only while the list keeps its width beside it (beans-ugtn)', async ({ page, app, lif }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a phone has the sheet at every width');
+    await lif.create('Narrow item');
+    await page.setViewportSize({ width: 820, height: 900 });
+    await app.goto('/items');
+    await app.items.row('Narrow item').click();
+    const modal = page.locator('[role="dialog"][data-swipe-direction]');
+    const column = page.getByRole('complementary', { name: 'Item' });
+    await expect(modal).toBeVisible();
+    await expect(column).toHaveCount(0);
+    // Room again: the same open item moves beside the list.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(column.getByRole('heading', { name: 'Narrow item' })).toBeVisible();
+  });
+
+  test('under a coarse pointer the column heads and the drawer controls take a 44 px hit area (beans-ph9f)', async ({ page, app, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'touch only');
+    const id = await lif.create('Touch item');
+    await app.goto('/items');
+    /** The points 21 px above, below, left and right of the centre still press the control. */
+    const reaches = (name: string | RegExp) =>
+      page.getByRole('button', { name }).first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+        return [[-21, 0], [21, 0], [0, -21], [0, 21]].every(([dx, dy]) => {
+          const hit = document.elementFromPoint(x + dx!, y + dy!);
+          return hit === el || el.contains(hit);
+        });
+      });
+    await expect(app.items.row('Touch item')).toBeVisible();
+    expect(await reaches(/^Title, column menu/), 'column head').toBe(true);
+    await app.items.row('Touch item').click();
+    await expect(app.items.drawerTitle('Touch item')).toBeVisible();
+    // One line at both phone widths: ID, Edit and the menu stand beside Expand and Close, so Tab goes as the eye does.
+    const middle = async (name: string) => {
+      const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const name of [`Copy the id ${id}`, 'Edit item', 'Actions for Touch item', 'Expand', 'Close']) {
+        await expect.poll(() => reaches(name), `${name} at ${width}`).toBe(true);
+      }
+      await expect.poll(async () => Math.abs((await middle('Edit item')) - (await middle('Close'))), `one line at ${width}`).toBeLessThan(4);
+    }
+  });
+
+  test('on a phone the priority word leaves the drawer head only beside a symbol, and stays in the form (beans-ph9f)', async ({ page, app, lif }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    for (const [priority, head] of [['high', false], ['normal', true]] as const) {
+      const id = await lif.create(`Priority ${priority}`, { priority });
+      await app.goto(`/items?item=${id}`);
+      const drawer = page.getByRole('dialog');
+      // A word hidden for the eye is 1 px wide.
+      const shown = async () => (await drawer.getByTestId('priority').locator('..').boundingBox())!.width > 10;
+      await expect(drawer.getByTestId('priority')).toHaveText(priority);
+      expect(await shown(), `head ${priority}`).toBe(head);
+      await drawer.getByRole('button', { name: 'Edit' }).click();
+      await expect(app.edit.form()).toBeVisible();
+      await expect.poll(shown, `form ${priority}`).toBe(true);
+    }
+  });
+
+  test('a link and a box in the drawer show the 2 px focus ring by keyboard (beans-lx4u)', async ({ page, app, lif }) => {
+    const parent = await lif.create('Ring parent', { type: 'epic' });
+    const id = await lif.create('Ring child', { parent, body: '- [ ] one' });
+    await app.goto(`/items?item=${id}`);
+    const drawer = app.items.drawer();
+    const link = drawer.getByRole('link', { name: 'Ring parent' });
+    const box = drawer.getByRole('checkbox');
+    // The ring's colour is the focus token; its contrast on the drawer is what the token is chosen for.
+    const ring = () => page.evaluate(() => getComputedStyle(document.activeElement!).outline);
+    for (const target of [link, box]) {
+      await expect(target).toBeVisible();
+      await target.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(target).toBeFocused();
+      expect(await ring()).toMatch(/solid 2px$/);
+    }
+  });
+
   test('a load with item=<id> shows the list and the drawer on that item, the row selected', async ({ lif, app }) => {
     const { a } = await seed(lif);
     await app.goto(`/items?item=${a}`);

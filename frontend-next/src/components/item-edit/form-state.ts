@@ -12,6 +12,8 @@ export interface FormFacts {
   slow?: boolean;
   /** The last save of the form got no answer: it may have been written. */
   unanswered?: boolean;
+  /** The refusal came after the change was written: a later step failed. */
+  inPart?: boolean;
   /** The server refused the last save of the form. */
   refused: boolean;
   /** The title is blank. */
@@ -32,10 +34,13 @@ export interface FormState {
   saveOff: boolean;
 }
 
+/** The head of what is said about a change that is written while a later step failed. */
+export const SAVED_IN_PART = 'Saved, but a later step failed.';
+
 const state = (line: string, saveOff = false, message = false): FormState => ({ line, message, saveOff });
 
 /** The state line and whether Save is off: the first matching row of the design's table of states wins. */
-export function formState({ reason, saving, leaving = false, slow = false, unanswered = false, refused, titleEmpty, textLoading = false, dirty, saved }: FormFacts): FormState {
+export function formState({ reason, saving, leaving = false, slow = false, unanswered = false, refused, inPart = false, titleEmpty, textLoading = false, dirty, saved }: FormFacts): FormState {
   if (reason === 'not-live' && dirty) return state('This item is no longer in the list.', true, true);
   // Save stays on: the person signs in again elsewhere, then saves; a reload of the page would cost the typed text.
   if (reason === 'read-only') return state('The server refuses changes. Save tries again.');
@@ -45,7 +50,7 @@ export function formState({ reason, saving, leaving = false, slow = false, unans
   if (saving) return state(leaving ? 'Saving. The form closes after the answer.' : 'Saving', true);
   if (reason === 'conflict') return state('Changed on disk, not saved.', true, true);
   if (unanswered) return state('No answer from the server.', false, true);
-  if (refused) return state('Not saved.', false, true);
+  if (refused) return state(inPart ? SAVED_IN_PART : 'Not saved.', false, true);
   if (titleEmpty) return state('The title is empty.', true);
   if (textLoading) return state('Loading the current text', true);
   if (dirty) return state('Not saved');

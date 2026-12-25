@@ -291,7 +291,7 @@ function Palette({ onOpenChange, text, onTextChange, groups, step, onStepBack, c
             aria-label={step ? `${labels.name}: ${step.label}` : labels.name}
             placeholder={step?.placeholder ?? labels.placeholder}
             // 16px on a phone: a smaller field makes iOS zoom the page on focus.
-            className="h-9 min-w-0 flex-1 bg-transparent px-1 text-text outline-none placeholder:text-text-muted max-sm:h-11 max-sm:text-base"
+            className="h-9 min-w-0 flex-1 rounded-sm bg-transparent px-1 text-text placeholder:text-text-muted max-sm:h-11 max-sm:text-base"
           />
           <kbd aria-hidden className="shrink-0 font-mono text-xs text-text-muted max-sm:hidden pointer-coarse:hidden">
             {labels.escape}

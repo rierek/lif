@@ -82,6 +82,11 @@ describe('view URL', () => {
     expect(searchToView({ view: 'sort=-relevance&sort=title' }).sort).toEqual([{ id: 'title', desc: false }]);
   });
 
+  it('keeps the manual order only alone and no key that orders nothing', () => {
+    const ids = (view: string) => searchToView({ view }).sort.map((key) => key.id);
+    expect([ids('sort=order'), ids('sort=order&sort=title'), ids('sort=bogus&sort=updated')]).toEqual([['order'], ['title'], ['updated']]);
+  });
+
   it('drops a facet field the server cannot filter on, and a value that is both only and not', () => {
     const view = searchToView({ view: 'f.status=todo&f.status=draft&x.status=draft&f.color=red&x.color=blue&f.type=task&x.type=task' });
     expect(view.facets).toEqual({ status: { include: ['todo'], exclude: [] } });

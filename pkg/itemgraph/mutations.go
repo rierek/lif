@@ -353,20 +353,21 @@ func (r *CoreResolver) writeUpdate(prev, b *item.Item, ifMatch *string, removed 
 		renameErr = r.renameToTitleSlug(b)
 	}
 
-	// The write is on disk even when the rename failed: the after hooks fire
-	// exactly once either way, and the rename error is returned after them.
-	ran := r.afterUpdate(prev, b)
+	// The write is on disk even when a later step failed: the after hooks fire
+	// exactly once either way, and the error is returned after them.
+	written := r.refreshed(b, r.afterUpdate(prev, b))
 	if renameErr != nil {
-		return nil, renameErr
+		renameErr = fmt.Errorf("%s is written, but renaming its file to the new title failed: %w", b.ID, renameErr)
 	}
+	// A crash between the write of the item and the edit of the other file
+	// leaves the link declared there; removing it again finishes the job.
 	if edgeErr != nil {
-		// The item itself is written. A crash between its write and this edit
-		// leaves the link declared in the other file; removing it again
-		// finishes the job.
-		return r.refreshed(b, ran), fmt.Errorf("%s is written, but removing its link from the other file failed: %w", b.ID, edgeErr)
+		edgeErr = fmt.Errorf("%s is written, but removing its link from the other file failed: %w", b.ID, edgeErr)
 	}
-
-	return r.refreshed(b, ran), nil
+	if err := errors.Join(renameErr, edgeErr); err != nil {
+		return written, &itemcore.PartialWriteError{Item: written, Err: err}
+	}
+	return written, nil
 }
 
 // withInputExtras appends the setExtra and unsetExtra of an input to opts as

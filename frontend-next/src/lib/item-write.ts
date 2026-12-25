@@ -1,5 +1,5 @@
 import type { Draft, ItemPatch, LiveStore, Row } from '@/lib/live-store';
-import { ConflictError, NoAnswerError, type Mutator } from '@/lib/mutate';
+import { ConflictError, type Mutator, NoAnswerError, PartialWriteError } from '@/lib/mutate';
 import { createDrafts, type Drafts } from '@/lib/drafts';
 import { mergePatch, without, withoutExtraKey, type ListKey } from '@/lib/patch-merge';
 
@@ -99,7 +99,8 @@ export type WriteView =
   | { state: 'idle' }
   | { state: 'saving'; left?: true }
   | { state: 'conflict'; differences: Difference[] }
-  | { state: 'failed'; message: string; unanswered?: true }
+  /** `inPart`: the change is written and a later step failed; the draft holds it no more. */
+  | { state: 'failed'; message: string; unanswered?: true; inPart?: true }
   | { state: 'gone'; patch: ItemPatch };
 
 const IDLE: WriteView = { state: 'idle' };
@@ -107,7 +108,10 @@ const SAVING: WriteView = { state: 'saving' };
 const LEFT: WriteView = { state: 'saving', left: true };
 const NO_PATCH: ItemPatch = {};
 
-/** How a save meets a refusal of the server (not a conflict). */
+/**
+ * How a save meets a refusal of the server (not a conflict). A write that is done but failed in a later step settles the draft
+ * like one that was taken, and is then told the same way as a refusal.
+ */
 export interface SaveOptions {
   /** `true` keeps the draft and rejects with the server's error (the edit form: the person corrects or cancels); by default the draft goes and the view says why (the one-click status save). */
   keepOnRefusal?: boolean;
@@ -221,7 +225,7 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     const draft = drafts.get(id);
     const r = row(id);
     if (draft && !r) return { state: 'gone', patch: draft.patch };
-    if (s.failure) return { state: 'failed', message: s.failure.message, ...(s.failure instanceof NoAnswerError && { unanswered: true as const }) };
+    if (s.failure) return { state: 'failed', message: s.failure.message, ...(s.failure instanceof NoAnswerError && { unanswered: true as const }), ...(s.failure instanceof PartialWriteError && { inPart: true as const }) };
     if (!draft || !r || isEmpty(draft.patch)) return IDLE;
     const full = against(r, draft.patch);
     if (moved(id, s, r, draft) && !settledBy(full, draft.patch)) return { state: 'conflict', differences: differences(full, draft.patch) };
@@ -261,8 +265,14 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     notify();
     let refused: { error: unknown } | undefined;
     let written: string | undefined;
+    let partial: PartialWriteError | undefined;
+    let next: Draft | undefined;
     try {
-      const saved = await mutator.updateItem(id, draft.baseEtag, draft.patch);
+      const saved = await mutator.updateItem(id, draft.baseEtag, draft.patch).catch((error: unknown) => {
+        if (!(error instanceof PartialWriteError) || !error.etag) throw error;
+        partial = error;
+        return { etag: error.etag };
+      });
       s.inflight = false;
       written = saved.etag;
       (s.made ??= new Set()).add(saved.etag);
@@ -280,10 +290,8 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
         watch ??= writer.subscribe(() => {});
       }
       drafts.settle(id, draft, saved.etag, s.waiting); // notifies
-      const next = drafts.get(id);
+      if (!dropOnFailure && s.again) next = drafts.get(id);
       s.waiting = NO_PATCH;
-      // The waiting edit is a save of its own: its failure is not handed to the caller of this one.
-      if (!dropOnFailure && s.again && next && !isEmpty(next.patch)) return send(id, next, { keepOnRefusal });
     } catch (error) {
       s.inflight = false;
       const behind = s.waiting;
@@ -297,6 +305,16 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
         if ((dropOnFailure || !s.again) && !isEmpty(behind)) drafts.setPatch(id, behind);
         else drafts.discard(id);
       }
+    }
+    // The waiting edit is a save of its own: its failure is not handed to the caller of this one.
+    if (next && !isEmpty(next.patch)) {
+      const later = send(id, next, { keepOnRefusal });
+      if (!partial) return later;
+      written = await later;
+    }
+    if (partial) {
+      if (keepOnRefusal || dropOnFailure) refused = { error: partial };
+      else s.failure = partial;
     }
     s.again = false;
     s.idle?.splice(0).forEach((resume) => resume());

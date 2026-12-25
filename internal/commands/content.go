@@ -51,11 +51,6 @@ func applyTags(b *item.Item, tags []string) error {
 	return nil
 }
 
-// formatCycle formats a cycle path for display.
-func formatCycle(path []string) string {
-	return strings.Join(path, " → ")
-}
-
 // cmdError returns an appropriate error for JSON or text mode.
 // Note: Use %v instead of %w for error arguments - wrapping is not preserved in JSON mode.
 func cmdError(jsonMode bool, code string, format string, args ...any) error {

@@ -547,17 +547,18 @@ func (c *Core) CheckAllLinks() *LinkCheckResult {
 func (c *Core) RemoveLinksTo(targetID string) (int, error) {
 	c.mu.Lock()
 	events := c.dropGoneWorktreesLocked()
-	n, err := c.removeLinksToLocked(targetID)
+	n, _, err := c.removeLinksToLocked(targetID)
 	events = append(events, c.takeVanishedLocked()...)
 	c.mu.Unlock()
 	c.fanOut(events)
 	return n, err
 }
 
-// removeLinksToLocked is RemoveLinksTo with c.mu held for writing.
-func (c *Core) removeLinksToLocked(targetID string) (int, error) {
+// removeLinksToLocked is RemoveLinksTo with c.mu held for writing. found holds,
+// for each item without a worktree it went through, the links its files held.
+func (c *Core) removeLinksToLocked(targetID string) (removed int, found map[string]map[linkRef]bool, err error) {
 	isTarget := func(id string) bool { return id == targetID }
-	removed := 0
+	found = map[string]map[linkRef]bool{}
 	for id, b := range c.items {
 		// Of a linked item, the main file can name the target when memory does not.
 		if c.worktreeLinks[id] == "" && len(linkKinds(b, targetID)) == 0 {
@@ -569,7 +570,13 @@ func (c *Core) removeLinksToLocked(targetID string) (int, error) {
 			continue
 		}
 		gone := map[linkRef]bool{}
+		linked, stored := c.worktreeLinks[id] != "", b
 		drop := func(b *item.Item) bool {
+			// The one file of an item is read without its lock and then
+			// through it: what the last read held is what goes.
+			if !linked && b != stored {
+				clear(gone)
+			}
 			parent := b.Parent
 			changed := dropLinks(b, isTarget, gone)
 			if b.Parent != parent {
@@ -580,13 +587,16 @@ func (c *Core) removeLinksToLocked(targetID string) (int, error) {
 		done, err := c.editLinksOrWarnLocked(id, drop)
 		if done {
 			removed += len(gone)
+			if !linked {
+				found[id] = gone
+			}
 		}
 		if err != nil {
-			return removed, err
+			return removed, found, err
 		}
 	}
 
-	return removed, nil
+	return removed, found, nil
 }
 
 // HandRenamed returns the items whose file name gives another ID than the
@@ -1034,11 +1044,13 @@ func (c *Core) RemoveBlockingEdges(edges []BlockingEdge) error {
 const staleRetries = 100
 
 // dropEdgesFrom removes the edges of drop that item id declares, with one
-// Update. An id that is not an item is skipped.
+// Update. An id that does not name exactly one item is skipped: the caller's
+// own file is written by then, so there is nothing left to refuse.
 func (c *Core) dropEdgesFrom(id string, drop map[BlockingEdge]bool) error {
 	for attempt := 0; ; attempt++ {
 		b, err := c.Get(id)
-		if errors.Is(err, ErrNotFound) {
+		var ambiguous *AmbiguousIDError
+		if errors.Is(err, ErrNotFound) || errors.As(err, &ambiguous) {
 			return nil
 		}
 		if err != nil {

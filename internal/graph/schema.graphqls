@@ -189,6 +189,121 @@ type Query {
   error.
   """
   waves(id: ID!): Waves!
+
+  """
+  The progress of every item that holds work: each item of a container type
+  (milestone, epic and feature by default), with or without content, and each
+  other item that has children. Ordered by ID. The rule is the one of
+  `lif progress` and `lif milestones`; see ContainerProgress.
+  """
+  progress: [ContainerProgress!]!
+
+  """
+  What `lif check` finds in the configuration, the links, the attachments and
+  the field policy. It only reads: repairs stay with `lif check --fix`. The
+  warnings about legacy store names are not part of it.
+  """
+  integrity: Integrity!
+}
+
+"""
+The findings of one check of the store.
+"""
+type Integrity {
+  """
+  Findings that are no warning. `lif check` fails on each of them, except on an
+  unreadable file of a worktree, which it does not read.
+  """
+  issueCount: Int!
+  "Policy findings, which make `lif check` fail only with --strict"
+  warningCount: Int!
+  "In the order `lif check` reports them"
+  findings: [IntegrityFinding!]!
+}
+
+type IntegrityFinding {
+  """
+  Stable name of the broken rule. On files a running server cannot read:
+  unreadable-file. On the configuration and item fields:
+  default-type, unknown-type, unknown-status, unknown-priority, invalid-tag,
+  invalid-parent, file-id-mismatch, duplicate-id, default-effort, theme,
+  default-priority, default-tags, status-color, type-color,
+  prefix-consistency. On links and attachments: broken-link, self-link, cycle,
+  attachment-orphan. Warnings: required-field, commit-not-found,
+  commit-unverified, redundant-edge, parentless. Later versions may add names.
+  """
+  rule: String!
+  """
+  The items concerned; empty for a finding on the configuration or the store as
+  a whole. redundant-edge: the item waited for, then the waiting one.
+  unreadable-file: the item the file holds, when the store knows it.
+  invalid-parent: the item, then the parent.
+  """
+  itemIds: [ID!]!
+  "What itemIds and via name, so that a client needs no second query for a title"
+  items: [IntegrityItem!]!
+  """
+  What holds the bad value, empty when the rule has none: status, type,
+  priority, tags, parent, blocking, blocked_by, id (file-id-mismatch), the
+  commit field, or the configuration key (default_type, default_priority,
+  default_tags, agent.default_effort, display.theme, statuses.color,
+  types.color). cycle: the links it runs over, blocking, parent or
+  blocking+parent.
+  """
+  field: String!
+  """
+  The bad value of field: the status, tag, parent or missing link target; the
+  recorded ID; the commit hash; the configured value. Empty when the rule has
+  none.
+  """
+  value: String!
+  """
+  Items in path order. cycle: all of them; each entry blocks the next (field
+  blocking), has the next as parent (field parent) or either (blocking+parent),
+  and the last closes on the first. redundant-edge: the items between the two
+  of itemIds, from the one waited for to the waiting one.
+  """
+  via: [ID!]!
+  """
+  The file or directory concerned, relative to its store: unreadable-file,
+  file-id-mismatch, attachment-orphan. Else empty.
+  """
+  file: String!
+  "unreadable-file: why the file cannot be read. Else empty."
+  reason: String!
+  "unreadable-file: the line of the first Git conflict marker, 0 without one. Else 0."
+  conflictLine: Int!
+  "unreadable-file: the worktree that holds the file, empty for the main store. Else empty."
+  worktree: String!
+  "The finding as `lif check` words it"
+  text: String!
+  "`lif check --fix` repairs it"
+  fixable: Boolean!
+  "A policy finding, counted in warningCount"
+  warning: Boolean!
+}
+
+"An item a finding names, also when it is archived"
+type IntegrityItem {
+  id: ID!
+  title: String!
+  "The item lies in the archive"
+  archived: Boolean!
+}
+
+"""
+The completion of the work below one item. It counts every item below it, at
+any depth, and not the item itself. A type with roadmap: false below it is left
+out with its whole subtree.
+"""
+type ContainerProgress {
+  id: ID!
+  "Counted items in an archive status other than scrapped"
+  completed: Int!
+  "Counted items that are not scrapped"
+  total: Int!
+  "completed of total in percent, rounded down; 0 when total is 0"
+  percent: Int!
 }
 
 """
@@ -362,6 +477,21 @@ type Subscription {
   descendantsOf root that does not exist.
   """
   itemCountsChanged(filters: [ItemFilter!]!): [Int]!
+
+  """
+  Subscribe to what the query progress returns: the whole list first, then the
+  whole list again whenever a change alters it (once per change batch at most).
+  """
+  progressChanged: [ContainerProgress!]!
+
+  """
+  Subscribe to what the query integrity returns: the current report first, then
+  a new one whenever a change to the items alters it (once per change batch at
+  most). A change outside the item files, to an attachment directory or the
+  git history, shows with the next item change. A file that becomes unreadable,
+  and its repair, send a report.
+  """
+  integrityChanged: Integrity!
 }
 
 """
@@ -452,7 +582,11 @@ type Mutation {
   createItem(input: CreateItemInput!): Item!
 
   """
-  Update an existing item
+  Update an existing item. extensions.code PARTIAL_WRITE on an error of this
+  or any other item write means the write is done and a later step failed (the
+  removal of a link from another item's file, or the rename to the new title):
+  do not repeat the call. extensions.written [{id, etag}] holds the new etag;
+  deleteItem has none, its item is in the trash.
   """
   updateItem(id: ID!, input: UpdateItemInput!): Item!
 
@@ -925,6 +1059,8 @@ input ItemFilter {
   Include only items that are ready to work on: the rule of `lif list --ready` and `lif next`. Not blocked (an ancestor's
   blocker counts), not in progress, draft or in an archive status, no scrapped or completed ancestor, and not a container
   type. It is added to the other fields of the filter; with `isBlocked: true` nothing can match.
+  The next item to start, the one `lif next` shows, is the first ID of `itemIds(filter: {ready: true})`; subscribe with
+  itemIdsChanged to follow it.
   """
   ready: Boolean
   "Include only the items that may become the parent of all of these items: valid parent type, not one of them, not a descendant of one of them, not in an archive status. An unknown ID is an error."

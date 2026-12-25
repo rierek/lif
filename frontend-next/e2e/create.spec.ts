@@ -287,14 +287,14 @@ test.describe('ways to start a new item', () => {
     if (viewport!.width >= SIZES.tablet.width) await expect(app.items.row(/One row/)).toBeVisible();
   });
 
-  test('stays reachable beside "Changed" of a saved view and while the bulk bar replaces the toolbar, also with the drawer at 1024', async ({ page, lif, app, viewport }) => {
+  test('stays reachable beside "Changed" of a saved view and while the bulk bar replaces the toolbar, also with the drawer docked at 1110', async ({ page, lif, app, viewport }) => {
     test.skip(viewport!.width < SIZES.tablet.width, 'a phone has no rows to check');
     const id = await lif.create('A rather long title of the checked item', { type: 'bug' });
     await app.goto('/items');
     await app.bulk.box('A rather long title of the checked item').click();
     await expect(app.bulk.bar()).toBeVisible();
     await expect(newItem(app, page)).toBeInViewport({ ratio: 1 });
-    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.setViewportSize({ width: 1110, height: 800 });
     await app.goto(`/items?f.type=bug&item=${id}`);
     await expect(page.getByRole('button', { name: 'Save view' })).toBeVisible();
     await expect(newItem(app, page)).toBeInViewport({ ratio: 1 });
@@ -442,7 +442,7 @@ test.describe('an empty store, short title lines and the row of a new item', () 
     const button = page.getByRole('button', { name: 'New item', exact: true });
     await app.goto('/items');
     await expect(button).toHaveText('New item');
-    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.setViewportSize({ width: 1110, height: 800 });
     await expect(button).toHaveText('New item');
     await app.goto(`/items?item=${id}`);
     await expect(app.items.drawerTitle('One row')).toBeVisible();
@@ -452,7 +452,7 @@ test.describe('an empty store, short title lines and the row of a new item', () 
 
   test('the actions of a changed view take the whole second row of a short title line, under "New item"', async ({ page, lif, app, viewport }) => {
     test.skip(viewport!.width < SIZES.tablet.width, 'the line of a phone has its own order');
-    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.setViewportSize({ width: 1110, height: 800 });
     const id = await lif.create('A bug', { type: 'bug' });
     await app.goto(`/items?saved=ready&ready=1&f.type=bug&item=${id}`);
     const at = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())!;
@@ -895,9 +895,13 @@ test.describe('create several items in a row', () => {
     // Narrow: "Cancel" and "Create again" stay one pair, the box above them.
     const size = page.viewportSize()!;
     await page.setViewportSize({ width: 320, height: 568 });
-    const [box, back, go] = await Promise.all([another(app), cancel(app), create(app)].map(async (part) => (await part.boundingBox())!));
-    expect(back!.y).toBe(go!.y);
-    expect(box!.y).toBeLessThan(go!.y);
+    // The column becomes the sheet of a phone: the form mounts anew with its values and slides in, so its boxes are read until they hold.
+    await expect(page.locator('[role="dialog"][data-swipe-direction]')).toBeVisible();
+    await expect(async () => {
+      const [box, back, go] = await Promise.all([another(app), cancel(app), create(app)].map(async (part) => (await part.boundingBox())!));
+      expect(back!.y).toBe(go!.y);
+      expect(box!.y).toBeLessThan(go!.y);
+    }).toPass();
     await page.setViewportSize(size);
 
     // The line does not come back for the send, only with the next item.

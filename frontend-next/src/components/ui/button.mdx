@@ -74,6 +74,8 @@ flowchart LR
   Button -->|"appearance=primary, appearance=outline"| ItemBoard
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   Button -->|"type=submit, appearance=primary"| ItemCloseDialog
+  ItemContent["ItemContent (Organism)"]
+  Button -->|"appearance=outline"| ItemContent
   ItemCreate["ItemCreate (Page)"]
   Button -->|"appearance=link"| ItemCreate
   ItemCreateForm["ItemCreateForm (Organism)"]
@@ -97,7 +99,7 @@ flowchart LR
   LaneMenu["LaneMenu (Molecule)"]
   Button --> LaneMenu
   LoadFailed["LoadFailed (Molecule)"]
-  Button -->|"appearance=outline"| LoadFailed
+  Button -->|"appearance=outline, appearance=primary"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
   PaletteItem["PaletteItem (Page)"]

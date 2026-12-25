@@ -11,6 +11,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/rierek/lif/pkg/item"
 )
 
 const (
@@ -226,5 +228,106 @@ func TestFramesFitAt80x12(t *testing.T) {
 	check("lobby", short)
 	if strings.Contains(ansi.Strip(short.View()), logo) {
 		t.Error("lobby at 80x12 still draws the logo")
+	}
+}
+
+// TestFilterBarGivesWayOnShortTerminals: at 80x12 the list shows rows instead
+// of the filter bar, an active filter stays visible, the bar shows itself
+// while it has the focus, and a taller terminal brings it back.
+func TestFilterBarGivesWayOnShortTerminals(t *testing.T) {
+	const bar = "─ Archive ─"
+	var items []*item.Item
+	var ids []string
+	for i := range 6 {
+		ids = append(ids, fmt.Sprintf("tk-%d", i))
+		items = append(items, &item.Item{ID: ids[i], Title: fmt.Sprintf("Row%d", i), Status: "todo", Type: "task", Priority: "normal"})
+	}
+	// The Roadmap spends one of its three rows on the "Unscheduled" group.
+	rows := map[string]int{"roadmap": 2, "flat": 3, "ready": 3}
+	views := map[string]func(model) model{
+		"roadmap": func(m model) model { return m.showView(viewRoadmapRepo, false) },
+		"flat":    func(m model) model { return m.showView(viewRoadmapRepo, true) },
+		"ready":   func(m model) model { return m.showView(viewReady, false) },
+	}
+	for name, show := range views {
+		for _, l := range []layoutMode{layoutFilter, layoutFilterDetail} {
+			for _, unwatched := range []bool{false, true} {
+				m := show(readyModel(t, items, ids...).setLayout(l))
+				m.watchUnavailable = unwatched
+				m = step(t, m, tea.WindowSizeMsg{Width: 80, Height: 12})
+				view := func(state string, m model, wantBar bool) string {
+					t.Helper()
+					out := ansi.Strip(m.View())
+					id := fmt.Sprintf("%s layout %v unwatched %v, %s", name, l, unwatched, state)
+					if h := lipgloss.Height(out); h > 12 {
+						t.Errorf("%s: %d rows, want <= 12", id, h)
+					}
+					if got := strings.Contains(out, bar); got != wantBar {
+						t.Errorf("%s: filter bar drawn = %v, want %v", id, got, wantBar)
+					}
+					if unwatched && !strings.Contains(out, "watch unavailable") {
+						t.Errorf("%s: watch notice missing", id)
+					}
+					return out
+				}
+
+				out := view("list", m, false)
+				for i := range rows[name] {
+					if !strings.Contains(out, fmt.Sprintf("Row%d", i)) {
+						t.Errorf("%s layout %v unwatched %v: row %d not shown:\n%s", name, l, unwatched, i, out)
+					}
+				}
+				focused := step(t, m, runeMsg('f'))
+				view("filter focused", focused, true)
+				view("after esc", step(t, focused, keyMsg(tea.KeyEsc)), false)
+				menu := step(t, focused, keyMsg(tea.KeyEnter))
+				if _, y, _, h := menu.filterMenuRect(); menu.overlay != overlayFilterMenu || y+h > 12 {
+					t.Errorf("%s layout %v: value menu ends at row %d of 12", name, l, y+h)
+				}
+
+				filtered := m
+				filtered.filterStatus = map[string]bool{"todo": true}
+				filtered.showArchived = true
+				out = view("filtered", filtered, false)
+				if !strings.Contains(out, "St:todo") || !strings.Contains(out, "archive") {
+					t.Errorf("%s layout %v: active filter not shown:\n%s", name, l, out)
+				}
+
+				tall := step(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
+				if !strings.Contains(ansi.Strip(tall.View()), bar) {
+					t.Errorf("%s layout %v: filter bar not restored at 24 rows", name, l)
+				}
+			}
+		}
+	}
+}
+
+// TestWavesAndTagsFitAt80x12: the waves board shows the focused card whole and
+// both pages keep to 12 rows, also with the watch notice.
+func TestWavesAndTagsFitAt80x12(t *testing.T) {
+	for _, unwatched := range []bool{false, true} {
+		check := func(name string, m model, want ...string) {
+			t.Helper()
+			m.watchUnavailable = unwatched
+			out := ansi.Strip(step(t, m, tea.WindowSizeMsg{Width: 80, Height: 12}).View())
+			if h := lipgloss.Height(out); h > 12 {
+				t.Errorf("%s unwatched %v: %d rows, want <= 12", name, unwatched, h)
+			}
+			if unwatched {
+				want = append(want, "watch unavailable")
+			}
+			for _, w := range want {
+				if !strings.Contains(out, w) {
+					t.Errorf("%s unwatched %v: %q not shown:\n%s", name, unwatched, w, out)
+				}
+			}
+		}
+
+		// The card is a box: its title and its bottom border must both show.
+		waves := openWavesOn(t, wavesModel(t), "k-a")
+		check("waves", waves, "Milestone W", "╰─ k-a1 ─")
+
+		tags, _ := fixtureModel(t, manyBeans()).openTagManagementPage()
+		check("tags", tags.(model), "tag00", "tag02")
 	}
 }

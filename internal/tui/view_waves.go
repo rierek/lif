@@ -19,6 +19,7 @@ import (
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
@@ -397,6 +398,18 @@ func (m model) wavesCrumbs(width int) string {
 	if len(chain) == 0 {
 		return ""
 	}
+	if m.shortTerminal() {
+		// One line instead of boxes, cut from the left: the root stays.
+		names := make([]string, len(chain))
+		for i, it := range chain {
+			names[i] = theme.Muted.Render(it.Type) + " " + it.Title
+		}
+		line := strings.Join(names, theme.Chevron.Render(" › "))
+		if over := lipgloss.Width(line) - width; over > 0 {
+			line = ansi.TruncateLeft(line, over+1, "…")
+		}
+		return line
+	}
 	const sepW = 3
 	widths := make([]int, len(chain))
 	total := 0
@@ -531,6 +544,9 @@ func (m model) viewWaves() string {
 	var body string
 	if f := m.wavesFocusItem(); m.waves.detail && f != nil {
 		body = m.renderBeanDetailBox(f, paneW, bodyH, true)
+	} else if m.shortTerminal() {
+		// No pane border: a card is five rows high.
+		body = lipgloss.NewStyle().Height(bodyH + 2).Render(strings.Join(m.wavesRows(innerW, bodyH+2), "\n"))
 	} else {
 		body = renderPane(pane{rows: m.wavesRows(paneW-2, bodyH)}, paneW, bodyH, true)
 	}

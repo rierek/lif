@@ -880,6 +880,10 @@ const searchShield = "⌕"
 // Ready's call site (viewReady) passes
 // "sort "+readySortDisplayLabel(m.readySort).
 func (m model) treeSearchLine(w int, sortSuffix string) string {
+	// The hidden filter bar's "Archive: shown" moves into this line.
+	if m.showArchived && m.layout.hasFilter() && !m.filterBarShown() {
+		sortSuffix = strings.TrimSuffix("archive shown · "+sortSuffix, " · ")
+	}
 	suffix := ""
 	if sortSuffix != "" {
 		suffix = theme.Muted.Render(" · " + sortSuffix)
@@ -991,6 +995,9 @@ func (m model) searchHeadBox(width int) []string {
 // the render from the mouse (the failure bt-vpvu was filed for: the filter bar
 // was reclaimed from bodyH by the renderer but not by the hit-test).
 func (m model) treePaneHeadRows(width int) []string {
+	if m.shortTerminal() {
+		return []string{m.treeSearchLine(width, "")}
+	}
 	return m.searchHeadBox(width)
 }
 
@@ -1236,7 +1243,7 @@ func (m model) viewRoadmapRepo() string {
 	// adding a row without reclaiming its height would grow the frame past
 	// the terminal).
 	var filterBarRow string
-	if m.layout.hasFilter() {
+	if m.filterBarShown() {
 		filterBarRow = m.filterBar(innerW)
 		bodyH -= lipgloss.Height(filterBarRow)
 		if bodyH < 1 {

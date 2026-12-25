@@ -87,13 +87,18 @@ func wrapText(s string, w int) string {
 // view and hit-test must agree on "is it there?" from the same expression.
 // I04: a failed data.Watch start (no live reload) must never degrade
 // silently -- it is the only tenant of this slot since bt-81f0 moved real
-// load failures to Toast.
+// load failures to Toast. A short terminal has no row for it: frameFooter
+// puts the notice in front of the footer line.
 func (m model) statusLine(width int) string {
 	indicator := ""
-	if m.watchUnavailable {
-		indicator = "watch unavailable — " + hk(keys.Refresh) + " for manual reload"
+	if m.watchUnavailable && !m.shortTerminal() {
+		indicator = watchNotice()
 	}
 	return statusBar(indicator, width)
+}
+
+func watchNotice() string {
+	return "watch unavailable — " + hk(keys.Refresh) + " for manual reload"
 }
 
 // statusLineHeight is the number of screen rows statusLine's result occupies
@@ -202,10 +207,13 @@ func (m model) shortTerminal() bool { return m.height > 0 && m.height < compactH
 // frameFooter is footer, cut to one line on a short terminal; `?` in the top
 // bar still lists every key.
 func (m model) frameFooter(hint string, width int) string {
-	if m.shortTerminal() {
-		return truncate(hint, width)
+	if !m.shortTerminal() {
+		return footer(hint, width)
 	}
-	return footer(hint, width)
+	if m.watchUnavailable {
+		hint = theme.Accent.Render(watchNotice()) + " · " + hint
+	}
+	return truncate(hint, width)
 }
 
 // truncate ANSI-safely truncates s to w cells (never cuts an escape

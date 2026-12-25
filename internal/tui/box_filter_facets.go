@@ -375,7 +375,8 @@ func (m model) filterMenuBox() string {
 const filterMenuFirstRow = 3
 
 // filterMenuRect is the popup's screen rect: left-aligned under the focused
-// field of the filter bar, shifted left when it would pass the right edge.
+// field of the filter bar, shifted left or up when it would pass the right or
+// bottom edge.
 func (m model) filterMenuRect() (x, y, w, h int) {
 	lines := strings.Split(m.filterMenuBox(), "\n")
 	for _, l := range lines {
@@ -390,7 +391,11 @@ func (m model) filterMenuRect() (x, y, w, h int) {
 	if tw := m.width; tw > 0 && x+w > tw {
 		x = max(0, tw-w)
 	}
-	return x, by + filterBarHeight, w, h
+	y = by + filterBarHeight
+	if th := m.height; th > 0 && y+h > th {
+		y = max(0, th-h)
+	}
+	return x, y, w, h
 }
 
 // mouseFilterMenuClick handles a left click while the value menu is open: a

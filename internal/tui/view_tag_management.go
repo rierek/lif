@@ -164,7 +164,7 @@ func (m model) tagManagementChrome(innerW int) (head, localKeys string) {
 	default:
 		bs = tagManagementLocalBindings()
 	}
-	localKeys = footer(renderBindings(bs), innerW)
+	localKeys = m.frameFooter(renderBindings(bs), innerW)
 	return
 }
 

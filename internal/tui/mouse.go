@@ -241,7 +241,7 @@ func filterBarFieldAt(row, col, width int) (facet string, ok bool) {
 // (filterBarOrigin) -- the same geometry as treeClickRow, before its
 // `+= filterBarHeight` correction.
 func filterBarHit(m model, msg tea.MouseMsg) (facet string, ok bool) {
-	if !m.layout.hasFilter() || (m.view != viewRoadmapRepo && m.view != viewReady) {
+	if !m.filterBarShown() || (m.view != viewRoadmapRepo && m.view != viewReady) {
 		return "", false
 	}
 	x, y, innerW := filterBarOrigin(m)

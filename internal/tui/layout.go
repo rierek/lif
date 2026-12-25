@@ -28,9 +28,22 @@ func (l layoutMode) hasList() bool   { return l != layoutDetail }
 func (l layoutMode) hasDetail() bool { return l == layoutFilterDetail || l == layoutDetail }
 func (l layoutMode) hasFilter() bool { return l == layoutFilter || l == layoutFilterDetail }
 
-// filterRows is the height the filter bar takes in the current layout.
+// filterBarMinHeight is the terminal height from which the filter bar still
+// leaves room for three list rows.
+const filterBarMinHeight = 15
+
+// filterBarShown reports whether the frame draws the filter bar: the layout
+// has one, and the terminal is tall enough or the bar has the focus. The
+// filter fields stay in the focus ring either way, so the focus is never on a
+// hidden field.
+func (m model) filterBarShown() bool {
+	return m.view != viewWaves && m.layout.hasFilter() &&
+		(m.filterFocus || m.height <= 0 || m.height >= filterBarMinHeight)
+}
+
+// filterRows is the height the filter bar takes in the current frame.
 func (m model) filterRows() int {
-	if m.view != viewWaves && m.layout.hasFilter() {
+	if m.filterBarShown() {
 		return filterBarHeight
 	}
 	return 0

@@ -298,7 +298,7 @@ func (m model) viewReady() string {
 	// Roadmap facet filter (readyVisible -> beanMatches), so the bar shows in
 	// the filter layouts.
 	var filterBarRow string
-	if m.layout.hasFilter() {
+	if m.filterBarShown() {
 		filterBarRow = m.filterBar(innerW)
 		bodyH -= lipgloss.Height(filterBarRow)
 		if bodyH < 1 {

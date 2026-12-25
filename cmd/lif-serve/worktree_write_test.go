@@ -171,9 +171,9 @@ func (s *server) item() served {
 	return data.Item
 }
 
-// A linked item after a change of the main file: a save with the etag a client
-// holds from before is refused and the worktree keeps its text, the save after
-// a reload works, and so does the delete.
+// A change of the main file of a linked item leaves the worktree's version on
+// show: a save with the etag a client holds from before goes into the worktree,
+// which keeps its text, and so does the delete.
 func TestWriteOfALinkedItemOnARunningServer(t *testing.T) {
 	s := startServer(t)
 	var created struct{ CreateWorktree struct{ Path string } }
@@ -187,25 +187,18 @@ func TestWriteOfALinkedItemOnARunningServer(t *testing.T) {
 	s.until("the watcher shows the worktree file", func() bool { return strings.Contains(s.item().Body, "text of the worktree") })
 	held := s.item().Etag
 	s.write(mainFile, s.read(mainFile)+"changed in main\n")
-	s.until("the watcher shows the main file", func() bool { return strings.Contains(s.item().Body, "changed in main") })
-	before := s.read(worktreeFile)
+	// The main watcher has taken the change once it shows a file written after it.
+	s.write(filepath.Join(s.project, ".lif", "e2e-ot01--later.md"), "---\ntitle: Later\nstatus: todo\n---\n")
+	s.until("the watcher shows the later file", func() bool {
+		var data struct{ Item *served }
+		return s.gql(`{ item(id: "e2e-ot01") { body etag } }`, &data) == "" && data.Item != nil
+	})
+	if body := s.item().Body; !strings.Contains(body, "text of the worktree") || strings.Contains(body, "changed in main") {
+		t.Errorf("after a change of the main file the body is %q, want the worktree's", body)
+	}
 
-	save := func(etag string) string {
-		t.Helper()
-		return s.gql(fmt.Sprintf(`mutation { updateItem(id: "e2e-ln01", input: {priority: "high", ifMatch: %q}) { etag } }`, etag), nil)
-	}
-	if code := save(held); code != "CONFLICT" {
-		t.Errorf("save with the held etag: %q, want CONFLICT", code)
-	}
-	if got := s.read(worktreeFile); got != before {
-		t.Fatalf("worktree file = %q, want it unchanged", got)
-	}
-	reloaded := s.item()
-	if !strings.Contains(reloaded.Body, "text of the worktree") {
-		t.Errorf("after a reload the body is %q, want the worktree's", reloaded.Body)
-	}
-	if code := save(reloaded.Etag); code != "" {
-		t.Fatalf("save after a reload: %s", code)
+	if code := s.gql(fmt.Sprintf(`mutation { updateItem(id: "e2e-ln01", input: {priority: "high", ifMatch: %q}) { etag } }`, held), nil); code != "" {
+		t.Fatalf("save with the held etag: %s", code)
 	}
 	if got := s.read(worktreeFile); !strings.Contains(got, "text of the worktree") || !strings.Contains(got, "priority: high") {
 		t.Errorf("worktree file = %q, want its text and the save", got)

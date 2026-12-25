@@ -1,8 +1,13 @@
 package itemcore
 
 import (
+	"errors"
+	"io"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +44,7 @@ func (c *Core) WatchWorktreeItems(worktreePath string) error {
 		c.mu.Unlock()
 		return nil // Already watching
 	}
+	delete(c.goneWorktrees, worktreePath)
 
 	wt := &worktreeWatcher{
 		worktreePath: worktreePath,
@@ -65,6 +71,10 @@ func (c *Core) WatchWorktreeItems(worktreePath string) error {
 		return err
 	}
 
+	// The worktree root too (best effort): moving it moves the store dir with
+	// it without any event on the store dir itself.
+	_ = watcher.Add(worktreePath)
+
 	// Also watch subdirectories (like archive/)
 	_ = filepath.WalkDir(itemsDir, func(path string, d os.DirEntry, err error) error {
 		if err != nil || !d.IsDir() || path == itemsDir {
@@ -80,7 +90,13 @@ func (c *Core) WatchWorktreeItems(worktreePath string) error {
 	// Initial scan: load existing item files from the worktree into runtime state.
 	// Without this, items created in worktrees won't be resolvable via Get()
 	// until the watcher picks up a change event.
-	c.loadWorktreeItemsInitial(wt)
+	var events []ItemEvent
+	c.mu.Lock()
+	if !wt.stopped() {
+		events = c.overlayWorktreeLocked(wt, nil)
+	}
+	c.mu.Unlock()
+	c.fanOut(events)
 
 	// Start the watcher goroutine
 	go c.worktreeWatchLoop(wt, watcher)
@@ -89,20 +105,23 @@ func (c *Core) WatchWorktreeItems(worktreePath string) error {
 	return nil
 }
 
-// loadWorktreeItemsInitial scans a worktree's store directory and loads
-// item files that differ from the main version into runtime state.
-// Only items that are new or modified compared to main are loaded and linked.
-func (c *Core) loadWorktreeItemsInitial(wt *worktreeWatcher) {
+// overlayWorktreeLocked scans a worktree's store directory and loads item files
+// that differ from the main version into runtime state, linked to the worktree.
+// only, when not nil, limits the scan to those item IDs. It returns one event
+// per item it loaded. Must be called with c.mu held.
+func (c *Core) overlayWorktreeLocked(wt *worktreeWatcher, only map[string]bool) []ItemEvent {
 	entries, err := os.ReadDir(wt.itemsDir)
 	if err != nil {
-		return
+		return nil
 	}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
+	var events []ItemEvent
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
+			continue
+		}
+
+		if id, _ := item.ParseFilename(entry.Name()); only != nil && !only[id] {
 			continue
 		}
 
@@ -113,11 +132,14 @@ func (c *Core) loadWorktreeItemsInitial(wt *worktreeWatcher) {
 		}
 
 		// Only load and link if the item differs from the main version.
-		// Worktrees branch from main, so most items are identical copies.
-		if existing, exists := c.items[newItem.ID]; exists {
-			if existing.ETag() == newItem.ETag() {
-				continue // Same content as main — skip
-			}
+		// Worktrees branch from main, so most items are identical copies. What
+		// memory holds of a linked item is another worktree's version.
+		main, existed := c.items[newItem.ID]
+		if c.worktreeLinks[newItem.ID] != "" {
+			main, _ = c.mainItemLocked(newItem.ID)
+		}
+		if main != nil && main.ETag() == newItem.ETag() {
+			continue // Same content as main — skip
 		}
 
 		c.setItemLocked(newItem.ID, newItem)
@@ -127,41 +149,202 @@ func (c *Core) loadWorktreeItemsInitial(wt *worktreeWatcher) {
 		if c.searchIndex != nil {
 			_ = c.searchIndex.IndexItem(newItem)
 		}
+
+		typ := EventCreated
+		if existed {
+			typ = EventUpdated
+		}
+		events = append(events, ItemEvent{Type: typ, Item: newItem.Clone(), ItemID: newItem.ID})
+	}
+	return events
+}
+
+// mainItemLocked reads the main store's file of the item id. No item and no
+// error means there is none; an error means there is one that cannot be read.
+// Must be called with c.mu held.
+func (c *Core) mainItemLocked(id string) (*item.Item, error) {
+	path := c.findMainItemFile(id)
+	if path == "" {
+		return nil, nil
+	}
+	b, err := c.loadItem(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		c.logWarn("failed to load item from %s: %v", path, err)
+	}
+	return b, err
+}
+
+// revertLocked puts the items ids back to what a fresh load would show: the
+// main store's version, under that of a watched worktree that differs from it.
+// An item that neither holds is dropped; one whose main file cannot be read
+// stays as it was, unlinked, and a write is refused until the file is readable.
+// Returns the events for subscribers. Must be called with c.mu held.
+func (c *Core) revertLocked(ids map[string]bool) []ItemEvent {
+	if len(ids) == 0 {
+		return nil
+	}
+	existed := make(map[string]bool, len(ids))
+	for id := range ids {
+		_, existed[id] = c.items[id]
+		delete(c.worktreeLinks, id)
+		delete(c.dirty, id)
+		b, err := c.mainItemLocked(id)
+		switch {
+		case b != nil:
+			c.setItemLocked(id, b)
+			c.mainPaths[id] = b.Path
+		case err == nil:
+			c.removeItemLocked(id)
+		case existed[id]:
+			kept := c.items[id].Clone()
+			kept.Path = c.mainPaths[id] // what a write is checked against
+			_, kept.Slug = item.ParseFilename(filepath.Base(kept.Path))
+			c.setItemLocked(id, kept)
+		}
+	}
+	// Sorted by path, the order a restart watches them in (git worktree list).
+	for _, path := range slices.Sorted(maps.Keys(c.worktreeWatchers)) {
+		c.overlayWorktreeLocked(c.worktreeWatchers[path], ids)
+	}
+
+	events := make([]ItemEvent, 0, len(ids))
+	for id := range ids {
+		b, ok := c.items[id]
+		switch {
+		case ok:
+			if c.searchIndex != nil {
+				_ = c.searchIndex.IndexItem(b)
+			}
+			typ := EventCreated
+			if existed[id] {
+				typ = EventUpdated
+			}
+			events = append(events, ItemEvent{Type: typ, Item: b.Clone(), ItemID: id})
+		case existed[id]:
+			if c.searchIndex != nil {
+				_ = c.searchIndex.DeleteItem(id)
+			}
+			events = append(events, ItemEvent{Type: EventDeleted, ItemID: id})
+		}
+	}
+	return events
+}
+
+// detachWorktreeLocked stops watching a worktree and reverts every item linked
+// to it. Must be called with c.mu held.
+func (c *Core) detachWorktreeLocked(worktreePath string) []ItemEvent {
+	wt, exists := c.worktreeWatchers[worktreePath]
+	if !exists {
+		return nil
+	}
+	delete(c.worktreeWatchers, worktreePath)
+	close(wt.done)
+	c.logWarn("stopped watching worktree items: %s", wt.itemsDir)
+
+	ids := make(map[string]bool)
+	for id, path := range c.worktreeLinks {
+		if path == worktreePath {
+			ids[id] = true
+		}
+	}
+	return c.revertLocked(ids)
+}
+
+// stopped reports that wt was unwatched. Call it with c.mu held.
+func (wt *worktreeWatcher) stopped() bool {
+	select {
+	case <-wt.done:
+		return true
+	default:
+		return false
 	}
 }
 
-// UnwatchWorktreeItems stops watching a worktree's store directory.
-func (c *Core) UnwatchWorktreeItems(worktreePath string) {
+// storeGone reports that the store directory of a watched worktree is no longer
+// there: the worktree was removed or moved without this process.
+func (wt *worktreeWatcher) storeGone() bool {
+	_, err := os.Stat(wt.itemsDir)
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// loseWorktreeLocked detaches a worktree that is gone and remembers it, so that
+// RewatchWorktree takes it up again. Must be called with c.mu held.
+func (c *Core) loseWorktreeLocked(worktreePath string) []ItemEvent {
+	if c.goneWorktrees == nil {
+		c.goneWorktrees = make(map[string]bool)
+	}
+	c.goneWorktrees[worktreePath] = true
+	c.logWarn("worktree %s is gone: its changes are not shown and edits go to the main store until it is listed again", worktreePath)
+	return c.detachWorktreeLocked(worktreePath)
+}
+
+// RewatchWorktree watches a worktree again that was dropped because it was
+// gone, a disk that was unmounted for one. Call it for each worktree the
+// repository lists; any other path is left alone.
+func (c *Core) RewatchWorktree(worktreePath string) {
+	c.mu.RLock()
+	lost := c.goneWorktrees[worktreePath]
+	c.mu.RUnlock()
+	if !lost {
+		return
+	}
+	if err := c.WatchWorktreeItems(worktreePath); err != nil {
+		c.logWarn("failed to watch worktree %s again: %v", worktreePath, err)
+	}
+}
+
+// lockForWrite takes c.mu for a write and first drops every worktree that is
+// gone, so that nothing of it can reach the main store even when no file event
+// told of its removal. The returned func unlocks and tells the subscribers.
+func (c *Core) lockForWrite() (unlock func()) {
 	c.mu.Lock()
-	wt, exists := c.worktreeWatchers[worktreePath]
-	if exists {
-		delete(c.worktreeWatchers, worktreePath)
-		// Clear all worktree links for this worktree
-		for id, wtp := range c.worktreeLinks {
-			if wtp == worktreePath {
-				delete(c.worktreeLinks, id)
-			}
+	events := c.dropGoneWorktreesLocked()
+	return func() {
+		c.mu.Unlock()
+		c.fanOut(events)
+	}
+}
+
+// dropGoneWorktreesLocked detaches every watched worktree whose store directory
+// is gone. Must be called with c.mu held.
+func (c *Core) dropGoneWorktreesLocked() []ItemEvent {
+	var events []ItemEvent
+	for path, wt := range c.worktreeWatchers {
+		if wt.storeGone() {
+			events = append(events, c.loseWorktreeLocked(path)...)
 		}
 	}
-	c.mu.Unlock()
+	return events
+}
 
-	if exists {
-		close(wt.done)
-		c.logWarn("stopped watching worktree items: %s", wt.itemsDir)
-	}
+// UnwatchWorktreeItems stops watching a worktree's store directory. The items
+// linked to it go back to what a fresh load would show.
+func (c *Core) UnwatchWorktreeItems(worktreePath string) {
+	c.mu.Lock()
+	delete(c.goneWorktrees, worktreePath)
+	events := c.detachWorktreeLocked(worktreePath)
+	c.mu.Unlock()
+	c.fanOut(events)
 }
 
 // UnwatchAllWorktrees stops watching all worktree store directories.
 func (c *Core) UnwatchAllWorktrees() {
 	c.mu.Lock()
-	watchers := c.worktreeWatchers
-	c.worktreeWatchers = make(map[string]*worktreeWatcher)
-	c.worktreeLinks = make(map[string]string)
-	c.mu.Unlock()
-
-	for _, wt := range watchers {
+	for _, wt := range c.worktreeWatchers {
 		close(wt.done)
 	}
+	c.worktreeWatchers = make(map[string]*worktreeWatcher)
+	c.goneWorktrees = nil
+	ids := make(map[string]bool, len(c.worktreeLinks))
+	for id := range c.worktreeLinks {
+		ids[id] = true
+	}
+	events := c.revertLocked(ids)
+	c.mu.Unlock()
+	c.fanOut(events)
 }
 
 // worktreeWatchLoop processes filesystem events from a worktree with debouncing.
@@ -185,20 +368,25 @@ func (c *Core) worktreeWatchLoop(wt *worktreeWatcher, watcher *fsnotify.Watcher)
 				return
 			}
 
-			// Only care about .md files
-			if !strings.HasSuffix(event.Name, ".md") {
-				continue
-			}
+			// The store dir or the worktree itself going away concerns every
+			// linked item; otherwise only care about .md files.
+			dirGone := (event.Name == wt.itemsDir || event.Name == wt.worktreePath) &&
+				event.Op&(fsnotify.Remove|fsnotify.Rename) != 0
+			if !dirGone {
+				if !strings.HasSuffix(event.Name, ".md") {
+					continue
+				}
 
-			// Verify the file is within the worktree's store directory
-			relPath, err := filepath.Rel(wt.itemsDir, event.Name)
-			if err != nil || strings.HasPrefix(relPath, "..") {
-				continue
-			}
+				// Verify the file is within the worktree's store directory
+				relPath, err := filepath.Rel(wt.itemsDir, event.Name)
+				if err != nil || strings.HasPrefix(relPath, "..") {
+					continue
+				}
 
-			// Skip events from dot-prefixed subdirectories
-			if topDir, _, ok := strings.Cut(relPath, string(filepath.Separator)); ok && strings.HasPrefix(topDir, ".") {
-				continue
+				// Skip events from dot-prefixed subdirectories
+				if topDir, _, ok := strings.Cut(relPath, string(filepath.Separator)); ok && strings.HasPrefix(topDir, ".") {
+					continue
+				}
 			}
 
 			// Check if this is a relevant event
@@ -237,7 +425,7 @@ func (c *Core) worktreeWatchLoop(wt *worktreeWatcher, watcher *fsnotify.Watcher)
 
 // handleWorktreeChanges processes item file changes from a worktree.
 // Creates/writes are merged into runtime state as dirty.
-// Deletes either revert to the main-repo version or remove the item from runtime.
+// Deletes revert to what a fresh load would show (see revertLocked).
 func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsnotify.Op) {
 	if len(changes) == 0 {
 		return
@@ -245,7 +433,19 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 
 	c.mu.Lock()
 
+	// A batch that waited for the lock while the worktree was unwatched must
+	// not load it again.
+	if wt.stopped() {
+		c.mu.Unlock()
+		return
+	}
+
 	var events []ItemEvent
+	revert := make(map[string]bool)
+	if wt.storeGone() {
+		events = c.loseWorktreeLocked(wt.worktreePath)
+		changes = nil
+	}
 
 	// Loads first, deletions after: a re-slug in the worktree delivers the gone
 	// old path and the new path of one item in a single batch, and map order
@@ -287,17 +487,7 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 			if mainErr == nil && mainItem.ETag() == newItem.ETag() {
 				// Worktree version matches main — clear any stale link
 				if _, wasLinked := c.worktreeLinks[newItem.ID]; wasLinked {
-					c.setItemLocked(newItem.ID, mainItem)
-					delete(c.dirty, newItem.ID)
-					delete(c.worktreeLinks, newItem.ID)
-					if c.searchIndex != nil {
-						_ = c.searchIndex.IndexItem(mainItem)
-					}
-					events = append(events, ItemEvent{
-						Type:   EventUpdated,
-						Item:   mainItem.Clone(),
-						ItemID: newItem.ID,
-					})
+					revert[newItem.ID] = true
 				}
 				continue
 			}
@@ -330,52 +520,15 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 	}
 
 	for _, path := range gone {
-		// File was deleted in the worktree. Either revert to the main-repo
-		// version or remove the item from runtime, unless the item lives on
+		// File was deleted in the worktree. Revert the item, unless it lives on
 		// in another file of the worktree (a re-slug).
 		id, _ := item.ParseFilename(filepath.Base(path))
 		if id == "" || loaded[id] || worktreeHasItem(wt.itemsDir, id) {
 			continue
 		}
-
-		// Try to load from the main store directory.
-		// The filename may differ (different slug), so search by ID.
-		mainPath := c.findMainItemFile(id)
-		if mainPath != "" {
-			mainItem, err := c.loadItemFrom(mainPath, c.root)
-			if err != nil {
-				continue
-			}
-			// Item exists in main — revert to that version
-			c.setItemLocked(id, mainItem)
-			delete(c.dirty, id)
-			delete(c.worktreeLinks, id)
-
-			if c.searchIndex != nil {
-				_ = c.searchIndex.IndexItem(mainItem)
-			}
-
-			events = append(events, ItemEvent{
-				Type:   EventUpdated,
-				Item:   mainItem.Clone(),
-				ItemID: id,
-			})
-		} else if _, existed := c.items[id]; existed {
-			// Item was worktree-only — remove from runtime
-			c.removeItemLocked(id)
-			delete(c.dirty, id)
-			delete(c.worktreeLinks, id)
-
-			if c.searchIndex != nil {
-				_ = c.searchIndex.DeleteItem(id)
-			}
-
-			events = append(events, ItemEvent{
-				Type:   EventDeleted,
-				ItemID: id,
-			})
-		}
+		revert[id] = true
 	}
+	events = append(events, c.revertLocked(revert)...)
 
 	c.mu.Unlock()
 
@@ -430,6 +583,10 @@ func (c *Core) findMainItemFile(id string) string {
 	}
 	path := filepath.Join(c.root, relPath)
 	if _, err := os.Stat(path); err != nil {
+		// Another process renamed it, and the main watcher has not said so yet.
+		if moved := c.idFile(id); moved != "" {
+			return moved
+		}
 		// The index outlived the file (deleted outside the watcher's view).
 		delete(c.mainPaths, id)
 		return ""
@@ -444,8 +601,12 @@ func (c *Core) loadItemFrom(path string, root string) (*item.Item, error) {
 		return nil, err
 	}
 	defer f.Close()
+	return c.parseItemFile(f, path, root)
+}
 
-	b, err := item.Parse(f)
+// parseItemFile parses the content of the item file at path, below root.
+func (c *Core) parseItemFile(r io.Reader, path, root string) (*item.Item, error) {
+	b, err := item.Parse(r)
 	if err != nil {
 		return nil, err
 	}

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { describe } from '@/lib/problems';
 import { BROKEN_LINK, CONFLICTED_FILE, finding, REDUNDANT } from '@/testing/problems';
 import { ProblemList } from './problem-list';
@@ -62,6 +62,12 @@ export const stateManyFindings: Story = {
   }
 };
 
-export const stateCheckFailed: Story = { args: { problems: undefined, error: 'The server did not answer.' } };
+export const stateCheckFailed: Story = {
+  args: { problems: undefined, error: 'The server did not answer.' },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Try again' }));
+    await expect(args.onRetry).toHaveBeenCalled();
+  }
+};
 
 export const stateWritesOff: Story = { args: { writesOff: 'The server refuses changes.' } };

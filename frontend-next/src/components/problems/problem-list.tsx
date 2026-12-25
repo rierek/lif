@@ -87,7 +87,7 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
   return (
     <Stack gap={4} ref={root} onClickCapture={remember}>
       {error !== undefined && (
-        <Alert actions={<Button appearance="outline" onClick={onRetry}>Try again</Button>}>{`The check did not run: ${error}`}</Alert>
+        <Alert appearance="banner" actions={<Button appearance="outline" onClick={onRetry}>Try again</Button>}>{`The check did not run: ${error}`}</Alert>
       )}
       {writesOff && <Text variant="description">{writesOff}</Text>}
       {problems === undefined ? (

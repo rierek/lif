@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Row } from '@/lib/live-store';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
 import { useWorkflow } from '@/lib/workflow';
 import { PriorityLabel } from '@/components/item/priority-label';
 import { TagList } from '@/components/item/tag-list';
@@ -23,11 +24,15 @@ type ItemMetaProps = {
  * its copy button on the right. With `title` it is the whole head: the line, the title, the tags.
  */
 export function ItemMeta({ id, row, title, menu }: ItemMetaProps) {
-  const type = useWorkflow().type(row?.type ?? '');
+  const workflow = useWorkflow();
+  const type = workflow.type(row?.type ?? '');
+  // A priority without a symbol keeps its word on a phone too.
+  const word = !!row?.priority && !workflow.priority(row.priority).symbol;
   const line = (
-    // On a phone from 360 px the line stays one (narrower, it may wrap), beside Expand and Close, so Tab goes as the eye does: the type and the priority are their
-    // glyphs (their names stay for a screen reader; a priority without a symbol keeps its name), and a long ID is cut.
-    <div data-testid="item-meta" className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:gap-x-2 min-[22.5rem]:max-sm:flex-nowrap">
+    // On a phone the line stays one, beside Expand and Close, so Tab goes as the eye does: the type and the priority are their
+    // glyphs (their names stay for a screen reader), and a long ID is cut. A priority's word leaves no room below 360 px: there
+    // the ID and the buttons take a second line, from the left.
+    <div data-testid="item-meta" className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:gap-x-2', word ? 'min-[22.5rem]:max-sm:flex-nowrap' : 'max-sm:flex-nowrap')}>
       {row && (
         <span className="inline-flex items-center gap-1.5">
           <TypeGlyph type={row.type} />
@@ -39,7 +44,7 @@ export function ItemMeta({ id, row, title, menu }: ItemMetaProps) {
       )}
       {row?.priority && <PriorityLabel priority={row.priority} salient compact />}
       {/* Under a coarse pointer the buttons stand so far apart that their 44 px hit areas do not overlap; a long ID is cut for them. */}
-      <span className="ml-auto flex min-w-0 items-center gap-1 max-[22.5rem]:ml-0 pointer-coarse:gap-2.5">
+      <span className={cn('ml-auto flex min-w-0 items-center gap-1 pointer-coarse:gap-2.5', word && 'max-[22.5rem]:ml-0')}>
         <CopyButton text={id} what="the id" />
         {menu && <span className="flex items-center gap-1 pointer-coarse:gap-5">{menu}</span>}
       </span>

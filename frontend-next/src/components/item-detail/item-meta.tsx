@@ -25,9 +25,9 @@ type ItemMetaProps = {
 export function ItemMeta({ id, row, title, menu }: ItemMetaProps) {
   const type = useWorkflow().type(row?.type ?? '');
   const line = (
-    // On a phone the line stays one, beside Expand and Close, so Tab goes as the eye does: the type and the priority are their
-    // glyphs (their names stay for a screen reader), and a long ID is cut.
-    <div data-testid="item-meta" className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:flex-nowrap">
+    // On a phone from 360 px the line stays one (narrower, it may wrap), beside Expand and Close, so Tab goes as the eye does: the type and the priority are their
+    // glyphs (their names stay for a screen reader; a priority without a symbol keeps its name), and a long ID is cut.
+    <div data-testid="item-meta" className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:gap-x-2 min-[22.5rem]:max-sm:flex-nowrap">
       {row && (
         <span className="inline-flex items-center gap-1.5">
           <TypeGlyph type={row.type} />
@@ -37,9 +37,9 @@ export function ItemMeta({ id, row, title, menu }: ItemMetaProps) {
           </span>
         </span>
       )}
-      {row?.priority && <PriorityLabel priority={row.priority} salient />}
+      {row?.priority && <PriorityLabel priority={row.priority} salient compact />}
       {/* Under a coarse pointer the buttons stand so far apart that their 44 px hit areas do not overlap; a long ID is cut for them. */}
-      <span className="ml-auto flex min-w-0 items-center gap-1 pointer-coarse:gap-2.5">
+      <span className="ml-auto flex min-w-0 items-center gap-1 max-[22.5rem]:ml-0 pointer-coarse:gap-2.5">
         <CopyButton text={id} what="the id" />
         {menu && <span className="flex items-center gap-1 pointer-coarse:gap-5">{menu}</span>}
       </span>

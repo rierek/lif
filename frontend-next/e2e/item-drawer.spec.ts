@@ -62,6 +62,22 @@ test.describe('item drawer', () => {
     }
   });
 
+  test('on a phone the priority word leaves the drawer head only beside a symbol, and stays in the form (beans-ph9f)', async ({ page, app, lif }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    for (const [priority, head] of [['high', false], ['normal', true]] as const) {
+      const id = await lif.create(`Priority ${priority}`, { priority });
+      await app.goto(`/items?item=${id}`);
+      const drawer = page.getByRole('dialog');
+      // A word hidden for the eye is 1 px wide.
+      const shown = async () => (await drawer.getByTestId('priority').locator('..').boundingBox())!.width > 10;
+      await expect(drawer.getByTestId('priority')).toHaveText(priority);
+      expect(await shown(), `head ${priority}`).toBe(head);
+      await drawer.getByRole('button', { name: 'Edit' }).click();
+      await expect(app.edit.form()).toBeVisible();
+      await expect.poll(shown, `form ${priority}`).toBe(true);
+    }
+  });
+
   test('a link and a box in the drawer show the 2 px focus ring by keyboard (beans-lx4u)', async ({ page, app, lif }) => {
     const parent = await lif.create('Ring parent', { type: 'epic' });
     const id = await lif.create('Ring child', { parent, body: '- [ ] one' });

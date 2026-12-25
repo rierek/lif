@@ -1,7 +1,8 @@
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark, Plus } from 'lucide-react';
-import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemAsk } from '@/routes/item-action-flow';
+import type { ItemDetailsProps } from '@/routes/item-details';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
@@ -16,6 +17,7 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { PageHeader } from '@/components/shell/page-header';
 import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
+import { LoadFailed } from '@/components/ui/load-failed';
 import { SplitView } from '@/components/ui/split-view';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
@@ -41,7 +43,11 @@ import { WRITES_OFF } from '@/lib/connection';
 const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => m.BulkBar));
 const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
 const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewHeader));
-const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
+const ItemDetails = lazyPart(
+  () => import('@/routes/item-details').then((m) => m.default),
+  // In the drawer's place, with a way to try again and one out (beans-pxpk).
+  ({ dock, onKeep }: ItemDetailsProps, again) => createElement(LoadFailed, { slot: dock, onRetry: again, onClose: () => onKeep(0) })
+);
 const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));

@@ -1,0 +1,63 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './app';
+
+// The drawer while the server is away (beans-pxpk): a notice in its place with a way on, and it loads by itself on the return.
+
+/** The request for the drawer's code fails as with a server that is down, until the route is taken off. */
+const cut = (page: Page) => page.route((url) => url.pathname.includes('/assets/item-details-'), (route) => route.abort('connectionrefused'));
+
+/** The drawer's notice: the one with "Close". Another part of the page may say the same without it. */
+const lost = (page: Page) => page.getByRole('alert').filter({ has: page.getByRole('button', { name: 'Close' }) });
+
+test.describe('the drawer while the server is away', () => {
+  test.beforeEach(async ({ lif }) => {
+    await lif.create('Offline Alpha', { status: 'todo' });
+  });
+
+  test('without its code it says so in its place, stays open to "Try again" and closes by Escape; Reload stays on the page', async ({ page, app, lif }) => {
+    await cut(page);
+    await app.goto('/items');
+    await expect(app.items.row('Offline Alpha')).toBeVisible();
+    await lif.stopServer();
+    await app.items.row('Offline Alpha').click();
+    const notice = lost(page);
+    await expect(notice.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await notice.getByRole('button', { name: 'Reload' }).click();
+    await expect(notice).toContainText('The server does not answer.');
+    await page.keyboard.press('Escape');
+    await expect(notice).toHaveCount(0);
+    await expect(page).not.toHaveURL(/item=/);
+    await expect(app.items.row('Offline Alpha')).toBeVisible();
+    await lif.startServer();
+  });
+
+  test('it loads by itself once the connection is live again', async ({ page, app, lif }) => {
+    await cut(page);
+    await app.goto('/items');
+    await expect(app.items.row('Offline Alpha')).toBeVisible();
+    await lif.stopServer();
+    await app.items.row('Offline Alpha').click();
+    await expect(lost(page).getByRole('button', { name: 'Try again' })).toBeVisible();
+    await page.unrouteAll();
+    await lif.startServer();
+    await expect(app.items.drawerTitle('Offline Alpha')).toBeVisible({ timeout: 20_000 });
+  });
+
+  test('an item that could not be loaded offers "Try again" and loads by itself on the return', async ({ page, app, lif }) => {
+    await lif.create('Offline Beta', { body: 'The body of Beta.' });
+    await app.goto('/items');
+    // The drawer's code is here; only the item's own query fails from now on.
+    await app.items.row('Offline Alpha').click();
+    await expect(app.items.drawerTitle('Offline Alpha')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page).not.toHaveURL(/item=/);
+    await lif.stopServer();
+    await app.items.row('Offline Beta').click();
+    const failed = page.getByRole('alert').filter({ hasText: 'The item could not be loaded' });
+    await failed.getByRole('button', { name: 'Try again' }).click();
+    await expect(failed).toBeVisible();
+    await lif.startServer();
+    await expect(page.getByText('The body of Beta.')).toBeVisible({ timeout: 20_000 });
+    await expect(failed).toHaveCount(0);
+  });
+});

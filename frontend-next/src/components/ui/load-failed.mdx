@@ -26,6 +26,8 @@ flowchart LR
   LoadFailed["LoadFailed (Molecule)"]:::self
   Button["Button (Atom)"]
   Button -->|"appearance=outline"| LoadFailed
+  Items["Items (Page)"]
+  LoadFailed --> Items
   Root["Root (Page)"]
   LoadFailed --> Root
   SavedViewList["SavedViewList (Molecule)"]
@@ -39,11 +41,24 @@ flowchart LR
 
 - `lazyPart` (`src/lib/lazy-part.ts`) puts it in place of every part that loads on demand, so the rest of the page stays.
 - It lies at the foot of the window over the page: the part it stands for may have no place of its own (a dialog, a help panel).
-- "Reload" loads the page anew; a browser keeps a failed import failed until then.
+- `lazyPart` loads a failed part again by itself once the connection is live again.
+- "Reload" loads the page anew, for files a deploy removed. It asks the server first: without an answer the browser would show its error page, so the notice says that the server does not answer.
 
 ## Variants
 
-None.
+### Drawer
+
+#### Purpose
+
+The drawer whose code did not arrive: "Try again", "Close" and Escape beside "Reload" (beans-pxpk).
+
+#### Preview
+
+<Canvas of={Stories.varDrawer} />
+
+#### Decisions & Information
+
+With `slot` it stands in the side column of the drawer; on a phone it lies at the foot of the window.
 
 ## States
 
@@ -51,7 +66,7 @@ None.
 
 ## Accessibility
 
-The line is an alert; "Reload" is a button.
+The line is an alert; its actions are buttons. With `onClose`, Escape outside a text field closes.
 
 ## Properties
 

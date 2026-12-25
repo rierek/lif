@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
-import { forbiddenInFirstLoad } from './scripts/first-load-guard';
+import { forbiddenInFirstLoad, forbiddenWithPart } from './scripts/first-load-guard';
 import { shippedNonProduct } from './scripts/shipped-module-guard';
 
 // `lif-serve` injects <base href> per request; the dev server does not, so on a deep link
@@ -19,9 +19,13 @@ const firstLoadGuard = (): Plugin => ({
   name: 'lif-first-load-guard',
   apply: 'build',
   generateBundle(_options, bundle) {
-    const { forbiddenModules } = JSON.parse(readFileSync(new URL('./size-baseline.json', import.meta.url), 'utf8')) as { forbiddenModules: string[] };
+    // `forbiddenWith`: a lazy part by its module, and what must not load with it.
+    const { forbiddenModules, forbiddenWith } = JSON.parse(readFileSync(new URL('./size-baseline.json', import.meta.url), 'utf8')) as { forbiddenModules: string[]; forbiddenWith: Record<string, string> };
     const chunks = Object.values(bundle).filter((o) => o.type === 'chunk');
-    const found = forbiddenInFirstLoad(chunks, forbiddenModules.map((p) => new RegExp(p)));
+    const found = [
+      ...forbiddenInFirstLoad(chunks, forbiddenModules.map((p) => new RegExp(p))),
+      ...Object.entries(forbiddenWith).flatMap(([part, module]) => forbiddenWithPart(chunks, new RegExp(part), [new RegExp(module)]))
+    ];
     if (found.length) this.error(found.join('\n'));
   }
 });

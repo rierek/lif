@@ -1,0 +1,145 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './wave-canvas.stories';
+
+<Meta of={Stories} />
+
+# WaveCanvas
+
+## Purpose
+
+The Waves board: the children of one item at the places the server gave them, an arrow from each blocker to the item that waits, a lane per wave.
+
+Use it where there is room (from 48rem); a phone shows WaveList. It is the only part that uses React Flow (`@xyflow/react`), and it loads on demand.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  WaveCanvas["WaveCanvas (Molecule)"]:::self
+  ItemCard["ItemCard (Molecule)"]
+  ItemCard --> WaveCanvas
+  Text["Text (Atom)"]
+  Text -->|"variant=label, variant=meta"| WaveCanvas
+  ItemWaves["ItemWaves (Organism)"]
+  WaveCanvas --> ItemWaves
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Positions come from the server; the library only pans, zooms and draws the arrows. Cards cannot be moved.
+- First view: full size from the top left, so the text is read; Fit shows all. A new layout or an opened drawer keeps zoom and place and only brings the open or focused card into view.
+- An arrow along one row that jumps over a wave or runs backward goes through the gap below the row (`inRow`, `gapPath`); all others are the default curves.
+- A click opens the card. There is no double click: the drawer moves or covers the card after the first one. `o`, `W`, the item menu and the palette go into it.
+- "Waits for" and "blocks" count direct links; a link that only items inside two cards say does not count.
+- A loop is an error only over direct links: red frames, "in a loop" and the dashed red arrow. An arrow the server cut from a cycle with a lifted link is always drawn, in its own look.
+- A layout that arrives during a drag waits for the drop.
+- The credit link of React Flow stays.
+
+## Variants
+
+### Redundant
+
+#### Purpose
+
+Redundant dependencies are drawn, dashed.
+
+#### Preview
+
+<Canvas of={Stories.varRedundant} />
+
+#### Decisions & Information
+
+None.
+
+### AlongRow
+
+#### Purpose
+
+An arrow along one row that jumps over a wave, below the cards.
+
+#### Preview
+
+<Canvas of={Stories.varAlongRow} />
+
+#### Decisions & Information
+
+None.
+
+## States
+
+### Filtered
+
+#### Purpose
+
+A search or filter.
+
+#### Preview
+
+<Canvas of={Stories.stateFiltered} />
+
+#### Decisions & Information
+
+None.
+
+### Loop
+
+#### Purpose
+
+A loop in the files: every card of it has the danger frame and says "in a loop".
+
+#### Preview
+
+<Canvas of={Stories.stateLoop} />
+
+#### Decisions & Information
+
+None.
+
+### Large
+
+#### Purpose
+
+300 cards.
+
+#### Preview
+
+<Canvas of={Stories.stateLarge} />
+
+#### Decisions & Information
+
+None.
+
+### Narrow
+
+#### Purpose
+
+Beside the open drawer.
+
+#### Preview
+
+<Canvas of={Stories.stateNarrow} />
+
+#### Decisions & Information
+
+None.
+
+## Accessibility
+
+The board is one tab stop, the current card; arrows move between cards, Home and End jump, Enter or Space opens, `o` goes into a card, Backspace goes up, `f` fits and `c` switches the critical path. The board is named "Waves of" and the title; a card names its wave, direct links and marks; an arrow says what blocks what and takes no focus. Lanes are hidden from a screen reader.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

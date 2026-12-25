@@ -65,6 +65,7 @@ it('says what a view filters: one status, Ready, the Roadmap, else the list', ()
   expect(kind('x.type=bug')).toBe('list');
   expect(kind('ready=1&view=roadmap')).toBe('ready');
   expect(kind('view=roadmap')).toBe('roadmap');
+  expect(kind('view=waves&scope=demo-e002')).toBe('waves');
   expect(kind('q=a')).toBe('list');
   // Without a status choice a view filters none, also where the project has only one.
   expect(viewKind('q=a', [{ name: 'todo' }])).toBe('list');

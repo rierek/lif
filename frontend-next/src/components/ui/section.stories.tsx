@@ -7,7 +7,7 @@ const meta = {
   title: 'Molecules/Section',
   component: Section,
   parameters: { layout: 'padded' },
-  argTypes: { level: { control: 'radio', options: ['section', 'group'] } },
+  argTypes: { level: { control: 'radio', options: ['view', 'section', 'group'] } },
   args: { title: 'Attachments', children: <Text variant="body">Story-only sample content.</Text> }
 } satisfies Meta<typeof Section>;
 export default meta;

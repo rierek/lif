@@ -429,6 +429,22 @@ enum ChangeType {
   DELETED
 }
 
+"""
+Where placeItem puts an item among its siblings.
+"""
+enum Placement {
+  FIRST
+  LAST
+  "One place towards the first."
+  UP
+  "One place towards the last."
+  DOWN
+  "Right before the sibling anchorId."
+  BEFORE
+  "Right after the sibling anchorId."
+  AFTER
+}
+
 type Mutation {
   """
   Create a new item
@@ -453,6 +469,20 @@ type Mutation {
   not written, after a failed write).
   """
   updateItems(changes: [ItemChangeInput!]!): [Item!]!
+
+  """
+  Move an item among its siblings: the items with its parent and its status,
+  archived ones left out, in the default sort order. BEFORE and AFTER need
+  anchorId, a sibling; without it the call fails with VALIDATION_ERROR. Writes
+  the order field only. Siblings without an order that stand before the target
+  get one as well, so that they keep their place; where two neighbours share a
+  key, as few following siblings as possible get new ones. They are written
+  first, each as an updateItem, the item last. ifMatch is the etag of the item;
+  a stale one fails with CONFLICT and writes nothing. An item whose order
+  already holds it at the target, UP on the first and DOWN on the last write
+  nothing. An archived item fails with VALIDATION_ERROR.
+  """
+  placeItem(id: ID!, position: Placement!, anchorId: ID, ifMatch: String!): Item!
 
   """
   Delete an item by ID (automatically removes incoming links). A non-empty
@@ -887,6 +917,8 @@ input ItemFilter {
   noBlockedBy: Boolean
   "Exclude items that inherit a terminal status (scrapped or completed) from an ancestor"
   excludeImplicitTerminal: Boolean
+  "Leave out the items of the archive directory. Without it the queries include them, while itemChanged leaves them out unless includeArchived is true"
+  excludeArchived: Boolean
   "Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error."
   descendantsOf: ID
   """

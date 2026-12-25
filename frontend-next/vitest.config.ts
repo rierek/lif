@@ -24,7 +24,8 @@ const storyProject = (theme: 'light' | 'dark') => ({
   resolve: { alias },
   // The story project does not read vite.config.ts, so it brings the Tailwind plugin that src/index.css needs.
   plugins: [tailwindcss(), storybookTest({ configDir: '.storybook' })],
-  optimizeDeps: { include: baseUi },
+  // React Flow loads with the first canvas story: found then, the optimizer would reload the page mid-run.
+  optimizeDeps: { include: [...baseUi, '@xyflow/react'] },
   test: {
     name: `stories-${theme}`,
     env: { STORYBOOK_THEME: theme },

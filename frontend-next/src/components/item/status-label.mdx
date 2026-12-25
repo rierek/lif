@@ -30,6 +30,8 @@ flowchart LR
   Icon --> StatusLabel
   Text["Text (Atom)"]
   Text --> StatusLabel
+  ItemCard["ItemCard (Molecule)"]
+  StatusLabel --> ItemCard
   ItemContent["ItemContent (Organism)"]
   StatusLabel -->|"size=large"| ItemContent
   ItemFormFields["ItemFormFields (Organism)"]

@@ -6,6 +6,7 @@ import { createMutator } from '@/lib/mutate';
 import { ChangeType, type ItemFilter, type ItemRowFragment } from '@/graphql/generated';
 import type { SavedViewsAllFragment } from '@/graphql/views/generated';
 import { bodies, items, workflow } from '@/testing/items';
+import { boardOf } from '@/testing/waves';
 
 let rows: readonly ItemRowFragment[] = items;
 // One function per open subscription; each sends the answer for the current rows.
@@ -190,6 +191,10 @@ function answer(name: string, variables: Record<string, unknown>): object {
       setRows([...rows, made]);
       return { createItem: made };
     }
+    case 'Waves': {
+      const id = variables.id as string;
+      return { root: byId(id), waves: boardOf(rows, id) };
+    }
     case 'ItemBody': {
       const r = byId(variables.id as string);
       if (!r) return { item: null };
@@ -219,6 +224,8 @@ const fakeFetch: typeof fetch = async (_url, init) => {
   const { operationName, variables } = JSON.parse(init!.body as string) as { operationName: string; variables?: Record<string, unknown> };
   try {
     if (operationName === 'Views' && unreadable !== null) return new Response(JSON.stringify({ errors: [{ message: unreadable }] }), { headers: { 'content-type': 'application/json' } });
+    if (operationName === 'Waves' && !byId(variables!.id as string))
+      return new Response(JSON.stringify({ errors: [{ message: `${variables!.id}: item not found` }] }), { headers: { 'content-type': 'application/json' } });
     const data = answer(operationName, variables ?? {});
     return new Response(JSON.stringify({ data }), { headers: { 'content-type': 'application/json' } });
   } catch (error) {

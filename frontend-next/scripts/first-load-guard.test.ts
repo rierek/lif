@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forbiddenInFirstLoad, type ChunkInfo } from './first-load-guard';
+import { forbiddenInFirstLoad, forbiddenWithPart, type ChunkInfo } from './first-load-guard';
 
 const chunk = (fileName: string, o: Partial<ChunkInfo> = {}): ChunkInfo => ({ fileName, isEntry: false, imports: [], moduleIds: [], ...o });
 const editor = [/\/node_modules\/@codemirror\//];
@@ -26,5 +26,19 @@ describe('forbiddenInFirstLoad', () => {
     const a = chunk('a.js', { isEntry: true, imports: ['b.js'] });
     const b = chunk('b.js', { imports: ['a.js'] });
     expect(forbiddenInFirstLoad([a, b], editor)).toEqual([]);
+  });
+});
+
+describe('forbiddenWithPart', () => {
+  const view = chunk('view.js', { moduleIds: ['/app/src/routes/view.tsx'], imports: ['shared.js'] });
+  const flow = ['/app/node_modules/@xyflow/react/index.js'];
+
+  it('finds a module the part imports statically, and not one behind its dynamic import', () => {
+    expect(forbiddenWithPart([view, chunk('shared.js', { moduleIds: flow })], /view\.tsx$/, [/@xyflow/])).toHaveLength(1);
+    expect(forbiddenWithPart([view, chunk('shared.js'), chunk('canvas.js', { moduleIds: flow })], /view\.tsx$/, [/@xyflow/])).toEqual([]);
+  });
+
+  it('fails for a part that no chunk holds', () => {
+    expect(forbiddenWithPart([view], /gone\.tsx$/, [/@xyflow/])[0]).toContain('no chunk holds');
   });
 });

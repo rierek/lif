@@ -22,7 +22,8 @@ export function EmptyState({ title, message, actions, ...data }: EmptyStateProps
         )}
         <p className={title ? 'text-text-muted' : undefined}>{message}</p>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {/* A width of their own, so a way out that fills its row (a picker) has one. */}
+      {actions && <div className="flex w-full max-w-md flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

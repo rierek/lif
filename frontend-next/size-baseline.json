@@ -1,7 +1,13 @@
 {
-  "bytes": 175372,
+  "bytes": 175926,
   "allowedStepBytes": 2000,
   "budgetBytes": 200000,
+  "lazyBudgets": {
+    "wave-canvas": 100000
+  },
+  "forbiddenWith": {
+    "/src/routes/waves-view\\.tsx$": "/node_modules/(?:@xyflow|reactflow|d3-[^/]+)/"
+  },
   "forbiddenModules": [
     "/src/(?:.*/)?(?:editor|graph)(?:[/.-]|$)",
     "/src/graphql/writes/",

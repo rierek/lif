@@ -1,6 +1,7 @@
 package output
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -46,6 +47,33 @@ func SuccessSingle(b *item.Item) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(b)
+}
+
+// OrderedItem names an item that order gave a key beside the one it placed.
+type OrderedItem struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// SuccessOrdered is SuccessSingle for order, with also_ordered added to the
+// item's object. Item marshals itself, so the field is spliced in.
+func SuccessOrdered(b *item.Item, also []OrderedItem) error {
+	doc, err := json.Marshal(b)
+	if err != nil {
+		return err
+	}
+	names, err := json.Marshal(also)
+	if err != nil {
+		return err
+	}
+	doc = append(append(append(doc[:len(doc)-1], `,"also_ordered":`...), names...), '}')
+	var out bytes.Buffer
+	if err := json.Indent(&out, doc, "", "  "); err != nil {
+		return err
+	}
+	out.WriteByte('\n')
+	_, err = os.Stdout.Write(out.Bytes())
+	return err
 }
 
 // SuccessMultiple outputs an item array directly (no wrapper).

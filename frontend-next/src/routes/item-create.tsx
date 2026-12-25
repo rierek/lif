@@ -89,7 +89,7 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
     }
     await openItem(made.id);
     // Told only when the list does not show it.
-    let hidden = view === 'roadmap' && !workflow.type(made.type).roadmap;
+    let hidden = (view === 'roadmap' && !workflow.type(made.type).roadmap) || (view === 'waves' && made.parentId !== state.scope);
     if (!hidden && isFiltered(state)) {
       const ids = await fetchItemIds(toItemFilter(state) ?? {}).catch(() => null);
       hidden = ids !== null && !ids.includes(made.id);

@@ -2,18 +2,20 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { stringifyDocument } from 'urql';
 import { ItemIdsChangedDocument, type ItemFilter } from '@/graphql/generated';
 import { wsClient } from '@/lib/client';
-import { createIdSetStore, narrow, SEARCH_DEBOUNCE_MS } from '@/lib/query-ids';
+import { createIdSetStore, narrow, SEARCH_DEBOUNCE_MS, unarchived } from '@/lib/query-ids';
 import type { Row } from '@/lib/live-store';
 import { useSnapshot } from '@/lib/use-items';
 
 // One items view per page, so one ID set.
 const idSets = createIdSetStore((filter, sink) =>
-  wsClient.subscribe({ query: stringifyDocument(ItemIdsChangedDocument), variables: { filter } }, sink)
+  wsClient.subscribe({ query: stringifyDocument(ItemIdsChangedDocument), variables: { filter: unarchived(filter) } }, sink)
 );
 
 export interface Found {
   /** The rows to show: the live rows the server's ID set names, in its order; all rows while no filter is on. */
   rows: readonly Row[];
+  /** That ID set, which also names items the store does not hold (archived ones); none while no filter is on or answered. */
+  ids: readonly string[] | undefined;
   /** The server's error for the current filter; `rows` is the last good result. */
   error: string | undefined;
   /** A filter is on and the server has not answered yet. */
@@ -39,5 +41,5 @@ export function useFound(filter: ItemFilter | undefined): Found {
   }, [key]);
   useEffect(() => () => idSets.stop(), []);
   const rows = useMemo(() => (ids ? narrow(all, ids) : [...all.values()]), [all, ids]);
-  return { rows, error, pending };
+  return { rows, ids, error, pending };
 }

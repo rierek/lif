@@ -5,8 +5,8 @@
 // the module id patterns. vite.config.ts runs this in generateBundle: a hit fails the build.
 export type ChunkInfo = { fileName: string; isEntry: boolean; imports: string[]; moduleIds: string[] };
 
-/** One line per forbidden module found in the static closure of the entry chunks. */
-export function forbiddenInFirstLoad(chunks: ChunkInfo[], patterns: RegExp[]): string[] {
+/** One line per forbidden module found in the static closure of the `roots`, `of` naming them. */
+function forbiddenInClosure(chunks: ChunkInfo[], roots: ChunkInfo[], patterns: RegExp[], of: string): string[] {
   const byName = new Map(chunks.map((c) => [c.fileName, c]));
   const seen = new Set<string>();
   const visit = (name: string) => {
@@ -15,11 +15,24 @@ export function forbiddenInFirstLoad(chunks: ChunkInfo[], patterns: RegExp[]): s
     seen.add(name);
     chunk.imports.forEach(visit);
   };
-  chunks.filter((c) => c.isEntry).forEach((c) => visit(c.fileName));
+  roots.forEach((c) => visit(c.fileName));
   return [...seen].flatMap((name) =>
     byName
       .get(name)!
       .moduleIds.filter((id) => patterns.some((p) => p.test(id)))
-      .map((id) => `${id} is in ${name}, in the static closure of the entry (it must load on demand)`)
+      .map((id) => `${id} is in ${name}, in the static closure of ${of} (it must load on demand)`)
   );
+}
+
+/** What loads with the first page: the closure of the entry chunks. */
+export const forbiddenInFirstLoad = (chunks: ChunkInfo[], patterns: RegExp[]) =>
+  forbiddenInClosure(chunks, chunks.filter((c) => c.isEntry), patterns, 'the entry');
+
+/**
+ * What loads with a lazy part, the chunks that hold `part`: a view a phone shows must not bring what only the desktop draws with.
+ * A part no chunk holds is a finding too: the check must not pass empty.
+ */
+export function forbiddenWithPart(chunks: ChunkInfo[], part: RegExp, patterns: RegExp[]): string[] {
+  const roots = chunks.filter((c) => c.moduleIds.some((id) => part.test(id)));
+  return roots.length ? forbiddenInClosure(chunks, roots, patterns, String(part)) : [`no chunk holds ${part}: its closure cannot be checked`];
 }

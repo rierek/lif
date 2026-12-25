@@ -1,0 +1,148 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './item-card.stories';
+
+<Meta of={Stories} />
+
+# ItemCard
+
+## Purpose
+
+One item as a card of 240 by 80 px: type, ID, status, two lines of title, its child count and a blocked glyph.
+
+Use it on a board where items have a place. In a list use ItemRow.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ItemCard["ItemCard (Molecule)"]:::self
+  BlockedGlyph["BlockedGlyph (Molecule)"]
+  BlockedGlyph --> ItemCard
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| ItemCard
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel --> ItemCard
+  Text["Text (Atom)"]
+  Text -->|"variant=id, tone=dim, variant=meta"| ItemCard
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph --> ItemCard
+  WaveCanvas["WaveCanvas (Molecule)"]
+  ItemCard --> WaveCanvas
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The frame says one thing, the first that holds: loop, open, filtered out, critical path, done, normal. A card that a search or filter does not match recedes also on the critical path. No look uses opacity (`DESIGN.md`).
+- The card is no button: the node of the board that holds it is, so nothing sits inside another button and there is no menu in it (the drawer and the palette have it).
+- The blocked glyph shows when an unfinished blocker is not on the board, also when a card on the board blocks too (beans-hr5l, build contract `waves-graph.md` section 9).
+
+## Variants
+
+None.
+
+## States
+
+### LongTitle
+
+#### Purpose
+
+Two lines, then an ellipsis.
+
+#### Preview
+
+<Canvas of={Stories.stateLongTitle} />
+
+#### Decisions & Information
+
+None.
+
+### ChildrenAndBlocked
+
+#### Purpose
+
+Children under it and a blocker from elsewhere.
+
+#### Preview
+
+<Canvas of={Stories.stateChildrenAndBlocked} />
+
+#### Decisions & Information
+
+None.
+
+### Open
+
+#### Purpose
+
+Open in the drawer.
+
+#### Preview
+
+<Canvas of={Stories.stateOpen} />
+
+#### Decisions & Information
+
+None.
+
+### Critical
+
+#### Purpose
+
+On the critical path.
+
+#### Preview
+
+<Canvas of={Stories.stateCritical} />
+
+#### Decisions & Information
+
+None.
+
+### Loop
+
+#### Purpose
+
+Part of a loop.
+
+#### Preview
+
+<Canvas of={Stories.stateLoop} />
+
+#### Decisions & Information
+
+None.
+
+### Dim
+
+#### Purpose
+
+Done: it recedes by colour; on the critical path it keeps that frame.
+
+#### Preview
+
+<Canvas of={Stories.stateDim} />
+
+#### Decisions & Information
+
+None.
+
+## Accessibility
+
+The node around the card carries the name: ID, title, status, wave, direct links and marks. The width of the frame says the critical path as well as its colour.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

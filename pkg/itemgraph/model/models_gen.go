@@ -321,6 +321,8 @@ type ItemFilter struct {
 	NoBlockedBy *bool `json:"noBlockedBy,omitempty"`
 	// Exclude items that inherit a terminal status (scrapped or completed) from an ancestor
 	ExcludeImplicitTerminal *bool `json:"excludeImplicitTerminal,omitempty"`
+	// Leave out the items of the archive directory. Without it the queries include them, while itemChanged leaves them out unless includeArchived is true
+	ExcludeArchived *bool `json:"excludeArchived,omitempty"`
 	// Include only the descendants of this item (children, grandchildren, ...), not the item itself. An unknown ID is an error.
 	DescendantsOf *string `json:"descendantsOf,omitempty"`
 	// Include only items that are ready to work on: the rule of `lif list --ready` and `lif next`. Not blocked (an ancestor's

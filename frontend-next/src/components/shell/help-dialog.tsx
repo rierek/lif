@@ -7,6 +7,8 @@ import { Icon } from '@/components/ui/icon';
 import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { WaveLegend } from '@/components/waves/wave-legend';
+import { useBreakpoint } from '@/lib/breakpoints';
 import { useColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { INTERACTIONS, keyText, type Interaction, type InteractionScope } from '@/lib/interactions';
 import { useWorkflow } from '@/lib/workflow';
@@ -18,6 +20,8 @@ type HelpDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** Draw the Help button as the dialog's trigger (default). A page that loads the dialog on demand draws the button itself and passes `false`. */
   trigger?: boolean;
+  /** The Waves board is on screen: its marks join the legend. */
+  waves?: boolean;
 };
 
 const KEY_SECTIONS: readonly [InteractionScope, string][] = [
@@ -28,16 +32,18 @@ const KEY_SECTIONS: readonly [InteractionScope, string][] = [
   ['views', 'Keys of the views'],
   ['palette', 'Keys of the palette'],
   ['list', 'Keys of the list'],
-  ['roadmap', 'Keys of the Roadmap tree']
+  ['roadmap', 'Keys of the Roadmap tree'],
+  ['waves', 'Keys of Waves']
 ];
 
 /**
  * The legend and the keys: what the type icons, the status glyphs and the priority symbols mean (from the workflow) and every built
  * key of the interaction map, by where it holds. The root of the app owns it, so `?` opens it on every page.
  */
-export function HelpDialog({ open, onOpenChange, trigger = true }: HelpDialogProps) {
+export function HelpDialog({ open, onOpenChange, trigger = true, waves = false }: HelpDialogProps) {
   const workflow = useWorkflow();
   const colouredTypeIcons = useColouredTypeIcons();
+  const phone = useBreakpoint() === 'phone';
   return (
     <Dialog
       open={open}
@@ -87,6 +93,11 @@ export function HelpDialog({ open, onOpenChange, trigger = true }: HelpDialogPro
             ))}
           </DescriptionList>
         </Section>
+        {waves && (
+          <Section title="Waves">
+            <WaveLegend list={phone} />
+          </Section>
+        )}
         {KEY_SECTIONS.map(([scope, title]) => (
           <Section key={scope} title={title}>
             <DescriptionList>

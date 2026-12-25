@@ -127,5 +127,5 @@ lif graphql --json -v '{"s":"login"}' 'query($s:String){ items(filter:{search:$s
 - Ranges (`title:>5`) never match; no numeric or date field is indexed.
 - A text that is no valid query (`title:`, an open quote, `/`) is no error: its words are searched as plain text, all of them required. Without a word it finds nothing.
 - A query that is the full or short ID of an item lists that item first. `lif list` keeps your order with `--sort` or `--desc`.
-- Archived items are searched too.
+- Archived items are searched too. In GraphQL, `excludeArchived: true` leaves them out.
 - The index is built in memory on every `lif list --search` call. A long-running process (`lif-serve`) updates it incrementally.

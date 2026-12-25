@@ -229,6 +229,49 @@ func (c *Core) watchLoop(watcher *fsnotify.Watcher) {
 	var pendingMu sync.Mutex
 	pendingChanges := make(map[string]fsnotify.Op)
 
+	// add puts one path into the running debounce batch.
+	add := func(name string, op fsnotify.Op) {
+		// Accumulate changes during debounce window
+		pendingMu.Lock()
+		pendingChanges[name] |= op
+		pendingMu.Unlock()
+
+		// Start/reset debounce timer
+		if debounceTimer != nil {
+			debounceTimer.Stop()
+		}
+		debounceTimer = time.AfterFunc(debounceDelay, func() {
+			// Swap out pending changes atomically
+			pendingMu.Lock()
+			changes := pendingChanges
+			pendingChanges = make(map[string]fsnotify.Op)
+			pendingMu.Unlock()
+
+			c.handleChanges(changes)
+		})
+	}
+
+	// queue adds one item file to the batch.
+	queue := func(name string, op fsnotify.Op) {
+		// Only care about .md files within the .beans directory tree
+		if !strings.HasSuffix(name, ".md") {
+			return
+		}
+
+		// Verify the file is within the .beans directory
+		relPath, err := filepath.Rel(c.root, name)
+		if err != nil || strings.HasPrefix(relPath, "..") {
+			return
+		}
+
+		// Skip events from dot-prefixed subdirectories (e.g. .worktrees/, .conversations/)
+		if topDir, _, ok := strings.Cut(relPath, string(filepath.Separator)); ok && strings.HasPrefix(topDir, ".") {
+			return
+		}
+
+		add(name, op)
+	}
+
 	for {
 		select {
 		case <-c.done:
@@ -242,50 +285,26 @@ func (c *Core) watchLoop(watcher *fsnotify.Watcher) {
 				return
 			}
 
-			// Only care about .md files within the .beans directory tree
-			if !strings.HasSuffix(event.Name, ".md") {
+			if event.Name == filepath.Join(c.root, ArchiveDir) {
+				// The first archive of a store creates archive/: watch it from
+				// now on and take the files that got there before the watch.
+				if event.Op&fsnotify.Create != 0 {
+					_ = watcher.Add(event.Name)
+					entries, _ := os.ReadDir(event.Name)
+					for _, entry := range entries {
+						queue(filepath.Join(event.Name, entry.Name()), fsnotify.Create)
+					}
+				}
+				// archive/ itself moved or removed; fsnotify drops its watch.
+				if event.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+					add(event.Name, event.Op&(fsnotify.Remove|fsnotify.Rename))
+				}
 				continue
 			}
 
-			// Verify the file is within the .beans directory
-			relPath, err := filepath.Rel(c.root, event.Name)
-			if err != nil || strings.HasPrefix(relPath, "..") {
-				continue
+			if event.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Remove|fsnotify.Rename) != 0 {
+				queue(event.Name, event.Op)
 			}
-
-			// Skip events from dot-prefixed subdirectories (e.g. .worktrees/, .conversations/)
-			if topDir, _, ok := strings.Cut(relPath, string(filepath.Separator)); ok && strings.HasPrefix(topDir, ".") {
-				continue
-			}
-
-			// Check if this is a relevant event
-			relevant := event.Op&fsnotify.Create != 0 ||
-				event.Op&fsnotify.Write != 0 ||
-				event.Op&fsnotify.Remove != 0 ||
-				event.Op&fsnotify.Rename != 0
-
-			if !relevant {
-				continue
-			}
-
-			// Accumulate changes during debounce window
-			pendingMu.Lock()
-			pendingChanges[event.Name] |= event.Op
-			pendingMu.Unlock()
-
-			// Start/reset debounce timer
-			if debounceTimer != nil {
-				debounceTimer.Stop()
-			}
-			debounceTimer = time.AfterFunc(debounceDelay, func() {
-				// Swap out pending changes atomically
-				pendingMu.Lock()
-				changes := pendingChanges
-				pendingChanges = make(map[string]fsnotify.Op)
-				pendingMu.Unlock()
-
-				c.handleChanges(changes)
-			})
 
 		case err, ok := <-watcher.Errors:
 			if !ok {
@@ -317,10 +336,19 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	// re-slugs the file: the old path goes and a new one for the same ID
 	// appears in one batch. (a) Load every path whose file exists. (b) Drop an
 	// item for a gone path only when that path is still the item's main path,
-	// so a re-slug or an A->B->A rename publishes no DELETED. An item moved into
-	// archive/ is still dropped, as before.
+	// so a re-slug, a move or an A->B->A rename publishes no DELETED.
 	var gone []string
 	for path, op := range changes {
+		if path == filepath.Join(c.root, ArchiveDir) {
+			// A directory move sends no event per file: every item loaded
+			// below it may be gone.
+			for _, rel := range c.mainPaths {
+				if IsArchivedPath(rel) {
+					gone = append(gone, filepath.Join(c.root, rel))
+				}
+			}
+			continue
+		}
 		if op&(fsnotify.Create|fsnotify.Write) != 0 && c.fileExists(path) {
 			if ev, ok := c.loadChangedLocked(path); ok {
 				events = append(events, ev)
@@ -333,14 +361,15 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	for _, path := range gone {
 		id, _ := item.ParseFilename(filepath.Base(path))
 		rel, err := filepath.Rel(c.root, path)
-		cur, exists := c.items[id]
-		if !exists || err != nil || c.fileExists(path) {
+		if _, exists := c.items[id]; !exists || err != nil || c.fileExists(path) || c.mainPaths[id] != rel {
 			continue
 		}
-		// An archive move drops the item from the live store: the item's path
-		// already points into archive/ (Core.Archive sets it before the
-		// watcher sees the old path go).
-		if c.mainPaths[id] != rel && !IsArchivedPath(cur.Path) {
+		// An archive move whose arrival is not in this batch: archive/ can be
+		// as new as the move, and so not yet watched.
+		if moved := filepath.Join(c.root, ArchiveDir, filepath.Base(path)); c.fileExists(moved) {
+			if ev, ok := c.loadChangedLocked(moved); ok {
+				events = append(events, ev)
+			}
 			continue
 		}
 		// Moved to a file that cannot be read: keep the last known state.

@@ -16,12 +16,12 @@ export const viewBase = (narrow: boolean): UrlBase => ({ sort: [], hidden: narro
 export type ViewSearch = { view?: string; item?: readonly string[]; new?: true; parent?: string };
 
 /** The views of the items page, in the order of the switch; the first is the default and writes no parameter. A new view joins here. */
-export const ITEMS_VIEWS = ['list', 'roadmap'] as const;
+export const ITEMS_VIEWS = ['list', 'roadmap', 'waves'] as const;
 export type ItemsView = (typeof ITEMS_VIEWS)[number];
 
 /** What the page itself holds, beside the data view. They are no data-view parameters and survive every change of it. */
 export interface PageSettings {
-  /** The view: the table (List) or the tree by line (Roadmap). */
+  /** The view: the table (List), the tree by line (Roadmap) or the children of the scope as a graph (Waves). */
   view: ItemsView;
   /** Roadmap: done work is hidden. */
   hideDone: boolean;
@@ -29,20 +29,33 @@ export interface PageSettings {
   fold: boolean;
   /** Roadmap: the progress columns (bar, percentage, done of all) show. */
   progress: boolean;
+  /** Waves: the critical path is marked. */
+  path: boolean;
+  /** Waves: the redundant links are drawn. */
+  redundant: boolean;
   /** The ID of the open saved view (`saved=<id>`); it says which view the list is compared with. */
   saved: string | null;
 }
 
-const PAGE_KEYS = ['view', 'hidedone', 'fold', 'progress', 'saved'];
+const PAGE_KEYS = ['view', 'hidedone', 'fold', 'progress', 'path', 'redundant', 'saved'];
 
 /**
- * The page settings ride in the view string beside the data-view parameters: `view=roadmap`, `hidedone=1`, `fold=0`, `progress=0`, `saved=<id>`.
+ * The page settings ride in the view string beside the data-view parameters: `view=roadmap`, `hidedone=1`, `fold=0`, `progress=0`,
+ * `path=0`, `redundant=1`, `saved=<id>`.
  * (The router's `view` search key holds that whole string; this `view` is one parameter inside it.)
  */
 export const readPage = (search: ViewSearch): PageSettings => {
   const params = new URLSearchParams(search.view ?? '');
   const view = ITEMS_VIEWS.find((name) => name === params.get('view')) ?? ITEMS_VIEWS[0];
-  return { view, hideDone: params.get('hidedone') === '1', fold: params.get('fold') !== '0', progress: params.get('progress') !== '0', saved: params.get('saved') };
+  return {
+    view,
+    hideDone: params.get('hidedone') === '1',
+    fold: params.get('fold') !== '0',
+    progress: params.get('progress') !== '0',
+    path: params.get('path') !== '0',
+    redundant: params.get('redundant') === '1',
+    saved: params.get('saved')
+  };
 };
 
 /** `search` with the page settings written into its view string; a default leaves no parameter. */
@@ -53,6 +66,8 @@ export const withPage = (search: ViewSearch, settings: PageSettings): ViewSearch
   if (settings.hideDone) params.set('hidedone', '1');
   if (!settings.fold) params.set('fold', '0');
   if (!settings.progress) params.set('progress', '0');
+  if (!settings.path) params.set('path', '0');
+  if (settings.redundant) params.set('redundant', '1');
   if (settings.saved) params.set('saved', settings.saved);
   return { ...search, view: params.toString() || undefined };
 };

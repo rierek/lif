@@ -30,6 +30,8 @@ flowchart LR
   TreeGrid --> ItemList
   ItemContent["ItemContent (Organism)"]
   ItemList -->|"label=Children, label=Blocked by, label=Blocking"| ItemContent
+  WaveList["WaveList (Organism)"]
+  ItemList --> WaveList
   classDef self stroke-width:3px
 ```
 

@@ -19,7 +19,7 @@ export type MediaActions = {
   remove?: (medium: MarkdownMedium) => Promise<void>
 }
 
-const ACTION = "inline-flex h-7 cursor-pointer items-center rounded px-2 text-xs text-text hover:bg-inset disabled:cursor-default disabled:opacity-60 outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
+const ACTION = "inline-flex h-7 cursor-pointer items-center rounded px-2 text-xs text-text hover:bg-inset disabled:cursor-default disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
 
 type Props = {
   media: MarkdownMedia

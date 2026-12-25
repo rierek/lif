@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 
 const BOX =
-  'w-full min-w-0 rounded-md border border-border-strong bg-canvas px-3 text-sm text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:bg-inset aria-disabled:text-text-dim';
+  'w-full min-w-0 rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:bg-inset aria-disabled:text-text-dim';
 
 export type TextFieldProps = {
   /** The text in the box. */

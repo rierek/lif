@@ -551,7 +551,7 @@ function CopyCodeButton({ code, labels }: { code: string; labels: MarkdownViewLa
       <button
         type="button"
         onClick={copy}
-        className="absolute end-2 top-2 rounded border border-border-strong bg-background px-2 py-0.5 text-xs text-text outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
+        className="absolute end-2 top-2 rounded border border-border-strong bg-background px-2 py-0.5 text-xs text-text hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring"
       >
         {copied ? labels.copied : labels.copyCode}
       </button>

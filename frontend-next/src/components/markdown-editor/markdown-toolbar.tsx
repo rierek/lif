@@ -48,7 +48,7 @@ const popupClass = "z-50 min-w-40 rounded-md border border-border bg-popover p-1
 const itemClass =
   "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 outline-none select-none data-highlighted:bg-brand-soft data-disabled:opacity-60 aria-[current=true]:font-medium"
 const inputClass =
-  "h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-canvas px-2 text-sm text-text outline-none placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring aria-invalid:border-status-danger"
+  "h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-canvas px-2 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring aria-invalid:border-status-danger"
 const textButtonClass = `h-8 shrink-0 cursor-pointer rounded-md border border-border-strong bg-transparent px-3 text-sm text-text hover:bg-inset ${focusRing}`
 
 // 24-unit line icons. They carry no text: the name of a button is its label.

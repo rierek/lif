@@ -44,7 +44,7 @@ export function Checkbox({ checked, indeterminate = false, onCheckedChange, disa
         onCheckedChange={(next) => onCheckedChange(next)}
         className={cn(
           CHECKBOX_BOX,
-          'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-checked:border-text data-checked:bg-inset data-indeterminate:border-text data-indeterminate:bg-inset'
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring data-checked:border-text data-checked:bg-inset data-indeterminate:border-text data-indeterminate:bg-inset'
         )}
       >
         <Primitive.Indicator className="grid place-items-center">

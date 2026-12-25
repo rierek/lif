@@ -271,11 +271,13 @@ export const FIRST_VIEW: Viewport = { x: EDGE + LANE_PAD, y: EDGE, zoom: 1 };
 /**
  * The view that brings a card into the pane at the same zoom: an axis on which the card is cut centres it, the other stays where it
  * is. `null` while the whole card shows. `overhang`: what stands right of the card and counts as part of it (the draw handle).
+ * Where the two do not fit, the card stands at the left edge: whole, with as much of the rest as there is room for.
  */
 export function intoView(node: Pick<WaveNode, 'column' | 'row'>, { x, y, zoom }: Viewport, pane: Pane, overhang = 0): Viewport | null {
   const at = cardPosition(node);
+  // Centred, but its start never out of the pane.
   const axis = (offset: number, start: number, length: number, room: number) =>
-    start * zoom + offset >= 0 && (start + length) * zoom + offset <= room ? offset : room / 2 - (start + length / 2) * zoom;
+    start * zoom + offset >= 0 && (start + length) * zoom + offset <= room ? offset : Math.max(room / 2 - (start + length / 2) * zoom, -start * zoom);
   const next = { zoom, x: axis(x, at.x, CARD.width + overhang, pane.width), y: axis(y, at.y, CARD.height, pane.height) };
   return next.x === x && next.y === y ? null : next;
 }

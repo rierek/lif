@@ -191,10 +191,14 @@ it('moves only the axis on which a card is cut', () => {
   expect(intoView(node, { x: 0, y: 20, zoom: 1 }, { width: 600, height: 400 })).toEqual({ zoom: 1, x: 300 - (912 + 120), y: 20 });
 });
 
-it('counts what stands right of a card as part of it', () => {
+it('counts what stands right of a card as part of it, and keeps the card whole where the two do not fit', () => {
   const node = { column: 0, row: 0 };
-  expect(intoView(node, { x: 28, y: 0, zoom: 1 }, { width: 268, height: 400 })).toBeNull();
-  expect(intoView(node, { x: 28, y: 0, zoom: 1 }, { width: 268, height: 400 }, 36)?.x).toBe(268 / 2 - (240 + 36) / 2);
+  const view = { x: 28, y: 0, zoom: 1 };
+  expect(intoView(node, view, { width: 300, height: 400 })).toBeNull();
+  expect(intoView(node, view, { width: 300, height: 400 }, 44)?.x).toBe(300 / 2 - (240 + 44) / 2);
+  // At the left edge the card is whole and the rest has the most room.
+  expect(intoView(node, view, { width: 267, height: 400 }, 44)?.x).toBeCloseTo(0);
+  expect(intoView(node, { x: 0, y: 0, zoom: 1 }, { width: 267, height: 400 }, 44)).toBeNull();
 });
 
 it('names a card and an arrow for a screen reader', () => {

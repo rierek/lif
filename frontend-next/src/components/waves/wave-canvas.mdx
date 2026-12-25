@@ -48,7 +48,7 @@ flowchart LR
 - A layout that arrives during a drag, of the board or from a handle, waits for the drop.
 - The credit link of React Flow stays.
 - With `edit` the board draws and removes dependencies (beans-8gjn). While drawing, the two cards are picked (dashed frame), every card the blocker waits for recedes and carries the blocked mark, and the link is drawn dashed. A click or `b` picks the second card.
-- The card the bar names is the card that is written, by every way. A card the pointer moves over is the target while it is on it; then the focused card is again, or none. A pointer at rest takes no target when the board slides under it.
+- The card the bar names is the card that is written, by every way. A card the pointer moves over is the target while it is on it; then the focused card is again, or none. A pointer at rest takes no target when the wheel slides the board under it; while a drag pans the board, the aim follows the card under the pointer, as the drop writes that one.
 - The dashed link is only a picture: it takes no pointer event, and every way but the one to the next column goes through the gaps between the cards, so it crosses no title.
 - A selected arrow is drawn strongly and its two cards are picked; a hidden (redundant) one appears with the selection. The walk goes into the card by the row of the blocker, then out by the row of the target, and wraps.
 - A refused loop marks its cards and arrows like a loop in the files; a card says "on the way back to" the item that should have waited, as no loop stands. The critical path rests while the refusal stands.

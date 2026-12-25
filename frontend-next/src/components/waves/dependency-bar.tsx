@@ -49,8 +49,8 @@ export function DependencyBar({ state, onDraw, onRemove, onCancel, onClose }: De
   return (
     <div data-dependency-bar data-testid="dependency-bar" className="@container min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {/* `flex`: the text sets its own line height, so the cut titles stand on its baseline. */}
-        <div className="flex max-w-full min-w-0">
+        {/* `flex`: the text sets its own line height, so the cut titles stand on its baseline. It must still shrink to the bar. */}
+        <div className="flex max-w-full min-w-0 *:min-w-0">
           <Text variant="body" title={full}>
             {parts.map((part, at) =>
               typeof part === 'string' ? (

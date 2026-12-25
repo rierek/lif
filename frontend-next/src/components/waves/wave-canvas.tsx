@@ -159,6 +159,8 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
   // A drag from a handle: the pointer aims, and the click that may end it on the handle is no second start. A ref as well as the
   // state above: the click of the release comes before the next render.
   const connecting = useRef(false);
+  // Where the pointer was last: a board that pans by itself during a drag slides another card under it.
+  const pointer = useRef({ clientX: 0, clientY: 0 });
   const [coarse] = useState(() => window.matchMedia('(pointer: coarse)').matches);
   const [focused, setFocused] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -415,6 +417,11 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
     }
   });
 
+  /** While a drag runs, the card under the pointer is the target. */
+  const aim = () => {
+    if (connecting.current) edit?.point(cardAt(pointer.current));
+  };
+
   const onFocus = (event: FocusEvent) => {
     const id = cardOf(event.target);
     if (!id) return;
@@ -433,7 +440,8 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
       data-testid="wave-canvas"
       style={{ height }}
       onPointerMove={(event) => {
-        if (connecting.current) edit?.point(cardAt(event));
+        pointer.current = event;
+        aim();
       }}
       className="relative overflow-hidden rounded-md border border-border bg-canvas"
       onFocus={onFocus}
@@ -516,6 +524,8 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
         onMoveStart={(event) => {
           if (event && event.type !== 'wheel') setPanning(true);
         }}
+        // The library calls before the board is drawn at its new place: aim in the next frame.
+        onMove={() => connecting.current && requestAnimationFrame(aim)}
         onMoveEnd={() => setPanning(false)}
       >
         <ViewportPortal>

@@ -601,6 +601,30 @@ test.describe('the preview and the line of a drag', () => {
     await expect(preview(page)).toHaveCount(0);
   });
 
+  test('while a drag pans the board the bar names the card that the drop writes', async ({ lif, app, page }) => {
+    const root = await lif.create('Long list', { type: 'epic' });
+    const titles = new Map<string, string>();
+    for (let n = 10; n < 24; n++) titles.set(await lif.create(`Task ${n}`, { parent: root }), `Task ${n}`);
+    await board(app, page, root, [...titles.keys()][0]!);
+    /** The cards from the top down. */
+    const column = () =>
+      page.locator('[data-wave-card]').evaluateAll((found) => found.map((el) => ({ id: el.getAttribute('data-wave-card')!, top: el.getBoundingClientRect().top })).sort((a, b) => a.top - b.top));
+    const first = (await column())[0]!.id;
+    await card(page, first).hover();
+    const from = await middle(page, handle(page, first));
+    const pane = (await page.getByTestId('wave-canvas').boundingBox())!;
+    // Just inside the edge zone, so the board pans slowly and a card stays under the pointer for a while.
+    const held = { x: (await middle(page, card(page, first))).x, y: pane.y + pane.height - 37 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(held.x, held.y, { steps: 8 });
+    // The pointer rests from here on: the next card from below slides under it.
+    const next = (await column()).find((entry) => entry.top > held.y)!.id;
+    await expect(bar(page)).toContainText(`“${titles.get(next)}” waits for “${titles.get(first)}”.`);
+    await page.mouse.up();
+    await expect.poll(waitsFor(lif, next)).toEqual([first]);
+  });
+
   test('a new layout waits for the drop, also after the board has panned by itself', async ({ lif, app, page }) => {
     const ids = await seed(lif);
     await board(app, page, ids.fair, ids.thanks);
@@ -808,13 +832,27 @@ test.describe('finding the way by mouse', () => {
   });
 });
 
-/** Long titles, so the sentence of the bar needs its room. */
+/** Long titles, so the sentence of the bar needs its room: the hall waits for the thanks, the second weekend for nothing. */
 async function longPlan(lif: Lif) {
-  const root = await lif.create('Office move', { type: 'epic' });
-  const uplink = await lif.create('Test the fibre uplink of the new office floor', { parent: root });
-  const survey = await lif.create('Survey the network cabling of the whole building', { parent: root, blockedBy: uplink });
-  return { root, uplink, survey };
+  const root = await lif.create('Spring fair', { type: 'epic' });
+  const thanks = await lif.create('Thank every single volunteer of the spring fair in the town hall', { parent: root });
+  const hall = await lif.create('Book the large hall of the town for the whole weekend', { parent: root, blockedBy: thanks });
+  const second = await lif.create('Book the large hall of the town for the second weekend', { parent: root });
+  return { root, thanks, hall, second };
 }
+
+/** How far the sentence of the bar reaches out of the bar, in px: its box, its words (the verb) and each title. */
+const beyondBar = (sentence: ReturnType<typeof card>) =>
+  sentence.evaluate((found) => {
+    const within = found.closest('[data-dependency-bar]')!.getBoundingClientRect();
+    const range = document.createRange();
+    const boxes = [...found.childNodes].flatMap((node) => {
+      if (node instanceof Element) return [node.getBoundingClientRect()];
+      range.selectNodeContents(node);
+      return [...range.getClientRects()];
+    });
+    return Math.max(...[found.getBoundingClientRect(), ...boxes].map((box) => Math.max(box.right - within.right, within.left - box.left)));
+  });
 
 test.describe('the bar beside the open drawer', () => {
   test.skip(({ viewport }) => viewport!.width < 768, 'a phone changes dependencies in the item form');
@@ -824,32 +862,43 @@ test.describe('the bar beside the open drawer', () => {
     test(`keeps both titles and the verb at ${width}, with the buttons below; the board does not move to and fro`, async ({ lif, app, page }) => {
       const ids = await longPlan(lif);
       await page.setViewportSize({ width, height: 900 });
-      await board(app, page, ids.root, ids.survey);
-      await card(page, ids.uplink).tap();
+      await board(app, page, ids.root, ids.hall);
+      await card(page, ids.thanks).tap();
       await expect(app.items.drawer()).toBeVisible();
-      await card(page, ids.uplink).focus();
+      /** Both titles and the verb show: each ends inside the bar, and nothing is cut away below. */
+      const reads = async (sentence: ReturnType<typeof card>) => {
+        await expect(sentence).toBeVisible();
+        expect(await beyondBar(sentence)).toBeLessThanOrEqual(0.5);
+        const read = await sentence.evaluate((found) => ({
+          clipped: found.scrollHeight - found.clientHeight,
+          titles: [...found.querySelectorAll('span')].map((title) => title.getBoundingClientRect().width),
+          bottom: found.getBoundingClientRect().bottom,
+          page: document.documentElement.scrollHeight - window.innerHeight
+        }));
+        expect(read.clipped).toBeLessThanOrEqual(1);
+        expect(read.titles).toHaveLength(2);
+        for (const title of read.titles) expect(title).toBeGreaterThan(100);
+        expect(read.page).toBeLessThanOrEqual(0);
+        return read.bottom;
+      };
+      const below = async (names: string[], bottom: number) => {
+        for (const name of names) expect((await bar(page).getByRole('button', { name }).boundingBox())!.y).toBeGreaterThanOrEqual(bottom);
+      };
+
+      await aim(page, ids.thanks, ids.second);
+      await below(['Draw', 'Cancel'], await reads(page.getByTitle(/^“Book the large hall.*second weekend” waits for “Thank every.*”\.$/)));
+      await page.keyboard.press('Escape');
+      await card(page, ids.thanks).focus();
       await page.keyboard.press(']');
-      const sentence = page.getByTitle(/^“Test the fibre.*” blocks “Survey the network.*”\.$/);
-      await expect(sentence).toBeVisible();
-      const read = await sentence.evaluate((found) => ({
-        clipped: found.scrollHeight - found.clientHeight,
-        titles: [...found.querySelectorAll('span')].map((title) => title.getBoundingClientRect().width),
-        bottom: found.getBoundingClientRect().bottom,
-        page: document.documentElement.scrollHeight - window.innerHeight
-      }));
-      expect(read.clipped).toBeLessThanOrEqual(1);
-      expect(read.titles).toHaveLength(2);
-      for (const title of read.titles) expect(title).toBeGreaterThan(100);
-      expect(read.page).toBeLessThanOrEqual(0);
-      for (const name of ['Remove', 'Close']) expect((await bar(page).getByRole('button', { name }).boundingBox())!.y).toBeGreaterThanOrEqual(read.bottom);
+      await below(['Remove', 'Close'], await reads(page.getByTitle(/^“Thank every.*” blocks “Book the large hall.*whole weekend”\.$/)));
 
       // While drawing the line grows with the sentence and never shrinks again.
       await bar(page).getByRole('button', { name: 'Close' }).click();
-      await card(page, ids.uplink).focus();
+      await card(page, ids.thanks).focus();
       await page.keyboard.press('b');
       const height = async () => (await page.getByTestId('wave-line').boundingBox())!.height;
       const heights = [await height()];
-      for (const id of [ids.survey, ids.uplink]) {
+      for (const id of [ids.second, ids.thanks]) {
         await card(page, id).focus();
         heights.push(await height());
       }
@@ -859,12 +908,12 @@ test.describe('the bar beside the open drawer', () => {
 
   test('a drag keeps its line under the finger while the bar pushes the board down', async ({ lif, app, page }) => {
     const ids = await longPlan(lif);
-    await board(app, page, ids.root, ids.survey);
-    await card(page, ids.uplink).tap();
+    await board(app, page, ids.root, ids.hall);
+    await card(page, ids.thanks).tap();
     await expect(app.items.drawer()).toBeVisible();
     const top = async () => (await page.getByTestId('wave-canvas').boundingBox())!.y;
     const before = await top();
-    const from = await middle(page, handle(page, ids.uplink));
+    const from = await middle(page, handle(page, ids.thanks));
     const to = { x: from.x - 60, y: from.y + 200 };
     await swipe(page, from, to, async () => {
       expect(await top()).toBeGreaterThan(before + 10);
@@ -885,7 +934,15 @@ test.describe('the bar beside the open drawer', () => {
     await page.touchscreen.tap(box.x + box.width - 12, box.y + box.height / 2);
     await expect(app.items.drawer()).toContainText('Thank the volunteers');
     await expect(bar(page)).toHaveCount(0);
-    // Beside the drawer the open card shows with its handle.
+    // Beside the drawer the open card is whole, though the canvas has no room for card and ring.
+    await expect
+      .poll(async () => {
+        const pane = (await page.getByTestId('wave-canvas').boundingBox())!;
+        const open = (await card(page, ids.thanks).boundingBox())!;
+        return pane.width < 270 && open.x >= pane.x && open.x + open.width <= pane.x + pane.width;
+      })
+      .toBe(true);
+    // And its handle is still in reach.
     await handle(page, ids.thanks).tap();
     await expect(bar(page)).toContainText('“Thank the volunteers” blocks …');
   });

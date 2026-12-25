@@ -129,7 +129,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case lastRepoSavedMsg:
 		if msg.err != nil {
-			return m.showToast(toastError, "cannot remember last repo: "+msg.err.Error(), "", nil, false)
+			return m.showToast(toastError, "cannot remember last repo: "+msg.err.Error(), "", false)
 		}
 		return m, nil
 
@@ -223,7 +223,7 @@ func (m model) handleToastExpired(msg toastExpiredMsg) (tea.Model, tea.Cmd) {
 func (m model) applyRepoSwitched(msg repoSwitchedMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, "Repo switch failed: "+msg.err.Error(), "", nil, false)
+		m, toastCmd = m.showToast(toastError, "Repo switch failed: "+msg.err.Error(), "", false)
 		return m, toastCmd
 	}
 
@@ -331,7 +331,7 @@ func (m model) applyMutationResult(err error, warn string) (tea.Model, tea.Cmd) 
 			// newer toast replaces it, surviving every reload cycle in
 			// between (applyLoaded never touches m.toast, so there is
 			// nothing here that would clobber it).
-			m, toastCmd = m.showToast(toastError, "Conflict: item changed externally", toastCtx, nil, true)
+			m, toastCmd = m.showToast(toastError, "Conflict: item changed externally", toastCtx, true)
 		} else {
 			m.err = err.Error()
 			// F01 (bt-z4b1 Review-Runde 1): applyEditorFinished's mutateCmd
@@ -354,7 +354,7 @@ func (m model) applyMutationResult(err error, warn string) (tea.Model, tea.Cmd) 
 			}
 			// A gate block carries the hook name and its output: keep it
 			// readable until dismissed, like a conflict.
-			m, toastCmd = m.showToast(toastError, err.Error(), toastCtx, nil, strings.Contains(err.Error(), `hook "`))
+			m, toastCmd = m.showToast(toastError, err.Error(), toastCtx, strings.Contains(err.Error(), `hook "`))
 		}
 	} else {
 		m, toastCmd = m.showWarn(warn)
@@ -370,7 +370,7 @@ func (m model) showWarn(warn string) (model, tea.Cmd) {
 	if warn == "" {
 		return m, nil
 	}
-	return m.showToast(toastWarn, "Warning", warn, nil, true)
+	return m.showToast(toastWarn, "Warning", warn, true)
 }
 
 // conflictWithRecovery wraps a mutation error with the path of a KEPT
@@ -470,7 +470,7 @@ func (m model) applyCreateDone(msg createDoneMsg) (tea.Model, tea.Cmd) {
 			// every other hard-error site (toastError, non-sticky, title
 			// mirrors m.err).
 			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
+			m, toastCmd = m.showToast(toastError, m.err, "", false)
 			formModel, formCmd := m.openCreateFormWithDraft(d)
 			return formModel, tea.Batch(toastCmd, formCmd)
 		}
@@ -518,7 +518,7 @@ func (m model) applyCreateDone(msg createDoneMsg) (tea.Model, tea.Cmd) {
 func (m model) applyTagDefsSaved(msg tagDefsSavedMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, msg.err.Error(), "", nil, false)
+		m, toastCmd = m.showToast(toastError, msg.err.Error(), "", false)
 		return m, toastCmd
 	}
 
@@ -545,7 +545,7 @@ func (m model) applyTagDefsSaved(msg tagDefsSavedMsg) (tea.Model, tea.Cmd) {
 	// Delete all leave it "" and stay silent on success, unchanged.
 	if msg.successToast != "" {
 		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastInfo, msg.successToast, "", nil, false)
+		m, toastCmd = m.showToast(toastInfo, msg.successToast, "", false)
 		return m, toastCmd
 	}
 	return m, nil
@@ -570,7 +570,7 @@ func (m model) applyTagRenameDone(msg tagRenameDoneMsg) (tea.Model, tea.Cmd) {
 		kind = toastError
 	}
 	var toastCmd tea.Cmd
-	m, toastCmd = m.showToast(kind, title, "", nil, false)
+	m, toastCmd = m.showToast(kind, title, "", false)
 	return m, tea.Batch(toastCmd, loadCmd(m.store))
 }
 
@@ -595,7 +595,7 @@ func (m model) applyBeanRawLoaded(msg beanRawLoadedMsg) (tea.Model, tea.Cmd) {
 		m.editorETag = ""
 		m.editorSnapshot = nil
 		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
+		m, toastCmd = m.showToast(toastError, m.err, "", false)
 		return m, toastCmd
 	}
 	return m, editInEditor(msg.raw, ".md")
@@ -661,7 +661,7 @@ func (m model) applyEditorFinished(msg editorFinishedMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		m.err = msg.err.Error()
 		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
+		m, toastCmd = m.showToast(toastError, m.err, "", false)
 		return m, toastCmd
 	}
 	if !msg.changed {
@@ -720,7 +720,7 @@ func (m model) applyRecoveryWritten(msg recoveryWrittenMsg) (tea.Model, tea.Cmd)
 		m.err += " — your version: " + msg.path
 		ctx = "Version saved: " + msg.path
 	}
-	return m.showToast(msg.kind, msg.note, ctx, nil, false)
+	return m.showToast(msg.kind, msg.note, ctx, false)
 }
 
 // beanETag reads id's CURRENT etag straight from the live index (design
@@ -846,7 +846,7 @@ func (m model) keyNodeAction(msg tea.KeyMsg) (bool, tea.Model, tea.Cmd) {
 			return true, m, nil
 		}
 		m.yankPrefix = true
-		nm, cmd := m.showToast(toastInfo, yankHintTitle(), "any other key cancels", nil, false)
+		nm, cmd := m.showToast(toastInfo, yankHintTitle(), "any other key cancels", false)
 		return true, nm, cmd
 	}
 	return false, m, nil
@@ -888,7 +888,7 @@ func (m model) keyYank(seq string) (tea.Model, tea.Cmd) {
 	}
 	text, err := yankText(m.idx, b, mode, children)
 	if err != nil {
-		return m.showToast(toastWarn, "Yank failed", err.Error(), nil, false)
+		return m.showToast(toastWarn, "Yank failed", err.Error(), false)
 	}
 	// The copy (native process, OSC52 write) runs in a Cmd (ARC-12); the hint
 	// toast goes away now, applyYankDone shows the outcome.
@@ -898,9 +898,9 @@ func (m model) keyYank(seq string) (tea.Model, tea.Cmd) {
 // applyYankDone shows the outcome of yankCmd.
 func (m model) applyYankDone(msg yankDoneMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
-		return m.showToast(toastWarn, "Yank failed", msg.err.Error(), nil, false)
+		return m.showToast(toastWarn, "Yank failed", msg.err.Error(), false)
 	}
-	return m.showToast(toastInfo, "Copied: "+msg.id, "", nil, false)
+	return m.showToast(toastInfo, "Copied: "+msg.id, "", false)
 }
 
 // keyOverlay routes to the currently open node-action overlay's own key
@@ -951,7 +951,7 @@ func (m model) applyBleveResult(msg searchBleveResultMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		m.err = msg.err.Error()
 		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
+		m, toastCmd = m.showToast(toastError, m.err, "", false)
 		return m, toastCmd
 	}
 	ids := make(map[string]bool, len(msg.ids))
@@ -977,7 +977,7 @@ func (m model) applyLoaded(msg beansLoadedMsg) (model, tea.Cmd) {
 		}
 		m.err = msg.err.Error()
 		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
+		m, toastCmd = m.showToast(toastError, m.err, "", false)
 		return m, toastCmd
 	}
 	m.err = ""

@@ -188,7 +188,7 @@ func TestModalsAndToastFitNarrowTerminals(t *testing.T) {
 			})
 		}
 		m := step(t, fitModel(t), tea.WindowSizeMsg{Width: w, Height: fitH})
-		m, _ = m.showToast(toastError, "could not write the item file", "permission denied: .beans/tk-03--a-long-file-name.md", nil, true)
+		m, _ = m.showToast(toastError, "could not write the item file", "permission denied: .beans/tk-03--a-long-file-name.md", true)
 		if got := lipgloss.Width(m.toastBox()); got > w {
 			t.Errorf("toast at %d is %d cells wide", w, got)
 		}

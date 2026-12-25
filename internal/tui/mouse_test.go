@@ -389,7 +389,7 @@ func TestToastClickDismissesEvenWithFormOpen(t *testing.T) {
 		t.Fatal("setup: openCreateForm did not set m.form")
 	}
 
-	m, _ = m.showToast(toastInfo, "x", "", nil, false)
+	m, _ = m.showToast(toastInfo, "x", "", false)
 	x, y, _, _ := m.toastGeometry()
 
 	tm, _ := m.Update(tea.MouseMsg{Button: tea.MouseButtonLeft, Action: tea.MouseActionPress, X: x, Y: y})

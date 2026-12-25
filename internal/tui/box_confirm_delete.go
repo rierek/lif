@@ -131,7 +131,7 @@ func (m model) keyDeleteConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			// the ONE visible channel, so this vanished-target guard needs
 			// its own showToast call to stay visible at all.
 			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
+			m, toastCmd = m.showToast(toastError, m.err, "", false)
 			return m, toastCmd
 		}
 		store := m.store

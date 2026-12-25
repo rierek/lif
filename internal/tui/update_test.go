@@ -867,7 +867,7 @@ func TestRepoSwitchClearsToast(t *testing.T) {
 	testhome.Set(t, t.TempDir()) // applyRepoSwitched's best-effort config.SetLastRepo must not touch the real $HOME
 
 	m := fixtureModel(t, fixtureBeans())
-	m, _ = m.showToast(toastError, "Conflict: bean changed externally", "", nil, true)
+	m, _ = m.showToast(toastError, "Conflict: bean changed externally", "", true)
 	if m.toast == nil {
 		t.Fatal("setup: showToast did not set m.toast")
 	}

@@ -223,7 +223,7 @@ func (m model) hasVisibleChildren(id string) bool {
 // wavesGoInto makes the focus card the root (`o`).
 func (m model) wavesGoInto(focus *item.Item) (tea.Model, tea.Cmd) {
 	if focus == nil || !m.hasVisibleChildren(focus.ID) {
-		return m.showToast(toastInfo, "No children to go into", "", nil, false)
+		return m.showToast(toastInfo, "No children to go into", "", false)
 	}
 	return m.wavesSetRoot(focus.ID, ""), nil
 }
@@ -364,14 +364,14 @@ func (m model) wavesEdge(focus *item.Item) (tea.Model, tea.Cmd) {
 		m.waves.mark = ""
 		return m, nil
 	case wavesNonSelectable(m.waves.board, mark)[focus.ID]:
-		return m.showToast(toastInfo, "Not selectable: would form a cycle", "", nil, false)
+		return m.showToast(toastInfo, "Not selectable: would form a cycle", "", false)
 	}
 	m.waves.mark = ""
 	etag, ok := m.beanETag(focus.ID)
 	markETag, markOK := m.beanETag(mark)
 	if !ok || !markOK {
 		m.err = "Item no longer exists — selection discarded"
-		return m.showToast(toastError, m.err, "", nil, false)
+		return m.showToast(toastError, m.err, "", false)
 	}
 	store, id := m.store, focus.ID
 	if wavesEdgeExists(m.idx, mark, id) {

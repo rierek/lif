@@ -32,21 +32,41 @@ export function LoadFailedNotice() {
 }
 
 export interface LoadFailedProps {
-  /** Adds "Try again": loads the part anew; it takes this place when that works. */
-  onRetry?: () => Promise<void>;
-  /** Adds "Close", and Escape does the same (not from a text field): leaves what the part stood for. */
-  onClose?: () => void;
-  /** The element the notice stands in (the side column of the drawer). Without it, it lies at the foot of the window over the page. */
-  slot?: HTMLElement | null;
+  /** What the failed part was to open: the notice then stands in the drawer's place. Without it: one line at the foot of the window. */
+  drawer?: {
+    /** The title of the item, or its ID. */
+    title: string;
+    /** The side column of the drawer; `null` where the drawer is a sheet. */
+    slot: HTMLElement | null;
+    /** "Try again": loads the part anew; it takes this place when that works. */
+    onRetry: () => Promise<void>;
+    /** "Close", and Escape does the same (not from a text field). */
+    onClose: () => void;
+  };
 }
+
+/** Whether the server answers for this page: without an answer a reload would show the browser's error page. */
+const answers = () => fetch(location.href, { method: 'HEAD', cache: 'no-store' }).then(
+  (answer) => answer.ok,
+  () => false
+);
 
 /**
  * What stands where a part of the page could not be loaded (`lazyPart`): a deploy removed the files an open tab still asks for, or the
- * network failed. One line and its buttons. "Reload" asks the server first: without an answer the browser would show its error page.
+ * network failed. A part of the page gets one line and "Reload". The drawer gets its title, the reason, "Try again" and "Close", in
+ * its own place; "Reload" joins them once "Try again" has failed. "Reload" asks the server first.
  */
-export function LoadFailed({ onRetry, onClose, slot }: LoadFailedProps) {
+export function LoadFailed({ drawer }: LoadFailedProps) {
   const [trying, setTrying] = useState(false);
-  const [silent, setSilent] = useState(false);
+  const [tried, setTried] = useState(false);
+  /** The server's last word: `true` it did not answer, `undefined` not asked yet. */
+  const [silent, setSilent] = useState<boolean>();
+  const onClose = drawer?.onClose;
+  // The drawer's notice says why: asked when it appears and after each try.
+  const asks = drawer !== undefined && !trying;
+  useEffect(() => {
+    if (asks) void answers().then((ok) => setSilent(!ok));
+  }, [asks]);
   useEffect(() => {
     if (!onClose) return;
     const escape = (event: KeyboardEvent) => {
@@ -57,43 +77,53 @@ export function LoadFailed({ onRetry, onClose, slot }: LoadFailedProps) {
     addEventListener('keydown', escape);
     return () => removeEventListener('keydown', escape);
   }, [onClose]);
-  const reload = () =>
-    void fetch(location.href, { method: 'HEAD', cache: 'no-store' }).then(
-      (answer) => (answer.ok ? location.reload() : setSilent(true)),
-      () => setSilent(true)
+  const reload = (
+    <Button
+      appearance="outline"
+      onClick={() => void answers().then((ok) => (ok ? location.reload() : setSilent(true)))}
+    >
+      Reload
+    </Button>
+  );
+  if (!drawer)
+    return (
+      <div role="alert" className="pointer-events-auto fixed inset-x-3 bottom-20 z-50 mx-auto flex w-fit flex-wrap items-center gap-3 rounded-md border border-status-danger bg-shell p-3 text-sm text-text md:bottom-4">
+        <span>A part of the page could not be loaded.{silent && ' The server does not answer.'}</span>
+        {reload}
+      </div>
     );
   const notice = (
     <div
       role="alert"
       className={cn(
-        'flex flex-wrap items-center gap-3 rounded-md border border-status-danger p-3 text-sm text-text',
-        slot ? 'sticky top-4 bg-drawer' : 'pointer-events-auto fixed inset-x-3 bottom-20 z-50 mx-auto w-fit bg-shell md:bottom-4',
-        // Other parts that failed with it (the server is down) lie at the same place: the one with a way out is on top.
-        !slot && onClose && 'z-[60]'
+        'flex flex-col gap-3 bg-drawer text-sm text-text',
+        // As a sheet it takes the place the drawer opens in, over everything that failed with it.
+        drawer.slot ? 'sticky top-4 rounded-md border border-status-danger p-4' : 'pointer-events-auto fixed inset-x-0 top-12 bottom-0 z-[60] rounded-t-md border-t border-status-danger p-6'
       )}
     >
-      <span>A part of the page could not be loaded.{silent && ' The server does not answer.'}</span>
-      {onRetry && (
+      <p className="wrap-break-word">
+        “{drawer.title}” could not be opened.{silent !== undefined && (silent ? ' The server does not answer.' : ' A part of the app did not load.')}
+      </p>
+      <div className="flex flex-wrap gap-2">
         <Button
-          appearance="outline"
+          appearance="primary"
           disabled={trying}
           onClick={() => {
             setTrying(true);
-            void onRetry().finally(() => setTrying(false));
+            void drawer.onRetry().finally(() => {
+              setTrying(false);
+              setTried(true);
+            });
           }}
         >
           Try again
         </Button>
-      )}
-      <Button appearance="outline" onClick={reload}>
-        Reload
-      </Button>
-      {onClose && (
-        <Button appearance="outline" onClick={onClose}>
+        <Button appearance="outline" onClick={drawer.onClose}>
           Close
         </Button>
-      )}
+        {tried && reload}
+      </div>
     </div>
   );
-  return slot ? createPortal(notice, slot) : notice;
+  return drawer.slot ? createPortal(notice, drawer.slot) : notice;
 }

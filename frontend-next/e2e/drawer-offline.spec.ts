@@ -14,16 +14,19 @@ test.describe('the drawer while the server is away', () => {
     await lif.create('Offline Alpha', { status: 'todo' });
   });
 
-  test('without its code it says so in its place, stays open to "Try again" and closes by Escape; Reload stays on the page', async ({ page, app, lif }) => {
+  test('without its code it names the item in its place, offers Reload only after a failed "Try again", which stays on the page, and closes by Escape', async ({ page, app, lif }) => {
     await cut(page);
     await app.goto('/items');
     await expect(app.items.row('Offline Alpha')).toBeVisible();
     await lif.stopServer();
     await app.items.row('Offline Alpha').click();
     const notice = lost(page);
-    await expect(notice.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(notice).toContainText('“Offline Alpha” could not be opened. The server does not answer.');
+    await expect(notice.getByRole('button')).toHaveText(['Try again', 'Close']);
+    await notice.getByRole('button', { name: 'Try again' }).click();
     await notice.getByRole('button', { name: 'Reload' }).click();
     await expect(notice).toContainText('The server does not answer.');
+    await expect(page).toHaveURL(/item=/);
     await page.keyboard.press('Escape');
     await expect(notice).toHaveCount(0);
     await expect(page).not.toHaveURL(/item=/);

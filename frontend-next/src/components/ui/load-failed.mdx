@@ -25,7 +25,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   LoadFailed["LoadFailed (Molecule)"]:::self
   Button["Button (Atom)"]
-  Button -->|"appearance=outline"| LoadFailed
+  Button -->|"appearance=outline, appearance=primary"| LoadFailed
   Items["Items (Page)"]
   LoadFailed --> Items
   Root["Root (Page)"]
@@ -41,7 +41,7 @@ flowchart LR
 
 - `lazyPart` (`src/lib/lazy-part.ts`) puts it in place of every part that loads on demand, so the rest of the page stays.
 - It lies at the foot of the window over the page: the part it stands for may have no place of its own (a dialog, a help panel).
-- `lazyPart` loads a failed part again by itself once the connection is live again.
+- `lazyPart` loads the drawer again by itself once the connection is live again; no other part, so that no dialog opens with nobody waiting.
 - "Reload" loads the page anew, for files a deploy removed. It asks the server first: without an answer the browser would show its error page, so the notice says that the server does not answer.
 
 ## Variants
@@ -50,7 +50,7 @@ flowchart LR
 
 #### Purpose
 
-The drawer whose code did not arrive: "Try again", "Close" and Escape beside "Reload" (beans-pxpk).
+The drawer whose code did not arrive: "“title” could not be opened." with the reason, "Try again" and "Close" (also Escape); "Reload" only after "Try again" has failed (beans-pxpk).
 
 #### Preview
 
@@ -58,7 +58,7 @@ The drawer whose code did not arrive: "Try again", "Close" and Escape beside "Re
 
 #### Decisions & Information
 
-With `slot` it stands in the side column of the drawer; on a phone it lies at the foot of the window.
+It stands in the drawer's place: in its side column, or over the area where the sheet opens.
 
 ## States
 
@@ -66,7 +66,7 @@ None.
 
 ## Accessibility
 
-The line is an alert; its actions are buttons. With `onClose`, Escape outside a text field closes.
+The line is an alert; its actions are buttons. In the drawer's place, Escape outside a text field closes.
 
 ## Properties
 

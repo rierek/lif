@@ -20,15 +20,21 @@ export const Default: Story = {
   }
 };
 
-/** In the place of the drawer: "Try again" and "Close" beside "Reload", and Escape closes. */
+/**
+ * In the place of the drawer: the item's title and the reason, "Try again" and "Close" (Escape closes too); "Reload" joins them once
+ * "Try again" has failed.
+ */
 export const varDrawer: Story = {
-  args: { onRetry: fn(async () => {}), onClose: fn() },
+  args: { drawer: { title: 'Print the poster', slot: null, onRetry: fn(async () => {}), onClose: fn() } },
   play: async ({ canvasElement, args }) => {
     const alert = within(canvasElement).getByRole('alert');
+    await expect(alert).toHaveTextContent('“Print the poster” could not be opened.');
+    await expect(within(alert).queryByRole('button', { name: 'Reload' })).toBeNull();
     await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-    await expect(args.onRetry).toHaveBeenCalledOnce();
+    await expect(args.drawer!.onRetry).toHaveBeenCalledOnce();
+    await expect(await within(alert).findByRole('button', { name: 'Reload' })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(within(alert).getByRole('button', { name: 'Close' }));
-    await expect(args.onClose).toHaveBeenCalledTimes(2);
+    await expect(args.drawer!.onClose).toHaveBeenCalledTimes(2);
   }
 };

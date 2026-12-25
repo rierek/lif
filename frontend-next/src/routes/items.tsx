@@ -27,6 +27,7 @@ import { copyItems } from '@/lib/copy';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
+import { liveStore } from '@/lib/live-store';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
@@ -45,7 +46,10 @@ const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((
 const ItemDetails = lazyPart(
   () => import('@/routes/item-details').then((m) => m.default),
   // In the drawer's place, with a way to try again and one out (beans-pxpk).
-  ({ dock, onKeep }: ItemDetailsProps, again) => createElement(LoadFailed, { slot: dock, onRetry: again, onClose: () => onKeep(0) })
+  ({ path, dock, onKeep }: ItemDetailsProps, again) => {
+    const id = path.at(-1)!;
+    return createElement(LoadFailed, { drawer: { title: liveStore.getSnapshot().rows.get(id)?.title ?? id, slot: dock, onRetry: again, onClose: () => onKeep(0) } });
+  }
 );
 const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));

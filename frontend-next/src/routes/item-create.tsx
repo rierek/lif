@@ -1,4 +1,4 @@
-import { useRouter, useSearch } from '@tanstack/react-router';
+import { useRouter, useSearch, type HistoryState } from '@tanstack/react-router';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ItemCreateForm } from '@/components/create-form/item-create-form';
 import type { DataViewState } from '@/components/data-view/data-view';
@@ -16,7 +16,7 @@ import { closeStep } from '@/lib/history';
 import { fetchItemIds } from '@/lib/item-ids';
 import { searchItems } from '@/lib/item-refs';
 import { liveStore } from '@/lib/live-store';
-import { newItemStart } from '@/lib/new-item';
+import { newItemStart, untouchedForm } from '@/lib/new-item';
 import { addNotice } from '@/lib/notices';
 import { useItemCreate } from '@/lib/use-item-create';
 import { focusList } from '@/lib/use-return-focus';
@@ -64,7 +64,7 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
   const workflow = useWorkflow();
   const connection = useConnectionState();
   const { rows } = useSnapshot();
-  const [start] = useState(() => newItemStart(history.location.state));
+  const [start, setStart] = useState(() => newItemStart(history.location.state));
   // Where the person was: the focus returns there when the form closes and no drawer takes it.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   const closing = useRef(false);
@@ -107,6 +107,17 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
     if (hidden) addNotice(`Created “${made.title}”`);
   };
   const session = useItemCreate({ preset: parent, start, onCreated: created, onClose: close });
+  // While nothing is typed, a start with values ("add:", "New child" of the palette) goes into this form.
+  useEffect(() => {
+    untouchedForm.take = session.dirty
+      ? null
+      : (what, parent) => {
+          setStart(what);
+          session.change({ ...(what.title && { title: what.title }), ...(what.type && { type: what.type }) });
+          void router.navigate({ to: '.', search: (prev) => ({ ...prev, parent }), replace: true, state: { ...history.location.state, newItem: what } as HistoryState });
+        };
+    return () => void (untouchedForm.take = null);
+  });
   const label = start.child ? 'New child' : 'New item';
   const { error } = session;
   const about = (word: RegExp) => (error && !session.unanswered && word.test(error) ? error : undefined);

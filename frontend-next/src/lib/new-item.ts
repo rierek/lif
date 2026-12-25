@@ -8,6 +8,9 @@ export interface NewItemStart {
   child?: boolean;
 }
 
+/** The open form while nothing is typed in it: a start with values goes into it. `null` without such a form. */
+export const untouchedForm: { take: ((what: NewItemStart, parent?: string) => void) | null } = { take: null };
+
 /** The ways to start the form, loaded with the first of them. */
 export const startWays = () => import('@/lib/start-new-item');
 

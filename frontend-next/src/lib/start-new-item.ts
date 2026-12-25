@@ -4,7 +4,7 @@ import { WRITES_OFF } from '@/lib/connection';
 import { OPENED_HERE } from '@/lib/history';
 import { allowed } from '@/lib/interaction-core';
 import { liveStore, type Row } from '@/lib/live-store';
-import type { NewItemStart } from '@/lib/new-item';
+import { untouchedForm, type NewItemStart } from '@/lib/new-item';
 import { addNotice } from '@/lib/notices';
 import type { ViewSearch } from '@/lib/view-url';
 import { workflowStore, type Workflow } from '@/lib/workflow';
@@ -15,20 +15,24 @@ const place = (router: AnyRouter) => router.state.location as { pathname: string
 
 /**
  * Opens the form of a new item on the items page: with `parent` as "New child" of it, else "New item" under the item the list is scoped
- * to, if any. An open form keeps what is typed in it and takes the focus instead. While nothing can be written it opens no form and
+ * to, if any. An open form takes the focus instead, and the values of this start while nothing is typed in it. While nothing can be written it opens no form and
  * says why.
  */
 export function startNewItem(router: AnyRouter, parent?: string, start: NewItemStart = {}): void {
   const { pathname, search } = place(router);
-  if (search.new) return document.querySelector<HTMLElement>('form[aria-label^="New "] input')?.focus();
-  const state = connection.getState();
-  if (state !== 'live') return addNotice(WRITES_OFF[state]);
   // From another page the list starts as it is; here its filters stay.
   const here = pathname.endsWith('/items');
   const scope = here ? new URLSearchParams(search.view).get('scope') : null;
+  const under = parent ?? scope ?? undefined;
+  if (search.new) {
+    if (parent !== undefined || start.title !== undefined) untouchedForm.take?.({ ...start, child: parent !== undefined }, under);
+    return document.querySelector<HTMLElement>('form[aria-label^="New "] input')?.focus();
+  }
+  const state = connection.getState();
+  if (state !== 'live') return addNotice(WRITES_OFF[state]);
   void router.navigate({
     to: '/items',
-    search: (prev: ViewSearch): ViewSearch => ({ ...(here && prev), new: true, parent: parent ?? scope ?? undefined }),
+    search: (prev: ViewSearch): ViewSearch => ({ ...(here && prev), new: true, parent: under }),
     state: { ...OPENED_HERE, newItem: { ...start, child: parent !== undefined } } as HistoryState
   });
 }

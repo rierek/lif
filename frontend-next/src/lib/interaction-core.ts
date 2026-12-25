@@ -5,15 +5,15 @@ import { WRITES_OFF, type ConnectionState } from './connection';
  * the item menu. `interactions.ts` holds the whole map; lazy code imports that one.
  */
 
-/** Where an action holds: everywhere, on one item (or the checked ones), in the item form, on the Trash page, in the list, in the Roadmap tree, in the palette, in the description, on the saved views. */
-export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'list' | 'roadmap' | 'palette' | 'editor' | 'views';
+/** Where an action holds: everywhere, on one item (or the checked ones), in the item form, on the Trash page, in the list, in the Roadmap tree, on the Waves board, in the palette, in the description, on the saved views. */
+export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'list' | 'roadmap' | 'waves' | 'palette' | 'editor' | 'views';
 
 export interface Interaction {
   id: string;
   label: string;
   /** Other names, found by typing and never shown. */
   other?: string;
-  group: 'App' | 'Go to' | 'Item' | 'Trash' | 'List' | 'Tree' | 'Palette' | 'Editor' | 'Views';
+  group: 'App' | 'Go to' | 'Item' | 'Trash' | 'List' | 'Tree' | 'Waves' | 'Palette' | 'Editor' | 'Views';
   scope: InteractionScope;
   /** `KeyboardEvent.key` values, or `Mod+key` (Cmd on a Mac, Ctrl elsewhere). Only keys that are built. */
   keys?: readonly string[];
@@ -33,6 +33,7 @@ export const CORE_INTERACTIONS = [
   { id: 'item.create', label: 'New child', group: 'Item', scope: 'app', keys: ['c'] },
   { id: 'item.open', label: 'Open', group: 'Item', scope: 'item', keys: ['Enter'] },
   { id: 'item.scope', label: 'Scope to this item', group: 'Item', scope: 'item' },
+  { id: 'go.waves', label: 'Show waves', group: 'Item', scope: 'app', keys: ['W'] },
   { id: 'item.edit', label: 'Edit', group: 'Item', scope: 'item' },
   { id: 'item.complete', label: 'Complete', group: 'Item', scope: 'item' },
   { id: 'item.scrap', label: 'Scrap', group: 'Item', scope: 'item' },
@@ -80,7 +81,7 @@ export interface ItemFacts {
 
 /** `true`, or why the action does not fit the item. Menus hide a refused entry; the command palette shows the reason. */
 export function allowed(id: string, { status, archived, container }: ItemFacts): true | string {
-  if (id === 'item.scope' && !container) return 'This item has no children.';
+  if ((id === 'item.scope' || id === 'go.waves') && !container) return 'This item has no children.';
   if ((id === 'item.complete' || id === 'item.scrap' || id === 'item.create') && archived) return `This item is already ${status}.`;
   return true;
 }
@@ -117,6 +118,8 @@ export interface ItemActionVerbs {
   edit?: (id: string) => void;
   /** Set the list scope to the item. Pass it only when the item can scope the list (it has children). */
   scope?: (id: string) => void;
+  /** Show the waves of the item. Pass it only when the item has children. */
+  waves?: (id: string) => void;
   /** Ask to complete the item: the host opens the Complete dialog. */
   complete?: Ask;
   /** Ask to scrap the item: the host opens the Scrap dialog. */
@@ -140,15 +143,15 @@ export interface ItemActionVerbs {
 }
 
 /**
- * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", Complete, Scrap, "Copy", "New child", then Delete, the destructive one,
+ * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", "Show waves", Complete, Scrap, "Copy", "New child", then Delete, the destructive one,
  * last (owner pick, beans-o0w9). "Copy N selected", about the checked items, is a group of its own before Delete. An action the rules refuse is left out. Every write action is off with the reason while `connection`
  * forbids writes; Complete and Scrap also while `itemOff` names a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { open, edit, scope, complete, scrap, remove, create, copy, selected, childless, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { open, edit, scope, waves, complete, scrap, remove, create, copy, selected, childless, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const closeOff = off ?? itemOff?.(id);
-  // The verb `scope` is there only for an item with children; the menu shows no status name.
-  const facts = { status: '', archived, container: scope !== undefined };
+  // The verbs `scope` and `waves` are there only for an item with children; the menu shows no status name.
+  const facts = { status: '', archived, container: scope !== undefined || waves !== undefined };
   const actions: ItemAction[] = [];
   const add = (action: ItemActionId, run: ((trigger: HTMLElement | null) => void) | undefined, disabled?: string, separated?: boolean) => {
     if (!run || allowed(action, facts) !== true) return;
@@ -157,6 +160,7 @@ export function itemActions(id: string, { open, edit, scope, complete, scrap, re
   add('item.open', open && (() => open(id)));
   add('item.edit', edit && (() => edit(id)), off);
   add('item.scope', scope && (() => scope(id)));
+  add('go.waves', waves && (() => waves(id)));
   add('item.complete', complete && ((trigger) => complete(id, trigger)), closeOff);
   add('item.scrap', scrap && ((trigger) => scrap(id, trigger)), closeOff);
   const ids = selected ?? [id];

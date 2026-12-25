@@ -11,6 +11,7 @@ const OTHER_NAMES: Record<string, string> = {
   'app.help': 'help shortcuts legend',
   'item.open': 'preview',
   'item.scope': 'scope list to item only children focus',
+  'go.waves': 'waves graph dependencies board view go to',
   'item.edit': 'edit item set title description rename',
   'item.complete': 'done finish close',
   'item.scrap': 'cancel drop',
@@ -27,6 +28,7 @@ export const INTERACTIONS = [
   { id: 'go.trash', label: 'Trash', other: 'deleted go to', group: 'Go to', scope: 'app' },
   { id: 'go.as-list', label: 'Show as list', other: 'view list switch', group: 'Go to', scope: 'app' },
   { id: 'go.as-roadmap', label: 'Show as roadmap', other: 'view roadmap switch', group: 'Go to', scope: 'app' },
+  { id: 'go.as-waves', label: 'Show as waves', other: 'view waves graph dependencies switch', group: 'Go to', scope: 'app' },
   { id: 'app.search', label: 'Search this list', other: 'filter focus filter search items', group: 'Go to', scope: 'app' },
   { id: 'item.status', label: 'Set status', other: 'change state', group: 'Item', scope: 'item' },
   { id: 'item.type', label: 'Set type', other: 'change kind', group: 'Item', scope: 'item' },
@@ -79,7 +81,17 @@ export const INTERACTIONS = [
   { id: 'tree.open', label: 'Open the item; on a group, fold it', group: 'Tree', scope: 'roadmap', keys: ['Enter', ' '] },
   { id: 'tree.first', label: 'Go to the first row', group: 'Tree', scope: 'roadmap', keys: ['g', 'Home'] },
   { id: 'tree.last', label: 'Go to the last row', group: 'Tree', scope: 'roadmap', keys: ['G', 'End'] },
-  { id: 'tree.page', label: 'Move ten rows', group: 'Tree', scope: 'roadmap', keys: ['PageUp', 'PageDown'] }
+  { id: 'tree.page', label: 'Move ten rows', group: 'Tree', scope: 'roadmap', keys: ['PageUp', 'PageDown'] },
+  // The Waves board (`use-wave-keys.ts` reads these).
+  { id: 'waves.wave', label: 'Move to the card above or below', group: 'Waves', scope: 'waves', keys: ['ArrowUp', 'ArrowDown'] },
+  { id: 'waves.across', label: 'Move to the wave before or after', group: 'Waves', scope: 'waves', keys: ['ArrowLeft', 'ArrowRight'] },
+  { id: 'waves.ends', label: 'Go to the first or last card', group: 'Waves', scope: 'waves', keys: ['Home', 'End'] },
+  { id: 'waves.open', label: 'Open the item', group: 'Waves', scope: 'waves', keys: ['Enter', ' '] },
+  { id: 'waves.into', label: 'Show the waves of the card', group: 'Waves', scope: 'waves', keys: ['o'] },
+  { id: 'waves.parent', label: 'Show the waves of the parent', group: 'Waves', scope: 'waves', keys: ['Backspace'] },
+  { id: 'waves.fit', label: 'Fit the board', group: 'Waves', scope: 'waves', keys: ['f'] },
+  { id: 'waves.path', label: 'Critical path on or off', group: 'Waves', scope: 'waves', keys: ['c'] },
+  { id: 'waves.escape', label: 'Clear the search, else close the item', group: 'Waves', scope: 'waves', keys: ['Escape'] }
 ] as const satisfies readonly Interaction[];
 
 export type InteractionId = (typeof INTERACTIONS)[number]['id'];

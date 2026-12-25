@@ -1,0 +1,24 @@
+# The Waves board of one item. Only the lazy Waves view imports it, so it stays out of the first load. `root` names the item
+# itself, also when it is archived and therefore not in the live store.
+query Waves($id: ID!) {
+  root: item(id: $id) {
+    ...ItemRow
+  }
+  waves(id: $id) {
+    nodes {
+      item {
+        ...ItemRow
+      }
+      column
+      row
+      critical
+    }
+    edges {
+      from
+      to
+      hidden
+      lifted
+      critical
+    }
+  }
+}

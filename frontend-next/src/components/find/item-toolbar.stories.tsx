@@ -102,6 +102,18 @@ export const stateFiltered: Story = {
   }
 };
 
+/** The scope is the root of the view (Waves): no scope chip, no Sort button, and Clear all keeps it. */
+export const stateRooted: Story = {
+  args: { start: FILTERED, scopeLabel: 'Items page', scopes: SCOPES, rooted: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByTestId('scope')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: /^Sort/ })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Filter, 1 set' }));
+    await screen.findByRole('dialog', undefined, { timeout: 10000 }); // the popup loads on demand
+    await expect(screen.queryByText('Scope')).toBeNull();
+  }
+};
+
 /** One reset clears the filter, the scope and Ready; its name says the scope is included. A pressed Ready shows its ring. */
 export const interactionClearAll: Story = {
   args: { start: FILTERED, scopeLabel: 'Items page' },

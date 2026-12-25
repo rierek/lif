@@ -1,0 +1,26 @@
+/* The Waves board (beans-hr5l). React Flow ships its CSS in `@layer xyflow` (src/index.css orders the layers); the rules here
+   are unlayered and give it the lif roles in both themes. Loaded with the canvas only. */
+@import '@xyflow/react/dist/base.css';
+
+.react-flow {
+  /* The library sets `light dark`, which paints light lif in dark on a dark system: the class of lif decides. */
+  color-scheme: inherit;
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--border-strong);
+  --xy-attribution-background-color: var(--canvas);
+}
+
+.react-flow__attribution a {
+  color: var(--text-dim);
+}
+
+/* Arrows end at the sides of the cards; the handles themselves are not drawn. */
+.react-flow__handle {
+  visibility: hidden;
+}
+
+/* The node is the button of its card. */
+.react-flow__node:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

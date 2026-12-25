@@ -36,6 +36,8 @@ export interface ItemToolbarProps {
   settings?: ReactNode;
   /** The Help button; it ends the bar. */
   help?: ReactNode;
+  /** The scope is the root of the view, not a filter (Waves): no scope chip, no Scope field, no Sort, and "Clear all" keeps it. */
+  rooted?: boolean;
   /** What takes the place of the bar while it holds a `[data-slot=row-cover]` element (the bulk bar); the chips below stay and nothing moves. */
   cover?: ReactNode;
 }
@@ -48,6 +50,8 @@ const labelsFor = (filtered: boolean, relevance: boolean): Partial<DataViewToolb
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
 });
 
+const keepRoot = (state: DataViewState): DataViewState => ({ ...clearFilters(state), scope: state.scope });
+
 const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert));
 
 /**
@@ -58,7 +62,7 @@ const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, views, settings, help, cover }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, views, settings, help, cover, rooted = false }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -71,7 +75,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
   }, [state.search]);
   // The toolbar offers a filter only for a column that is shown; the page has no table column for most of them, so it never hides one.
   const shown = useMemo(() => ({ ...state, search: text, hidden: [] }), [state, text]);
-  const filtered = isFiltered(state);
+  const filtered = isFiltered(rooted ? { ...state, scope: null } : state);
   const labels = useMemo(() => labelsFor(filtered, relevance), [filtered, relevance]);
   const change = (next: DataViewState) => {
     const typed = next.search !== text;
@@ -83,7 +87,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
   };
 
   const scopeChip =
-    state.scope !== null ? (
+    !rooted && state.scope !== null ? (
       <Chip data-testid="scope" label="In" value={scopeLabel ?? state.scope} removeLabel="Clear scope" onRemove={() => change({ ...shown, scope: null })} />
     ) : null;
 
@@ -100,9 +104,10 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         labels={labels}
         defaultOrder={defaultOrder}
         extraChips={scopeChip}
-        clear={clearFilters}
+        clear={rooted ? keepRoot : clearFilters}
+        sortable={!rooted}
         active={filtered}
-        scopes={scopes}
+        scopes={rooted ? undefined : scopes}
         cover={cover}
         groups={[
           <ReadyToggle on={state.ready} onChange={(ready) => change({ ...shown, ready })} />,

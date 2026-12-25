@@ -1,5 +1,5 @@
-import { useNavigate } from '@tanstack/react-router';
-import { Check, CircleCheckBig, CircleDashed, CircleX, Copy, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Workflow, type LucideIcon } from 'lucide-react';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import { Check, CircleCheckBig, CircleDashed, CircleX, Copy, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Waves, Workflow, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { CommandPaletteRow, CommandPaletteStep } from '@/components/command-palette/command-palette';
 import { tagOptions } from '@/components/find/facet-state';
@@ -20,6 +20,7 @@ import { addNotice } from '@/lib/notices';
 import { matches, shortTitle } from '@/lib/palette';
 import { undoWrite, writeItem } from '@/lib/palette-write';
 import { scopableIds } from '@/lib/scope';
+import { showWaves } from '@/lib/show-waves';
 import { itemWriter } from '@/lib/use-item-write';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
@@ -91,6 +92,7 @@ export interface PaletteItem {
 /** The group Item of the palette: what can be done with the one item in front of the person. */
 export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, say, onItems, search, phone }: PaletteItemProps): PaletteItem {
   const navigate = useNavigate();
+  const router = useRouter();
   const workflow = useWorkflow();
   const connection = useConnectionState();
   const { rows: all } = useSnapshot();
@@ -222,6 +224,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const actions: Entry[] = item
     ? [
         row('item.scope', Focus, scope, refused('item.scope')),
+        row('go.waves', Waves, () => leave(() => showWaves(router, id), focusMain), refused('go.waves')),
         writes(row('item.status', FIELD_GLYPH.status, toStep('status'), { detail: item.status })),
         writes(row('item.type', FIELD_GLYPH.type, toStep('type'), { detail: item.type })),
         writes(row('item.priority', FIELD_GLYPH.priority, toStep('priority'), { detail: item.priority ?? '' })),
@@ -241,7 +244,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   else if (!item) line = 'This item is gone.';
 
   // Without a target the group is one line; its actions are still found by name, off with the reason.
-  const listed: InteractionId[] = ['item.scope', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.delete'];
+  const listed: InteractionId[] = ['item.scope', 'go.waves', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.delete'];
   const typedReason = target.kind === 'none' ? noItem(true) : line;
   // Off and found by its name, an action holds the active place: Enter must not run a lesser match in its stead.
   const held = (entry: Entry): Entry => (entry.off ? { ...entry, hold: true } : entry);

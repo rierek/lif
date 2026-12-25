@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { CirclePlay, Flag, ListTodo } from 'lucide-react';
+import { CirclePlay, Flag, ListTodo, Waves } from 'lucide-react';
 import { Suspense, type KeyboardEvent, type PointerEvent } from 'react';
 import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ const loadManage = () => import('./manage');
 const SavedViewRename = lazyPart(() => import('./saved-view-rename').then((m) => m.SavedViewRename));
 const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert));
 
-const GLYPHS = { ready: CirclePlay, roadmap: Flag, list: ListTodo };
+const GLYPHS = { ready: CirclePlay, roadmap: Flag, waves: Waves, list: ListTodo };
 
 export interface SavedViewListProps {
   /** The views in their saved order; `null` while they load and while they cannot be read. */
@@ -40,7 +40,7 @@ export interface SavedViewListProps {
   onDeleted?: () => void;
 }
 
-/** The glyph of a view, by what it shows: the Ready list, the Roadmap, one status, else a list. */
+/** The glyph of a view, by what it shows: the Ready list, one status, the Roadmap, Waves, else a list. */
 export function useViewLook() {
   const workflow = useWorkflow();
   return (view: SavedView) => {

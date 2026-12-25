@@ -23,7 +23,7 @@ import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
 import { onEditRequest } from '@/lib/edit-request';
-import { startWays } from '@/lib/new-item';
+import { startWays, waysToWaves } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
@@ -43,6 +43,7 @@ const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((
 const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
 const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.default));
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
+const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));
 
 const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
@@ -53,9 +54,9 @@ const LIST_ORDER = 'status, manual order, priority, type, title';
 const ROADMAP_ORDER = 'roadmap order';
 
 /**
- * The items page: one header and one search, filter and sort bar over the same items in two views, List (the table with its
- * status sections) and Roadmap (the tree by line). The bar is the page's, so it stands while a view loads. The view and the
- * Roadmap settings live in the URL beside the data view (`lib/view-url.ts`); an open item shows in the side sheet.
+ * The items page: one header and one search, filter and sort bar over the same items in three views, List (the table with its
+ * status sections), Roadmap (the tree by line) and Waves (the children of the scope by what blocks what). The bar is the page's, so it stands while a view loads. The view and the
+ * settings of the views live in the URL beside the data view (`lib/view-url.ts`); an open item shows in the side sheet.
  */
 export function ItemsPage() {
   const navigate = useNavigate();
@@ -95,12 +96,14 @@ export function ItemsPage() {
   const switchView = (view: ItemsView) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
   const setSettings = (next: Partial<PageSettings>) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace: true });
 
-  const found = useFound(useMemo(() => toItemFilter(state), [state]));
   const roadmap = page.view === 'roadmap';
+  const waves = page.view === 'waves';
+  // In Waves the scope is the root of the board, not a filter: the board says itself what an unknown root is.
+  const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]));
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.
-  const [counted, setCounted] = useState<RoadmapCount | null>(null);
-  const count = (roadmap && counted) || { rows: found.rows, total: all.size };
+  const [counted, setCounted] = useState<(RoadmapCount & { redundant?: number }) | null>(null);
+  const count = ((roadmap || waves) && counted) || { rows: found.rows, total: all.size };
   const blocked = useBlockedIds();
   const blocking = useMemo(() => blockingIds([...all.values()], (status) => workflow.status(status).archive), [all, workflow]);
   const columns = useMemo(() => findColumns(workflow, tagOptions(all.values()), { blocked, blocking }), [workflow, all, blocked, blocking]);
@@ -153,7 +156,7 @@ export function ItemsPage() {
       {!short && 'New item'}
     </Button>
   );
-  const verbs = { copy: copyItems, complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
+  const verbs = { copy: copyItems, waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)), complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
   // another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
@@ -204,7 +207,7 @@ export function ItemsPage() {
               (checked.size > 0 || keepBar) &&
               sheet.desk && (
                 <Suspense fallback={null}>
-                  <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap} onKeep={setKeepBar} />
+                  <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap || waves} onKeep={setKeepBar} />
                 </Suspense>
               )
             }
@@ -215,15 +218,24 @@ export function ItemsPage() {
             total={count.total}
             scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
             scopes={scopes}
+            rooted={waves}
             defaultOrder={roadmap ? ROADMAP_ORDER : LIST_ORDER}
             relevance={!roadmap && state.search.trim() !== ''}
             error={found.error}
-            views={<ViewSwitcher value={page.view} onValueChange={switchView} />}
+            views={<ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
             settings={
               <ViewSettingsMenu
-                columns={roadmap ? undefined : { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }}
+                columns={roadmap || waves ? undefined : { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }}
                 options={
-                  roadmap
+                  waves
+                    ? [
+                        { label: 'Critical path', checked: page.path, onChange: (on) => setSettings({ path: on }) },
+                        // A list has no arrows to draw.
+                        ...(sheet.desk && (page.redundant || counted?.redundant)
+                          ? [{ label: `Redundant dependencies (${counted?.redundant ?? 0})`, checked: page.redundant, onChange: (on: boolean) => setSettings({ redundant: on }) }]
+                          : [])
+                      ]
+                    : roadmap
                     ? [
                         { label: 'Hide done', checked: page.hideDone, onChange: (on) => setSettings({ hideDone: on }) },
                         { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) },
@@ -235,7 +247,24 @@ export function ItemsPage() {
             }
             help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
           />
-          {roadmap ? (
+          {waves ? (
+            <Suspense fallback={null}>
+              <WavesView
+                state={state}
+                onChange={change}
+                found={found.ids}
+                settings={page}
+                onSettings={setSettings}
+                itemId={sheet.itemId}
+                held={sheet.held}
+                onOpen={sheet.open}
+                onClose={sheet.close}
+                onCount={setCounted}
+                onNewChild={newItem}
+                newChildOff={writesOff}
+              />
+            </Suspense>
+          ) : roadmap ? (
             // Only the tree loads on demand; the header and the bar above stand at once.
             <Suspense
               fallback={

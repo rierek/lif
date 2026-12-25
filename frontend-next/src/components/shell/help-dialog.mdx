@@ -40,6 +40,8 @@ flowchart LR
   Stack -->|"direction=row, align=center"| HelpDialog
   Text["Text (Atom)"]
   Text -->|"variant=body"| HelpDialog
+  WaveLegend["WaveLegend (Molecule)"]
+  WaveLegend --> HelpDialog
   Root["Root (Page)"]
   HelpDialog --> Root
   classDef self stroke-width:3px

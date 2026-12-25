@@ -53,11 +53,23 @@ None.
 
 ## States
 
-None.
+### Scoped
+
+#### Purpose
+
+With a scope the menu also offers Waves, the children of that item.
+
+#### Preview
+
+<Canvas of={Stories.stateScoped} />
+
+#### Decisions & Information
+
+Waves without a root has nothing to draw, so it is not offered until a scope is set (beans-hr5l).
 
 ## Accessibility
 
-A menu button named "View: List" (the shown view); its menu is a radio group named View with the items List and Roadmap.
+A menu button named "View: List" (the shown view); its menu is a radio group named View with the items List and Roadmap, with a scope also Waves.
 
 ## Properties
 

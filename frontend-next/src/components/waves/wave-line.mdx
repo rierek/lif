@@ -1,0 +1,86 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './wave-line.stories';
+
+<Meta of={Stories} />
+
+# WaveLine
+
+## Purpose
+
+The row above the Waves board: where the board is, what it holds and how close it is seen.
+
+Use it above a board whose height must not jump. It is not a toolbar: search and filters stay in ItemToolbar.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  WaveLine["WaveLine (Molecule)"]:::self
+  Text["Text (Atom)"]
+  Text -->|"variant=meta"| WaveLine
+  ItemWaves["ItemWaves (Organism)"]
+  WaveLine --> ItemWaves
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- One height (40 px, 44 px under a coarse pointer); nothing wraps, text ends with an ellipsis (beans-hr5l, build contract `waves-graph.md` section 1).
+- The width it reads is its own, not the window: beside an open drawer the board is narrow on a wide screen.
+- `keepTrail` holds the way up where nothing else has one: on a phone the page passes the parent alone.
+- While the critical path is marked, the line names it after a sample of its blue line, without a number: every chain of the greatest length is marked.
+- Titles give way first, then the count; the name of the critical path keeps its place.
+
+## Variants
+
+None.
+
+## States
+
+### LongTitles
+
+#### Purpose
+
+Long titles of the root and its parent.
+
+#### Preview
+
+<Canvas of={Stories.stateLongTitles} />
+
+#### Decisions & Information
+
+None.
+
+### Narrow
+
+#### Purpose
+
+Below 30rem only the root and Fit stay (and Clear all while nothing matches).
+
+#### Preview
+
+<Canvas of={Stories.stateNarrow} />
+
+#### Decisions & Information
+
+None.
+
+## Accessibility
+
+The trail is a `nav` named "Above this item"; the zoom controls are buttons named Zoom out, Zoom in and Fit.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

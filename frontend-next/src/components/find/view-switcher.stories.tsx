@@ -7,12 +7,13 @@ const meta = {
   title: 'Molecules/ViewSwitcher',
   component: ViewSwitcher,
   parameters: { layout: 'padded' },
-  argTypes: { value: { control: 'radio', options: ['list', 'roadmap'] } },
+  argTypes: { value: { control: 'radio', options: ['list', 'roadmap', 'waves'] } },
   args: { value: 'list', onValueChange: fn() },
   render: function Stateful(args) {
     const [value, setValue] = useState(args.value);
     return (
       <ViewSwitcher
+        offerWaves={args.offerWaves}
         value={value}
         onValueChange={(next) => {
           setValue(next);
@@ -34,6 +35,17 @@ export const Default: Story = {
     await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Roadmap' }));
     await expect(args.onValueChange).toHaveBeenCalledWith('roadmap');
     await waitFor(() => expect(canvas.getByRole('button', { name: 'View: Roadmap' })).toBeVisible());
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  }
+};
+
+/** With a scope the menu also offers Waves, the children of that item. */
+export const stateScoped: Story = {
+  args: { offerWaves: true },
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'View: List' }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Waves' }));
+    await expect(args.onValueChange).toHaveBeenCalledWith('waves');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }
 };

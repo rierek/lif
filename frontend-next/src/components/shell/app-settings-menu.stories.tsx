@@ -96,5 +96,7 @@ export const interactionTypeIcons: Story = {
     await userEvent.click(item);
     await waitFor(() => expect(glyphs().some((c) => c !== text)).toBe(true));
     await userEvent.keyboard('{Escape}');
+    // Axe must not meet the closing menu: its focus guards are hidden and focusable until it is gone.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }
 };

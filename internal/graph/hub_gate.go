@@ -35,6 +35,7 @@ var rootFieldClasses = map[string]fieldClass{
 	"Query.itemIds":               itemField,
 	"Query.trashedItems":          itemField,
 	"Query.copyText":              itemField,
+	"Query.waves":                 itemField,
 	"Query.extraKeys":             itemField,
 	"Query.hasDirtyItems":         itemField,
 	"Query.projectName":           itemField,

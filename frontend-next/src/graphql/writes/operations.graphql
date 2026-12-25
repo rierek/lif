@@ -3,6 +3,27 @@
 # the rest; fragments.graphql the shared ItemRow).
 
 # The ID set of a filter, once: what the item picker lists. The live feed (ItemIdsChanged) is for views that stay open.
+# The Waves board of one item: the server lays it out, the view draws it and asks again after each change.
+query Waves($id: ID!) {
+  waves(id: $id) {
+    nodes {
+      item {
+        ...ItemRow
+      }
+      column
+      row
+      critical
+    }
+    edges {
+      from
+      to
+      hidden
+      lifted
+      critical
+    }
+  }
+}
+
 # The text of one Copy, rendered by the server as the TUI yank does.
 query CopyText($ids: [ID!]!, $format: CopyFormat!) {
   copyText(ids: $ids, format: $format)

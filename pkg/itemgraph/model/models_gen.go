@@ -444,6 +444,37 @@ type UpdateItemInput struct {
 	IfMatch *string `json:"ifMatch,omitempty"`
 }
 
+// One link between two nodes: to waits for from.
+type WaveEdge struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+	// Not drawn: the link follows from other links already, or it closes a loop.
+	Hidden bool `json:"hidden"`
+	// The link is not between the two nodes themselves but between items below them.
+	Lifted bool `json:"lifted"`
+	// On a critical path.
+	Critical bool `json:"critical"`
+}
+
+// One child on the Waves board.
+type WaveNode struct {
+	Item *item.Item `json:"item"`
+	// Display column, from 0 at the left. When some children have neither a link nor a manual order, column 0 holds them.
+	Column int `json:"column"`
+	// Row within the board, from 0 at the top. Two nodes of one column never share a row.
+	Row int `json:"row"`
+	// On a critical path: a longest chain of drawn links, counted in items whose status is no archive status.
+	Critical bool `json:"critical"`
+}
+
+// What waves returns.
+type Waves struct {
+	// One per child, by column, then row.
+	Nodes []*WaveNode `json:"nodes"`
+	// Every link between two nodes, hidden ones included.
+	Edges []*WaveEdge `json:"edges"`
+}
+
 // Git status for a workspace (main repo or worktree)
 type WorkspaceStatus struct {
 	// Workspace identifier (__central__ for main repo, worktree ID for worktrees)

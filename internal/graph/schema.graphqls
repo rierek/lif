@@ -180,6 +180,15 @@ type Query {
   so is a text over 4 MiB.
   """
   copyText(ids: [ID!]!, format: CopyFormat!): String!
+
+  """
+  The Waves board of one item: its direct children that are not scrapped, in
+  columns that follow the blocked_by links between them, the layout the TUI
+  draws. Computed on each call from one state of the store, so ask again after
+  a change. An item without children gives an empty board. An unknown ID is an
+  error.
+  """
+  waves(id: ID!): Waves!
 }
 
 """
@@ -1190,4 +1199,41 @@ type AgentAction {
   disabled: Boolean!
   "Reason why the action is disabled (shown as tooltip)"
   disabledReason: String
+}
+
+"""
+What waves returns.
+"""
+type Waves {
+  "One per child, by column, then row."
+  nodes: [WaveNode!]!
+  "Every link between two nodes, hidden ones included."
+  edges: [WaveEdge!]!
+}
+
+"""
+One child on the Waves board.
+"""
+type WaveNode {
+  item: Item!
+  "Display column, from 0 at the left. When some children have neither a link nor a manual order, column 0 holds them."
+  column: Int!
+  "Row within the board, from 0 at the top. Two nodes of one column never share a row."
+  row: Int!
+  "On a critical path: a longest chain of drawn links, counted in items whose status is no archive status."
+  critical: Boolean!
+}
+
+"""
+One link between two nodes: to waits for from.
+"""
+type WaveEdge {
+  from: ID!
+  to: ID!
+  "Not drawn: the link follows from other links already, or it closes a loop."
+  hidden: Boolean!
+  "The link is not between the two nodes themselves but between items below them."
+  lifted: Boolean!
+  "On a critical path."
+  critical: Boolean!
 }

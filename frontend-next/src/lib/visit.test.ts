@@ -54,4 +54,9 @@ describe('the visit rule', () => {
     ]);
     expect(gone).toBe(1);
   });
+
+  it('orders changes of the same time by ID, whatever order they came in', () => {
+    const rows = [item('b', '1', 'a', 't'), item('c', '1', 'a', 't'), item('a', '1', 'a', 't')];
+    expect(changesSince({}, rows).changed.map((c) => c.row.id)).toEqual(['a', 'b', 'c']);
+  });
 });

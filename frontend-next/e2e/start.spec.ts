@@ -347,3 +347,20 @@ test.describe('start: the server comes and goes', () => {
     await expect(rowsOf(page, 'Changed')).toHaveCount(1);
   });
 });
+
+test.describe('start: first visit', () => {
+  test('rows stay under the focus on the first visit too', async ({ lif, app, page }) => {
+    for (let i = 1; i <= 6; i++) await lif.create(`Early ${i}`, { type: 'task', status: 'draft' });
+    await app.goto('/start');
+    const rows = rowsOf(page, 'Changed');
+    await expect(rows).toHaveCount(5);
+    const titles = await titlesOf(page, 'Changed').allTextContents();
+    await rows.last().focus();
+    for (let i = 1; i <= 3; i++) await lif.create(`Later ${i}`, { type: 'task', status: 'draft' });
+    await expect(section(page, 'In progress')).toBeVisible();
+    await expect.poll(() => lif.graphql<{ items: unknown[] }>('{ items { id } }').then((data) => data.items.length)).toBe(9);
+    await page.waitForTimeout(500);
+    await expect(titlesOf(page, 'Changed')).toHaveText(titles);
+    await expect(rows.last()).toBeFocused();
+  });
+});

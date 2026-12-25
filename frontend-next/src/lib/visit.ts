@@ -51,13 +51,17 @@ export const leave = (base: Visit | null, rows: Versions, now: number): VisitRec
 /** What happened to one item since the base visit; `was` holds the old status when it changed. */
 export type Change = { kind: 'new' } | { kind: 'status'; was: string } | { kind: 'edited' };
 
+/** Newest change first; equal times (one batch write) by ID, so the same rows show on every load. */
+export const newestFirst = (a: { id: string; updatedAt?: string | null }, b: { id: string; updatedAt?: string | null }) =>
+  (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || a.id.localeCompare(b.id);
+
 export function changesSince<T extends { id: string; etag: string; status: string; updatedAt?: string | null }>(base: Versions, rows: readonly T[]) {
   const changed = rows.flatMap((row): { row: T; change: Change }[] => {
     const seen = base[row.id];
     if (seen?.[0] === row.etag) return [];
     return [{ row, change: !seen ? { kind: 'new' } : seen[1] !== row.status ? { kind: 'status', was: seen[1] } : { kind: 'edited' } }];
   });
-  changed.sort((a, b) => (b.row.updatedAt ?? '').localeCompare(a.row.updatedAt ?? ''));
+  changed.sort((a, b) => newestFirst(a.row, b.row));
   const here = new Set(rows.map((row) => row.id));
   return { changed, gone: Object.keys(base).filter((id) => !here.has(id)).length };
 }

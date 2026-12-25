@@ -25,7 +25,7 @@ import { useBlockers } from '@/lib/use-blockers';
 import { SHOWN, useShownChanges } from '@/lib/use-changed';
 import type { Found } from '@/lib/use-find';
 import { useVisit } from '@/lib/use-visit';
-import { changesSince, type Change } from '@/lib/visit';
+import { changesSince, newestFirst, type Change } from '@/lib/visit';
 import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useOrderConfig } from '@/lib/use-order-config';
 import { startRowKey, useReturnFocus } from '@/lib/use-return-focus';
@@ -219,7 +219,8 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
     const rows = [...all.values()];
     if (base) return changesSince(base.rows, rows);
     // The first visit of this browser: the latest changes, without saying what happened.
-    return { changed: rows.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')).slice(0, SHOWN).map((row) => ({ row, change: undefined })), gone: 0 };
+    // All of them: the section cuts to what it shows, so rows it holds still stay when newer ones come.
+    return { changed: rows.sort(newestFirst).map((row) => ({ row, change: undefined })), gone: 0 };
   }, [base, all]);
   const byId = useMemo(() => new Map(since?.changed.map((entry) => [entry.row.id, entry.change])), [since]);
   const changes = useShownChanges([...byId.keys()]);
@@ -253,7 +254,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
                 requestAnimationFrame(() => section.querySelectorAll<HTMLElement>('[role="row"]')[SHOWN]?.focus());
               }
             }
-          : changes.over
+          : base && changes.over
             ? { text: changes.over, label: 'Show the list, last changed first', onClick: () => showList({ sort: [{ id: 'updated', desc: true }] }) }
             : undefined
       }

@@ -4,7 +4,7 @@ import { WRITES_OFF } from '@/lib/connection';
 import { OPENED_HERE } from '@/lib/history';
 import { allowed } from '@/lib/interaction-core';
 import { liveStore, type Row } from '@/lib/live-store';
-import { untouchedForm, type NewItemStart } from '@/lib/new-item';
+import { openForm, type NewItemStart } from '@/lib/new-item';
 import { addNotice } from '@/lib/notices';
 import type { ViewSearch } from '@/lib/view-url';
 import { workflowStore, type Workflow } from '@/lib/workflow';
@@ -15,8 +15,8 @@ const place = (router: AnyRouter) => router.state.location as { pathname: string
 
 /**
  * Opens the form of a new item on the items page: with `parent` as "New child" of it, else "New item" under the item the list is scoped
- * to, if any. An open form takes the focus instead, and the values of this start while nothing is typed in it. While nothing can be written it opens no form and
- * says why.
+ * to, if any. An open form takes the focus instead, and the values of this start (it asks first when something is typed). While nothing
+ * can be written it opens no form and says why.
  */
 export function startNewItem(router: AnyRouter, parent?: string, start: NewItemStart = {}): void {
   const { pathname, search } = place(router);
@@ -25,7 +25,7 @@ export function startNewItem(router: AnyRouter, parent?: string, start: NewItemS
   const scope = here ? new URLSearchParams(search.view).get('scope') : null;
   const under = parent ?? scope ?? undefined;
   if (search.new) {
-    if (parent !== undefined || start.title !== undefined) untouchedForm.take?.({ ...start, child: parent !== undefined }, under);
+    if (parent !== undefined || start.title !== undefined) openForm.take?.({ ...start, child: parent !== undefined }, under);
     return document.querySelector<HTMLElement>('form[aria-label^="New "] input')?.focus();
   }
   const state = connection.getState();

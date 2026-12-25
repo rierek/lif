@@ -19,6 +19,9 @@ function typedOnly(patch: ItemPatch, standard: Partial<ItemPatch>): ItemPatch {
   return Object.fromEntries(Object.entries(patch).filter(([key, value]) => value !== standard[key as keyof ItemPatch] && !(value === '' && (key === 'title' || key === 'body'))));
 }
 
+/** What a start carries counts as typed. */
+const typedBy = ({ title, type }: NewItemStart): ItemPatch => ({ ...(title && { title }), ...(type && { type }) });
+
 type Options = {
   /** The parent the URL preselects. */
   preset: string | undefined;
@@ -38,7 +41,7 @@ type Options = {
 export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fetchItemIds }: Options) {
   const workflow = useWorkflow();
   const { rows } = useSnapshot();
-  const [patch, setPatch] = useState<ItemPatch>(() => ({ ...(start.title && { title: start.title }), ...(start.type && { type: start.type }) }));
+  const [patch, setPatch] = useState<ItemPatch>(() => typedBy(start));
   const [prefix, setPrefix] = useState('');
   const [added, setAdded] = useState<readonly string[]>([]);
   const [sending, setSending] = useState(false);
@@ -47,6 +50,10 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   const [attention, setAttention] = useState(0);
   const [asked, setAsked] = useState<'form' | 'unanswered' | null>(null);
   const [parentProblem, setParentProblem] = useState<string | null>(null);
+  // Each new start in the open form is a round of its own: a create of an earlier one is only told.
+  const round = useRef(0);
+  // The new start that waits for the answer to the leave question.
+  const pending = useRef<(() => void) | null>(null);
 
   // What the last create sent, and the rows as they were then: after a lost answer the form looks for the item among the new ones.
   const sent = useRef({ title: '', before: rows });
@@ -134,32 +141,46 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     setSending(true);
     setError(null);
     setUnanswered(false);
+    const mine = round.current;
+    const gone = () => !mounted.current || mine !== round.current;
     try {
       const item = await mutator.createItem(input);
-      // The person left the form, or waits to go elsewhere: the item is told, not opened.
-      const away = over.current || held.current !== null || !mounted.current;
+      const next = pending.current;
+      // The person left the form, or waits to go elsewhere or to start anew: the item is told, not opened.
+      if (gone() || over.current || held.current !== null || next) {
+        addNotice(`Created “${title}”`);
+        if (gone()) return true;
+        over.current = true;
+        holding.current = false;
+        setAsked(null);
+        next?.();
+        return true;
+      }
       over.current = true;
       holding.current = false;
       // The answer is there: no question asks to leave "without" it any more.
       setAsked(null);
-      if (away) addNotice(`Created “${title}”`);
-      else await onCreated(item, () => !mounted.current);
+      await onCreated(item, gone);
       return true;
     } catch (failure) {
       const unknown = failure instanceof NoAnswerError;
       const message = unknown ? NO_ANSWER : failure instanceof Error ? failure.message : String(failure);
-      if (over.current || !mounted.current) {
+      if (gone() || over.current) {
         addNotice(unknown ? `“${title}”: ${message}` : `“${title}” was not created: ${message}`);
         return false;
       }
+      pending.current = null;
       setAsked(null);
       setUnanswered(unknown);
       setError(message);
       setAttention((n) => n + 1);
       return false;
     } finally {
-      running.current = null;
-      setSending(false);
+      // A new start has its own state by now.
+      if (mine === round.current) {
+        running.current = null;
+        setSending(false);
+      }
     }
   };
   /** A press of "Create" (or "Create again"): one create at a time. */
@@ -172,6 +193,22 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   const leave = () => {
     over.current = true;
     holding.current = false;
+    setAsked(null);
+  };
+
+  /** The form starts anew with the values of `start`; what was typed goes. */
+  const restart = (start: NewItemStart) => {
+    round.current++;
+    pending.current = null;
+    running.current = null;
+    over.current = false;
+    holding.current = false;
+    setPatch(typedBy(start));
+    setPrefix('');
+    setAdded([]);
+    setSending(false);
+    setError(null);
+    setUnanswered(false);
     setAsked(null);
   };
 
@@ -192,6 +229,21 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     made,
     /** The form is over: nothing holds the step the host takes next. */
     leave,
+    /** Changes with each new start: the form mounts its fields anew. */
+    round: round.current,
+    /**
+     * A new start for the open form: at once while nothing is typed, else after "Discard changes?" (or "Leave without the answer?").
+     * `apply` puts the rest of it, the parent and the name, where the host holds them.
+     */
+    replace: (start: NewItemStart, apply: () => void) => {
+      const go = () => {
+        restart(start);
+        apply();
+      };
+      if (over.current || !(dirty || running.current)) return go();
+      pending.current = go;
+      setAsked(running.current ? 'unanswered' : 'form');
+    },
     sending,
     error,
     unanswered,
@@ -204,6 +256,7 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     cancel: () => {
       // Created, on its way to the list: nothing to ask.
       if (over.current) return onClose();
+      pending.current = null;
       if (running.current) return setAsked('unanswered');
       if (dirty) return setAsked('form');
       leave();
@@ -213,11 +266,13 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     asking: sending ? (asked ?? (answer ? ('unanswered' as const) : null)) : (asked ?? (answer ? ('form' as const) : null)),
     /** Discard (or Leave): the held step goes on, else the form closes. */
     discard: () => {
+      if (pending.current) return pending.current();
       leave();
       if (answer) answer(true);
       else onClose();
     },
     keep: () => {
+      pending.current = null;
       setAsked(null);
       answer?.(false);
     }

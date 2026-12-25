@@ -542,19 +542,71 @@ test.describe('leaving, waiting and changing the list around the form', () => {
     expect(sent).toHaveLength(1);
   });
 
-  test('"add:" fills an open form nobody typed in; over typed values it is off with the reason', async ({ page, app }) => {
+  test('"add:" fills an open form nobody typed in; over typed values it asks, then keeps all or starts anew', async ({ page, app }) => {
     await open(app);
     await find(page, 'add:bug Fix login');
     await page.keyboard.press('Enter');
     await expect(title(app)).toHaveValue('Fix login');
+    await expect(title(app)).toBeFocused();
     await expect(app.edit.menuButton('Type')).toHaveAccessibleName('Type: bug');
+    await expect(app.edit.discardDialog()).toHaveCount(0);
+
+    await app.edit.pick('Priority', 'high');
+    await find(page, 'add: Another');
+    await page.keyboard.press('Enter');
+    await expect(app.edit.discardDialog()).toContainText('“Fix login” is not created yet.');
+    await app.edit.discardDialog().getByRole('button', { name: 'Keep editing' }).click();
+    await expect(title(app)).toHaveValue('Fix login');
+    await expect(app.edit.menuButton('Priority')).toHaveAccessibleName('Priority: high');
 
     await find(page, 'add: Another');
-    const row = palette(page).getByRole('option');
-    await expect(row).toHaveAttribute('aria-disabled', 'true');
-    await expect(row).toHaveAccessibleDescription('The open form has your input. Create the item or cancel first.');
-    await page.keyboard.press('Escape');
-    await expect(title(app)).toHaveValue('Fix login');
+    await page.keyboard.press('Enter');
+    await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
+    await expect(title(app)).toHaveValue('Another');
+    await expect(title(app)).toBeFocused();
+    await expect(app.edit.menuButton('Type')).toHaveAccessibleName('Type: task');
+    await expect(app.edit.menuButton('Priority')).toHaveAccessibleName('Priority: normal');
+  });
+
+  test('"New child" over an open form takes the parent, after the question when something is typed', async ({ page, lif, app, viewport }) => {
+    test.skip(viewport!.width < SIZES.tablet.width, 'the sheet of a phone covers the list');
+    await lif.create('Sync engine', { type: 'epic' });
+    await lif.create('Web client', { type: 'epic' });
+    await open(app);
+    await app.items.drawer().getByRole('button', { name: 'Collapse' }).click();
+    const childOf = async (name: string) => {
+      await app.items.rowMenu(name).click();
+      await app.items.menuEntry('New child').click();
+    };
+    await childOf('Sync engine');
+    await expect(form(app)).toHaveAccessibleName('New child');
+    await expect(parentOf(app)).toContainText('Sync engine');
+    await expect(app.edit.discardDialog()).toHaveCount(0);
+
+    await title(app).fill('Retry');
+    await childOf('Web client');
+    await app.edit.discardDialog().getByRole('button', { name: 'Keep editing' }).click();
+    await expect(parentOf(app)).toContainText('Sync engine');
+    await expect(title(app)).toHaveValue('Retry');
+    await childOf('Web client');
+    await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
+    await expect(parentOf(app)).toContainText('Web client');
+    await expect(title(app)).toHaveValue('');
+  });
+
+  test('a new start during a slow create asks to leave; the answer is told and the new form stays', async ({ page, app }) => {
+    const release = await holdCreate(page);
+    await open(app);
+    await title(app).fill('Slow one');
+    await page.keyboard.press('Enter');
+    await find(page, 'add: Next one');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Leave', exact: true }).click();
+    await expect(title(app)).toHaveValue('Next one');
+    release();
+    await expect(page.getByText('Created “Slow one”')).toBeVisible();
+    await expect(title(app)).toHaveValue('Next one');
+    await expect(page).toHaveURL(/new=1/);
   });
 
   test('n and c do nothing over an edit form, a form of a new item and an open popover', async ({ page, lif, app, viewport }) => {

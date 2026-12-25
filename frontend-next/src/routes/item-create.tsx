@@ -16,7 +16,7 @@ import { closeStep } from '@/lib/history';
 import { fetchItemIds } from '@/lib/item-ids';
 import { searchItems } from '@/lib/item-refs';
 import { liveStore } from '@/lib/live-store';
-import { newItemStart, untouchedForm } from '@/lib/new-item';
+import { newItemStart, openForm } from '@/lib/new-item';
 import { addNotice } from '@/lib/notices';
 import { useItemCreate } from '@/lib/use-item-create';
 import { focusList } from '@/lib/use-return-focus';
@@ -107,16 +107,14 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
     if (hidden) addNotice(`Created “${made.title}”`);
   };
   const session = useItemCreate({ preset: parent, start, onCreated: created, onClose: close });
-  // While nothing is typed, a start with values ("add:", "New child" of the palette) goes into this form.
+  // A start with values ("add:", "New child") goes into this form.
   useEffect(() => {
-    untouchedForm.take = session.dirty
-      ? null
-      : (what, parent) => {
-          setStart(what);
-          session.change({ ...(what.title && { title: what.title }), ...(what.type && { type: what.type }) });
-          void router.navigate({ to: '.', search: (prev) => ({ ...prev, parent }), replace: true, state: { ...history.location.state, newItem: what } as HistoryState });
-        };
-    return () => void (untouchedForm.take = null);
+    openForm.take = (what, parent) =>
+      session.replace(what, () => {
+        setStart(what);
+        void router.navigate({ to: '.', search: (prev) => ({ ...prev, parent }), replace: true, state: { ...history.location.state, newItem: what } as HistoryState });
+      });
+    return () => void (openForm.take = null);
   });
   const label = start.child ? 'New child' : 'New item';
   const { error } = session;
@@ -139,6 +137,7 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
       >
         <Suspense fallback={null}>
           <ItemCreateForm
+            key={session.round}
             label={label}
             values={session.values}
             parent={session.parent}
@@ -192,7 +191,7 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
           />
         </Suspense>
       </SideSheet>
-      {session.asking && <DiscardChangesDialog open title={session.values.title.trim() || label} unanswered={session.asking === 'unanswered'} onKeep={session.keep} onDiscard={session.discard} />}
+      {session.asking && <DiscardChangesDialog open creates title={session.values.title.trim() || label} unanswered={session.asking === 'unanswered'} onKeep={session.keep} onDiscard={session.discard} />}
     </>
   );
 }

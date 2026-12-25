@@ -11,6 +11,8 @@ type DiscardChangesDialogProps = {
   title: string;
   /** The question is about a save without an answer: "Stay" (`onKeep`) or "Leave" (`onDiscard`). */
   unanswered?: boolean;
+  /** The form is of a new item: what is lost is that it gets created. */
+  creates?: boolean;
   /** Keep editing, Escape or the Close button: the form stays with its changes. */
   onKeep: () => void;
   /** Discard: the changes go and the form closes. */
@@ -18,7 +20,7 @@ type DiscardChangesDialogProps = {
 };
 
 /** Asks once before a form closes and something could be lost: keeping (the focus starts here) or going (danger). */
-export function DiscardChangesDialog({ open, title, unanswered = false, onKeep, onDiscard }: DiscardChangesDialogProps) {
+export function DiscardChangesDialog({ open, title, unanswered = false, creates = false, onKeep, onDiscard }: DiscardChangesDialogProps) {
   const keep = useRef<HTMLButtonElement>(null);
   return (
     <Dialog
@@ -40,7 +42,7 @@ export function DiscardChangesDialog({ open, title, unanswered = false, onKeep, 
     >
       {/* In the body, not under the title: a body without content reads as a broken dialog. */}
       <Text variant="body" render={<DialogPrimitive.Description className="wrap-anywhere" />}>
-        {unanswered ? 'The change may still be saved.' : `Your changes to “${title}” are not saved.`}
+        {unanswered ? 'The change may still be saved.' : creates ? `“${title}” is not created yet.` : `Your changes to “${title}” are not saved.`}
       </Text>
     </Dialog>
   );

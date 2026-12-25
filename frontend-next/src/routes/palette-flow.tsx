@@ -16,7 +16,7 @@ import { WRITES_OFF } from '@/lib/connection';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { interaction, targetOf, type ActionTarget, type InteractionId } from '@/lib/interactions';
-import { untouchedForm, type NewItemStart } from '@/lib/new-item';
+import type { NewItemStart } from '@/lib/new-item';
 import { byName, matches, orderHits, parseAdd } from '@/lib/palette';
 import { childAllowed, startNewItem } from '@/lib/start-new-item';
 import { openSearch, sameList } from '@/lib/saved-views';
@@ -260,10 +260,8 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     ...(what && { keyHint: undefined })
   });
   const newItemRow = newRow(interaction('item.new').label, writesOff);
-  // Values go into an open form only while nothing is typed in it.
-  const formTyped = search.new && !untouchedForm.take ? 'The open form has your input. Create the item or cancel first.' : undefined;
   const aimed = target.kind === 'item' ? rows.get(target.id) : undefined;
-  const childVerdict = aimed ? (writesOff ?? formTyped ?? childAllowed(aimed, workflow)) : noItem(true);
+  const childVerdict = aimed ? (writesOff ?? childAllowed(aimed, workflow)) : noItem(true);
   const childRow = action(
     'item.create',
     Plus,
@@ -280,7 +278,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const addRow = ({ type, title }: NonNullable<ReturnType<typeof parseAdd>>): Entry => {
     const known = type === null ? undefined : workflow.types.find((entry) => entry.name.toLowerCase() === type.toLowerCase())?.name;
     const wrong = type !== null && known === undefined ? `There is no type “${type}”. Types: ${workflow.types.map((entry) => entry.name).join(', ')}.` : undefined;
-    const off = wrong ?? (title === '' ? 'Type a title after “add:”.' : (writesOff ?? formTyped));
+    const off = wrong ?? (title === '' ? 'Type a title after “add:”.' : writesOff);
     const name = off ? interaction('item.new').label : `New ${known ?? 'item'} “${title}”`;
     return newRow(name, off, { title, type: known });
   };
@@ -375,7 +373,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     if (!groups.length) {
       empty = `Nothing matches “${query}”.`;
       // The text as the title of a new item.
-      groups = [{ id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff ?? formTyped, { title: query })] }];
+      groups = [{ id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff, { title: query })] }];
     }
     if (!fresh) result = 'Searching';
     else if (note !== undefined) result = note;

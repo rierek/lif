@@ -29,7 +29,7 @@ flowchart LR
   Text["Text (Atom)"]
   Text -->|"variant=body"| DiscardChangesDialog
   ItemCreate["ItemCreate (Page)"]
-  DiscardChangesDialog -->|"open=true"| ItemCreate
+  DiscardChangesDialog -->|"open=true, creates=true"| ItemCreate
   ItemSideSheet["ItemSideSheet (Organism)"]
   DiscardChangesDialog -->|"open=true"| ItemSideSheet
   classDef self stroke-width:3px

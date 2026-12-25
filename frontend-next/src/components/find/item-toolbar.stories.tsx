@@ -114,6 +114,16 @@ export const stateRooted: Story = {
   }
 };
 
+/** A search the server refused: the toolbar says so in plain words with one way out, never in the server's text. */
+export const stateSearchRefused: Story = {
+  args: { start: { ...EMPTY_STATE, search: 'abc' }, error: 'invalid search query "abc": parse error' },
+  play: async ({ canvasElement }) => {
+    const alert = await within(canvasElement).findByTestId('search-error');
+    await expect(alert).toHaveTextContent('The search did not run, so the list shows the last result. Try other words.');
+    await expect(alert).not.toHaveTextContent('parse error');
+  }
+};
+
 /** One reset clears the filter, the scope and Ready; its name says the scope is included. A pressed Ready shows its ring. */
 export const interactionClearAll: Story = {
   args: { start: FILTERED, scopeLabel: 'Items page' },

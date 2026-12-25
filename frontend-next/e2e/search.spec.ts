@@ -81,7 +81,7 @@ test.describe('search', () => {
     await expect(find(page).search()).toHaveValue('');
   });
 
-  test('shows the server error for a search it refuses and keeps the last result', async ({ page, lif }) => {
+  test('says in plain words that a search was refused and keeps the last result', async ({ page, lif }) => {
     await refuseSearch(page, 'refused', 'invalid search query');
     await lif.create('Needle one');
     await lif.create('Hay');
@@ -90,7 +90,7 @@ test.describe('search', () => {
     await expect(row(page, /Hay/)).toHaveCount(0);
 
     await (await find(page).openSearch()).fill('refused');
-    await expect(page.getByTestId('search-error')).toContainText('invalid search query');
+    await expect(page.getByTestId('search-error')).toHaveText('The search did not run, so the list shows the last result. Try other words.');
     await expect(row(page, /Needle one/)).toBeVisible();
     await expect(row(page, /Hay/)).toHaveCount(0);
 

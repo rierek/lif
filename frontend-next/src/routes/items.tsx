@@ -22,8 +22,8 @@ import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
 import { LoadFailed } from '@/components/ui/load-failed';
 import { SplitView } from '@/components/ui/split-view';
+import { LoadingNote } from '@/components/ui/loading-note';
 import { Stack } from '@/components/ui/stack';
-import { Text } from '@/components/ui/text';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
@@ -401,11 +401,7 @@ export function ItemsPage() {
             </Suspense>
           ) : board ? (
             <Suspense
-              fallback={
-                <Text variant="body" role="status">
-                  Loading
-                </Text>
-              }
+              fallback={<LoadingNote what="the board" />}
             >
               <BoardView
                 state={state}
@@ -426,11 +422,7 @@ export function ItemsPage() {
           ) : roadmap ? (
             // Only the tree loads on demand; the header and the bar above stand at once.
             <Suspense
-              fallback={
-                <Text variant="body" role="status">
-                  Loading
-                </Text>
-              }
+              fallback={<LoadingNote what="the roadmap" />}
             >
               <RoadmapView
                 state={state}

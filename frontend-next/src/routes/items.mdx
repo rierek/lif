@@ -50,6 +50,8 @@ flowchart LR
   LaneMenu --> Items
   LoadFailed["LoadFailed (Molecule)"]
   LoadFailed --> Items
+  LoadingNote["LoadingNote (Molecule)"]
+  LoadingNote -->|"what=the board, what=the roadmap"| Items
   PageHeader["PageHeader (Layout)"]
   PageHeader -->|"title=Archive, keepTitle=true"| Items
   RoadmapView["RoadmapView (Page)"]
@@ -58,8 +60,6 @@ flowchart LR
   SplitView -->|"sideLabel=Item"| Items
   Stack["Stack (Layout)"]
   Stack --> Items
-  Text["Text (Atom)"]
-  Text -->|"variant=body, role=status"| Items
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
   ViewSettingsMenu --> Items
   ViewSwitcher["ViewSwitcher (Molecule)"]

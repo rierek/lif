@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Text } from '@/components/ui/text';
 
-/** A wait that is shorter than this says nothing; the board only appears. */
+/** A wait that is shorter than this says nothing; the content only appears. */
 const SLOW_MS = 1000;
 
-/** "Loading waves" while the board or its code is on the way, once that takes a second. */
-export function WaveLoading() {
+type LoadingNoteProps = {
+  /** What loads, as it follows "Loading": "the board". */
+  what: string;
+};
+
+/** "Loading <what>" while data or code is on the way, once that takes a second. */
+export function LoadingNote({ what }: LoadingNoteProps) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), SLOW_MS);
@@ -14,7 +19,7 @@ export function WaveLoading() {
   return (
     slow && (
       <Text variant="body" role="status">
-        Loading waves
+        Loading {what}
       </Text>
     )
   );

@@ -23,7 +23,7 @@ export interface ItemToolbarProps {
   total: number;
   /** The title of the scope item; the ID until the store knows it. */
   scopeLabel: string | undefined;
-  /** The server's message for the search text (a query it cannot parse); the last result stays on screen. */
+  /** The server refused the search or filter. The toolbar says so in its own words, never the server's; the last result stays on screen. */
   error: string | undefined;
   /** The rows the view can be scoped to: the Filter menu offers them in its Scope field. */
   scopes?: readonly ScopeOption[];
@@ -138,7 +138,9 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
       />
       {error !== undefined && (
         <Suspense fallback={null}>
-          <Alert data-testid="search-error">{error}</Alert>
+          <Alert data-testid="search-error">
+            {state.search.trim() === '' ? 'The filter did not run, so the list shows the last result. Reload the page to try again.' : 'The search did not run, so the list shows the last result. Try other words.'}
+          </Alert>
         </Suspense>
       )}
     </Stack>

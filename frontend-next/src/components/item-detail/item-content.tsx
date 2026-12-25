@@ -9,6 +9,7 @@ import { DescriptionItem, DescriptionList } from '@/components/ui/description-li
 import { DetailGrid } from '@/components/ui/detail-grid';
 import { Disclosure } from '@/components/ui/disclosure';
 import { List } from '@/components/ui/list';
+import { LoadingNote } from '@/components/ui/loading-note';
 import { Section } from '@/components/ui/section';
 import { Text } from '@/components/ui/text';
 import { Timestamp } from '@/components/ui/timestamp';
@@ -185,9 +186,7 @@ export function ItemContent({ id, nav, detail, childMenu }: ItemContentProps) {
         ),
         missing && <Alert key="missing">This item does not exist.</Alert>,
         !data && !error && (
-          <Text key="loading" variant="body" role="status">
-            Loading
-          </Text>
+          <LoadingNote key="loading" what="the item" />
         ),
         kids.length > 0 && (
           <Section key="children" title="Children" count={kids.length}>

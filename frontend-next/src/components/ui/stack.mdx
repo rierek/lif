@@ -28,6 +28,8 @@ flowchart LR
   Stack["Stack (Layout)"]:::self
   HelpDialog["HelpDialog (Organism)"]
   Stack -->|"direction=row, align=center"| HelpDialog
+  ItemCreate["ItemCreate (Page)"]
+  Stack -->|"align=start"| ItemCreate
   ItemCreateForm["ItemCreateForm (Organism)"]
   Stack -->|"align=start"| ItemCreateForm
   ItemDeleteDialog["ItemDeleteDialog (Organism)"]

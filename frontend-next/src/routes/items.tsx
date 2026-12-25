@@ -81,11 +81,11 @@ export function ItemsPage() {
   const page = readPage(search);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
-  // Every other change is one Back step. The page settings and the open item stay.
+  // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
   // A view change drops the mark of the open: the entry below is no longer the page as it was.
   const change = useCallback(
     (next: DataViewState, replace = false) =>
-      navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item }), replace, state: () => ({}) }),
+      navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item, new: prev.new, parent: prev.parent }), replace, state: () => ({}) }),
     [navigate, narrow]
   );
   // Switching the view is one Back step, with search, filters, sort, scope and the open item as they are. A setting replaces the

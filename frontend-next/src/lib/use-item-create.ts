@@ -8,17 +8,11 @@ import { mutator } from '@/lib/mutator';
 import type { NewItemStart } from '@/lib/new-item';
 import { addNotice } from '@/lib/notices';
 import { mergePatch, withoutExtraKey } from '@/lib/patch-merge';
-import { useHeldNavigation } from '@/lib/use-held-navigation';
+import { formOf, useHeldNavigation } from '@/lib/use-held-navigation';
 import { useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 
 export const NO_ANSWER = 'No answer from the server. The item may have been created: check the list before you create it again.';
-
-/** The part of a location the form stands for: going anywhere else leaves it. */
-const formOf = (search: string) => {
-  const params = new URLSearchParams(search);
-  return [params.get('new'), ...params.getAll('item')].join('\n');
-};
 
 /** `patch` without what says the same as the form says by itself, so that a value set back counts as nothing typed. */
 function typedOnly(patch: ItemPatch, standard: Partial<ItemPatch>): ItemPatch {
@@ -29,8 +23,8 @@ type Options = {
   /** The parent the URL preselects. */
   preset: string | undefined;
   start: NewItemStart;
-  /** The item exists; the host opens it. */
-  onCreated: (item: ItemRowFragment) => Promise<void>;
+  /** The item exists; the host opens it, unless `left` says that the form went meanwhile. */
+  onCreated: (item: ItemRowFragment, left: () => boolean) => Promise<void>;
   /** The form goes, with what was typed. */
   onClose: () => void;
   fetchIds?: FetchIds;
@@ -53,6 +47,10 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   const [attention, setAttention] = useState(0);
   const [asked, setAsked] = useState<'form' | 'unanswered' | null>(null);
   const [parentProblem, setParentProblem] = useState<string | null>(null);
+
+  // What the last create sent, and the rows as they were then: after a lost answer the form looks for the item among the new ones.
+  const sent = useRef({ title: '', before: rows });
+  const made = unanswered ? Array.from(rows.values()).find((row) => row.title === sent.current.title && !sent.current.before.has(row.id))?.id : undefined;
 
   // A parent that cannot hold the default type gives the form the first type it can hold.
   const holds = preset ? workflow.type(rows.get(preset)?.type ?? '').childTypes : null;
@@ -99,9 +97,12 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     return () => void (mounted.current = false);
   }, []);
 
+  /** A refusal names its cause, a field or a linked item: changing that one takes the message along. */
+  const answerTo = (...causes: string[]) => {
+    if (!unanswered && causes.some((cause) => error?.toLowerCase().includes(cause.toLowerCase()))) setError(null);
+  };
   const change = (next: ItemPatch) => {
-    // Taking out a link the server's refusal names takes its message along, as in the edit form.
-    if ([...(next.removeBlockedBy ?? []), ...(next.removeBlocking ?? [])].some((id) => error?.includes(id))) setError(null);
+    answerTo(...(next.parent === undefined ? [] : ['parent']), ...(next.removeBlockedBy ?? []), ...(next.removeBlocking ?? []));
     setPatch((last) => typedOnly(mergePatch(last, next), standard));
   };
   const extra = {
@@ -129,17 +130,20 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
       prefix: prefix.trim() || undefined,
       setExtra: patch.setExtra
     };
+    sent.current = { title, before: rows };
     setSending(true);
     setError(null);
     setUnanswered(false);
     try {
-      const made = await mutator.createItem(input);
+      const item = await mutator.createItem(input);
       // The person left the form, or waits to go elsewhere: the item is told, not opened.
       const away = over.current || held.current !== null || !mounted.current;
       over.current = true;
       holding.current = false;
+      // The answer is there: no question asks to leave "without" it any more.
+      setAsked(null);
       if (away) addNotice(`Created “${title}”`);
-      else await onCreated(made);
+      else await onCreated(item, () => !mounted.current);
       return true;
     } catch (failure) {
       const unknown = failure instanceof NoAnswerError;
@@ -179,7 +183,15 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     change,
     extra,
     prefix,
-    setPrefix,
+    setPrefix: (next: string) => {
+      answerTo('prefix');
+      setPrefix(next);
+    },
+    dirty,
+    /** After a lost answer: the item of that title that has reached the list since. */
+    made,
+    /** The form is over: nothing holds the step the host takes next. */
+    leave,
     sending,
     error,
     unanswered,
@@ -190,6 +202,8 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     showMessage: () => setAttention((n) => n + 1),
     /** Cancel, Escape or Close: at once while nothing was typed. */
     cancel: () => {
+      // Created, on its way to the list: nothing to ask.
+      if (over.current) return onClose();
       if (running.current) return setAsked('unanswered');
       if (dirty) return setAsked('form');
       leave();

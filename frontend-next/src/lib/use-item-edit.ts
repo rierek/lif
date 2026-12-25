@@ -4,7 +4,7 @@ import type { ItemPatch } from '@/lib/live-store';
 import { NoAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { addNotice } from '@/lib/notices';
-import { useHeldNavigation } from '@/lib/use-held-navigation';
+import { formOf, useHeldNavigation } from '@/lib/use-held-navigation';
 import { toLf, withEndings } from '@/lib/line-endings';
 import { itemWriter, useItemWrite, type ItemWrite } from '@/lib/use-item-write';
 
@@ -94,12 +94,6 @@ const ANSWER_MS = 10_000;
 /** The reducer of the description, which also forgets it when the form closes. */
 const textOfForm = (state: HostState | null, action: HostAction | { type: 'closed' }) => (action.type === 'closed' ? null : reduce(state, action));
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-/** What the drawer of a location shows (`?item=`, or the form of `?new=1`), as one text to compare. */
-const openItems = (search: string) => {
-  const params = new URLSearchParams(search);
-  return [params.get('new'), ...params.getAll('item')].join('\n');
-};
-
 /**
  * The edit session of one item in its drawer (owner pick D). A host that stays mounted while the sheets mount anew (another layout) calls
  * it, for the item of the top step; with another item it starts over. The form's changes go into the item writer's draft as the person makes them,
@@ -177,7 +171,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   holding.current = dirty;
   const answer = useHeldNavigation({
     holding,
-    leaves: (from, to) => openItems(from) !== openItems(to),
+    leaves: (from, to) => formOf(from) !== formOf(to),
     running,
     stayed: () => host.current.stayed()
   });

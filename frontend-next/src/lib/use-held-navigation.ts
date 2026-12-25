@@ -1,6 +1,12 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
+/** The part of a location a form stands for, the open items and a new one: going anywhere else leaves it. */
+export const formOf = (search: string) => {
+  const params = new URLSearchParams(search);
+  return [params.get('new'), ...params.getAll('item')].join('\n');
+};
+
 type HeldNavigation = {
   /** A form has something to lose: a step that leaves it waits. */
   holding: RefObject<boolean>;

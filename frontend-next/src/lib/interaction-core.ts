@@ -85,8 +85,7 @@ export interface ItemActionVerbs {
   scrap?: Ask;
   /** Ask to delete the item: the host opens the delete dialog. */
   remove?: Ask;
-  /** Open the form of a new item with this one as parent. */
-  /** Pass it only when the item's type can hold another (the workflow's `childTypes`). */
+  /** Open the form of a new item with this one as parent. Pass it only when the item's type can hold another (the workflow's `childTypes`). */
   create?: (id: string) => void;
   /** The item is in an archive status: it has no Complete and no Scrap (they would set one). */
   archived?: boolean;

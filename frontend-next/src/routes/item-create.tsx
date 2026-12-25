@@ -7,8 +7,10 @@ import { toItemFilter } from '@/components/find/item-filter';
 import { DescriptionField } from '@/components/item-edit/description-field';
 import { ExtraKeysField } from '@/components/item-edit/extra-keys-field';
 import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog';
 import { SideSheet } from '@/components/ui/side-sheet';
+import { Stack } from '@/components/ui/stack';
 import type { ItemRowFragment } from '@/graphql/writes/generated';
 import { closeStep } from '@/lib/history';
 import { fetchItemIds } from '@/lib/item-ids';
@@ -90,9 +92,12 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
     if (closeStep(history) === 'back') history.back();
     else void router.navigate({ to: '.', search: (prev) => ({ ...prev, new: undefined, parent: undefined }), replace: true, state: true });
   };
-  const created = async (made: ItemRowFragment) => {
+  const openItem = (id: string) => router.navigate({ to: '.', search: (prev) => ({ ...prev, item: [id], new: undefined, parent: undefined }), replace: true, state: true });
+  const created = async (made: ItemRowFragment, left: () => boolean) => {
     await arrived(made.id);
-    await router.navigate({ to: '.', search: (prev) => ({ ...prev, item: [made.id], new: undefined, parent: undefined }), replace: true, state: true });
+    // Left while the item was on its way to the list: told, and no other page's history entry is touched.
+    if (left() || !new URLSearchParams(history.location.search).has('new')) return addNotice(`Created “${made.title}”`);
+    await openItem(made.id);
     // Told only when the list does not show it.
     let hidden = view === 'roadmap' && !workflow.type(made.type).roadmap;
     if (!hidden && isFiltered(state)) {
@@ -146,7 +151,26 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
                 onLoad={load}
               />
             }
-            banner={error && <Alert>{error}</Alert>}
+            banner={
+              error && (
+                <>
+                  <Alert>{session.unanswered ? `${error} ${session.made ? `${session.made} with this title is in the list now.` : 'It is not in the list so far.'}` : error}</Alert>
+                  {session.made && (
+                    <Stack align="start">
+                      <Button
+                        appearance="link"
+                        onClick={() => {
+                          session.leave();
+                          void openItem(session.made!);
+                        }}
+                      >
+                        Open it
+                      </Button>
+                    </Stack>
+                  )}
+                </>
+              )
+            }
             bannerFocus={session.attention}
             facts={{ connection: connection === 'live' ? null : connection, sending: session.sending, unanswered: session.unanswered, refused: error !== null }}
             onShowMessage={session.showMessage}

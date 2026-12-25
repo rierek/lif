@@ -191,3 +191,24 @@ func TestSaveOfAnUnsavedItemFollowsItsFile(t *testing.T) {
 		t.Errorf("title = %q, want the change", got)
 	}
 }
+
+// A file in a folder that goes takes its item along, whatever separates the
+// folders in the paths of the system.
+func TestWatcherDropsAnItemWhoseFileInAFolderIsGone(t *testing.T) {
+	c, root := setupTestCore(t)
+	file := putFile(t, root, "a/b/x-1--a.md", "title: A\nstatus: todo\n", "")
+	if err := c.Load(); err != nil {
+		t.Fatal(err)
+	}
+	ch, stop := c.Subscribe()
+	defer stop()
+	c.watching, c.done = true, make(chan struct{}) // handleChanges is called by hand
+	c.mainPaths["x-1"] = "a/b/x-1--a.md"           // slashes, on Windows too
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	c.handleChanges(map[string]fsnotify.Op{file: fsnotify.Remove})
+	if got := eventsOf(ch, "x-1"); !slices.Equal(got, []EventType{EventDeleted}) {
+		t.Errorf("events = %v, want one delete", got)
+	}
+}

@@ -362,12 +362,11 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 	var onDisk []string // read once, and only when an item lost its file
 	for _, path := range gone {
 		id, _ := item.ParseFilename(filepath.Base(path))
-		rel, err := filepath.Rel(c.root, path)
 		if !exists(path) {
 			c.noteReadLocked(path, "", fs.ErrNotExist)
 			c.noteDuplicateLocked(id, "")
 		}
-		if _, known := c.items[id]; !known || err != nil || exists(path) || c.mainPaths[id] != rel {
+		if _, known := c.items[id]; !known || exists(path) || filepath.Join(c.root, c.mainPaths[id]) != filepath.Clean(path) {
 			continue
 		}
 		// Another file carries the ID: a second one, or this one moved to a

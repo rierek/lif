@@ -56,13 +56,19 @@ func wantStore(t *testing.T, c *Core, title string) {
 	}
 }
 
+// wantRefusal checks that err names file relative to the store.
+func wantRefusal(t *testing.T, c *Core, err error, file string) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), "cannot read "+filepath.Base(file)+",") || strings.Contains(err.Error(), c.Root()) {
+		t.Errorf("error = %v, want one naming %s relative to the store", err, filepath.Base(file))
+	}
+}
+
 func TestReloadKeepsStoreWhenAFileIsUnreadable(t *testing.T) {
 	c, file := threeItemStore(t)
 	conflictFile(t, file)
 
-	if err := c.ReloadItem("tp-aaaa"); err == nil || !strings.Contains(err.Error(), file) {
-		t.Errorf("ReloadItem() = %v, want an error naming %s", err, file)
-	}
+	wantRefusal(t, c, c.ReloadItem("tp-aaaa"), file)
 	wantStore(t, c, "old")
 	// A whole reload fails too, and keeps what was there.
 	if err := c.Load(); err == nil {
@@ -84,9 +90,10 @@ func TestWriteRefusedUntilFileIsReadableAgain(t *testing.T) {
 	b.Title = "mine"
 	err = c.Update(b, nil)
 	var mismatch *ETagMismatchError
-	if err == nil || errors.As(err, &mismatch) || !strings.Contains(err.Error(), file) {
-		t.Errorf("Update() = %v, want an error naming %s and no retry", err, file)
+	if errors.As(err, &mismatch) {
+		t.Errorf("Update() = %v, want no retry", err)
 	}
+	wantRefusal(t, c, err, file)
 	wantStore(t, c, "old")
 
 	writeItemFile(t, file, "resolved")
@@ -107,9 +114,7 @@ func TestWatcherKeepsItemMovedToAnUnreadableFile(t *testing.T) {
 
 	// Saving the stale copy would recreate the old file next to the new one.
 	b, _ := c.Get("tp-aaaa")
-	if err := c.Update(b, nil); err == nil || !strings.Contains(err.Error(), moved) {
-		t.Errorf("Update() = %v, want an error naming %s", err, moved)
-	}
+	wantRefusal(t, c, c.Update(b, nil), moved)
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
 		t.Errorf("stat %s = %v, want not exist", file, err)
 	}
@@ -149,9 +154,7 @@ func TestSaveItemRefusesToOverwriteAnUnreadableFile(t *testing.T) {
 	conflictFile(t, file)
 	before, _ := os.ReadFile(file)
 
-	if err := c.SaveItem("tp-aaaa"); err == nil || !strings.Contains(err.Error(), file) {
-		t.Errorf("SaveItem() = %v, want an error naming %s", err, file)
-	}
+	wantRefusal(t, c, c.SaveItem("tp-aaaa"), file)
 	if after, _ := os.ReadFile(file); string(after) != string(before) {
 		t.Errorf("file changed to %q", after)
 	}

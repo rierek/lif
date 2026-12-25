@@ -344,7 +344,7 @@ func (c *Core) handleChanges(changes map[string]fsnotify.Op) {
 			continue
 		}
 		// Moved to a file that cannot be read: keep the last known state.
-		if moved := c.idFile(id); moved != "" && c.checkOverwrite(moved) != nil {
+		if moved := c.idFile(id); moved != "" && c.checkOverwrite(moved, "") != nil {
 			continue
 		}
 		c.removeItemLocked(id)

@@ -10,6 +10,31 @@ import (
 	"github.com/rierek/lif/pkg/itemgraph/model"
 )
 
+func TestDeleteSkipsAnUnreadableLinkingItem(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	createTestItem(t, core, "other", "Other", "todo")
+	bad := createTestItem(t, core, "bad", "Bad", "todo")
+	bad.BlockedBy = []string{"other"}
+	if err := core.Update(bad, nil); err != nil {
+		t.Fatal(err)
+	}
+	badFile := filepath.Join(core.Root(), bad.Path)
+	conflict := "---\ntitle: Bad\n<<<<<<< HEAD\nstatus: todo\n=======\nstatus: completed\n>>>>>>> other\n---\n"
+	if err := os.WriteFile(badFile, []byte(conflict), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := resolver.Mutation().DeleteItem(context.Background(), "other", nil); err != nil {
+		t.Fatalf("DeleteItem() = %v", err)
+	}
+	if data, err := os.ReadFile(badFile); err != nil || string(data) != conflict {
+		t.Errorf("%s changed: %q, %v", badFile, data, err)
+	}
+	if b, err := core.Get("bad"); err != nil || b.Title != "Bad" {
+		t.Errorf("Get(bad) = %+v, %v, want the last known state", b, err)
+	}
+}
+
 func TestWritesThatNeedAnUnreadableItemAreRefused(t *testing.T) {
 	ctx := context.Background()
 	title := "new"
@@ -27,10 +52,6 @@ func TestWritesThatNeedAnUnreadableItemAreRefused(t *testing.T) {
 		}},
 		{"delete", func(m MutationResolver, _ string) error {
 			_, err := m.DeleteItem(ctx, "bad", nil)
-			return err
-		}},
-		{"delete of an item it links to", func(m MutationResolver, _ string) error {
-			_, err := m.DeleteItem(ctx, "other", nil)
 			return err
 		}},
 		{"removal of a link it declares", func(m MutationResolver, _ string) error {
@@ -74,8 +95,8 @@ func TestWritesThatNeedAnUnreadableItemAreRefused(t *testing.T) {
 			}
 
 			err := tt.write(resolver.Mutation(), etag)
-			if err == nil || !strings.Contains(err.Error(), badFile) {
-				t.Errorf("error = %v, want one naming %s", err, badFile)
+			if err == nil || !strings.Contains(err.Error(), "cannot read "+bad.Path+",") || strings.Contains(err.Error(), core.Root()) {
+				t.Errorf("error = %v, want one naming %s relative to the store", err, bad.Path)
 			}
 			for i, f := range files {
 				if data, err := os.ReadFile(f); err != nil || string(data) != before[i] {

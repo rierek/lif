@@ -1411,7 +1411,8 @@ func (c *Core) readBackingLocked(stored *item.Item) (*item.Item, error) {
 	}
 	var b *item.Item
 	var err error
-	if wt := c.worktreeLinks[stored.ID]; wt != "" {
+	wt := c.worktreeLinks[stored.ID]
+	if wt != "" {
 		b, err = c.loadItemFrom(path, c.worktreeItemsDir(wt))
 	} else if b, err = c.loadItem(path); errors.Is(err, fs.ErrNotExist) {
 		if moved := c.idFile(stored.ID); moved != "" {
@@ -1420,14 +1421,31 @@ func (c *Core) readBackingLocked(stored *item.Item) (*item.Item, error) {
 		}
 	}
 	if err != nil {
-		return nil, unreadable(path, err)
+		return nil, c.unreadable(path, wt, err)
 	}
 	return b, nil
 }
 
-// unreadable is the refusal of a write that needs the file at path.
-func unreadable(path string, err error) error {
-	return fmt.Errorf("cannot read %s, nothing was written: %w", path, err)
+// unreadable is the refusal of a write that needs the file at path, in the main
+// store or in that of worktree. It names the file relative to its store: the
+// message reaches the clients of the server.
+func (c *Core) unreadable(path, worktree string, err error) error {
+	root := c.root
+	if worktree != "" {
+		root = c.worktreeItemsDir(worktree)
+	}
+	name, relErr := filepath.Rel(root, path)
+	if relErr != nil {
+		name = filepath.Base(path)
+	}
+	if worktree != "" {
+		name += " in worktree " + filepath.Base(worktree)
+	}
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		err = pathErr.Err // it repeats the full path
+	}
+	return fmt.Errorf("cannot read %s, nothing was written: %w", name, err)
 }
 
 // readableLocked refuses a write that needs stored while its file is there and
@@ -1453,10 +1471,11 @@ func (c *Core) CheckReadable(id string) error {
 }
 
 // checkOverwrite refuses to replace a file at path that cannot be read: what
-// memory holds is older than what is in it.
-func (c *Core) checkOverwrite(path string) error {
+// memory holds is older than what is in it. worktree is that of the file, "" for
+// one of the main store.
+func (c *Core) checkOverwrite(path, worktree string) error {
 	if _, err := c.loadItem(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return unreadable(path, err)
+		return c.unreadable(path, worktree, err)
 	}
 	return nil
 }
@@ -1568,7 +1587,7 @@ func (c *Core) saveToDisk(b *item.Item) error {
 		b.Path = filename
 	}
 
-	if err := c.checkOverwrite(path); err != nil {
+	if err := c.checkOverwrite(path, ""); err != nil {
 		return err
 	}
 
@@ -1604,7 +1623,7 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	}
 
 	path := worktreeFile(itemsDir, b.ID, b.Slug)
-	if err := c.checkOverwrite(path); err != nil {
+	if err := c.checkOverwrite(path, worktreePath); err != nil {
 		return err
 	}
 
@@ -1620,11 +1639,6 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	c.written[b.ID] = b.ReadETag()
 
 	return nil
-}
-
-// linksTo reports whether b names id in one of its link fields.
-func linksTo(b *item.Item, id string) bool {
-	return b.Parent == id || slices.Contains(b.Blocking, id) || slices.Contains(b.BlockedBy, id)
 }
 
 // Delete moves an item into the trash (see trash.go) and removes the links
@@ -1671,16 +1685,13 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 	targetItem := c.items[targetID]
 	path := filepath.Join(c.root, targetItem.Path)
 
-	// A delete writes the item's files and every item that links to it.
-	for _, b := range c.items {
-		if b.ID == targetID || linksTo(b, targetID) {
-			if err := c.readableLocked(b); err != nil {
-				return "", err
-			}
-		}
+	// The item's own files have to be readable. A linking item that is not is
+	// skipped with a warning when the links go.
+	if err := c.readableLocked(targetItem); err != nil {
+		return "", err
 	}
 	if rel := c.mainPaths[targetID]; rel != "" {
-		if err := c.checkOverwrite(filepath.Join(c.root, rel)); err != nil {
+		if err := c.checkOverwrite(filepath.Join(c.root, rel), ""); err != nil {
 			return "", err
 		}
 	}

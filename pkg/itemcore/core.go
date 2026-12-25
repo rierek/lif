@@ -452,14 +452,13 @@ const loadWalkAttempts = 5
 // beforeLoadItemHook, when set by a test, runs before each item file is opened.
 var beforeLoadItemHook func(path string)
 
-// walkStoreLocked clears in-memory state and loads every item file under root.
+// walkStoreLocked loads every item file under root and replaces the in-memory
+// state with the result. When a file cannot be read, the state stays as it was.
 func (c *Core) walkStoreLocked() error {
-	c.items = make(map[string]*item.Item)
-	c.dirty = make(map[string]bool)
-	c.mainPaths = make(map[string]string)
-	c.duplicates = make(map[string][]string)
-	c.invalidateIncomingLocked()
-	return filepath.WalkDir(c.root, func(path string, d os.DirEntry, err error) error {
+	items := make(map[string]*item.Item)
+	mainPaths := make(map[string]string)
+	duplicates := make(map[string][]string)
+	err := filepath.WalkDir(c.root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -494,16 +493,23 @@ func (c *Core) walkStoreLocked() error {
 			return fmt.Errorf("loading %s: %w", path, loadErr)
 		}
 
-		if prev, dup := c.items[b.ID]; dup {
-			if len(c.duplicates[b.ID]) == 0 {
-				c.duplicates[b.ID] = []string{prev.Path}
+		if prev, dup := items[b.ID]; dup {
+			if len(duplicates[b.ID]) == 0 {
+				duplicates[b.ID] = []string{prev.Path}
 			}
-			c.duplicates[b.ID] = append(c.duplicates[b.ID], b.Path)
+			duplicates[b.ID] = append(duplicates[b.ID], b.Path)
 		}
-		c.setItemLocked(b.ID, b)
-		c.mainPaths[b.ID] = b.Path
+		items[b.ID] = b
+		mainPaths[b.ID] = b.Path
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	c.items, c.mainPaths, c.duplicates = items, mainPaths, duplicates
+	c.dirty = make(map[string]bool)
+	c.invalidateIncomingLocked()
+	return nil
 }
 
 // Refresh reads the main-store file of id again and returns a copy of the

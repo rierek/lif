@@ -30,7 +30,7 @@ export function ItemMenu({ title, actions, size = 'default', tabbable = true }: 
           return action.items ? (
             <DropdownMenuSub key={action.id} glyph={glyph} label={action.label}>
               {action.items.map((entry) => (
-                <DropdownMenuItem key={entry.id} keyHint={entry.keys} onClick={() => entry.run(trigger.current)}>
+                <DropdownMenuItem key={entry.id} keyHint={entry.keys} disabled={entry.disabled} onClick={() => entry.run(trigger.current)}>
                   {entry.label}
                 </DropdownMenuItem>
               ))}

@@ -30,8 +30,8 @@ const FORMATS = [
   ['META', 'Copy front matter', 'm', 'Copied the front matter of “Parent”.'],
   ['TOC', 'Copy front matter and outline', 't', 'Copied the front matter and outline of “Parent”.'],
   ['LINE', 'Copy ID and title', 'i', 'Copied the ID and title of “Parent”.'],
-  ['LIST', 'Copy with children', 'l', 'Copied “Parent” with its children.'],
-  ['LIST_FULL', 'Copy with children in full', 'f', 'Copied “Parent” with its children in full.']
+  ['LIST', 'Copy with children', 'l', 'Copied “Parent” with 1 open child (1 done left out).'],
+  ['LIST_FULL', 'Copy with children in full', 'f', 'Copied “Parent” with 1 open child in full (1 done left out).']
 ] as const;
 
 async function family(lif: { create: (title: string, opts?: object) => Promise<string> }) {
@@ -103,7 +103,7 @@ test.describe('copy', () => {
     await page.keyboard.press('Control+k');
     await page.getByRole('combobox').fill('children in full');
     await page.getByRole('option', { name: /^Copy with children in full/ }).click();
-    await expect(message(page, 'Copied “Parent” with its children in full.')).toBeVisible();
+    await expect(message(page, 'Copied “Parent” with 1 open child in full (1 done left out).')).toBeVisible();
     expect(await clipboard(page)).toBe(await served(lif, 'LIST_FULL', parent));
   });
 
@@ -342,6 +342,53 @@ test.describe('copy', () => {
     expect(await clipboard(page)).toBe(`${parent} - Parent\n`);
     await expect(message(page, /Copied|Could not copy/)).toHaveText(/Copied the ID and title of “Parent”\./);
     await expect(dialog(page)).toHaveCount(0);
+  });
+
+  test('the message counts the open children and the done ones left out', async ({ page, lif, app }) => {
+    const { parent } = await family(lif);
+    await lif.create('Second child', { status: 'draft', parent });
+    await app.goto('/items');
+    await copyFromRow(page, 'Parent', 'Copy with children');
+    await expect(message(page, 'Copied “Parent” with 2 open children (1 done left out).')).toBeVisible();
+    expect(await clipboard(page)).toBe(await served(lif, 'LIST', parent));
+  });
+
+  test('without an open child both children formats are off with the reason: menu, palette and `y`', async ({ page, lif, app }, info) => {
+    const parent = await lif.create('All done', { type: 'epic', status: 'todo' });
+    await lif.create('Finished', { status: 'completed', parent });
+    await lif.create('Leaf', { status: 'todo' });
+    await app.goto('/items');
+    for (const title of ['All done', 'Leaf']) {
+      await rowOf(page, title).getByRole('button', { name: /Row actions/ }).click();
+      await entry(page, 'Copy').click();
+      for (const name of ['Copy with children', 'Copy with children in full']) {
+        await expect(entry(page, name)).toBeDisabled();
+        await expect(entry(page, name)).toHaveAccessibleDescription('No open children');
+      }
+      await expect(entry(page, 'Copy front matter')).toBeEnabled();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    }
+    if (info.project.name === 'phone') return;
+
+    await page.evaluate(() => navigator.clipboard.writeText('untouched'));
+    await rowOf(page, 'Leaf').focus();
+    await page.keyboard.press('y');
+    await expect(hint(page).getByRole('listitem').filter({ hasText: 'No open children' })).toHaveCount(2);
+    await page.keyboard.press('l');
+    await expect(hint(page)).toBeVisible();
+    expect(await clipboard(page)).toBe('untouched');
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('Control+k');
+    await page.getByRole('combobox').fill('with children');
+    const rows = page.getByRole('option', { name: /^Copy with children/ });
+    await expect(rows).toHaveCount(2);
+    for (const row of await rows.all()) {
+      await expect(row).toBeDisabled();
+      await expect(row).toContainText('No open children');
+    }
   });
 
   test('the clipboard is written inside the press, before the server has answered', async ({ page, lif, app }, info) => {

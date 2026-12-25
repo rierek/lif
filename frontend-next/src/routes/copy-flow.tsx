@@ -9,11 +9,13 @@ import { CopyFormat, CopyTextDocument } from '@/graphql/writes/generated';
 import { targetAt } from '@/lib/action-target';
 import { client } from '@/lib/client';
 import { copyItems } from '@/lib/copy';
-import { copyFormats, type CopyId } from '@/lib/interaction-core';
+import { formatsFor } from '@/lib/copy-formats';
+import type { CopyId } from '@/lib/interaction-core';
 import { liveStore } from '@/lib/live-store';
 import { shortTitle } from '@/lib/palette';
 import { apiUrl } from '@/lib/paths';
 import { parseSearch } from '@/lib/view-url';
+import { workflowStore } from '@/lib/workflow';
 
 /** What the server renders for each format; the address is the web UI's own. */
 const FORMATS: Record<Exclude<CopyId, 'copy.link'>, CopyFormat> = {
@@ -25,14 +27,12 @@ const FORMATS: Record<Exclude<CopyId, 'copy.link'>, CopyFormat> = {
   'copy.children-full': CopyFormat.ListFull
 };
 
-/** How a message names what was copied of one item (`title` in quotes, or its ID). */
-const NAMED: Record<CopyId, (title: string) => string> = {
+/** How a message names what was copied of one item (`title` in quotes, or its ID); the children formats count (`withChildren`). */
+const NAMED: Record<Exclude<CopyId, 'copy.children' | 'copy.children-full'>, (title: string) => string> = {
   'copy.item': (title) => `the item ${title}`,
   'copy.meta': (title) => `the front matter of ${title}`,
   'copy.toc': (title) => `the front matter and outline of ${title}`,
   'copy.line': (title) => `the ID and title of ${title}`,
-  'copy.children': (title) => `${title} with its children`,
-  'copy.children-full': (title) => `${title} with its children in full`,
   'copy.link': (title) => `the address of ${title}`
 };
 
@@ -80,9 +80,22 @@ function named(id: string): string {
   return title === undefined ? id : `“${shortTitle(title)}”`;
 }
 
+/**
+ * "“Alpha” with 2 open children (1 done left out)". The open ones are the lines of the overview in `text`, so the count is
+ * what was copied; the done ones are those the page knows.
+ */
+function withChildren(id: string, text: string, full: boolean): string {
+  const open = text.split('\n## ')[0]!.split('\n  +-- ').length - 1;
+  const workflow = workflowStore.getSnapshot();
+  let done = 0;
+  for (const row of liveStore.getSnapshot().rows.values()) if (row.parentId === id && workflow.status(row.status).archive) done++;
+  return `${named(id)} with ${open || 'no'} open ${open === 1 ? 'child' : 'children'}${full ? ' in full' : ''}${done ? ` (${done} done left out)` : ''}`;
+}
+
 /** "the front matter of “Alpha”", "the ID and title of 3 items". */
-function whatOf(ids: readonly string[], format: CopyId): string {
+function whatOf(ids: readonly string[], format: CopyId, text: string): string {
   if (ids.length > 1) return `${format === 'copy.link' ? 'the addresses' : 'the ID and title'} of ${ids.length} items`;
+  if (format === 'copy.children' || format === 'copy.children-full') return withChildren(ids[0]!, text, format === 'copy.children-full');
   return NAMED[format](named(ids[0]!));
 }
 
@@ -91,10 +104,11 @@ function whatOf(ids: readonly string[], format: CopyId): string {
  * newer one has `superseded` ends without a word.
  */
 export async function report(ids: readonly string[], format: CopyId, text: Promise<string>, written: Promise<void>, superseded: () => boolean): Promise<void> {
-  const what = whatOf(ids, format);
   let value: string | undefined;
+  let what = '';
   try {
     value = await text;
+    what = whatOf(ids, format, value);
     await written;
     if (!superseded()) say(`Copied ${what}.`);
   } catch (error) {
@@ -115,12 +129,14 @@ export function startChord(): void {
   const target = targetAt(document.activeElement, open, liveStore.getSnapshot().rows);
   if (target.kind === 'none') return;
   const ids = target.kind === 'item' ? [target.id] : target.ids;
-  const entries = copyFormats(ids.length).map((format) => ({ id: format.id, label: format.label, second: format.keys[0].slice(2) }));
+  const entries = formatsFor(ids).map((format) => ({ id: format.id, label: format.label, second: format.keys[0].slice(2), off: format.off }));
   const register = createShortcutRegister(
     entries.map((entry) => ({
       id: entry.id,
       keys: entry.second,
+      // The key of a format that is off does nothing; the hint says why and waits.
       run: () => {
+        if (entry.off) return;
         cancel();
         copyItems(ids, entry.id);
       }

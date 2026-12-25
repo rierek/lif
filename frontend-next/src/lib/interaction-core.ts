@@ -51,9 +51,15 @@ export type CopyId = Extract<CoreId, `copy.${string}`>;
 
 type CoreEntry = (typeof CORE_INTERACTIONS)[number];
 
-/** The formats that fit `count` items, in menu order: several items give one line each, so only ID and title, and the address. */
-export const copyFormats = (count: number) =>
-  CORE_INTERACTIONS.filter((entry): entry is Extract<CoreEntry, { id: CopyId }> => entry.id.startsWith('copy.') && (count === 1 || /line|link/.test(entry.id)));
+/**
+ * The formats that fit `count` items, in menu order: several items give one line each, so only ID and title, and the address.
+ * `childless`: the one item has no open child; the server leaves done ones out, so "with children" would name none and is off.
+ */
+export const copyFormats = (count: number, childless = false) =>
+  CORE_INTERACTIONS.filter((entry): entry is Extract<CoreEntry, { id: CopyId }> => entry.id.startsWith('copy.') && (count === 1 || /line|link/.test(entry.id))).map((entry) => ({
+    ...entry,
+    off: childless && entry.id.startsWith('copy.children') ? 'No open children' : undefined
+  }));
 
 export const interactionLabel = (id: CoreId) => CORE_INTERACTIONS.find((entry) => entry.id === id)!.label;
 
@@ -115,6 +121,8 @@ export interface ItemActionVerbs {
   copy?: (ids: readonly string[], format: CopyId) => void;
   /** The checked items in list order, when the item is one of several checked: "Copy" then copies all of them. */
   selected?: readonly string[];
+  /** The item has no child that is not done (`openParentIds`): the formats "with children" are off. */
+  childless?: boolean;
   /** The item is in an archive status: it has no Complete and no Scrap (they would set one). */
   archived?: boolean;
   /** The connection state: a write action is off while the rows may be old or the server refuses writes. */
@@ -128,7 +136,7 @@ export interface ItemActionVerbs {
  * last (owner pick, beans-o0w9). An action the rules refuse is left out. Every write action is off with the reason while `connection`
  * forbids writes; Complete and Scrap also while `itemOff` names a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { open, edit, scope, complete, scrap, remove, create, copy, selected, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { open, edit, scope, complete, scrap, remove, create, copy, selected, childless, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const closeOff = off ?? itemOff?.(id);
   // The verb `scope` is there only for an item with children; the menu shows no status name.
@@ -149,7 +157,7 @@ export function itemActions(id: string, { open, edit, scope, complete, scrap, re
       id: 'item.copy',
       label: selected ? `Copy ${ids.length} selected` : interactionLabel('item.copy'),
       run: () => {},
-      items: copyFormats(ids.length).map((format) => ({ id: format.id, label: format.label, keys: format.keys[0], run: () => copy(ids, format.id) }))
+      items: copyFormats(ids.length, childless).map((format) => ({ id: format.id, label: format.label, keys: format.keys[0], disabled: format.off, run: () => copy(ids, format.id) }))
     });
   }
   add('item.create', create && (() => create(id)), off);

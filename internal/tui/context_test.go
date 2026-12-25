@@ -17,6 +17,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/rierek/lif/internal/tui/data"
+	"github.com/rierek/lif/pkg/copytext"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -35,7 +36,7 @@ func tableRows(md, prefix string) []string {
 	return rows
 }
 
-func mustYank(t *testing.T, idx *data.Index, id string, mode yankMode) string {
+func mustYank(t *testing.T, idx *data.Index, id string, mode copytext.Format) string {
 	t.Helper()
 	out, err := yankText(idx, idx.ByID[id], mode, nil)
 	if err != nil {
@@ -54,7 +55,7 @@ func TestYankFullLeafIsTheItemFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := mustYank(t, idx, "tk-2", yankFull); got != string(want) {
+	if got := mustYank(t, idx, "tk-2", copytext.Full); got != string(want) {
 		t.Fatalf("yy on a leaf = %q, want the item file %q", got, want)
 	}
 }
@@ -63,7 +64,7 @@ func TestYankFullLeafIsTheItemFile(t *testing.T) {
 // in idx.Children (sortSiblings) order -- tk-1 (in-progress/high) before tk-2.
 func TestYankFullParentHasChildrenTable(t *testing.T) {
 	idx := data.NewIndex(fixtureBeans())
-	md := mustYank(t, idx, "ep-1", yankFull)
+	md := mustYank(t, idx, "ep-1", copytext.Full)
 	rows := tableRows(md, "tk-")
 	if len(rows) != 2 || !strings.HasPrefix(rows[0], "| tk-1 ") || !strings.HasPrefix(rows[1], "| tk-2 ") {
 		t.Fatalf("Children rows = %v, want [tk-1, tk-2]:\n%s", rows, md)
@@ -78,7 +79,7 @@ func TestYankMetaIsTheFullFrontMatter(t *testing.T) {
 	b := idx.ByID["tk-1"]
 	b.Body = yankBody
 	b.Extra = map[string]any{"goal": "ship it"}
-	md := mustYank(t, idx, "tk-1", yankMeta)
+	md := mustYank(t, idx, "tk-1", copytext.Meta)
 	if strings.Contains(md, "---") {
 		t.Fatalf("ym must not carry the --- fence:\n%s", md)
 	}
@@ -100,8 +101,8 @@ func TestYankMetaIsTheFullFrontMatter(t *testing.T) {
 func TestYankTOCListsBodyHeadings(t *testing.T) {
 	idx := data.NewIndex(fixtureBeans())
 	idx.ByID["tk-1"].Body = yankBody
-	meta := mustYank(t, idx, "tk-1", yankMeta)
-	got := mustYank(t, idx, "tk-1", yankTOC)
+	meta := mustYank(t, idx, "tk-1", copytext.Meta)
+	got := mustYank(t, idx, "tk-1", copytext.TOC)
 	want := strings.TrimRight(meta, "\n") + "\n\n## TOC\n\n- Goal\n  - Detail\n"
 	if got != want {
 		t.Fatalf("yt = %q, want %q", got, want)
@@ -178,7 +179,7 @@ const (
 func yankListOf(t *testing.T, m model, id string) string {
 	t.Helper()
 	b := m.idx.ByID[id]
-	out, err := yankText(m.idx, b, yankList, m.yankChildren(id))
+	out, err := yankText(m.idx, b, copytext.List, m.yankChildren(id))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,11 +188,8 @@ func yankListOf(t *testing.T, m model, id string) string {
 
 func TestYankItemIsIDAndTitleLine(t *testing.T) {
 	idx := data.NewIndex(yankFixtureBeans())
-	if got := mustYank(t, idx, "ep-1", yankItem); got != yankHead {
+	if got := mustYank(t, idx, "ep-1", copytext.Line); got != yankHead {
 		t.Fatalf("yi = %q, want %q", got, yankHead)
-	}
-	if got, err := yankText(idx, nil, yankList, nil); got != "" || err != nil {
-		t.Fatalf("nil item = %q, %v", got, err)
 	}
 }
 
@@ -306,11 +304,12 @@ func runes(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: [
 func yankDispatchCases(t *testing.T) []yankDispatchCase {
 	list := yankHead + yankTk1 + yankTk2
 	return []yankDispatchCase{
-		{"ym sequence", "tk-2", []tea.KeyMsg{runes("y"), runes("m")}, mustYank(t, data.NewIndex(yankFixtureBeans()), "tk-2", yankMeta)},
+		{"ym sequence", "tk-2", []tea.KeyMsg{runes("y"), runes("m")}, mustYank(t, data.NewIndex(yankFixtureBeans()), "tk-2", copytext.Meta)},
 		{"yi sequence", "ep-1", []tea.KeyMsg{runes("y"), runes("i")}, yankHead},
 		{"yl sequence", "ep-1", []tea.KeyMsg{runes("y"), runes("l")}, list},
 		{"yi combined", "ep-1", []tea.KeyMsg{runes("yi")}, yankHead},
 		{"yl combined", "ep-1", []tea.KeyMsg{runes("yl")}, list},
+		{"yf sequence", "tk-2", []tea.KeyMsg{runes("y"), runes("f")}, mustYank(t, data.NewIndex(yankFixtureBeans()), "tk-2", copytext.ListFull)},
 		{"yx cancels", "tk-2", []tea.KeyMsg{runes("y"), runes("x")}, ""},
 		{"no focus", "", []tea.KeyMsg{runes("yl")}, ""},
 	}

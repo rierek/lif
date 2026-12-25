@@ -8,6 +8,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"github.com/rierek/lif/pkg/copytext"
 	"github.com/rierek/lif/pkg/item"
 	"os"
 	"strings"
@@ -856,25 +857,27 @@ func (m model) keyNodeAction(msg tea.KeyMsg) (bool, tea.Model, tea.Cmd) {
 // bindings ("yi" -> "i"), so a rebinding changes the hint.
 func yankHintTitle() string {
 	second := func(b keybind.Binding) string { return strings.TrimPrefix(hk(b), yankPrefixKey) }
-	return "Yank: " + second(keys.YankItem) + " ID+title · " + second(keys.YankList) + " filtered children · " +
+	return "Yank: " + second(keys.YankItem) + " ID+title · " + second(keys.YankList) + " filtered children · " + second(keys.YankListFull) + " children in full · " +
 		second(keys.YankFull) + " item · " + second(keys.YankMeta) + " meta · " + second(keys.YankTOC) + " meta+toc"
 }
 
-// keyYank completes a yank sequence (yy/ym/yt/yi/yl) on m.focusedBean(). Any
+// keyYank completes a yank sequence (yy/ym/yt/yi/yl/yf) on m.focusedBean(). Any
 // other sequence cancels and drops the hint toast.
 func (m model) keyYank(seq string) (tea.Model, tea.Cmd) {
-	var mode yankMode
+	var format copytext.Format
 	switch {
 	case bindHas(keys.YankFull, seq):
-		mode = yankFull
+		format = copytext.Full
 	case bindHas(keys.YankMeta, seq):
-		mode = yankMeta
+		format = copytext.Meta
 	case bindHas(keys.YankTOC, seq):
-		mode = yankTOC
+		format = copytext.TOC
 	case bindHas(keys.YankItem, seq):
-		mode = yankItem
+		format = copytext.Line
 	case bindHas(keys.YankList, seq):
-		mode = yankList
+		format = copytext.List
+	case bindHas(keys.YankListFull, seq):
+		format = copytext.ListFull
 	default:
 		return m.clearToastUnlessSticky(), nil
 	}
@@ -883,10 +886,10 @@ func (m model) keyYank(seq string) (tea.Model, tea.Cmd) {
 		return m.clearToastUnlessSticky(), nil
 	}
 	var children []*item.Item
-	if mode == yankList {
+	if format == copytext.List || format == copytext.ListFull {
 		children = m.yankChildren(b.ID)
 	}
-	text, err := yankText(m.idx, b, mode, children)
+	text, err := yankText(m.idx, b, format, children)
 	if err != nil {
 		return m.showToast(toastWarn, "Yank failed", err.Error(), nil, false)
 	}
@@ -1178,7 +1181,7 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.view == viewWaves && !m.wavesPassthrough(msg) {
 		return m.keyWaves(msg)
 	}
-	// Yank sequences (yy/ym/yt/yi/yl): intercepted AHEAD of every bare key below
+	// Yank sequences (yy/ym/yt/yi/yl/yf): intercepted AHEAD of every bare key below
 	// for the same reason as the fold keys (m, t would swallow the second key).
 	switch s := msg.String(); {
 	case yankPending:
@@ -1612,7 +1615,7 @@ func (m model) setExpanded(n treeNode, open bool) model {
 // foldPrefixKey starts the roadmap fold sequences (zo/zc/zR/zM, keys.ExpandNode ...).
 const foldPrefixKey = "z"
 
-// yankPrefixKey starts the yank sequences (yy/ym/yt/yi/yl, keys.YankFull ...).
+// yankPrefixKey starts the yank sequences (yy/ym/yt/yi/yl/yf, keys.YankFull ...).
 const yankPrefixKey = "y"
 
 // siblingPos returns the index of the previous (dir<0) or next (dir>0) visible

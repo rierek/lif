@@ -1,0 +1,62 @@
+ep-1 - Epic: One | "quoted"
+  +-- tk-2 - Task Two
+  +-- tk-1 - Task | with pipe
+
+## ep-1 - Epic: One | "quoted"
+
+---
+# ep-1
+title: 'Epic: One | "quoted"'
+status: todo
+type: epic
+tags:
+    - web
+    - tui
+created_at: 2026-01-02T03:04:05Z
+updated_at: 2026-01-03T15:04:05Z
+order: V
+blocking:
+    - un-1
+goal: ship it
+line: release/x
+---
+
+Intro.
+
+## First
+
+```sh
+# not a heading
+```
+
+### Deeper ###
+
+## Zweite Überschrift
+
+Text.
+
+## tk-2 - Task Two
+
+---
+# tk-2
+title: Task Two
+status: in-progress
+type: bug
+priority: low
+order: a
+parent: ep-1
+---
+
+## tk-1 - Task | with pipe
+
+---
+# tk-1
+title: Task | with pipe
+status: todo
+type: task
+created_at: 2026-01-02T03:04:05Z
+updated_at: 2026-01-02T03:04:05Z
+parent: ep-1
+---
+
+Child body.

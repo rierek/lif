@@ -3,6 +3,7 @@ package itemgraph
 import (
 	"context"
 	"errors"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -62,6 +63,23 @@ func TestCopyText(t *testing.T) {
 			t.Errorf("%s: got %d bytes, err %v; want a ValidationError", name, len(got), err)
 		}
 	}
+	// Children that are too large only together are refused before their text is built.
+	for _, id := range []string{"beans-c1", "beans-c2", "beans-c3", "beans-c4"} {
+		if err := r.Core.Create(&item.Item{ID: id, Title: id, Status: "todo", Type: "task", Parent: "beans-open", Body: strings.Repeat("x", MaxCopyBytes/2)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := r.CopyText(ctx, []string{"beans-open"}, model.CopyFormatListFull)
+	runtime.ReadMemStats(&after)
+	if !errors.As(err, &invalid) {
+		t.Errorf("LIST_FULL over the limit: err %v; want a ValidationError", err)
+	}
+	if got := after.TotalAlloc - before.TotalAlloc; got > MaxCopyBytes/4 {
+		t.Errorf("LIST_FULL over the limit allocated %d bytes; it must be refused before rendering", got)
+	}
+
 	// One gone item fails the whole call: no partial text.
 	if got, err := r.CopyText(ctx, []string{"beans-p", "beans-gone"}, model.CopyFormatLine); got != "" || !errors.Is(err, itemcore.ErrNotFound) {
 		t.Errorf("gone item: %q, %v", got, err)

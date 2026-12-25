@@ -37,6 +37,7 @@ func (r *CoreResolver) CopyText(ctx context.Context, ids []string, format model.
 		return "", itemcore.Invalid("copyText takes one item for %s, got %d", format, len(ids))
 	}
 	cfg := r.Core.Config()
+	tooLarge := itemcore.Invalid("the text is larger than %d MiB; pick a smaller format or fewer items", MaxCopyBytes>>20)
 	var out strings.Builder
 	for _, id := range ids {
 		it, err := r.Core.Get(id)
@@ -52,12 +53,25 @@ func (r *CoreResolver) CopyText(ctx context.Context, ids []string, format model.
 				children = slices.DeleteFunc(children, func(c *item.Item) bool { return cfg.IsArchiveStatus(c.Status) })
 			}
 		}
+		// The bodies a text holds are its bulk: too many are refused before anything is rendered.
+		bodies := 0
+		if f == copytext.Full || f == copytext.ListFull {
+			bodies = len(it.Body)
+		}
+		if f == copytext.ListFull {
+			for _, c := range children {
+				bodies += len(c.Body)
+			}
+		}
+		if out.Len()+bodies > MaxCopyBytes {
+			return "", tooLarge
+		}
 		text, err := copytext.Text(cfg, f, it, children)
 		if err != nil {
 			return "", err
 		}
 		if out.Len()+len(text) > MaxCopyBytes {
-			return "", itemcore.Invalid("the text is larger than %d MiB; pick a smaller format or fewer items", MaxCopyBytes>>20)
+			return "", tooLarge
 		}
 		out.WriteString(text)
 	}

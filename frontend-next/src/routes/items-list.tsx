@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { Suspense, useEffect, useMemo } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
@@ -18,6 +19,7 @@ import { openParentIds, scopableIds } from '@/lib/scope';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
+import { searchToView, viewToSearch } from '@/lib/view-url';
 
 const FoundNothing = lazyPart(() => import('@/components/find/found-nothing').then((m) => m.FoundNothing));
 
@@ -46,6 +48,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   const connection = useConnectionState();
   const live = connection === 'live';
   const loaded = useStoreLoaded();
+  const navigate = useNavigate();
   const phone = useBreakpoint() === 'phone';
   const config = useOrderConfig();
   const searching = state.search.trim() !== '';
@@ -86,7 +89,12 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       empty={
         filtered ? (
           <Suspense fallback={null}>
-            <FoundNothing state={state} total={all.size} onChange={onChange} />
+            <FoundNothing
+              state={state}
+              total={all.size}
+              onChange={onChange}
+              onSearchArchive={(text) => void navigate({ to: '/archive', search: viewToSearch({ ...searchToView({}, phone), search: text }, phone, {}) })}
+            />
           </Suspense>
         ) : (
           <EmptyState

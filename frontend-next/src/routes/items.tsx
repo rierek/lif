@@ -244,7 +244,15 @@ export function ItemsPage() {
                   {archive ? (
                     <ArchiveBar checked={checked} onCheckedChange={setChecked} rows={archived.rows} onKeep={setKeepBar} />
                   ) : (
-                    <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap || waves} onKeep={setKeepBar} />
+                    <BulkBar
+                      view={page.saved}
+                      checked={checked}
+                      onCheckedChange={setChecked}
+                      rows={found.rows}
+                      hidden={roadmap || waves}
+                      onKeep={setKeepBar}
+                      onOpenArchive={(id) => void navigate({ to: '/archive', state: { reveal: id } })}
+                    />
                   )}
                 </Suspense>
               )

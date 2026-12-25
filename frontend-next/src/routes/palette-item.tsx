@@ -67,6 +67,8 @@ type PaletteItemProps = {
   ask: (kind: ItemAsk['kind'], id: string, title?: string) => void;
   say: (said: Said) => void;
   onItems: boolean;
+  /** A page with the drawer and the edit form: Items or the Archive view. */
+  onPage: boolean;
   search: Record<string, unknown> & { item?: readonly string[] };
   phone: boolean;
 };
@@ -90,7 +92,7 @@ export interface PaletteItem {
 }
 
 /** The group Item of the palette: what can be done with the one item in front of the person. */
-export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, say, onItems, search, phone }: PaletteItemProps): PaletteItem {
+export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, say, onItems, onPage, search, phone }: PaletteItemProps): PaletteItem {
   const navigate = useNavigate();
   const router = useRouter();
   const workflow = useWorkflow();
@@ -221,12 +223,12 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     );
   };
   const scope = () =>
-    leave(() => navigate({ to: '/items', search: (prev) => ({ ...viewToSearch({ ...searchToView(onItems ? search : {}, phone), scope: id }, phone, onItems ? prev : {}), item: onItems ? search.item : undefined }) }), focusMain);
+    leave(() => navigate({ to: '/items', search: (prev) => ({ ...viewToSearch({ ...searchToView(onItems ? search : {}, phone), scope: id }, phone, onItems ? prev : {}), item: onPage ? search.item : undefined }) }), focusMain);
   const edit = () => {
     requestEdit(id);
     // With the form of this item open, the focus goes back into it.
-    if (onItems && search.item?.at(-1) === id) return leave(() => {}, () => document.querySelector<HTMLElement>('[data-swipe-direction] form input')?.focus());
-    leave(() => (onItems ? undefined : navigate({ to: '/items' })));
+    if (onPage && search.item?.at(-1) === id) return leave(() => {}, () => document.querySelector<HTMLElement>('[data-swipe-direction] form input')?.focus());
+    leave(() => (onPage ? undefined : navigate({ to: '/items' })));
   };
 
   const actions: Entry[] = item

@@ -97,9 +97,38 @@ test.describe('bulk archive', () => {
     await expect(app.bulk.done()).toHaveText('Archived 2 items.');
     lif.run(['update', second, '--priority', 'high']);
     await app.bulk.undo().click();
-    await expect(app.bulk.problem()).toContainText('Nothing was undone.');
+    await expect(app.bulk.problem()).toContainText('Nothing was undone. They are still archived.');
     await expect(app.bulk.failures()).toContainText(['Bulk b']);
+    await expect(app.bulk.failures()).toContainText(['It changed since.']);
+    await expect(app.bulk.problem()).not.toContainText('since you opened it');
     expect([place(lif, first), place(lif, second)]).toEqual(['archive', 'archive']);
+  });
+
+  test('"Archived 2 items." leads to the archive, at one of their rows', async ({ lif, app, page }) => {
+    for (const title of ['Bulk a', 'Bulk b']) await lif.create(title, { status: 'completed' });
+    await app.goto('/items');
+    await app.bulk.box('Bulk a').check();
+    await app.bulk.box('Bulk b').check();
+    await press(app, page, 'Archive');
+    await expect(app.bulk.done()).toHaveText('Archived 2 items.');
+    await app.bulk.bar().getByRole('button', { name: 'Open archive' }).click();
+    await expect(page).toHaveURL(/\/archive/);
+    await expect(page.locator('[data-archive-view] tbody tr:focus')).toContainText('Bulk');
+  });
+
+  test('paused, the Archive view says why in the line of the bar and leaves the table head free', async ({ lif, app, page }) => {
+    await archive(lif, await lif.create('Bulk a', { status: 'completed' }));
+    await app.goto('/archive');
+    await app.bulk.box('Bulk a').check();
+    // The bar is a part that loads on demand: it must be there before the server goes.
+    await expect(app.bulk.action('Unarchive')).toBeVisible();
+    await lif.stopServer();
+    const reason = page.getByTestId('bulk-blocked');
+    await expect(reason).toHaveText('The list may be out of date. Changes are paused.');
+    const bar = (await app.bulk.bar().boundingBox())!;
+    const line = (await reason.boundingBox())!;
+    expect(line.y + line.height).toBeLessThanOrEqual(bar.y + bar.height + 1);
+    await lif.startServer();
   });
 
   test('a file in the way refuses the whole call: nothing moves and the item is named', async ({ lif, app, page }) => {

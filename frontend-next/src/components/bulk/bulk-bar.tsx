@@ -33,13 +33,15 @@ type BulkBarProps = {
   onKeep: (keep: boolean) => void;
   /** The open saved view (its ID). With another one the report of the last run ends, as its rows are not checked any more; Undo stays. */
   view?: string | null;
+  /** "Open archive" after an Archive: the Archive view at the row of `id`. */
+  onOpenArchive?: (id: string) => void;
 };
 
 /**
  * The bar in place of the toolbar row while rows are checked: status, type, priority, tags, parent, blocked by, blocking and Archive of
  * all of them at once, what the last change did, and Undo of it. Each change is one `updateItems` with the etags of the rows.
  */
-export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false, onKeep, view }: BulkBarProps) {
+export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false, onKeep, view, onOpenArchive }: BulkBarProps) {
   const workflow = useWorkflow();
   const connection = useConnectionState();
   const { rows: live } = useSnapshot();
@@ -109,6 +111,7 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
       titleOf={(id) => live.get(id)?.title ?? titleOf(id) ?? ''}
       onAgain={again}
       onDismiss={dismiss}
+      onOpenArchive={onOpenArchive}
       menus={[
         <BulkValueMenu
           key="status"

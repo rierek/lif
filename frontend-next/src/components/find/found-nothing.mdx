@@ -50,7 +50,8 @@ flowchart LR
 ### Information
 
 - The sentence names what was asked and how many items were searched: "Nothing in 723 items matches “text”." or "...matches the filters." The count is the total the toolbar shows, also while a scope is set (beans-v82z).
-- Exactly one action: Clear search while there is search text, else "Clear all" (the one reset, as in the toolbar; it clears the scope too). With a search and filters together, Clear search comes first; the filters-only state that follows offers Clear all.
+- One way out: Clear search while there is search text, else "Clear all" (the one reset, as in the toolbar; it clears the scope too). With a search and filters together, Clear search comes first; the filters-only state that follows offers Clear all.
+- A list that has an archive (`onSearchArchive`) adds "Search the archive" beside Clear search: the text may be of an archived item.
 
 ## Variants
 

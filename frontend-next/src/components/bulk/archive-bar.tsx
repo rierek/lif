@@ -47,6 +47,7 @@ export function ArchiveBar({ checked, onCheckedChange, rows: result, onKeep }: A
       titleOf={(id) => titleOf(id) ?? ''}
       onAgain={again}
       onDismiss={dismiss}
+      reasonInLine
       menus={[
         <BulkArchiveButton
           key="unarchive"

@@ -151,41 +151,118 @@ test.describe('archive view', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 
-  test('the message after archiving leads to the archive', async ({ lif, app, page }) => {
-    await lif.create('Poster draft', { status: 'completed' });
-    await app.goto('/items');
-    await app.items.rowMenu('Poster draft').click();
+  test('"Open archive" marks and focuses the row of the item just archived, also far down the list', async ({ lif, app, page }) => {
+    // Forty items changed later than the one archived here: its row is far below the fold.
+    const newer = lif.writeItems(40);
+    const [first] = lif.writeItems(1, 90);
+    const id = `${first!}x`;
+    writeFileSync(join(lif.lifPath, `${id}--seed.md`), `---\n# ${id}\ntitle: Poster draft\nstatus: completed\ntype: task\nupdated_at: 2026-01-01T00:00:00Z\n---\n`);
+    await lif.waitCount(42);
+    for (const other of newer) await lif.graphql(`mutation { updateItem(id: "${other}", input: { status: "completed" }) { id } }`);
+    for (const other of newer) await archive(lif, other);
+    await app.goto(`/items?item=${id}`);
+    await app.items.drawerMenu().click();
     await app.items.menuEntry('Archive').click();
-    await expect(said(page, 'Archived “Poster draft”.')).toBeVisible();
     await page.getByRole('button', { name: 'Open archive' }).click();
+    const row = page.locator('[data-archive-view] tbody tr', { hasText: 'Poster draft' });
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+  });
+
+  const palette = (page: Page) => page.getByRole('dialog', { name: 'Find an item or action' });
+  const offer = (page: Page, text: string) => palette(page).getByRole('option', { name: `Search the archive for “${text}”` });
+  /** The first row of the palette. */
+  const lead = (page: Page) => palette(page).getByRole('option').first();
+  async function type(page: Page, text: string) {
+    if (!(await palette(page).isVisible())) await page.keyboard.press('Control+k');
+    await palette(page).getByRole('combobox').fill(text);
+  }
+
+  test('the palette searches the archive for every text: first where nothing live matches, else last', async ({ lif, app, page }) => {
+    await archive(lif, await lif.create('Rent the string lights', { status: 'completed' }));
+    await lif.create('Book the market square');
+    await app.goto('/items');
+    await expect(app.items.domRow('Book the market square')).toBeVisible();
+
+    await type(page, 'market');
+    await expect(lead(page)).toHaveText(/Book the market square/);
+    await expect(palette(page).getByRole('option').last()).toHaveText('Search the archive for “market”');
+
+    await type(page, 'Rent the string lights');
+    await expect(palette(page).getByText('No item outside the archive matches “Rent the string lights”.')).toBeVisible();
+    await expect(palette(page).getByRole('option')).toHaveText(['Search the archive for “Rent the string lights”', /^New item “Rent the string lights”/]);
+    await expect(lead(page)).toHaveAttribute('data-highlighted');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/archive/);
+    await expect(titles(page)).toHaveText(['Rent the string lights']);
+  });
+
+  test('an exact archived ID, in any letter case, leads the palette and opens the item, also when a live title names it', async ({ lif, app, page }) => {
+    const gone = await lif.create('Poster draft', { status: 'completed' });
+    await archive(lif, gone);
+    await lif.create(`Follow up ${gone}`);
+    await app.goto('/items');
+    for (const typed of [gone, gone.toUpperCase()]) {
+      await type(page, typed);
+      await expect(lead(page)).toHaveText(/^Poster draft/);
+      await expect(lead(page)).toHaveAttribute('data-highlighted');
+      await expect(offer(page, typed)).toBeVisible();
+      await page.keyboard.press('Enter');
+      await expect(app.items.drawerTitle('Poster draft')).toBeVisible();
+      await expect(page).toHaveURL(/\/items\?/);
+      await app.items.closeButton().click();
+    }
+  });
+
+  test('the palette keeps the drawer of the Archive view: a hit opens there, and Edit opens its form there', async ({ lif, app, page }) => {
+    await archive(lif, await lif.create('Poster draft', { status: 'completed' }));
+    await lif.create('Flyer');
+    await app.goto('/archive');
+    await expect(titles(page)).toHaveText(['Poster draft']);
+    await type(page, 'flyer');
+    await palette(page).getByRole('option', { name: /^Flyer/ }).click();
+    await expect(app.items.drawerTitle('Flyer')).toBeVisible();
+    await expect(page).toHaveURL(/\/archive\?/);
+    await page.keyboard.press('Control+k');
+    await palette(page).getByRole('option', { name: /^Edit(?! tags)/ }).click();
+    await expect(app.edit.title()).toHaveValue('Flyer');
+    await expect(page).toHaveURL(/\/archive\?/);
+  });
+
+  test('an archived child names the parent it inherits from by its title', async ({ lif, app }) => {
+    const parent = await lif.create('Winter market', { type: 'epic' });
+    const child = await lif.create('Poster draft', { status: 'completed', parent });
+    await lif.graphql(`mutation { updateItem(id: "${parent}", input: { status: "completed" }) { id } }`);
+    await archive(lif, parent);
+    await archive(lif, child);
+    await app.goto(`/items?item=${child}`);
+    await expect(app.items.drawer().getByTestId('implicit-status')).toContainText('completed from Winter market');
+  });
+
+  test('a list search without a hit leads to the same search in the archive', async ({ lif, app, page }) => {
+    await archive(lif, await lif.create('Poster draft', { status: 'completed' }));
+    await lif.create('Flyer');
+    await app.goto('/items?q=poster');
+    await page.getByRole('button', { name: 'Search the archive' }).click();
+    await expect(page).toHaveURL(/\/archive\?q=poster/);
     await expect(titles(page)).toHaveText(['Poster draft']);
   });
 
-  test('the palette offers to search the archive where the live items have no good hit, and an archived ID picks no other item', async ({ lif, app, page }) => {
-    const gone = await lif.create('Poster draft', { status: 'completed' });
-    await archive(lif, gone);
-    // A weak hit for the ID: it stands in the body alone.
-    await lif.create('Poster print', { body: `Follows ${gone}` });
-    await lif.create('Flyer');
-    await app.goto('/items');
-    await expect(app.items.domRow('Flyer')).toBeVisible();
-    await page.keyboard.press('Control+k');
-    const palette = page.getByRole('dialog', { name: 'Find an item or action' });
-    const offer = (text: string) => palette.getByRole('option', { name: `Search the archive for “${text}”` });
-
-    await palette.getByRole('combobox').fill('flyer');
-    await expect(palette.getByRole('option', { name: /Flyer/ })).toBeVisible();
-    await expect(offer('flyer')).toHaveCount(0);
-
-    await palette.getByRole('combobox').fill(gone);
-    await expect(offer(gone)).toHaveAttribute('data-highlighted');
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/archive/);
-    await expect(titles(page)).toHaveText(['Poster draft']);
-
-    await page.keyboard.press('Control+k');
-    await palette.getByRole('combobox').fill('draft');
-    await offer('draft').click();
-    await expect(titles(page)).toHaveText(['Poster draft']);
+  test.describe('a touch tablet', () => {
+    test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true });
+    test('shows the reason under the paused button too', async ({ lif, app, page }, info) => {
+      test.skip(info.project.name !== 'desk', 'one touch tablet is enough');
+      const gone = await lif.create('Poster draft', { status: 'completed' });
+      await archive(lif, gone);
+      await app.goto(`/items?item=${gone}`);
+      const button = app.items.drawer().getByRole('button', { name: 'Unarchive' });
+      await expect(button).toBeEnabled();
+      await lif.stopServer();
+      await expect(button).toBeDisabled();
+      await expect(app.items.drawer().getByText('The list may be out of date. Changes are paused.')).toBeVisible();
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+      await lif.startServer();
+    });
   });
 });

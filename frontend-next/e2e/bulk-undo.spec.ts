@@ -104,7 +104,7 @@ test.describe('bulk undo', () => {
     await expect.poll(etagOf).not.toBe(etag);
     await app.bulk.undo().click();
     await expect(app.bulk.problem()).toContainText('Nothing was undone.');
-    await expect(app.bulk.problem()).toContainText('This item changed on disk since you opened it.');
+    await expect(app.bulk.problem()).toContainText('It changed since.');
     await expect(app.bulk.failures()).toHaveCount(1);
     await expect(app.bulk.failures()).toContainText('Uf B');
     expect(metaOf(lif, a)()).toContain('status: in-progress');

@@ -135,11 +135,13 @@ export type BulkOutcome = Result & { created?: Created };
 
 type Result =
   /** `said` names what the change did; without it the bar counts. */
-  | { kind: 'done'; count: number; said?: string }
+  /** `archived`: the change moved items into the archive; the first of them. */
+  | { kind: 'done'; count: number; said?: string; archived?: string }
   /** Undo wrote the rows back. */
   | { kind: 'undone'; count: number }
   /** The server refused the undo (an item changed since) and wrote nothing. */
-  | { kind: 'undo-refused'; failures: readonly BatchFailure[] }
+  /** `still`: the server confirmed that the items of the Archive that was to be undone are still archived. */
+  | { kind: 'undo-refused'; failures: readonly BatchFailure[]; still?: string }
   /** The server refused the call and wrote nothing. `again`: a refusal is a conflict, so repeating the action on the current rows may work. */
   | { kind: 'refused'; failures: readonly BatchFailure[]; again: boolean }
   /** A write failed after `changed` items were written: it stopped at `stoppedAt`; `notChanged` items (that one, unless the server wrote its own file, and the rest) are as they were. */
@@ -173,11 +175,14 @@ export const failureText = (failure: BatchFailure) =>
       ? `A file with its name is in the way: ${failure.takenPath}. Rename or remove that file, then try again.`
       : withoutAdvice(failure.message);
 
+/** `failureText` of an Undo: the person opened nothing, the item changed since the change that was to be undone. */
+export const undoFailureText = (failure: BatchFailure) => (failure.code === 'CONFLICT' ? 'It changed since.' : failureText(failure));
+
 /** The one text of several refusals that are all alike, else `null`. */
-export function sharedFailure(failures: readonly BatchFailure[]): string | null {
+export function sharedFailure(failures: readonly BatchFailure[], text = failureText): string | null {
   if (failures.length < 2) return null;
-  const text = failureText(failures[0]!);
-  return failures.every((failure) => failureText(failure) === text) ? text : null;
+  const first = text(failures[0]!);
+  return failures.every((failure) => text(failure) === first) ? first : null;
 }
 
 /** What a pick of a value does to the checked items: how many it changes and, when some have it, how many already do. */

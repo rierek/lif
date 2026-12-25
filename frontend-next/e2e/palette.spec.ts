@@ -265,7 +265,7 @@ test.describe('command palette', () => {
     await field(page).fill('theme');
     await expect(said('5 results')).toHaveCount(1);
     await field(page).fill('zzzz');
-    await expect(said('Nothing matches “zzzz”.')).toHaveCount(1);
+    await expect(said('No item outside the archive matches “zzzz”.')).toHaveCount(1);
     await page.route(
       (url) => itemIdsSearch(url, null) === 'slow',
       () => {}

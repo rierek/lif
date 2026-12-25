@@ -139,7 +139,7 @@ export function ItemContent({ id, nav, detail }: ItemContentProps) {
             <DescriptionList>
               {item?.implicitStatus && (
                 <DescriptionItem label="Inherited" testId="implicit-status">
-                  {item.implicitStatus} from {implicit?.title ?? item.implicitStatusFrom}
+                  {item.implicitStatus} from {implicit?.title ?? (item.implicitStatusFrom === parent?.id ? parentTitle : undefined) ?? item.implicitStatusFrom}
                 </DescriptionItem>
               )}
               {row?.parentId && parent && (

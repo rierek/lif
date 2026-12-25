@@ -113,9 +113,9 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     }
   };
   const router = useRouter();
-  const openSaid = (item: string | undefined) => {
+  const openSaid = (open: NonNullable<Said['open']>) => {
     setSaid(null);
-    void router.navigate(item ? { to: '.', ...openStep(latest.current.path, item) } : { to: '/archive' });
+    void router.navigate('item' in open ? { to: '.', ...openStep(latest.current.path, open.item) } : { to: '/archive', state: { reveal: open.reveal } });
   };
 
   const ran = useRef<ItemAsk>(undefined);
@@ -157,7 +157,7 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
           key={said.count}
           message={said.message}
           detail={said.detail}
-          action={said.open && { label: said.open.label, onClick: () => openSaid(said.open!.item) }}
+          action={said.open && { label: said.open.label, onClick: () => openSaid(said.open!) }}
           onUndo={said.undo && (() => void undo())}
           undoing={undoing}
           onDismiss={() => setSaid(null)}

@@ -1,3 +1,4 @@
+import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
 import { FoundNothing } from '@/components/find/found-nothing';
@@ -14,6 +15,13 @@ import { useOrderConfig } from '@/lib/use-order-config';
 import { useReturnFocus } from '@/lib/use-return-focus';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** The item whose row the Archive view marks and focuses when it opens (`Open archive`). */
+    reveal?: string;
+  }
+}
 
 export interface ArchiveCount {
   /** The rows the view shows. */
@@ -61,6 +69,22 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
   }, [all, found, state.sort, searching, config]);
   useEffect(() => onCount({ rows, total: all.size, all }), [rows, all, onCount]);
   useReturnFocus(itemId, held);
+  // "Open archive" names the row just archived: it is marked, which scrolls the list to it, and takes the focus once it is drawn.
+  const reveal = useRouterState({ select: (s) => s.location.state.reveal });
+  const there = reveal !== undefined && all.has(reveal);
+  useEffect(() => {
+    if (!there) return;
+    let frame = 0;
+    const focus = (tries: number) => {
+      frame = requestAnimationFrame(() => {
+        const row = document.querySelector(`[data-archive-view] [data-id="${CSS.escape(reveal)}"]`)?.closest('tr');
+        if (row) row.focus();
+        else if (tries > 0) focus(tries - 1);
+      });
+    };
+    focus(60);
+    return () => cancelAnimationFrame(frame);
+  }, [there, reveal]);
   // Who has a child, archived or not: the menu offers its waves then.
   const parents = useMemo(() => new Set([...all.values(), ...live.values()].map((row) => row.parentId)), [all, live]);
   const actions = (row: Row) =>
@@ -93,7 +117,7 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
             <EmptyState title="No archived items" message="Finished items you archive are kept here." />
           )
         }
-        selected={itemId}
+        selected={itemId ?? reveal ?? null}
         onOpen={onOpen}
         checked={checked}
         onCheckedChange={onCheckedChange}

@@ -27,7 +27,7 @@ flowchart LR
   BulkArchiveButton["BulkArchiveButton (Molecule)"]
   BulkArchiveButton -->|"unarchive=true"| ArchiveBar
   BulkPanel["BulkPanel (Molecule)"]
-  BulkPanel --> ArchiveBar
+  BulkPanel -->|"reasonInLine=true"| ArchiveBar
   Items["Items (Page)"]
   ArchiveBar --> Items
   classDef self stroke-width:3px

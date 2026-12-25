@@ -17,15 +17,22 @@ interface FoundNothingProps {
   total: number;
   /** Applies the view without the search, or without the filters (the one button). */
   onChange: (state: DataViewState) => void;
+  /** With this, a search that found nothing also offers to search the archive for the same text. */
+  onSearchArchive?: (text: string) => void;
 }
 
-export function FoundNothing({ state, total, onChange }: FoundNothingProps) {
+export function FoundNothing({ state, total, onChange, onSearchArchive }: FoundNothingProps) {
   const { view, changed, open } = useOpenView();
   const text = state.search.trim();
   const items = `${total} ${total === 1 ? 'item' : 'items'}`;
   const clearSearch = (
     <Button appearance="outline" data-testid="clear-search" onClick={() => onChange({ ...state, search: '' })}>
       Clear search
+    </Button>
+  );
+  const searchArchive = text !== '' && onSearchArchive && (
+    <Button appearance="outline" onClick={() => onSearchArchive(text)}>
+      Search the archive
     </Button>
   );
   if (view) {
@@ -61,8 +68,11 @@ export function FoundNothing({ state, total, onChange }: FoundNothingProps) {
       title="No items found"
       message={text === '' ? `Nothing in ${items} matches the filters.` : <>Nothing in {items} matches <q className="font-semibold">{text}</q>.</>}
       actions={
-        text !== '' ? (
-          clearSearch
+          text !== '' ? (
+          <>
+            {clearSearch}
+            {searchArchive}
+          </>
         ) : (
           <Button appearance="outline" data-testid="found-nothing-clear-filters" onClick={() => onChange(clearFilters(state))}>
             Clear all

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ItemStateDocument } from '@/graphql/writes/generated';
+import { client } from '@/lib/client';
 import { liveStore, type Row } from '@/lib/live-store';
 import { BatchError, type ItemChange } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
@@ -107,7 +109,8 @@ export function useBulkRun(rows: readonly Row[]) {
       const wrote = await mutator.updateItems(changes);
       keep(changes, wrote);
       remember(wrote);
-      setOutcome({ kind: 'done', count: wrote.length, said: said?.(wrote.length), created });
+      const archived = changes.find((change) => change.patch.archived === true)?.id;
+      setOutcome({ kind: 'done', count: wrote.length, said: said?.(wrote.length), created, archived });
     } catch (error) {
       forget(error);
       if (error instanceof BatchError && error.written.length > 0) keep(changes, remember(error.written));
@@ -170,7 +173,21 @@ export function useBulkRun(rows: readonly Row[]) {
       forget(error);
       // A refusal or a stop ends the undo for good: the items are not as the change left them. A lost connection may be tried again.
       if (error instanceof BatchError) setUndoable(null);
-      setOutcome({ ...undoOutcome(error), created });
+      const failed = undoOutcome(error);
+      // A refused Undo of an Archive: where the items are is said only when none is in the list and the server confirms the named ones.
+      if (failed.kind === 'undo-refused' && changes.every((change) => change.patch.archived === false)) {
+        const live = liveStore.getSnapshot().rows;
+        const archived = await Promise.all(
+          failed.failures.map(({ id }) =>
+            client
+              .query(ItemStateDocument, { id }, { requestPolicy: 'network-only' })
+              .toPromise()
+              .then((answer) => answer.data?.item?.archived === true)
+          )
+        );
+        if (archived.every(Boolean) && !changes.some((change) => live.has(change.id))) failed.still = changes.length === 1 ? 'It is still archived.' : 'They are still archived.';
+      }
+      setOutcome({ ...failed, created });
     } finally {
       setBusy(false);
     }

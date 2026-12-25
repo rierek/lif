@@ -27,7 +27,7 @@ export function orderHits(hits: readonly Row[], text: string): Row[] {
 }
 
 /** 0: the text is the item's ID; 1: the title holds every typed word; 2: a weak hit, found somewhere else in the item. */
-export function hitRank({ id, title }: Row, text: string): 0 | 1 | 2 {
+export function hitRank({ id, title }: Pick<Row, 'id' | 'title'>, text: string): 0 | 1 | 2 {
   const typed = text.trim().toLowerCase();
   return id.toLowerCase() === typed || id.toLowerCase().endsWith(`-${typed}`) ? 0 : matches(text, title) ? 1 : 2;
 }

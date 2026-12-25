@@ -19,8 +19,8 @@ export interface Said {
   message: string;
   /** A second line under it: the path of a file in the way. */
   detail?: string;
-  /** A way to look at what the message speaks of: the item `item` in its drawer, without one the Archive view. */
-  open?: { label: 'Open' | 'Open archive'; item?: string };
+  /** A way to look at what the message speaks of: the item `item` in its drawer, or the Archive view at the row of `reveal`. */
+  open?: { label: 'Open'; item: string } | { label: 'Open archive'; reveal: string };
   undo?: () => Promise<Said>;
 }
 
@@ -72,7 +72,7 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
     const what = done === 'Restored' && archived ? `Archived ${of} again` : `${done} ${of}`;
     return {
       message: `${what}.${rest}`,
-      open: done === 'Archived' ? { label: 'Open archive' } : undefined,
+      open: done === 'Archived' ? { label: 'Open archive', reveal: now[0]!.id } : undefined,
       undo: done === 'Restored' ? undefined : () => move(now, !archived, 'Restored')
     };
   };

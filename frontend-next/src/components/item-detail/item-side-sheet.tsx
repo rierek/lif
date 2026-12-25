@@ -259,8 +259,8 @@ export function ItemSideSheet({ id, actions, edit, onEditingChange, onItemOff, c
                 {archived && moveButton}
               </Stack>
               {archived && <Text variant="description">Archived. Unarchive it to change it.</Text>}
-              {/* Touch has no hover: on a phone the reason of the grey button stands under it. */}
-              {!sheet.docked && move?.disabled && <Text variant="description">{move.disabled}</Text>}
+              {/* Touch has no hover: the reason of the grey button stands under it on a phone and on every other touch screen. */}
+              {move?.disabled && (!sheet.docked || window.matchMedia('(pointer: coarse)').matches) && <Text variant="description">{move.disabled}</Text>}
             </Stack>
           ))
         }

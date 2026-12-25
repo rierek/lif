@@ -20,6 +20,7 @@ import { ARCHIVED_REASON, interaction, type ActionTarget, type InteractionId } f
 import type { NewItemStart } from '@/lib/new-item';
 import { byName, hitRank, matches, orderHits, parseAdd } from '@/lib/palette';
 import { useArchivedTarget } from '@/lib/use-archived-target';
+import { fetchEveryItemId } from '@/lib/item-ids';
 import { childAllowed, startNewItem } from '@/lib/start-new-item';
 import { openSearch, sameList } from '@/lib/saved-views';
 import { openStep } from '@/lib/use-item-sheet';
@@ -132,6 +133,8 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const workflow = useWorkflow();
   const location = useRouterState({ select: (state) => state.location });
   const onItems = location.pathname.endsWith('/items');
+  // The Archive view is the items page with another body: its drawer, edit form and search field work as there.
+  const onPage = onItems || location.pathname.endsWith('/archive');
   const search = location.search as Parameters<typeof readPage>[0] & { item?: readonly string[] };
   const { rows } = useSnapshot();
   const connection = useConnectionState();
@@ -155,15 +158,11 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   // "add:" shows its one create row alone: the server is not asked.
   const add = step ? null : parseAdd(text);
   const query = step || !ask.open || add ? '' : text.trim();
-  const found = useItemSearch(query ? { search: query } : undefined);
-  // No strong hit among the live items: the text may be of an archived one. One word can be its ID, which only the server knows.
-  const weak = query !== '' && found.key === searchKey({ search: query }) && !found.ids.some((id) => {
-    const row = rows.get(id);
-    return row !== undefined && hitRank(row, query) < 2;
-  });
-  const asArchivedId = useArchivedTarget(weak && !/\s/.test(query) ? query : '');
-  // Until that answer is there, no hit of another item is one Enter away.
-  const checking = weak && !/\s/.test(query) && asArchivedId.line === 'Loading';
+  // The archived items are in the answer too: the rows below leave them out, but the one whose ID is the text is shown.
+  const found = useItemSearch(query ? { search: query } : undefined, fetchEveryItemId);
+  /** The hit whose ID is the text (any letter case) and that no list holds: an archived item, or one still on its way. */
+  const unlisted = (ids: readonly string[], text: string) => ids.find((id) => !rows.has(id) && hitRank({ id, title: '' }, text) === 0);
+  const exact = useArchivedTarget((found.text === query && unlisted(found.ids, query)) || '');
   const [message, setMessage] = useState<(Said & { count: number }) | null>(null);
   const tell = useCallback((next: Said) => setMessage((last) => ({ ...next, count: (last?.count ?? 0) + 1 })), []);
   const [asked, setAsked] = useState<ItemAsk | null>(null);
@@ -196,7 +195,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     step: themeStep || target.kind === 'selection' ? null : step,
     setStep,
     // On a phone an item's drawer covers the list and stays open: the focus goes there.
-    focusMain: phone && onItems && search.item?.length ? focusDrawer : focusMain,
+    focusMain: phone && onPage && search.item?.length ? focusDrawer : focusMain,
     close,
     leave: go,
     ask: (kind, id, title) => {
@@ -205,6 +204,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     },
     say: tell,
     onItems,
+    onPage,
     search,
     phone
   });
@@ -221,9 +221,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const item = target.kind === 'selection' ? many : single;
   const openItem = (id: string) =>
     // Its drawer is open already: nothing to navigate, the focus goes into it.
-    onItems && search.item?.at(-1) === id
+    onPage && search.item?.at(-1) === id
       ? go(() => {}, focusDrawer)
-      : go(() => navigate(onItems ? { to: '.', ...openStep(search.item ?? [], id) } : { to: '/items', ...openStep([], id) }));
+      : go(() => navigate(onPage ? { to: '.', ...openStep(search.item ?? [], id) } : { to: '/items', ...openStep([], id) }));
 
   const action = (id: InteractionId, glyph: Glyph, onRun: () => void, more?: Partial<Entry>): Entry => {
     const entry = interaction(id);
@@ -242,7 +242,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     ...(view && view !== 'roadmap' ? [action('go.as-roadmap', Map, switchView('roadmap'))] : []),
     ...(view && view !== 'list' ? [action('go.as-list', Table2, switchView('list'))] : []),
     ...(view !== 'waves' && scoped ? [action('go.as-waves', Waves, switchView('waves'))] : []),
-    ...(onItems ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
+    ...(onPage ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
     ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),
     action('go.archive', Archive, () => go(() => navigate({ to: '/archive' }), focusMain)),
@@ -271,7 +271,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     () => start(aimed!.id),
     childVerdict === true
       ? // `c` acts on the open item only: no hint when the palette aims at a row.
-        { keyHint: onItems && search.item?.at(-1) === aimed!.id ? interaction('item.create').keys![0] : undefined }
+        { keyHint: onPage && search.item?.at(-1) === aimed!.id ? interaction('item.create').keys![0] : undefined }
       : { off: childVerdict, keyHint: undefined, hold: true }
   );
   const createRows = aimed ? [newItemRow, childRow] : [newItemRow];
@@ -359,7 +359,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
         </>
       ),
       // Hits of the text before stay in sight until the answer is there, and cannot be opened.
-      waiting: !fresh || checking,
+      waiting: !fresh,
       onRun: () => openItem(hit.id)
     }));
     if (hits.length > SHOWN) {
@@ -373,36 +373,49 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       ...(foundViews.length ? [{ id: 'views', heading: 'Views', rows: foundViews }] : []),
       ...(items.length || !fresh || found.error !== undefined ? [{ id: 'items', heading, note, rows: items }] : [])
     ];
-    if (!groups.length) {
-      empty = `Nothing matches “${query}”.`;
-      // The text as the title of a new item.
-      groups = [{ id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff, { title: query })] }];
-    }
-    if (weak && !checking) {
-      const search = viewToSearch({ ...searchToView({}, phone), search: query }, phone, {});
-      const offer = {
-        id: 'archive',
-        heading: 'Archive',
-        rows: [{ id: 'search.archive', name: `Search the archive for “${query}”`, icon: <Icon glyph={Archive} />, onRun: () => go(() => navigate({ to: '/archive', search }), focusMain) }]
+    // The archive is not searched here: the way to search it stands for every text.
+    const search = viewToSearch({ ...searchToView({}, phone), search: query }, phone, {});
+    const archive = {
+      id: 'archive',
+      heading: 'Archive',
+      rows: [{ id: 'search.archive', name: `Search the archive for “${query}”`, icon: <Icon glyph={Archive} />, onRun: () => go(() => navigate({ to: '/archive', search }), focusMain) }]
+    };
+    const named = fresh ? exact.item : undefined;
+    if (named) {
+      const row: CommandPaletteRow = {
+        id: `item:${named.id}`,
+        name: named.title,
+        icon: <Icon glyph={Archive} />,
+        meta: (
+          <>
+            {!phone && <Text variant="meta">{named.id}</Text>}
+            <StatusLabel status={named.status} />
+          </>
+        ),
+        onRun: () => openItem(named.id)
       };
-      // The ID of an archived item: nothing else may stand where Enter goes. Else the hits and actions come first.
-      groups = asArchivedId.item ? [offer, ...groups] : [...groups, offer];
-    }
-    if (!fresh || checking) result = 'Searching';
+      groups = [{ id: 'archived', heading: 'Archived item', rows: [row] }, ...groups, archive];
+    } else if (!groups.length) {
+      // Nothing live: the text may be of an archived item, so Enter searches there before it starts a new one with this title.
+      empty = `No item outside the archive matches “${query}”.`;
+      groups = [archive, { id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff, { title: query })] }];
+    } else if (fresh) groups = [...groups, archive];
+    if (!fresh) result = 'Searching';
     else if (note !== undefined) result = note;
-    else if (!empty) result = count(actions.length + foundViews.length + hits.length, 'result');
+    else if (!empty) result = count(actions.length + foundViews.length + hits.length + (named ? 1 : 0), 'result');
   }
   const said = useAfterPause(ask.open ? result : '');
 
   useEffect(() => {
     if (!waiting.current || !query || found.text !== query) return;
     waiting.current = false;
-    const first = orderHits(
-      found.ids.flatMap((id) => rows.get(id) ?? []),
-      found.text
-    )[0];
-    // Something written like an ID that no live item has may be an archived one: the person picks.
-    if (first && (hitRank(first, query) < 2 || !/^\S+-\S+$/.test(query))) openItem(first.id);
+    const first =
+      unlisted(found.ids, found.text) ??
+      orderHits(
+        found.ids.flatMap((id) => rows.get(id) ?? []),
+        found.text
+      )[0]?.id;
+    if (first) openItem(first);
   }, [found]); // eslint-disable-line react-hooks/exhaustive-deps -- on each answer
 
   return (

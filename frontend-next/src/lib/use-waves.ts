@@ -65,5 +65,5 @@ export function useWaves(id: string | null) {
     };
   }, [id, client]);
   const current = answer && answer.id === id ? answer : undefined;
-  return { data: current?.data, problem: current?.problem, retry: retry.current };
+  return { data: current?.data, problem: current?.problem, retry: () => retry.current() };
 }

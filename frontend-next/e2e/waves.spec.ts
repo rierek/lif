@@ -130,6 +130,7 @@ test.describe('waves on a desktop', () => {
 
     await app.goto(waves('nothing-here'));
     await expect(page.getByRole('heading', { name: 'This item does not exist.' })).toBeVisible();
+    await expect(page.getByTestId('search-error')).toHaveCount(0);
     await expect(page.getByRole('combobox')).toBeVisible();
 
     await app.goto(waves(ids.chairs));

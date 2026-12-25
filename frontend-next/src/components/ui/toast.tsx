@@ -124,17 +124,20 @@ export function Toast({ message, detail, action, onUndo, undoing = false, waits 
           </Text>
         )}
       </div>
-      {action && (
-        <Button appearance="link" size="small" className="pointer-coarse:min-h-11" onClick={action.onClick}>
-          {action.label}
-        </Button>
-      )}
-      {onUndo && (
-        <Button appearance="link" size="small" icon={Undo2} disabled={undoing} className="pointer-coarse:min-h-11" onClick={onUndo}>
-          Undo
-        </Button>
-      )}
-      <Button size="small" icon={X} label="Dismiss" onClick={onDismiss} />
+      {/* One group: where they do not fit beside the sentence, they go under it together. */}
+      <div className="flex items-center gap-3">
+        {action && (
+          <Button appearance="link" size="small" className="pointer-coarse:min-h-11" onClick={action.onClick}>
+            {action.label}
+          </Button>
+        )}
+        {onUndo && (
+          <Button appearance="link" size="small" icon={Undo2} disabled={undoing} className="pointer-coarse:min-h-11" onClick={onUndo}>
+            Undo
+          </Button>
+        )}
+        <Button size="small" icon={X} label="Dismiss" onClick={onDismiss} />
+      </div>
     </div>
   );
   return region ? createPortal(shown, region) : shown;

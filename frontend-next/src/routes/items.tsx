@@ -229,7 +229,7 @@ export function ItemsPage() {
         <Stack gap={3}>
           {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
           {archive ? (
-            <PageHeader title="Archive" />
+            <PageHeader title="Archive" keepTitle />
           ) : (
             <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle end={newButton} />}>
               <SavedViewHeader narrow={narrow} end={newButton} />

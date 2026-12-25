@@ -21,6 +21,17 @@ Review the [Releases](../../releases/) pages for the version you are upgrading t
 
 Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.23 changes are the latest; the 0.15 changes are the next newest; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
 
+### lif-serve signs in each browser (0.23)
+
+Only for a server that asks for the access token (`--require-token`, `--public-url`, `--host`).
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| the cookie `lif_token_<port>` held the access token | each browser has a session of its own; the old cookie does not count | Sign in once more in every browser, with the printed address or the token on the sign-in page. |
+| `?token=<token>` worked on every path and method | it signs a browser in on a page (GET); `/api/`, WebSockets and other methods answer 401 | A script sends `Authorization: Bearer <token>`. |
+| a browser without a sign-in got the text of a 401 | it gets the sign-in page with status 200; a request that does not accept `text/html` still gets 401 | A script that checks the status sends no `Accept: text/html`. |
+| any page could show lif in a frame | the new web UI refuses to be framed | Open lif in a tab of its own. |
+
 ### itemChanged and archived items (0.23)
 
 | Old form | New form | Migration step |

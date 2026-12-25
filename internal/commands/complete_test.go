@@ -3,7 +3,6 @@ package commands
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -129,6 +128,7 @@ func TestCompleteJSONOutput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 
 	oldStdout := os.Stdout
 	os.Stdout = w
@@ -141,7 +141,7 @@ func TestCompleteJSONOutput(t *testing.T) {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
 
-	captured, err := io.ReadAll(r)
+	captured, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}
@@ -221,6 +221,7 @@ func TestCompleteUnderPolicyWithoutCommitFails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 
@@ -231,7 +232,7 @@ func TestCompleteUnderPolicyWithoutCommitFails(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
-	captured, err := io.ReadAll(r)
+	captured, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}
@@ -332,6 +333,7 @@ func captureCompleteStdout(t *testing.T, fn func()) []byte {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	orig := os.Stdout
 	os.Stdout = w
 	fn()
@@ -339,7 +341,7 @@ func captureCompleteStdout(t *testing.T, fn func()) []byte {
 	if err := w.Close(); err != nil {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
-	data, err := io.ReadAll(r)
+	data, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}

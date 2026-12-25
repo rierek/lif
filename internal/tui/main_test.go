@@ -3,6 +3,8 @@ package tui
 import (
 	"os"
 	"testing"
+
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // The box-form detail is the product default; the pre-existing suite asserts
@@ -13,5 +15,5 @@ func TestMain(m *testing.M) {
 	// Colours and glyphs come from the config: start every run with the
 	// built-in defaults applied, as tests that reset via applyRepoConfig(nil) do.
 	applyRepoConfig(nil)
-	os.Exit(m.Run())
+	os.Exit(testhome.Run(m))
 }

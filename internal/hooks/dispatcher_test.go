@@ -1,13 +1,13 @@
 package hooks
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/itemgraph"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 func TestNilDispatcherDoesNothing(t *testing.T) {
@@ -118,7 +118,7 @@ func TestUnsetHomeIsNoError(t *testing.T) {
 		hooksOf(
 			hook("g", "stage: before", "event: [updated]", "run: t"),
 			hook("a", "event: [updated]", "run: t")))
-	os.Unsetenv("HOME") // t.Setenv in newProj restores it
+	testhome.Unset(t)
 
 	if ran, err := p.d.Gate(toProgress()); ran || err != nil {
 		t.Errorf("Gate = %v, %v; want false, nil", ran, err)

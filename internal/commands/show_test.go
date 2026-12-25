@@ -2,7 +2,6 @@ package commands
 
 import (
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -191,6 +190,7 @@ func TestShowCmdNonTTYWiring(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 
@@ -200,7 +200,7 @@ func TestShowCmdNonTTYWiring(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
-	captured, err := io.ReadAll(r)
+	captured, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}
@@ -879,12 +879,13 @@ func TestTableForcesTheGridOffATerminal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 	runErr := showCmd.RunE(showCmd, []string{b.ID})
 	os.Stdout = oldStdout
 	w.Close()
-	captured, _ := io.ReadAll(r)
+	captured, _ := drained()
 	if runErr != nil {
 		t.Fatalf("showCmd.RunE() error = %v", runErr)
 	}
@@ -1496,12 +1497,13 @@ func TestTableCommandSharesTheColumnAcrossIDs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 	runErr := showCmd.RunE(showCmd, []string{rich.ID, plain.ID})
 	os.Stdout = oldStdout
 	w.Close()
-	captured, _ := io.ReadAll(r)
+	captured, _ := drained()
 	if runErr != nil {
 		t.Fatalf("showCmd.RunE() error = %v", runErr)
 	}
@@ -1687,12 +1689,13 @@ func runShowCommand(t *testing.T, args []string, setFlags func()) string {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 	runErr := showCmd.RunE(showCmd, args)
 	os.Stdout = oldStdout
 	w.Close()
-	captured, _ := io.ReadAll(r)
+	captured, _ := drained()
 	if runErr != nil {
 		t.Fatalf("showCmd.RunE() error = %v", runErr)
 	}

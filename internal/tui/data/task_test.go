@@ -10,13 +10,14 @@ import (
 	"testing"
 
 	"github.com/rierek/lif/internal/tasks"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // taskRepo is a repo whose config carries the given YAML after the base
 // config. HOME is isolated so no global tasks leak in.
 func taskRepo(t *testing.T, extra string) *Store {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	repo := newTestRepo(t)
 	if err := os.WriteFile(filepath.Join(repo, ".lif.yml"), []byte(testLifYML+extra), 0o644); err != nil {
 		t.Fatal(err)

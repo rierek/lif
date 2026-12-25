@@ -16,6 +16,8 @@ func initTestRepo(t *testing.T) string {
 		{"git", "init", "-b", "main"},
 		{"git", "config", "user.email", "test@test.com"},
 		{"git", "config", "user.name", "Test"},
+		// Git for Windows turns autocrlf on, which checks files out with CRLF.
+		{"git", "config", "core.autocrlf", "false"},
 		{"git", "commit", "--allow-empty", "-m", "initial"},
 	}
 

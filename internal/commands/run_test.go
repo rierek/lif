@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/rierek/lif/internal/tasks"
+	"github.com/rierek/lif/pkg/testhome"
 	"github.com/spf13/cobra"
 )
 
@@ -37,7 +38,7 @@ func runEnv(t *testing.T, project, global string) string {
 		writeFixtureFile(t, filepath.Join(homeDir, ".lif", "tasks.yml"), global)
 	}
 	t.Chdir(projectDir)
-	t.Setenv("HOME", homeDir)
+	testhome.Set(t, homeDir)
 	neutralizeStoreEnv(t)
 	return projectDir
 }

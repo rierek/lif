@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -176,6 +177,9 @@ func denyDir(t *testing.T, dir string, mode os.FileMode) {
 	t.Helper()
 	if os.Geteuid() == 0 {
 		t.Skip("permission bits do not bind root")
+	}
+	if fi, err := os.Stat(dir); err == nil && fi.IsDir() && runtime.GOOS == "windows" {
+		t.Skip("Windows ignores the read-only bit on directories")
 	}
 	if err := os.Chmod(dir, mode); err != nil {
 		t.Fatal(err)

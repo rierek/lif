@@ -75,6 +75,37 @@ test.describe('link editors', () => {
     await expect.poll(metaOf(lif, other)).not.toContain('blocked_by');
   });
 
+  test('one Save turns a link around, also one only the other file declares', async ({ lif, app }) => {
+    const id = await lif.create('Turned here', { status: 'todo' });
+    const other = await lif.create('Turned there', { status: 'todo' });
+    lif.run(['update', other, '--blocking', id]);
+    await edit(app, id, 'Turned here');
+    await group(app, 'Blocked by').getByRole('button', { name: 'Remove link to Turned there' }).click();
+    await pick(app, 'Blocking', 'Turned there');
+    await save(app).click();
+
+    await expect(read(app, 'Blocking')).toContainText('Turned there');
+    await expect(app.items.drawer().getByText('Not blocked by anything')).toBeVisible();
+    await expect.poll(metaOf(lif, other)).not.toContain('blocking:');
+    expect(metaOf(lif, id)()).toContain('blocking:');
+  });
+
+  test('a blocker archived meanwhile is not listed, as in the read view, and Save leaves it in the file', async ({ lif, app }) => {
+    const id = await lif.create('Keeps the old link', { status: 'todo' });
+    const old = await lif.create('Old blocker', { status: 'completed' });
+    lif.run(['update', id, '--blocked-by', old]);
+    lif.run(['archive']);
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawer().getByText('Not blocked by anything')).toBeVisible();
+    await app.edit.pencil().click();
+    await expect(add(app, 'Blocked by')).toBeEnabled();
+    await expect(group(app, 'Blocked by').getByTestId('link-entry')).toHaveCount(0);
+    await app.edit.title().fill('Keeps the old link, renamed');
+    await save(app).click();
+    await expect.poll(metaOf(lif, id)).toContain('renamed');
+    expect(metaOf(lif, id)()).toContain(old);
+  });
+
   test('a cycle is refused: the message stands under the field, the change stays', async ({ lif, app }) => {
     const id = await lif.create('Cycle end', { status: 'todo' });
     const first = await lif.create('Cycle start', { status: 'todo' });
@@ -86,8 +117,8 @@ test.describe('link editors', () => {
     await expect(group(app, 'Blocking')).toContainText('would create cycle');
     await expect(group(app, 'Blocking').getByRole('button', { name: 'Remove link to Cycle start' })).toBeVisible();
     expect(metaOf(lif, id)()).not.toContain('blocking:');
-    // Without the added link the message has no place left under the field.
+    // Without the added link the message goes, under the field and above it.
     await group(app, 'Blocking').getByRole('button', { name: 'Remove link to Cycle start' }).click();
-    await expect(group(app, 'Blocking')).not.toContainText('would create cycle');
+    await expect(app.edit.form()).not.toContainText('would create cycle');
   });
 });

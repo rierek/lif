@@ -15,7 +15,7 @@ export interface LinkSource {
   item?: string;
   /** The links the server knows of, whichever file declares them; `null` while they load. A new item has empty lists. */
   stored: { blockedBy: readonly Ref[]; blockedItems: readonly Ref[] } | null;
-  /** The links the item's own file lists. */
+  /** The links the item's own file lists, the ones the answer does not name yet included. */
   own?: Pick<Row, 'blockedByIds' | 'blockingIds'>;
   /** The changes of the form. */
   pending: ItemPatch;
@@ -29,7 +29,10 @@ export interface LinkSource {
 
 function entries(refs: readonly Ref[], own: readonly string[], added: ItemPatch['addBlocking'], removed: ItemPatch['removeBlocking'], rows: ReadonlyMap<string, Row>): RelationEntry[] {
   const titles = new Map(refs.map((ref) => [ref.id, ref.title]));
-  return [...new Set([...titles.keys(), ...own, ...(added ?? [])])].map((id) => ({
+  // A link of the own file stands before the answer that names it, unless the store has no row for it: an item archived meanwhile is
+  // not in the read view either. Save sends only what the person added or removed, so an unlisted link stays in the file.
+  const fresh = own.filter((id) => rows.has(id));
+  return [...new Set([...titles.keys(), ...fresh, ...(added ?? [])])].map((id) => ({
     id,
     title: rows.get(id)?.title ?? titles.get(id) ?? id,
     ...(removed?.includes(id) && { removed: true })

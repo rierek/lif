@@ -412,6 +412,9 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     change(patch) {
       touch();
       if (patch.parent !== undefined) setNewParent(null);
+      // Taking out a link the server's refusal names takes its message along.
+      const unlinked = [...(patch.removeBlockedBy ?? []), ...(patch.removeBlocking ?? [])];
+      if (unlinked.some((other) => error?.includes(other))) setError(null);
       write.edit(patch);
     },
     createParent(title, type) {

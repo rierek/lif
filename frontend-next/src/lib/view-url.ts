@@ -1,3 +1,4 @@
+import { knownSort } from './order';
 import { FACET_FIELDS, YES } from '@/components/find/item-filter';
 import { decode, encode, type DataViewState, type UrlBase } from '@/components/data-view/data-view';
 
@@ -163,8 +164,8 @@ function cleanFacets(facets: DataViewState['facets']): DataViewState['facets'] {
 }
 
 /**
- * `relevance` was a sort key of the old control and may stand in a saved URL. It is no key any more: a search with no key
- * is in relevance order, so the key is dropped rather than shown as a field it does not name.
+ * A saved or hand-made URL may name a sort key that orders nothing (`relevance` of the old control, a typo, the manual order beside
+ * another key). It is dropped rather than shown, or counted, as a key.
  */
 export const searchToView = (search: ViewSearch, narrow = false): DataViewState => {
   const base = viewBase(narrow);
@@ -173,7 +174,7 @@ export const searchToView = (search: ViewSearch, narrow = false): DataViewState 
   params.delete('hide');
   params.delete('show');
   const state = { ...decode(params.toString(), base), hidden };
-  return { ...state, facets: cleanFacets(withLegacyFlags(state.facets, params)), sort: state.sort.filter((key) => key.id !== 'relevance') };
+  return { ...state, facets: cleanFacets(withLegacyFlags(state.facets, params)), sort: knownSort(state.sort) };
 };
 
 /** `blocked=1` and `blocking=1` were two switches of the bar. An old link still reads: each is now the field of that name set to Yes. */

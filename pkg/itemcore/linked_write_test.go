@@ -33,7 +33,9 @@ func linkedItem(t *testing.T) (core *Core, id, mainFile, worktreeFile string) {
 	mainFile = filepath.Join(core.Root(), b.Path)
 	worktreeFile = filepath.Join(dir, b.Path)
 	writeAfter(t, mainFile, worktreeFile, "text of the worktree\n")
-	core.loadWorktreeItemsInitial(&worktreeWatcher{worktreePath: wt, itemsDir: dir})
+	core.mu.Lock()
+	core.overlayWorktreeLocked(&worktreeWatcher{worktreePath: wt, itemsDir: dir}, nil)
+	core.mu.Unlock()
 	if core.WorktreeForItem(b.ID) != wt {
 		t.Fatal("the item is not linked")
 	}
@@ -208,7 +210,9 @@ func worktreeOnly(t *testing.T, c *Core, dir string) (id, mainFile, worktreeFile
 	if err := os.WriteFile(worktreeFile, []byte("---\ntitle: Only there\nstatus: todo\n---\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c.loadWorktreeItemsInitial(&worktreeWatcher{worktreePath: filepath.Dir(dir), itemsDir: dir})
+	c.mu.Lock()
+	c.overlayWorktreeLocked(&worktreeWatcher{worktreePath: filepath.Dir(dir), itemsDir: dir}, nil)
+	c.mu.Unlock()
 	return id, filepath.Join(c.Root(), name), worktreeFile
 }
 

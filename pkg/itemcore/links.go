@@ -546,8 +546,9 @@ func (c *Core) CheckAllLinks() *LinkCheckResult {
 // Returns the number of links removed.
 func (c *Core) RemoveLinksTo(targetID string) (int, error) {
 	c.mu.Lock()
+	events := c.dropGoneWorktreesLocked()
 	n, err := c.removeLinksToLocked(targetID)
-	events := c.takeVanishedLocked()
+	events = append(events, c.takeVanishedLocked()...)
 	c.mu.Unlock()
 	c.fanOut(events)
 	return n, err
@@ -656,8 +657,7 @@ func RenamedAwayIDs(items []*item.Item, prefixes []string) map[string]string {
 // self-references. A link to an ID that a file renamed by hand still records
 // is kept (see RenamedAwayIDs). Returns the number of issues fixed.
 func (c *Core) FixBrokenLinks() (int, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	away := RenamedAwayIDs(c.allItemsLocked(), c.config.AllowedPrefixes())
 	dangles := func(id string) bool {

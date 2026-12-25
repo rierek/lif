@@ -379,8 +379,9 @@ func exists(path string) bool {
 // nothing, when the old path or the ID is in use.
 func (c *Core) Restore(id string) (*item.Item, []RemovedLink, error) {
 	c.mu.Lock()
+	events := c.dropGoneWorktreesLocked()
 	b, notRestored, err := c.restoreLocked(id)
-	events := c.takeVanishedLocked()
+	events = append(events, c.takeVanishedLocked()...)
 	if err != nil {
 		c.mu.Unlock()
 		c.fanOut(events)

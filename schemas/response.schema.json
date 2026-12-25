@@ -82,14 +82,14 @@
             "type": "string"
           },
           "type": "array",
-          "description": "AllBlockedBy is in show answers only: the IDs of the direct blockers, stored on this item or on the blocker."
+          "description": "AllBlockedBy is in the answers of show, and of start with one ID: the IDs of the direct blockers, stored on this item or on the blocker."
         },
         "all_blocking": {
           "items": {
             "type": "string"
           },
           "type": "array",
-          "description": "AllBlocking is in show answers only: the IDs of the items it blocks directly, stored on either item."
+          "description": "AllBlocking is in the answers of show, and of start with one ID: the IDs of the items it blocks directly, stored on either item."
         },
         "warnings": {
           "items": {

@@ -47,9 +47,9 @@ func warnings() []string {
 
 // ItemExtras are the keys that some --json answers add to an item object.
 type ItemExtras struct {
-	// AllBlockedBy is in show answers only: the IDs of the direct blockers, stored on this item or on the blocker.
+	// AllBlockedBy is in the answers of show, and of start with one ID: the IDs of the direct blockers, stored on this item or on the blocker.
 	AllBlockedBy []string `json:"all_blocked_by,omitempty"`
-	// AllBlocking is in show answers only: the IDs of the items it blocks directly, stored on either item.
+	// AllBlocking is in the answers of show, and of start with one ID: the IDs of the items it blocks directly, stored on either item.
 	AllBlocking []string `json:"all_blocking,omitempty"`
 	// Warnings is in the answer of a write when project hooks or gates did not run.
 	Warnings []string `json:"warnings,omitempty"`

@@ -61,13 +61,13 @@ func ApplyFilter(items []*item.Item, filter *model.ItemFilter, core *itemcore.Co
 
 	// Blocking filters
 	if filter.HasBlocking != nil && *filter.HasBlocking {
-		result = filterByHasBlocking(result)
+		result = filterByHasBlocking(result, core)
 	}
 	if filter.BlockingID != nil && *filter.BlockingID != "" {
-		result = filterByBlockingID(result, *filter.BlockingID)
+		result = filterByBlockingID(result, *filter.BlockingID, core)
 	}
 	if filter.NoBlocking != nil && *filter.NoBlocking {
-		result = filterByNoBlocking(result)
+		result = filterByNoBlocking(result, core)
 	}
 	if filter.IsBlocked != nil {
 		if *filter.IsBlocked {
@@ -275,36 +275,42 @@ func filterByParentID(items []*item.Item, parentID string) []*item.Item {
 	return result
 }
 
-// filterByHasBlocking filters items that are blocking other items.
-func filterByHasBlocking(items []*item.Item) []*item.Item {
+// filterByHasBlocking filters items that actively block another item: the
+// item is not completed/scrapped and another item lists it in blocked_by or
+// it lists another item in blocking (same rule as isBlocked).
+func filterByHasBlocking(items []*item.Item, core *itemcore.Core) []*item.Item {
+	blocking := core.ActiveBlocking()
 	var result []*item.Item
 	for _, b := range items {
-		if len(b.Blocking) > 0 {
+		if len(blocking[b.ID]) > 0 {
 			result = append(result, b)
 		}
 	}
 	return result
 }
 
-// filterByBlockingID filters items that are blocking a specific item ID.
-func filterByBlockingID(items []*item.Item, targetID string) []*item.Item {
+// filterByBlockingID filters items that actively block the item targetID
+// (short IDs allowed), in either link direction.
+func filterByBlockingID(items []*item.Item, targetID string, core *itemcore.Core) []*item.Item {
+	if id, ok := core.NormalizeID(targetID); ok {
+		targetID = id
+	}
+	blocking := core.ActiveBlocking()
 	var result []*item.Item
 	for _, b := range items {
-		for _, blocked := range b.Blocking {
-			if blocked == targetID {
-				result = append(result, b)
-				break
-			}
+		if blocking[b.ID][targetID] {
+			result = append(result, b)
 		}
 	}
 	return result
 }
 
-// filterByNoBlocking filters items that aren't blocking other items.
-func filterByNoBlocking(items []*item.Item) []*item.Item {
+// filterByNoBlocking filters items that actively block no item.
+func filterByNoBlocking(items []*item.Item, core *itemcore.Core) []*item.Item {
+	blocking := core.ActiveBlocking()
 	var result []*item.Item
 	for _, b := range items {
-		if len(b.Blocking) == 0 {
+		if len(blocking[b.ID]) == 0 {
 			result = append(result, b)
 		}
 	}
@@ -314,9 +320,10 @@ func filterByNoBlocking(items []*item.Item) []*item.Item {
 // filterByIsBlocked filters items that are blocked by others.
 // An item is considered blocked only if it has active (non-completed, non-scrapped) blockers.
 func filterByIsBlocked(items []*item.Item, core *itemcore.Core) []*item.Item {
+	blocked := core.BlockedIDs()
 	var result []*item.Item
 	for _, b := range items {
-		if core.IsBlocked(b.ID) {
+		if blocked[b.ID] {
 			result = append(result, b)
 		}
 	}
@@ -348,9 +355,10 @@ func filterByIsImplicitlyBlocked(items []*item.Item, core *itemcore.Core) []*ite
 // filterByNotBlocked filters items that are NOT blocked by others.
 // An item is considered not blocked if it has no active (non-completed, non-scrapped) blockers.
 func filterByNotBlocked(items []*item.Item, core *itemcore.Core) []*item.Item {
+	blocked := core.BlockedIDs()
 	var result []*item.Item
 	for _, b := range items {
-		if !core.IsBlocked(b.ID) {
+		if !blocked[b.ID] {
 			result = append(result, b)
 		}
 	}

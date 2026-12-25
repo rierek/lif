@@ -79,7 +79,7 @@ func changedExtras(prev, next map[string]any) []string {
 
 // after hands a written change to the after hooks; without AfterMutation it
 // does nothing. A hook that ran is remembered: its task may have written
-// items behind the back of this process (see beforeUpdate). ran says whether
+// items behind the back of this process (see retryStale). ran says whether
 // a hook task started.
 func (r *CoreResolver) after(m Mutation) (ran bool) {
 	if r.AfterMutation != nil && r.AfterMutation(m) {
@@ -112,55 +112,34 @@ func (r *CoreResolver) afterUpdate(prev, b *item.Item) (ran bool) {
 	return false
 }
 
-// beforeUpdate is the gate point of an update that takes prev to b: all input
-// is applied to b, nothing is written yet. It returns the options for the
-// Core.Update call of the caller, or the error that stops the write.
-//
-// When a hook task ran through this resolver and the caller holds no If-Match,
-// the write also expects the etag that prev was read with. A task that wrote
-// the item meanwhile then makes the write fail with an etag mismatch instead
-// of being overwritten. Only a hook that ran triggers this, never the mere
-// presence of BeforeMutation: an implicit If-Match on every write would
-// satisfy require_if_match and break the batch contract of last write wins.
-// The item that a hook ran for is refreshed (see refreshed), so a write that
-// follows it on the same item sees what the task wrote.
-func (r *CoreResolver) beforeUpdate(prev, b *item.Item, ifMatch *string, opts []itemcore.UpdateOption) ([]itemcore.UpdateOption, error) {
-	if err := r.gate(prev, b, ifMatch, opts); err != nil {
-		return nil, err
-	}
-	if (ifMatch == nil || *ifMatch == "") && r.hooksRan.Load() {
-		// Clip: appending must not write into the backing array of the caller's opts.
-		opts = append(slices.Clip(opts), itemcore.WithExpectedETag(prev.ETag()))
-	}
-	return opts, nil
-}
-
-// gate runs BeforeMutation for the update of prev to b when a watched field
-// changes. The checks that Core.Update makes anyway come first: a gate must
-// not run for a write that would fail with ETagRequiredError,
+// gate is the gate point of an update that takes prev to b: all input is
+// applied to b, nothing is written yet. It runs BeforeMutation when a watched
+// field changes and returns the error that stops the write. ran is true when a
+// gate task started. The checks that Core.Update makes anyway come first: a gate
+// must not run for a write that would fail with ETagRequiredError,
 // ETagMismatchError or PolicyViolationError.
-func (r *CoreResolver) gate(prev, b *item.Item, ifMatch *string, opts []itemcore.UpdateOption) error {
+func (r *CoreResolver) gate(prev, b *item.Item, ifMatch *string, opts []itemcore.UpdateOption) (ran bool, err error) {
 	if r.BeforeMutation == nil {
-		return nil
+		return false, nil
 	}
 	// The extra fields of this call are written inside Core.Update only: the
 	// gate would not see them in b.
 	next := itemcore.PreviewExtras(b, opts...)
 	ch := ChangedFields(prev, next)
 	if len(ch) == 0 {
-		return nil
+		return false, nil
 	}
 	if err := r.validateETag(prev, ifMatch); err != nil { // a stale --if-match must not run a gate task
-		return err
+		return false, err
 	}
 	if slices.Contains(ch, "status") {
 		if missing := itemcore.MissingRequiredFields(next, r.Core.Config().RequiredFieldsFor(next.Status)); len(missing) > 0 {
-			return &itemcore.PolicyViolationError{ItemID: b.ID, Status: next.Status, Missing: missing}
+			return false, &itemcore.PolicyViolationError{ItemID: b.ID, Status: next.Status, Missing: missing}
 		}
 	}
-	ran, err := r.BeforeMutation(Mutation{Event: "updated", Item: next, Prev: prev, Changed: ch})
+	ran, err = r.BeforeMutation(Mutation{Event: "updated", Item: next, Prev: prev, Changed: ch})
 	if ran {
 		r.hooksRan.Store(true)
 	}
-	return err
+	return ran, err
 }

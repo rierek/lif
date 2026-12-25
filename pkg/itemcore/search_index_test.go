@@ -40,6 +40,7 @@ func TestSearchIndexField_OnlyTouchedByKnownSeams(t *testing.T) {
 		// instead of a direct API call. Not a correctness dependency for
 		// any non-search command: errors are logged, never surfaced.
 		"handleChanges":            true,
+		"loadChangedLocked":        true, // the load half of handleChanges
 		"loadWorktreeItemsInitial": true,
 		"handleWorktreeChanges":    true,
 	}

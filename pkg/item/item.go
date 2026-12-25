@@ -661,6 +661,10 @@ func (b *Item) MarshalJSON() ([]byte, error) {
 	})
 }
 
+// ReadETag is the etag of the bytes this item was parsed from or last written
+// as, and "" for an item never backed by a file, where ETag renders one.
+func (b *Item) ReadETag() string { return b.contentETag }
+
 // SetContentETag records the bytes now backing this item, so that ETag keeps
 // reporting the token the write path validates against, and RecordedID the ID
 // those bytes record. Callers that persist a item MUST call this with the

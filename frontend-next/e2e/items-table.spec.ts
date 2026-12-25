@@ -104,6 +104,33 @@ test.describe('items table', () => {
     expect(row - frame).toBeLessThanOrEqual(50);
   });
 
+  test('the head shows the sort, and Then sort by adds to it, also to a key that is no column', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a phone shows two columns');
+    await lif.create('Sorted item', { priority: 'high' });
+    await page.goto(`${lif.baseURL}/items`);
+    const head = (name: string) => page.getByRole('columnheader', { name: new RegExp(`^${name}`) });
+    const menu = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}, column menu`) });
+    const sort = () => new URL(page.url()).searchParams.getAll('sort');
+
+    await menu('Title').click();
+    await page.getByRole('menuitemradio', { name: 'Descending' }).click();
+    await page.keyboard.press('Escape');
+    await expect(head('Title')).toHaveAttribute('aria-sort', 'descending');
+    await expect(menu('Title')).toHaveAccessibleName('Title, column menu, sorted descending');
+
+    await menu('Priority').click();
+    await page.getByRole('menuitem', { name: 'Then sort by this column' }).click();
+    await expect.poll(sort).toEqual(['-title', 'priority']);
+    await expect(menu('Priority')).toHaveAccessibleName('Priority, column menu, sorted ascending, key 2');
+    await expect(head('Title')).toHaveAttribute('aria-sort', 'descending');
+
+    await page.goto(`${lif.baseURL}/items?sort=updated`);
+    await expect(page.getByRole('row', { name: /Sorted item/ })).toBeVisible();
+    await menu('Title').click();
+    await page.getByRole('menuitem', { name: 'Then sort by this column' }).click();
+    await expect.poll(sort).toEqual(['updated', 'title']);
+  });
+
   test('a phone shows status and title without sideways scroll; Columns shows the rest and the table then scrolls inside itself', async ({ page, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone width only');
     await lif.create('Phone item', { status: 'todo', type: 'task' });

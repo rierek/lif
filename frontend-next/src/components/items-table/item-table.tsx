@@ -6,7 +6,6 @@ import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
 import type { ItemAction } from '@/lib/interaction-core';
-import { isOwnSort } from '@/lib/order';
 import { useConnectionState } from '@/lib/use-items';
 import { useNarrowArea } from '@/lib/use-narrow';
 import { GroupLabel } from '@/components/ui/group-label';
@@ -130,11 +129,6 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
   // The folded sections, like the folds of the Roadmap tree: the table keeps them while it is on screen.
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const setFolded = (status: string, folding: boolean) => setCollapsed(folding ? [...collapsed, status] : collapsed.filter((name) => name !== status));
-  // The page orders the rows (`order.ts`) and the table only shows them (`presorted`): else checked rows would be copied in
-  // another order than the one on screen. The head shows the sort where Blocked is among its keys, and none otherwise.
-  const quiet = isOwnSort(state.sort) && !state.sort.some((key) => key.id === 'blocked');
-  const view = useMemo(() => (quiet ? { ...state, sort: [] } : state), [quiet, state]);
-  const change = (next: DataViewState) => onStateChange(quiet && next.sort.length === 0 ? { ...next, sort: state.sort } : next);
   const lines = useMemo(
     // Without any item there is no section either: the table says so instead.
     () => (sections && rows.length > 0 ? buildLines(workflow, rows, collapsed) : rows.map((row): Line => ({ kind: 'item', row }))),
@@ -177,9 +171,10 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         columns={columns}
         rowKey={lineKey}
         rowSurface={(line) => (line.kind === 'section' ? 'group' : undefined)}
-        viewState={view}
-        onViewStateChange={change}
+        viewState={state}
+        onViewStateChange={onStateChange}
         narrowed
+        // The page has ordered the rows (`order.ts`); the heads only show by what.
         presorted
         toolbarRow={false}
         // Under a coarse pointer a row with a box holds its 44 px target.

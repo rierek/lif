@@ -4,7 +4,7 @@ import { archiveItems, moveItem, unarchiveItem } from './item-commands';
 import { holdUntilListed } from './held-back';
 import { commandsRunning, itemOffs } from './item-off';
 import type { Row } from './live-store';
-import { BatchError, ConflictError, NoAnswerError, type ItemChange } from './mutate';
+import { BatchError, ConflictError, NoAnswerError, PartialWriteError, type ItemChange } from './mutate';
 
 const { updateItems, placeItem, state, store, versioned, version } = vi.hoisted(() => ({ versioned: vi.fn(async () => {}), version: vi.fn((): string | undefined => undefined), updateItems: vi.fn(), placeItem: vi.fn(), state: vi.fn(), store: new Map<string, unknown>() }));
 vi.mock('./live-store', () => ({ liveStore: { getSnapshot: () => ({ rows: store }), subscribe: () => () => {} } }));
@@ -221,4 +221,24 @@ it('holds an item until the list has the version its write left', async () => {
   listed();
   expect(await done).toBe('written');
   expect(commandsRunning.size).toBe(0);
+});
+
+describe('a write that landed in part', () => {
+  const config = { statuses: ['todo'], priorities: ['normal'], types: ['task'], defaultPriority: 'normal' };
+  const item = (id: string, order: string) => ({ id, title: id.toUpperCase(), status: 'todo', type: 'task', tags: [], parentId: null, order, etag: `${id}-v1` }) as unknown as Row;
+  beforeEach(() => {
+    store.clear();
+    placeItem.mockReset();
+    for (const row of [item('a', 'a'), item('b', 'b')]) store.set(row.id, row);
+  });
+
+  it.each([
+    new PartialWriteError('b is written, but the index failed', 'server', 'b-v2'),
+    refused('PARTIAL_WRITE', 'b is written, but the index failed', 'b')
+  ])('never says that nothing changed (%#)', async (error) => {
+    placeItem.mockRejectedValue(error);
+    updateItems.mockRejectedValue(error);
+    expect((await moveItem('b', { position: Placement.Up }, config, () => true)).message).toBe('b is written, but the index failed');
+    expect((await archiveItems([beta])).message).toBe('b is written, but the index failed');
+  });
 });

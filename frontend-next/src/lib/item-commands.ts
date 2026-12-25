@@ -8,7 +8,7 @@ import { client } from '@/lib/client';
 import { heldBack, holdUntilListed } from '@/lib/held-back';
 import { commandsRunning } from '@/lib/item-off';
 import { liveStore, type Row } from '@/lib/live-store';
-import { BatchError, ConflictError, NoAnswerError } from '@/lib/mutate';
+import { BatchError, ConflictError, mayBeWritten } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { siblingGroup, type OrderConfig } from '@/lib/order';
 import { shortTitle } from '@/lib/palette';
@@ -82,7 +82,7 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
   try {
     return await moved(await mutator.updateItems(targets.map(({ id, etag }) => ({ id, etag, patch: { archived } }))));
   } catch (error) {
-    if (error instanceof NoAnswerError) return { message: error.message };
+    if (mayBeWritten(error)) return { message: (error as Error).message };
     const failure = error instanceof BatchError ? error.failures[0] : undefined;
     const target = targets.find((target) => target.id === failure?.id) ?? targets[0]!;
     const title = quoted(target.title);
@@ -104,7 +104,8 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
       targets.length === 1 &&
       (await client.query(ItemStateDocument, { id: target.id }, { requestPolicy: 'network-only' }).toPromise()).data?.item?.archived === true;
     return {
-      message: `${taken ? '' : `${no} `}${reason}${still ? ' It is still archived.' : ''}`,
+      // `PARTIAL_WRITE`: the file is written and a later step failed, so the server's reason stands alone.
+      message: `${taken || failure?.code === 'PARTIAL_WRITE' ? '' : `${no} `}${reason}${still ? ' It is still archived.' : ''}`,
       detail: taken,
       open: still ? { label: 'Open', item: target.id } : undefined
     };
@@ -174,14 +175,15 @@ async function place(item: Row, to: { position: Placement; anchorId?: string }, 
       }
     };
   } catch (error) {
-    if (error instanceof NoAnswerError) return { message: error.message };
+    if (mayBeWritten(error)) return { message: (error as Error).message };
     const batch = error instanceof BatchError ? error : undefined;
     const failure = batch?.failures[0];
     const title = quoted(rows.get(failure?.id ?? id)?.title ?? item.title);
     const conflict = failure ? failure.code === 'CONFLICT' : error instanceof ConflictError;
     const reason = !conflict ? withoutAdvice(failure?.message ?? (error as Error).message) : undoes ? `${title} changed since.` : `${title} changed on disk. Try again.`;
-    // Siblings that got a place before the stop keep it: the item has not moved, but something was written.
-    if (batch && batch.written.length > 0) return { message: reason };
+    // `PARTIAL_WRITE`: a file is written and a later step failed. Siblings that got a place before a stop keep it: the item has not
+    // moved, but something was written. Neither way may the message say that nothing changed.
+    if (failure?.code === 'PARTIAL_WRITE' || (batch && batch.written.length > 0)) return { message: reason };
     return { message: `${undoes ? 'Nothing was undone.' : 'Nothing was changed.'} ${reason}` };
   } finally {
     commandsRunning.delete(id);

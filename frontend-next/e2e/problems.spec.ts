@@ -142,6 +142,8 @@ test.describe('problems page', () => {
     await page.getByRole('menuitem', { name: '“Build” no longer waits for “Test”' }).click();
     await expect(row(page, 'wait for each other')).toHaveCount(0);
     await expect(said(page, '“Build” no longer waits for “Test”.')).toBeVisible();
+    // The loop was the last row of its group: the page title takes the focus.
+    await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeFocused();
   });
 
   test('the next row takes the focus when the fixed one leaves', async ({ lif, app, page }) => {

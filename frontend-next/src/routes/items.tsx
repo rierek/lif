@@ -73,9 +73,11 @@ export function ItemsPage() {
   const [area, setArea] = useState<HTMLElement | null>(null);
   const areaRem = useWidthRem(area?.parentElement ?? null);
   // The list needs its width beside the drawer; the Roadmap and Waves have layouts of their own for a narrow column. An area that is not
-  // drawn yet (0) docks: its width says otherwise before the first paint.
+  // drawn yet (0) does not say.
   const page = readPage(search);
-  const sheet = useItemSheet(page.view !== 'list' || areaRem === 0 || docksBeside(areaRem));
+  // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it.
+  const [editing, setEditing] = useState<string | null>(null);
+  const sheet = useItemSheet(areaRem === 0 ? null : page.view !== 'list' || docksBeside(areaRem), editing !== null);
   // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
   const closed = sheet.path.length === 0;
   useEffect(() => {
@@ -170,10 +172,8 @@ export function ItemsPage() {
     </Button>
   );
   const verbs = { copy: copyItems, waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)), complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
-  // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
-  // another item (the drawer closes, another item opens).
+  // The edit form goes when the top step changes to another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
-  const [editing, setEditing] = useState<string | null>(null);
   const [editNext, setEditNext] = useState<string | null>(null);
   // Under the form of a new item no item is on top: an edit form there was left.
   const top = sheet.creating ? null : (sheet.path.at(-1) ?? null);

@@ -33,12 +33,19 @@ export function openStep(path: readonly string[], id: string) {
  * is a new entry, so Back brings the stack back. Where the view keeps enough width beside them, the sheets dock in the side column of the
  * page's SplitView; else (a phone, a narrow tablet) the stack is one modal bottom sheet. The form of a new item (`?new=1`) takes the same column.
  */
-export function useItemSheet(fits: boolean) {
+export function useItemSheet(fits: boolean | null, editing: boolean) {
   const navigate = useNavigate();
   const { history } = useRouter();
   const { item: path = NONE, new: creating = false } = useSearch({ strict: false }) as { item?: readonly string[]; new?: boolean };
   const desk = useBreakpoint() !== 'phone';
-  const docks = desk && fits;
+  // A form keeps the mode it opened in: the other mode mounts the sheet anew, and what is typed goes with it (beans-ugtn). A phone has
+  // no column, so a docked form in a window narrowed to a phone moves all the same.
+  const form = editing || creating;
+  const [kept, setKept] = useState<boolean | null>(null);
+  if (!form && kept !== null) setKept(null);
+  else if (form && kept === null && fits !== null) setKept(fits);
+  // Not measured yet (null): the column stands until the width says otherwise, before the first paint.
+  const docks = desk && (kept ?? fits ?? true);
   const [dock, setDock] = useState<HTMLElement | null>(null);
   // The docked panel fills the column down to the end of the main area, so its bottom edge is on screen.
   const room = useRoomBelow(dock);
@@ -101,7 +108,7 @@ export function useItemSheet(fits: boolean) {
     held,
     /** Not a phone: rows have boxes and the views their desk parts. */
     desk,
-    /** The sheets dock: not a phone, and the view fits beside one. */
+    /** The sheets dock: not a phone, and the view fits beside one; while a form is open, as when it opened. */
     docks,
     /** The side column is there: docked and held. */
     docked: docks && held,

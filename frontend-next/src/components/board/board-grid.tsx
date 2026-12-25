@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { BoardCard } from '@/components/board/board-card';
@@ -6,10 +7,12 @@ import type { BoardListProps } from '@/components/board/board-list';
 import { LaneHead } from '@/components/board/lane-head';
 import { StatusLabel } from '@/components/item/status-label';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
+import { Button } from '@/components/ui/button';
 import { GroupLabel } from '@/components/ui/group-label';
+import { Icon } from '@/components/ui/icon';
 import { CELL_PAD, drawnIndices, LANE_GAP, laneLayout, nextTarget, PITCH, shownRows, visibleRange, type NavLane } from '@/lib/board';
 import { interaction, type InteractionId } from '@/lib/interactions';
-import { keyOf, targetOf, useBoardFocus } from '@/lib/use-board-focus';
+import { boardPlaces, keyOf, targetOf, useBoardFocus } from '@/lib/use-board-focus';
 import { useFold } from '@/lib/use-fold';
 
 export interface BoardGridProps extends BoardListProps {
@@ -41,6 +44,20 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   // The view of the box in rem: `step` counts the whole card pitches scrolled, so a scroll renders only when one has passed.
   const [view, setView] = useState(() => ({ step: 0, height: window.innerHeight / 16, width: 0 }));
   const rem = useRef(16);
+  // The first column that lies outside to the right (all columns: none does), and whether the board is wider than its box.
+  const [beyond, setBeyond] = useState(Number.POSITIVE_INFINITY);
+  const [wide, setWide] = useState(false);
+  const heads = () => [...box!.querySelectorAll<HTMLElement>('[data-testid="board-head"]')];
+  const readEdge = () => {
+    const right = box!.scrollLeft + box!.clientWidth;
+    const all = heads();
+    const at = all.findIndex((head) => head.offsetLeft + head.offsetWidth / 2 > right);
+    setBeyond(at < 0 ? all.length : at);
+    setWide(box!.scrollWidth > box!.clientWidth + 1);
+  };
+  const address = useRef('');
+  address.current = window.location.search;
+  const lastLeft = useRef(0);
   useLayoutEffect(() => {
     if (!box) return;
     const measure = () => {
@@ -49,6 +66,7 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
       const width = box.clientWidth;
       const step = Math.floor(box.scrollTop / rem.current / PITCH);
       setView((now) => (now.height === height && now.width === width && now.step === step ? now : { height, width, step }));
+      readEdge();
     };
     const observer = new ResizeObserver(measure);
     observer.observe(box);
@@ -76,6 +94,17 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
 
   const focus = useBoardFocus(box, nav, openId);
   const { stop, setCurrent } = focus;
+  // Back to a board that was left: the same place, once the box has its height.
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    if (!box || room === null || restored.current) return;
+    restored.current = true;
+    const place = boardPlaces.get(address.current);
+    if (!place) return;
+    boardPlaces.delete(address.current);
+    box.scrollTo(place.left, place.top);
+    if (place.current) setCurrent(place.current);
+  }, [box, room]);
   const column = useRef(0);
   const onFocus = (event: FocusEvent) => {
     const key = focus.onFocus(event);
@@ -126,16 +155,39 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${COLUMN}rem, 1fr))` };
   const scrolled = view.step * PITCH;
 
+  const outside = columns.slice(beyond);
+  const reveal = () => {
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box!.scrollTo({ left: heads()[beyond]!.offsetLeft - GAP * rem.current, behavior: smooth ? 'smooth' : 'auto' });
+  };
+
   return (
     <section aria-label="Board">
+      {/* Its own line, kept while the board is wider than the box: it covers no column head and nothing jumps at the end. */}
+      {wide && (
+        <div className="flex justify-end pb-1">
+          {/* For the pointer: the arrows of the board reach every column, and the focus stays where it is. */}
+          <Button appearance="outline" size="small" tabIndex={-1} className={outside.length === 0 ? 'invisible' : undefined} onMouseDown={(event) => event.preventDefault()} onClick={reveal}>
+            {outside.length > 2 ? `${outside.length} more columns` : outside.map(({ status, count }) => `${status.name} ${count}`).join(' · ')}
+            <Icon glyph={ChevronRight} size="small" />
+          </Button>
+        </div>
+      )}
+      <div className="relative">
+      {outside.length > 0 && <div aria-hidden className="pointer-events-none absolute inset-y-px right-px z-30 w-10 rounded-r-md bg-linear-to-l from-canvas to-transparent" />}
       <div
         ref={setBox}
         data-board=""
         className="overflow-auto rounded-md border border-border bg-canvas"
         style={{ height: room ?? '100dvh' }}
         onScroll={(event) => {
-          const step = Math.floor(event.currentTarget.scrollTop / rem.current / PITCH);
+          const { scrollLeft: left, scrollTop: top } = event.currentTarget;
+          const step = Math.floor(top / rem.current / PITCH);
           setView((now) => (now.step === step ? now : { ...now, step }));
+          if (left !== lastLeft.current) {
+            lastLeft.current = left;
+            readEdge();
+          }
         }}
         onKeyDown={onKeyDown}
         onFocus={onFocus}
@@ -211,7 +263,11 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                                 total={total}
                                 open={more.has(id)}
                                 onToggle={heading && (() => setMore((now) => new Set(now.has(id) ? [...now].filter((each) => each !== id) : [...now, id])))}
-                                onShowAll={() => onShowAll(status.name)}
+                                onShowAll={() => {
+                                  // Back returns here, the focus on the card above this line.
+                                  boardPlaces.set(address.current, { left: box!.scrollLeft, top: box!.scrollTop, current: rows.at(-1)?.id });
+                                  onShowAll(status.name);
+                                }}
                               />
                             </div>
                           )}
@@ -224,6 +280,7 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
             );
           })}
         </div>
+      </div>
       </div>
     </section>
   );

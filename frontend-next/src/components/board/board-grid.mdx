@@ -28,8 +28,12 @@ flowchart LR
   BoardCard -->|"placed=true"| BoardGrid
   BoardFoot["BoardFoot (Molecule)"]
   BoardFoot --> BoardGrid
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, size=small"| BoardGrid
   GroupLabel["GroupLabel (Molecule)"]
   GroupLabel --> BoardGrid
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| BoardGrid
   LaneHead["LaneHead (Molecule)"]
   LaneHead --> BoardGrid
   StatusLabel["StatusLabel (Molecule)"]

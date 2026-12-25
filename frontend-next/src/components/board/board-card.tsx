@@ -85,9 +85,18 @@ export function BoardCard({ row, parent, open, tabbable, actions, onOpen, index,
             </Text>
           </span>
         )}
+        {/* Above the press area of the title, so each mark says its word on hover; a press still opens the item. */}
         <span className="ml-auto flex shrink-0 items-center gap-2">
-          {priority && <PriorityLabel priority={priority} symbolOnly={workflow.priority(priority).symbol !== ''} />}
-          <BlockedGlyph id={row.id} />
+          {priority && (
+            <span className="relative z-10" title={`${priority} priority`} onClick={() => onOpen(row.id)}>
+              <PriorityLabel priority={priority} symbolOnly={workflow.priority(priority).symbol !== ''} />
+            </span>
+          )}
+          {blocked && (
+            <span className="relative z-10 flex" title="Blocked" onClick={() => onOpen(row.id)}>
+              <BlockedGlyph id={row.id} />
+            </span>
+          )}
         </span>
       </div>
     </li>

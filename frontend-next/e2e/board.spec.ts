@@ -81,6 +81,7 @@ test.describe('phone', () => {
     expect(await cards.count()).toBeLessThan(30);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.locator('[data-board-item][aria-posinset="300"]')).toBeInViewport();
+    await expect(page.getByRole('group', { name: 'Status' })).toBeInViewport();
     expect(await cards.count()).toBeLessThan(30);
   });
 });
@@ -155,6 +156,26 @@ test.describe('desk', () => {
     await page.goBack();
     await expect(card(page, 'Stall 22 booked')).toBeVisible();
     await expect(board(page).locator('[data-board-target]:focus')).toHaveCount(1);
+    await expect(board(page).getByRole('button', { name: 'Show all in the list' })).toBeInViewport();
+  });
+
+  test('a narrow window names the columns outside and leads to them; hidden columns and marks say what they are', async ({ page, lif, app }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const hall = await lif.create('Book the hall', { priority: 'high' });
+    await lif.create('Stack the chairs', { status: 'completed' });
+    await app.goto('/items?view=board');
+    const hint = board(page).getByRole('button', { name: 'completed 1 · scrapped 0' });
+    await hint.click();
+    await expect(card(page, 'Stack the chairs')).toBeInViewport({ ratio: 0.9 });
+    await expect(hint).toHaveCount(0);
+
+    const mark = board(page).locator(`[data-board-item="${hall}"] [title="high priority"]`);
+    await mark.click();
+    await expect(drawer(page).getByText('Book the hall', { exact: true })).toBeVisible();
+
+    await app.goto('/items?view=board&hidecol=draft&hidecol=scrapped');
+    await page.getByRole('button', { name: '3 of 5 columns' }).click();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'draft' })).not.toBeChecked();
   });
 
   test('a card opens the drawer and gets the focus back; keys of the app act on it; Escape clears the search, then closes', async ({ page, lif, app }) => {

@@ -143,6 +143,26 @@ interface LaneStats {
   found: number;
 }
 
+/**
+ * All cards of each lane, whatever is filtered: the one place that counts a lane, so the numbers of a container lane can come from
+ * the core instead (D131).
+ */
+function countLanes(all: ReadonlyMap<string, Row>, workflow: Workflow, card: (row: Row) => boolean, laneOf: (row: Row) => string, hidden: ReadonlySet<string>) {
+  const stats = new Map<string, LaneStats>();
+  let cards = 0;
+  for (const row of all.values()) {
+    if (!card(row)) continue;
+    cards++;
+    const key = laneOf(row);
+    let lane = stats.get(key);
+    if (!lane) stats.set(key, (lane = { total: 0, done: 0, shown: 0, found: 0 }));
+    lane.total++;
+    if (workflow.status(row.status).archive) lane.done++;
+    if (!hidden.has(row.status)) lane.shown++;
+  }
+  return { stats, cards };
+}
+
 /** The keys of the lanes in their order, the empty ones a person has no use for left out. */
 function laneOrder(all: ReadonlyMap<string, Row>, workflow: Workflow, group: string | null, stats: ReadonlyMap<string, LaneStats>, filtering: boolean): string[] {
   if (group === null) return [''];
@@ -183,27 +203,14 @@ export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[],
   const card = (row: Row) => isCard(row, workflow, { containers: settings.containers, group });
   const laneOf = (row: Row) => laneKeyOf(row, all, group, workflow);
 
-  const stats = new Map<string, LaneStats>();
-  const statsOf = (key: string) => {
-    let lane = stats.get(key);
-    if (!lane) stats.set(key, (lane = { total: 0, done: 0, shown: 0, found: 0 }));
-    return lane;
-  };
-  let cards = 0;
-  for (const row of all.values()) {
-    if (!card(row)) continue;
-    cards++;
-    const lane = statsOf(laneOf(row));
-    lane.total++;
-    if (workflow.status(row.status).archive) lane.done++;
-    if (!hiddenColumns.has(row.status)) lane.shown++;
-  }
+  const { stats, cards } = countLanes(all, workflow, card, laneOf, hiddenColumns);
   const foundCards: { row: Row; lane: string }[] = [];
   for (const row of found) {
     if (!card(row)) continue;
     const lane = laneOf(row);
     foundCards.push({ row, lane });
-    if (!hiddenColumns.has(row.status)) statsOf(lane).found++;
+    // A found card is one of `all`, so its lane is counted.
+    if (!hiddenColumns.has(row.status)) stats.get(lane)!.found++;
   }
 
   const listed = laneOrder(all, workflow, group, stats, settings.filtering);

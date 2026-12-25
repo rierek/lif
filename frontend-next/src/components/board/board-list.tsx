@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { BoardCard } from '@/components/board/board-card';
@@ -10,7 +11,7 @@ import { ToggleGroup } from '@/components/ui/toggle-group';
 import { drawnIndices, PITCH, shownRows, visibleRange, type BoardColumn, type BoardLane } from '@/lib/board';
 import type { ItemAction } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
-import { useBoardFocus } from '@/lib/use-board-focus';
+import { boardPlaces, useBoardFocus } from '@/lib/use-board-focus';
 
 /** What the board draws, as a list here and as a grid in BoardGrid, and what a person does with it. */
 export interface BoardListProps {
@@ -75,7 +76,8 @@ function WindowedCards({ label, rows, pinned, card }: WindowedCardsProps) {
  * card; its cards stand below in full width, in a section per lane. The page scrolls; nothing is dragged.
  */
 export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onShowAll }: BoardListProps) {
-  const [picked, setPicked] = useState(() => columns.find((column) => column.count > 0)?.status.name);
+  const [address] = useState(() => window.location.search);
+  const [picked, setPicked] = useState(() => boardPlaces.get(address)?.status ?? columns.find((column) => column.count > 0)?.status.name);
   // The keys of the lanes whose cell of the picked status shows all its cards.
   const [more, setMore] = useState<ReadonlySet<string>>(() => new Set());
   // A column that went away (hidden in another tab of the settings) gives way to the first one.
@@ -85,6 +87,21 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   useLayoutEffect(() => {
     strip?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [strip, status]);
+  // Whether statuses of the strip lie outside to the right.
+  const [stripGoesOn, setStripGoesOn] = useState(false);
+  const readStrip = () => setStripGoesOn(!!strip && strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1);
+  useLayoutEffect(readStrip);
+  // Back to a board that was left: the same status at the same place.
+  useLayoutEffect(() => {
+    const place = boardPlaces.get(address);
+    if (!place) return;
+    boardPlaces.delete(address);
+    window.scrollTo(0, place.top);
+  }, [address]);
+  const leave = (name: string) => {
+    boardPlaces.set(address, { left: 0, top: window.scrollY, status: name });
+    onShowAll(name);
+  };
   // The cards of each lane in the picked status, as the focus and the list see them.
   const shown = lanes.map(({ key, cells }) => shownRows(cells[at]!, more.has(`${key}\n${status}`)));
   const [box, setBox] = useState<HTMLDivElement | null>(null);
@@ -103,13 +120,19 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   };
   return (
     <div ref={setBox} data-board="" className="flex flex-col gap-3" onFocus={focus.onFocus} onBlur={focus.onBlur}>
-      <div ref={setStrip} className="max-w-full overflow-x-auto py-1 [scrollbar-width:none]">
-        <ToggleGroup
-          label="Status"
-          options={columns.map((column) => ({ value: column.status.name, label: `${column.status.name} ${column.count}` }))}
-          value={[status]}
-          onValueChange={([name]) => setPicked(name)}
-        />
+      {/* Stays under the header of the phone while the cards scroll: they carry no status. */}
+      <div className="sticky top-12 z-20 flex items-center gap-1 bg-canvas">
+        <div ref={setStrip} onScroll={readStrip} className="min-w-0 flex-1 overflow-x-auto py-1 [scrollbar-width:none]">
+          <ToggleGroup
+            label="Status"
+            options={columns.map((column) => ({ value: column.status.name, label: `${column.status.name} ${column.count}` }))}
+            value={[status]}
+            onValueChange={([name]) => setPicked(name)}
+          />
+        </div>
+        {stripGoesOn && (
+          <Button icon={ChevronRight} label="More statuses" tabIndex={-1} onClick={() => strip!.scrollBy({ left: strip!.clientWidth / 2 })} />
+        )}
       </div>
       {empty && (
         <Stack align="start" gap={2}>
@@ -155,7 +178,7 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                   total={total}
                   open={more.has(id)}
                   onToggle={heading && (() => setMore((now) => new Set(now.has(id) ? [...now].filter((each) => each !== id) : [...now, id])))}
-                  onShowAll={() => onShowAll(status)}
+                  onShowAll={() => leave(status)}
                 />
               </Stack>
             )}

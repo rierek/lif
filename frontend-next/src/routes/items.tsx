@@ -252,6 +252,12 @@ export function ItemsPage() {
             views={
               <>
                 <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />
+                {board && statusColumns.some(({ id }) => page.hiddenColumns.includes(id)) && (
+                  <ViewSettingsMenu
+                    text={`${statusColumns.filter(({ id }) => !page.hiddenColumns.includes(id)).length} of ${statusColumns.length} columns`}
+                    columns={{ columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }}
+                  />
+                )}
                 {board && counted?.lanes && (
                   <Suspense fallback={null}>
                     <LaneMenu {...counted.lanes} phone={!sheet.desk} onPick={(lanes) => setSettings({ lanes })} />

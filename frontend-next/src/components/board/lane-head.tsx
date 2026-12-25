@@ -67,7 +67,7 @@ export function LaneHead({ heading: { label, item, priority, type, count, done, 
           <ProgressBar done={done} total={total} label={`${label}: ${done} of ${total} done`} />
         </span>
         <Text variant="meta" nowrap>
-          {done}/{total}
+          {done}/{total} done
         </Text>
         {item && actions && (
           <span className="flex shrink-0">

@@ -228,15 +228,17 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
       })
     );
   }, [shown, blocked, elsewhere, workflow, marked, refused, matched, openId, childCounts, hintId, editable]);
-  // While drawing: the two cards are picked, and each card the blocker waits for recedes, as a link to it would close a loop.
+  // The two cards of the arrow being drawn or selected are picked. While drawing, each card the blocker waits for recedes, as a
+  // link to it would close a loop.
   const drawingFrom = edit?.drawing?.from;
-  const over = edit?.drawing?.over;
+  const first = drawingFrom ?? edit?.selected?.from;
+  const second = drawingFrom ? edit?.drawing?.over : edit?.selected?.to;
   const closing = useMemo(() => (drawingFrom ? blockersOf(shown, drawingFrom) : undefined), [shown, drawingFrom]);
   // Only the current card is a tab stop; the others keep their object, so 300 cards are not drawn anew for one move.
   const nodes = useMemo(
     () =>
       baseNodes.map((node) => {
-        const picked = node.id === drawingFrom || node.id === over;
+        const picked = node.id === first || node.id === second;
         const loop = !!closing?.has(node.id);
         const tab = node.id === current;
         if (!picked && !loop && !tab) return node;
@@ -247,7 +249,7 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
           domAttributes: tab ? { ...node.domAttributes, tabIndex: 0 } : node.domAttributes
         };
       }),
-    [baseNodes, current, drawingFrom, over, closing]
+    [baseNodes, current, first, second, closing]
   );
 
   const hot = hovered ?? focused;
@@ -260,7 +262,7 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
     const closed = refused ? pathArrows(shown, refused) : undefined;
     const look = (edge: WaveEdge, own: boolean) => {
       const dash = redundantLink(edge) ? '6 4' : edge.lifted ? '2 4' : undefined;
-      if (arrowId(edge) === selectedId) return stroke('var(--text)', 3, dash);
+      if (arrowId(edge) === selectedId) return stroke('var(--text)', 4, dash);
       if (loops.has(edge) || closed?.has(edge)) return stroke('var(--status-danger)', 3, '8 4');
       if (marked && edge.critical) return stroke('var(--brand)', 3, dash);
       return own ? stroke('var(--text)', 2, dash) : stroke('var(--border-strong)', 1.5, dash);

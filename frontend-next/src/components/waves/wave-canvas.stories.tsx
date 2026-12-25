@@ -165,7 +165,8 @@ export const stateSelected: Story = {
   args: { edit: editing({ selected: { from: 'demo-w01', to: 'demo-w04', card: 'demo-w04' } }) },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(arrows(canvasElement)).toContain('Book the town hall blocks Draw the floor plan with every stall, the stage and the two exits, redundant'));
-    await expect(canvasElement.querySelector('[data-id="demo-w01>demo-w04"] .react-flow__edge-path')).toHaveStyle({ strokeWidth: '3px' });
+    await expect(canvasElement.querySelector('[data-id="demo-w01>demo-w04"] .react-flow__edge-path')).toHaveStyle({ strokeWidth: '4px' });
+    for (const id of ['demo-w01', 'demo-w04']) await expect(card(canvasElement, id)!.querySelector('[data-card]')).toHaveClass('border-dashed');
   }
 };
 

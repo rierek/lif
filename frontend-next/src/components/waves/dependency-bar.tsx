@@ -47,12 +47,13 @@ export function DependencyBar({ state, onDraw, onRemove, onCancel, onClose }: De
   return (
     <div data-dependency-bar data-testid="dependency-bar" className="flex min-w-0 flex-1 items-center gap-2">
       <div className="min-w-0 flex-1">
-        <Text variant="body" truncate title={full}>
+        {/* Two lines: beside the drawer on a small window one line would cut the sentence to nothing. */}
+        <Text variant="body" clamp title={full}>
           {parts.map((part, at) =>
             typeof part === 'string' ? (
               <Fragment key={at}>{part}</Fragment>
             ) : (
-              <span key={at} className="inline-block max-w-[min(40%,20rem)] truncate align-bottom">
+              <span key={at} className="inline-block max-w-[min(100%,20rem)] truncate align-bottom">
                 “{part.title}”
               </span>
             )

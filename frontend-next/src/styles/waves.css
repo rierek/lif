@@ -25,14 +25,13 @@
   outline-offset: 2px;
 }
 
-/* An arrow takes the focus by the walk and by a click: the ring colour and more width, over its own inline stroke. */
+/* An arrow takes the focus by the walk and by a click: a glow in the ring colour, so it keeps the look of a selected arrow. */
 .react-flow__edge:focus {
   outline: none;
 }
 
 .react-flow__edge:focus-visible .react-flow__edge-path {
-  stroke: var(--focus-ring) !important;
-  stroke-width: 4 !important;
+  filter: drop-shadow(0 0 3px var(--focus-ring)) drop-shadow(0 0 2px var(--focus-ring));
 }
 
 .react-flow__edge:not(.inactive) {

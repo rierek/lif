@@ -93,7 +93,7 @@ export const stateSaving: Story = {
   }
 };
 
-/** Beside the drawer on a small window the titles end in an ellipsis and the buttons stay. */
+/** Beside the drawer on a small window the sentence takes two lines, a long title ends in an ellipsis and the buttons stay. */
 export const stateNarrow: Story = {
   args: { state: { kind: 'drawing', from: 'Draw the floor plan with every stall, the stage and the two exits', over: { title: to, verdict: 'draw' } } },
   decorators: [

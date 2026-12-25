@@ -29,7 +29,7 @@ flowchart LR
   Button["Button (Atom)"]
   Button -->|"appearance=outline"| DependencyBar
   Text["Text (Atom)"]
-  Text -->|"variant=body, truncate=true"| DependencyBar
+  Text -->|"variant=body, clamp=true"| DependencyBar
   ItemWaves["ItemWaves (Organism)"]
   DependencyBar --> ItemWaves
   classDef self stroke-width:3px
@@ -41,7 +41,7 @@ flowchart LR
 
 - It takes the place of the titles in WaveLine, so nothing below jumps and no card is covered (beans-8gjn, build contract `waves-graph.md` section 5).
 - The first card is the blocker, the second one waits. The sentence says it before anything is written.
-- Titles are cut one by one with an ellipsis; the full sentence is the title and the text a screen reader hears.
+- The sentence takes up to two lines, which the line's height holds; a long title is cut on its own with an ellipsis. The full sentence is the title and the text a screen reader hears.
 - A lifted arrow has no "Remove": the link sits on items inside the cards.
 
 ## Variants

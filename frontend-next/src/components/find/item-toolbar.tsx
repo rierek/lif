@@ -23,8 +23,10 @@ export interface ItemToolbarProps {
   total: number;
   /** The title of the scope item; the ID until the store knows it. */
   scopeLabel: string | undefined;
-  /** The server refused the search or filter. The toolbar says so in its own words, never the server's; the last result stays on screen. */
+  /** The server refused the search or filter. The toolbar says so in its own words, never the server's. */
   error: string | undefined;
+  /** With `error`: the list still shows an earlier result of the server; without it nothing narrowed the list. */
+  kept?: boolean;
   /** The rows the view can be scoped to: the Filter menu offers them in its Scope field. */
   scopes?: readonly ScopeOption[];
   /** How the shown view is ordered while no sort key is set, as a phrase: the Sort button names it and the Sort menu says it (beans-td3t). */
@@ -80,7 +82,7 @@ const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, ready = true, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, kept = false, ready = true, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -139,7 +141,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
       {error !== undefined && (
         <Suspense fallback={null}>
           <Alert data-testid="search-error">
-            {state.search.trim() === '' ? 'The filter did not run, so the list shows the last result. Reload the page to try again.' : 'The search did not run, so the list shows the last result. Try other words.'}
+            The {state.search.trim() === '' ? 'filter' : 'search'} did not run, so the list {kept ? 'still shows the last result' : 'is not filtered by it'}. Reload the page to try again.
           </Alert>
         </Suspense>
       )}

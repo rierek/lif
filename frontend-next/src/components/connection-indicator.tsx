@@ -13,17 +13,18 @@ export function ConnectionIndicator() {
   const state = useConnectionState();
   const loaded = useStoreLoaded();
   const { text, hint, tone } = LABEL[state];
+  const connecting = state === 'stale' && !loaded;
   return (
     <span
       role="status"
       data-testid="connection"
       data-state={state}
-      title={hint}
+      // Before the first rows there is no list that could be old, and nothing to connect again.
+      title={connecting ? 'Waiting for lif-serve.' : hint}
       className="ml-auto inline-flex items-center gap-2 text-sm text-text-muted"
     >
       <StatusIndicator tone={tone} />
-      {/* Before the first rows there is nothing to connect again. */}
-      {state === 'stale' && !loaded ? 'Connecting…' : text}
+      {connecting ? 'Connecting…' : text}
     </span>
   );
 }

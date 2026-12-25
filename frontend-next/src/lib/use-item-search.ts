@@ -39,7 +39,7 @@ export function useItemSearch(filter: ItemFilter | undefined, fetchIds: FetchIds
         (ids) => !abort.signal.aborted && setAnswer({ ...about, ids }),
         (error: Error) => {
           if (abort.signal.aborted) return;
-          if (error instanceof FilterRefused) return setAnswer({ ...about, ids: [], error: `The search cannot read this text: ${error.message}` });
+          if (error instanceof FilterRefused) return setAnswer({ ...about, ids: [], error: 'The search did not run. Reload the page to try again.' });
           setAnswer({
             ...about,
             ids: [],

@@ -114,13 +114,22 @@ export const stateRooted: Story = {
   }
 };
 
-/** A search the server refused: the toolbar says so in plain words with one way out, never in the server's text. */
+/** A search the server refused before any answer: the toolbar says so in plain words with one way out, never in the server's text. */
 export const stateSearchRefused: Story = {
   args: { start: { ...EMPTY_STATE, search: 'abc' }, error: 'invalid search query "abc": parse error' },
   play: async ({ canvasElement }) => {
     const alert = await within(canvasElement).findByTestId('search-error');
-    await expect(alert).toHaveTextContent('The search did not run, so the list shows the last result. Try other words.');
+    await expect(alert).toHaveTextContent('The search did not run, so the list is not filtered by it. Reload the page to try again.');
     await expect(alert).not.toHaveTextContent('parse error');
+  }
+};
+
+/** A refusal without a search text, a filter or scope the server does not know, while an earlier result is on screen. */
+export const stateFilterRefused: Story = {
+  args: { start: { ...EMPTY_STATE, scope: 'demo-gone' }, error: 'unknown item', kept: true },
+  play: async ({ canvasElement }) => {
+    const alert = await within(canvasElement).findByTestId('search-error');
+    await expect(alert).toHaveTextContent('The filter did not run, so the list still shows the last result. Reload the page to try again.');
   }
 };
 

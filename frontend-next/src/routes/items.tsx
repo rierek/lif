@@ -35,6 +35,7 @@ import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { docksBeside, sheetsFor, stackWidth } from '@/lib/sheet-stack';
+import { ConnectionNote } from '@/components/connection-note';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings, type ViewSearch } from '@/lib/view-url';
@@ -314,6 +315,8 @@ export function ItemsPage() {
             defaultOrder={archive ? ARCHIVE_ORDER : roadmap ? ROADMAP_ORDER : FLAT_ORDER}
             relevance={!roadmap && !board && state.search.trim() !== ''}
             error={found.error}
+            // An ID set was answered before: the list still shows it under the refusal.
+            kept={found.ids !== undefined}
             views={
               !archive && (
                 <>
@@ -367,6 +370,7 @@ export function ItemsPage() {
             }
             help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
           />
+          <ConnectionNote />
           {archive ? (
             <Suspense fallback={null}>
               <ArchiveView

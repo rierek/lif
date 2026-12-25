@@ -1,0 +1,69 @@
+import { Meta, Canvas, Controls, ArgTypes } from '@storybook/addon-docs/blocks';
+import * as Stories from './connection-note.stories';
+
+<Meta of={Stories} />
+
+# ConnectionNote
+
+## Purpose
+
+One line at the list after 10 seconds without an answer from the server.
+
+Use it under the toolbar of a list page. The short state at all times is ConnectionIndicator.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ConnectionNote["ConnectionNote (Molecule)"]:::self
+  Text["Text (Atom)"]
+  Text -->|"variant=body, role=status"| ConnectionNote
+  Items["Items (Page)"]
+  ConnectionNote --> Items
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- A phone shows no tooltip, so the line says in view that changes wait (beans-rhd3).
+- No button: the app connects again by itself.
+
+## Variants
+
+None.
+
+## States
+
+### stateLost
+
+#### Purpose
+
+The connection went while rows are on screen.
+
+#### Preview
+
+<Canvas of={Stories.stateLost} />
+
+#### Decisions & Information
+
+The rows stay, dimmed; only the sentence after the first one differs.
+
+## Accessibility
+
+The line is a status.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

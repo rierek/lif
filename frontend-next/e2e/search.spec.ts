@@ -90,7 +90,7 @@ test.describe('search', () => {
     await expect(row(page, /Hay/)).toHaveCount(0);
 
     await (await find(page).openSearch()).fill('refused');
-    await expect(page.getByTestId('search-error')).toHaveText('The search did not run, so the list shows the last result. Try other words.');
+    await expect(page.getByTestId('search-error')).toHaveText('The search did not run, so the list still shows the last result. Reload the page to try again.');
     await expect(row(page, /Needle one/)).toBeVisible();
     await expect(row(page, /Hay/)).toHaveCount(0);
 

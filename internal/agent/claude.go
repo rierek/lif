@@ -21,6 +21,7 @@ type runningProcess struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
 	cancel context.CancelFunc
+	job    *processJob   // holds claude and its children on Windows, nil elsewhere
 	done   chan struct{} // closed by spawnAndRun when the process exits
 }
 
@@ -32,6 +33,7 @@ func (p *runningProcess) signal() {
 	if p.cmd == nil || p.cmd.Process == nil {
 		return
 	}
+	p.job.trackChildren()
 	if p.stdin != nil {
 		_ = p.stdin.Close()
 	}
@@ -39,7 +41,7 @@ func (p *runningProcess) signal() {
 }
 
 // stop is signal() for a child that has to end. Windows has no SIGINT, so
-// there it kills the process.
+// there it kills the process and its children.
 func (p *runningProcess) stop() {
 	if runtime.GOOS != "windows" {
 		p.signal()
@@ -48,6 +50,8 @@ func (p *runningProcess) stop() {
 	if p.cmd == nil || p.cmd.Process == nil {
 		return
 	}
+	// Before stdin closes: that can make claude and the processes under it exit.
+	p.job.close()
 	if p.stdin != nil {
 		_ = p.stdin.Close()
 	}
@@ -67,6 +71,7 @@ func (p *runningProcess) kill() {
 		// Process exited cleanly — session state should be saved
 	case <-time.After(3 * time.Second):
 		// Force kill after timeout
+		p.job.close()
 		if p.cancel != nil {
 			p.cancel()
 		}
@@ -163,7 +168,12 @@ func (m *Manager) spawnAndRun(itemID string, session *Session) {
 		return
 	}
 
-	proc := &runningProcess{cmd: cmd, stdin: stdin, cancel: cancel, done: make(chan struct{})}
+	job, err := newProcessJob(cmd)
+	if err != nil {
+		log.Printf("[agent:%s] stopping claude will leave its child processes running: %v", itemID, err)
+	}
+
+	proc := &runningProcess{cmd: cmd, stdin: stdin, cancel: cancel, job: job, done: make(chan struct{})}
 
 	m.mu.Lock()
 	m.processes[itemID] = proc
@@ -203,6 +213,7 @@ func (m *Manager) spawnAndRun(itemID string, session *Session) {
 	// A new process may have already been spawned (e.g. after handleBlockingTool
 	// signaled us and the user sent a new message), so we must not clobber it.
 	_ = cmd.Wait()
+	proc.job.close()
 	close(proc.done)
 
 	m.mu.Lock()

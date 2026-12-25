@@ -570,7 +570,13 @@ func (c *Core) removeLinksToLocked(targetID string) (removed int, found map[stri
 			continue
 		}
 		gone := map[linkRef]bool{}
+		linked, stored := c.worktreeLinks[id] != "", b
 		drop := func(b *item.Item) bool {
+			// The one file of an item is read without its lock and then
+			// through it: what the last read held is what goes.
+			if !linked && b != stored {
+				clear(gone)
+			}
 			parent := b.Parent
 			changed := dropLinks(b, isTarget, gone)
 			if b.Parent != parent {
@@ -581,7 +587,7 @@ func (c *Core) removeLinksToLocked(targetID string) (removed int, found map[stri
 		done, err := c.editLinksOrWarnLocked(id, drop)
 		if done {
 			removed += len(gone)
-			if c.worktreeLinks[id] == "" {
+			if !linked {
 				found[id] = gone
 			}
 		}

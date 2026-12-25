@@ -56,14 +56,15 @@ export function DetailGrid({ lead, side, main, foot, fill = false, ...data }: De
   const rest = Children.toArray(main);
   const count = first.length + rest.length;
   const hasSide = Children.count(side) > 0;
-  // Under the main rows: one that takes what a longer side column adds, and one for `foot`. With `fill` and no `foot` the side column is
-  // never longer than the main one, and two empty rows would only add their gaps below the fold.
+  // Under the main rows: one that takes what a longer side column adds, and one for `foot`. With `fill` and no `foot` two empty rows
+  // would only add their gaps below the fold, so the last main row takes it: a longer side column never stretches the rows above.
   const spare = fill && !foot ? 0 : 1;
+  const autos = spare ? count : count - 1;
   const layout = {
     '--main': count + spare,
     '--file': hasSide ? count + 2 : 1,
     '--file-span': hasSide ? 1 : count + 1,
-    '--rows': `${count > 0 ? `repeat(${count}, auto) ` : ''}${spare ? '1fr auto' : ''}`
+    '--rows': `${autos > 0 ? `repeat(${autos}, auto) ` : ''}${spare ? '1fr auto' : '1fr'}`
   } as CSSProperties;
   // Every main section is pinned to column 1, so the main sections stack there whatever the side column holds. The cell is a grid, so a
   // section that is a line of text keeps the height of its own line, not of the line box around it.

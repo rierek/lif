@@ -75,7 +75,6 @@ export function RelationField({ label, value, item, onAdd, onRemove, error, load
                 {entry.removed ? (
                   <Button
                     appearance="link"
-                    size="small"
                     label={`Keep link to ${entry.title}`}
                     disabled={disabled}
                     onClick={() => {

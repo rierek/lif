@@ -15,7 +15,6 @@ test.describe('a part that cannot be loaded', () => {
   for (const { part, chunk, ask, refuse } of [
     { part: 'the empty result of a search', chunk: 'found-nothing', ask: (page: Page) => page.goto(`${page.url()}?q=zzzzqq`) },
     { part: 'the error of a search', chunk: 'alert', refuse: 'refused', ask: (page: Page) => page.goto(`${page.url()}?q=refused`) },
-    { part: 'the item drawer', chunk: 'item-details', ask: (page: Page) => page.getByRole('row', { name: /Lz Alpha/ }).click() },
     { part: 'the Trash page', chunk: 'trash', ask: (page: Page) => page.getByRole('navigation').getByRole('link', { name: 'Trash' }).click() }
   ]) {
     test(`${part}: the page stays and offers Reload`, async ({ page, app }) => {
@@ -34,6 +33,18 @@ test.describe('a part that cannot be loaded', () => {
       expect(logged.join('\n')).toContain(chunk);
     });
   }
+
+  test('the item drawer: its place names the item and offers Try again and Close, Reload after a failed try', async ({ page, app }) => {
+    await lose(page, 'item-details');
+    await app.goto('/items');
+    await app.items.row('Lz Alpha').click();
+    const notice = page.getByRole('alert').filter({ hasText: '“Lz Alpha” could not be opened.' });
+    await expect(notice.getByRole('button')).toHaveText(['Try again', 'Close']);
+    await expect(app.shell.navigation()).toBeAttached();
+    await expect(page.getByText('Something went wrong')).toHaveCount(0);
+    await notice.getByRole('button', { name: 'Try again' }).click();
+    await expect(notice.getByRole('button')).toHaveText(['Try again', 'Close', 'Reload']);
+  });
 
   for (const { menu, chunk, trigger, popup } of [
     { menu: 'the row menu', chunk: 'data-table-menus', trigger: (page: Page) => page.getByRole('button', { name: /^Row actions/ }).first(), popup: 'menu' as const },
@@ -106,7 +117,7 @@ test.describe('a part that cannot be loaded', () => {
     await expect(app.items.row('Lz Alpha')).toBeVisible();
     const width = (await grid.boundingBox())!.width;
     await app.items.row('Lz Alpha').click();
-    const notice = page.getByRole('alert').filter({ hasText: 'A part of the page could not be loaded.' });
+    const notice = page.getByRole('alert').filter({ hasText: 'could not be opened.' });
     await expect(notice).toBeVisible();
     await page.goBack();
     await expect(notice).toHaveCount(0);

@@ -1,5 +1,5 @@
 import { Outlet, useRouter } from '@tanstack/react-router';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/shell/app-shell';
 import { BottomNavigation } from '@/components/shell/bottom-navigation';
 import { DESTINATIONS } from '@/components/shell/destinations';
@@ -82,8 +82,9 @@ export function Root() {
   // Without its code there is no palette to open: it closes, and `LoadFailed` in its place says it.
   useEffect(() => PaletteFlow.onFail(closePalette), []);
   // An open palette has the keyboard also before the focus is in it (its code on the way, or the dialog just mounting): typed text
-  // waits for its field, Escape closes it, and no key reaches the page behind it.
-  useEffect(() => {
+  // waits for its field, Escape closes it, and no key reaches the page behind it. A layout effect: it is gone with the commit that
+  // closes the palette, so no key pressed after that is held back.
+  useLayoutEffect(() => {
     if (!palette?.open) return;
     const keep = (event: KeyboardEvent) => {
       // The side sheet of an item is a dialog too; any other that has the focus now is the palette.

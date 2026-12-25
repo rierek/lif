@@ -182,6 +182,9 @@ function sortByKeys<T extends Orderable>(rows: readonly T[], sort: readonly Sort
     .map((k) => k.item);
 }
 
+/** `default-flat` without the manual order, in words: the order without a sort key, and between rows with the same Blocked mark. */
+export const FLAT_ORDER = 'status, priority, type, title';
+
 /**
  * The rows of a view in the order a person chose: the order the list shows, and the only place that makes it. A key the page
  * does not know (an old or hand-made address) is skipped. Without a sort the server's order stands while a search is on
@@ -195,6 +198,9 @@ export function orderRows<T extends Orderable>(rows: readonly T[], sort: readonl
   const given = searching ? [...rows] : sortItems(rows, 'default-flat', false, config);
   return keys.length > 0 ? sortByKeys(given, keys, config) : given;
 }
+
+/** The keys of `sort` that name an order: the manual order stands alone, and a key `orderRows` does not know is none. */
+export const knownSort = <K extends SortKey>(sort: readonly K[]): K[] => (sort.length === 1 && sort[0]!.id === 'order' ? [...sort] : sort.filter(hasCompare));
 
 /** A sort `orderRows` carries out: the manual order, or keys it knows. */
 export const isOwnSort = (sort: readonly SortKey[]) => sort[0]?.id === 'order' || sort.some(hasCompare);

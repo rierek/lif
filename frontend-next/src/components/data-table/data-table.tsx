@@ -44,6 +44,8 @@ export interface DataTableLabels {
   /** Add the column as a further sort key. */
   sortThen: string
   sortClear: string
+  /** Why no further key is taken. */
+  sortFull: string
   /** The title of the filter group of a column. */
   filter: (title: string) => string
   /** The facet value `""`. */
@@ -62,7 +64,7 @@ export interface DataTableLabels {
 }
 
 /** The texts of the table itself. The header menus have the rest (`MENU_LABELS`), so they load with the menus. */
-export type MenuLabelKey = "sort" | "sortAscending" | "sortDescending" | "sortThen" | "sortClear" | "filter" | "noValue" | "hideColumn"
+export type MenuLabelKey = "sort" | "sortAscending" | "sortDescending" | "sortThen" | "sortClear" | "sortFull" | "filter" | "noValue" | "hideColumn"
 /** The labels passed on to the menus: the table's own texts and what the host changed. */
 export type TableLabels = Omit<DataTableLabels, MenuLabelKey> & Partial<DataTableLabels>
 
@@ -252,7 +254,7 @@ function HeaderMenu<T>({
         {...props}
         aria-label={labels.columnMenu(column.title, chosen.length > 0, sort.desc === null ? null : { desc: sort.desc, rank: sort.rank })}
         title={column.headGlyph === undefined ? undefined : column.title}
-        className={cn("-mx-1.5 -my-0.5 inline-flex min-h-5 max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", glyph && "max-w-none gap-0.5", FOCUS)}
+        className={cn("-mx-1.5 -my-0.5 inline-flex min-h-5 max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset pointer-coarse:-my-2 pointer-coarse:min-h-(--control-height) pointer-coarse:min-w-(--control-height)", glyph && "max-w-none gap-0.5", FOCUS)}
       >
         {glyph ? (
           <span aria-hidden className="relative inline-flex h-4 shrink-0 items-center">

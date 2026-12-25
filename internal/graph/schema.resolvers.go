@@ -22,10 +22,12 @@ import (
 	"github.com/rierek/lif/internal/gitutil"
 	"github.com/rierek/lif/internal/worktree"
 	"github.com/rierek/lif/pkg/config"
+	"github.com/rierek/lif/pkg/integrity"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/roadmap"
 	"github.com/rierek/lif/pkg/views"
 )
 
@@ -1124,6 +1126,16 @@ func (r *queryResolver) Waves(ctx context.Context, id string) (*model.Waves, err
 	return r.CoreResolver.Waves(ctx, id)
 }
 
+// Progress is the resolver for the progress field.
+func (r *queryResolver) Progress(ctx context.Context) ([]*roadmap.Progress, error) {
+	return r.CoreResolver.Progress(), nil
+}
+
+// Integrity is the resolver for the integrity field.
+func (r *queryResolver) Integrity(ctx context.Context) (*integrity.Report, error) {
+	return r.CoreResolver.Integrity(), nil
+}
+
 // ItemChanged is the resolver for the itemChanged field.
 func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool, onlyArchived *bool) (<-chan *model.ItemChangeEvent, error) {
 	// Subscribe to item events from itemcore
@@ -1642,6 +1654,16 @@ func (r *subscriptionResolver) ItemCountsChanged(ctx context.Context, filters []
 	}()
 
 	return out, nil
+}
+
+// ProgressChanged is the resolver for the progressChanged field.
+func (r *subscriptionResolver) ProgressChanged(ctx context.Context) (<-chan []*roadmap.Progress, error) {
+	return live(ctx, r.Core, r.CoreResolver.Progress), nil
+}
+
+// IntegrityChanged is the resolver for the integrityChanged field.
+func (r *subscriptionResolver) IntegrityChanged(ctx context.Context) (<-chan *integrity.Report, error) {
+	return live(ctx, r.Core, r.CoreResolver.Integrity), nil
 }
 
 // Item returns ItemResolver implementation.

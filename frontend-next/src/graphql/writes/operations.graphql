@@ -76,6 +76,12 @@ mutation ScrapItem($id: ID!, $reason: String!, $ifMatch: String!) {
 }
 
 # What an item that is not in the list is, asked once: an archived item gets no live event.
+# Every item and the ones outside the archive: what is in the first alone lies in the archive.
+query ArchivedIds {
+  all: itemIds
+  live: itemIds(filter: { excludeArchived: true })
+}
+
 query ItemState($id: ID!) {
   item(id: $id) {
     id

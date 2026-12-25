@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArchivedIdsDocument } from '@/graphql/writes/generated';
+import { client } from '@/lib/client';
 import { liveStore, type Row } from '@/lib/live-store';
 import { BatchError, type ItemChange } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
@@ -55,6 +57,9 @@ export function useBulkRun(rows: readonly Row[]) {
   // The live list may lag behind our own writes: a row still on an etag we wrote on top of is no foreign change, so the next write
   // takes the row we left. An entry ends once the list's row has moved past those etags, so a file put back later counts as it is.
   const own = useRef(new Map<string, Own>());
+  // The titles of the rows it wrote: an Archive takes them out of the list, and a refused Undo still has to name them.
+  const titles = useRef(new Map<string, string>());
+  const titleOf = useCallback((id: string) => titles.current.get(id), []);
   const settle = useCallback(() => {
     const { rows } = liveStore.getSnapshot();
     for (const [id, mine] of own.current) if (!mine.before.includes(rows.get(id)?.etag ?? '')) own.current.delete(id);
@@ -81,6 +86,7 @@ export function useBulkRun(rows: readonly Row[]) {
 
   const write = useCallback(async (build: Build, rows: readonly Row[], created?: Created, said?: Said) => {
     last.current = { build, created, said };
+    for (const row of rows) titles.current.set(row.id, row.title);
     const before = rows.map(newest);
     const changes = build(before, created);
     const was = withLinks(before, linkIndex([...liveStore.getSnapshot().rows.values()].map(newest)));
@@ -103,7 +109,8 @@ export function useBulkRun(rows: readonly Row[]) {
       const wrote = await mutator.updateItems(changes);
       keep(changes, wrote);
       remember(wrote);
-      setOutcome({ kind: 'done', count: wrote.length, said: said?.(wrote.length), created });
+      const archived = changes.find((change) => change.patch.archived === true)?.id;
+      setOutcome({ kind: 'done', count: wrote.length, said: said?.(wrote.length), created, archived });
     } catch (error) {
       forget(error);
       if (error instanceof BatchError && error.written.length > 0) keep(changes, remember(error.written));
@@ -166,10 +173,20 @@ export function useBulkRun(rows: readonly Row[]) {
       forget(error);
       // A refusal or a stop ends the undo for good: the items are not as the change left them. A lost connection may be tried again.
       if (error instanceof BatchError) setUndoable(null);
-      setOutcome({ ...undoOutcome(error), created });
+      const failed = undoOutcome(error);
+      // A refused Undo of an Archive: where the items are is said only when none is in the list and the server confirms the named ones.
+      if (failed.kind === 'undo-refused' && changes.every((change) => change.patch.archived === false)) {
+        const rows = liveStore.getSnapshot().rows;
+        const { data } = await client.query(ArchivedIdsDocument, {}, { requestPolicy: 'network-only' }).toPromise();
+        const all = new Set(data?.all);
+        const live = new Set(data?.live);
+        if (data && failed.failures.every(({ id }) => all.has(id) && !live.has(id)) && !changes.some((change) => rows.has(change.id)))
+          failed.still = changes.length === 1 ? 'It is still archived.' : 'They are still archived.';
+      }
+      setOutcome({ ...failed, created });
     } finally {
       setBusy(false);
     }
   }, [undoable, keep, forget]);
-  return { busy, outcome, run, again, dismiss, undo: undoable ? undo : null };
+  return { busy, outcome, run, again, dismiss, undo: undoable ? undo : null, titleOf };
 }

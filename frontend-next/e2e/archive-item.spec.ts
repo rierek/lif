@@ -45,6 +45,81 @@ test.describe('archive one item', () => {
     await expect(undo(page)).toHaveCount(0);
   });
 
+  test('archiving a row by keyboard moves the focus to the next row, the previous one for the last', async ({ lif, app, page }) => {
+    await lif.create('Poster a');
+    await lif.create('Poster b', { status: 'completed' });
+    await lif.create('Poster c', { status: 'completed' });
+    await app.goto('/items?sort=title');
+    const archiveRow = async (title: string) => {
+      await app.items.domRow(title).focus();
+      await app.items.rowMenu(title).focus();
+      await page.keyboard.press('Enter');
+      // The menu moves the focus to its first entry once it is open: only then is a key meant for the entry.
+      await expect(page.locator('[role="menuitem"]:focus')).toHaveCount(1);
+      await app.items.menuEntry('Archive').press('Enter');
+      await expect(app.items.domRow(title)).toHaveCount(0);
+    };
+    await archiveRow('Poster b');
+    await expect(app.items.domRow('Poster c')).toBeFocused();
+    await archiveRow('Poster c');
+    await expect(app.items.domRow('Poster a')).toBeFocused();
+  });
+
+  for (const action of ['Archive', 'Delete'] as const)
+    test(`${action} of a child opened from its parent's drawer leaves the focus on the title of that drawer`, async ({ lif, app }) => {
+      const parent = await lif.create('Spring campaign', { type: 'epic' });
+      await lif.create('Poster draft', { status: 'completed', parent });
+      await app.goto(`/items?item=${parent}`);
+      await app.items.drawer().getByRole('row', { name: /Poster draft/ }).getByRole('link', { name: 'Poster draft' }).click();
+      await expect(app.items.drawerTitle('Poster draft')).toBeVisible();
+      await app.items.drawerMenu().last().click();
+      await app.items.menuEntry(action).click();
+      if (action === 'Delete') await app.items.deleteDialog().getByRole('button', { name: 'Move to trash' }).click();
+      await expect(app.items.drawerTitle('Poster draft')).toHaveCount(0);
+      await expect(app.items.drawerOf('Spring campaign').getByRole('heading', { name: 'Spring campaign' })).toBeFocused();
+    });
+
+  test('the reason of the grey buttons stands under them on a phone', async ({ lif, app, page }, info) => {
+    test.skip(info.project.name !== 'phone', 'a window with a pointer reads the hover text');
+    const done = await lif.create('Poster draft', { status: 'completed' });
+    const gone = await lif.create('Poster print', { status: 'completed' });
+    await archive(lif, gone);
+    const reason = 'The list may be out of date. Changes are paused.';
+    for (const [id, name] of [[done, 'Archive'], [gone, 'Unarchive']] as const) {
+      await app.goto(`/items?item=${id}`);
+      const button = app.items.drawer().getByRole('button', { name, exact: true });
+      await expect(button).toBeEnabled();
+      await expect(app.items.drawer().getByText(reason)).toHaveCount(0);
+      await lif.stopServer();
+      await expect(button).toBeDisabled();
+      await expect(app.items.drawer().getByText(reason)).toBeVisible();
+      await lif.startServer();
+    }
+  });
+
+  test('W on an archived item without children says so and stays', async ({ lif, app, page }) => {
+    const done = await lif.create('Poster draft', { status: 'completed' });
+    await archive(lif, done);
+    await app.goto(`/items?item=${done}`);
+    await expect(app.items.drawer().getByText('Archived. Unarchive it to change it.')).toBeVisible();
+    await page.keyboard.press('Shift+W');
+    await expect(page.getByText('This item has no children.')).toBeVisible();
+    await expect(page).not.toHaveURL(/waves/);
+  });
+
+  test('the palette and the task boxes of an archived item name the archive', async ({ lif, app, page }) => {
+    const done = await lif.create('Poster draft', { status: 'completed', body: '- [ ] Print it' });
+    await archive(lif, done);
+    await app.goto(`/items?item=${done}`);
+    const reason = 'This item is archived. Unarchive it to change it.';
+    await expect(app.items.drawer().getByText(`Task boxes are off. ${reason}`)).toBeVisible();
+    await expect(app.items.drawer().getByRole('checkbox', { name: 'Print it' })).toBeDisabled();
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog', { name: 'Find an item or action' });
+    await palette.getByRole('combobox').fill('new child');
+    await expect(palette.getByRole('option', { name: /^New child/ })).toHaveAccessibleDescription(reason);
+  });
+
   test('from the drawer the item closes with its sheet; the phone has a button beside the status', async ({ lif, app, page }, info) => {
     const phone = info.project.name === 'phone';
     const done = await lif.create('Poster draft', { status: 'completed' });
@@ -55,6 +130,12 @@ test.describe('archive one item', () => {
     if (phone) await button.click();
     else {
       await expect(button).toHaveCount(0);
+      // A narrow tablet has the modal sheet of a phone, and still no button.
+      await page.setViewportSize({ width: 820, height: 900 });
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(app.items.drawerMenu()).toBeVisible();
+      await expect(button).toHaveCount(0);
+      await page.setViewportSize({ width: 1280, height: 900 });
       await app.items.drawerMenu().click();
       await app.items.menuEntry('Archive').click();
     }
@@ -93,7 +174,7 @@ test.describe('archive one item', () => {
     expect(place(lif, done)).toBe('live');
 
     await undo(page).click();
-    await expect(said(page, 'Restored “Poster draft”.')).toBeVisible();
+    await expect(said(page, 'Archived “Poster draft” again.')).toBeVisible();
     await expect(drawer.getByText('Archived', { exact: true })).toBeVisible();
     await expect(drawer.getByRole('heading', { name: 'Poster draft' })).toBeFocused();
     expect(place(lif, done)).toBe('archive');
@@ -106,7 +187,8 @@ test.describe('archive one item', () => {
     await app.goto('/items');
     await app.items.rowMenu('Poster draft').click();
     await app.items.menuEntry('Archive').click();
-    await expect(said(page, `Nothing was changed. cannot archive ${done}: archive/${name} exists already`)).toBeVisible();
+    await expect(said(page, '“Poster draft” was not archived: the archive already has a file with its name. Rename or remove that file, then try again.')).toBeVisible();
+    await expect(said(page, `archive/${name}`)).toBeVisible();
     await expect(undo(page)).toHaveCount(0);
     await expect(app.items.domRow('Poster draft')).toBeVisible();
 
@@ -116,7 +198,7 @@ test.describe('archive one item', () => {
     mkdirSync(join(lif.lifPath, otherName));
     await app.goto(`/items?item=${other}`);
     await app.items.drawer().getByRole('button', { name: 'Unarchive' }).click();
-    await expect(said(page, `Nothing was changed. cannot unarchive ${other}: ${otherName} exists already`)).toBeVisible();
+    await expect(said(page, '“Poster print” was not unarchived: the items folder already has a file with its name.')).toContainText(otherName);
     await expect(app.items.drawer().getByText('Archived', { exact: true })).toBeVisible();
     expect(place(lif, other)).toBe('archive');
   });
@@ -129,8 +211,10 @@ test.describe('archive one item', () => {
     await expect(said(page, 'Archived “Poster draft”.')).toBeVisible();
     lif.run(['update', done, '--priority', 'high']);
     await undo(page).click();
-    await expect(said(page, 'Nothing was undone. “Poster draft” changed since.')).toBeVisible();
+    await expect(said(page, 'Nothing was undone. “Poster draft” changed since. It is still archived.')).toBeVisible();
     expect(place(lif, done)).toBe('archive');
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await expect(app.items.drawerTitle('Poster draft')).toBeVisible();
   });
 
   test('archived parents and children are named by title and open', async ({ lif, app }) => {

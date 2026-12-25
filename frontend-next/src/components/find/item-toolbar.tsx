@@ -8,6 +8,7 @@ import { Chip } from '@/components/ui/chip';
 import { Stack } from '@/components/ui/stack';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
+import { FLAT_ORDER } from '@/lib/order';
 
 export interface ItemToolbarProps {
   /** The data view state the toolbar edits: search, facets, sort, Ready and scope. */
@@ -28,8 +29,10 @@ export interface ItemToolbarProps {
   scopes?: readonly ScopeOption[];
   /** How the shown view is ordered while no sort key is set, as a phrase: the Sort button names it and the Sort menu says it (beans-td3t). */
   defaultOrder: string;
-  /** A search without a sort key orders by relevance: the button is then named "Sort: relevance" and the menu says the best match comes first. */
+  /** A search orders the list by relevance where no sort key does: without one the button is named "Sort: relevance" and the menu says the best match comes first. */
   relevance?: boolean;
+  /** The quick filter Ready; off for a list where nothing can be ready (the archive). Default true. */
+  ready?: boolean;
   /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after Ready. */
   views?: ReactNode;
   /** The "View settings" cog (`ViewSettingsMenu`); it comes after the view switch. */
@@ -38,16 +41,31 @@ export interface ItemToolbarProps {
   help?: ReactNode;
   /** The scope is the root of the view, not a filter (Waves): no scope chip, no Scope field, no Sort, and "Clear all" keeps it. */
   rooted?: boolean;
+  /** The view has a sort to choose (default); the Board has a fixed order. A sort in the address stays. */
+  sortable?: boolean;
+  /** What the count counts, in the singular (`item`, the Board: `card`). */
+  unit?: string;
   /** What takes the place of the bar while it holds a `[data-slot=row-cover]` element (the bulk bar); the chips below stay and nothing moves. */
   cover?: ReactNode;
 }
 
-const labelsFor = (filtered: boolean, relevance: boolean): Partial<DataViewToolbarLabels> => ({
+/**
+ * The line under the sort keys, when it is not the default order. With keys it says what breaks their ties (`orderRows`): the ID;
+ * after the Blocked mark, which only splits the rows, the order they came in, in the List and in the Roadmap alike. The manual
+ * order wins over a search.
+ */
+const sortNote = (sort: DataViewState['sort'], relevance: boolean) => {
+  if (sort[0]?.id === 'order') return undefined;
+  if (sort.length > 0) return () => `Then by: ${sort.some((key) => key.id === 'blocked') ? (relevance ? 'best match' : FLAT_ORDER) : 'ID'}`;
+  return relevance ? () => 'Best match first.' : undefined;
+};
+
+const labelsFor = (filtered: boolean, relevance: boolean, unit: string, note: ((order: string) => string) | undefined): Partial<DataViewToolbarLabels> => ({
   search: 'Search this list',
   // The icon button's tooltip and name: "Sort: default order", with keys "Sort: Priority, Title, 2 keys" (the count badge is visible text of the button).
   sortDefault: relevance ? 'relevance' : 'default order',
-  ...(relevance && { sortNote: () => 'Best match first.' }),
-  result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? 'item' : 'items'}`)
+  ...(note && { sortNote: note }),
+  result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? unit : `${unit}s`}`)
 });
 
 const keepRoot = (state: DataViewState): DataViewState => ({ ...clearFilters(state), scope: state.scope });
@@ -62,7 +80,7 @@ const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, views, settings, help, cover, rooted = false }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, ready = true, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -76,7 +94,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
   // The toolbar offers a filter only for a column that is shown; the page has no table column for most of them, so it never hides one.
   const shown = useMemo(() => ({ ...state, search: text, hidden: [] }), [state, text]);
   const filtered = isFiltered(rooted ? { ...state, scope: null } : state);
-  const labels = useMemo(() => labelsFor(filtered, relevance), [filtered, relevance]);
+  const labels = useMemo(() => labelsFor(filtered, relevance, unit, sortNote(state.sort, relevance)), [filtered, relevance, unit, state.sort]);
   const change = (next: DataViewState) => {
     const typed = next.search !== text;
     if (typed) {
@@ -105,12 +123,12 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         defaultOrder={defaultOrder}
         extraChips={scopeChip}
         clear={rooted ? keepRoot : clearFilters}
-        sortable={!rooted}
+        sortable={sortable && !rooted}
         active={filtered}
         scopes={rooted ? undefined : scopes}
         cover={cover}
         groups={[
-          <ReadyToggle on={state.ready} onChange={(ready) => change({ ...shown, ready })} />,
+          ready && <ReadyToggle on={state.ready} onChange={(on) => change({ ...shown, ready: on })} />,
           views,
           <>
             {settings}

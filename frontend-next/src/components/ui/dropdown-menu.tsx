@@ -33,7 +33,7 @@ function DropdownMenuContent({ children, align = 'end', side }: { children: Reac
       <Menu.Positioner side={side} align={align} sideOffset={4} className="z-50 outline-none">
         <Menu.Popup
           data-slot="dropdown-menu-content"
-          className={cn('max-h-(--available-height) min-w-40 overflow-y-auto', MENU_SURFACE)}
+          className={cn('max-h-(--available-height) max-w-[min(24rem,var(--available-width))] min-w-40 overflow-y-auto', MENU_SURFACE)}
         >
           {children}
         </Menu.Popup>

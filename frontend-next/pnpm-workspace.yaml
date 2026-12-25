@@ -5,3 +5,4 @@ overrides:
   "minimatch@10.2.6": "11.0.10"
   "cross-spawn": ">=7.1.1 <8"
   "css-what": ">=8.1.0 <9"
+  "katex": ">=0.18.2 <0.20"

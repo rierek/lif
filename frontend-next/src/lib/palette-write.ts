@@ -2,7 +2,7 @@ import { afterPatch, inverseChanges } from '@/components/bulk/undo';
 import { FORM_FIRST } from './item-off';
 import { applyPatch, type ItemWriter } from './item-write';
 import type { ItemPatch, Row } from './live-store';
-import { NoAnswerError } from './mutate';
+import { mayBeWritten } from './mutate';
 import { withoutAdvice } from './refusal';
 
 /** A write of the palette that went through: what the item was, the change, and the version it left. */
@@ -13,7 +13,7 @@ export interface Written {
 }
 
 export interface NotWritten {
-  /** What to show; it never says that nothing was saved when no answer came. */
+  /** What to show; it never says that nothing was saved when the change may have been. */
   message: string;
   /** The item changed meanwhile: sending the same change again writes it on the new version. */
   again: boolean;
@@ -37,7 +37,7 @@ export async function writeItem(writer: ItemWriter, before: Row, patch: ItemPatc
   } catch (error) {
     writer.dismiss(id);
     const { message } = error as Error;
-    return { message: error instanceof NoAnswerError ? message : `Nothing was changed. ${withoutAdvice(message)}`, again: false };
+    return { message: mayBeWritten(error) ? message : `Nothing was changed. ${withoutAdvice(message)}`, again: false };
   }
   if (writer.view(id).state === 'conflict') {
     writer.dismiss(id);

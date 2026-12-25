@@ -1,14 +1,36 @@
 import { useEffect, useRef } from 'react';
+import { dialogOpen } from '@/lib/use-shortcuts';
 
 const TABLE = '[role="grid"][aria-label="Items"]';
 const SEARCH = 'input[aria-label="Search this list"]';
 
+/** For each row that is about to leave the list: the row that takes the focus in its stead. */
+const heirs = new Map<string, string>();
+
+/** Call while the rows of `ids` are still there: the next row that stays takes their focus, else the one before. */
+export function willLeave(ids: readonly string[]): void {
+  const shown = [...document.querySelectorAll<HTMLElement>(`${TABLE} [data-id]`)].map((mark) => mark.dataset.id!);
+  const stays = (id: string) => !ids.includes(id);
+  for (const id of ids) {
+    const at = shown.indexOf(id);
+    if (at < 0) continue;
+    const heir = shown.slice(at + 1).find(stays) ?? shown.slice(0, at).reverse().find(stays);
+    if (heir) heirs.set(id, heir);
+  }
+}
+
 /**
- * Puts the focus on the row of item `id` in the list, else on the grid's tab stop, else on the table, else on the search box, and
- * returns that element (`null`: none of them is there). In Waves it goes to the card of the item, else to the current card. A list
- * hidden by the expanded sheet takes no focus.
+ * Puts the focus on the row of item `id` in the list, else on its heir (`willLeave`), else on the grid's tab stop, else on the table,
+ * else on the search box, and returns that element (`null`: none of them is there). In Waves and on the Board it goes to the card of
+ * the item, else to the current card. A list hidden by the expanded sheet takes no focus.
  */
 export function focusList(id: string | null): HTMLElement | null {
+  const onBoard =
+    (id && document.querySelector<HTMLElement>(`[data-board-item="${CSS.escape(id)}"] [data-board-target]`)) || document.querySelector<HTMLElement>('[data-board] [data-board-target][tabindex="0"]');
+  if (onBoard) {
+    onBoard.focus();
+    return onBoard;
+  }
   const card = (id && document.querySelector<HTMLElement>(`[data-wave-card="${CSS.escape(id)}"]`)) || document.querySelector<HTMLElement>('[data-wave-card][tabindex="0"]');
   if (card) {
     // The canvas brings the card into view itself; a scroll of the browser would move the board under it.
@@ -16,7 +38,8 @@ export function focusList(id: string | null): HTMLElement | null {
     return card;
   }
   const table = document.querySelector<HTMLElement>(TABLE);
-  const mark = id ? table?.querySelector(`[data-id="${CSS.escape(id)}"]`) : null;
+  const markOf = (of: string | null | undefined) => (of ? table?.querySelector(`[data-id="${CSS.escape(of)}"]`) : null);
+  const mark = markOf(id) ?? markOf(id ? heirs.get(id) : null);
   let target = mark?.closest<HTMLElement>('tr') ?? table?.querySelector<HTMLElement>('tr[tabindex="0"]');
   if (!target && table) {
     table.tabIndex = -1; // a table takes the focus only by script
@@ -25,6 +48,44 @@ export function focusList(id: string | null): HTMLElement | null {
   target ??= document.querySelector<HTMLElement>(SEARCH);
   target?.focus();
   return target ?? null;
+}
+
+/**
+ * The focus goes to the cursor row of the list or tree, or the current card, of the view that opened, once it is there; after half
+ * a second to what stands in its place: an empty list, the search field, else the page title. Returns how to give up, for a view
+ * that is left before that.
+ */
+export function focusMain(): () => void {
+  let left = false;
+  const later = (run: () => void) =>
+    requestAnimationFrame(() => {
+      if (!left) run();
+    });
+  // A narrower list drops rows a moment after the navigation: if the focused one goes, the next cursor row takes over.
+  const stay = (row: HTMLElement, tries: number, frames = 10) =>
+    later(() => {
+      if (!row.isConnected) return seek(tries - 1);
+      if (frames > 0) stay(row, tries, frames - 1);
+    });
+  const seek = (tries: number) =>
+    later(() => {
+      // While the palette is still there it keeps the focus to itself.
+      if (dialogOpen(true) && tries > 0) return seek(tries - 1);
+      const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"], main [data-board-target][tabindex="0"]');
+      if (row) {
+        row.focus();
+        return stay(row, tries);
+      }
+      if (tries > 0) return seek(tries - 1);
+      if (focusList(null)) return;
+      const title = document.querySelector<HTMLElement>('main h1');
+      if (title) title.tabIndex = -1;
+      title?.focus();
+    });
+  seek(30);
+  return () => {
+    left = true;
+  };
 }
 
 /**

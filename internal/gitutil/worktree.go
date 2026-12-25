@@ -2,8 +2,10 @@
 package gitutil
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -89,4 +91,17 @@ func gitRevParse(dir, flag string) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(string(out)), nil
+}
+
+// HoldsClone reports that a direct child of dir is a clone of its own: it has a
+// .git directory, which a submodule and a linked worktree have not.
+func HoldsClone(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+		info, err := os.Stat(filepath.Join(dir, e.Name(), ".git"))
+		return e.IsDir() && err == nil && info.IsDir()
+	})
 }

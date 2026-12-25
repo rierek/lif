@@ -29,9 +29,9 @@ flowchart LR
   CopyButton["CopyButton (Molecule)"]
   CopyButton -->|"what=the id"| ItemMeta
   PriorityLabel["PriorityLabel (Molecule)"]
-  PriorityLabel -->|"salient=true"| ItemMeta
+  PriorityLabel -->|"salient=true, compact=true"| ItemMeta
   Text["Text (Atom)"]
-  Text -->|"variant=meta, aria-hidden=true"| ItemMeta
+  Text -->|"variant=meta"| ItemMeta
   TypeGlyph["TypeGlyph (Molecule)"]
   TypeGlyph --> ItemMeta
   ItemSideSheet["ItemSideSheet (Organism)"]

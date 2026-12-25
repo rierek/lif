@@ -1,4 +1,4 @@
-import { ChevronDown, Flag, ListTodo, Waves, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Flag, ListTodo, SquareKanban, Waves, type LucideIcon } from 'lucide-react';
 import { useMenuTrigger } from '@/components/data-table/menu-trigger';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -8,13 +8,14 @@ import { ITEMS_VIEWS, type ItemsView } from '@/lib/view-url';
 const VIEWS: Record<ItemsView, { label: string; icon: LucideIcon }> = {
   list: { label: 'List', icon: ListTodo },
   roadmap: { label: 'Roadmap', icon: Flag },
+  board: { label: 'Board', icon: SquareKanban },
   waves: { label: 'Waves', icon: Waves }
 };
 
 // The menu loads on the first focus, hover or press of the button, with the Base UI menu code of the other menus, so the first load stays small.
 const loadMenu = () => Promise.all([import('@/components/data-table/data-table-menus'), import('@/components/ui/dropdown-menu')]).then(([table, menu]) => ({ ...table, ...menu }));
 
-/** The choice between the views of the items page (List, Roadmap, Waves), as one labelled dropdown button in the toolbar. */
+/** The choice between the views of the items page (List, Roadmap, Board, Waves), as one labelled dropdown button in the toolbar. */
 interface ViewSwitcherProps {
   /** The shown view. */
   value: ItemsView;

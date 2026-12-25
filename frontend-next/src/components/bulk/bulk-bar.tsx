@@ -8,6 +8,7 @@ import { NoAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
+import { BulkArchiveButton } from './bulk-archive-button';
 import { BulkLinkMenu } from './bulk-link-menu';
 import { bulkChanges, checkedRows, doneSentence, linkIndex, type BulkField, type LinkField } from './bulk-model';
 import { BulkPanel } from './bulk-panel';
@@ -32,13 +33,15 @@ type BulkBarProps = {
   onKeep: (keep: boolean) => void;
   /** The open saved view (its ID). With another one the report of the last run ends, as its rows are not checked any more; Undo stays. */
   view?: string | null;
+  /** "Open archive" after an Archive: the Archive view at the row of `id`. */
+  onOpenArchive?: (id: string) => void;
 };
 
 /**
- * The bar in place of the toolbar row while rows are checked: status, type, priority, tags, parent, blocked by and blocking of all of
- * them at once, what the last change did, and Undo of it. Each change is one `updateItems` with the etags of the rows.
+ * The bar in place of the toolbar row while rows are checked: status, type, priority, tags, parent, blocked by, blocking and Archive of
+ * all of them at once, what the last change did, and Undo of it. Each change is one `updateItems` with the etags of the rows.
  */
-export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false, onKeep, view }: BulkBarProps) {
+export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false, onKeep, view, onOpenArchive }: BulkBarProps) {
   const workflow = useWorkflow();
   const connection = useConnectionState();
   const { rows: live } = useSnapshot();
@@ -47,7 +50,7 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
   useLayoutEffect(() => {
     if (rows.length !== checked.size) onCheckedChange(new Set(rows.map((row) => row.id)));
   }, [rows, checked, onCheckedChange]);
-  const { busy, outcome, run, again, dismiss, undo } = useBulkRun(rows);
+  const { busy, outcome, run, again, dismiss, undo, titleOf } = useBulkRun(rows);
   useEffect(() => onKeep(busy || outcome !== null || undo !== null), [onKeep, busy, outcome, undo]);
   useEffect(() => dismiss, [view, dismiss]);
   // The bar and the button that closed it are gone: the focus is on the page then, so it goes to the list.
@@ -61,9 +64,16 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
   const reason = connection === 'live' ? null : WRITES_OFF[connection];
   const off = reason ?? (busy ? 'A bulk change is being written.' : null);
   const priority = workflow.defaults.priority;
+  const finished = useCallback((row: Row) => workflow.status(row.status).archive, [workflow]);
   const set = useCallback(
-    (field: BulkField, value: string) => run((current) => bulkChanges(current, field, value, priority), undefined, (count) => doneSentence(field, value, count, (id) => liveStore.getSnapshot().rows.get(id)?.title ?? id)),
-    [run, priority]
+    (field: BulkField, value: string) =>
+      run(
+        // Only finished items go into the archive; the other checked rows stay as they are, and checked.
+        (current) => bulkChanges(field === 'archived' ? current.filter(finished) : current, field, value, priority),
+        undefined,
+        (count) => doneSentence(field, value, count, (id) => liveStore.getSnapshot().rows.get(id)?.title ?? id)
+      ),
+    [run, priority, finished]
   );
   // The command palette writes the checked rows through the same write.
   useEffect(() => shareBar({ off, write: set }), [off, set]);
@@ -98,9 +108,10 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
       }}
       onUndo={undo ?? undefined}
       outcome={outcome}
-      titleOf={(id) => live.get(id)?.title ?? ''}
+      titleOf={(id) => live.get(id)?.title ?? titleOf(id) ?? ''}
       onAgain={again}
       onDismiss={dismiss}
+      onOpenArchive={onOpenArchive}
       menus={[
         <BulkValueMenu
           key="status"
@@ -132,7 +143,8 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
         <BulkTagMenu key="tags" rows={rows} options={tags} disabled={off} onAdd={(tag) => void set('addTags', tag)} onRemove={(tag) => void set('removeTags', tag)} />,
         <BulkParentMenu key="parent" rows={rows} disabled={off} onPick={(id) => void set('parent', id)} onClear={() => void set('parent', '')} onCreate={create} />,
         <BulkLinkMenu key="blockedBy" direction="blockedBy" rows={rows} disabled={off} onAdd={(id) => link('addBlockedBy', id)} onRemove={(id) => link('removeBlockedBy', id)} />,
-        <BulkLinkMenu key="blocking" direction="blocking" rows={rows} disabled={off} onAdd={(id) => link('addBlocking', id)} onRemove={(id) => link('removeBlocking', id)} />
+        <BulkLinkMenu key="blocking" direction="blocking" rows={rows} disabled={off} onAdd={(id) => link('addBlocking', id)} onRemove={(id) => link('removeBlocking', id)} />,
+        <BulkArchiveButton key="archive" count={rows.filter(finished).length} total={rows.length} disabled={off} onPick={() => void set('archived', 'true')} />
       ]}
     />
   );

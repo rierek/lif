@@ -34,6 +34,21 @@ export const varMessageOnly: Story = {
   }
 };
 
+/** A second line under the sentence and one way to look at what it speaks of; on a narrow screen the buttons go under the text. */
+export const varDetailAndAction: Story = {
+  args: {
+    message: '“Item drawer” was not archived: the archive already has a file with its name. Rename or remove that file, then try again.',
+    detail: 'archive/demo-t1--item-drawer.md',
+    action: { label: 'Open', onClick: fn() }
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('archive/demo-t1--item-drawer.md')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Open' }));
+    await expect(args.action!.onClick).toHaveBeenCalledOnce();
+  }
+};
+
 /** Undo is on its way: its button is off, so a second press does nothing. */
 export const stateUndoing: Story = {
   args: { undoing: true },

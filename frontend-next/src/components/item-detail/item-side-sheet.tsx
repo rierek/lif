@@ -18,6 +18,7 @@ import { SideSheet, type SideSheetProps } from '@/components/ui/side-sheet';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { ValueMenu } from '@/components/ui/value-menu';
+import { useBreakpoint } from '@/lib/breakpoints';
 import type { ItemAction } from '@/lib/interaction-core';
 import { applyPatch } from '@/lib/item-write';
 import { searchItems } from '@/lib/item-refs';
@@ -70,6 +71,8 @@ export type ItemSideSheetProps = Omit<SideSheetProps, 'title' | 'lead' | 'meta' 
  */
 export function ItemSideSheet({ id, actions, edit, onEditingChange, onItemOff, children, ...sheet }: ItemSideSheetProps) {
   const workflow = useWorkflow();
+  // A narrow tablet has the modal sheet too, so "not docked" does not say phone.
+  const phone = useBreakpoint() === 'phone';
   const loaded = useStoreLoaded();
   const { rows } = useSnapshot();
   const write = useItemWrite(id);
@@ -208,7 +211,7 @@ export function ItemSideSheet({ id, actions, edit, onEditingChange, onItemOff, c
   );
   const entries = (head && actions?.(head)) || [];
   // The one move the head offers as a button: back out of the archive at every width, into it on a phone alone (D113).
-  const move = entries.find((entry) => entry.id === (archived ? 'item.unarchive' : sheet.docked ? undefined : 'item.archive'));
+  const move = entries.find((entry) => entry.id === (archived ? 'item.unarchive' : phone ? 'item.archive' : undefined));
   const moveButton = move && (
     <Button appearance="outline" size="small" icon={archived ? ArchiveRestore : Archive} disabled={move.disabled !== undefined} title={move.disabled} onClick={(event) => move.run(event.currentTarget)}>
       {move.label}
@@ -249,13 +252,18 @@ export function ItemSideSheet({ id, actions, edit, onEditingChange, onItemOff, c
           (form ? (
             <Text variant="description">{item?.title ?? lastRow.current?.title}</Text>
           ) : (
-            <Stack direction="row" gap={2} align="center" wrap>
-              {status || <StatusLabel status={head.status} />}
-              {archived && <Badge appearance="outline">Archived</Badge>}
-              <BlockedGlyph id={id} />
-              {!archived && moveButton}
-              {head.tags.length > 0 && <TagList tags={head.tags} />}
-              {archived && moveButton}
+            <Stack gap={1}>
+              <Stack direction="row" gap={2} align="center" wrap>
+                {status || <StatusLabel status={head.status} />}
+                {archived && <Badge appearance="outline">Archived</Badge>}
+                <BlockedGlyph id={id} />
+                {!archived && moveButton}
+                {head.tags.length > 0 && <TagList tags={head.tags} />}
+                {archived && moveButton}
+              </Stack>
+              {archived && <Text variant="description">Archived. Unarchive it to change it.</Text>}
+              {/* Touch has no hover: the reason of the grey button stands under it on a phone and on every other touch screen. */}
+              {move?.disabled && (phone || window.matchMedia('(pointer: coarse)').matches) && <Text variant="description">{move.disabled}</Text>}
             </Stack>
           ))
         }
@@ -301,7 +309,7 @@ export function ItemSideSheet({ id, actions, edit, onEditingChange, onItemOff, c
               }
               banner={notices}
               bannerFocus={edit.attention}
-              facts={{ reason: reasonCode, textLoading: edit.stale, saving: edit.saving || write.view.state === 'saving', leaving: edit.leaving, slow: edit.slow, unanswered: edit.unanswered, refused: edit.error !== null, dirty, saved: edit.saved }}
+              facts={{ reason: reasonCode, textLoading: edit.stale, saving: edit.saving || write.view.state === 'saving', leaving: edit.leaving, slow: edit.slow, unanswered: edit.unanswered, inPart: edit.inPart, refused: edit.error !== null, dirty, saved: edit.saved }}
               onShowMessage={edit.showMessage}
               onSaveStay={() => void edit.save(true)}
               disabled={reason}

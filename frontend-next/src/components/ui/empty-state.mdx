@@ -28,8 +28,12 @@ flowchart LR
   EmptyState["EmptyState (Molecule)"]:::self
   Text["Text (Atom)"]
   Text -->|"variant=heading"| EmptyState
+  ArchiveView["ArchiveView (Page)"]
+  EmptyState -->|"title=No archived items, message=Finished items you archive are kept here."| ArchiveView
   FoundNothing["FoundNothing (Molecule)"]
   EmptyState -->|"title=No items found"| FoundNothing
+  ItemBoard["ItemBoard (Organism)"]
+  EmptyState -->|"message=No items yet, title=No cards yet, title=No cards to show"| ItemBoard
   ItemsList["ItemsList (Page)"]
   EmptyState -->|"message=No items yet"| ItemsList
   ItemWaves["ItemWaves (Organism)"]

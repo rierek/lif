@@ -1,0 +1,95 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './bulk-archive-button.stories';
+
+<Meta of={Stories} />
+
+# BulkArchiveButton
+
+## Purpose
+
+"Archive" and "Unarchive" of the checked items in a bulk bar.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  BulkArchiveButton["BulkArchiveButton (Molecule)"]:::self
+  Popover["Popover (Molecule)"]
+  Popover -->|"arrow=false"| BulkArchiveButton
+  ArchiveBar["ArchiveBar (Organism)"]
+  BulkArchiveButton -->|"unarchive=true"| ArchiveBar
+  BulkBar["BulkBar (Organism)"]
+  BulkArchiveButton --> BulkBar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- No question before the move: the bar offers Undo.
+- A plain button among the menus, without their arrow; in "More" it is a row like theirs.
+
+## Variants
+
+### SomeFinished
+
+#### Purpose
+
+Only some checked items are finished.
+
+#### Preview
+
+<Canvas of={Stories.varSomeFinished} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Unarchive
+
+#### Purpose
+
+The way back, in the Archive view.
+
+#### Preview
+
+<Canvas of={Stories.varUnarchive} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### NoneFinished
+
+#### Purpose
+
+No checked item is finished: off with the reason.
+
+#### Preview
+
+<Canvas of={Stories.stateNoneFinished} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A button: Enter and Space press it. Off, it stays focusable and its reason is its hover text.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

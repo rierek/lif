@@ -51,6 +51,13 @@ func TestPresentGraphQLErrorBatch(t *testing.T) {
 		t.Errorf("written = %v, want none", w)
 	}
 
+	taken := presentGraphQLError(ctx, &itemgraph.BatchError{Failures: []itemgraph.BatchFailure{
+		{ID: "t-1", Err: itemcore.Invalid("cannot archive t-1: %w", &itemcore.NameTakenError{Path: "archive/t-1--x.md"})},
+	}})
+	if f := taken.Extensions["failures"].([]map[string]any)[0]; f["takenPath"] != "archive/t-1--x.md" || f["message"] != "cannot archive t-1: archive/t-1--x.md exists already" {
+		t.Errorf("name taken: failure = %v", f)
+	}
+
 	blocked := &hooks.BlockedError{Hook: "g", ItemID: "t-2", Message: "no"}
 	stopped := &itemgraph.BatchError{
 		Failures: []itemgraph.BatchFailure{{ID: "t-2", Err: blocked}},
@@ -63,5 +70,24 @@ func TestPresentGraphQLErrorBatch(t *testing.T) {
 		len(written) != 1 || written[0]["id"] != "t-1" || written[0]["etag"] == "" ||
 		got.Extensions["skipped"].([]string)[0] != "t-3" {
 		t.Errorf("stopped batch: extensions = %v", got.Extensions)
+	}
+}
+
+// The cause of a partial write can be a conflict; the client must not retry it.
+func TestPresentGraphQLErrorPartialWrite(t *testing.T) {
+	b := &item.Item{ID: "t-1", Title: "t"}
+	err := &itemcore.PartialWriteError{Item: b, Err: fmt.Errorf("written, but: %w", &itemcore.ETagMismatchError{Provided: "a", Current: "b"})}
+	got := presentGraphQLError(context.Background(), err)
+	written, _ := got.Extensions["written"].([]map[string]any)
+	if got.Extensions["code"] != "PARTIAL_WRITE" || len(written) != 1 || written[0]["id"] != "t-1" || written[0]["etag"] != b.ETag() {
+		t.Errorf("extensions = %v", got.Extensions)
+	}
+}
+
+// A delete that landed has no item to report.
+func TestPresentGraphQLErrorPartialDelete(t *testing.T) {
+	got := presentGraphQLError(context.Background(), &itemcore.PartialWriteError{Err: itemcore.ErrNotFound})
+	if got.Extensions["code"] != "PARTIAL_WRITE" || got.Extensions["written"] != nil {
+		t.Errorf("extensions = %v", got.Extensions)
 	}
 }

@@ -1,0 +1,118 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './lane-head.stories';
+
+<Meta of={Stories} />
+
+# LaneHead
+
+## Purpose
+
+The head of a lane of a grouped Board. It is not Section: it folds, holds a status, a progress bar and an item menu, and it stays at the left while the columns scroll.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  LaneHead["LaneHead (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button --> LaneHead
+  ItemMenu["ItemMenu (Molecule)"]
+  ItemMenu -->|"size=small"| LaneHead
+  PriorityLabel["PriorityLabel (Molecule)"]
+  PriorityLabel -->|"symbolOnly=true"| LaneHead
+  ProgressBar["ProgressBar (Atom)"]
+  ProgressBar --> LaneHead
+  StatusLabel["StatusLabel (Molecule)"]
+  StatusLabel --> LaneHead
+  Text["Text (Atom)"]
+  Text -->|"variant=label, truncate=true, variant=description"| LaneHead
+  TypeGlyph["TypeGlyph (Molecule)"]
+  TypeGlyph -->|"decorative=true"| LaneHead
+  BoardGrid["BoardGrid (Molecule)"]
+  LaneHead --> BoardGrid
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+Always 2.75rem high, so the grid computes where each lane stands. The count is that of the found cards; the progress is that of all cards of the lane, whatever is filtered. Priority and type lanes have no status and no menu.
+
+## Variants
+
+### FinishedContainer
+
+#### Purpose
+
+A finished container that still has cards.
+
+#### Preview
+
+<Canvas of={Stories.varFinishedContainer} />
+
+#### Decisions & Information
+
+The finished containers stand at the end, below "No …", folded.
+
+### Priority
+
+#### Purpose
+
+"Group by" priority.
+
+#### Preview
+
+<Canvas of={Stories.varPriority} />
+
+#### Decisions & Information
+
+None recorded.
+
+### NoContainer
+
+#### Purpose
+
+The cards below no container of the grouped type.
+
+#### Preview
+
+<Canvas of={Stories.varNoContainer} />
+
+#### Decisions & Information
+
+The type name comes from the workflow.
+
+## States
+
+### LaneFolded
+
+#### Purpose
+
+A folded lane.
+
+#### Preview
+
+<Canvas of={Stories.stateLaneFolded} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The fold button is named "title, N cards" with `aria-expanded`; it and the container menu are stops of the board while the head is current.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

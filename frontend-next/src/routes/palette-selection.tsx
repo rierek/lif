@@ -1,4 +1,4 @@
-import { CircleCheckBig, CircleX, Copy, Pencil, Tag, Trash2 } from 'lucide-react';
+import { Archive, CircleCheckBig, CircleX, Copy, Pencil, Tag, Trash2 } from 'lucide-react';
 import { useEffect, useSyncExternalStore } from 'react';
 import { bulkChanges, onItems, previewText, type BulkField } from '@/components/bulk/bulk-model';
 import { tagOptions } from '@/components/find/facet-state';
@@ -92,6 +92,20 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
     const entry = interaction(`item.${next}`);
     // Off and found by its name, it holds the active place: Enter must not run a lesser match in its stead.
     return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={FIELD_GLYPH[next]} />, off, hold: !!off, onRun: () => setStep(next) };
+  });
+
+  // Only the finished rows go into the archive.
+  const finished = rows.filter((row) => workflow.status(row.status).archive).length;
+  const unfinished = finished === 0 ? 'Only finished items can be archived.' : undefined;
+  actions.push({
+    id: 'item.archive',
+    name: interaction('item.archive').label,
+    other: interaction('item.archive').other,
+    icon: <Icon glyph={Archive} />,
+    detail: unfinished ?? previewText(finished, rows.length),
+    off: off || unfinished !== undefined,
+    hold: !!off || unfinished !== undefined,
+    onRun: () => write('archived', 'true')
   });
 
   // Copy reads only: it stays on while nothing can be written.

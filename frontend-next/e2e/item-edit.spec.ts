@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerWrites, holdFeed, metaOf, refusal } from './pages';
+import { SIZES } from '../src/lib/breakpoints';
 import { test, expect } from './app';
 
 // Editing in the drawer (owner pick D, beans-o0w9): the one-click status menu of the head, the edit form and its Save, the conflict
@@ -257,4 +258,35 @@ test.describe('edit form', () => {
     await expect(app.edit.title()).toHaveValue('Lost words');
     await expect(app.edit.title()).toHaveAttribute('readonly', '');
   });
+});
+
+// A window that crosses the width where the drawer docks must not mount the form anew (beans-ugtn): what is typed, the focus and the
+// open controls of the form would go with it.
+test.describe('a form and the dock width', () => {
+  test.skip(({ viewport }) => viewport!.width < SIZES.tablet.width, 'a window of several widths');
+
+  // The drawer docks from 1104 px with the open navigation and from 904 px with the collapsed one (below 1024 px).
+  for (const { mode, from, widths } of [
+    { mode: 'docked', from: 1150, widths: [1000, 890, 1150] },
+    { mode: 'the sheet', from: 820, widths: [950, 1150, 700, 820] }
+  ]) {
+    for (const kind of ['Edit item', 'New item']) {
+      test(`${kind} opened as ${mode} keeps its field, its text and the focus at ${widths.join(', ')} px`, async ({ page, lif, app }) => {
+        const id = await lif.create('Resize me');
+        await page.setViewportSize({ width: from, height: 900 });
+        await app.goto(kind === 'New item' ? '/items?new=1' : `/items?item=${id}`);
+        if (kind === 'Edit item') await app.edit.pencil().click();
+        const title = page.getByRole('form', { name: kind }).getByRole('textbox', { name: 'Title' });
+        await title.fill('Typed by hand');
+        const field = (await title.elementHandle())!;
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 900 });
+          // The page measures its area after the resize: two frames for the render that follows.
+          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+          await page.waitForTimeout(200);
+          expect(await field.evaluate((el) => [el === document.activeElement, (el as HTMLInputElement).value]), `at ${width} px`).toEqual([true, 'Typed by hand']);
+        }
+      });
+    }
+  }
 });

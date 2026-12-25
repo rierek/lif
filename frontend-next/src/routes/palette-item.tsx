@@ -75,6 +75,8 @@ type PaletteItemProps = {
   onMoved?: (id: string) => void;
   say: (said: Said) => void;
   onItems: boolean;
+  /** A page with the drawer and the edit form: Items or the Archive view. */
+  onPage: boolean;
   search: Record<string, unknown> & { item?: readonly string[] };
   phone: boolean;
 };
@@ -84,6 +86,8 @@ export interface PaletteItem {
   rows: Entry[];
   /** The rows a typed text may find: the actions, and the values of status, type and priority from two letters on. */
   findable: (query: string) => Entry[];
+  /** The item in front of the person is archived: no list holds it. */
+  archived?: boolean;
   /** What the rows act on, under the field. */
   context?: ReactNode;
   notice?: ReactNode;
@@ -96,7 +100,7 @@ export interface PaletteItem {
 }
 
 /** The group Item of the palette: what can be done with the one item in front of the person. */
-export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, onMoved, say, onItems, search, phone }: PaletteItemProps): PaletteItem {
+export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, onMoved, say, onItems, onPage, search, phone }: PaletteItemProps): PaletteItem {
   const navigate = useNavigate();
   const router = useRouter();
   const workflow = useWorkflow();
@@ -234,12 +238,12 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     );
   };
   const scope = () =>
-    leave(() => navigate({ to: '/items', search: (prev) => ({ ...viewToSearch({ ...searchToView(onItems ? search : {}, phone), scope: id }, phone, onItems ? prev : {}), item: onItems ? search.item : undefined }) }), focusMain);
+    leave(() => navigate({ to: '/items', search: (prev) => ({ ...viewToSearch({ ...searchToView(onItems ? search : {}, phone), scope: id }, phone, onItems ? prev : {}), item: onPage ? search.item : undefined }) }), focusMain);
   const edit = () => {
     requestEdit(id);
     // With the form of this item open, the focus goes back into it.
-    if (onItems && search.item?.at(-1) === id) return leave(() => {}, () => document.querySelector<HTMLElement>('[data-swipe-direction] form input')?.focus());
-    leave(() => (onItems ? undefined : navigate({ to: '/items' })));
+    if (onPage && search.item?.at(-1) === id) return leave(() => {}, () => document.querySelector<HTMLElement>('[data-swipe-direction] form input')?.focus());
+    leave(() => (onPage ? undefined : navigate({ to: '/items' })));
   };
 
   const actions: Entry[] = item
@@ -410,6 +414,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
 
   return {
     rows: line ? [{ id: 'item:none', name: line, off: true }] : kept ? readOnly : actions,
+    archived: kept !== undefined,
     findable,
     context,
     notice,

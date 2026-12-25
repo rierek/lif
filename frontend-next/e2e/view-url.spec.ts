@@ -58,6 +58,25 @@ test.describe('sort and the URL', () => {
     expect(new URL(page.url()).searchParams.getAll('sort')).toEqual([]);
   });
 
+  test('with a search and a sort key the Sort menu names the key, not the best match', async ({ page, lif }) => {
+    await seed(lif);
+    await page.goto(`${lif.baseURL}/items?q=a&sort=title`);
+    await expect(find(page).sortButton()).toHaveAccessibleName('Sort: Title, 1 key');
+    await find(page).sortButton().click();
+    await expect(page.getByRole('dialog', { name: 'Sort' }).locator('[data-slot="sort-note"]')).toHaveText('Then by: ID');
+  });
+
+  test('the Sort menu lets the manual order win over a search, and names what breaks a Blocked tie in the Roadmap', async ({ page, lif }) => {
+    await seed(lif);
+    const note = page.getByRole('dialog', { name: 'Sort' }).locator('[data-slot="sort-note"]');
+    await page.goto(`${lif.baseURL}/items?q=a&sort=order`);
+    await find(page).sortButton().click();
+    await expect(note).toHaveText('Default order: status, priority, type, title');
+    await page.goto(`${lif.baseURL}/items?view=roadmap&sort=blocked`);
+    await find(page).sortButton().click();
+    await expect(note).toHaveText('Then by: status, priority, type, title');
+  });
+
   test('the Sort button names the order and the Sort menu says the default order (beans-td3t)', async ({ page, lif }) => {
     await seed(lif);
     await page.goto(`${lif.baseURL}/items`);

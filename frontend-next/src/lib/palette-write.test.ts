@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ItemWriter } from './item-write';
 import type { Row } from './live-store';
-import { NoAnswerError, WriteError } from './mutate';
+import { NoAnswerError, PartialWriteError, WriteError } from './mutate';
 import { undoWrite, writeItem } from './palette-write';
 
 const row = { id: 'a', title: 'Alpha', status: 'todo', type: 'task', priority: '', parentId: null, order: '', tags: [], blockingIds: [], blockedByIds: [], etag: 'v1' } as unknown as Row;
@@ -32,6 +32,13 @@ describe('palette write', () => {
     });
     await expect(writeItem(w, row, { parent: 'b' })).resolves.toEqual({ message: 'Nothing was changed. A milestone has no parent.', again: false });
     expect(w.dismiss).toHaveBeenCalledWith('a');
+  });
+
+  it('shows the server message alone for a change that is written in part', async () => {
+    const w = writer(async () => {
+      throw new PartialWriteError('a is written, but renaming its file failed', 'a is written, but renaming its file failed', 'v2');
+    });
+    await expect(writeItem(w, row, { title: 'B' })).resolves.toEqual({ message: 'a is written, but renaming its file failed', again: false });
   });
 
   it('claims no failure when no answer came, and sends nothing again', async () => {

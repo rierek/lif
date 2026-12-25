@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { isDirty, keepMineEtag, reduce, type HostAction, type HostState, type Version } from '@/components/item-editor/editor-host';
 import type { ItemPatch } from '@/lib/live-store';
-import { NoAnswerError } from '@/lib/mutate';
+import { NoAnswerError, PartialWriteError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { addNotice } from '@/lib/notices';
 import { formOf, useHeldNavigation } from '@/lib/use-held-navigation';
@@ -40,6 +40,8 @@ export interface ItemEdit {
   slow: boolean;
   /** The last save got no answer: it may have been written (`error` says so). */
   unanswered: boolean;
+  /** `error` tells of a step that failed after the change was written. */
+  inPart: boolean;
   /** A save that keeps the form open went through, and nothing changed since. */
   saved: boolean;
   /** Counts up when the message above the fields is to be seen and focused: the person's own save ended there, or they asked. */
@@ -106,6 +108,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [unanswered, setUnanswered] = useState(false);
+  // Says of `error` that the change is written all the same.
+  const [inPart, setInPart] = useState(false);
   const [inFlight, setInFlight] = useState(false);
   const [slow, setSlow] = useState(false);
   // Where the person wants to go once the write that runs has landed.
@@ -310,7 +314,9 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
         etag = await (over ? write.keepMine : write.save)({ keepOnRefusal: true });
         view = itemWriter.view(id);
       } catch (failure) {
-        if (version) dispatch({ type: 'failed' });
+        const landed = failure instanceof PartialWriteError ? failure.etag : undefined;
+        if (landed) setAdded((all) => all.filter((key) => !keys.includes(key)));
+        if (version) dispatch(landed ? { type: 'saved', item: { body: version.body, etag: landed }, sent: version } : { type: 'failed' });
         throw failure;
       } finally {
         // The description stays in the form, not in the draft of the fields.
@@ -346,8 +352,10 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
       kept.current = false;
       // Without an answer to the save it may have landed: then nothing says that the change was not saved.
       const unknown = failure instanceof NoAnswerError;
-      setError((created ? `${created}${unknown ? '. ' : ', but the change was not saved: '}` : '') + messageOf(failure));
+      const partial = failure instanceof PartialWriteError;
+      setError((created ? `${created}${unknown || partial ? '. ' : ', but the change was not saved: '}` : '') + messageOf(failure));
       setUnanswered(unknown);
+      setInPart(partial);
       setAttention((n) => n + 1);
       return false;
     } finally {
@@ -367,6 +375,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     leaving: inFlight && (wanted !== null || answer !== null),
     slow,
     unanswered,
+    inPart,
     text,
     stale,
     loadText(loaded, rowEtag) {

@@ -94,7 +94,8 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
           }`}
         >
           {trail && <div className="mb-2 max-h-[30dvh] overflow-y-auto">{trail}</div>}
-          <div className="flex items-start gap-x-2">
+          {/* Under a coarse pointer the 24 px buttons stand 20 px apart, so their 44 px hit areas do not overlap. */}
+          <div className="flex items-start gap-x-2 pointer-coarse:gap-x-5">
             <div className="min-w-0 flex-1">{lead}</div>
             <Button appearance="ghost" size="small" icon={expanded ? Minimize2 : Maximize2} label={expanded ? 'Collapse' : 'Expand'} onClick={() => onExpandedChange(!expanded)} />
             <DrawerClose render={<Button appearance="ghost" size="small" icon={X} label="Close" />} />

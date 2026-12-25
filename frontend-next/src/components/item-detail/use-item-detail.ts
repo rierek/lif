@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocked, useBlockedSettled } from '@/lib/blocked';
 import type { Row } from '@/lib/live-store';
-import { useItem, useSnapshot } from '@/lib/use-items';
+import { useConnectionState, useItem, useSnapshot } from '@/lib/use-items';
 import { ancestors, linkedTo, nextAsk, type Asked } from './item-detail-model';
 import { useItemBody } from './use-item-body';
 
@@ -41,6 +41,12 @@ export function useItemDetail(id: string, editing = false) {
     asked.current = last;
     if (ask) refetch();
   }, [ready, stored?.etag, item, outer, active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A load that failed while the server was away is asked again when it is back.
+  const connection = useConnectionState();
+  useEffect(() => {
+    if (connection === 'live' && error) refetch();
+  }, [connection]); // eslint-disable-line react-hooks/exhaustive-deps -- once per return: an error of a live server waits for "Try again"
 
   // What a person loaded stays loaded in both views until the drawer closes.
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(NOTHING);

@@ -59,6 +59,17 @@ test.describe('item content', () => {
     expect(Date.parse((await stamp.getAttribute('datetime'))!)).not.toBeNaN();
   });
 
+  test('body headings nest below the heading of the drawer and of the dialog, without a skipped level', async ({ app, lif }) => {
+    const long = Array.from({ length: 40 }, (_, n) => `Line ${n}`).join('\n\n');
+    const id = await lif.create('Outline', { body: `## One\n\n### Two\n\n# Three\n\n${long}` });
+    await app.goto(`/items?item=${id}`);
+    const headings = app.items.details().locator('section', { has: app.page.getByRole('heading', { name: 'Description' }) }).locator('[data-level]');
+    const tags = (list: typeof headings) => list.evaluateAll((all) => all.map((h) => h.tagName));
+    await expect.poll(() => tags(headings)).toEqual(['H4', 'H5', 'H4']);
+    await app.page.getByRole('button', { name: 'Read full description' }).click();
+    await expect.poll(() => tags(app.page.getByRole('dialog', { name: 'Outline: description' }).locator('[data-level]'))).toEqual(['H3', 'H4', 'H3']);
+  });
+
   test('parent, ancestors and children; an ancestor sets the list scope and the drawer stays', async ({ app, lif }) => {
     const root = await lif.create('Root', { type: 'milestone' });
     const mid = await lif.create('Mid', { type: 'epic', parent: root });

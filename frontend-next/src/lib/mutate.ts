@@ -43,11 +43,26 @@ export class WriteError extends Error {
   }
 }
 
+/** The write is done and a later step failed (`extensions.code` PARTIAL_WRITE): it is not to be sent again. */
+export class PartialWriteError extends WriteError {
+  constructor(
+    message: string,
+    server: string,
+    /** What the written item has now; none after a delete. */
+    readonly etag?: string
+  ) {
+    super(message, 'PARTIAL_WRITE', server);
+    this.name = 'PartialWriteError';
+  }
+}
+
 /** One refused or failed change of `updateItems`: `id` is the ID as sent. */
 export interface BatchFailure {
   id: string;
   code: string;
   message: string;
+  /** The file that stands where a move into or out of the archive wants to put the item, relative to the items folder. */
+  takenPath?: string;
 }
 
 /**
@@ -110,6 +125,9 @@ export class NoAnswerError extends WriteError {
   }
 }
 
+/** The write is not known to be refused: no answer came, or the server says it is done and a later step failed. */
+export const mayBeWritten = (error: unknown) => error instanceof NoAnswerError || error instanceof PartialWriteError;
+
 /** Reports the answer of a write to the connection state and throws the error of a refused or failed one. */
 export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | undefined): void {
   // A response of any kind tells the status; a failed connection says nothing about permission.
@@ -124,6 +142,10 @@ export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | un
   if (batch) throw new BatchError(refusalText(first.message), typeof code === 'string' ? code : undefined, ...batch);
   if (code === 'CONFLICT') throw new ConflictError(first.message);
   const said = first?.message ?? error.message;
+  if (code === 'PARTIAL_WRITE') {
+    const [written] = (first!.extensions.written ?? []) as { etag: string }[];
+    throw new PartialWriteError(refusalText(said), said, written?.etag);
+  }
   throw new WriteError(refusalText(said), typeof code === 'string' ? code : undefined, said);
 }
 

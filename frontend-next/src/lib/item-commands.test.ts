@@ -28,12 +28,48 @@ beforeEach(() => {
 });
 
 describe('archiveItems', () => {
+  it('says that the item changed when its row left the list before the command ran, and holds nothing', async () => {
+    expect(await archiveItems([])).toEqual({ message: 'Nothing was changed. The item changed meanwhile.' });
+    expect(updateItems).not.toHaveBeenCalled();
+    expect(commandsRunning.size).toBe(0);
+  });
+
+  it('names a file in the way, with its path under the sentence, for both moves', async () => {
+    const taken = (path: string) => new BatchError('x', 'VALIDATION_ERROR', [{ id: 'a', code: 'VALIDATION_ERROR', message: `cannot archive a: ${path} exists already`, takenPath: path }], [], []);
+    updateItems.mockRejectedValueOnce(taken('archive/a--x.md'));
+    expect(await archiveItems([alpha])).toEqual({
+      message: '“Alpha” was not archived: the archive already has a file with its name. Rename or remove that file, then try again.',
+      detail: 'archive/a--x.md'
+    });
+    state.mockResolvedValue({ data: { item: { ...alpha, archived: true } } });
+    updateItems.mockRejectedValueOnce(taken('a--x.md'));
+    expect(await unarchiveItem('a')).toMatchObject({
+      message: '“Alpha” was not unarchived: the items folder already has a file with its name. Rename or remove that file, then try again.',
+      detail: 'a--x.md'
+    });
+  });
+
+  it('says of a refused Undo that the item is still archived, only when the server says so', async () => {
+    const said = await archiveItems([alpha]);
+    updateItems.mockRejectedValue(refused('CONFLICT', 'etag mismatch'));
+    state.mockResolvedValue({ data: { item: { archived: true } } });
+    expect(await said.undo!()).toEqual({ message: 'Nothing was undone. “Alpha” changed since. It is still archived.', open: { label: 'Open', item: 'a' } });
+    state.mockResolvedValue({ data: { item: { archived: false } } });
+    expect(await said.undo!()).toEqual({ message: 'Nothing was undone. “Alpha” changed since.' });
+  });
+
+  it('names where the item is after the Undo of an Unarchive', async () => {
+    state.mockResolvedValue({ data: { item: { ...alpha, archived: true } } });
+    const said = await unarchiveItem('a');
+    expect((await said.undo!()).message).toBe('Archived “Alpha” again.');
+  });
   it('moves all in one call and undoes on the versions the move returned', async () => {
     const said = await archiveItems([alpha, beta]);
     expect(said.message).toBe('Archived 2 items.');
     expect(sent(0)).toEqual([['a', 'a-v1', true], ['b', 'b-v1', true]]);
     const undone = await said.undo!();
     expect(sent(1)).toEqual([['a', 'a-v2', false], ['b', 'b-v2', false]]);
+    expect(said.open).toEqual({ label: 'Open archive', reveal: 'a' });
     expect(undone).toEqual({ message: 'Restored 2 items.', undo: undefined });
   });
 
@@ -41,6 +77,7 @@ describe('archiveItems', () => {
     const said = await archiveItems([alpha]);
     expect(said.message).toBe('Archived “Alpha”.');
     updateItems.mockRejectedValue(refused('CONFLICT', 'etag mismatch'));
+    state.mockResolvedValue({ data: { item: null } });
     expect(await said.undo!()).toEqual({ message: 'Nothing was undone. “Alpha” changed since.' });
   });
 
@@ -85,7 +122,7 @@ describe('unarchiveItem', () => {
     const said = await unarchiveItem('a');
     expect(said.message).toBe('Unarchived “Alpha”.');
     expect(sent(0)).toEqual([['a', 'a-v7', false]]);
-    expect((await said.undo!()).message).toBe('Restored “Alpha”.');
+    expect((await said.undo!()).message).toBe('Archived “Alpha” again.');
     expect(sent(1)).toEqual([['a', 'a-v2', true]]);
   });
 

@@ -139,6 +139,36 @@ func TestMovesKeepBothFilesWhenTheTargetExists(t *testing.T) {
 	}
 }
 
+func TestMoveErrorsNameNoServerPath(t *testing.T) {
+	c, _ := setupTestCore(t)
+	createTestItem(t, c, "x-1", "One", "completed")
+	// A file where the archive folder belongs.
+	dir := filepath.Join(c.Root(), ArchiveDir)
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dir, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, err := range map[string]error{"check": c.CheckArchive("x-1", true), "move": c.Archive("x-1", nil)} {
+		if err == nil || strings.Contains(err.Error(), c.Root()) || !strings.HasPrefix(err.Error(), "cannot archive x-1: archive/") {
+			t.Errorf("%s = %v, want a refusal that names the file relative to the store", name, err)
+		}
+	}
+}
+
+func TestETagCheckNamesNoServerPath(t *testing.T) {
+	c, _ := setupTestCore(t)
+	// A directory where the item file belongs cannot be read.
+	dir := filepath.Join(c.Root(), "x-1--one.md")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.checkMoveETag("x-1", dir, "any"); err == nil || strings.Contains(err.Error(), c.Root()) {
+		t.Errorf("checkMoveETag() = %v, want an error without the server's path", err)
+	}
+}
+
 func TestArchiveRefusesAWorktreeVersion(t *testing.T) {
 	c, id, mainFile, _ := linkedItem(t)
 	b, err := c.Get(id)

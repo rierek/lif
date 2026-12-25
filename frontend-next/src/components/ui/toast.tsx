@@ -10,6 +10,10 @@ import { MESSAGES_ID } from './toast-region';
 type ToastProps = {
   /** What happened, in one sentence. */
   message: string;
+  /** A second line under it, such as a file path; it breaks anywhere. */
+  detail?: string;
+  /** One way to look at what the message speaks of, beside Undo. */
+  action?: { label: string; onClick: () => void };
   /** The Undo button: leave it out for a message alone. */
   onUndo?: () => void;
   /** Undo is on its way: a second press would do nothing, and the message stays until it is done. */
@@ -37,7 +41,7 @@ const waiting: (() => void)[] = [];
  * (`waits`) steps aside instead and comes back with its full time. It asks its host to take it away after ten seconds, or when Dismiss
  * is pressed; the time stands still while the pointer or the focus is on it. It is no modal and takes no focus.
  */
-export function Toast({ message, onUndo, undoing = false, waits = false, onDismiss }: ToastProps) {
+export function Toast({ message, detail, action, onUndo, undoing = false, waits = false, onDismiss }: ToastProps) {
   // `null`: no region around (a story of the message alone), it shows where it stands.
   const [region, setRegion] = useState<HTMLElement | null>();
   useLayoutEffect(() => setRegion(document.getElementById(MESSAGES_ID)), []);
@@ -105,19 +109,35 @@ export function Toast({ message, onUndo, undoing = false, waits = false, onDismi
   const shown = (
     <div
       ref={box}
-      className={cn(MENU_SURFACE, 'pointer-events-auto flex max-w-md items-center gap-3 p-3')}
+      className={cn(MENU_SURFACE, 'pointer-events-auto flex max-w-md flex-wrap items-center justify-end gap-3 p-3')}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
       onFocus={() => setFocus(true)}
       onBlur={(event) => setFocus(event.currentTarget.contains(event.relatedTarget))}
     >
-      <Text variant="body">{message}</Text>
-      {onUndo && (
-        <Button appearance="link" size="small" icon={Undo2} disabled={undoing} className="pointer-coarse:min-h-11" onClick={onUndo}>
-          Undo
-        </Button>
-      )}
-      <Button size="small" icon={X} label="Dismiss" onClick={onDismiss} />
+      {/* The buttons go under the sentence where there is no room beside it. */}
+      <div className="grid min-w-0 flex-[1_1_12rem] gap-1">
+        <Text variant="body">{message}</Text>
+        {detail && (
+          <Text variant="meta">
+            <span className="break-all">{detail}</span>
+          </Text>
+        )}
+      </div>
+      {/* One group: where they do not fit beside the sentence, they go under it together. */}
+      <div className="flex items-center gap-3">
+        {action && (
+          <Button appearance="link" size="small" className="pointer-coarse:min-h-11" onClick={action.onClick}>
+            {action.label}
+          </Button>
+        )}
+        {onUndo && (
+          <Button appearance="link" size="small" icon={Undo2} disabled={undoing} className="pointer-coarse:min-h-11" onClick={onUndo}>
+            Undo
+          </Button>
+        )}
+        <Button size="small" icon={X} label="Dismiss" onClick={onDismiss} />
+      </div>
     </div>
   );
   return region ? createPortal(shown, region) : shown;

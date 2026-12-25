@@ -12,7 +12,8 @@ import { orderConfig } from '@/lib/order';
 import { roadmapApart } from '@/lib/roadmap';
 import { liveStore } from '@/lib/live-store';
 import { useSnapshot } from '@/lib/use-items';
-import { focusList } from '@/lib/use-return-focus';
+import { openStep } from '@/lib/use-item-sheet';
+import { focusList, willLeave } from '@/lib/use-return-focus';
 import { readPage, searchToView } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
@@ -51,9 +52,7 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
   const [open, setOpen] = useState<ItemAsk | null>(ask);
   // `count` numbers the deletes: the message of a second delete of the same item (after an Undo) is a new message with a new time.
   const [trashed, setTrashed] = useState<{ id: string; title: string; count: number } | null>(null);
-  const afterDelete = useRef<string | null>(null);
-  // The focus of a delete that left a sheet open goes back into it.
-  const fromDrawer = useRef<ReturnType<typeof focusReturn>>(null);
+  const afterDelete = useRef<{ id: string; drawer: boolean; focus: ReturnType<typeof focusReturn> } | null>(null);
 
   const [seen, setSeen] = useState(ask);
   if (seen !== ask) {
@@ -79,25 +78,24 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     setOpen(null);
     requestAnimationFrame(() => (ask.opener?.isConnected ? ask.opener.focus() : focusList(id)));
   };
-  /** The sheet of the item goes (with what was opened from it). */
+  /** The sheet of the item goes (with what was opened from it). Answers how many steps stay, -1 when none of `ids` was open. */
   const closeSheetOf = (ids: readonly string[]) => {
     const at = path.findIndex((id) => ids.includes(id));
     if (at >= 0) onKeep(at);
-    return at >= 0;
+    return at;
   };
   const deleted = (item: { id: string; title: string }) => {
     setOpen(null);
     setTrashed((last) => ({ ...item, count: (last?.count ?? 0) + 1 }));
-    // The focus goes to the list once the row has left it; the delete of a child of an open sheet leaves that sheet its focus.
-    const inDrawer = !closeSheetOf([item.id]) && path.length > 0;
-    afterDelete.current = item.id;
-    fromDrawer.current = inDrawer ? focusReturn(ask.opener) : null;
+    // The focus moves once the row has left the list: into the drawer that stays (that of a child's parent too), else to the list.
+    const stay = closeSheetOf([item.id]);
+    afterDelete.current = { id: item.id, drawer: stay < 0 ? path.length > 0 : stay > 0, focus: focusReturn(ask.opener) };
   };
   useEffect(() => {
-    if (afterDelete.current !== null && !rows.has(afterDelete.current)) {
+    const gone = afterDelete.current;
+    if (gone !== null && !rows.has(gone.id)) {
       afterDelete.current = null;
-      if (fromDrawer.current) fromDrawer.current.back('', true);
-      else focusList(null);
+      gone.focus.back(gone.id, gone.drawer, false);
     }
   }, [rows]);
   const closeNotice = useCallback(() => setTrashed(null), []);
@@ -117,10 +115,17 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     // An item that was held before keeps its own reason.
     const busy = ids.filter((id) => !heldBack(id));
     busy.forEach((id) => onItemOff?.(id, 'Saving…'));
-    const result = await command();
-    busy.forEach((id) => onItemOff?.(id, null));
-    setSaid((last) => ({ ...result, ids, focus, count: (last?.count ?? 0) + 1 }));
-    return result;
+    try {
+      const result = await command();
+      setSaid((last) => ({ ...result, ids, focus, count: (last?.count ?? 0) + 1 }));
+      return result;
+    } finally {
+      busy.forEach((id) => onItemOff?.(id, null));
+    }
+  };
+  const openSaid = (open: NonNullable<Said['open']>) => {
+    setSaid(null);
+    void router.navigate('item' in open ? { to: '.', ...openStep(latest.current.path, open.item) } : { to: '/archive', state: { reveal: open.reveal } });
   };
 
   const ran = useRef<ItemAsk>(undefined);
@@ -136,10 +141,12 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
           ? () => unarchiveItem(ask.id, ask.title)
           : () => moveItem(ask.id, ask.kind === 'place' ? { position: ask.position } : { parent: null }, orderConfig(workflow), showsOrder);
     const focus = focusReturn(ask.opener);
+    // Read before the write: once the server has moved the file, the row is gone.
+    willLeave(ids);
     void run(ids, focus, command).then((result) => {
       // A refusal leaves the item, and its sheet, where they are.
-      const closed = result.undo !== undefined && ask.kind === 'archive' && latest.current.closeSheetOf(ids);
-      focus.back(ids[0]!, !closed && latest.current.path.length > 0, !closed);
+      const stay = result.undo !== undefined && ask.kind === 'archive' ? latest.current.closeSheetOf(ids) : -1;
+      focus.back(ids[0]!, stay < 0 ? latest.current.path.length > 0 : stay > 0, stay < 0);
     });
   }, [ask]); // eslint-disable-line react-hooks/exhaustive-deps -- once per ask
 
@@ -147,6 +154,7 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     if (!said?.undo || undoing) return;
     const id = said.ids[0]!;
     setUndoing(true);
+    willLeave(said.ids);
     await run(said.ids, said.focus, said.undo);
     setUndoing(false);
     // The Undo button is gone with this render: to the menu button of the row that is back, else into the drawer that stayed open, else to
@@ -162,7 +170,17 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
         <ItemCloseDialog key={`${open.kind}:${open.id}`} id={open.id} kind={open.kind} onClose={giveBack(open.id)} onDone={giveBack(open.id)} />
       )}
       {trashed && <TrashNotice key={trashed.count} item={trashed} onClose={closeNotice} onFailed={failed} />}
-      {said && <Toast key={said.count} message={said.message} onUndo={said.undo && (() => void undo())} undoing={undoing} onDismiss={() => setSaid(null)} />}
+      {said && (
+        <Toast
+          key={said.count}
+          message={said.message}
+          detail={said.detail}
+          action={said.open && { label: said.open.label, onClick: () => openSaid(said.open!) }}
+          onUndo={said.undo && (() => void undo())}
+          undoing={undoing}
+          onDismiss={() => setSaid(null)}
+        />
+      )}
       {failure && <Toast key={failure.id} message={failure.text} waits="first" onDismiss={() => setFailure(null)} />}
     </>
   );

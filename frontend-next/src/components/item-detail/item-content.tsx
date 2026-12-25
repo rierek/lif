@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DescriptionItem, DescriptionList } from '@/components/ui/description-list';
 import { DetailGrid } from '@/components/ui/detail-grid';
@@ -24,6 +25,7 @@ import { ItemLink, type ItemNav } from './item-link';
 import { setTaskError, useTaskError } from './task-error';
 import { TaskNote } from './task-note';
 import { toggleTask } from './task-toggle';
+import { ARCHIVED_REASON } from '@/lib/interaction-core';
 
 // The whole description opens in a dialog that stays out of the first load.
 const DescriptionModal = lazyPart(() => import('./description-modal').then((m) => m.DescriptionModal));
@@ -40,7 +42,7 @@ const TASK_LINE = /^[ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]/m;
 type Ticked = { on: string; body: string; etag?: string };
 
 /** The task boxes of the read view: the body to show, the click on a box and what to say under the text. A tick is one write. */
-function useTaskBoxes(id: string, title: string | undefined, item: { body: string; etag: string } | undefined, refetch: () => void) {
+function useTaskBoxes(id: string, title: string | undefined, item: { body: string; etag: string; archived: boolean } | undefined, refetch: () => void) {
   const write = useItemWrite(id);
   const [ticked, setTicked] = useState<Ticked>();
   const error = useTaskError(id);
@@ -49,7 +51,8 @@ function useTaskBoxes(id: string, title: string | undefined, item: { body: strin
   const running = write.view.state === 'saving' || (mine !== undefined && mine.etag === undefined);
   // The shown body is not the newest version of the file. Not asked while a write runs: a box that goes off loses the focus.
   const older = !running && (mine?.etag ?? item?.etag) !== itemWriter.version(id);
-  const off = write.disabledReason;
+  // The place of the item beats any state of the connection: its boxes stay off until it is unarchived.
+  const off = item?.archived ? 'archived' : write.disabledReason;
 
   const toggle = (from: number) => {
     if (running || !item) return;
@@ -72,7 +75,7 @@ function useTaskBoxes(id: string, title: string | undefined, item: { body: strin
     body,
     onToggle: off || older ? undefined : toggle,
     error,
-    off: off && TASK_LINE.test(body) ? `Task boxes are off. ${DISABLED_TEXT[off]}` : undefined
+    off: off && TASK_LINE.test(body) ? `Task boxes are off. ${off === 'archived' ? ARCHIVED_REASON : DISABLED_TEXT[off]}` : undefined
   };
 }
 
@@ -137,7 +140,7 @@ export function ItemContent({ id, nav, detail, childMenu }: ItemContentProps) {
             <DescriptionList>
               {item?.implicitStatus && (
                 <DescriptionItem label="Inherited" testId="implicit-status">
-                  {item.implicitStatus} from {implicit?.title ?? item.implicitStatusFrom}
+                  {item.implicitStatus} from {implicit?.title ?? (item.implicitStatusFrom === parent?.id ? parentTitle : undefined) ?? item.implicitStatusFrom}
                 </DescriptionItem>
               )}
               {row?.parentId && parent && (
@@ -167,7 +170,19 @@ export function ItemContent({ id, nav, detail, childMenu }: ItemContentProps) {
         )
       }
       main={[
-        error && <Alert key="error">The item could not be loaded: {error.message}</Alert>,
+        error && (
+          <Alert
+            key="error"
+            appearance="banner"
+            actions={
+              <Button appearance="outline" onClick={detail.refetch}>
+                Try again
+              </Button>
+            }
+          >
+            The item could not be loaded: {error.message}
+          </Alert>
+        ),
         missing && <Alert key="missing">This item does not exist.</Alert>,
         !data && !error && (
           <Text key="loading" variant="body" role="status">

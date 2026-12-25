@@ -27,11 +27,13 @@ flowchart LR
   Alert["Alert (Molecule)"]
   Alert --> BulkPanel
   Button["Button (Atom)"]
-  Button -->|"size=small, appearance=outline"| BulkPanel
+  Button -->|"appearance=link, size=small, appearance=outline"| BulkPanel
   Popover["Popover (Molecule)"]
   Popover -->|"label=More, rows=true"| BulkPanel
   Text["Text (Atom)"]
   Text -->|"variant=meta, clamp=true, role=status"| BulkPanel
+  ArchiveBar["ArchiveBar (Organism)"]
+  BulkPanel -->|"reasonInLine=true"| ArchiveBar
   BulkBar["BulkBar (Organism)"]
   BulkPanel --> BulkBar
   classDef self stroke-width:3px

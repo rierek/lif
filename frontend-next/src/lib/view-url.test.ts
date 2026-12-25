@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { parseSearch, readPage, roadmapRedirect, searchToView, stringifySearch, viewToSearch, withPage } from './view-url';
-import { wavesSearch } from './show-waves';
 
 describe('view URL', () => {
   it('keeps repeated parameters through the router codec', () => {
@@ -82,6 +81,11 @@ describe('view URL', () => {
     expect(searchToView({ view: 'sort=-relevance&sort=title' }).sort).toEqual([{ id: 'title', desc: false }]);
   });
 
+  it('keeps the manual order only alone and no key that orders nothing', () => {
+    const ids = (view: string) => searchToView({ view }).sort.map((key) => key.id);
+    expect([ids('sort=order'), ids('sort=order&sort=title'), ids('sort=bogus&sort=updated')]).toEqual([['order'], ['title'], ['updated']]);
+  });
+
   it('drops a facet field the server cannot filter on, and a value that is both only and not', () => {
     const view = searchToView({ view: 'f.status=todo&f.status=draft&x.status=draft&f.color=red&x.color=blue&f.type=task&x.type=task' });
     expect(view.facets).toEqual({ status: { include: ['todo'], exclude: [] } });
@@ -122,21 +126,20 @@ describe('view URL', () => {
   it('writes the page settings beside the data view and nothing for the defaults', () => {
     const list = { view: 'q=a&f.status=todo' };
     expect(withPage(list, readPage(list)).view).toBe('q=a&f.status=todo');
-    const roadmap = withPage(list, { view: 'roadmap', hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
+    const roadmap = withPage(list, { view: 'roadmap', group: null, lanes: [], hiddenColumns: [], containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
     expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0&progress=0&saved=v-1');
-    expect(readPage(roadmap)).toEqual({ view: 'roadmap', hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
+    expect(readPage(roadmap)).toEqual({ view: 'roadmap', group: null, lanes: [], hiddenColumns: [], containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
+    const board = withPage(list, { ...readPage(list), view: 'board', group: 'epic', lanes: ['e-2', 'none', 'e-2'], hiddenColumns: ['scrapped', 'draft', 'scrapped'], containers: true });
+    expect(board.view).toBe('q=a&f.status=todo&view=board&group=epic&lane=e-2&lane=none&hidecol=draft&hidecol=scrapped&containers=1');
+    expect(readPage(board)).toMatchObject({ view: 'board', group: 'epic', lanes: ['e-2', 'none'], hiddenColumns: ['draft', 'scrapped'], containers: true });
+    // The hidden columns of the board and of the table never mix.
+    expect(searchToView(board).hidden).toEqual(searchToView(list).hidden);
     const waves = withPage(list, { ...readPage(list), view: 'waves', path: false, redundant: true });
     expect(waves.view).toBe('q=a&f.status=todo&view=waves&path=0&redundant=1');
     expect(readPage(waves)).toMatchObject({ view: 'waves', path: false, redundant: true });
     expect(searchToView(roadmap).search).toBe('a');
-    expect(readPage({ view: 'view=board' }).view).toBe('list');
+    expect(readPage({ view: 'view=calendar' }).view).toBe('list');
     expect(readPage({}).view).toBe('list');
-  });
-
-  it('opens the waves of an item without search, filters, Ready and saved view; settings and columns stay', () => {
-    const from = { view: 'q=a&f.status=todo&x.type=bug&ready=1&scope=old&sort=title&hide=id&view=roadmap&path=0&saved=v-1' };
-    expect(wavesSearch(from, 'demo-e002').view).toBe('scope=demo-e002&sort=title&hide=id&view=waves&path=0');
-    expect(wavesSearch({}, 'demo-e002').view).toBe('view=waves&scope=demo-e002');
   });
 
   // The queries of the starter views the server answers without a views.yml (pkg/views Starter, whose test pins the same strings).

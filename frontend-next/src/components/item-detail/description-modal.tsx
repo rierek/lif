@@ -40,7 +40,7 @@ export function DescriptionModal({ title, source, loaded, onLoad, itemLinks, onT
   };
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} title={`${title}: description`} size="lg" finalFocus={() => (leaving.current ? false : returnTo.current)}>
-      <GatedMarkdown source={source} loaded={loaded} onLoad={onLoad} itemLinks={links} onTaskToggle={onTaskToggle} readingWidth />
+      <GatedMarkdown headingsUnder={2} source={source} loaded={loaded} onLoad={onLoad} itemLinks={links} onTaskToggle={onTaskToggle} readingWidth />
       {note}
     </Dialog>
   );

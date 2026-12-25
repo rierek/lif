@@ -26,6 +26,10 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Stack["Stack (Layout)"]:::self
+  ArchiveView["ArchiveView (Page)"]
+  Stack --> ArchiveView
+  BoardList["BoardList (Molecule)"]
+  Stack -->|"align=start"| BoardList
   HelpDialog["HelpDialog (Organism)"]
   Stack -->|"direction=row, align=center"| HelpDialog
   ItemCreate["ItemCreate (Page)"]

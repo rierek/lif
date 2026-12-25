@@ -4,9 +4,10 @@ import { Text } from '@/components/ui/text';
 import type { WriteView } from '@/lib/item-write';
 import type { ItemPatch } from '@/lib/live-store';
 import { FIELD_LABELS } from './conflict-banner-model';
+import { SAVED_IN_PART } from './form-state';
 
 type WriteNoticeProps = {
-  /** The write state of the item: a refused write (`failed`) or an item that left the list under a change (`gone`) shows; any other state nothing. */
+  /** The write state of the item: a refused write or one done in part (`failed`) or an item that left the list under a change (`gone`) shows; any other state nothing. */
   view: WriteView;
   /** Dismiss: the message goes (and with `gone` the change). */
   onDismiss: () => void;
@@ -34,7 +35,7 @@ export function WriteNotice({ view, onDismiss }: WriteNoticeProps) {
   );
   if (view.state === 'failed') {
     return (
-      <Alert appearance="banner" heading={view.unanswered ? 'No answer from the server.' : 'The change was not saved.'} actions={dismiss} data-testid="write-notice">
+      <Alert appearance="banner" heading={view.unanswered ? 'No answer from the server.' : view.inPart ? SAVED_IN_PART : 'The change was not saved.'} actions={dismiss} data-testid="write-notice">
         {view.unanswered ? 'The change may have been saved.' : view.message}
       </Alert>
     );

@@ -30,6 +30,8 @@ flowchart LR
   Button -->|"size=small"| GroupLabel
   Text["Text (Atom)"]
   Text -->|"variant=label, variant=description"| GroupLabel
+  BoardGrid["BoardGrid (Molecule)"]
+  GroupLabel --> BoardGrid
   ItemRoadmap["ItemRoadmap (Organism)"]
   GroupLabel --> ItemRoadmap
   ItemTable["ItemTable (Organism)"]

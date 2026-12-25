@@ -78,7 +78,7 @@ func TestGateThatWritesItsItemRunsOnceUnderAWatcher(t *testing.T) {
 }
 
 // linkToWorktree gives the item a changed copy in a worktree, which links it
-// there, and returns the worktree\x27s store directory.
+// there, and returns the worktree's store directory.
 func linkToWorktree(t *testing.T, r *CoreResolver, id string) string {
 	t.Helper()
 	wt := t.TempDir()

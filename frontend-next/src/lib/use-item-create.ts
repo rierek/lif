@@ -146,7 +146,8 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     const gone = () => !mounted.current || mine !== round.current;
     try {
       const item = await mutator.createItem(input);
-      const next = pending.current;
+      // A step held meanwhile is the newer wish: the new start that waits goes.
+      const next = held.current ? null : pending.current;
       // The person left the form, or waits to go elsewhere or to start anew: the item is told, not opened.
       if (gone() || over.current || held.current !== null || next) {
         addNotice(`Created “${title}”`);
@@ -277,9 +278,10 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     },
     /** The question before leaving, or `null`. */
     asking: sending ? (asked ?? (answer ? ('unanswered' as const) : null)) : (asked ?? (answer ? ('form' as const) : null)),
-    /** Discard (or Leave): the held step goes on, else the form closes. */
+    /** Discard (or Leave): a held step is the newer wish and goes on; else the new start that waits, else the form closes. */
     discard: () => {
-      if (pending.current) return pending.current();
+      if (pending.current && !answer) return pending.current();
+      pending.current = null;
       leave();
       if (answer) answer(true);
       else onClose();

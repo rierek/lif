@@ -92,6 +92,17 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
     button.focus();
   });
 
+  // "Try again" goes with the failure it was for: the focus goes to the first row, else to the page title.
+  const failed = useRef(false);
+  useEffect(() => {
+    const was = failed.current;
+    failed.current = error !== undefined;
+    if (!was || error !== undefined || document.activeElement !== document.body) return;
+    const first = root.current?.querySelector<HTMLElement>('[data-problem] button:not(:disabled), [data-problem] a');
+    if (first) first.focus();
+    else focusTitle();
+  }, [error]);
+
   const open = useRef(drawerOpen);
   useEffect(() => {
     const closed = open.current && !drawerOpen;

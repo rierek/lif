@@ -458,6 +458,25 @@ test.describe('problems page', () => {
     await expect(page.getByRole('button', { name: 'Check again' })).toBeEnabled();
   });
 
+  test('after a successful "Try again" the focus is on the first row', async ({ lif, app, page }) => {
+    put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
+    await lif.waitCount(1);
+    let fail = true;
+    // A query may go as a GET, its document in the address.
+    await page.route('**/api/graphql**', async (route) => {
+      if (fail && `${decodeURIComponent(route.request().url())}${route.request().postData() ?? ''}`.includes('Integrity')) {
+        fail = false;
+        await route.fulfill({ json: { errors: [{ message: 'busy' }] } });
+      } else await route.continue();
+    });
+    await open(app);
+    await expect(row(page, 'demo-x9')).toBeVisible();
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await page.getByRole('button', { name: 'Try again' }).press('Enter');
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expect(row(page, 'demo-x9').getByRole('link').or(row(page, 'demo-x9').getByRole('button')).and(page.locator(':focus'))).toHaveCount(1);
+  });
+
   test('the end of the report feed leaves the app live', async ({ lif, app, page }) => {
     put(lif, 'demo-a', { title: 'Login' });
     await lif.waitCount(1);

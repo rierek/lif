@@ -94,6 +94,7 @@ const value = (name: string, color: string, extra: Partial<WorkflowValueFragment
   name,
   color,
   archive: null,
+  started: false,
   short: name.charAt(0).toUpperCase(),
   symbol: null,
   description: null,
@@ -108,7 +109,7 @@ const value = (name: string, color: string, extra: Partial<WorkflowValueFragment
 /** The built-in workflow of a new project (pkg/config/config.go). */
 export const workflow: WorkflowQuery = {
   statuses: [
-    value('in-progress', 'peach'),
+    value('in-progress', 'peach', { started: true }),
     value('todo', 'green'),
     value('draft', 'overlay2'),
     value('completed', 'overlay1', { archive: true }),

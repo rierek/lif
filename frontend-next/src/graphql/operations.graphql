@@ -21,6 +21,7 @@ fragment WorkflowValue on ConfigValue {
   name
   color
   archive
+  started
   short
   symbol
   description

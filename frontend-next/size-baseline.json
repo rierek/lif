@@ -4,7 +4,8 @@
   "budgetBytes": 200000,
   "lazyBudgets": {
     "wave-canvas": 100000,
-    "board-grid": 30000
+    "board-grid": 30000,
+    "start-view": 80000
   },
   "forbiddenWith": {
     "/src/routes/waves-view\\.tsx$": "/node_modules/(?:@xyflow|reactflow|d3-[^/]+)/",

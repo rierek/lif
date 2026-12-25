@@ -35,7 +35,7 @@ Each entry lists the old form, the new form and the migration step. Work through
 
 | Old form | New form | Migration step |
 | --- | --- | --- |
-| `Core.Update` without If-Match wrote over a newer state of the item; `WithExpectedETag(etag)` added a check | `Core.Update` without If-Match checks the etag of the item it is given and returns `ETagMismatchError` for an outdated copy; the option is gone | Remove the option. On the error, read the item again and apply the change to it. Only Go programs that import the package are affected. |
+| `Core.Update` without If-Match wrote over a newer state of the item; `WithExpectedETag(etag)` added a check | `Core.Update` without If-Match checks the etag of the item it is given and returns `ETagMismatchError` for an outdated copy; the option is gone | Remove the option. On the error, read the item again and apply the change to it. An item that was never saved (`WithPersist(false)`) is not checked: the last write wins. Only Go programs that import the package are affected. |
 | `Core.Search` returned an error for an invalid query | it searches the words of the text as plain text and returns no error | Do not use the error to detect an invalid query. |
 | `Core.Update` wrote to the `Path` and `Slug` of the given item | it overwrites both with those of the stored item | Move a file with `PlanRenameSlug` and `ApplyRename`, `Archive` or `Unarchive`. |
 

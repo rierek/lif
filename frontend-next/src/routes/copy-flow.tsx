@@ -108,6 +108,8 @@ let cancel = () => {};
 /** `y`: waits for the second key on the item in front of the person. */
 export function startChord(): void {
   cancel();
+  // Pressed before this code was there: meanwhile the person may type somewhere.
+  if (document.activeElement?.matches('input:not([type="checkbox"]), textarea, [contenteditable="true"]')) return;
   const open = parseSearch(location.search).item as string[] | undefined;
   const target = targetAt(document.activeElement, open, liveStore.getSnapshot().rows);
   if (target.kind === 'none') return;

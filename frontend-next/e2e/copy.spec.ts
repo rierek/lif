@@ -278,6 +278,30 @@ test.describe('copy', () => {
     expect(await copied()).toEqual(['Delta', 'Alpha', 'Beta', 'Gamma']);
   });
 
+  test('`y` pressed before its code has loaded starts nothing over a text field or a form', async ({ page, lif, app }, info) => {
+    test.skip(info.project.name === 'phone', 'a phone has no keys');
+    const { parent } = await family(lif);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/copy-flow.*\.js$/, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await app.goto(`/items?item=${parent}`);
+    const sheet = page.getByRole('dialog', { name: 'Parent' });
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('y');
+    await sheet.getByRole('button', { name: 'Edit item', exact: true }).click();
+    const title = page.getByRole('textbox', { name: 'Title' });
+    await title.fill('');
+    const code = page.waitForResponse(/copy-flow.*\.js$/);
+    release();
+    await (await code).finished();
+    await title.pressSequentially('fix it');
+    await expect(title).toHaveValue('fix it');
+    await expect(hint(page)).toHaveCount(0);
+  });
+
   test('the clipboard is written inside the press, before the server has answered', async ({ page, lif, app }, info) => {
     const { parent } = await family(lif);
     // Safari and Firefox refuse a write that starts after an awaited request: note whether it starts in the task of the event.

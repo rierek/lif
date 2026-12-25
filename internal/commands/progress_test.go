@@ -180,6 +180,54 @@ func TestProgressRootArgScopesToDescendants(t *testing.T) {
 	}
 }
 
+// lif progress <id> and lif milestones show one container with one rule: every
+// archive status but scrapped is done, and a hidden type below it is left out.
+func TestProgressAndMilestonesAgreeOnAContainer(t *testing.T) {
+	setupProgressTest(t)
+	resetProgressFlags(t)
+	oldMilestonesJSON := milestonesJSON
+	t.Cleanup(func() { milestonesJSON = oldMilestonesJSON })
+	archive, hidden := true, false
+	cfg.Statuses = []config.StatusOverride{{Name: "released", Archive: &archive}}
+	cfg.Types = []config.TypeOverride{{Name: "bucket", Rank: new(2), Roadmap: &hidden}}
+
+	for _, b := range []*item.Item{
+		{ID: "m", Slug: "m", Title: "M", Status: "todo", Type: "milestone"},
+		{ID: "done", Slug: "done", Title: "Done", Status: "released", Type: "task", Parent: "m"},
+		{ID: "open", Slug: "open", Title: "Open", Status: "todo", Type: "task", Parent: "m"},
+		{ID: "b", Slug: "b", Title: "B", Status: "todo", Type: "bucket", Parent: "m"},
+		{ID: "kept", Slug: "kept", Title: "Kept", Status: "todo", Type: "task", Parent: "b"},
+	} {
+		if err := core.Create(b); err != nil {
+			t.Fatalf("core.Create(%s) error = %v", b.ID, err)
+		}
+	}
+
+	progressJSON, milestonesJSON = true, true
+	var one progressResult
+	if err := json.Unmarshal(captureProgressStdout(t, func() {
+		if err := progressCmd.RunE(progressCmd, []string{"m"}); err != nil {
+			t.Fatalf("progress: %v", err)
+		}
+	}), &one); err != nil {
+		t.Fatal(err)
+	}
+	var all []milestoneEntry
+	if err := json.Unmarshal(captureProgressStdout(t, func() {
+		if err := milestonesCmd.RunE(milestonesCmd, nil); err != nil {
+			t.Fatalf("milestones: %v", err)
+		}
+	}), &all); err != nil {
+		t.Fatal(err)
+	}
+	if one.Completed != 1 || one.Total != 2 || one.Percent != 50 {
+		t.Errorf("lif progress m = %d of %d (%d%%), want 1 of 2 (50%%)", one.Completed, one.Total, one.Percent)
+	}
+	if len(all) != 1 || all[0].Completed != 1 || all[0].Total != 2 {
+		t.Errorf("lif milestones = %+v, want one milestone at 1 of 2", all)
+	}
+}
+
 // TestProgressRootArgScopesToDescendantsWithPrefix is a regression test
 // for a bug where the root argument passed the raw (possibly short) value
 // into descendants() instead of the resolved item's full ID.

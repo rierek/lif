@@ -3,6 +3,7 @@ package itemgraph
 import (
 	"strings"
 
+	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph/model"
 )
@@ -11,7 +12,7 @@ import (
 // the section texts below, so no client holds a status name (D95).
 const (
 	StatusCompleted = "completed"
-	StatusScrapped  = "scrapped"
+	StatusScrapped  = config.StatusScrapped
 )
 
 // CompleteInput is the update of `lif complete`: status completed, and the

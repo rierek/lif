@@ -22,7 +22,7 @@ var (
 )
 
 // milestoneEntry pairs a milestone item with its descendant progress
-// counts, per the descendantProgress percent-complete convention.
+// counts (roadmap.Tally).
 type milestoneEntry struct {
 	Item      *item.Item `json:"item"`
 	Completed int        `json:"completed"`
@@ -44,27 +44,6 @@ func collectMilestones(allItems []*item.Item, all bool) []*item.Item {
 			continue
 		}
 		out = append(out, b)
-	}
-	return out
-}
-
-// visibleChildrenIndex returns children with every hidden subtree (D15)
-// filtered out, so a caller walking it -- e.g. descendantProgress -- cannot
-// see into a hidden container or anything beneath it: a hidden epic nested
-// under a visible milestone must not contribute to that milestone's progress
-// count.
-func visibleChildrenIndex(children map[string][]*item.Item, hidden map[string]bool) map[string][]*item.Item {
-	out := make(map[string][]*item.Item, len(children))
-	for parent, kids := range children {
-		var visible []*item.Item
-		for _, k := range kids {
-			if !hidden[k.ID] {
-				visible = append(visible, k)
-			}
-		}
-		if len(visible) > 0 {
-			out[parent] = visible
-		}
 	}
 	return out
 }
@@ -96,12 +75,9 @@ var milestonesCmd = &cobra.Command{
 		cfg.Sorter().Sort(milestones, item.SortDefault, false)
 
 		idx := roadmap.ChildrenIndex(allItems)
-		hidden := roadmap.HiddenSubtrees(cfg, allItems, idx)
-		visibleIdx := visibleChildrenIndex(idx, hidden)
-
 		entries := make([]milestoneEntry, 0, len(milestones))
 		for _, m := range milestones {
-			completed, total := descendantProgress(m.ID, visibleIdx)
+			completed, total := roadmap.Tally(cfg, roadmap.Below(cfg, m.ID, idx))
 			entries = append(entries, milestoneEntry{Item: m, Completed: completed, Total: total})
 		}
 

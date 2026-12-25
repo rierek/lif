@@ -62,6 +62,9 @@ suite('the sentence and way out of each rule', () => {
     expect(plain(under.sentence)).toBe('“Login” (bug) cannot stand under “Auth” (task).');
     expect(plain(describe(CONFLICTED_FILE, context()).sentence)).toContain('demo-k2--login.md cannot be read: it holds Git conflict markers from line 4.');
     expect(describe(CONFLICTED_FILE, context()).way).toEqual({ kind: 'copy', what: 'path', text: 'demo-k2--login.md' });
+    const known = { rule: 'unreadable-file', ...of, file: 'demo-a--login.md', reason: 'broken' } as const;
+    expect(plain(one(known).sentence)).toContain('Changes to it are refused.');
+    expect(plain(one({ ...known, worktree: 'wt-1' }).sentence)).not.toContain('refused');
     expect(one({ rule: 'required-field', ...of }).way).toEqual({ kind: 'edit', id: 'demo-a' });
     expect(one({ rule: 'commit-unverified', ...of }).way).toBeUndefined();
     expect(plain(one({ rule: 'parentless', ...of }, context(row('demo-a'))).sentence)).toBe('“Login” has no parent. Allowed: epic, milestone.');

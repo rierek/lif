@@ -103,7 +103,8 @@ export function describe(finding: Finding, context: Context): Problem {
   if (rule === 'unreadable-file') {
     const why = conflictLine > 0 ? `it holds Git conflict markers from line ${conflictLine}. Resolve them in the file, then this entry goes by itself.` : `${finding.reason.replace(/\.$/, '')}.`;
     const where = worktree ? ` It lies in the worktree ${worktree}.` : '';
-    const known: Part[] = first === undefined ? [] : [' The web UI shows the last known state of ', ...x, '. Changes to it are refused.'];
+    // A file of a worktree may not be linked to the item yet: the server then takes its changes.
+    const known: Part[] = first === undefined || worktree ? [] : [' The web UI shows the last known state of ', ...x, '. Changes to it are refused.'];
     return done([`${file} cannot be read: ${why}${where}`, ...known], { kind: 'copy', what: 'path', text: file });
   }
   if (rule === 'broken-link' || rule === 'self-link') {

@@ -607,7 +607,7 @@ func (c *Core) findMainItemFile(id string) string {
 	path := filepath.Join(c.root, relPath)
 	if _, err := os.Stat(path); err != nil {
 		// Another process renamed it, and the main watcher has not said so yet.
-		if moved := c.idFile(id); moved != "" {
+		if moved := c.movedFile(id); moved != "" {
 			return moved
 		}
 		// The index outlived the file (deleted outside the watcher's view).

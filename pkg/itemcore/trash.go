@@ -370,7 +370,7 @@ func (c *Core) dropVanishedLocked(id string) bool {
 		return false
 	}
 	rel, ok := c.mainPaths[id]
-	if !ok || exists(filepath.Join(c.root, rel)) || c.idFileOnDisk(id) {
+	if !ok || exists(filepath.Join(c.root, rel)) || c.movedFile(id) != "" {
 		return false
 	}
 	c.vanished = append(c.vanished, id)

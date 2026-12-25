@@ -473,19 +473,10 @@ func (c *Core) loadFromDisk() error {
 	return nil
 }
 
-// loadWalkAttempts bounds how often loadFromDisk rescans after a file vanished mid-walk.
-const loadWalkAttempts = 5
-
-// beforeLoadItemHook, when set by a test, runs before each item file is opened.
-var beforeLoadItemHook func(path string)
-
-// walkStoreLocked loads every item file under root and replaces the in-memory
-// state with them, only once all of them are read.
-func (c *Core) walkStoreLocked() error {
-	items := make(map[string]*item.Item)
-	mainPaths := make(map[string]string)
-	duplicates := make(map[string][]string)
-	err := filepath.WalkDir(c.root, func(path string, d os.DirEntry, err error) error {
+// walkItemFiles calls visit for every item file of the store, in the order a
+// load reads them, until it returns an error.
+func (c *Core) walkItemFiles(visit func(path string) error) error {
+	return filepath.WalkDir(c.root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -511,7 +502,47 @@ func (c *Core) walkStoreLocked() error {
 		if !strings.HasSuffix(d.Name(), ".md") {
 			return nil
 		}
+		return visit(path)
+	})
+}
 
+// itemFilesByID maps each ID to the files of the store that carry it, in the
+// order a load reads them: the last one holds the item. It reads every folder,
+// so it is for the rare case that the known file of an item is gone or is about
+// to go.
+func (c *Core) itemFilesByID() map[string][]string {
+	files := make(map[string][]string, len(c.items))
+	_ = c.walkItemFiles(func(path string) error {
+		id, _ := item.ParseFilename(filepath.Base(path))
+		files[id] = append(files[id], path)
+		return nil
+	})
+	return files
+}
+
+// movedFile is where the file of the item id is now that it is no longer where
+// the store knows it, "" when it is gone.
+func (c *Core) movedFile(id string) string {
+	files := c.itemFilesByID()[id]
+	if len(files) == 0 {
+		return ""
+	}
+	return files[len(files)-1]
+}
+
+// loadWalkAttempts bounds how often loadFromDisk rescans after a file vanished mid-walk.
+const loadWalkAttempts = 5
+
+// beforeLoadItemHook, when set by a test, runs before each item file is opened.
+var beforeLoadItemHook func(path string)
+
+// walkStoreLocked loads every item file under root and replaces the in-memory
+// state with them, only once all of them are read.
+func (c *Core) walkStoreLocked() error {
+	items := make(map[string]*item.Item)
+	mainPaths := make(map[string]string)
+	duplicates := make(map[string][]string)
+	err := c.walkItemFiles(func(path string) error {
 		if beforeLoadItemHook != nil {
 			beforeLoadItemHook(path)
 		}
@@ -1081,21 +1112,12 @@ func (c *Core) suffixTakenLocked(prefix, suffix string) bool {
 }
 
 // idInUseLocked reports whether an item or a file of the store (top level or
-// one directory down, e.g. archive/) already carries id.
+// one directory down, e.g. archive/) already carries id. It does not search
+// deeper: every create asks it.
 func (c *Core) idInUseLocked(id string) bool {
 	if _, ok := c.items[id]; ok {
 		return true
 	}
-	return c.idFileOnDisk(id)
-}
-
-// idFileOnDisk reports whether a file of the store (top level or one directory
-// down) carries id, whatever the core holds in memory.
-func (c *Core) idFileOnDisk(id string) bool { return c.idFile(id) != "" }
-
-// idFile is a file of the item ID in the store dir or one folder below it, the
-// archive included, or "".
-func (c *Core) idFile(id string) string {
 	prefix := id + "--"
 	var subdirs []string
 	entries, _ := os.ReadDir(c.root)
@@ -1104,18 +1126,18 @@ func (c *Core) idFile(id string) string {
 		case e.IsDir() && !strings.HasPrefix(e.Name(), "."):
 			subdirs = append(subdirs, filepath.Join(c.root, e.Name()))
 		case strings.HasPrefix(e.Name(), prefix) && strings.HasSuffix(e.Name(), ".md"):
-			return filepath.Join(c.root, e.Name())
+			return true
 		}
 	}
 	for _, dir := range subdirs {
 		sub, _ := os.ReadDir(dir)
 		for _, e := range sub {
 			if strings.HasPrefix(e.Name(), prefix) && strings.HasSuffix(e.Name(), ".md") {
-				return filepath.Join(dir, e.Name())
+				return true
 			}
 		}
 	}
-	return ""
+	return false
 }
 
 // Create adds a new item, generating an ID if needed.
@@ -1467,7 +1489,7 @@ func (c *Core) readBackingLocked(stored *item.Item) (*item.Item, error) {
 	if wt != "" {
 		b, err = c.loadItemFrom(path, c.worktreeItemsDir(wt))
 	} else if b, err = c.loadItem(path); errors.Is(err, fs.ErrNotExist) {
-		if moved := c.idFile(stored.ID); moved != "" {
+		if moved := c.movedFile(stored.ID); moved != "" {
 			path = moved
 			b, err = c.loadItem(path)
 		}
@@ -1685,8 +1707,21 @@ func (c *Core) checkSave(b *item.Item) error {
 	return nil
 }
 
-// saveToDisk writes an item to the filesystem.
+// saveToDisk writes an item to the filesystem. An item that has a file in the
+// main store goes there, also when the file was moved or b names another one: a
+// second file would carry the same ID.
 func (c *Core) saveToDisk(b *item.Item) error {
+	if b.Path != "" {
+		if file := c.findMainItemFile(b.ID); file != "" {
+			rel, err := filepath.Rel(c.root, file)
+			if err != nil {
+				return err
+			}
+			b.Path = rel
+			_, b.Slug = item.ParseFilename(filepath.Base(file))
+		}
+	}
+
 	// Determine the file path
 	var path string
 	if b.Path != "" {

@@ -1,9 +1,12 @@
+import { Plus } from 'lucide-react';
 import { Suspense, useMemo } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
 import { ItemTable } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
+import { useBreakpoint } from '@/lib/breakpoints';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
@@ -27,17 +30,20 @@ interface ItemsListProps {
   onOpen: (id: string) => void;
   /** What the menu of a row asks of the page: Edit, Complete, Scrap, Delete. */
   verbs: Pick<ItemActionVerbs, 'edit' | 'complete' | 'scrap' | 'remove' | 'create'>;
+  /** "New item" of the list of a store without any item. */
+  onNewItem: () => void;
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). */
   checked: ReadonlySet<string>;
   onCheckedChange?: (checked: ReadonlySet<string>) => void;
 }
 
 /** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its View settings. */
-export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs, checked, onCheckedChange }: ItemsListProps) {
+export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs, onNewItem, checked, onCheckedChange }: ItemsListProps) {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   const connection = useConnectionState();
   const live = connection === 'live';
+  const phone = useBreakpoint() === 'phone';
 
   const config = useMemo<OrderConfig>(
     () => ({
@@ -81,10 +87,17 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
           </Suspense>
         ) : (
           <EmptyState
-            message={
-              <>
-                No items yet. Create one with <Text variant="code">lif create</Text>.
-              </>
+            message="No items yet"
+            // While nothing can be written there is no way out to offer.
+            actions={
+              live && (
+                <>
+                  <Button appearance="primary" icon={Plus} onClick={onNewItem}>
+                    New item
+                  </Button>
+                  {!phone && <Text variant="meta">or press n</Text>}
+                </>
+              )
             }
           />
         )

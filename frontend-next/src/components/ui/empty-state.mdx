@@ -31,7 +31,7 @@ flowchart LR
   FoundNothing["FoundNothing (Molecule)"]
   EmptyState -->|"title=No items found"| FoundNothing
   ItemsList["ItemsList (Page)"]
-  EmptyState --> ItemsList
+  EmptyState -->|"message=No items yet"| ItemsList
   RoadmapView["RoadmapView (Page)"]
   EmptyState -->|"message=Nothing left to do: all work is done, and done items are hidden."| RoadmapView
   classDef self stroke-width:3px

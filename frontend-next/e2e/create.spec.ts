@@ -376,6 +376,24 @@ test.describe('ways to start a new item', () => {
   });
 });
 
+test.describe('an empty store, short title lines and the row of a new item', () => {
+  test('a store without any item says so and offers the first one; a filter that finds nothing does not', async ({ page, app, viewport }) => {
+    await app.goto('/items');
+    await expect(page.getByText('No items yet')).toBeVisible();
+    await expect(page.getByTestId('section')).toHaveCount(0);
+    await expect(page.getByText('or press n')).toHaveCount(viewport!.width < SIZES.tablet.width ? 0 : 1);
+    // The second of the two: the one of the title line stands above the list.
+    await page.getByRole('button', { name: 'New item', exact: true }).last().click();
+    await expect(title(app)).toBeFocused();
+    await expect(form(app)).toHaveAccessibleName('New item');
+
+    await app.goto('/items?f.type=bug');
+    await expect(page.getByRole('button', { name: 'New item', exact: true })).toHaveCount(1);
+    await expect(page.getByText('No items yet')).toHaveCount(0);
+  });
+
+});
+
 test.describe('a project with its own types, statuses and prefix', () => {
   test.use({
     lifConfigExtra:
@@ -633,7 +651,8 @@ test.describe('leaving, waiting and changing the list around the form', () => {
 
   test('the title has the focus and shows it when the form opens', async ({ app, page }) => {
     await app.goto('/items');
-    await page.getByRole('button', { name: 'New item', exact: true }).click();
+    // An empty list offers it too; this one is the title line's.
+    await page.getByRole('button', { name: 'New item', exact: true }).first().click();
     await expect(title(app)).toBeFocused();
     expect(await title(app).evaluate((box) => [box.matches(':focus-visible'), getComputedStyle(box).outlineStyle])).toEqual([true, 'solid']);
   });

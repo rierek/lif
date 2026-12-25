@@ -124,7 +124,8 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
   const view = useMemo(() => (own ? { ...state, sort: [] } : state), [own, state]);
   const change = (next: DataViewState) => onStateChange(own && next.sort.length === 0 ? { ...next, sort: state.sort } : next);
   const lines = useMemo(
-    () => (sections ? buildLines(workflow, rows, collapsed) : rows.map((row): Line => ({ kind: 'item', row }))),
+    // Without any item there is no section either: the table says so instead.
+    () => (sections && rows.length > 0 ? buildLines(workflow, rows, collapsed) : rows.map((row): Line => ({ kind: 'item', row }))),
     [workflow, rows, sections, collapsed]
   );
 

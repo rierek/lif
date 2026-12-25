@@ -265,6 +265,7 @@ export function ItemsPage() {
               held={sheet.held}
               onOpen={sheet.open}
               verbs={{ ...verbs, edit }}
+              onNewItem={() => newItem()}
               checked={checked}
               onCheckedChange={sheet.desk ? setChecked : undefined}
             />

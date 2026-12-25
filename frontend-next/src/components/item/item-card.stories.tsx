@@ -76,6 +76,15 @@ export const stateLoop: Story = {
   }
 };
 
+/** While a dependency is drawn: a link to it would close a loop. It recedes and carries the blocked mark, so it does not read as done. */
+export const stateWouldLoop: Story = {
+  args: { wouldLoop: true, filtered: true },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByTestId('would-loop')).toBeVisible();
+    await expect(canvasElement.querySelector('[data-card]')).toHaveClass('text-text-dim');
+  }
+};
+
 /** Done, or not matched by the filter: it recedes by colour, never by opacity. */
 export const stateDim: Story = {
   args: { dim: true, item: row('demo-t006') },

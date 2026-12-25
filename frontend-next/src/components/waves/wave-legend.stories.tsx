@@ -15,6 +15,9 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Red frame and dashed red line: these items block each other.')).toBeVisible();
+    // Drawing and removing are found by mouse, touch and keys.
+    await expect(canvas.getByText(/Mouse: drag the ring .* Touch: .* Keys: b\./)).toBeVisible();
+    await expect(canvas.getByText(/Mouse or touch: click or tap an arrow, then Remove\. Keys:/)).toBeVisible();
   }
 };
 

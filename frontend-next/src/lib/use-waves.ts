@@ -36,11 +36,14 @@ export function watchWaves(read: () => PromiseLike<WavesRead>, live: Pick<LiveSt
   let last = '';
   let rows = live.getSnapshot().rows;
   const say = (next: WavesAnswer) => publish((answer = next));
-  const load = async () => {
-    if (running) {
-      again = true;
-      return;
-    }
+  let done = Promise.resolve();
+  /** Resolves when a read that began after the call has been taken. */
+  const load = () => {
+    if (!running) return (done = drain());
+    again = true;
+    return done;
+  };
+  const drain = async () => {
     running = true;
     do {
       again = false;
@@ -67,7 +70,11 @@ export function watchWaves(read: () => PromiseLike<WavesRead>, live: Pick<LiveSt
   });
   void load();
   return {
-    retry: () => void load(),
+    /** Reads again and answers with the board as it is then; none without an answer of the server. */
+    refresh: async () => {
+      await load();
+      return answer.problem ? undefined : answer.data?.board;
+    },
     stop: () => {
       gone = true;
       stop();
@@ -79,7 +86,7 @@ export function watchWaves(read: () => PromiseLike<WavesRead>, live: Pick<LiveSt
 export function useWaves(id: string | null) {
   const client = useClient();
   const [answer, setAnswer] = useState<WavesAnswer & { id: string }>();
-  const retry = useRef(() => {});
+  const read = useRef<() => Promise<Board | undefined>>(async () => undefined);
   useEffect(() => {
     if (!id) return;
     const watch = watchWaves(
@@ -87,9 +94,9 @@ export function useWaves(id: string | null) {
       liveStore,
       (next) => setAnswer({ id, ...next })
     );
-    retry.current = watch.retry;
+    read.current = watch.refresh;
     return watch.stop;
   }, [id, client]);
   const current = answer && answer.id === id ? answer : undefined;
-  return { data: current?.data, problem: current?.problem, retry: () => retry.current() };
+  return { data: current?.data, problem: current?.problem, refresh: () => read.current() };
 }

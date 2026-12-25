@@ -43,7 +43,7 @@ interface WavesViewProps {
  */
 export default function WavesView({ state, onChange, found, settings, onSettings, itemId, held, onOpen, onClose, onCount, onNewChild, newChildOff }: WavesViewProps) {
   const root = state.scope;
-  const { data, problem, retry } = useWaves(root);
+  const { data, problem, refresh } = useWaves(root);
   const phone = useBreakpoint() === 'phone';
   const filtering = isFiltered({ ...state, scope: null });
   // By the server's IDs, not the rows of the store: an archived card matches and counts like any other.
@@ -78,7 +78,7 @@ export default function WavesView({ state, onChange, found, settings, onSettings
       root={root}
       data={data}
       problem={problem}
-      onRetry={retry}
+      onRefresh={refresh}
       phone={phone}
       matched={matched}
       nothing={<FoundNothing state={state} total={count?.total ?? 0} onChange={(next) => onChange({ ...next, scope: root })} />}

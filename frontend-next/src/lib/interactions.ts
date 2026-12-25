@@ -93,12 +93,16 @@ export const INTERACTIONS = [
   { id: 'waves.wave', label: 'Move to the card above or below', group: 'Waves', scope: 'waves', keys: ['ArrowUp', 'ArrowDown'] },
   { id: 'waves.across', label: 'Move to the wave before or after', group: 'Waves', scope: 'waves', keys: ['ArrowLeft', 'ArrowRight'] },
   { id: 'waves.ends', label: 'Go to the first or last card', group: 'Waves', scope: 'waves', keys: ['Home', 'End'] },
-  { id: 'waves.open', label: 'Open the item', group: 'Waves', scope: 'waves', keys: ['Enter', ' '] },
+  { id: 'waves.open', label: 'Open the item; on an arrow, go to Remove', group: 'Waves', scope: 'waves', keys: ['Enter', ' '] },
   { id: 'waves.into', label: 'Show the waves of the card', group: 'Waves', scope: 'waves', keys: ['o'] },
   { id: 'waves.parent', label: 'Show the waves of the parent', group: 'Waves', scope: 'waves', keys: ['Backspace'] },
+  { id: 'waves.draw', label: 'Draw a dependency from the card; on a second card, which then waits for the first, store it', group: 'Waves', scope: 'waves', keys: ['b'] },
+  { id: 'waves.arrow-previous', label: 'Go to the previous arrow of the card', group: 'Waves', scope: 'waves', keys: ['[', 'Shift+ArrowUp'] },
+  { id: 'waves.arrow-next', label: 'Go to the next arrow of the card', group: 'Waves', scope: 'waves', keys: [']', 'Shift+ArrowDown'] },
+  { id: 'waves.remove', label: 'Remove the dependency of the arrow', group: 'Waves', scope: 'waves', keys: ['Delete', 'Backspace'] },
   { id: 'waves.fit', label: 'Fit the board', group: 'Waves', scope: 'waves', keys: ['f'] },
   { id: 'waves.path', label: 'Critical path on or off', group: 'Waves', scope: 'waves', keys: ['c'] },
-  { id: 'waves.escape', label: 'Clear the search, else close the item', group: 'Waves', scope: 'waves', keys: ['Escape'] }
+  { id: 'waves.escape', label: 'Stop drawing, leave the arrow or close a message; else clear the search, else close the item', group: 'Waves', scope: 'waves', keys: ['Escape'] }
 ] as const satisfies readonly Interaction[];
 
 export type InteractionId = (typeof INTERACTIONS)[number]['id'];

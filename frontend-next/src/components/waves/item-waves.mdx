@@ -32,6 +32,8 @@ flowchart LR
   Breadcrumb -->|"label=Above this item, nowrap=true"| ItemWaves
   Button["Button (Atom)"]
   Button -->|"appearance=outline, label=Zoom out, label=Zoom in"| ItemWaves
+  DependencyBar["DependencyBar (Molecule)"]
+  DependencyBar --> ItemWaves
   EmptyState["EmptyState (Molecule)"]
   EmptyState -->|"title=Choose an item, message=Waves shows the children of one item., title=This item does not exist."| ItemWaves
   ItemPicker["ItemPicker (Molecule)"]
@@ -40,6 +42,8 @@ flowchart LR
   Stack --> ItemWaves
   Text["Text (Atom)"]
   Text -->|"variant=title, truncate=true, variant=body"| ItemWaves
+  Toast["Toast (Molecule)"]
+  Toast --> ItemWaves
   ValueMenu["ValueMenu (Molecule)"]
   ValueMenu -->|"field=Waves of"| ItemWaves
   WaveCanvas["WaveCanvas (Molecule)"]
@@ -64,6 +68,9 @@ flowchart LR
 - No skeleton cards: after one second the text "Loading waves", for the read and for the code of the board.
 - A loop warning names the items of each loop (three at most) and the way out. It is for loops of direct links only: when a lifted link takes part, items inside the cards can wait for each other in turn in a valid plan, so a neutral line says that and advises nothing.
 - On a board where nothing matches a search, the line offers "Clear all"; with a filter chip the toolbar already does.
+- Dependencies change here (beans-8gjn, `src/lib/use-dependency-write.ts`): the DependencyBar in the line, a refusal as a banner above the board, and a message with Undo after a change. A link is written on the waiting item with its etag; a refused write changes no file.
+- Refused with the reason: writes off, a form of the waiting item with changes, a write on its way, an item that is archived or gone. After a conflict the board is read first and "Apply again" writes over what it shows. A write without an answer says that it may have been saved.
+- Undo writes the opposite link over the version our write made; an item changed since stays as it is.
 
 ## Variants
 
@@ -183,11 +190,43 @@ No link between the children.
 
 None.
 
+### Duplicate
+
+#### Purpose
+
+A link that stands already: named, and its arrow selected.
+
+#### Preview
+
+<Canvas of={Stories.stateDuplicate} />
+
+#### Decisions & Information
+
+None.
+
+### RefusedLoop
+
+#### Purpose
+
+A link that would close a loop: the banner names the items.
+
+#### Preview
+
+<Canvas of={Stories.stateRefusedLoop} />
+
+#### Decisions & Information
+
+None.
+
 ## Accessibility
 
-Failures and the loop are alerts; "Loading waves" is a status. The root menu is a button named "Waves of: title".
+Failures, the loop and a refused change are alerts; "Loading waves", the dependency line and the messages are status regions. The root menu is a button named "Waves of: title".
 
 <Canvas of={Stories.interactionRootMenu} />
+
+Drawing by keyboard, Escape and the message with Undo:
+
+<Canvas of={Stories.interactionDraw} />
 
 ## Properties
 

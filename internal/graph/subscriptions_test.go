@@ -231,7 +231,8 @@ func TestItemIdsChanged(t *testing.T) {
 	defer core.Unwatch()
 
 	createTestItem(t, core, "t1", "Todo one", "todo")
-	filter := &model.ItemFilter{Status: []string{"todo"}}
+	excludeArchived := true
+	filter := &model.ItemFilter{Status: []string{"todo"}, ExcludeArchived: &excludeArchived}
 
 	ch, err := resolver.Subscription().ItemIdsChanged(ctx, filter)
 	if err != nil {

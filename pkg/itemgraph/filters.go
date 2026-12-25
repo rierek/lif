@@ -25,6 +25,10 @@ func ApplyFilter(items []*item.Item, filter *model.ItemFilter, core *itemcore.Co
 
 	result := items
 
+	if filter.ExcludeArchived != nil && *filter.ExcludeArchived {
+		result = filterByNotArchived(result)
+	}
+
 	// Status filters
 	if len(filter.Status) > 0 {
 		result = filterByField(result, filter.Status, func(b *item.Item) string { return b.Status })
@@ -494,6 +498,17 @@ func filterByNoBlockedBy(items []*item.Item) []*item.Item {
 	var result []*item.Item
 	for _, b := range items {
 		if len(b.BlockedBy) == 0 {
+			result = append(result, b)
+		}
+	}
+	return result
+}
+
+// filterByNotArchived excludes the items of the archive directory.
+func filterByNotArchived(items []*item.Item) []*item.Item {
+	var result []*item.Item
+	for _, b := range items {
+		if !itemcore.IsArchivedPath(b.Path) {
 			result = append(result, b)
 		}
 	}

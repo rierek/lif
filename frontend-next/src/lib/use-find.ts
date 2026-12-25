@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { stringifyDocument } from 'urql';
 import { ItemIdsChangedDocument, type ItemFilter } from '@/graphql/generated';
 import { wsClient } from '@/lib/client';
-import { createIdSetStore, narrow, SEARCH_DEBOUNCE_MS } from '@/lib/query-ids';
+import { createIdSetStore, narrow, SEARCH_DEBOUNCE_MS, unarchived } from '@/lib/query-ids';
 import type { Row } from '@/lib/live-store';
 import { useSnapshot } from '@/lib/use-items';
 
 // One items view per page, so one ID set.
 const idSets = createIdSetStore((filter, sink) =>
-  wsClient.subscribe({ query: stringifyDocument(ItemIdsChangedDocument), variables: { filter } }, sink)
+  wsClient.subscribe({ query: stringifyDocument(ItemIdsChangedDocument), variables: { filter: unarchived(filter) } }, sink)
 );
 
 export interface Found {

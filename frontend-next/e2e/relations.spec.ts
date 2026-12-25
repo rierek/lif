@@ -90,16 +90,16 @@ test.describe('link editors', () => {
     expect(metaOf(lif, id)()).toContain('blocking:');
   });
 
-  test('a blocker archived meanwhile is not listed, as in the read view, and Save leaves it in the file', async ({ lif, app }) => {
+  test('a blocker archived meanwhile stays listed, as in the read view, and Save leaves it in the file', async ({ lif, app }) => {
     const id = await lif.create('Keeps the old link', { status: 'todo' });
     const old = await lif.create('Old blocker', { status: 'completed' });
     lif.run(['update', id, '--blocked-by', old]);
     lif.run(['archive']);
     await app.goto(`/items?item=${id}`);
-    await expect(app.items.drawer().getByText('Not blocked by anything')).toBeVisible();
+    await expect(app.items.drawer().getByText('Old blocker')).toBeVisible();
     await app.edit.pencil().click();
     await expect(add(app, 'Blocked by')).toBeEnabled();
-    await expect(group(app, 'Blocked by').getByTestId('link-entry')).toHaveCount(0);
+    await expect(group(app, 'Blocked by').getByTestId('link-entry')).toHaveText(/Old blocker/);
     await app.edit.title().fill('Keeps the old link, renamed');
     await save(app).click();
     await expect.poll(metaOf(lif, id)).toContain('renamed');

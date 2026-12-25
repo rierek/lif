@@ -32,8 +32,8 @@ export interface LinkSource {
 
 function entries(refs: readonly Ref[], own: readonly string[], added: ItemPatch['addBlocking'], removed: ItemPatch['removeBlocking'], rows: ReadonlyMap<string, Row>): RelationEntry[] {
   const titles = new Map(refs.map((ref) => [ref.id, ref.title]));
-  // A link of the own file stands before the answer that names it, unless the store has no row for it: an item archived meanwhile is
-  // not in the read view either. Save sends only what the person added or removed, so an unlisted link stays in the file.
+  // A link of the own file stands before the answer that names it, unless the store has no row for it: the store holds no archived
+  // item, so only the answer names one. Save sends only what the person added or removed, so an unlisted link stays in the file.
   const fresh = own.filter((id) => rows.has(id));
   return [...new Set([...titles.keys(), ...fresh, ...(added ?? [])])].map((id) => ({
     id,

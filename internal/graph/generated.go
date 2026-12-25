@@ -12023,7 +12023,7 @@ func (ec *executionContext) unmarshalInputItemFilter(ctx context.Context, obj an
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"search", "status", "excludeStatus", "type", "excludeType", "priority", "excludePriority", "tags", "excludeTags", "hasParent", "parentId", "hasBlocking", "blockingId", "isBlocked", "isExplicitlyBlocked", "isImplicitlyBlocked", "hasBlockedBy", "blockedById", "noParent", "noBlocking", "noBlockedBy", "excludeImplicitTerminal", "descendantsOf", "ready", "eligibleParentFor", "eligibleParentForType", "eligibleLinkFor"}
+	fieldsInOrder := [...]string{"search", "status", "excludeStatus", "type", "excludeType", "priority", "excludePriority", "tags", "excludeTags", "hasParent", "parentId", "hasBlocking", "blockingId", "isBlocked", "isExplicitlyBlocked", "isImplicitlyBlocked", "hasBlockedBy", "blockedById", "noParent", "noBlocking", "noBlockedBy", "excludeImplicitTerminal", "excludeArchived", "descendantsOf", "ready", "eligibleParentFor", "eligibleParentForType", "eligibleLinkFor"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -12184,6 +12184,13 @@ func (ec *executionContext) unmarshalInputItemFilter(ctx context.Context, obj an
 				return it, err
 			}
 			it.ExcludeImplicitTerminal = data
+		case "excludeArchived":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("excludeArchived"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ExcludeArchived = data
 		case "descendantsOf":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("descendantsOf"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)

@@ -376,7 +376,7 @@ func (c *Core) ReloadItem(id string) error {
 	defer c.mu.Unlock()
 
 	if stored, ok := c.items[id]; ok && c.worktreeLinks[id] != "" {
-		c.reloadLinkedLocked(stored)
+		c.refreshLocked(stored)
 		return nil
 	}
 	if c.dirty[id] {
@@ -1041,7 +1041,11 @@ func (c *Core) idInUseLocked(id string) bool {
 
 // idFileOnDisk reports whether a file of the store (top level or one directory
 // down) carries id, whatever the core holds in memory.
-func (c *Core) idFileOnDisk(id string) bool {
+func (c *Core) idFileOnDisk(id string) bool { return c.idFile(id) != "" }
+
+// idFile is a file of the item ID in the store dir or one folder below it, the
+// archive included, or "".
+func (c *Core) idFile(id string) string {
 	prefix := id + "--"
 	var subdirs []string
 	entries, _ := os.ReadDir(c.root)
@@ -1050,18 +1054,18 @@ func (c *Core) idFileOnDisk(id string) bool {
 		case e.IsDir() && !strings.HasPrefix(e.Name(), "."):
 			subdirs = append(subdirs, filepath.Join(c.root, e.Name()))
 		case strings.HasPrefix(e.Name(), prefix) && strings.HasSuffix(e.Name(), ".md"):
-			return true
+			return filepath.Join(c.root, e.Name())
 		}
 	}
 	for _, dir := range subdirs {
 		sub, _ := os.ReadDir(dir)
 		for _, e := range sub {
 			if strings.HasPrefix(e.Name(), prefix) && strings.HasSuffix(e.Name(), ".md") {
-				return true
+				return filepath.Join(dir, e.Name())
 			}
 		}
 	}
-	return false
+	return ""
 }
 
 // Create adds a new item, generating an ID if needed.
@@ -1141,8 +1145,9 @@ var itemLockTimeout = 10 * time.Second
 // was read with, so a copy that another write has since replaced fails with an
 // ETagMismatchError with Implicit set instead of undoing that write. With an
 // ifMatch the copy must be of that state too. For an item linked to a worktree
-// all of this is measured against the file in the worktree, and a mismatch
-// reads that file again, so that the next Get gives its state.
+// all of this is measured against the file in the worktree. A refused write
+// reads the backing file again, so that the next Get gives its state, and sends
+// subscribers an UPDATED event with it.
 // By default, persists to disk. Use WithPersist(false) to only update runtime state.
 func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error {
 	o := defaultUpdateOptions()
@@ -1150,6 +1155,10 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		opt(&o)
 	}
 
+	// Deferred first, so it runs after the unlock: what a refusal tells the
+	// subscribers.
+	var events []ItemEvent
+	defer func() { c.fanOut(events) }()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -1157,6 +1166,10 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	storedItem, ok := c.items[b.ID]
 	if !ok {
 		return ErrNotFound
+	}
+	refuse := func(mismatch *ETagMismatchError) error {
+		events = c.refreshLocked(storedItem)
+		return mismatch
 	}
 
 	// Validate etag if provided or required
@@ -1230,7 +1243,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 				_, statErr := os.Stat(c.backingFileLocked(storedItem))
 				implicit = implicit && statErr == nil
 			}
-			return &ETagMismatchError{Provided: cmp.Or(expected, read), Implicit: implicit}
+			return refuse(&ETagMismatchError{Provided: cmp.Or(expected, read), Implicit: implicit})
 		case errors.Is(err, filelock.ErrTimeout):
 			return fmt.Errorf("item %s is locked by another process (waited %s): %w", b.ID, itemLockTimeout, err)
 		default:
@@ -1256,7 +1269,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 			// the one that went first renamed or replaced the file.
 			data, err := lock.ReadFile(file)
 			if os.IsNotExist(err) || errors.Is(err, filelock.ErrReplaced) {
-				return &ETagMismatchError{Provided: cmp.Or(expected, read), Implicit: implicit}
+				return refuse(&ETagMismatchError{Provided: cmp.Or(expected, read), Implicit: implicit})
 			}
 			if err != nil {
 				return fmt.Errorf("reading item %s: %w", b.ID, err)
@@ -1275,10 +1288,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		current = item.ETagOf(content) // the same definition item.ETag uses
 	}
 	if err := conflict(expected, read, current); err != nil {
-		if linked {
-			c.reloadLinkedLocked(storedItem)
-		}
-		return err
+		return refuse(err)
 	}
 
 	applyExtraOptions(b, o.extraSet, o.extraUnset)
@@ -1355,14 +1365,46 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	return nil
 }
 
-// reloadLinkedLocked replaces what memory holds of a linked item with its
-// worktree file, which backs it; without that file, what memory holds stays.
-func (c *Core) reloadLinkedLocked(stored *item.Item) {
-	path := c.backingFileLocked(stored)
-	if b, err := c.loadItemFrom(path, filepath.Dir(path)); err == nil && b.ID == stored.ID {
-		c.setItemLocked(b.ID, b)
-		c.dirty[b.ID] = true
+// refreshLocked brings memory up to the file that backs stored, which a refused
+// write found it to differ from, and returns the event that tells subscribers
+// what is there now, for the caller to publish once unlocked. The event is sent
+// also when memory was current: a subscriber can be behind through a lost event
+// or a reload that sent none, and would else be refused forever. Without a
+// readable file memory stays; a main-store item whose file is gone is dropped.
+func (c *Core) refreshLocked(stored *item.Item) []ItemEvent {
+	if path := c.backingFileLocked(stored); path != "" {
+		wt := c.worktreeLinks[stored.ID]
+		var b *item.Item
+		var err error
+		if wt != "" {
+			b, err = c.loadItemFrom(path, c.worktreeItemsDir(wt))
+		} else if b, err = c.loadItem(path); errors.Is(err, fs.ErrNotExist) {
+			// Another process renamed, archived or removed it.
+			if moved := c.idFile(stored.ID); moved != "" {
+				b, err = c.loadItem(moved)
+			} else if c.dropVanishedLocked(stored.ID) {
+				return c.takeVanishedLocked()
+			}
+		}
+		if err == nil && b.ID == stored.ID && (b.ETag() != stored.ETag() || b.Path != stored.Path) {
+			c.setItemLocked(b.ID, b)
+			if wt != "" {
+				c.dirty[b.ID] = true
+			} else {
+				c.mainPaths[b.ID] = b.Path
+			}
+			if c.searchIndex != nil {
+				if err := c.searchIndex.IndexItem(b); err != nil {
+					c.logWarn("failed to update item %s in search index: %v", b.ID, err)
+				}
+			}
+		}
 	}
+	current, ok := c.items[stored.ID]
+	if !ok {
+		return nil
+	}
+	return []ItemEvent{{Type: EventUpdated, Item: current.Clone(), ItemID: current.ID}}
 }
 
 // backingFileLocked is the file that holds the state of stored: the copy in its
@@ -1435,8 +1477,10 @@ func conflict(ifMatch, read, current string) *ETagMismatchError {
 
 // CheckIfMatch is the comparison Update makes, for a check before a write:
 // ifMatch and prev, the item as the caller read it, must both name what backs
-// the item. On a conflict a linked item is read from its worktree again.
+// the item. A refusal refreshes and publishes as that of Update does.
 func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
+	var events []ItemEvent
+	defer func() { c.fanOut(events) }()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -1449,9 +1493,7 @@ func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
 		current, _ = etagOfFile(path) // "" for a file that is gone
 	}
 	if err := conflict(ifMatch, prev.ReadETag(), current); err != nil {
-		if c.worktreeLinks[prev.ID] != "" {
-			c.reloadLinkedLocked(stored)
-		}
+		events = c.refreshLocked(stored)
 		return err
 	}
 	return nil
@@ -1533,6 +1575,12 @@ func (c *Core) Delete(id string, ifMatch *string) error {
 	c.mu.Lock()
 	targetID, err := c.deleteLocked(id, ifMatch)
 	events := c.takeVanishedLocked()
+	var mismatch *ETagMismatchError
+	if errors.As(err, &mismatch) {
+		if full, resolveErr := c.resolveIDLocked(id); resolveErr == nil {
+			events = append(events, c.refreshLocked(c.items[full])...)
+		}
+	}
 	c.mu.Unlock()
 	// targetID is set once the item has left the store, also when removing the
 	// links failed afterwards.
@@ -1569,9 +1617,6 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 
 	if ifMatch != nil && *ifMatch != "" {
 		if err := c.checkDeleteETag(targetID, backing, *ifMatch); err != nil {
-			if linked {
-				c.reloadLinkedLocked(c.items[targetID])
-			}
 			return "", err
 		}
 	}

@@ -324,7 +324,7 @@ test.describe('problems page', () => {
       await lif.waitCount(2);
       await open(app);
       const loop = row(page, 'parents of each other');
-      await loop.getByRole('button', { name: /^Remove a link/ }).click();
+      await loop.getByRole('button', { name: /^Change a parent/ }).click();
       await page.getByRole('menuitem', { name: 'Move “Alpha” to another parent…' }).click();
       await option(page, /^No parent/).click();
       await expect(loop).toHaveCount(0);

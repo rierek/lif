@@ -41,14 +41,16 @@ export function FindingRow({ problem, nav, off, offLink, offMove, saving = false
     if (!way) return null;
     if (way.kind === 'copy') return <CopyButton text={way.text} what={way.what} label={way.what === 'path' ? 'Copy path' : 'Copy text'} about={plain(sentence)} />;
     if (way.kind === 'loop') {
+      // A loop of parents alone has no link to remove: its entries move an item.
+      const press = way.links.length ? 'Remove a link' : 'Change a parent';
       const names = new Map(finding.items.map((item) => [item.id, item.title]));
       const of = (id: string) => `“${names.get(id) ?? id}”`;
       return (
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button appearance="outline" disabled={!!off || saving} title={off} aria-label={`Remove a link: ${plain(sentence)}`}>
-                {saving ? 'Removing…' : 'Remove a link'}
+              <Button appearance="outline" disabled={!!off || saving} title={off} aria-label={`${press}: ${plain(sentence)}`}>
+                {saving ? 'Removing…' : press}
               </Button>
             }
           />

@@ -19,7 +19,8 @@ import { Text } from '@/components/ui/text';
 import { buildLines, checkedKeys, lineKey, pickChecked, type Line } from './model';
 import { useFillHeight } from './use-fill-height';
 
-const ROW_HEIGHT = 37;
+/** The height of an item row under a fine pointer, its border with it: a virtual list scrolls to a row by it, so it must be the real one. */
+const ROW_HEIGHT = 38;
 /** Below this width in rem the columns do not all fit with the status name: checkbox, title, status and row menu. */
 const TIGHT_REM = 22;
 const NONE: ReadonlySet<string> = new Set();

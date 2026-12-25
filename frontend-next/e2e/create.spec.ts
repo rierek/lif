@@ -419,7 +419,27 @@ test.describe('an empty store, short title lines and the row of a new item', () 
     expect(discard.x + discard.width).toBeCloseTo(add.x + add.width, 0);
   });
 
+  test('after a create the new row is whole in view beside its drawer', async ({ page, lif, app, viewport }) => {
+    test.skip(viewport!.width < SIZES.tablet.width, 'the sheet of a phone covers the list');
+    for (let n = 0; n < 30; n++) await lif.create(`Filler ${String(n).padStart(2, '0')}`);
+    for (const width of [viewport!.width, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(app);
+      await title(app).fill(`Zz last at ${width}`);
+      await page.keyboard.press('Enter');
+      await expect(app.items.drawerTitle(`Zz last at ${width}`)).toBeVisible();
+      await expect.poll(() => rowHidden(app, `Zz last at ${width}`)).toBeLessThanOrEqual(0);
+    }
+  });
 });
+
+/** By how many px the row of `name` reaches out of the scroll box of the list. */
+const rowHidden = (app: App, name: string) =>
+  app.items.domRow(name).evaluate((row) => {
+    const box = row.closest('[role="grid"]')!.parentElement!.getBoundingClientRect();
+    const own = row.getBoundingClientRect();
+    return Math.round(Math.max(own.bottom - box.bottom, box.top - own.top));
+  });
 
 test.describe('a project with its own types, statuses and prefix', () => {
   test.use({

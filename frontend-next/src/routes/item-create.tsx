@@ -17,6 +17,7 @@ import { closeStep } from '@/lib/history';
 import { fetchItemIds } from '@/lib/item-ids';
 import { searchItems } from '@/lib/item-refs';
 import { addNotice } from '@/lib/notices';
+import type { NewItemStart } from '@/lib/new-item';
 import { newItemStart, openForm } from '@/lib/start-new-item';
 import { useItemCreate } from '@/lib/use-item-create';
 import { focusList } from '@/lib/use-return-focus';
@@ -36,7 +37,7 @@ export type ItemCreateProps = {
 /**
  * The form of a new item in the drawer (`?new=1`, `parent=<id>` preselects its parent), at the whole width like the edit form. It holds
  * the session of the form, so what is typed stays when the sheet mounts anew (the window crosses the tablet breakpoint). After the create
- * the entry of the form becomes the entry of the new item: Back never opens a filled form again. The items page loads it with the first
+ * the entry of the form becomes the entry of the new item, or of the next form ("Create another"): Back never opens a filled form again. The items page loads it with the first
  * new item.
  */
 export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
@@ -76,11 +77,16 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
     else void router.navigate({ to: '.', search: (prev) => ({ ...prev, new: undefined, parent: undefined }), replace: true, state: true });
   };
   const openItem = (id: string) => router.navigate({ to: '.', search: (prev) => ({ ...prev, item: [id], new: undefined, parent: undefined }), replace: true, state: true });
-  const created = async (made: ItemRowFragment, left: () => boolean) => {
+  const created = async (made: ItemRowFragment, left: () => boolean, another: boolean) => {
     // So that the drawer opens with its title.
     await arrived(made.id);
     // Left while the item was on its way to the list: told, and no other page's history entry is touched.
     if (left() || !new URLSearchParams(history.location.search).has('new')) return addNotice(`Created “${made.title}”`);
+    // The next form, under the parent of this item; its line names the item.
+    if (another) {
+      const { id, title, type, priority, tags, parentId } = made;
+      return take({ child: start.child && !!parentId, previous: { id, title, type, priority, tags } }, parentId ?? undefined);
+    }
     await openItem(made.id);
     // Told only when the list does not show it.
     let hidden = view === 'roadmap' && !workflow.type(made.type).roadmap;
@@ -91,13 +97,15 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
     if (hidden) addNotice(`Created “${made.title}”`);
   };
   const session = useItemCreate({ preset: parent, start, onCreated: created, onClose: close });
+  /** A new start of the open form, with what it replaces in this history entry: Back never walks through old forms. */
+  const take = (what: NewItemStart, parent?: string) =>
+    session.replace(what, () => {
+      setStart(what);
+      void router.navigate({ to: '.', search: (prev) => ({ ...prev, parent }), replace: true, state: { ...history.location.state, newItem: what } as HistoryState });
+    });
   // A start with values ("add:", "New child") goes into this form.
   useEffect(() => {
-    openForm.take = (what, parent) =>
-      session.replace(what, () => {
-        setStart(what);
-        void router.navigate({ to: '.', search: (prev) => ({ ...prev, parent }), replace: true, state: { ...history.location.state, newItem: what } as HistoryState });
-      });
+    openForm.take = take;
     return () => void (openForm.take = null);
   });
   const label = start.child ? 'New child' : 'New item';
@@ -120,7 +128,11 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
       >
         <Suspense fallback={null}>
           <ItemCreateForm
-            key={session.round}
+            round={session.round}
+            another={session.another}
+            onAnotherChange={session.setAnother}
+            created={start.previous}
+            onOpenCreated={() => void openItem(start.previous!.id)}
             label={label}
             values={session.values}
             parent={session.parent}

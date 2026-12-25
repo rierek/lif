@@ -7,7 +7,7 @@ import { NoAnswerError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import type { NewItemStart } from '@/lib/new-item';
 import { addNotice } from '@/lib/notices';
-import { mergePatch, withoutExtraKey } from '@/lib/patch-merge';
+import { mergePatch, without, withoutExtraKey } from '@/lib/patch-merge';
 import { refusedField } from '@/lib/refusal';
 import { formOf, useHeldNavigation } from '@/lib/use-held-navigation';
 import { useSnapshot } from '@/lib/use-items';
@@ -27,8 +27,8 @@ type Options = {
   /** The parent the URL preselects. */
   preset: string | undefined;
   start: NewItemStart;
-  /** The item exists; the host opens it, unless `left` says that the form went meanwhile. */
-  onCreated: (item: ItemRowFragment, left: () => boolean) => Promise<void>;
+  /** The item exists; unless `left` says that the form went meanwhile, the host opens it, or with `another` the next form. */
+  onCreated: (item: ItemRowFragment, left: () => boolean, another: boolean) => Promise<void>;
   /** The form goes, with what was typed. */
   onClose: () => void;
   fetchIds?: FetchIds;
@@ -36,13 +36,14 @@ type Options = {
 
 /**
  * The session of the form of a new item: what the person typed (a patch over the defaults of the project), and the one `createItem`
- * that sends all of it. A create without an answer may have written the item, so nothing is ever sent again by itself. While something
+ * that sends all of it. With "Create another" the next form starts with what the item before had. A create without an answer may have written the item, so nothing is ever sent again by itself. While something
  * is typed or a create runs, leaving asks first.
  */
 export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fetchItemIds }: Options) {
   const workflow = useWorkflow();
   const { rows } = useSnapshot();
   const [patch, setPatch] = useState<ItemPatch>(() => typedBy(start));
+  const [another, setAnother] = useState(() => start.previous !== undefined);
   const [prefix, setPrefix] = useState('');
   const [added, setAdded] = useState<readonly string[]>([]);
   const [sending, setSending] = useState(false);
@@ -64,13 +65,15 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   const holds = preset ? workflow.type(rows.get(preset)?.type ?? '').childTypes : null;
   const { defaults } = workflow;
   const type = holds?.length && !holds.includes(defaults.type) ? holds[0]! : defaults.type;
-  const standard = { type, status: defaults.status, priority: defaults.priority, parent: preset ?? '' };
+  // What the form holds before anything is typed: the defaults of the project, or what the item before had.
+  const { previous } = start;
+  const standard = { type: previous?.type ?? type, status: defaults.status, priority: previous?.priority ?? defaults.priority, parent: preset ?? '' };
   const values = {
     title: patch.title ?? '',
     type: patch.type ?? standard.type,
     status: patch.status ?? standard.status,
     priority: patch.priority ?? standard.priority,
-    tags: patch.addTags ?? []
+    tags: [...without(previous?.tags, patch.removeTags), ...(patch.addTags ?? [])]
   };
   const parentId = patch.parent ?? standard.parent;
   const parent = parentId ? { id: parentId, title: rows.get(parentId)?.title ?? parentId } : null;
@@ -162,7 +165,7 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
       holding.current = false;
       // The answer is there: no question asks to leave "without" it any more.
       setAsked(null);
-      await onCreated(item, gone);
+      await onCreated(item, gone, another);
       return true;
     } catch (failure) {
       const unknown = failure instanceof NoAnswerError;
@@ -206,6 +209,8 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     over.current = false;
     holding.current = false;
     setPatch(typedBy(start));
+    // A start from outside opens the form with the box off.
+    if (!start.previous) setAnother(false);
     setPrefix('');
     setAdded([]);
     setSending(false);
@@ -215,6 +220,8 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   };
 
   return {
+    another,
+    setAnother,
     refused,
     values,
     parent,

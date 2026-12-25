@@ -30,6 +30,11 @@ type FormProps = {
   message?: ReactNode;
   /** A new number brings the message into view and focuses it. */
   messageFocus?: number;
+  /**
+   * A line above the fields about what the submit before did, read out when it changes. Pass `null` while there is nothing to say: the
+   * region has to be there before it has text.
+   */
+  notice?: ReactNode;
   /** Mod+S anywhere on the page while the form is there: the host saves. The save dialog of the browser never opens. */
   onSaveKey?: () => void;
   /** The sheet the form sits in: the docked side sheet, or a sheet at the edge of the screen (a phone); sets how far the fields and the foot reach out. */
@@ -37,7 +42,7 @@ type FormProps = {
 };
 
 /** A form: its fields in one column with a fixed gap, and an optional foot of buttons under the box the fields scroll in. */
-export function Form({ label, id, onSubmit, onEscape, children, actions, status, message, messageFocus, onSaveKey, edge = 'docked' }: FormProps) {
+export function Form({ label, id, onSubmit, onEscape, children, actions, status, message, messageFocus, notice, onSaveKey, edge = 'docked' }: FormProps) {
   const above = useRef<HTMLDivElement>(null);
   const focused = useRef(messageFocus);
   useEffect(() => {
@@ -66,6 +71,12 @@ export function Form({ label, id, onSubmit, onEscape, children, actions, status,
       {message && (
         <div ref={above} tabIndex={-1} className="grid gap-4 rounded-md empty:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring">
           {message}
+        </div>
+      )}
+      {notice !== undefined && (
+        // Without a place in the column while it is empty.
+        <div aria-live="polite" aria-atomic="true" className={notice ? 'wrap-anywhere' : 'sr-only'}>
+          {notice}
         </div>
       )}
       {children}
@@ -100,7 +111,7 @@ export function Form({ label, id, onSubmit, onEscape, children, actions, status,
                 {status}
               </div>
             )}
-            <div className="flex gap-2">{actions}</div>
+            <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>
           </div>
         </>
       ) : (

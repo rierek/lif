@@ -292,3 +292,58 @@ export const interactionItemDive: Story = {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: blocker.title })).toBeNull());
   }
 };
+
+/** "Create another": the next form has type, priority, parent and tags of the item before, names it and holds nothing typed. */
+export const interactionCreateAnother: Story = {
+  parameters: { app: { url: '/items?new=1&parent=demo-f004' } },
+  play: async () => {
+    const form = await screen.findByRole('form', { name: 'New item' }, LAZY);
+    const title = () => within(form).getByRole('textbox', { name: 'Title' });
+    const field = (name: string) => within(form).getByRole('button', { name: new RegExp(`^${name}: `) });
+    const pick = async (name: string, value: string) => {
+      await userEvent.click(field(name));
+      await userEvent.click(await screen.findByRole('menuitemradio', { name: value }));
+    };
+    const another = () => within(form).getByRole('checkbox', { name: 'Create another' });
+    await expect(another()).not.toBeChecked();
+    await userEvent.click(another());
+    // None of the three is the default.
+    const { status, priority } = workflow.createDefaults;
+    const type = workflow.types.at(-2)!.name;
+    const low = workflow.priorities.at(-1)!.name;
+    await expect(low).not.toBe(priority);
+    await pick('Type', type);
+    await pick('Status', workflow.statuses.find((s) => !s.archive && s.name !== status)!.name);
+    await pick('Priority', low);
+    await userEvent.click(within(form).getByRole('button', { name: 'Add tag' }));
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Add a tag' }), 'design');
+    await userEvent.click(await screen.findByRole('option', { name: 'design' }));
+    await userEvent.type(title(), 'First of a series{Enter}');
+
+    await waitFor(() => expect(title()).toHaveValue(''), LAZY);
+    await waitFor(() => expect(title()).toHaveFocus());
+    await expect(another()).toBeChecked();
+    await expect(field('Type')).toHaveAccessibleName(`Type: ${type}`);
+    await expect(field('Priority')).toHaveAccessibleName(`Priority: ${low}`);
+    await expect(field('Status')).toHaveAccessibleName(`Status: ${status}`);
+    await expect(within(form).getByTestId('parent-field')).toHaveTextContent('Item drawer');
+    await expect(within(form).getByRole('button', { name: /design/ })).toBeVisible();
+    const line = form.querySelector<HTMLElement>('[aria-live="polite"]')!;
+    await expect(line).toHaveTextContent(/^Created demo-n\d+ “First of a series”$/);
+
+    // With typed input the link to the created item asks as leaving does.
+    await userEvent.type(title(), 'Second');
+    await userEvent.click(within(line).getByRole('button'));
+    const ask = await screen.findByRole('dialog', { name: 'Discard changes?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Keep editing' }));
+    await expect(title()).toHaveValue('Second');
+
+    // Carried fields alone are no typed input: after the next item, Cancel closes at once.
+    await userEvent.type(title(), '{Enter}');
+    await waitFor(() => expect(line).toHaveTextContent(/“Second”$/), LAZY);
+    await expect(title()).toHaveValue('');
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'New item' })).toBeNull());
+    await expect(screen.queryByRole('dialog', { name: 'Discard changes?' })).toBeNull();
+  }
+};

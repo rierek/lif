@@ -82,6 +82,9 @@ func (r *CoreResolver) UpdateItems(ctx context.Context, changes []ItemChange, op
 		var err error
 		if count[ids[i]] > 1 {
 			err = itemcore.Invalid("%s occurs more than once in the call", c.ID)
+		} else if c.Input.Archived != nil && len(carried[i]) > 0 {
+			// The caller sent the move alone; the removal of the link was folded into it.
+			err = itemcore.Invalid("%s cannot move in the call that removes its link with %s: remove the link in a call of its own", c.ID, strings.Join(carried[i], ", "))
 		} else if err = r.checkReadable(ids[i], r.removedEdges(ids[i], c.Input), nil); err == nil {
 			err = r.checkUpdate(projection, c, ids, opts)
 		}

@@ -90,6 +90,29 @@ func TestUpdateItemsMovesNothingWhenOneMoveIsRefused(t *testing.T) {
 	}
 }
 
+func TestUpdateItemsNamesTheLinkThatStopsAMove(t *testing.T) {
+	r := newTestResolver(t)
+	ctx := context.Background()
+	items := batchItems(t, r, 2)
+	blocker, b := items[0], items[1]
+	if _, err := r.UpdateItem(ctx, b.ID, model.UpdateItemInput{AddBlockedBy: []string{blocker.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := r.UpdateItem(ctx, b.ID, status("completed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes := append([]ItemChange{{ID: blocker.ID, Input: model.UpdateItemInput{RemoveBlocking: []string{b.ID}}}}, moves([]*item.Item{b}, true)...)
+
+	_, err = r.UpdateItems(ctx, changes)
+	var batch *BatchError
+	want := b.ID + " cannot move in the call that removes its link with " + blocker.ID + ": remove the link in a call of its own"
+	if !errors.As(err, &batch) || !batch.Refused || len(batch.Failures) != 1 || batch.Failures[0].Err.Error() != want {
+		t.Errorf("error = %v, want the refusal %q", err, want)
+	}
+	wantPlace(t, r, []*item.Item{b}, false)
+}
+
 func TestArchivedGoesAlone(t *testing.T) {
 	r := newTestResolver(t)
 	b := finishedItems(t, r, 1)[0]

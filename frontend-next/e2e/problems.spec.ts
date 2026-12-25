@@ -240,8 +240,9 @@ test.describe('problems page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeFocused();
   });
 
-  test('a very long missing ID does not widen the page', async ({ lif, app, page }) => {
-    put(lif, 'demo-t', { title: 'Rate limit', blocked_by: `[demo-${'x'.repeat(90)}]` });
+  test('a long unbroken title or missing ID does not widen the page', async ({ lif, app, page }) => {
+    const long = `demo-${'y'.repeat(90)}`;
+    put(lif, long, { title: 'Ratelimit'.repeat(12), blocked_by: `[demo-${'x'.repeat(90)}]` });
     await lif.waitCount(1);
     await page.setViewportSize({ width: 390, height: 844 });
     await open(app);

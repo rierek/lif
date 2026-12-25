@@ -66,34 +66,26 @@ export function FindingRow({ problem, nav, off, offLink, saving = false, dim = f
       </Button>
     );
   };
+  // An ID can be any text a file holds: it breaks rather than widen the page.
+  const idText = (text: string, key: string | number) => (
+    <span key={key} className="*:whitespace-normal">
+      <Text variant="id">{text}</Text>
+    </span>
+  );
   const part = (piece: Part, index: number) => {
     if (typeof piece === 'string') return piece;
-    // A missing ID can be any text a file holds: it breaks rather than widen the page.
-    if (piece.title === undefined)
-      return (
-        <Text key={index} variant="code">
-          {piece.id}
-        </Text>
-      );
+    if (piece.title === undefined) return idText(piece.id, index);
     return (
-      <span key={index}>
-        <ItemLink nav={nav} id={piece.id} inline>
-          {piece.title}
-        </ItemLink>
-      </span>
+      <ItemLink key={index} nav={nav} id={piece.id} inline>
+        {piece.title}
+      </ItemLink>
     );
   };
   // The ID of each titled item follows the closing quote of its title.
   const pieces = sentence.flatMap((piece, index) => {
     const before = sentence[index - 1];
     const shown = [part(piece, index)];
-    if (piece === '”' && before !== undefined && typeof before !== 'string')
-      shown.push(
-        ' ',
-        <Text key={`id${index}`} variant="id">
-          {before.id}
-        </Text>
-      );
+    if (piece === '”' && before !== undefined && typeof before !== 'string') shown.push(' ', idText(before.id, `id${index}`));
     return shown;
   });
   return (

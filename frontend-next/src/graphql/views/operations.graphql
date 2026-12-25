@@ -17,9 +17,10 @@ query ProjectName {
   projectName
 }
 
-# The blocked items of Start with what keeps each one blocked (src/lib/use-blockers.ts).
+# The blocked items of Start with what keeps each one blocked (src/lib/use-blockers.ts). Archived ones are left out, as the
+# rows of the store hold none: a blocked child of one then stands for itself.
 query BlockedCauses($finished: [String!]!) {
-  items(filter: { isBlocked: true, excludeStatus: $finished }) {
+  items(filter: { isBlocked: true, excludeStatus: $finished, excludeArchived: true }) {
     id
     activeBlockers {
       id

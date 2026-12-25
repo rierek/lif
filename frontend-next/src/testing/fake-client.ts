@@ -125,7 +125,7 @@ function answer(name: string, variables: Record<string, unknown>): object {
     case 'BlockedCauses': {
       // `activeBlockers`: the row's own unfinished blockers and those of its ancestors.
       const chain = (r: ItemRowFragment | undefined): ItemRowFragment[] => (r ? [...activeBlockers(r), ...chain(r.parentId === null ? undefined : byId(r.parentId))] : []);
-      return { items: rows.filter((r) => !finished.has(r.status) && isBlocked(r)).map((r) => ({ id: r.id, activeBlockers: [...new Set(chain(r).map((b) => b.id))].map((id) => ({ id })) })) };
+      return { items: rows.filter((r) => !r.archived && !finished.has(r.status) && isBlocked(r)).map((r) => ({ id: r.id, activeBlockers: [...new Set(chain(r).map((b) => b.id))].map((id) => ({ id })) })) };
     }
     case 'BlockedIds':
       return { items: rows.filter(isBlocked).map(({ id }) => ({ id })) };

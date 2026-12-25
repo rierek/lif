@@ -369,3 +369,17 @@ test.describe('start: first visit', () => {
     await expect(rows.last()).toBeFocused();
   });
 });
+
+test.describe('start: blocked below the archive', () => {
+  test('a child of an archived, reopened epic is listed with the blocker it inherits', async ({ lif, app, page }) => {
+    const blocker = await lif.create('Sign the contract', { type: 'task', status: 'todo' });
+    const epic = await lif.create('Shelved epic', { type: 'epic', status: 'completed' });
+    await lif.create('Child of the shelf', { type: 'task', status: 'todo', parent: epic });
+    lif.run(['archive']);
+    lif.update(epic, { status: 'todo' });
+    lif.run(['update', epic, '--blocked-by', blocker]);
+    await app.goto('/start');
+    await expect(page.getByRole('grid', { name: 'Blocked' })).toContainText('Child of the shelf');
+    await expect(page.getByRole('grid', { name: 'Blocked' })).toContainText('waits for “Sign the contract”');
+  });
+});

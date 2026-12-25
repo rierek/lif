@@ -41,15 +41,15 @@ type ItemActionFlowProps = {
   onItemOff?: (id: string, off: string | null) => void;
 };
 
+/** For a command whose asker returns the focus itself. */
+const NO_FOCUS: ReturnType<typeof focusReturn> = { title: () => undefined, back: () => 0 };
+
 /**
  * What follows an ask of an item menu. Complete and Scrap: their dialog, then the focus goes back to the menu button (or to the list when the
  * row moved). Delete: the dialog names what the delete changes and does it, then the message offers Undo and the focus goes to the list.
  * Archive closes the sheet of the item as Delete does, Unarchive and the moves leave it open; all say what happened and offer Undo.
  * The items page loads it on the first ask and keeps it mounted after it, so the message outlives the dialog.
  */
-/** For a command whose asker returns the focus itself. */
-const NO_FOCUS: ReturnType<typeof focusReturn> = { title: () => undefined, back: () => 0 };
-
 export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemActionFlowProps) {
   const { rows } = useSnapshot();
   const workflow = useWorkflow();

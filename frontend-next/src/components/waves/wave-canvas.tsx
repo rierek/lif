@@ -183,7 +183,10 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
     setCurrent(next);
     // The card that had the focus is gone with it: the page has the focus now.
     if (focused && (document.activeElement === document.body || cardOf(document.activeElement) === focused)) {
-      requestAnimationFrame(() => focusCard(next));
+      // Unless the person has moved on in the meantime.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body || cardOf(document.activeElement) === focused) focusCard(next);
+      });
     }
     reveal(openId ?? (focused ? next : null));
   });

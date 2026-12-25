@@ -74,11 +74,15 @@ interface Options {
 
 let messages = 0;
 
-/** The focus goes to card `id` once the board shows it, unless the person has gone elsewhere (the drawer, the toolbar). */
+/**
+ * The focus goes to card `id` once the board shows it, unless the person has gone elsewhere: to the drawer or the toolbar, or on the
+ * board to something else since the call.
+ */
 function focusCard(id: string): void {
+  const was = document.activeElement;
   requestAnimationFrame(() => {
     const at = document.activeElement;
-    if (!at || at === document.body || at.closest('[data-testid="wave-canvas"], [data-dependency-bar]')) focusList(id);
+    if (!at || at === document.body || (at === was && at.closest('[data-testid="wave-canvas"], [data-dependency-bar]'))) focusList(id);
   });
 }
 

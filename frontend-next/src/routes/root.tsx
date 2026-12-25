@@ -11,6 +11,7 @@ import { useApplyTheme } from '@/components/theme-control/theme-store';
 import { LoadFailedNotice } from '@/components/ui/load-failed';
 import { AppOverlaysContext, type AppOverlays } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
+import { loadCopy, useCopy, withCopy } from '@/lib/copy';
 import { lazyPart } from '@/lib/lazy-part';
 import { startWays } from '@/lib/new-item';
 import { dropNotice, useNotices } from '@/lib/notices';
@@ -24,7 +25,8 @@ const HelpDialog = lazyPart(() => loadHelp().then((m) => m.HelpDialog));
 // a moment after the page: it must open also when the server has gone meanwhile.
 const loadPalette = () => import('@/routes/palette-flow');
 const PaletteFlow = lazyPart(() => loadPalette().then((m) => m.default));
-const preloadPalette = () => void loadPalette().catch(() => {});
+// Copy too: with its code there a server that is gone is reported as such.
+const preloadPalette = () => void Promise.all([loadPalette(), loadCopy()]).catch(() => {});
 /** Well after the first load, so that it neither counts into it nor slows it. */
 const PRELOAD_AFTER_MS = 3000;
 
@@ -87,13 +89,16 @@ export function Root() {
   }, [palette?.open]);
   /** Neither the palette nor a question is in the way. */
   const free = () => !palette?.open && !dialogOpen();
-  // `n` and `c` do nothing over the form of an item, an open popover or a menu.
-  const start = ({ key }: KeyboardEvent) =>
-    free() && !document.querySelector('form[data-save-key], [role="dialog"][data-side], [role="menu"]') && void startWays().then((m) => m.startByKey(router, key));
+  // `n`, `c` and `y` do nothing over the form of an item, an open popover or a menu.
+  const clear = () => free() && !document.querySelector('form[data-save-key], [role="dialog"][data-side], [role="menu"]');
+  const start = ({ key }: KeyboardEvent) => clear() && void startWays().then((m) => m.startByKey(router, key));
+  // Asked again when the code is there: a form may have opened meanwhile.
+  const copyChord = () => clear() && withCopy((flow) => clear() && flow.startChord());
   useShortcuts({
     'app.help': () => free() && overlays.openHelp(),
     'item.new': start,
     'item.create': start,
+    'item.copy': copyChord,
     // Pressed again it closes; `:` only opens. While another dialog asks something, nothing happens, in the browser neither.
     'app.palette': (event) => {
       if (palette?.open) {
@@ -103,6 +108,7 @@ export function Root() {
   });
   // The answers to what the person has left behind (`lib/notices`): each a message of its own, on whatever page is open.
   const notices = useNotices();
+  const copy = useCopy();
   return (
     <AppShell
       variant={variant}
@@ -139,6 +145,7 @@ export function Root() {
         <Suspense fallback={null}>
           {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} />}
           {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} />}
+          {copy && <copy.CopyHost />}
         </Suspense>
       }
     />

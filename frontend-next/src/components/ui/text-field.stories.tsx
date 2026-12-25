@@ -49,13 +49,19 @@ export const Variants: Story = {
   }
 };
 
-/** Off: the box keeps its text and the focus, takes no typing and says so. Opened on request: it takes the focus with the text selected. */
+/**
+ * Off: the box keeps its text and the focus, takes no typing and says so. Opened on request: it takes the focus with the text
+ * selected. Read only with `stretch`: looks as usual, takes no typing and fills the height its flex column leaves.
+ */
 export const States: Story = {
   render: function States(args) {
     return (
       <div className="grid gap-3">
         <Typed {...args} aria-label="Off" disabled />
         <Typed {...args} aria-label="Opened" autoFocus />
+        <div className="flex h-60 flex-col">
+          <Typed {...args} aria-label="Read only" rows={4} readOnly stretch />
+        </div>
       </div>
     );
   },
@@ -69,5 +75,11 @@ export const States: Story = {
     await userEvent.type(off, 'x');
     await expect(off).toHaveValue('Expand the drawer');
     await expect(off).toHaveFocus();
+    const read = canvas.getByRole('textbox', { name: 'Read only' });
+    await expect(read).toHaveAttribute('readonly');
+    await expect(read).not.toHaveAttribute('aria-disabled');
+    await userEvent.type(read, 'x');
+    await expect(read).toHaveValue('Expand the drawer');
+    await expect(read.getBoundingClientRect().height).toBe(read.parentElement!.getBoundingClientRect().height);
   }
 };

@@ -27,9 +27,36 @@ describe('order fixture', () => {
   });
 });
 
+describe('orderRows by the Blocked mark', () => {
+  const row = (id: string, title: string, priority: string): Orderable => ({ id, title, status: 'todo', type: 'task', priority });
+  const rows = [row('1', 'Émile', 'low'), row('2', 'Zoe', 'high'), row('3', 'Anna', 'normal'), row('4', 'Mia', 'high')];
+  const config = { statuses: ['todo'], priorities: ['high', 'normal', 'low'], types: ['task'], defaultPriority: 'normal', blocked: new Set(['1', '3']) };
+  const ids = (sort: { id: string; desc: boolean }[], searching = false) => orderRows(rows, sort, searching, config).map((item) => item.id);
+
+  it.each([false, true])('leads with the blocked rows, descending: %s, and leaves the rest of the order as it was', (desc) => {
+    expect(ids([{ id: 'blocked', desc }])).toEqual(['3', '1', '4', '2']);
+    // While a search is on, what was there is the server's order.
+    expect(ids([{ id: 'blocked', desc }], true)).toEqual(['1', '3', '2', '4']);
+  });
+
+  it('breaks the ties of the mark by the next key, in its direction', () => {
+    expect(ids([{ id: 'blocked', desc: false }, { id: 'title', desc: false }])).toEqual(['3', '1', '4', '2']);
+    expect(ids([{ id: 'blocked', desc: false }, { id: 'title', desc: true }])).toEqual(['1', '3', '2', '4']);
+  });
+});
+
 describe('orderRows by several keys', () => {
   const rows = items.filter((item) => item.id !== '');
   const ids = (sort: { id: string; desc: boolean }[]) => orderRows(rows, sort, false, fixture.config).map((item) => item.id);
+
+  it('skips a key it does not know, also the manual order behind another key, and sorts by the rest', () => {
+    const title = { id: 'title', desc: true };
+    for (const id of ['bogus', 'constructor', 'order']) {
+      expect(ids([title, { id, desc: false }])).toEqual(ids([title]));
+      if (id !== 'order') expect(ids([{ id, desc: false }, title])).toEqual(ids([title]));
+    }
+    expect(ids([{ id: 'bogus', desc: true }])).toEqual(ids([]));
+  });
 
   it.each(fixture.cases.filter((c) => c.key !== 'order' && c.key !== 'updated' && c.key !== 'created'))('one key gives the order of sortItems: $name', ({ key, desc, expected }) => {
     expect(ids([{ id: key, desc }])).toEqual(expected);
@@ -60,9 +87,9 @@ describe('orderRows by several keys', () => {
     expect(order(true)).toEqual([...order(false)].reverse());
   });
 
-  it('sorts by a key of its own that the Go side does not know, and leaves an unknown key to the table', () => {
+  it('sorts by a key of its own that the Go side does not know, and keeps the default order for an unknown one', () => {
     expect(isOwnSort([{ id: 'type', desc: false }, { id: 'tags', desc: true }])).toBe(true);
-    expect(isOwnSort([{ id: 'title', desc: false }, { id: 'nonsense', desc: false }])).toBe(false);
+    expect(isOwnSort([{ id: 'nonsense', desc: false }])).toBe(false);
     expect(ids([{ id: 'nonsense', desc: false }])).toEqual(sortItems(rows, 'default-flat', false, fixture.config).map((i) => i.id));
   });
 });

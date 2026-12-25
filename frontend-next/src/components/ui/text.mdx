@@ -36,6 +36,10 @@ flowchart LR
   Text -->|"variant=meta"| BulkTagMenu
   ConflictBanner["ConflictBanner (Molecule)"]
   Text -->|"variant=meta, role=status"| ConflictBanner
+  CopyByHandDialog["CopyByHandDialog (Molecule)"]
+  Text -->|"variant=body"| CopyByHandDialog
+  CopyHint["CopyHint (Molecule)"]
+  Text -->|"variant=label, truncate=true, variant=body"| CopyHint
   DeleteImpact["DeleteImpact (Molecule)"]
   Text -->|"variant=label, variant=id, tone=dim"| DeleteImpact
   DescriptionField["DescriptionField (Molecule)"]

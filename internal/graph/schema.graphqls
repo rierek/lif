@@ -171,6 +171,15 @@ type Query {
   is an error.
   """
   views: SavedViews!
+
+  """
+  The text a person copies for an agent or a chat, the same the TUI yank gives.
+  LINE takes 1 to 5000 items and gives one "ID - Title" line each, in the order
+  of ids; every other format takes exactly one. LIST and LIST_FULL name the
+  direct children whose status is no archive status. An unknown ID is an error;
+  so is a text over 4 MiB.
+  """
+  copyText(ids: [ID!]!, format: CopyFormat!): String!
 }
 
 """
@@ -380,6 +389,24 @@ type ItemChangeEvent {
   items: [Item!]
   "ID of the item that changed (empty for INITIAL_SNAPSHOT events)"
   itemId: ID!
+}
+
+"""
+What copyText renders.
+"""
+enum CopyFormat {
+  "The item file, plus a Children table when it has children (TUI yy)."
+  FULL
+  "The front matter alone (ym)."
+  META
+  "The front matter and the outline of the body (yt)."
+  TOC
+  "ID - Title (yi)."
+  LINE
+  "The LINE plus one line per child (yl)."
+  LIST
+  "The LIST, then the file of the item and of each child under one heading each (yf)."
+  LIST_FULL
 }
 
 """

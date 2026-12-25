@@ -663,6 +663,76 @@ func (e ChangeType) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// What copyText renders.
+type CopyFormat string
+
+const (
+	// The item file, plus a Children table when it has children (TUI yy).
+	CopyFormatFull CopyFormat = "FULL"
+	// The front matter alone (ym).
+	CopyFormatMeta CopyFormat = "META"
+	// The front matter and the outline of the body (yt).
+	CopyFormatToc CopyFormat = "TOC"
+	// ID - Title (yi).
+	CopyFormatLine CopyFormat = "LINE"
+	// The LINE plus one line per child (yl).
+	CopyFormatList CopyFormat = "LIST"
+	// The LIST, then the file of the item and of each child under one heading each (yf).
+	CopyFormatListFull CopyFormat = "LIST_FULL"
+)
+
+var AllCopyFormat = []CopyFormat{
+	CopyFormatFull,
+	CopyFormatMeta,
+	CopyFormatToc,
+	CopyFormatLine,
+	CopyFormatList,
+	CopyFormatListFull,
+}
+
+func (e CopyFormat) IsValid() bool {
+	switch e {
+	case CopyFormatFull, CopyFormatMeta, CopyFormatToc, CopyFormatLine, CopyFormatList, CopyFormatListFull:
+		return true
+	}
+	return false
+}
+
+func (e CopyFormat) String() string {
+	return string(e)
+}
+
+func (e *CopyFormat) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = CopyFormat(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid CopyFormat", str)
+	}
+	return nil
+}
+
+func (e CopyFormat) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *CopyFormat) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e CopyFormat) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
 // Type of blocking interaction
 type InteractionType string
 

@@ -11,11 +11,12 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { Toast } from '@/components/ui/toast';
 import { useBreakpoint } from '@/lib/breakpoints';
-import { readSelection, useSelection } from '@/lib/bulk-selection';
+import { useSelection } from '@/lib/bulk-selection';
 import { WRITES_OFF } from '@/lib/connection';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
-import { interaction, targetOf, type ActionTarget, type InteractionId } from '@/lib/interactions';
+import { targetAt } from '@/lib/action-target';
+import { interaction, type ActionTarget, type InteractionId } from '@/lib/interactions';
 import type { NewItemStart } from '@/lib/new-item';
 import { byName, matches, orderHits, parseAdd } from '@/lib/palette';
 import { childAllowed, startNewItem } from '@/lib/start-new-item';
@@ -44,20 +45,6 @@ const THEMES = [
   ['dark', 'Dark'],
   ['system', 'System']
 ] as const;
-
-/** The item the palette acts on, by where the focus was before it opened (the five steps of the interaction map). */
-function targetAt(from: Element | null, open: readonly string[] | undefined, rows: ReadonlyMap<string, unknown>): ActionTarget {
-  const top = open?.at(-1) ?? null;
-  const row = from?.closest('[role="grid"] tr, [role="treegrid"] [role="row"]');
-  const at = row?.querySelector('[data-id]')?.getAttribute('data-id') ?? row?.getAttribute('data-key');
-  const checked = new Set(readSelection()?.rows.map((row) => row.id));
-  return targetOf({
-    drawerFocus: from?.closest('[data-swipe-direction]') ? top : null,
-    checked,
-    rowFocus: at && rows.has(at) ? at : null,
-    drawer: top
-  });
-}
 
 /** A narrower list drops rows a moment after the navigation: if the focused one goes, the next cursor row takes over. */
 function stay(row: HTMLElement, tries: number, frames = 10) {

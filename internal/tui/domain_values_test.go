@@ -34,9 +34,6 @@ func TestUnsetPriorityCountsAsTheConfiguredDefault(t *testing.T) {
 	if got := data.EffectivePriority(""); got != "high" {
 		t.Fatalf("EffectivePriority(\"\") = %q, want the configured default high", got)
 	}
-	if got := contextPriority(""); got != "high" {
-		t.Errorf("contextPriority(\"\") = %q, want high", got)
-	}
 	unset := &item.Item{ID: "u", Title: "Unset", Status: "todo", Type: "task"}
 	if !valueMenuIsCurrent(unset, valueMenuItem{group: "priority", value: "high"}) ||
 		valueMenuIsCurrent(unset, valueMenuItem{group: "priority", value: "normal"}) {

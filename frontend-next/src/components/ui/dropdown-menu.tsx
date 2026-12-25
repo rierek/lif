@@ -1,11 +1,11 @@
 import { Menu } from '@base-ui/react/menu';
-import { Check } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import type { Glyph } from '@/lib/glyphs';
 import { cn } from '@/lib/utils';
 import { CHECKBOX_BOX, CHECKBOX_BOX_ON } from './checkbox';
 import { Icon } from './icon';
-import { MENU_HEADING, MENU_ROW, MENU_SURFACE } from './menu-surface';
+import { MENU_HEADING, MENU_KEY, MENU_ROW, MENU_SURFACE } from './menu-surface';
 import { Text } from './text';
 
 // After the shadcn base-nova dropdown-menu (Base UI Menu), cut to five parts and moved to the lif tokens: the menu surface
@@ -50,6 +50,7 @@ function DropdownMenuItem({
   appearance,
   disabled,
   keys,
+  keyHint,
   onClick
 }: {
   glyph?: Glyph;
@@ -64,6 +65,8 @@ function DropdownMenuItem({
   disabled?: string | true;
   /** The key that does the same outside the menu (`aria-keyshortcuts`). */
   keys?: string;
+  /** A chord that does the same outside the menu, printed at the end of the row; no touch screen shows it. */
+  keyHint?: string;
   onClick: () => void;
 }) {
   const id = useId();
@@ -100,7 +103,34 @@ function DropdownMenuItem({
           {disabled === undefined ? <Text variant="meta">{detail}</Text> : <span className="text-meta">{detail}</span>}
         </span>
       )}
+      {keyHint !== undefined && (
+        <kbd aria-hidden className={cn(MENU_KEY, 'ml-auto')}>
+          {keyHint}
+        </kbd>
+      )}
     </Menu.Item>
+  );
+}
+
+/** A row that opens a menu of its own beside the menu (catalogue: submenu): click, Enter or the right arrow; the left arrow leaves it. */
+function DropdownMenuSub({ glyph, label, children }: { glyph?: Glyph; label: string; children: ReactNode }) {
+  return (
+    <Menu.SubmenuRoot>
+      <Menu.SubmenuTrigger data-slot="dropdown-menu-sub-trigger" className={cn(MENU_ROW, 'data-popup-open:bg-brand-soft')}>
+        {glyph && <Icon glyph={glyph} size="small" />}
+        <Text variant="body">{label}</Text>
+        <span className="ml-auto flex pl-4">
+          <Icon glyph={ChevronRight} size="small" />
+        </span>
+      </Menu.SubmenuTrigger>
+      <Menu.Portal>
+        <Menu.Positioner sideOffset={4} className="z-50 outline-none">
+          <Menu.Popup data-slot="dropdown-menu-sub-content" className={cn('max-h-(--available-height) min-w-40 overflow-y-auto', MENU_SURFACE)}>
+            {children}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.SubmenuRoot>
   );
 }
 
@@ -200,5 +230,6 @@ export {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
   DropdownMenuTrigger
 };

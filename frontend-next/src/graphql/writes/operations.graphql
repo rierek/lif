@@ -3,6 +3,11 @@
 # the rest; fragments.graphql the shared ItemRow).
 
 # The ID set of a filter, once: what the item picker lists. The live feed (ItemIdsChanged) is for views that stay open.
+# The text of one Copy, rendered by the server as the TUI yank does.
+query CopyText($ids: [ID!]!, $format: CopyFormat!) {
+  copyText(ids: $ids, format: $format)
+}
+
 query ItemIds($filter: ItemFilter) {
   itemIds(filter: $filter)
 }

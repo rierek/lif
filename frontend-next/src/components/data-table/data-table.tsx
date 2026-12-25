@@ -148,6 +148,8 @@ export interface DataTableProps<T> {
    * so start with `sort: []` and the order changes when a person picks a sort in a header menu.
    */
   narrowed?: boolean
+  /** The host has sorted `rows` by `view.sort`: the header menus show the sort, and the table keeps the given order. */
+  presorted?: boolean
   /**
    * A heading row: for a row this returns content for, the table draws that content in one cell across the whole row, in place of the
    * cells and the actions. Use it for group headings among the rows. The row still takes focus and the keys like any row; `onSelect` and
@@ -512,6 +514,7 @@ export function DataTable<T>({
   className,
   virtual,
   narrowed,
+  presorted = false,
   heading,
   checked,
   onCheckedChange,
@@ -543,6 +546,7 @@ export function DataTable<T>({
     getRowId: rowKey,
     // No pages: otherwise TanStack resets state while rendering each time `matched` is a new array.
     autoResetAll: false,
+    manualSorting: presorted,
     state: {
       sorting: view.sort,
       columnVisibility: Object.fromEntries(view.hidden.map((id) => [id, false])),

@@ -1,0 +1,14 @@
+# ep-1
+title: 'Epic: One | "quoted"'
+status: todo
+type: epic
+tags:
+    - web
+    - tui
+created_at: 2026-01-02T03:04:05Z
+updated_at: 2026-01-03T15:04:05Z
+order: V
+blocking:
+    - un-1
+goal: ship it
+line: release/x

@@ -33,7 +33,7 @@ type FindingRowProps = {
 
 /** One finding: its glyph, one sentence and at most one way out. The button stands at the end; in a narrow list under the sentence. */
 export function FindingRow({ problem, nav, off, offLink, saving = false, dim = false, onFix }: FindingRowProps) {
-  const { sentence, way, finding } = problem;
+  const { sentence, detail, way, finding } = problem;
   const button = () => {
     if (!way) return null;
     if (way.kind === 'copy') return <CopyButton text={way.text} what={way.what} label={way.what === 'path' ? 'Copy path' : 'Copy text'} about={plain(sentence)} />;
@@ -98,6 +98,11 @@ export function FindingRow({ problem, nav, off, offLink, saving = false, dim = f
           <Text variant="body" tone={dim ? 'dim' : undefined} render={<p />}>
             {pieces}
           </Text>
+          {detail && (
+            <Text variant="meta" render={<p />}>
+              {detail}
+            </Text>
+          )}
           {/* Said where a person reads it: a touch screen shows no tooltip. Writes off as a whole is said once above the rows. */}
           {off && !dim && <Text variant="meta">{off}</Text>}
         </div>

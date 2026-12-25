@@ -30,6 +30,8 @@ export interface Problem {
   finding: Finding;
   group: Group;
   sentence: Part[];
+  /** A second line under the sentence: the words of the reader of a file. */
+  detail?: string;
   /** Missing: no button, such as where the way out is a palette step this build lacks. */
   way?: Way;
 }
@@ -101,11 +103,15 @@ export function describe(finding: Finding, context: Context): Problem {
   const done = (sentence: Part[], way: Way | null = copy): Problem => ({ key: keyOf(finding), finding, group: groupOf(finding), sentence, way: way ?? undefined });
 
   if (rule === 'unreadable-file') {
-    const why = conflictLine > 0 ? `it holds Git conflict markers from line ${conflictLine}. Resolve them in the file, then this entry goes by itself.` : `${finding.reason.replace(/\.$/, '')}.`;
+    const why =
+      conflictLine > 0
+        ? `: it holds Git conflict markers from line ${conflictLine}. Resolve them in the file, then this entry goes by itself.`
+        : '. Repair it in an editor, then this entry goes by itself.';
     const where = worktree ? ` It lies in the worktree ${worktree}.` : '';
     // A file of a worktree may not be linked to the item yet: the server then takes its changes.
     const known: Part[] = first === undefined || worktree ? [] : [' The web UI shows the last known state of ', ...x, '. Changes to it are refused.'];
-    return done([`${file} cannot be read: ${why}${where}`, ...known], { kind: 'copy', what: 'path', text: file });
+    const problem = done([`${file} cannot be read${why}${where}`, ...known], { kind: 'copy', what: 'path', text: file });
+    return conflictLine > 0 ? problem : { ...problem, detail: finding.reason };
   }
   if (rule === 'broken-link' || rule === 'self-link') {
     const self = rule === 'self-link';

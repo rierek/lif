@@ -170,11 +170,7 @@ func runCreateFormWith(d *createDraft, skip createCarry, in createInput, out io.
 // writeCreateDraft is the sole CreateItem call site for plain create and -i.
 // It prints nothing.
 func writeCreateDraft(cmd *cobra.Command, d createDraft) (*item.Item, error) {
-	title := d.Title
-	if title == "" {
-		title = "Untitled"
-	}
-	input := model.CreateItemInput{Title: title, Status: &d.Status}
+	input := model.CreateItemInput{Title: d.Title, Status: &d.Status}
 	if d.Status == "" {
 		defaultStatus := cfg.GetDefaultStatus()
 		input.Status = &defaultStatus
@@ -264,6 +260,7 @@ func runCreateInteractiveWith(cmd *cobra.Command, args []string, in createInput,
 		if err != nil {
 			return err
 		}
+		d.Title = cmp.Or(d.Title, "Untitled") // the title step may stay empty
 		b, err := writeCreateDraft(cmd, d)
 		if err != nil {
 			return err

@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ParentPicker, type ParentFor } from '@/components/item-picker/parent-picker';
 import { Button } from '@/components/ui/button';
@@ -64,7 +65,7 @@ export function ParentField({ parent, parentFor, onPick, onRemove, onCreate, dis
       <div className="grid w-full gap-1" onKeyDown={onKeyDown}>
         <ParentPicker
           parentFor={parentFor}
-          label="New parent"
+          label="Find parent"
           exclude={parent?.id ? [parent.id] : undefined}
           autoFocus
           fetchIds={fetchIds}
@@ -103,12 +104,12 @@ export function ParentField({ parent, parentFor, onPick, onRemove, onCreate, dis
         </Text>
       )}
       <span className="flex items-center gap-3">
-        <Button ref={change} aria-describedby={error ? errorId : undefined} appearance="link" size="small" label={parent ? 'Change parent' : undefined} disabled={disabled} onClick={() => setPicking(true)}>
+        <Button ref={change} aria-describedby={error ? errorId : undefined} icon={parent ? undefined : Plus} appearance="outline" size="small" label={parent ? 'Change parent' : undefined} disabled={disabled} onClick={() => setPicking(true)}>
           {parent ? 'Change' : 'Set parent'}
         </Button>
         {parent && (
           <Button
-            appearance="link"
+            appearance="outline"
             size="small"
             label="Remove parent"
             disabled={disabled}

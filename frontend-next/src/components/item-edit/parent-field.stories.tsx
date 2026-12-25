@@ -70,7 +70,7 @@ export const interactionChangeParent: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Change parent' }));
-    const input = canvas.getByRole('combobox', { name: 'New parent' });
+    const input = canvas.getByRole('combobox', { name: 'Find parent' });
     await waitFor(() => expect(input).toHaveFocus());
     await userEvent.type(input, 'Items page');
     const option = await screen.findByRole('option', { name: /Items page/ }, { timeout: 10000 });
@@ -78,7 +78,7 @@ export const interactionChangeParent: Story = {
     await expect(args.onPick).toHaveBeenCalled();
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Change parent' })).toHaveFocus());
     await userEvent.click(canvas.getByRole('button', { name: 'Change parent' }));
-    await waitFor(() => expect(canvas.getByRole('combobox', { name: 'New parent' })).toHaveFocus());
+    await waitFor(() => expect(canvas.getByRole('combobox', { name: 'Find parent' })).toHaveFocus());
     await userEvent.keyboard('{Escape}');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Change parent' })).toHaveFocus());

@@ -237,7 +237,7 @@ export class EditPage {
   parentField = () => this.form().getByTestId('parent-field');
   changeParent = () => this.form().getByRole('button', { name: /^(Change parent|Set parent)$/ });
   removeParent = () => this.form().getByRole('button', { name: 'Remove parent' });
-  parentInput = () => this.page.getByRole('combobox', { name: 'New parent' });
+  parentInput = () => this.page.getByRole('combobox', { name: 'Find parent' });
   pickerScope = () => this.page.getByTestId('picker-scope');
   closeDialog = (kind: 'Complete' | 'Scrap') => this.page.getByRole('dialog', { name: `${kind} item` });
 }

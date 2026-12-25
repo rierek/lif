@@ -24,6 +24,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   BulkBar["BulkBar (Organism)"]:::self
+  BulkArchiveButton["BulkArchiveButton (Molecule)"]
+  BulkArchiveButton --> BulkBar
   BulkLinkMenu["BulkLinkMenu (Molecule)"]
   BulkLinkMenu -->|"direction=blockedBy, direction=blocking"| BulkBar
   BulkPanel["BulkPanel (Molecule)"]
@@ -49,7 +51,19 @@ flowchart LR
 
 ## Variants
 
-None.
+### SomeFinished
+
+#### Purpose
+
+Only some checked items are finished: "Archive" says how many it takes.
+
+#### Preview
+
+<Canvas of={Stories.varSomeFinished} />
+
+#### Decisions & Information
+
+The other checked items are left unchanged and checked.
 
 ## States
 

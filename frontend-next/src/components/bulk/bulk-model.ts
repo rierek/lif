@@ -13,7 +13,7 @@ export function checkedRows(checked: ReadonlySet<string>, rows: readonly Row[]):
 export type LinkField = 'addBlockedBy' | 'removeBlockedBy' | 'addBlocking' | 'removeBlocking';
 
 /** The fields a bulk change sets to one value (`parent`: an item ID, or `''` for none), the two that add a tag to the rows or remove one, and the link changes. */
-export type BulkField = 'status' | 'type' | 'priority' | 'parent' | 'addTags' | 'removeTags' | LinkField;
+export type BulkField = 'status' | 'type' | 'priority' | 'parent' | 'addTags' | 'removeTags' | 'archived' | LinkField;
 
 /**
  * Who is linked to whom, whichever file declares the link: a row's `blockedByIds` and `blockingIds` are what its own file says; the other
@@ -78,6 +78,9 @@ function patchOf(row: Row, field: BulkField, value: string, defaultPriority: str
       const have = tagOf(row, value);
       return have === undefined ? null : { removeTags: [have] };
     }
+    // `'true'` into the archive, `'false'` out of it. The caller leaves out what may not go: the unfinished rows.
+    case 'archived':
+      return row.archived === (value === 'true') ? null : { archived: value === 'true' };
     case 'parent':
       return (row.parentId ?? '') === value ? null : { parent: value };
     case 'priority':
@@ -95,6 +98,8 @@ export function doneSentence(field: BulkField, value: string, count: number, tit
     case 'type':
     case 'priority':
       return `Set ${field} of ${items} to ${value}.`;
+    case 'archived':
+      return `${value === 'true' ? 'Archived' : 'Unarchived'} ${items}.`;
     case 'parent':
       return value ? `Moved ${items} to “${shortTitle(titleOf(value))}”.` : `Removed the parent of ${items}.`;
     case 'addTags':
@@ -161,7 +166,12 @@ export function undoOutcome(error: unknown): BulkOutcome {
 }
 
 /** What the refusal of one item says: a conflict reads as on the conflict banner of the drawer, anything else as the server puts it. */
-export const failureText = (failure: BatchFailure) => (failure.code === 'CONFLICT' ? CONFLICT_TEXTS.headline : withoutAdvice(failure.message));
+export const failureText = (failure: BatchFailure) =>
+  failure.code === 'CONFLICT'
+    ? CONFLICT_TEXTS.headline
+    : failure.takenPath
+      ? `A file with its name is in the way: ${failure.takenPath}. Rename or remove that file, then try again.`
+      : withoutAdvice(failure.message);
 
 /** The one text of several refusals that are all alike, else `null`. */
 export function sharedFailure(failures: readonly BatchFailure[]): string | null {

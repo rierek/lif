@@ -38,6 +38,7 @@ export function afterPatch(row: Row, patch: ItemPatch, etag: string): Row {
     tags,
     parentId,
     order: parentId === (row.parentId ?? null) ? row.order : '',
+    archived: patch.archived ?? row.archived,
     blockingIds: blocking,
     blockedByIds: blockedBy,
     etag
@@ -70,6 +71,8 @@ function inversePatch(was: Row, now: Row): ItemPatch | null {
   if (removed.length) patch.addTags = removed.map((tag) => tag.toLowerCase());
   if ((was.parentId ?? '') !== (now.parentId ?? '')) patch.parent = was.parentId ?? '';
   if ((was.order ?? '') !== (now.order ?? '')) patch.order = was.order ?? '';
+  // Goes alone: a move changes no other field.
+  if (was.archived !== now.archived) patch.archived = was.archived;
   const link = (a: readonly string[], b: readonly string[]) => [extra(a, b), extra(b, a)] as const;
   const [addBlocking, removeBlocking] = link(was.blockingIds, now.blockingIds);
   const [addBlockedBy, removeBlockedBy] = link(was.blockedByIds, now.blockedByIds);

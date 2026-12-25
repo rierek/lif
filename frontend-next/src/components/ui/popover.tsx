@@ -24,12 +24,12 @@ const InRows = createContext(false);
 export const useFieldSide = () => (useContext(InRows) ? 'left' : 'bottom');
 
 /** The button that opens one field's menu or panel: a quiet toolbar button, or a menu row in a `rows` panel. */
-export function FieldTrigger({ children, ...props }: Omit<ComponentProps<'button'>, 'className'> & { children: ReactNode }) {
+export function FieldTrigger({ children, arrow = true, ...props }: Omit<ComponentProps<'button'>, 'className'> & { children: ReactNode; arrow?: boolean }) {
   const row = useContext(InRows);
   return (
     <Button size={row ? 'default' : 'small'} className={row ? cn(MENU_ROW, 'justify-between') : undefined} {...props}>
       {children}
-      <Icon glyph={row ? ChevronRight : ChevronDown} size="small" />
+      {arrow && <Icon glyph={row ? ChevronRight : ChevronDown} size="small" />}
     </Button>
   );
 }

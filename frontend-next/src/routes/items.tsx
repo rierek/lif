@@ -39,6 +39,7 @@ import { WRITES_OFF } from '@/lib/connection';
 // The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
 // Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
 const BulkBar = lazyPart(() => import('@/components/bulk/bulk-bar').then((m) => m.BulkBar));
+const ArchiveBar = lazyPart(() => import('@/components/bulk/archive-bar').then((m) => m.ArchiveBar));
 const ItemActionFlow = lazyPart(() => import('@/routes/item-action-flow').then((m) => m.default));
 const SavedViewHeader = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewHeader));
 const ItemDetails = lazyPart(() => import('@/routes/item-details').then((m) => m.default));
@@ -237,11 +238,14 @@ export function ItemsPage() {
           <ItemToolbar
             ready={!archive}
             cover={
-              !archive &&
               (checked.size > 0 || keepBar) &&
               sheet.desk && (
                 <Suspense fallback={null}>
-                  <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap || waves} onKeep={setKeepBar} />
+                  {archive ? (
+                    <ArchiveBar checked={checked} onCheckedChange={setChecked} rows={archived.rows} onKeep={setKeepBar} titleOf={(id) => archived.all.get(id)?.title ?? ''} />
+                  ) : (
+                    <BulkBar view={page.saved} checked={checked} onCheckedChange={setChecked} rows={found.rows} hidden={roadmap || waves} onKeep={setKeepBar} />
+                  )}
                 </Suspense>
               )
             }
@@ -292,6 +296,8 @@ export function ItemsPage() {
                 onOpen={sheet.open}
                 verbs={verbs}
                 onCount={setArchived}
+                checked={checked}
+                onCheckedChange={sheet.desk ? setChecked : undefined}
               />
             </Suspense>
           ) : waves ? (

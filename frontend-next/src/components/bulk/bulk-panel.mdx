@@ -32,6 +32,8 @@ flowchart LR
   Popover -->|"label=More, rows=true"| BulkPanel
   Text["Text (Atom)"]
   Text -->|"variant=meta, clamp=true, role=status"| BulkPanel
+  ArchiveBar["ArchiveBar (Organism)"]
+  BulkPanel --> ArchiveBar
   BulkBar["BulkBar (Organism)"]
   BulkPanel --> BulkBar
   classDef self stroke-width:3px

@@ -60,7 +60,6 @@ test.describe('archive view', () => {
     await expect(page.getByRole('button', { name: 'New item' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^View: / })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Ready/ })).toHaveCount(0);
-    await expect(page.getByRole('checkbox')).toHaveCount(0);
     await page.getByRole('button', { name: 'Sort: default order' }).click();
     await expect(page.getByText(/last changed first/)).toBeVisible();
     await page.keyboard.press('Escape');

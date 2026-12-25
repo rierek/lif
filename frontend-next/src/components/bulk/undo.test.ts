@@ -8,6 +8,12 @@ const row = (rest: Partial<Row> = {}) =>
 const inverse = (before: Partial<Row>, after: Partial<Row>) => inverseChanges([row(before)], [row({ etag: 'e2', ...after })]);
 
 describe('inverseChanges', () => {
+  it('takes an Archive back with `archived` alone, on the etag the write returned, and an Unarchive too', () => {
+    expect(afterPatch(row({ archived: false }), { archived: true }, 'e2')).toMatchObject({ archived: true, etag: 'e2', status: 'todo' });
+    expect(inverse({ archived: false }, { archived: true })).toEqual([{ id: 'a', etag: 'e2', patch: { archived: false } }]);
+    expect(inverse({ archived: true }, { archived: false })).toEqual([{ id: 'a', etag: 'e2', patch: { archived: true } }]);
+  });
+
   it('sets status, type and priority back', () => {
     expect(inverse({}, { status: 'done' })).toEqual([{ id: 'a', etag: 'e2', patch: { status: 'todo' } }]);
     expect(inverse({}, { type: 'bug' })).toEqual([{ id: 'a', etag: 'e2', patch: { type: 'task' } }]);

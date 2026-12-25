@@ -35,13 +35,16 @@ interface ArchiveViewProps {
   onOpen: (id: string) => void;
   verbs: Pick<ItemActionVerbs, 'copy' | 'waves' | 'unarchive'>;
   onCount: (count: ArchiveCount) => void;
+  /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). The palette hears nothing of them. */
+  checked: ReadonlySet<string>;
+  onCheckedChange?: (checked: ReadonlySet<string>) => void;
 }
 
 /**
  * The Archive view: the archived items in the table of List, without status sections, the last changed first while no sort is set. It
  * holds its own store and `itemChanged(onlyArchived)` feed, which live as long as the view: the main feed carries no archived row.
  */
-export default function ArchiveView({ state, onChange, found, itemId, held, onOpen, verbs, onCount }: ArchiveViewProps) {
+export default function ArchiveView({ state, onChange, found, itemId, held, onOpen, verbs, onCount, checked, onCheckedChange }: ArchiveViewProps) {
   const [store] = useState(() => createLiveStore());
   useEffect(() => startLiveStore(store, true), [store]);
   const { rows: all } = useSyncExternalStore(store.subscribe, store.getSnapshot);
@@ -62,6 +65,8 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
   const parents = useMemo(() => new Set([...all.values(), ...live.values()].map((row) => row.parentId)), [all, live]);
   const actions = (row: Row) =>
     itemActions(row.id, {
+      // While rows are checked a click toggles a row, so the menu offers the way in.
+      open: checked.size > 0 ? onOpen : undefined,
       copy: verbs.copy,
       waves: parents.has(row.id) ? verbs.waves : undefined,
       unarchive: verbs.unarchive && ((id, trigger) => verbs.unarchive!(id, trigger, row.title)),
@@ -90,6 +95,8 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
         }
         selected={itemId}
         onOpen={onOpen}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
       />
     </Stack>
   );

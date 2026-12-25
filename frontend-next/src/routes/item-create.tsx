@@ -1,5 +1,6 @@
 import { useRouter, useSearch, type HistoryState } from '@tanstack/react-router';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { refusalText } from '@/components/create-form/create-state';
 import { ItemCreateForm } from '@/components/create-form/item-create-form';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { isFiltered, tagOptions } from '@/components/find/facet-state';
@@ -117,7 +118,7 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
     return () => void (openForm.take = null);
   });
   const label = start.child ? 'New child' : 'New item';
-  const { error } = session;
+  const error = session.error && refusalText(session.error);
   const about = (word: RegExp) => (error && !session.unanswered && word.test(error) ? error : undefined);
   const stored = { blockedBy: [], blockedItems: [] };
 

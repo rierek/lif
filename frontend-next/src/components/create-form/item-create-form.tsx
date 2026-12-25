@@ -90,7 +90,7 @@ export function ItemCreateForm({ label, prefix, onPrefixChange, prefixError, fac
               </Button>
               {open && (
                 <FormField label="ID prefix">
-                  {({ id }) => <TextField id={id} aria-describedby={prefixError ? errorId : undefined} placeholder="Project default" value={prefix} disabled={facts.sending} onValueChange={onPrefixChange} />}
+                  {({ id }) => <TextField id={id} aria-describedby={prefixError ? errorId : undefined} aria-invalid={prefixError !== undefined || undefined} placeholder="Project default" value={prefix} disabled={facts.sending} onValueChange={onPrefixChange} />}
                 </FormField>
               )}
               {prefixError && (

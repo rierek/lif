@@ -119,8 +119,9 @@ test.describe('the form of a new item', () => {
     await form(app).getByRole('button', { name: 'More' }).click();
     await form(app).getByRole('textbox', { name: 'ID prefix' }).fill('nope-');
     await create(app).click();
-    await expect(message(app)).toContainText('prefix "nope-" is not configured');
-    await expect(form(app).getByRole('textbox', { name: 'ID prefix' })).toHaveAccessibleDescription(/not configured/);
+    await expect(message(app)).toContainText(/Not an allowed prefix\. Allowed: \S+-/);
+    await expect(form(app).getByRole('textbox', { name: 'ID prefix' })).toHaveAccessibleDescription(/Not an allowed prefix/);
+    await expect(form(app).getByRole('textbox', { name: 'ID prefix' })).toHaveAttribute('aria-invalid', 'true');
     await expect(title(app)).toHaveValue('Wrong prefix');
     await expect(app.edit.menuButton('Priority')).toHaveAccessibleName('Priority: low');
     await expect(form(app).getByRole('status')).toContainText('Not created.');

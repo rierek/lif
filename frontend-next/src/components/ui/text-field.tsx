@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 
 const BOX =
-  'w-full min-w-0 rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:bg-inset aria-disabled:text-text-dim';
+  'w-full min-w-0 rounded-md border border-border-strong bg-canvas px-3 text-sm text-text placeholder:text-text-muted aria-invalid:border-status-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:bg-inset aria-disabled:text-text-dim';
 
 export type TextFieldProps = {
   /** The text in the box. */
@@ -28,6 +28,8 @@ export type TextFieldProps = {
   'aria-label'?: string;
   /** The id of a hint or reason that describes the box. */
   'aria-describedby'?: string;
+  /** The value was refused: the box is framed in the danger colour. */
+  'aria-invalid'?: boolean;
   /** Shown while the box is empty. */
   placeholder?: string;
   /** The box cannot change now: it keeps the focus and the text, takes no typing and says so (`aria-disabled`). */

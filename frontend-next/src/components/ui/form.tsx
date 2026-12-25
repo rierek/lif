@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { dialogOpen } from '@/lib/use-shortcuts';
 
 // With a foot, the fields scroll in a box that ends above it, and both reach the edges of the sheet around them: the docked side sheet
 // pads its content by 1rem, the edge sheet by 1.5rem.
@@ -54,7 +55,8 @@ export function Form({ label, id, onSubmit, onEscape, children, actions, status,
     const key = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 's' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
       event.preventDefault();
-      if (!event.repeat) saveKey.current?.();
+      // Not while a question is open over the form.
+      if (!event.repeat && !dialogOpen()) saveKey.current?.();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -73,6 +75,7 @@ export function Form({ label, id, onSubmit, onEscape, children, actions, status,
     <form
       id={id}
       aria-label={label}
+      data-save-key={takesSaveKey || undefined}
       className={actions ? 'flex min-h-0 flex-1 flex-col' : 'grid gap-4'}
       onSubmit={(event) => {
         event.preventDefault();

@@ -86,7 +86,9 @@ export function Root() {
   }, [palette?.open]);
   /** Neither the palette nor a question is in the way. */
   const free = () => !palette?.open && !dialogOpen();
-  const start = ({ key }: KeyboardEvent) => free() && void startWays().then((m) => m.startByKey(router, key));
+  // `n` and `c` do nothing over the form of an item, an open popover or a menu.
+  const start = ({ key }: KeyboardEvent) =>
+    free() && !document.querySelector('form[data-save-key], [role="dialog"][data-side], [role="menu"]') && void startWays().then((m) => m.startByKey(router, key));
   useShortcuts({
     'app.help': () => free() && overlays.openHelp(),
     'item.new': start,

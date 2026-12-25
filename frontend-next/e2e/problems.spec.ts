@@ -332,6 +332,15 @@ test.describe('problems page', () => {
     await expect(link(page)).toHaveAccessibleName('Problems, 300 errors');
     await expect(link(page).locator('[data-count-mark]')).toHaveAttribute('data-count-mark', '99+');
     await expect(page.locator('[data-problem]')).toHaveCount(10);
+    // "99+" stands whole inside the closed sidebar as well.
+    const collapse = page.getByRole('button', { name: 'Collapse navigation' });
+    if (await collapse.isVisible()) {
+      await collapse.click();
+      await expect(page.getByTestId('sidebar')).toHaveCSS('width', '56px');
+      const rail = (await page.getByTestId('sidebar').boundingBox())!;
+      const mark = (await link(page).locator('[data-count-mark]').boundingBox())!;
+      expect(mark.x + mark.width).toBeLessThanOrEqual(rail.x + rail.width - 1);
+    }
     await page.getByRole('button', { name: 'Show 100 more' }).click();
     await expect(page.locator('[data-problem]')).toHaveCount(110);
   });

@@ -131,7 +131,7 @@ The detail is a box form. The boxes are, from top: `Title · <id>`, `Status (s)`
 - When the last footer line has room, the roadmap footer shows these keys at its right edge (`[ ]`, `zo zc`, `zR zM`). The block is not shown in the flat list, in Ready, or while a menu or overlay is open.
 - `enter` opens, `esc` goes back. `ctrl+r` reloads. `K` opens the command palette.
 - The TUI watches the store: a change from another process appears without a key press.
-- Mouse: always on. Wheel scrolls the list (or the detail body). A left click selects a row; a second click within 500 ms expands or collapses an item with children. Clicking a detail box opens its editor or picker. A click on a filter field focuses it and opens its value menu; in the open menu a click on a value toggles it and a click outside closes the menu. The mouse is ignored in forms, other overlays, the lobby and tag management. Without a detail pane, a click does not reach the former detail area.
+- Mouse: always on. The wheel moves the cursor in the roadmap (tree and flat) and in Ready, and scrolls the detail body; it does nothing in Waves, the repository picker, tag management, or while a menu, dialog, form, search input or help is open. A left click selects a row; a second click within 500 ms expands or collapses an item with children. Clicking a detail box opens its editor or picker. A click on a filter field focuses it and opens its value menu; in the open menu a click on a value toggles it and a click outside closes the menu. The mouse is ignored in forms, other overlays, the lobby and tag management. Without a detail pane, a click does not reach the former detail area.
 
 ## Search and filters
 

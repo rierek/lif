@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
 )
 
@@ -58,6 +59,11 @@ func TestWritesThatNeedAnUnreadableItemAreRefused(t *testing.T) {
 			_, err := m.UpdateItem(ctx, "other", model.UpdateItemInput{RemoveBlocking: []string{"bad"}})
 			return err
 		}},
+		// "other" itself changes, so its gate task would run.
+		{"removal of its link with a change of the other", func(m MutationResolver, _ string) error {
+			_, err := m.UpdateItem(ctx, "other", model.UpdateItemInput{Title: &title, RemoveBlocking: []string{"bad"}})
+			return err
+		}},
 		// Also what a placement among siblings writes through: all or nothing.
 		{"batch that writes a readable item first", func(m MutationResolver, _ string) error {
 			_, err := m.UpdateItems(ctx, []*model.ItemChangeInput{
@@ -102,9 +108,19 @@ func TestWritesThatNeedAnUnreadableItemAreRefused(t *testing.T) {
 				before = append(before, string(data))
 			}
 
+			// Refused before the gate tasks, which may change things themselves.
+			resolver.BeforeMutation = func(m itemgraph.Mutation) (bool, error) {
+				t.Errorf("a gate task ran for %s", m.Item.ID)
+				return true, nil
+			}
+
 			err := tt.write(resolver.Mutation(), etag)
 			if err == nil || !strings.Contains(err.Error(), "cannot read "+bad.Path+",") || strings.Contains(err.Error(), core.Root()) {
 				t.Errorf("error = %v, want one naming %s relative to the store", err, bad.Path)
+			}
+			// Also not after a first write, which "changed" below misses within one second.
+			if err != nil && strings.Contains(err.Error(), "is written") {
+				t.Errorf("error = %v, want a refusal before any write", err)
 			}
 			for i, f := range files {
 				if data, err := os.ReadFile(f); err != nil || string(data) != before[i] {

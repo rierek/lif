@@ -384,6 +384,9 @@ func (c *Core) ReloadItem(id string) error {
 	}
 	var err error
 	events, err = c.refreshLocked(stored)
+	if c.items[id] == stored {
+		events = nil // nothing changed, so nothing to tell
+	}
 	return err
 }
 
@@ -852,6 +855,15 @@ func (c *Core) ItemsForWorktree(worktreePath string) []string {
 // Returns the number of items saved.
 func (c *Core) SaveDirty() (int, error) {
 	defer c.lockForWrite()()
+
+	// All or nothing: no file is saved while one of them cannot be read.
+	for id := range c.dirty {
+		if b, ok := c.items[id]; ok && b.Path != "" {
+			if err := c.checkOverwrite(filepath.Join(c.root, b.Path), ""); err != nil {
+				return 0, err
+			}
+		}
+	}
 
 	saved := 0
 	for id := range c.dirty {
@@ -1457,6 +1469,18 @@ func (c *Core) readableLocked(stored *item.Item) error {
 	return nil
 }
 
+// movableLocked refuses to move or trash stored while one of its files, the
+// backing one or the main store's, cannot be read.
+func (c *Core) movableLocked(stored *item.Item) error {
+	if err := c.readableLocked(stored); err != nil {
+		return err
+	}
+	if rel := c.mainPaths[stored.ID]; rel != "" {
+		return c.checkOverwrite(filepath.Join(c.root, rel), "")
+	}
+	return nil
+}
+
 // CheckReadable is readableLocked for a caller that asks before it starts a
 // write of several steps, so that a refusal leaves everything as it was. An
 // unknown id passes.
@@ -1687,13 +1711,8 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 
 	// The item's own files have to be readable. A linking item that is not is
 	// skipped with a warning when the links go.
-	if err := c.readableLocked(targetItem); err != nil {
+	if err := c.movableLocked(targetItem); err != nil {
 		return "", err
-	}
-	if rel := c.mainPaths[targetID]; rel != "" {
-		if err := c.checkOverwrite(filepath.Join(c.root, rel), ""); err != nil {
-			return "", err
-		}
 	}
 
 	// What moves to the trash is the main store's file, or the worktree's of an
@@ -1797,7 +1816,7 @@ func (c *Core) Archive(id string) error {
 		return nil // Already archived, nothing to do
 	}
 
-	if err := c.readableLocked(targetItem); err != nil {
+	if err := c.movableLocked(targetItem); err != nil {
 		c.mu.Unlock()
 		return err
 	}
@@ -1854,7 +1873,7 @@ func (c *Core) Unarchive(id string) error {
 		return nil // Not archived, nothing to do
 	}
 
-	if err := c.readableLocked(targetItem); err != nil {
+	if err := c.movableLocked(targetItem); err != nil {
 		return err
 	}
 
@@ -1923,7 +1942,7 @@ func (c *Core) LoadAndUnarchive(id string) (*item.Item, error) {
 		return b.Clone(), nil
 	}
 
-	if err := c.readableLocked(b); err != nil {
+	if err := c.movableLocked(b); err != nil {
 		return nil, err
 	}
 

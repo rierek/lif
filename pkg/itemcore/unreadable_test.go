@@ -59,8 +59,12 @@ func wantStore(t *testing.T, c *Core, title string) {
 // wantRefusal checks that err names file relative to the store.
 func wantRefusal(t *testing.T, c *Core, err error, file string) {
 	t.Helper()
-	if err == nil || !strings.Contains(err.Error(), "cannot read "+filepath.Base(file)+",") || strings.Contains(err.Error(), c.Root()) {
-		t.Errorf("error = %v, want one naming %s relative to the store", err, filepath.Base(file))
+	name, relErr := filepath.Rel(c.Root(), file)
+	if relErr != nil {
+		t.Fatal(relErr)
+	}
+	if err == nil || !strings.Contains(err.Error(), "cannot read "+name+",") || strings.Contains(err.Error(), c.Root()) {
+		t.Errorf("error = %v, want one naming %s relative to the store", err, name)
 	}
 }
 
@@ -122,6 +126,92 @@ func TestWatcherKeepsItemMovedToAnUnreadableFile(t *testing.T) {
 	writeItemFile(t, moved, "resolved")
 	c.handleChanges(map[string]fsnotify.Op{moved: fsnotify.Write})
 	wantStore(t, c, "resolved")
+}
+
+func TestWatcherDropsItemWhoseUnreadableFileIsRemoved(t *testing.T) {
+	c, file := threeItemStore(t)
+	c.watching, c.done = true, make(chan struct{})
+	moved := filepath.Join(filepath.Dir(file), "tp-aaaa--b.md")
+	if err := os.Rename(file, moved); err != nil {
+		t.Fatal(err)
+	}
+	conflictFile(t, moved)
+	c.handleChanges(map[string]fsnotify.Op{file: fsnotify.Rename, moved: fsnotify.Create})
+	if err := os.Remove(moved); err != nil {
+		t.Fatal(err)
+	}
+	c.handleChanges(map[string]fsnotify.Op{moved: fsnotify.Remove})
+
+	if b, err := c.Get("tp-aaaa"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("Get() = %+v, %v, want ErrNotFound", b, err)
+	}
+}
+
+func TestMovesRefuseAnUnreadableMainFileOfALinkedItem(t *testing.T) {
+	moves := map[string]struct {
+		archived bool
+		move     func(c *Core, id string) error
+	}{
+		"archive":   {false, func(c *Core, id string) error { return c.Archive(id) }},
+		"unarchive": {true, func(c *Core, id string) error { return c.Unarchive(id) }},
+		"load and unarchive": {true, func(c *Core, id string) error {
+			_, err := c.LoadAndUnarchive(id)
+			return err
+		}},
+	}
+	for name, tc := range moves {
+		t.Run(name, func(t *testing.T) {
+			c, id, mainFile, _ := linkedItem(t)
+			if tc.archived {
+				if err := c.Archive(id); err != nil {
+					t.Fatal(err)
+				}
+				mainFile = filepath.Join(c.Root(), ArchiveDir, filepath.Base(mainFile))
+			}
+			conflictFile(t, mainFile)
+
+			wantRefusal(t, c, tc.move(c, id), mainFile)
+			if _, err := os.Stat(mainFile); err != nil {
+				t.Errorf("the unreadable file moved: %v", err)
+			}
+		})
+	}
+}
+
+func TestReloadItemSaysNothingWhenNothingChanged(t *testing.T) {
+	c, _ := threeItemStore(t)
+	events, unsubscribe := c.Subscribe()
+	defer unsubscribe()
+
+	if err := c.ReloadItem("tp-aaaa"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-events:
+		t.Errorf("events = %+v, want none", got)
+	default:
+	}
+}
+
+func TestSaveDirtySavesNothingWhileAFileIsUnreadable(t *testing.T) {
+	c, file := threeItemStore(t)
+	for _, id := range []string{"tp-aaaa", "tp-bbbb", "tp-cccc"} {
+		b, _ := c.Get(id)
+		b.Title = "runtime"
+		if err := c.Update(b, nil, WithPersist(false)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conflictFile(t, file)
+
+	// The order of the saves is random: enough rounds to hit every one.
+	for range 20 {
+		n, err := c.SaveDirty()
+		if n != 0 {
+			t.Fatalf("SaveDirty() saved %d items before it refused", n)
+		}
+		wantRefusal(t, c, err, file)
+	}
 }
 
 func TestReloadItemFollowsARenamedFile(t *testing.T) {

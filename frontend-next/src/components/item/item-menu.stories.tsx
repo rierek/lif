@@ -61,7 +61,7 @@ export const stateMove: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: `Actions for ${items[1].title}` }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Move' }));
     const up = await screen.findByRole('menuitem', { name: 'One up' });
-    await expect(up).toHaveAccessibleDescription('Already the first.');
+    await expect(up).toHaveAccessibleDescription('Already the first with this status.');
     await expect(screen.getByRole('menuitem', { name: 'One down' })).not.toHaveAttribute('aria-disabled', 'true');
     await userEvent.keyboard('{Escape}{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());

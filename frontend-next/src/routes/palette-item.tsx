@@ -1,5 +1,5 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { Archive, ArchiveRestore, ArrowUpDown, Check, CircleCheckBig, CircleDashed, CircleX, Copy, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Waves, Workflow, type LucideIcon } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUpDown, Check, CircleCheckBig, CircleDashed, CircleX, Copy, CornerLeftUp, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Waves, Workflow, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { CommandPaletteRow, CommandPaletteStep } from '@/components/command-palette/command-palette';
 import { tagOptions } from '@/components/find/facet-state';
@@ -18,6 +18,7 @@ import { heldBack, holdUntilListed } from '@/lib/held-back';
 import { allowed, ARCHIVED_REASON, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
+import { movedOut, titleOf } from '@/lib/item-commands';
 import { placeOff, PLACES } from '@/lib/move-actions';
 import { orderConfig, siblingGroup, siblingPlaces } from '@/lib/order';
 import { matches, shortTitle } from '@/lib/palette';
@@ -260,12 +261,12 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       ]
     : [];
   const at = useMemo(() => (open && item ? siblingPlaces(siblingGroup(all, item, orderConfig(workflow))).get(id) : undefined), [open, item, all, workflow, id]);
-  // The four places are found by typing only: without a text the menu of the item has them.
+  // The four places and "Out of its parent" are found by typing only: without a text the menu of the item has them.
   const places: Entry[] = item
     ? PLACES.map(([action, , position]) => {
         const off = placeOff(position, at);
         return writes(row(action, ArrowUpDown, () => leave(() => ask({ kind: 'place', id, position })), off ? { off } : undefined));
-      })
+      }).concat(writes(row('item.unparent', CornerLeftUp, () => leave(() => ask({ kind: 'unparent', id })), item.parentId ? undefined : { off: 'It has no parent.' })))
     : [];
   /** What an archived item offers: it reads, and it comes back. */
   const readOnly: Entry[] = kept
@@ -282,7 +283,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   else if (!subject) line = outside.line;
 
   // Without a target the group is one line; its actions are still found by name, off with the reason.
-  const listed: InteractionId[] = ['item.scope', 'go.waves', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.first', 'item.up', 'item.down', 'item.last', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.archive', 'item.unarchive', 'item.delete'];
+  const listed: InteractionId[] = ['item.scope', 'go.waves', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.first', 'item.up', 'item.down', 'item.last', 'item.unparent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.archive', 'item.unarchive', 'item.delete'];
   const typedReason = target.kind === 'none' ? noItem(true) : line;
   // Off and found by its name, an action holds the active place: Enter must not run a lesser match in its stead.
   const held = (entry: Entry): Entry => (entry.off ? { ...entry, hold: true } : entry);
@@ -340,7 +341,9 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       const found = asked.ids.flatMap((other) => all.get(other) ?? []);
       const move = (to: Row | null) => {
         if ((to?.id ?? null) === (item.parentId ?? null)) return close();
-        change(`parent:${to?.id ?? ''}`, { parent: to?.id ?? '' }, to ? `Moved “${shortTitle(item.title)}” to “${shortTitle(to.title)}”.` : `Removed the parent of “${shortTitle(item.title)}”.`);
+        const write = (message: string) => change(`parent:${to?.id ?? ''}`, { parent: to?.id ?? '' }, message);
+        if (to) return write(`Moved “${shortTitle(item.title)}” to “${shortTitle(to.title)}”.`);
+        void titleOf(item.parentId!).then((from) => write(movedOut(item.title, from)));
       };
       const rows = found.slice(0, SHOWN_PARENTS).map((other) =>
         writes({

@@ -100,6 +100,7 @@ describe('unarchiveItem', () => {
 });
 
 describe('moveItem among siblings', () => {
+  const shown = () => true;
   const config = { statuses: ['todo', 'done'], priorities: ['normal'], types: ['epic', 'task'], defaultPriority: 'normal' };
   const item = (id: string, order: string, more: Partial<Row> = {}) => ({ id, title: id.toUpperCase(), status: 'todo', type: 'task', tags: [], parentId: 'p', order, etag: `${id}-v1`, ...more }) as unknown as Row;
   /** The server gives the item the order key that puts it there, and the live list takes it over. */
@@ -116,8 +117,8 @@ describe('moveItem among siblings', () => {
 
   it('names the new place in the parent, and Undo puts the item behind the sibling it followed, on the version of the move', async () => {
     placeItem.mockImplementationOnce(puts('0')).mockImplementationOnce(puts('b'));
-    const said = await moveItem('b', { position: Placement.Up }, config, true);
-    expect(said.message).toBe('Moved “B” to place 1 of 3 in “Plan”.');
+    const said = await moveItem('b', { position: Placement.Up }, config, shown);
+    expect(said.message).toBe('Moved “B” to place 1 of 3 with status todo in “Plan”.');
     expect(placeItem).toHaveBeenLastCalledWith('b', 'b-v1', 'UP', undefined);
     expect((await said.undo!()).message).toBe('Restored “B”.');
     expect(placeItem).toHaveBeenLastCalledWith('b', 'b-v2', 'AFTER', 'a');
@@ -127,7 +128,15 @@ describe('moveItem among siblings', () => {
     store.set('b', item('b', ''));
     store.set('c', item('c', ''));
     placeItem.mockImplementationOnce(puts('b'));
-    expect((await moveItem('c', { position: Placement.Up }, config, true)).message).toBe('Moved “C” to place 2 of 3 in “Plan”.');
+    expect((await moveItem('c', { position: Placement.Up }, config, shown)).message).toBe('Moved “C” to place 2 of 3 with status todo in “Plan”.');
+  });
+
+  it('names no status where all siblings have the same one, and tells the view which siblings were passed', async () => {
+    store.delete('x');
+    placeItem.mockImplementationOnce(puts('0'));
+    const shows = vi.fn(() => true);
+    expect((await moveItem('c', { position: Placement.First }, config, shows)).message).toBe('Moved “C” to place 1 of 3 in “Plan”.');
+    expect(shows).toHaveBeenCalledWith(expect.objectContaining({ id: 'c' }), [expect.objectContaining({ id: 'a' }), expect.objectContaining({ id: 'b' })]);
   });
 
   it('names no place once the group has other members than the ones it was asked in', async () => {
@@ -135,13 +144,13 @@ describe('moveItem among siblings', () => {
       store.delete('a');
       return puts('0')(id);
     });
-    expect((await moveItem('c', { position: Placement.Up }, config, true)).message).toBe('Moved “C”.');
+    expect((await moveItem('c', { position: Placement.Up }, config, shown)).message).toBe('Moved “C”.');
   });
 
   it('undoes the move of a first item with FIRST, and says where the view keeps its own order', async () => {
     placeItem.mockImplementation(puts('d'));
-    const said = await moveItem('a', { position: Placement.Last }, config, false);
-    expect(said.message).toBe('Moved “A” to place 3 of 3 in “Plan”. This view keeps its own order.');
+    const said = await moveItem('a', { position: Placement.Last }, config, () => false);
+    expect(said.message).toBe('Moved “A” to place 3 of 3 with status todo in “Plan”. This view keeps its own order.');
     await said.undo!();
     expect(placeItem).toHaveBeenLastCalledWith('a', 'a-v2', 'FIRST', undefined);
   });
@@ -153,13 +162,13 @@ describe('moveItem among siblings', () => {
     [new NoAnswerError(), 'No answer from the server. The change may have been saved.']
   ])('says why nothing moved, without Undo (%#)', async (error, message) => {
     placeItem.mockRejectedValue(error);
-    expect(await moveItem('b', { position: Placement.Up }, config, true)).toEqual({ message });
+    expect(await moveItem('b', { position: Placement.Up }, config, shown)).toEqual({ message });
     expect(commandsRunning.size).toBe(0);
   });
 
   it('says that nothing was undone once the item changed', async () => {
     placeItem.mockImplementationOnce(puts('0'));
-    const said = await moveItem('b', { position: Placement.Up }, config, true);
+    const said = await moveItem('b', { position: Placement.Up }, config, shown);
     placeItem.mockRejectedValue(new ConflictError('etag'));
     expect(await said.undo!()).toEqual({ message: 'Nothing was undone. “B” changed since.' });
   });

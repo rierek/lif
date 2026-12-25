@@ -60,7 +60,7 @@ test.describe('move by menu', () => {
 
     await rowMenu(app, 'Alpha').click();
     await entry(page, 'Move').click();
-    await expect(entry(page, 'To the top')).toHaveAccessibleDescription('Already the first.');
+    await expect(entry(page, 'To the top')).toHaveAccessibleDescription('Already the first with this status.');
     await expect(entry(page, 'One up')).toBeDisabled();
     await expect(entry(page, 'Out of its parent')).toBeEnabled();
     await entry(page, 'One down').click();
@@ -76,7 +76,7 @@ test.describe('move by menu', () => {
     await expect.poll(order(app, names)).toEqual(['Bravo', 'Delta', 'Alpha']);
     await rowMenu(app, 'Alpha').click();
     await entry(page, 'Move').click();
-    await expect(entry(page, 'One down')).toHaveAccessibleDescription('Already the last.');
+    await expect(entry(page, 'One down')).toHaveAccessibleDescription('Already the last with this status.');
     await expect(entry(page, 'To the bottom')).toBeDisabled();
     await entry(page, 'To the top').click();
     await expect.poll(order(app, names)).toEqual(names);
@@ -180,7 +180,7 @@ test.describe('move by menu', () => {
 
     await rowMenu(app, 'Delta').click();
     await move(page, 'Out of its parent');
-    await expect(said(page, 'Removed the parent of “Delta”.')).toBeVisible();
+    await expect(said(page, 'Moved “Delta” out of “Plan”.')).toBeVisible();
     await expect.poll(order(app, names)).toEqual(['Alpha', 'Bravo']);
     await expect(app.items.drawer().getByRole('heading', { name: 'Plan' })).toBeFocused();
     expect(front(lif, ids.Delta!)).not.toContain('parent:');
@@ -198,7 +198,7 @@ test.describe('move by menu', () => {
     await expect(app.items.drawer().getByRole('heading', { name: 'Acceptance criteria' })).toBeVisible();
     await rowMenu(app, 'Alpha').click();
     await move(page, 'Out of its parent');
-    await expect(said(page, 'Removed the parent of “Alpha”.')).toBeVisible();
+    await expect(said(page, 'Moved “Alpha” out of “Plan”.')).toBeVisible();
     await expect(app.items.drawer().getByRole('heading', { name: 'Plan' })).toBeFocused();
   });
 
@@ -219,7 +219,7 @@ test.describe('move by menu', () => {
 
     await older.getByRole('button', { name: 'Actions for Delta', exact: true }).click();
     await move(page, 'Out of its parent');
-    await expect(said(page, 'Removed the parent of “Delta”.')).toBeVisible();
+    await expect(said(page, 'Moved “Delta” out of “Plan”.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Plan', exact: true })).toBeFocused();
   });
 
@@ -258,6 +258,42 @@ test.describe('move by menu', () => {
     await app.items.drawerMenu().click();
     await move(page, 'One down');
     await expect(said(page, 'Moved “Alpha” to place 2 of 3 in “Plan”. This view keeps its own order.')).toBeVisible();
+  });
+
+  test('places count the siblings of one status, and the message names it where there are several', async ({ lif, app, page }) => {
+    const { parent } = await plan(lif, ['Alpha', 'Bravo']);
+    await lif.create('Running', { parent, status: 'in-progress' });
+    await app.goto(`/items?item=${parent}`);
+    await rowMenu(app, 'Alpha').click();
+    await entry(page, 'Move').click();
+    await expect(entry(page, 'One up')).toHaveAccessibleDescription('Already the first with this status.');
+    await entry(page, 'One down').click();
+    await expect(said(page, 'Moved “Alpha” to place 2 of 2 with status todo in “Plan”.')).toBeVisible();
+  });
+
+  test('in Roadmap a move past a sibling of another group says that the view keeps its own order', async ({ lif, app, page }) => {
+    const parent = await lif.create('Plan', { type: 'epic' });
+    await lif.create('Alpha', { parent, type: 'feature' });
+    const bug = await lif.create('Bravo', { parent, type: 'bug', priority: 'low' });
+    await app.goto(`/items?view=roadmap&item=${bug}`);
+    await app.items.drawerMenu().click();
+    await move(page, 'One up');
+    await expect(said(page, 'Moved “Bravo” to place 1 of 2 in “Plan”. This view keeps its own order.')).toBeVisible();
+  });
+
+  test('the palette takes an item out of its parent by typing, and says why where there is none', async ({ lif, app, page }) => {
+    const { parent, ids } = await plan(lif, ['Alpha']);
+    await app.goto(`/items?item=${ids.Alpha}`);
+    await expect(app.items.drawerMenu()).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await palette(page).getByRole('combobox').fill('out of');
+    await palette(page).getByRole('option', { name: /Out of its parent/ }).click();
+    await expect(said(page, 'Moved “Alpha” out of “Plan”.')).toBeVisible();
+    await app.goto(`/items?item=${parent}`);
+    await expect(app.items.drawerMenu()).toBeVisible();
+    await page.keyboard.press('Control+k');
+    await palette(page).getByRole('combobox').fill('out of');
+    await expect(palette(page).getByRole('option', { name: /Out of its parent/ })).toContainText('It has no parent.');
   });
 
   test('"Move to parent…" opens the palette at its step; Escape closes it; Undo brings parent and hand order back', async ({ lif, app, page }) => {
@@ -299,7 +335,7 @@ test.describe('move by menu', () => {
     await expect(said(page, 'Moved “Bravo” to place 1 of 2 in “Plan”.')).toBeVisible();
     await app.items.drawerMenu().click();
     await move(page, 'Out of its parent');
-    await expect(said(page, 'Removed the parent of “Bravo”.')).toBeVisible();
+    await expect(said(page, 'Moved “Bravo” out of “Plan”.')).toBeVisible();
     await undo(page).click();
     await expect(said(page, 'Restored “Bravo”.')).toBeVisible();
     expect(front(lif, ids.Bravo!)).toContain(`parent: ${parent}`);
@@ -361,7 +397,7 @@ test.describe('move by menu', () => {
     await expect(app.items.drawerMenu()).toBeVisible();
     await page.keyboard.press('Control+k');
     await palette(page).getByRole('combobox').fill('move up');
-    await expect(palette(page).getByRole('option', { name: /Move up/ })).toContainText('Already the first.');
+    await expect(palette(page).getByRole('option', { name: /Move up/ })).toContainText('Already the first with this status.');
     await palette(page).getByRole('combobox').fill('move down');
     await palette(page).getByRole('option', { name: /Move down/ }).click();
     await expect(said(page, 'Moved “Alpha” to place 2 of 3 in “Plan”.')).toBeVisible();

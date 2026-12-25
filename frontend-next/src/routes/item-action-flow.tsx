@@ -7,8 +7,9 @@ import { TrashNotice } from '@/components/trash/trash-notice';
 import { Toast } from '@/components/ui/toast';
 import { focusReturn } from '@/lib/focus-back';
 import { heldBack } from '@/lib/held-back';
-import { archiveItems, moveItem, unarchiveItem, type Said } from '@/lib/item-commands';
+import { archiveItems, moveItem, unarchiveItem, type Said, type Shows } from '@/lib/item-commands';
 import { orderConfig } from '@/lib/order';
+import { roadmapApart } from '@/lib/roadmap';
 import { liveStore } from '@/lib/live-store';
 import { useSnapshot } from '@/lib/use-items';
 import { focusList } from '@/lib/use-return-focus';
@@ -60,11 +61,16 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     setOpen(ask);
   }
 
-  /** The list of children of `id`'s parent is on screen (a folded or covered step draws none), or the view is the Roadmap without a sort: the hand order is on screen. */
-  const showsOrder = (id: string) => {
-    const parent = liveStore.getSnapshot().rows.get(id)?.parentId;
+  /**
+   * The list of children of the parent is on screen (a folded or covered step draws none), or the view is the Roadmap without a sort and
+   * draws the item on another row than before.
+   */
+  const showsOrder: Shows = (moved, passed) => {
+    if (moved.parentId && document.querySelector(`[data-of="${CSS.escape(moved.parentId)}"]`)) return true;
     const search = router.state.location.search as Parameters<typeof readPage>[0];
-    return (!!parent && !!document.querySelector(`[data-of="${CSS.escape(parent)}"]`)) || (readPage(search).view === 'roadmap' && searchToView(search).sort.length === 0);
+    if (readPage(search).view !== 'roadmap' || searchToView(search).sort.length > 0) return false;
+    const apart = roadmapApart(liveStore.getSnapshot().rows, workflow);
+    return passed.length === 0 || passed.some((other) => !apart(moved, other));
   };
 
   // The menu is still open: its button marks itself, and gets the focus back when the dialog closes. A row that moved (a completed item
@@ -128,7 +134,7 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
         ? () => archiveItems(ask.ids.flatMap((id) => now.get(id) ?? []))
         : ask.kind === 'unarchive'
           ? () => unarchiveItem(ask.id, ask.title)
-          : () => moveItem(ask.id, ask.kind === 'place' ? { position: ask.position } : { parent: null }, orderConfig(workflow), showsOrder(ask.id));
+          : () => moveItem(ask.id, ask.kind === 'place' ? { position: ask.position } : { parent: null }, orderConfig(workflow), showsOrder);
     const focus = focusReturn(ask.opener);
     void run(ids, focus, command).then((result) => {
       // A refusal leaves the item, and its sheet, where they are.

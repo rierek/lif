@@ -15,8 +15,8 @@ export const PLACES = [
 /** Why the move would change nothing, or `undefined`. */
 export function placeOff(position: Placement, place: Place | undefined): string | undefined {
   if (!place || place.of < 2) return 'No other sibling has this status.';
-  if (position === Placement.First || position === Placement.Up) return place.at === 1 ? 'Already the first.' : undefined;
-  return place.at === place.of ? 'Already the last.' : undefined;
+  if (position === Placement.First || position === Placement.Up) return place.at === 1 ? 'Already the first with this status.' : undefined;
+  return place.at === place.of ? 'Already the last with this status.' : undefined;
 }
 
 /** What a host does with the entries; `trigger` is the menu button, where the focus returns. */

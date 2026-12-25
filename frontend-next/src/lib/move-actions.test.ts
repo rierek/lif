@@ -20,8 +20,8 @@ describe('the move entries', () => {
   });
 
   it('are off, with a reason, where they would change nothing', () => {
-    const first = 'Already the first.';
-    const last = 'Already the last.';
+    const first = 'Already the first with this status.';
+    const last = 'Already the last with this status.';
     const alone = 'No other sibling has this status.';
     const none = undefined;
     expect(off(2, 3)).toEqual([none, none, none, none, none, none]);

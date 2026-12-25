@@ -152,10 +152,7 @@ export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
                     <Stack align="start">
                       <Button
                         appearance="link"
-                        onClick={() => {
-                          session.leave();
-                          void openItem(session.made!);
-                        }}
+                        onClick={() => session.open(() => void openItem(session.made!))}
                       >
                         Open it
                       </Button>

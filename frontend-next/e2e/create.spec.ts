@@ -639,6 +639,24 @@ test.describe('leaving, waiting and changing the list around the form', () => {
     expect(sent).toHaveLength(1);
   });
 
+  test('"Open it" asks first when something was changed after the send', async ({ page, lif, app }) => {
+    await page.route(/\/api\/graphql/, (route) => (isCreate(route.request()) ? route.abort() : route.fallback()));
+    await open(app);
+    await title(app).fill('Twin');
+    await page.keyboard.press('Enter');
+    await expect(message(app)).toContainText('It is not in the list so far.');
+    const id = await lif.create('Twin');
+    await title(app).fill('Twin, renamed');
+    const openIt = form(app).getByRole('button', { name: 'Open it' });
+    await openIt.click();
+    await app.edit.discardDialog().getByRole('button', { name: 'Keep editing' }).click();
+    await expect(title(app)).toHaveValue('Twin, renamed');
+    await openIt.click();
+    await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
+    await expect(app.items.drawerTitle('Twin')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`item=${id}`));
+  });
+
   test('"add:" fills an open form nobody typed in; over typed values it asks, then keeps all or starts anew', async ({ page, app }) => {
     await open(app);
     await find(page, 'add:bug Fix login');

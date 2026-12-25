@@ -57,7 +57,7 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   const pending = useRef<(() => void) | null>(null);
 
   // What the last create sent, and the rows as they were then: after a lost answer the form looks for the item among the new ones.
-  const sent = useRef({ title: '', before: rows });
+  const sent = useRef({ title: '', form: '', before: rows });
   const made = unanswered ? Array.from(rows.values()).find((row) => row.title === sent.current.title && !sent.current.before.has(row.id))?.id : undefined;
 
   // A parent that cannot hold the default type gives the form the first type it can hold.
@@ -138,7 +138,7 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
       prefix: prefix.trim() || undefined,
       setExtra: patch.setExtra
     };
-    sent.current = { title, before: rows };
+    sent.current = { title, form: JSON.stringify([patch, prefix, added]), before: rows };
     setSending(true);
     setError(null);
     setUnanswered(false);
@@ -231,6 +231,17 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
     made,
     /** The form is over: nothing holds the step the host takes next. */
     leave,
+    /** "Open it" after a lost answer: `go` at once, but what was changed since the send would be lost, so that asks first. */
+    open: (go: () => void) => {
+      const goOn = () => {
+        pending.current = null;
+        leave();
+        go();
+      };
+      if (JSON.stringify([patch, prefix, added]) === sent.current.form) return goOn();
+      pending.current = goOn;
+      setAsked('form');
+    },
     /** Changes with each new start: the form mounts its fields anew. */
     round: round.current,
     /**

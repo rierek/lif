@@ -48,6 +48,8 @@ suite('the sentence and way out of each rule', () => {
     expect(plain(own.sentence)).toBe('“Deploy” waits for “Build”. This also holds through “Test”.');
     expect(own.way).toMatchObject({ link: { owner: 'demo-d', field: 'blockedBy' } });
     expect(linkOf(context(row('demo-d'), row('demo-b', { blockingIds: ['demo-d'] })).rows, 'demo-b', 'demo-d')).toMatchObject({ owner: 'demo-b', field: 'blocking' });
+    // The waiting item is archived, so not live: the live blocker declares the link.
+    expect(linkOf(context(row('demo-b', { blockingIds: ['demo-d'] })).rows, 'demo-b', 'demo-d')).toMatchObject({ owner: 'demo-b', field: 'blocking' });
   });
 
   it('words values, files and details', () => {

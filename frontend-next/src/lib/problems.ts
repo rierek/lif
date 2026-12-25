@@ -66,13 +66,10 @@ export const keyOf = (f: Finding) => JSON.stringify([f.rule, f.itemIds, f.field,
 
 const quote = (part: Part): Part[] => (typeof part === 'string' || part.title === undefined ? [part] : ['“', part, '”']);
 
-/** The link between `blocker` and `waiting`, on the item whose file declares it; an item that is not live is taken to be that one. */
+/** The link between `blocker` and `waiting`, on the live item whose file declares it; with none, on the waiting one. */
 export function linkOf(rows: ReadonlyMap<string, Row>, blocker: string, waiting: string): Link {
-  const byWaiting = { owner: waiting, field: 'blockedBy', waiting, blocker } as const;
-  const byBlocker = { owner: blocker, field: 'blocking', waiting, blocker } as const;
-  const w = rows.get(waiting);
-  if (w?.blockedByIds.includes(blocker)) return byWaiting;
-  return !w || rows.get(blocker)?.blockingIds.includes(waiting) === false ? byWaiting : byBlocker;
+  const onBlocker = !rows.get(waiting)?.blockedByIds.includes(blocker) && rows.get(blocker)?.blockingIds.includes(waiting);
+  return onBlocker ? { owner: blocker, field: 'blocking', waiting, blocker } : { owner: waiting, field: 'blockedBy', waiting, blocker };
 }
 
 /** The change that takes `link` out of the file of its owner, and the one that puts it back. */

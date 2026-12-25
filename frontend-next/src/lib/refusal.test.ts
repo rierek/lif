@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { refusalText, refusedField } from './refusal';
+import { refusalText, refusedField, withoutAdvice } from './refusal';
 
 describe('refusalText', () => {
   it('names the allowed prefixes', () => {
@@ -34,13 +34,35 @@ describe('refusedField', () => {
     expect(field(`setting parent would create cycle: [d-1 e-1 d-1] ${note}`)).toBe('parent');
   });
 
-  it('knows the other refusals of a parent, a prefix and a link', () => {
-    expect(field('parent item not found: d-9')).toBe('parent');
-    expect(field('milestone items cannot have a parent')).toBe('parent');
-    expect(field('task items can only have epic or feature as parent, not task')).toBe('parent');
-    expect(field('prefix "nope-" is not configured: list it in lif.extra_prefixes (allowed: ["demo-"])')).toBe('prefix');
-    expect(field('blocker item not found: d-9')).toBe('blockedBy');
-    expect(field('target item not found: d-9')).toBe('blocking');
-    expect(field('the parent is blocked: no prefix')).toBeUndefined();
+  // Every text of `pkg/itemgraph` and `pkg/itemcore` about a parent, a link or a prefix, as the server sends it.
+  it.each([
+    ['parent item not found: d-9', 'parent'],
+    ['milestone items cannot have a parent', 'parent'],
+    ['task items can only have epic or feature as parent, not task', 'parent'],
+    ['d-1: task items can only have epic as parent, not milestone', 'parent'],
+    ['d-1: parent item not found: d-9', 'parent'],
+    ['prefix "nope-" is not configured: list it in lif.extra_prefixes (allowed: ["demo-"])', 'prefix'],
+    ['invalid prefix "1-": must start with a letter and contain only letters, digits and single hyphens', 'prefix'],
+    ['blocker item not found: d-9', 'blockedBy'],
+    ['item cannot be blocked by itself', 'blockedBy'],
+    ['target item not found: d-9', 'blocking'],
+    ['blocking target item not found: d-9', 'blocking'],
+    ['item cannot block itself', 'blocking'],
+    ['d-1 already blocks d-2', 'links'],
+    ['would create cycle: new item both blocks and is blocked by d-1', 'links'],
+    ['d-1: epic items cannot be a child of task items (child d-2)', undefined],
+    ['the parent is blocked: no prefix', undefined]
+  ])('%s: %s', (message, expected) => {
+    expect(field(message)).toBe(expected);
+  });
+
+  it('calls the unsaved item by one name', () => {
+    expect(refusalText('would create cycle: [<new item> d-1 d-2 <new item>]')).toBe('This link would make a loop: the new item, d-1, d-2. Remove it from Blocked by or Blocking.');
+  });
+
+  it('gives no advice where no list holds the link', () => {
+    expect(withoutAdvice(refusalText(`adding blocked-by relationship would create cycle: [d-1 d-2 d-1] ${note}`))).toBe(
+      `This link would make a loop: d-1, d-2. Note: ${note.slice(1, -1)}.`
+    );
   });
 });

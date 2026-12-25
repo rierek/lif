@@ -240,25 +240,30 @@ function HeaderMenu<T>({
   onView: (view: TableView) => void
 }) {
   const { mod, props, popup } = useMenuTrigger(loadTableMenus)
+  const glyph = column.headGlyph !== undefined
+  const arrow = sort.desc !== null && <Arrow desc={sort.desc} />
+  // Over a head glyph the dot takes no width: beside it, with a sort key, it does not fit a 40 px column.
+  const dot = chosen.length > 0 && <span aria-hidden data-filtered className={cn("size-1.5 shrink-0 rounded-full bg-brand", glyph && "absolute -top-0.5 -right-1")} />
   return (
     <>
       <button
         {...props}
         aria-label={labels.columnMenu(column.title, chosen.length > 0, sort.desc === null ? null : { desc: sort.desc, rank: sort.rank })}
         title={column.headGlyph === undefined ? undefined : column.title}
-        className={cn("-mx-1.5 -my-0.5 inline-flex min-h-5 max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", FOCUS)}
+        className={cn("-mx-1.5 -my-0.5 inline-flex min-h-5 max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset", glyph && "max-w-none gap-0.5", FOCUS)}
       >
-        {column.headGlyph === undefined ? (
-          <span className="truncate">{column.title}</span>
+        {glyph ? (
+          <span aria-hidden className="relative inline-flex h-4 shrink-0 items-center">
+            {arrow || column.headGlyph}
+            {dot}
+          </span>
         ) : (
-          sort.desc === null && (
-            <span aria-hidden className="inline-flex h-4 shrink-0 items-center">
-              {column.headGlyph}
-            </span>
-          )
+          <>
+            <span className="truncate">{column.title}</span>
+            {dot}
+            {arrow}
+          </>
         )}
-        {chosen.length > 0 && <span aria-hidden className="size-1.5 rounded-full bg-brand" />}
-        {sort.desc !== null && <Arrow desc={sort.desc} />}
         {/* Generated content: the rank is in the button name, not in its visible text, which axe `label-content-name-mismatch` compares with the name. */}
         {sort.rank !== null && <span aria-hidden data-rank={sort.rank} className="tabular-nums after:content-[attr(data-rank)]" />}
       </button>

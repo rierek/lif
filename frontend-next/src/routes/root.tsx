@@ -53,7 +53,8 @@ export function Root() {
   const find = (text: string, from = document.activeElement) => {
     // After a load that failed, the next opening tries again.
     PaletteFlow.retry();
-    setPalette((last) => (last?.open ? { ...last, text: last.text + text } : { open: true, text, from }));
+    // Opened again while the last one still has the focus on its way out: it acts from where that one did.
+    setPalette((last) => (last?.open ? { ...last, text: last.text + text } : { open: true, text, from: last && from?.closest('[role="dialog"][data-closed]') ? last.from : from }));
   };
   const closePalette = () => setPalette((last) => last && { ...last, open: false });
   /** By a key: an open menu closes first, so that the palette acts from its button. */

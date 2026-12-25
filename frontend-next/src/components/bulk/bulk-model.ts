@@ -2,6 +2,7 @@ import { CONFLICT_TEXTS } from '@/components/item-edit/conflict-banner-model';
 import { shortTitle } from '@/lib/palette';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { BatchError, NoAnswerError, type BatchFailure, type ItemChange } from '@/lib/mutate';
+import { withoutAdvice } from '@/lib/refusal';
 
 /** The checked rows the list shows, in the order of the list. The table keeps the keys of rows that left the view; the bar counts and changes only these. */
 export function checkedRows(checked: ReadonlySet<string>, rows: readonly Row[]): Row[] {
@@ -160,7 +161,7 @@ export function undoOutcome(error: unknown): BulkOutcome {
 }
 
 /** What the refusal of one item says: a conflict reads as on the conflict banner of the drawer, anything else as the server puts it. */
-export const failureText = (failure: BatchFailure) => (failure.code === 'CONFLICT' ? CONFLICT_TEXTS.headline : failure.message);
+export const failureText = (failure: BatchFailure) => (failure.code === 'CONFLICT' ? CONFLICT_TEXTS.headline : withoutAdvice(failure.message));
 
 /** The one text of several refusals that are all alike, else `null`. */
 export function sharedFailure(failures: readonly BatchFailure[]): string | null {

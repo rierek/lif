@@ -61,7 +61,7 @@ function stay(row: HTMLElement, tries: number, frames = 10) {
 function focusMain(tries = 30) {
   requestAnimationFrame(() => {
     // While the palette is still there it keeps the focus to itself.
-    if (dialogOpen() && tries > 0) return focusMain(tries - 1);
+    if (dialogOpen(true) && tries > 0) return focusMain(tries - 1);
     const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"]');
     if (row) {
       row.focus();
@@ -86,7 +86,7 @@ function recoverFocus(frames = 30) {
 /** The focus goes into the open item's drawer, once the palette has let go of it. */
 function focusDrawer(tries = 60) {
   requestAnimationFrame(() => {
-    if (dialogOpen() && tries > 0) return focusDrawer(tries - 1);
+    if (dialogOpen(true) && tries > 0) return focusDrawer(tries - 1);
     [...document.querySelectorAll<HTMLElement>('[data-swipe-direction]')].at(-1)?.focus();
   });
 }

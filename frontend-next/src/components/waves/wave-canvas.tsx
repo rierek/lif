@@ -74,10 +74,10 @@ function GapEdge({ id, sourceX, sourceY, targetX, targetY, data, style, markerEn
  * The line from the middle of the handle to the pointer while dragging. The library reads the place of the canvas once, when the press starts; the
  * bar above may then take more lines and push the canvas down, so the pointer's end moves back by that much.
  */
-function DragLine({ fromHandle, fromX, fromY, toX, toY, fromPosition, toPosition, connectionLineStyle, canvas, top }: ConnectionLineComponentProps & { canvas: HTMLElement; top: number }) {
+function DragLine({ fromX, fromY, toX, toY, fromPosition, toPosition, connectionLineStyle, canvas, top }: ConnectionLineComponentProps & { canvas: HTMLElement; top: number }) {
   const { zoom } = useViewport();
   const shift = (canvas.getBoundingClientRect().top - top) / zoom;
-  const [path] = getBezierPath({ sourceX: fromX - fromHandle.width / 2, sourceY: fromY, sourcePosition: fromPosition, targetX: toX, targetY: toY - shift, targetPosition: toPosition });
+  const [path] = getBezierPath({ sourceX: fromX, sourceY: fromY, sourcePosition: fromPosition, targetX: toX, targetY: toY - shift, targetPosition: toPosition });
   return <path d={path} fill="none" className="react-flow__connection-path" style={connectionLineStyle} />;
 }
 

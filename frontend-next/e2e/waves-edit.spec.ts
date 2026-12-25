@@ -587,6 +587,9 @@ test.describe('the preview and the line of a drag', () => {
     await expect(dragLine(page)).toBeVisible();
     const end = await pointOn(page.locator('.react-flow__connection'), 1);
     expect(Math.hypot(end.x - from.x - 6, end.y - from.y - 40)).toBeLessThan(3);
+    // From the middle of the ring.
+    const start = await pointOn(page.locator('.react-flow__connection'), 0);
+    expect(Math.hypot(start.x - from.x, start.y - from.y)).toBeLessThan(3);
     const to = await middle(page, card(page, ids.chairs));
     await page.mouse.move(to.x, to.y, { steps: 8 });
     await page.mouse.up();
@@ -756,6 +759,8 @@ test.describe('keys that write, open or go', () => {
     const before = files(lif);
     await card(page, ids.chairs).focus();
     await page.keyboard.press(']');
+    // The walk moves the focus a frame later: only then to the buttons.
+    await expect(arrow(page, 'Book the hall blocks Order the chairs')).toBeFocused();
     for (const name of ['Close', 'Remove']) {
       await bar(page).getByRole('button', { name }).focus();
       await page.keyboard.press('Delete');

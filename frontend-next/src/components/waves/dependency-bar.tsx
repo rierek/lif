@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/utils';
 
 export type DependencyBarState =
   /** A person draws from `from`; `over` is the card they point at: what drawing there would do. */
@@ -48,14 +49,18 @@ export function DependencyBar({ state, onDraw, onRemove, onCancel, onClose }: De
   return (
     <div data-dependency-bar data-testid="dependency-bar" className="@container min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <div className="max-w-full min-w-0">
+        {/* `flex`: the text sets its own line height, so the cut titles stand on its baseline. */}
+        <div className="flex max-w-full min-w-0">
           <Text variant="body" title={full}>
             {parts.map((part, at) =>
               typeof part === 'string' ? (
                 <Fragment key={at}>{part}</Fragment>
               ) : (
-                // Narrow, the title leaves room for the verb beside it.
-                <span key={at} className="inline-block max-w-80 truncate align-bottom @max-[30rem]:max-w-[calc(100%-5rem)]">
+                // Narrow, the first title leaves room for the verb beside it.
+                <span
+                  key={at}
+                  className={cn('inline-block max-w-80 truncate align-bottom', parts.findIndex((other) => typeof other !== 'string') === at ? '@max-[30rem]:max-w-[calc(100%-5rem)]' : '@max-[30rem]:max-w-[calc(100%-0.5rem)]')}
+                >
                   “{part.title}”
                 </span>
               )

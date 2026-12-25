@@ -383,3 +383,15 @@ test.describe('start: blocked below the archive', () => {
     await expect(page.getByRole('grid', { name: 'Blocked' })).toContainText('waits for “Sign the contract”');
   });
 });
+
+test.describe('start: one count', () => {
+  test('"Nothing is ready" names the number of the Blocked heading', async ({ lif, app, page }) => {
+    const blocker = await lif.create('Blocker', { type: 'task', status: 'draft' });
+    const epic = await lif.create('Held epic', { type: 'epic', status: 'draft' });
+    for (const title of ['Below one', 'Below two']) await lif.create(title, { type: 'task', status: 'draft', parent: epic });
+    lif.run(['update', epic, '--blocked-by', blocker]);
+    await app.goto('/start');
+    await expect(section(page, 'Blocked').getByRole('heading')).toContainText('(1)');
+    await expect(section(page, 'Ready to start')).toContainText('Nothing is ready to start. 1 item is blocked.');
+  });
+});

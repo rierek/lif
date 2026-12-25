@@ -198,7 +198,8 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
     ...(at === 0 ? [{ label: 'next', icon: CirclePlay }] : []),
     ...(row.priority && row.priority !== workflow.defaults.priority ? [row.priority] : [])
   ];
-  const waiting = blockers.items?.length;
+  // The number of the Blocked heading: one page, one count.
+  const waiting = blocked?.length;
   const readySection = (
     <StartSection
       title="Ready to start"

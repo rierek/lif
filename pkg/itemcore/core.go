@@ -1897,14 +1897,14 @@ func (c *Core) move(id string, archived bool, ifMatch *string) error {
 
 	newPath := filepath.Join(c.root, newRelPath)
 	if err := os.MkdirAll(filepath.Dir(newPath), 0755); err != nil {
-		return fmt.Errorf("creating archive directory: %w", err)
+		return fmt.Errorf("creating archive directory: %w", pathless(err))
 	}
 	if err := os.Rename(oldPath, newPath); err != nil {
 		way := "from"
 		if archived {
 			way = "to"
 		}
-		return fmt.Errorf("moving item %s archive: %w", way, err)
+		return fmt.Errorf("moving item %s archive: %w", way, pathless(err))
 	}
 
 	stored.Path = newRelPath
@@ -1943,9 +1943,23 @@ func (c *Core) checkMoveLocked(id string, archived bool) (stored *item.Item, new
 	case err == nil:
 		return nil, "", Invalid("cannot %s %s: %w", verb, id, &NameTakenError{Path: filepath.ToSlash(newRelPath)})
 	case !errors.Is(err, fs.ErrNotExist):
-		return nil, "", fmt.Errorf("cannot %s %s: %w", verb, id, err)
+		return nil, "", fmt.Errorf("cannot %s %s: %s: %w", verb, id, filepath.ToSlash(newRelPath), pathless(err))
 	}
 	return stored, newRelPath, nil
+}
+
+// pathless is err without the paths a file operation puts into it: they are
+// absolute paths of the server, and the message reaches its clients.
+func pathless(err error) error {
+	var file *fs.PathError
+	if errors.As(err, &file) {
+		return file.Err
+	}
+	var link *os.LinkError
+	if errors.As(err, &link) {
+		return link.Err
+	}
+	return err
 }
 
 // IsArchived returns true if the item with the given ID is in the archive.

@@ -184,7 +184,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     focusMain: phone && onPage && search.item?.length ? focusDrawer : focusMain,
     close,
     leave: go,
-    ask: (asked) => setAsked({ ...asked, opener: ask.from as HTMLElement | null }),
+    ask: (asked) => setAsked({ ...asked, announce: !!ask.at?.finding, opener: ask.from as HTMLElement | null }),
     // Asked from a menu: its button gets the focus back, or the drawer's title once the row has left.
     finding: ask.at?.finding,
     onMoved: ask.at && !ask.at.finding ? (id) => afterPalette(() => focus.back(id, !!search.item?.length)) : undefined,

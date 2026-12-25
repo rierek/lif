@@ -364,6 +364,7 @@ test.describe('problems page', () => {
       await option(page, /^Complete/).click();
       const dialog = page.getByRole('dialog', { name: /^Complete/ });
       await dialog.getByRole('button', { name: /^Complete/ }).click();
+      await expect(said(page, 'Completed “One”.')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'No problems' })).toBeVisible();
       expect(read(lif, 'demo-a')).toContain('status: completed');
     });

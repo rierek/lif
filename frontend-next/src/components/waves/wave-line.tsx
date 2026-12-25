@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 
@@ -24,19 +24,25 @@ interface WaveLineProps {
    * stands, so its first words are heard. Left out: a board that changes no dependency.
    */
   bar?: ReactNode;
-  /** How to draw the first dependency, after the note; a line under 48rem or a coarse pointer (no keyboard) leaves it out. */
-  hint?: string;
+  /** How to draw the first dependency, after the note: with a mouse and keys, or by touch. A line under 40rem leaves it out. */
+  hint?: { mouse: string; touch: string };
 }
 
 /**
  * The row above the Waves board: where the board is, what it holds and how close it is seen. It keeps one height, so nothing below it
- * jumps, and never wraps: below 30rem only the root and Fit stay.
+ * jumps, and never wraps: below 30rem only the root and Fit stay. Only the bar of a dependency may take more lines; while it shows,
+ * the row grows and does not shrink, so the board does not move to and fro under a pointer that aims.
  */
 export function WaveLine({ trail, keepTrail = false, root, note, critical = false, clear, zoom, fit, bar, hint }: WaveLineProps) {
   const drawing = !!bar;
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const line = row.current!;
+    line.style.minHeight = drawing ? `${line.offsetHeight}px` : '';
+  });
   return (
     <div data-testid="wave-line" className="@container">
-      <div className="flex h-10 min-w-0 items-center gap-3 overflow-hidden px-0.5 pointer-coarse:h-11">
+      <div ref={row} className={cn('flex min-w-0 items-center gap-3 overflow-hidden px-0.5', drawing ? 'min-h-10 pointer-coarse:min-h-11' : 'h-10 pointer-coarse:h-11')}>
         {bar !== undefined && (
           <div role="status" className={drawing ? 'flex min-w-0 flex-1 items-center' : 'sr-only'}>
             {bar}
@@ -54,9 +60,14 @@ export function WaveLine({ trail, keepTrail = false, root, note, critical = fals
                   {note}
                 </Text>
                 {hint && (
-                  <span className="@max-[48rem]:hidden pointer-coarse:hidden">
-                    <Text variant="meta">· {hint}</Text>
-                  </span>
+                  <>
+                    <span className="flex @max-[40rem]:hidden pointer-coarse:hidden">
+                      <Text variant="meta">· {hint.mouse}</Text>
+                    </span>
+                    <span className="hidden pointer-coarse:flex pointer-coarse:@max-[40rem]:hidden">
+                      <Text variant="meta">· {hint.touch}</Text>
+                    </span>
+                  </>
                 )}
               </div>
             )}
@@ -75,7 +86,8 @@ export function WaveLine({ trail, keepTrail = false, root, note, critical = fals
           {clear}
           {zoom && <div className="flex gap-1 @max-[30rem]:hidden">{zoom}</div>}
           {/* Beside the bar a narrow line keeps only what it needs: its buttons. */}
-          {drawing ? <div className="flex @max-[30rem]:hidden">{fit}</div> : fit}
+          {/* One wrapper with and without the bar: the button stays the same element and keeps the focus. */}
+          <div className={cn('flex', drawing && '@max-[30rem]:hidden')}>{fit}</div>
         </div>
       </div>
     </div>

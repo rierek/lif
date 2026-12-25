@@ -20,6 +20,14 @@ const HEADING: Record<Change, string> = { draw: 'Dependency not drawn. Nothing w
 const OTHER: Record<Change, Change> = { draw: 'remove', remove: 'draw' };
 const MUTATION = { draw: 'addBlockedBy', remove: 'removeBlockedBy' } as const;
 
+/** A link the server refused as a loop. */
+export interface RefusedLoop {
+  /** The IDs from one item back to it. */
+  path: readonly string[];
+  /** The title of the item that should have waited: the way leads back to it. */
+  back: string;
+}
+
 /** What stands above the board after a change that did not happen, or may not have. */
 export interface Refusal {
   tone: 'danger' | 'warning';
@@ -27,8 +35,7 @@ export interface Refusal {
   message: string;
   /** "Apply again" after a conflict. */
   again?: () => void;
-  /** The path of a refused loop: the IDs from one item back to it. */
-  loop?: readonly string[];
+  loop?: RefusedLoop;
 }
 
 /** The message after a change, with the way back where there is one. */
@@ -48,12 +55,12 @@ export interface WaveEditing {
   selected: (Arrow & { card: string }) | null;
   /** The link being aimed at or stored: drawn dashed until the board has it. */
   preview: Arrow | null;
-  /** The path of a refused loop, while its refusal stands. */
-  loop?: readonly string[];
+  /** The refused loop, while its refusal stands. */
+  loop?: RefusedLoop;
   /** Starts to draw from card `from`. */
   start: (from: string) => void;
-  /** The pointer or the focus is on a card while drawing. */
-  point: (over: string) => void;
+  /** The card the pointer or the focus is on while drawing; `null`: on none. */
+  point: (over: string | null) => void;
   /** Draws from the blocker to card `to`; the blocker itself ends the mode. */
   pick: (to: string) => void;
   cancel: () => void;
@@ -76,10 +83,9 @@ let messages = 0;
 
 /**
  * The focus goes to card `id` once the board shows it, unless the person has gone elsewhere: to the drawer or the toolbar, or on the
- * board to something else since the call.
+ * board to something else than `was`, which had the focus when they asked for what is done now.
  */
-function focusCard(id: string): void {
-  const was = document.activeElement;
+function focusCard(id: string, was = document.activeElement): void {
   requestAnimationFrame(() => {
     const at = document.activeElement;
     if (!at || at === document.body || (at === was && at.closest('[data-testid="wave-canvas"], [data-dependency-bar]'))) focusList(id);
@@ -92,7 +98,7 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const [drawing, setDrawing] = useState<{ from: string; title: string; over: string | null } | null>(null);
   const [selected, setSelected] = useState<(Arrow & { card: string }) | null>(null);
-  const [saving, setSaving] = useState<(Arrow & { change: Change }) | null>(null);
+  const [saving, setSaving] = useState<(Arrow & { change: Change; root: string | null }) | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [said, setSaid] = useState<Said | null>(null);
 
@@ -116,8 +122,6 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
     };
   }, []);
   const busy = useRef(false);
-  // The versions our writes made, while the row of the store still has an older one (its live event has not come).
-  const landed = useRef(new Map<string, { stale: Set<string>; etag: string }>());
 
   const card = (id: string) => now.current.board?.nodes.find((node) => node.item.id === id)?.item;
   const titleOf = (id: string) => card(id)?.title ?? now.current.rows.get(id)?.title ?? id;
@@ -142,17 +146,9 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
   };
 
   /** Writes the link on the waiting item and answers its new version. */
-  const send = async (change: Change, { from, to }: Arrow, etag: string) => {
-    const written = await mutator[MUTATION[change]](to, etag, from);
-    const before = landed.current.get(to);
-    landed.current.set(to, { stale: new Set([...(before?.etag === etag ? before.stale : []), etag]), etag: written.etag });
-    return written.etag;
-  };
-  const versionOf = (id: string) => {
-    const stored = itemWriter.version(id);
-    const own = landed.current.get(id);
-    return stored !== undefined && own?.stale.has(stored) ? own.etag : stored;
-  };
+  const send = async (change: Change, { from, to }: Arrow, etag: string) => (await mutator[MUTATION[change]](to, etag, from)).etag;
+  // The version of the card on the board, read anew after each write; the writer only says whether the item still exists.
+  const versionOf = (id: string) => (itemWriter.version(id) === undefined ? undefined : card(id)?.etag);
 
   async function write(change: Change, arrow: Arrow, focus: string, at?: string): Promise<void> {
     if (busy.current) return;
@@ -160,35 +156,37 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
     const titles = [titleOf(from), titleOf(to)] as const;
     const [a, b] = titles;
     const here = now.current.root;
+    const was = document.activeElement;
     /** A refusal stands above the board; once the person has left it, it is a notice of the app. */
     const refuse = (next: Refusal) => {
       if (alive.current && now.current.root === here) setRefusal(next);
       else addNotice([next.heading, next.message].filter(Boolean).join(' '));
     };
-    const no = (message: string, loop?: readonly string[]) => refuse({ tone: 'danger', heading: HEADING[change], message, loop });
+    const no = (message: string, loop?: RefusedLoop) => refuse({ tone: 'danger', heading: HEADING[change], message, loop });
     setRefusal(null);
     const reason = now.current.off ?? heldBack(to);
     if (reason) return no(reason);
     const etag = at ?? versionOf(to);
     if (etag === undefined) return no(card(to) ? `“${b}” is archived. It cannot be changed here.` : `“${b}” does not exist any more.`);
     busy.current = true;
-    setSaving({ ...arrow, change });
+    setSaving({ ...arrow, change, root: here });
     setSaid(null);
     try {
       const written = await send(change, arrow, etag);
       const next = await now.current.refresh();
-      if (!alive.current || now.current.root !== here) return;
-      setSelected(null);
+      // Left for another view: a notice says it. On another root the message and its Undo still stand.
+      if (!alive.current) return addNotice(sentence(change, arrow, titles, next));
       say(sentence(change, arrow, titles, next), () => void undo(change, arrow, written));
-      focusCard(focus);
+      if (now.current.root === here) focusCard(focus, was);
     } catch (error) {
+      const link = sentence(change, arrow, titles, undefined);
       if (error instanceof ConflictError) {
         // The layout first: "Apply again" writes over what it shows.
         const next = await now.current.refresh();
         const fresh = next?.nodes.find((node) => node.item.id === to)?.item.etag;
-        refuse({ tone: 'warning', message: `Nothing was changed. “${b}” changed on disk.`, again: () => void write(change, arrow, focus, fresh) });
+        refuse({ tone: 'warning', message: `Nothing was changed. “${b}” changed on disk. Not saved: ${link}`, again: () => void write(change, arrow, focus, fresh) });
       } else if (error instanceof NoAnswerError) {
-        refuse({ tone: 'warning', message: error.message });
+        refuse({ tone: 'warning', message: `${error.message} Sent: ${link}` });
         await now.current.refresh();
       } else {
         const server = error instanceof WriteError ? error.server : '';
@@ -198,7 +196,10 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
           no(`“${a}” already blocks “${b}”.${duplicate.hidden ? ' The arrow was hidden as redundant.' : ''}`);
           await now.current.refresh();
           if (alive.current && now.current.root === here) setSelected({ ...arrow, card: to });
-        } else if (loop) no(`This link would make a loop: ${loop.path.map((id) => `“${titleOf(id)}”`).join(', ')}.${loop.note ? ` Note: ${loop.note}.` : ''}`, loop.path);
+        } else if (loop) {
+          const way = [...new Set(loop.path)].map((id) => `“${titleOf(id)}”`).join(', ');
+          no(`“${a}” already waits for “${b}” (${way}). Remove one of these links first.${loop.note ? ` Note: ${loop.note}.` : ''}`, { path: loop.path, back: b });
+        }
         else no((error as Error).message);
       }
     } finally {
@@ -211,16 +212,17 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
   async function undo(change: Change, arrow: Arrow, etag: string): Promise<void> {
     if (busy.current) return;
     const titles = [titleOf(arrow.from), titleOf(arrow.to)] as const;
+    const was = document.activeElement;
     const tell = (message: string) => (alive.current ? say(message) : addNotice(message));
     const reason = now.current.off ?? heldBack(arrow.to);
     if (reason) return tell(`Nothing was undone. ${reason}`);
     busy.current = true;
-    setSaving({ ...arrow, change: OTHER[change] });
+    setSaving({ ...arrow, change: OTHER[change], root: now.current.root });
     try {
       await send(OTHER[change], arrow, etag);
       const next = await now.current.refresh();
       tell(sentence(OTHER[change], arrow, titles, next));
-      focusCard(arrow.to);
+      focusCard(arrow.to, was);
     } catch (error) {
       if (error instanceof NoAnswerError) tell(error.message);
       else tell(`Nothing was undone. ${error instanceof ConflictError ? `“${titles[1]}” changed since.` : (error as Error).message}`);
@@ -238,7 +240,13 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
     setRefusal(null);
     setDrawing({ from, title: titleOf(from), over: null });
   };
-  const point = (over: string) => setDrawing((current) => current && { ...current, over: over === current.from ? null : over });
+  // The same object over the same card: the pointer moves often, and the board need not render anew.
+  const point = (card: string | null) =>
+    setDrawing((current) => {
+      if (!current) return current;
+      const over = card === current.from ? null : card;
+      return over === current.over ? current : { ...current, over };
+    });
   const cancel = () => {
     const from = now.current.drawing?.from;
     setDrawing(null);
@@ -272,7 +280,9 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
 
   let bar: DependencyBarState | undefined;
   const arrow = selected && edgeOf(selected);
-  if (saving) bar = { kind: 'saving' };
+  // A change on a board the person has left is not this board's.
+  const pending = saving && saving.root === root ? saving : null;
+  if (pending) bar = { kind: 'saving' };
   else if (drawing) {
     const { from, over } = drawing;
     const verdict = !over ? null : edgeOf({ from, to: over })?.lifted === false ? 'exists' : board && blockersOf(board, from).has(over) ? 'loop' : 'draw';
@@ -283,7 +293,7 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
     editable: !off,
     drawing,
     selected,
-    preview: saving?.change === 'draw' ? saving : drawing?.over ? { from: drawing.from, to: drawing.over } : null,
+    preview: pending?.change === 'draw' ? pending : drawing?.over ? { from: drawing.from, to: drawing.over } : null,
     loop: refusal?.loop,
     start,
     point,

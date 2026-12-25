@@ -53,6 +53,24 @@ export const stateExists: Story = {
   }
 };
 
+/** A wide bar keeps the buttons right behind the sentence. */
+export const stateWide: Story = {
+  args: { state: { kind: 'drawing', from, over: { title: to, verdict: 'draw' } } },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 1100 }}>
+        <Story />
+      </div>
+    )
+  ],
+  play: async ({ canvas }) => {
+    const sentence = canvas.getByTitle(/ waits for /).getBoundingClientRect();
+    const draw = canvas.getByRole('button', { name: 'Draw' }).getBoundingClientRect();
+    await expect(draw.left - sentence.right).toBeLessThanOrEqual(16);
+    await expect(draw.left).toBeGreaterThanOrEqual(sentence.right);
+  }
+};
+
 /** An arrow is selected. */
 export const stateSelected: Story = {
   args: { state: { kind: 'selected', from, to, lifted: false } },
@@ -93,7 +111,7 @@ export const stateSaving: Story = {
   }
 };
 
-/** Beside the drawer on a small window the sentence takes two lines, a long title ends in an ellipsis and the buttons stay. */
+/** Beside the drawer on a small window the sentence takes more lines, each long title ends in an ellipsis of its own and the buttons go below. */
 export const stateNarrow: Story = {
   args: { state: { kind: 'drawing', from: 'Draw the floor plan with every stall, the stage and the two exits', over: { title: to, verdict: 'draw' } } },
   decorators: [
@@ -104,6 +122,10 @@ export const stateNarrow: Story = {
     )
   ],
   play: async ({ canvas }) => {
-    for (const name of ['Draw', 'Cancel']) await expect(canvas.getByRole('button', { name })).toBeVisible();
+    const sentence = canvas.getByTitle(/ waits for /);
+    // Both titles and the verb show: nothing is clamped away, and each title has its width.
+    await expect(sentence.scrollHeight).toBeLessThanOrEqual(sentence.clientHeight + 1);
+    for (const title of sentence.querySelectorAll('span')) await expect(title.getBoundingClientRect().width).toBeGreaterThan(100);
+    for (const name of ['Draw', 'Cancel']) await expect(canvas.getByRole('button', { name }).getBoundingClientRect().top).toBeGreaterThanOrEqual(sentence.getBoundingClientRect().bottom);
   }
 };

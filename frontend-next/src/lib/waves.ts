@@ -191,8 +191,9 @@ export const inRow = (from: Pick<WaveNode, 'column' | 'row'>, to: Pick<WaveNode,
   from.row === to.row && (to.column > from.column + 1 || to.column <= from.column);
 
 /**
- * The SVG path of such an arrow from the right side of one card (`sx`, `sy`) to the left side of another (`tx`, `ty`). `lane`
- * (0 to 2) sets the arrows of one gap apart.
+ * The SVG path of an arrow from the right side of one card (`sx`, `sy`) to the left side of another (`tx`, `ty`) that crosses no
+ * card: down into the gap below the source row, along it, and in the gap before the target's column up or down to the target.
+ * `lane` (0 to 2) sets the arrows of one gap apart.
  */
 export function gapPath(sx: number, sy: number, tx: number, ty: number, lane: number): string {
   const r = 8;
@@ -200,9 +201,10 @@ export function gapPath(sx: number, sy: number, tx: number, ty: number, lane: nu
   const into = tx - 20;
   const gap = sy + CARD.height / 2 + 4 + lane * 4;
   const step = into > out ? r : -r;
+  const turn = ty > gap ? r : -r;
   return (
     `M${sx},${sy} H${out - r} Q${out},${sy} ${out},${sy + r} V${gap - r} Q${out},${gap} ${out + step},${gap}` +
-    ` H${into - step} Q${into},${gap} ${into},${gap - r} V${ty + r} Q${into},${ty} ${into + r},${ty} H${tx}`
+    ` H${into - step} Q${into},${gap} ${into},${gap + turn} V${ty - turn} Q${into},${ty} ${into + r},${ty} H${tx}`
   );
 }
 
@@ -268,13 +270,13 @@ export const FIRST_VIEW: Viewport = { x: EDGE + LANE_PAD, y: EDGE, zoom: 1 };
 
 /**
  * The view that brings a card into the pane at the same zoom: an axis on which the card is cut centres it, the other stays where it
- * is. `null` while the whole card shows.
+ * is. `null` while the whole card shows. `overhang`: what stands right of the card and counts as part of it (the draw handle).
  */
-export function intoView(node: Pick<WaveNode, 'column' | 'row'>, { x, y, zoom }: Viewport, pane: Pane): Viewport | null {
+export function intoView(node: Pick<WaveNode, 'column' | 'row'>, { x, y, zoom }: Viewport, pane: Pane, overhang = 0): Viewport | null {
   const at = cardPosition(node);
   const axis = (offset: number, start: number, length: number, room: number) =>
     start * zoom + offset >= 0 && (start + length) * zoom + offset <= room ? offset : room / 2 - (start + length / 2) * zoom;
-  const next = { zoom, x: axis(x, at.x, CARD.width, pane.width), y: axis(y, at.y, CARD.height, pane.height) };
+  const next = { zoom, x: axis(x, at.x, CARD.width + overhang, pane.width), y: axis(y, at.y, CARD.height, pane.height) };
   return next.x === x && next.y === y ? null : next;
 }
 
@@ -335,9 +337,9 @@ export function cardsOfPath({ nodes }: Board, path: readonly string[], parentOf:
 }
 
 /** What a card says to a screen reader: the card, its wave, its direct links and what marks it. */
-export function cardName(node: WaveNode, facts: { wave: string; waitsFor: number; blocks: number; critical: boolean; loop: boolean; outside: boolean; matches: boolean }): string {
+export function cardName(node: WaveNode, facts: { wave: string; waitsFor: number; blocks: number; critical: boolean; loop: boolean; back?: string; outside: boolean; matches: boolean }): string {
   const { id, title, status } = node.item;
-  const marks = [facts.critical && 'critical path', facts.loop && 'in a loop', facts.outside && 'blocked from outside', !facts.matches && 'does not match the filter'].filter(Boolean);
+  const marks = [facts.critical && 'critical path', facts.loop && 'in a loop', facts.back && `on the way back to “${facts.back}”`, facts.outside && 'blocked from outside', !facts.matches && 'does not match the filter'].filter(Boolean);
   return [`${id}: ${title} (${status})`, facts.wave.toLowerCase(), `waits for ${facts.waitsFor}`, `blocks ${facts.blocks}`, ...marks].join(', ');
 }
 

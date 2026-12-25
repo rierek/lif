@@ -158,7 +158,7 @@ export const stateRefusedLoop: Story = {
   play: async ({ canvasElement, canvas }) => {
     await draw(canvasElement, 'demo-w05', 'demo-w02');
     await expect(await canvas.findByTestId('waves-refusal')).toHaveTextContent(
-      'This link would make a loop: “Sign up the food stalls”, “Send the invitations”, “Draw the floor plan with every stall, the stage and the two exits”, “Sign up the food stalls”.'
+      '“Send the invitations” already waits for “Sign up the food stalls” (“Sign up the food stalls”, “Send the invitations”, “Draw the floor plan with every stall, the stage and the two exits”). Remove one of these links first.'
     );
   }
 };

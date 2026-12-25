@@ -32,11 +32,14 @@ function placeOf(from: Element, canvas: HTMLElement): WaveKeyAt {
   return from.closest('.react-flow__node') ? 'card' : from.closest('.react-flow__edge') ? 'arrow' : 'elsewhere';
 }
 
+/** The keys that write, open or navigate: they act once, however long they are held. */
+const ONCE: readonly WaveKey[] = ['waves.open', 'waves.into', 'waves.parent', 'waves.draw', 'waves.remove', 'waves.escape'];
+
 /**
  * The keys of the Waves board, those of the interaction map. They work with the focus on a card or arrow of `canvas` or on the page
- * itself, and go before the keys of the app (so `c` is not "New child" here). On the bar above the board only Escape and the keys
- * that remove work. Escape reaches `run` from everywhere, so a drawing ends before the drawer closes. `run` says whether it took
- * the key.
+ * itself, and go before the keys of the app (so `c` is not "New child" here). On the bar above the board only Escape works, so no
+ * key removes from a button. Escape reaches `run` from everywhere, so a drawing ends before the drawer closes; a field of the drawer
+ * keeps it for itself. `run` says whether it took the key.
  */
 export function useWaveKeys(canvas: HTMLElement | null, run: (id: WaveKey, key: string, at: WaveKeyAt) => boolean) {
   const live = useRef(run);
@@ -50,9 +53,14 @@ export function useWaveKeys(canvas: HTMLElement | null, run: (id: WaveKey, key: 
       const arrow = event.key === 'ArrowUp' || event.key === 'ArrowDown';
       if (event.shiftKey && !arrow) return;
       const key = event.shiftKey ? `Shift+${event.key}` : event.key;
-      const at = placeOf(event.target as Element, canvas);
-      if (key !== 'Escape' && (at === 'elsewhere' || (at === 'bar' && key !== 'Delete' && key !== 'Backspace'))) return;
+      const target = event.target as Element;
+      const at = placeOf(target, canvas);
+      // Escape in a field of the drawer is the field's step: it closes its list or itself first.
+      if (at === 'elsewhere' && (key !== 'Escape' || (target.matches('input, textarea, [contenteditable="true"]') && target.closest('[role="dialog"]')))) return;
       if (dialogOpen() || document.querySelector('[role="menu"], [role="dialog"][data-side]')) return;
+      // Also from a button of the bar, which the browser would press again with each repeat.
+      if (event.repeat && ONCE.some((id) => interaction(id).keys!.includes(key))) return event.preventDefault();
+      if (at === 'bar' && key !== 'Escape') return;
       for (const id of WAVE_KEYS) {
         if (!interaction(id).keys!.includes(key) || !live.current(id, key, at)) continue;
         event.preventDefault();

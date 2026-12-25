@@ -174,6 +174,13 @@ describe('arrows along one row', () => {
     }
   });
 
+  it('end up or down at a target of another row, through the gap before its column', () => {
+    // To a row below: along the gap under the source row, then down.
+    expect(gapPath(848, 80, 304, 272, 0)).toContain('H292 Q284,124 284,132 V264 Q284,272 292,272 H304');
+    // To a row above: up.
+    expect(gapPath(848, 272, 304, 80, 0)).toContain('H292 Q284,316 284,308 V88 Q284,80 292,80 H304');
+  });
+
   it('counts the redundant links, not those of a loop', () => {
     expect(redundantCount(board)).toBe(1);
   });
@@ -182,6 +189,12 @@ describe('arrows along one row', () => {
 it('moves only the axis on which a card is cut', () => {
   const node = { column: 3, row: 0 };
   expect(intoView(node, { x: 0, y: 20, zoom: 1 }, { width: 600, height: 400 })).toEqual({ zoom: 1, x: 300 - (912 + 120), y: 20 });
+});
+
+it('counts what stands right of a card as part of it', () => {
+  const node = { column: 0, row: 0 };
+  expect(intoView(node, { x: 28, y: 0, zoom: 1 }, { width: 268, height: 400 })).toBeNull();
+  expect(intoView(node, { x: 28, y: 0, zoom: 1 }, { width: 268, height: 400 }, 36)?.x).toBe(268 / 2 - (240 + 36) / 2);
 });
 
 it('names a card and an arrow for a screen reader', () => {

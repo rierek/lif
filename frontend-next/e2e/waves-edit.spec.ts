@@ -137,7 +137,10 @@ test.describe('dependencies on the Waves board', () => {
     for (const id of [ids.plan, ids.stalls, ids.hall]) {
       await expect(card(page, id)).toHaveAttribute('aria-label', /would make a loop$/);
       await expect(card(page, id).locator('[data-card]')).toHaveClass(/text-text-dim/);
+      // The blocked mark: grey alone would read as done, like the hall, which is both.
+      await expect(card(page, id).getByTestId('would-loop')).toBeVisible();
     }
+    await expect(card(page, ids.chairs).getByTestId('would-loop')).toHaveCount(0);
     for (const id of [ids.chairs, ids.thanks, ids.invite]) await expect(card(page, id)).not.toHaveAttribute('aria-label', /would make a loop/);
     await expect(card(page, ids.chairs).locator('[data-card]')).not.toHaveClass(/text-text-dim/);
     // o, the arrow walk and Backspace rest while drawing.
@@ -181,9 +184,15 @@ test.describe('dependencies on the Waves board', () => {
     await aim(page, ids.invite, ids.stalls);
     await expect(bar(page)).toContainText('“Sign up the stalls” waiting for “Send the invitations” would make a loop.');
     await page.keyboard.press('Enter');
-    await expect(refusal(page)).toContainText('This link would make a loop: “Sign up the stalls”');
-    await expect(refusal(page)).toContainText('“Send the invitations”');
-    for (const id of [ids.stalls, ids.plan, ids.invite]) await expect(card(page, id).locator('[data-card]')).toHaveClass(/border-status-danger/);
+    await expect(refusal(page)).toContainText(
+      '“Send the invitations” already waits for “Sign up the stalls” (“Sign up the stalls”, “Draw the floor plan”, “Send the invitations”). Remove one of these links first.'
+    );
+    for (const id of [ids.stalls, ids.plan, ids.invite]) {
+      await expect(card(page, id).locator('[data-card]')).toHaveClass(/border-status-danger/);
+      // No loop stands: the cards are on the way the refused link would close.
+      await expect(card(page, id)).toHaveAttribute('aria-label', /on the way back to “Sign up the stalls”/);
+      await expect(card(page, id)).not.toHaveAttribute('aria-label', /in a loop/);
+    }
     await expect(card(page, ids.chairs).locator('[data-card]')).not.toHaveClass(/border-status-danger/);
     // The arrows of the loop in the dashed danger look, and the critical path rests.
     await expect(arrow(page, 'Sign up the stalls blocks Draw the floor plan').locator('.react-flow__edge-path')).toHaveCSS('stroke-dasharray', '8px, 4px');
@@ -298,7 +307,7 @@ test.describe('dependencies on the Waves board', () => {
     });
     await aim(page, ids.thanks, ids.chairs);
     await page.keyboard.press('Enter');
-    await expect(refusal(page)).toHaveText(/Nothing was changed\. “Order the chairs” changed on disk\./);
+    await expect(refusal(page)).toHaveText(/Nothing was changed\. “Order the chairs” changed on disk\. Not saved: “Order the chairs” waits for “Thank the volunteers”\./);
     expect(await waitsFor(lif, ids.chairs)()).toEqual([ids.hall]);
     await refusal(page).getByRole('button', { name: 'Apply again' }).click();
     await expect.poll(waitsFor(lif, ids.chairs)).toEqual([ids.hall, ids.thanks].sort());
@@ -378,7 +387,7 @@ test.describe('dependencies on the Waves board', () => {
     await answerWrites(page, 'AddBlockedBy', (route) => route.abort('connectionreset'));
     await aim(page, ids.thanks, ids.chairs);
     await page.keyboard.press('Enter');
-    await expect(refusal(page)).toHaveText(/No answer from the server\. The change may have been saved\./);
+    await expect(refusal(page)).toHaveText(/No answer from the server\. The change may have been saved\. Sent: “Order the chairs” waits for “Thank the volunteers”\./);
     await expect(refusal(page)).not.toContainText('Nothing was changed');
     await expect(bar(page)).toHaveCount(0);
   });
@@ -434,6 +443,446 @@ test.describe('dependencies on the Waves board', () => {
     lif.run(['update', ids.thanks, '--remove-parent']);
     await expect(bar(page)).toHaveCount(0);
     await expect(refusal(page)).toContainText('“Thank the volunteers” is no longer here.');
+  });
+});
+
+/** A point of the line of an arrow in the window, `part` of the way along it. */
+const pointOn = (of: ReturnType<typeof card>, part: number) =>
+  of.locator('path.react-flow__edge-path, path.react-flow__connection-path').evaluate((path: SVGPathElement, part: number) => {
+    const { x, y } = path.getPointAtLength(path.getTotalLength() * part).matrixTransform(path.getScreenCTM()!);
+    return { x, y };
+  }, part);
+
+/** How many of 200 points of the line lie inside a card. */
+const insideCards = (of: ReturnType<typeof card>) =>
+  of.locator('.react-flow__edge-path').evaluate((path: SVGPathElement) => {
+    const boxes = [...document.querySelectorAll('[data-card]')].map((found) => found.getBoundingClientRect());
+    return Array.from({ length: 200 }, (_, at) => path.getPointAtLength((path.getTotalLength() * at) / 199).matrixTransform(path.getScreenCTM()!)).filter(({ x, y }) =>
+      boxes.some((box) => x > box.left + 2 && x < box.right - 2 && y > box.top + 2 && y < box.bottom - 2)
+    ).length;
+  });
+
+/** How many of 200 points of the preview a click would find the preview at. */
+const hitsOnPreview = (of: ReturnType<typeof card>) =>
+  of.locator('.react-flow__edge-path').evaluate((path: SVGPathElement) =>
+    Array.from({ length: 200 }, (_, at) => path.getPointAtLength((path.getTotalLength() * at) / 199).matrixTransform(path.getScreenCTM()!)).filter(({ x, y }) =>
+      document.elementFromPoint(x, y)?.closest('[data-id="preview"]')
+    ).length
+  );
+
+const preview = (page: Page) => page.locator('.react-flow__edge[data-id="preview"]');
+/** The line of a drag, from the handle to the pointer. */
+const dragLine = (page: Page) => page.locator('.react-flow__connection-path');
+
+/** Holds each `operation` of the page until `release`; `sent` counts them. */
+async function holdWrites(page: Page, operation: string) {
+  let open = () => {};
+  let gate = new Promise<void>((resolve) => (open = resolve));
+  const held = {
+    sent: 0,
+    release: () => {
+      open();
+      gate = new Promise<void>((resolve) => (open = resolve));
+    }
+  };
+  await answerWrites(page, operation, async (route) => {
+    held.sent++;
+    await gate;
+    await route.continue();
+  });
+  return held;
+}
+
+/** Stalls and chairs stand in one wave: which of the two is upper is the server's layout. */
+async function upperAndLower(page: Page, ids: { stalls: string; chairs: string }) {
+  const top = async (id: string) => (await card(page, id).boundingBox())!.y;
+  return (await top(ids.stalls)) < (await top(ids.chairs)) ? [ids.stalls, ids.chairs] : [ids.chairs, ids.stalls];
+}
+
+test.describe('one target, the card the bar names', () => {
+  test.skip(({ viewport }) => viewport!.width < 768, 'a phone changes dependencies in the item form');
+
+  test('a card the pointer only crossed is no target: Draw writes the focused card', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    const [upper, lower] = await upperAndLower(page, ids);
+    const titles = { [ids.stalls]: 'Sign up the stalls', [ids.chairs]: 'Order the chairs' };
+    await aim(page, ids.thanks, lower!);
+    await expect(bar(page)).toContainText(`“${titles[lower!]}” waits for`);
+    const crossed = await middle(page, card(page, upper!));
+    await page.mouse.move(crossed.x, crossed.y, { steps: 5 });
+    await expect(bar(page)).toContainText(`“${titles[upper!]}” waits for`);
+    const draw = bar(page).getByRole('button', { name: 'Draw' });
+    const button = await middle(page, draw);
+    await page.mouse.move(button.x, button.y, { steps: 12 });
+    await expect(bar(page)).toContainText(`“${titles[lower!]}” waits for`);
+    await draw.click();
+    await expect.poll(waitsFor(lif, lower!)).toEqual([ids.hall, ids.thanks].sort());
+    expect(await waitsFor(lif, upper!)()).toEqual([ids.hall]);
+  });
+
+  test('Enter and b write the card under the pointer while the bar names it', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    const [upper, lower] = await upperAndLower(page, ids);
+    await aim(page, ids.thanks, lower!);
+    const under = await middle(page, card(page, upper!));
+    await page.mouse.move(under.x, under.y, { steps: 5 });
+    await expect(card(page, lower!)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(waitsFor(lif, upper!)).toEqual([ids.hall, ids.thanks].sort());
+    await written(page, upper!);
+    expect(await waitsFor(lif, lower!)()).toEqual([ids.hall]);
+
+    await aim(page, ids.thanks, ids.invite);
+    const other = await middle(page, card(page, ids.plan));
+    await page.mouse.move(other.x, other.y, { steps: 5 });
+    await expect(bar(page)).toContainText('“Draw the floor plan” waits for “Thank the volunteers”.');
+    await page.keyboard.press('b');
+    await expect.poll(waitsFor(lif, ids.plan)).toEqual([ids.stalls, ids.hall, ids.thanks].sort());
+    expect(await waitsFor(lif, ids.invite)()).toEqual([ids.plan]);
+  });
+});
+
+test.describe('the preview and the line of a drag', () => {
+  test.skip(({ viewport }) => viewport!.width < 768, 'a phone changes dependencies in the item form');
+
+  test('the preview runs between the cards, takes no click, and a click on a card under it draws', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    const before = files(lif);
+    // From a later wave back into a card of another row.
+    const [, lower] = await upperAndLower(page, ids);
+    await aim(page, ids.invite, lower!);
+    await expect(preview(page)).toHaveCount(1);
+    expect(await insideCards(preview(page))).toBe(0);
+    expect(await hitsOnPreview(preview(page))).toBe(0);
+    // A click on the line itself is a click on what lies under it: here the ground, which ends the mode.
+    const mid = await pointOn(preview(page), 0.5);
+    await page.mouse.click(mid.x, mid.y);
+    await expect(bar(page)).toHaveCount(0);
+    expect(files(lif)).toBe(before);
+
+    // The keys moved the board to the later waves: all of it again.
+    await page.getByRole('button', { name: 'Fit' }).click();
+    await card(page, ids.stalls).hover();
+    await handle(page, ids.stalls).click();
+    const target = await middle(page, card(page, ids.thanks));
+    await page.mouse.move(target.x, target.y, { steps: 8 });
+    await expect(preview(page)).toHaveCount(1);
+    expect(await insideCards(preview(page))).toBe(0);
+    await page.mouse.click(target.x, target.y);
+    await expect.poll(waitsFor(lif, ids.thanks)).toEqual([ids.stalls]);
+  });
+
+  test('a drag shows a line to the pointer at once; the preview stands while the write is on its way', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    const held = await holdWrites(page, 'AddBlockedBy');
+    await card(page, ids.thanks).hover();
+    const from = await middle(page, handle(page, ids.thanks));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 6, from.y + 40, { steps: 6 });
+    await expect(dragLine(page)).toBeVisible();
+    const end = await pointOn(page.locator('.react-flow__connection'), 1);
+    expect(Math.hypot(end.x - from.x - 6, end.y - from.y - 40)).toBeLessThan(3);
+    const to = await middle(page, card(page, ids.chairs));
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    await expect(bar(page)).toContainText('Saving…');
+    await expect(preview(page)).toHaveCount(1);
+    await expect(dragLine(page)).toHaveCount(0);
+    held.release();
+    await written(page, ids.chairs);
+    await expect(preview(page)).toHaveCount(0);
+  });
+
+  test('a new layout waits for the drop, also after the board has panned by itself', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    await card(page, ids.thanks).hover();
+    const from = await middle(page, handle(page, ids.thanks));
+    const pane = (await page.getByTestId('wave-canvas').boundingBox())!;
+    const view = () => page.locator('.react-flow__viewport').evaluate((found: HTMLElement) => found.style.transform);
+    const before = await view();
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(pane.x + pane.width - 8, pane.y + pane.height - 120, { steps: 8 });
+    await expect.poll(view).not.toBe(before);
+    await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height - 120, { steps: 4 });
+    lif.run(['update', ids.thanks, '--title', 'Thank every volunteer']);
+    // The bar reads the newest layout, the board still shows the one the drag began on.
+    await expect(bar(page)).toContainText('“Thank every volunteer” blocks …');
+    await expect(card(page, ids.thanks)).toContainText('Thank the volunteers');
+    await page.mouse.up();
+    await expect(card(page, ids.thanks)).toContainText('Thank every volunteer');
+  });
+});
+
+test.describe('while a change is on its way', () => {
+  test.skip(({ viewport }) => viewport!.width < 768, 'a phone changes dependencies in the item form');
+
+  test('it takes no focus back and no arrow from where the person moved on', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    const held = await holdWrites(page, 'AddBlockedBy');
+    // To another card.
+    await aim(page, ids.thanks, ids.chairs);
+    await page.keyboard.press('Enter');
+    await expect(bar(page)).toContainText('Saving…');
+    await card(page, ids.invite).focus();
+    held.release();
+    await expect(toast(page, '“Order the chairs” waits for “Thank the volunteers”.')).toBeVisible();
+    await expect(bar(page)).toHaveCount(0);
+    await expect(card(page, ids.invite)).toBeFocused();
+    // To the line above the board.
+    await aim(page, ids.thanks, ids.stalls);
+    await page.keyboard.press('Enter');
+    await expect(bar(page)).toContainText('Saving…');
+    const fit = page.getByRole('button', { name: 'Fit' });
+    await fit.focus();
+    held.release();
+    await expect(toast(page, '“Sign up the stalls” waits for “Thank the volunteers”.')).toBeVisible();
+    await expect(bar(page)).toHaveCount(0);
+    await expect(fit).toBeFocused();
+    // To an arrow of another card.
+    await aim(page, ids.thanks, ids.invite);
+    await page.keyboard.press('Enter');
+    await expect(bar(page)).toContainText('Saving…');
+    await card(page, ids.plan).focus();
+    await page.keyboard.press(']');
+    const chosen = page.locator('.react-flow__edge:focus');
+    await expect(chosen).toHaveCount(1);
+    held.release();
+    await expect(toast(page, '“Send the invitations” waits for “Thank the volunteers”.')).toBeVisible();
+    await expect(bar(page).getByRole('button', { name: 'Remove' })).toBeVisible();
+    await expect(chosen).toHaveCount(1);
+  });
+
+  test('the preview stands and no second change is sent', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    let removals = 0;
+    page.on('request', (request) => {
+      if (request.postData()?.includes('mutation RemoveBlockedBy')) removals++;
+    });
+    const held = await holdWrites(page, 'AddBlockedBy');
+    await aim(page, ids.thanks, ids.chairs);
+    await page.keyboard.press('Enter');
+    await expect(bar(page)).toContainText('Saving…');
+    await expect(preview(page)).toHaveCount(1);
+    await card(page, ids.stalls).focus();
+    await page.keyboard.press('b');
+    await page.keyboard.press(']');
+    await expect(arrow(page, 'Book the hall blocks Sign up the stalls')).toBeFocused();
+    await page.keyboard.press('Delete');
+    held.release();
+    await expect(toast(page, '“Order the chairs” waits for “Thank the volunteers”.')).toBeVisible();
+    expect(removals).toBe(0);
+    expect(held.sent).toBe(1);
+  });
+
+  test('a change of the root leaves "Saving…" behind and still tells the outcome, with Undo', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    const season = await lif.create('Season', { type: 'milestone' });
+    lif.run(['update', ids.fair, '--parent', season]);
+    await board(app, page, ids.fair, ids.thanks);
+    const held = await holdWrites(page, 'AddBlockedBy');
+    await aim(page, ids.thanks, ids.chairs);
+    await page.keyboard.press('Enter');
+    await expect(bar(page)).toContainText('Saving…');
+    await page.keyboard.press('Backspace');
+    await expect(card(page, ids.fair)).toBeVisible();
+    await expect(bar(page)).toHaveCount(0);
+    held.release();
+    await expect(toast(page, '“Order the chairs” waits for “Thank the volunteers”.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  });
+
+  test('a second change of an item writes over the version the board shows, also while the list lags', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    // From `lag` on the page hears nothing from the server on its socket: the list of items stays as it is.
+    let lag = false;
+    await page.routeWebSocket(
+      () => true,
+      (socket) => {
+        const server = socket.connectToServer();
+        server.onMessage((message) => {
+          if (!lag) socket.send(message);
+        });
+      }
+    );
+    await board(app, page, ids.fair, ids.thanks);
+    lag = true;
+    await aim(page, ids.thanks, ids.chairs);
+    await page.keyboard.press('Enter');
+    await written(page, ids.chairs);
+    await aim(page, ids.plan, ids.chairs);
+    await page.keyboard.press('Enter');
+    await expect.poll(waitsFor(lif, ids.chairs)).toEqual([ids.hall, ids.plan, ids.thanks].sort());
+    await expect(refusal(page)).toHaveCount(0);
+  });
+});
+
+test.describe('keys that write, open or go', () => {
+  test.skip(({ viewport }) => viewport!.width < 768, 'a phone changes dependencies in the item form');
+
+  test('act once while held: Enter opens nothing after it drew, Backspace goes up nowhere after it removed', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    await aim(page, ids.hall, ids.thanks);
+    await page.keyboard.down('Enter');
+    await written(page, ids.thanks);
+    // A second `down` of a key that is down is its repeat.
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await page.keyboard.press(']');
+    await expect(arrow(page, 'Book the hall blocks Thank the volunteers')).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.keyboard.down('Backspace');
+    await expect.poll(waitsFor(lif, ids.thanks)).toEqual([]);
+    await written(page, ids.thanks);
+    await page.keyboard.down('Backspace');
+    await page.keyboard.up('Backspace');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowDown');
+    expect(new URL(page.url()).searchParams.get('scope')).toBe(ids.fair);
+  });
+
+  test('Delete and Backspace on a button of the bar remove nothing', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    const before = files(lif);
+    await card(page, ids.chairs).focus();
+    await page.keyboard.press(']');
+    for (const name of ['Close', 'Remove']) {
+      await bar(page).getByRole('button', { name }).focus();
+      await page.keyboard.press('Delete');
+      await page.keyboard.press('Backspace');
+    }
+    await expect(bar(page)).toContainText('“Book the hall” blocks “Order the chairs”.');
+    expect(new URL(page.url()).searchParams.get('scope')).toBe(ids.fair);
+    expect(files(lif)).toBe(before);
+  });
+
+  test('Escape in a field of the drawer is the field’s: the selected arrow stays', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    await card(page, ids.chairs).click();
+    await app.edit.pencil().click();
+    await app.items.drawer().getByRole('button', { name: 'Collapse' }).click();
+    await card(page, ids.stalls).focus();
+    await page.keyboard.press(']');
+    await expect(bar(page)).toContainText('blocks');
+    await app.edit.addTag().click();
+    await expect(app.edit.tagField()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(app.edit.tagField()).toHaveCount(0);
+    await expect(bar(page)).toContainText('blocks');
+  });
+});
+
+test.describe('finding the way by mouse', () => {
+  test.skip(({ viewport }) => viewport!.width < 768, 'a phone changes dependencies in the item form');
+
+  test('the handle has a title, an arrow shows what a click would take, an empty board says how to draw', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    await expect(handle(page, ids.thanks)).toHaveAttribute('title', /^Draw a dependency: drag to the item that waits, or click/);
+    const chairs = arrow(page, 'Book the hall blocks Order the chairs');
+    const path = chairs.locator('.react-flow__edge-path');
+    await expect(path).toHaveCSS('filter', 'none');
+    const at = await pointOn(chairs, 0.5);
+    await page.mouse.move(at.x, at.y);
+    await expect(path).toHaveCSS('filter', /drop-shadow/);
+    const empty = await lif.create('Empty plan', { type: 'epic' });
+    const only = await lif.create('Only child', { parent: empty });
+    await board(app, page, empty, only);
+    await expect(page.getByTestId('wave-line')).toContainText('No dependencies yet· Click + on a card, or press b, to draw one.');
+  });
+});
+
+/** Long titles, so the sentence of the bar needs its room. */
+async function longPlan(lif: Lif) {
+  const root = await lif.create('Office move', { type: 'epic' });
+  const uplink = await lif.create('Test the fibre uplink of the new office floor', { parent: root });
+  const survey = await lif.create('Survey the network cabling of the whole building', { parent: root, blockedBy: uplink });
+  return { root, uplink, survey };
+}
+
+test.describe('the bar beside the open drawer', () => {
+  test.skip(({ viewport }) => viewport!.width < 768, 'a phone changes dependencies in the item form');
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+
+  for (const width of [820, 1024]) {
+    test(`keeps both titles and the verb at ${width}, with the buttons below; the board does not move to and fro`, async ({ lif, app, page }) => {
+      const ids = await longPlan(lif);
+      await page.setViewportSize({ width, height: 900 });
+      await board(app, page, ids.root, ids.survey);
+      await card(page, ids.uplink).tap();
+      await expect(app.items.drawer()).toBeVisible();
+      await card(page, ids.uplink).focus();
+      await page.keyboard.press(']');
+      const sentence = page.getByTitle(/^“Test the fibre.*” blocks “Survey the network.*”\.$/);
+      await expect(sentence).toBeVisible();
+      const read = await sentence.evaluate((found) => ({
+        clipped: found.scrollHeight - found.clientHeight,
+        titles: [...found.querySelectorAll('span')].map((title) => title.getBoundingClientRect().width),
+        bottom: found.getBoundingClientRect().bottom,
+        page: document.documentElement.scrollHeight - window.innerHeight
+      }));
+      expect(read.clipped).toBeLessThanOrEqual(1);
+      expect(read.titles).toHaveLength(2);
+      for (const title of read.titles) expect(title).toBeGreaterThan(100);
+      expect(read.page).toBeLessThanOrEqual(0);
+      for (const name of ['Remove', 'Close']) expect((await bar(page).getByRole('button', { name }).boundingBox())!.y).toBeGreaterThanOrEqual(read.bottom);
+
+      // While drawing the line grows with the sentence and never shrinks again.
+      await bar(page).getByRole('button', { name: 'Close' }).click();
+      await card(page, ids.uplink).focus();
+      await page.keyboard.press('b');
+      const height = async () => (await page.getByTestId('wave-line').boundingBox())!.height;
+      const heights = [await height()];
+      for (const id of [ids.survey, ids.uplink]) {
+        await card(page, id).focus();
+        heights.push(await height());
+      }
+      expect(heights).toEqual([...heights].sort((a, b) => a - b));
+    });
+  }
+
+  test('a drag keeps its line under the finger while the bar pushes the board down', async ({ lif, app, page }) => {
+    const ids = await longPlan(lif);
+    await board(app, page, ids.root, ids.survey);
+    await card(page, ids.uplink).tap();
+    await expect(app.items.drawer()).toBeVisible();
+    const top = async () => (await page.getByTestId('wave-canvas').boundingBox())!.y;
+    const before = await top();
+    const from = await middle(page, handle(page, ids.uplink));
+    const to = { x: from.x - 60, y: from.y + 200 };
+    await swipe(page, from, to, async () => {
+      expect(await top()).toBeGreaterThan(before + 10);
+      // The page draws the last move of the finger a moment after it was sent.
+      await expect.poll(async () => {
+        const end = await pointOn(page.locator('.react-flow__connection'), 1);
+        return Math.hypot(end.x - to.x, end.y - to.y);
+      }).toBeLessThan(3);
+    });
+  });
+
+  test('a tap on the right edge of a card opens it: the handle stands outside', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    const box = (await card(page, ids.thanks).boundingBox())!;
+    const ring = (await handle(page, ids.thanks).boundingBox())!;
+    expect(ring.x).toBeGreaterThanOrEqual(box.x + box.width - 1);
+    await page.touchscreen.tap(box.x + box.width - 12, box.y + box.height / 2);
+    await expect(app.items.drawer()).toContainText('Thank the volunteers');
+    await expect(bar(page)).toHaveCount(0);
+    // Beside the drawer the open card shows with its handle.
+    await handle(page, ids.thanks).tap();
+    await expect(bar(page)).toContainText('“Thank the volunteers” blocks …');
   });
 });
 
@@ -548,13 +997,28 @@ test.describe('dependencies on the Waves board by touch', () => {
   test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
 
   test('C12: the handle and the arrow have a hit area of 44 px', async ({ lif, app, page }) => {
-    const ids = await seed(lif);
-    await board(app, page, ids.fair, ids.thanks);
+    // One straight arrow, so no other one lies under the finger.
+    const root = await lif.create('Tent party', { type: 'epic' });
+    const tent = await lif.create('Rent the tent', { parent: root });
+    const stage = await lif.create('Build the stage', { parent: root, blockedBy: tent });
+    await board(app, page, root, stage);
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
-    await expect(handle(page, ids.thanks)).toHaveCSS('opacity', '1');
-    const box = (await handle(page, ids.thanks).boundingBox())!;
+    await expect(handle(page, tent)).toHaveCSS('opacity', '1');
+    const box = (await handle(page, tent).boundingBox())!;
     expect([box.width, box.height]).toEqual([44, 44]);
-    await expect(arrow(page, 'Book the hall blocks Order the chairs').locator('.react-flow__edge-interaction')).toHaveAttribute('stroke-width', '44');
+    const line = arrow(page, 'Rent the tent blocks Build the stage');
+    await expect(line.locator('.react-flow__edge-interaction')).toHaveAttribute('stroke-width', '44');
+    const selected = () => expect(bar(page)).toContainText('“Rent the tent” blocks “Build the stage”.');
+    // A finger 18 px above the middle of the line still takes it.
+    const middleOfLine = await pointOn(line, 0.5);
+    await page.touchscreen.tap(middleOfLine.x, middleOfLine.y - 18);
+    await selected();
+    // The handle, below the middle of its card, leaves the line free right beside the card it starts at.
+    await bar(page).getByRole('button', { name: 'Close' }).tap();
+    await expect(bar(page)).toHaveCount(0);
+    const nearStart = await pointOn(line, 0.2);
+    await page.touchscreen.tap(nearStart.x, nearStart.y);
+    await selected();
   });
 
   test('C1: a tap on the handle, then on the second card, draws, also beside the open drawer', async ({ lif, app, page }) => {

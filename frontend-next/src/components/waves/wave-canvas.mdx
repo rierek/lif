@@ -45,12 +45,16 @@ flowchart LR
 - A click opens the card. There is no double click: the drawer moves or covers the card after the first one. `o`, `W`, the item menu and the palette go into it.
 - "Waits for" and "blocks" count direct links; a link that only items inside two cards say does not count.
 - A loop is an error only over direct links: red frames, "in a loop" and the dashed red arrow. An arrow the server cut from a cycle with a lifted link is always drawn, in its own look.
-- A layout that arrives during a drag waits for the drop.
+- A layout that arrives during a drag, of the board or from a handle, waits for the drop.
 - The credit link of React Flow stays.
-- With `edit` the board draws and removes dependencies (beans-8gjn). While drawing, the two cards are picked (dashed frame), every card the blocker waits for recedes, and the link is drawn dashed. A click or `b` picks the second card.
+- With `edit` the board draws and removes dependencies (beans-8gjn). While drawing, the two cards are picked (dashed frame), every card the blocker waits for recedes and carries the blocked mark, and the link is drawn dashed. A click or `b` picks the second card.
+- The card the bar names is the card that is written, by every way. A card the pointer moves over is the target while it is on it; then the focused card is again, or none. A pointer at rest takes no target when the board slides under it.
+- The dashed link is only a picture: it takes no pointer event, and every way but the one to the next column goes through the gaps between the cards, so it crosses no title.
 - A selected arrow is drawn strongly and its two cards are picked; a hidden (redundant) one appears with the selection. The walk goes into the card by the row of the blocker, then out by the row of the target, and wraps.
-- A refused loop marks its cards and arrows like a loop in the files; the critical path rests while the refusal stands.
-- While writes are on, a card has a handle at its right edge (on hover and focus, always under a coarse pointer): a click starts to draw, a drag from it draws where it ends. The library draws the line of the drag and pans at the edge; its own connecting by two clicks is off.
+- A refused loop marks its cards and arrows like a loop in the files; a card says "on the way back to" the item that should have waited, as no loop stands. The critical path rests while the refusal stands.
+- While writes are on, a card has a handle at its right edge, a ring with a plus: on hover and focus with a mouse; under a coarse pointer always, right of the card and a little below its middle, so a tap on the edge of the card opens it and the arrow that leaves there stays free. A click starts to draw, a drag from it draws where it ends. An arrow under the pointer glows, so a click is seen to take it.
+- The library draws the line of the drag and pans at the edge; its own connecting by two clicks is off. It reads the place of the canvas once per press, so the line is corrected by what the bar above pushes the canvas down.
+- The open or focused card is brought into view when the canvas gets another width, not another height: a bar that takes more lines moves no card under the pointer.
 
 ## Variants
 
@@ -149,6 +153,20 @@ A link is being drawn.
 #### Preview
 
 <Canvas of={Stories.stateDrawing} />
+
+#### Decisions & Information
+
+None.
+
+### DrawingBack
+
+#### Purpose
+
+A link back to an earlier wave runs between the cards.
+
+#### Preview
+
+<Canvas of={Stories.stateDrawingBack} />
 
 #### Decisions & Information
 

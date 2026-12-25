@@ -155,9 +155,28 @@ export const stateDrawing: Story = {
     await expect(card(canvasElement, 'demo-w03')!.getAttribute('aria-label')).not.toContain('would make a loop');
     for (const id of ['demo-w04', 'demo-w03']) await expect(card(canvasElement, id)!.querySelector('[data-card]')).toHaveClass('border-dashed');
     await waitFor(() => expect(canvasElement.querySelector('.react-flow__edge[data-id="preview"]')).not.toBeNull());
+    // Cards a link to would close a loop carry the blocked mark; grey alone would read as done.
+    await expect(card(canvasElement, 'demo-w01')!.querySelector('[data-testid="would-loop"]')).not.toBeNull();
+    await expect(card(canvasElement, 'demo-w05')!.querySelector('[data-testid="would-loop"]')).toBeNull();
     await userEvent.click(card(canvasElement, 'demo-w05')!);
     await expect(args.edit!.pick).toHaveBeenCalledWith('demo-w05');
     await expect(args.onOpen).not.toHaveBeenCalled();
+  }
+};
+
+/** A link back to an earlier wave is drawn through the gaps between the cards, so it crosses no title; it takes no pointer. */
+export const stateDrawingBack: Story = {
+  args: { edit: editing({ drawing: { from: 'demo-w05', over: 'demo-w01' }, preview: { from: 'demo-w05', to: 'demo-w01' } }) },
+  play: async ({ canvasElement }) => {
+    const preview = () => canvasElement.querySelector<SVGPathElement>('.react-flow__edge[data-id="preview"] .react-flow__edge-path');
+    await waitFor(() => expect(preview()).not.toBeNull());
+    const boxes = [...canvasElement.querySelectorAll('[data-card]')].map((found) => found.getBoundingClientRect());
+    const path = preview()!;
+    const inside = Array.from({ length: 200 }, (_, at) => path.getPointAtLength((path.getTotalLength() * at) / 199).matrixTransform(path.getScreenCTM()!)).filter(({ x, y }) =>
+      boxes.some((box) => x > box.left + 2 && x < box.right - 2 && y > box.top + 2 && y < box.bottom - 2)
+    );
+    await expect(inside).toHaveLength(0);
+    await expect(getComputedStyle(path).pointerEvents).toBe('none');
   }
 };
 
@@ -173,12 +192,13 @@ export const stateSelected: Story = {
 
 /** A refused loop: its cards and arrows take the danger look, the critical path rests. */
 export const stateRefused: Story = {
-  args: { edit: editing({ loop: ['demo-w02', 'demo-w05', 'demo-w04', 'demo-w02'] }) },
+  args: { edit: editing({ loop: { path: ['demo-w02', 'demo-w05', 'demo-w04', 'demo-w02'], back: 'Sign up the food stalls' } }) },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(card(canvasElement, 'demo-w02')!.querySelector('[data-card]')).toHaveClass('border-status-danger'));
     await expect(card(canvasElement, 'demo-w05')!.querySelector('[data-card]')).toHaveClass('border-status-danger');
     await expect(card(canvasElement, 'demo-w01')!.querySelector('[data-card]')).not.toHaveClass('border-status-danger');
     await expect(card(canvasElement, 'demo-w05')!.getAttribute('aria-label')).not.toContain('critical path');
+    await expect(card(canvasElement, 'demo-w05')!.getAttribute('aria-label')).toContain('on the way back to “Sign up the food stalls”');
   }
 };
 

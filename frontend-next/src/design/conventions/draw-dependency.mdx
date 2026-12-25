@@ -15,14 +15,16 @@ The Waves board (`src/components/waves/wave-canvas.tsx`, `dependency-bar.tsx`, `
 
 ## Behaviour
 
-1. One drawing mode, three ways in: `b` on a card; a click or tap on the handle at the right edge of a card; a drag from that handle (from 4 px on). Every drag has this way without a drag.
-2. In the mode, `b`, Enter, Space, a click or a tap on a second card draws; a drag draws where it ends, anywhere on the card. The card itself, Escape, Cancel or the ground end the mode without a write.
-3. The line above the board says what would happen, with both titles, before anything is written. Cards that would close a loop recede; drawing on them still asks the server, which names the loop.
-4. An arrow is selected by a click or tap, or by the walk `[` `]` (Shift with up or down). Delete, Backspace or "Remove" takes it away, with no question before.
-5. After a change a message says it, with Undo for ten seconds. Undo writes the opposite link and does nothing when the item changed since.
-6. Every refusal stands above the board with its reason and what stayed unchanged. No action ends in silence: writes off, a form with changes, a conflict ("Apply again") and a missing answer each say so.
-7. A lifted arrow (items inside two cards wait for each other) is not removed here: the line says where.
-8. Under a coarse pointer the handle shows without hover and it and the arrow have a hit area of 44 px; one finger on the ground pans, also in the mode.
+1. One drawing mode, three ways in: `b` on a card; a click or tap on the handle at the right edge of a card; a drag from that handle (from 4 px on). Every drag has this way without a drag. The handle is a ring with a plus, not a dot, so it does not read as the start of an arrow; under a coarse pointer it stands outside the card, and a tap on the card still opens the item.
+2. In the mode, `b`, Enter, Space, a click or a tap on a second card draws; a drag draws where it ends, anywhere on the card. The card itself, Escape, Cancel or the ground end the mode without a write. **There is one target:** the card the line above the board names is the card that is written, by every way. A card the pointer moves over is the target while it is on it; then the focused card is again, or none.
+3. The line above the board says what would happen, with both titles and the verb, before anything is written; where it is narrow it takes more lines. Cards that would close a loop recede and carry the blocked mark; drawing on them still asks the server, which says who already waits for whom.
+4. A picture of the link never takes a pointer event and crosses no card title. A drag shows a line to the pointer.
+5. An arrow is selected by a click or tap, or by the walk `[` `]` (Shift with up or down); under a mouse it glows. Delete or Backspace on the arrow, or "Remove", takes it away, with no question before. A key that writes, opens or goes somewhere acts once, however long it is held.
+6. After a change a message says it, with Undo for ten seconds. Undo writes the opposite link and does nothing when the item changed since.
+7. Every refusal stands above the board with its reason and what stayed unchanged. No action ends in silence: writes off, a form with changes, a conflict ("Apply again") and a missing answer each say so; the last two name the link that was not saved.
+8. A lifted arrow (items inside two cards wait for each other) is not removed here: the line says where.
+9. Under a coarse pointer the handle shows without hover and it and the arrow have a hit area of 44 px; one finger on the ground pans, also in the mode.
+10. The way is found without the keys: the handle has a title, and "Legend and keys" and the hint of a board without dependencies name mouse and touch next to the keys.
 
 ## Exceptions
 
@@ -35,7 +37,7 @@ The story `Molecules/WaveCanvas` `Drawing` is shown here; `interactionHandle` is
 
 <Canvas of={CanvasStories.stateDrawing} />
 
-The spec `e2e/waves-edit.spec.ts` (keys, click, tap, drag by mouse and finger, refusals, Undo, Escape, hit areas).
+The spec `e2e/waves-edit.spec.ts` (keys, click, tap, drag by mouse and finger, the one target, the preview, refusals, Undo, held keys, the narrow line, hit areas).
 
 ## Components
 

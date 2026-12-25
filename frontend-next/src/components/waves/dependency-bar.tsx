@@ -38,50 +38,57 @@ function sentence(state: DependencyBarState): (string | { title: string })[] {
 }
 
 /**
- * The line a person reads while they draw or remove a dependency: one sentence with both titles and the buttons for it. It stands
- * in the Waves line, so nothing on the board moves or is covered. Its host announces it (`role="status"`).
+ * What a person reads while they draw or remove a dependency: one sentence with both titles and the buttons for it, the buttons
+ * right behind the sentence. A narrow bar takes more lines and puts the buttons below; each title is cut on its own. It stands in the
+ * Waves line, so no card is covered. Its host announces it (`role="status"`).
  */
 export function DependencyBar({ state, onDraw, onRemove, onCancel, onClose }: DependencyBarProps) {
   const parts = sentence(state);
   const full = parts.map((part) => (typeof part === 'string' ? part : `“${part.title}”`)).join('');
   return (
-    <div data-dependency-bar data-testid="dependency-bar" className="flex min-w-0 flex-1 items-center gap-2">
-      <div className="min-w-0 flex-1">
-        {/* Two lines: beside the drawer on a small window one line would cut the sentence to nothing. */}
-        <Text variant="body" clamp title={full}>
-          {parts.map((part, at) =>
-            typeof part === 'string' ? (
-              <Fragment key={at}>{part}</Fragment>
-            ) : (
-              <span key={at} className="inline-block max-w-[min(100%,20rem)] truncate align-bottom">
-                “{part.title}”
-              </span>
-            )
-          )}
-        </Text>
+    <div data-dependency-bar data-testid="dependency-bar" className="@container min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="max-w-full min-w-0">
+          <Text variant="body" title={full}>
+            {parts.map((part, at) =>
+              typeof part === 'string' ? (
+                <Fragment key={at}>{part}</Fragment>
+              ) : (
+                // Narrow, the title leaves room for the verb beside it.
+                <span key={at} className="inline-block max-w-80 truncate align-bottom @max-[30rem]:max-w-[calc(100%-5rem)]">
+                  “{part.title}”
+                </span>
+              )
+            )}
+          </Text>
+        </div>
+        {state.kind !== 'saving' && (
+          <div className="flex shrink-0 gap-2">
+            {state.kind === 'drawing' && (
+              <>
+                {state.over && state.over.verdict !== 'exists' && (
+                  <Button appearance="outline" data-bar-primary onClick={onDraw}>
+                    Draw
+                  </Button>
+                )}
+                <Button onClick={onCancel}>Cancel</Button>
+              </>
+            )}
+            {state.kind === 'selected' && (
+              <>
+                {!state.lifted && (
+                  <Button appearance="outline" data-bar-primary disabled={!!state.off} title={state.off} onClick={onRemove}>
+                    Remove
+                  </Button>
+                )}
+                <Button data-bar-primary={state.lifted || undefined} onClick={onClose}>
+                  Close
+                </Button>
+              </>
+            )}
+          </div>
+        )}
       </div>
-      {state.kind === 'drawing' && (
-        <>
-          {state.over && state.over.verdict !== 'exists' && (
-            <Button appearance="outline" data-bar-primary onClick={onDraw}>
-              Draw
-            </Button>
-          )}
-          <Button onClick={onCancel}>Cancel</Button>
-        </>
-      )}
-      {state.kind === 'selected' && (
-        <>
-          {!state.lifted && (
-            <Button appearance="outline" data-bar-primary disabled={!!state.off} title={state.off} onClick={onRemove}>
-              Remove
-            </Button>
-          )}
-          <Button data-bar-primary={state.lifted || undefined} onClick={onClose}>
-            Close
-          </Button>
-        </>
-      )}
     </div>
   );
 }

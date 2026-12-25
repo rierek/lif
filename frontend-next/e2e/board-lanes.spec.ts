@@ -213,6 +213,29 @@ test('beside an open drawer the keys never put a lane head or a card under a col
   expect(covered).toEqual([]);
 });
 
+test('the left column hint takes its click, though a lane head lies behind it', async ({ page, lif, app }) => {
+  for (let i = 0; i < 14; i++) {
+    const epic = await lif.create(`Fair ${String(i).padStart(2, '0')} with stalls, music and food all afternoon`, { type: 'epic' });
+    await lif.create(`Task ${i}`, { parent: epic });
+  }
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await app.goto('/items?view=board&group=epic');
+  const open = board(page).locator('[data-board-key^="#"] [aria-expanded="true"]');
+  await expect(card(page, 'Book the hall')).toBeVisible();
+  const before = await open.count();
+  await page.locator('[data-board]').evaluate((el) => el.scrollTo(el.scrollWidth, 0));
+  const hint = board(page).getByRole('button', { name: /^(in-progress \d|\d+ more columns)/ });
+  await expect(hint).toBeVisible();
+  const behind = await hint.evaluate((el) => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    return document.elementsFromPoint(left + width / 2, top + height / 2).some((each) => each.closest('[data-board-key^="#"]'));
+  });
+  expect(behind).toBe(true);
+  await hint.click();
+  await expect(hint).toHaveCount(0);
+  await expect(open).toHaveCount(before);
+});
+
 test('beside an open drawer at 1024 a lane head keeps its title', async ({ page, app }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await app.goto('/items?view=board&group=epic');

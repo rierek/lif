@@ -201,7 +201,8 @@ export function BoardGrid({ columns, lanes, parentOf, menu, openId, onOpen, onSh
       <>
         {/* About a gap wide, so it never reaches the marks of a column that is not cut; the heads lie above it. */}
         <div aria-hidden className={`pointer-events-none absolute inset-y-px z-30 w-3 from-canvas to-transparent ${side === 'left' ? 'left-px rounded-l-md bg-linear-to-r' : 'right-px rounded-r-md bg-linear-to-l'}`} />
-        <div className={`absolute bottom-2 z-30 rounded-md bg-canvas shadow-md ${side === 'left' ? 'left-2' : 'right-2'}`}>
+        {/* Above the lane heads, which lie behind it at the left. */}
+        <div className={`absolute bottom-2 z-40 rounded-md bg-canvas shadow-md ${side === 'left' ? 'left-2' : 'right-2'}`}>
           <Button appearance="outline" size="small" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={reveal}>
             {side === 'left' && <Icon glyph={ChevronLeft} size="small" />}
             {outside.length > 2 ? `${outside.length} more columns` : outside.map(({ status, count }) => `${status.name} ${count}`).join(' · ')}

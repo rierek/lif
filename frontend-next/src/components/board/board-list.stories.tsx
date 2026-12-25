@@ -8,16 +8,19 @@ import { itemActions } from '@/lib/interactions';
 import { startLiveStore } from '@/lib/live';
 import type { Row } from '@/lib/live-store';
 import { useWorkflow } from '@/lib/workflow';
-import { boardRows, boardStatus } from '@/testing/board';
+import { boardGroup, boardRows, boardStatus } from '@/testing/board';
 import { reset } from '@/testing/fake-client';
 import { BoardList, type BoardListProps } from './board-list';
 
 const titles = new Map(boardRows.map((row) => [row.id, row.title]));
 
 /** The list on the sample rows, with the columns the board computes. */
-function Stateful(props: Omit<BoardListProps, 'columns' | 'lanes' | 'menu'>) {
+function Stateful({ group, ...props }: Omit<BoardListProps, 'columns' | 'lanes' | 'menu'> & { group: string | null }) {
   const workflow = useWorkflow();
-  const board = useMemo(() => buildBoard(new Map(boardRows.map((row) => [row.id, row])), boardRows, workflow, { containers: false, hiddenColumns: [] }), [workflow]);
+  const board = useMemo(
+    () => buildBoard(new Map(boardRows.map((row) => [row.id, row])), boardRows, workflow, { containers: false, hiddenColumns: [], group, lanes: [], filtering: false }),
+    [workflow, group]
+  );
   return <BoardList {...props} columns={board.columns} lanes={board.lanes} menu={(row) => itemActions(row.id, { open: fn(), edit: fn(), remove: fn() })} />;
 }
 
@@ -27,8 +30,9 @@ const meta = {
   parameters: { layout: 'padded' },
   globals: { viewport: { value: 'phone' } },
   args: { columns: [], lanes: [], parentOf: (row: Row) => titles.get(row.parentId ?? ''), menu: () => [], openId: null, onOpen: fn(), onShowAll: fn() },
-  render: function Render({ columns: _c, lanes: _l, menu: _m, ...args }) {
-    return <Stateful {...args} />;
+  // `parameters.group`: "Group by"; none by default.
+  render: function Render({ columns: _c, lanes: _l, menu: _m, ...args }, { parameters }) {
+    return <Stateful {...args} group={(parameters.group as string | undefined) ?? null} />;
   },
   beforeEach: () => {
     reset(boardRows);
@@ -47,6 +51,16 @@ export const Default: Story = {
     const strip = within(canvas.getByRole('group', { name: 'Status' }));
     await expect(strip.getByRole('button', { pressed: true })).toHaveTextContent(boardStatus.progress);
     await expect(canvas.getByRole('list', { name: new RegExp(`^${boardStatus.progress}, `) })).toBeInTheDocument();
+  }
+};
+
+/** Grouped: one section per lane that has cards of the picked status. */
+export const varLanes: Story = {
+  parameters: { group: boardGroup.epic },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: /^Board view/ })).toBeInTheDocument();
+    await expect(canvas.getByRole('list', { name: new RegExp(`^${boardStatus.progress} in “Board view”, `) })).toBeInTheDocument();
   }
 };
 

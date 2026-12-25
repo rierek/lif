@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState } from 'react';
 import { BoardCard } from '@/components/board/board-card';
-import { Button } from '@/components/ui/button';
+import { BoardFoot } from '@/components/board/board-foot';
+import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
-import { Text } from '@/components/ui/text';
 import { ToggleGroup } from '@/components/ui/toggle-group';
 import { shownRows, type BoardColumn, type BoardLane } from '@/lib/board';
 import type { ItemAction } from '@/lib/interaction-core';
@@ -16,7 +16,7 @@ export interface BoardListProps {
   lanes: readonly BoardLane[];
   /** The title of the parent of a card, when the board knows it. */
   parentOf: (row: Row) => string | undefined;
-  /** The entries of the menu of a card. */
+  /** The entries of the menu of a card, or of the container of a lane. */
   menu: (row: Row) => readonly ItemAction[];
   /** The item open in the drawer. */
   openId: string | null;
@@ -28,13 +28,15 @@ export interface BoardListProps {
 
 /**
  * The Board on a phone: one status at a time. A strip of all statuses with their counts picks one, at first the first with a
- * card; its cards stand below in full width. The page scrolls; nothing is dragged.
+ * card; its cards stand below in full width, in a section per lane. The page scrolls; nothing is dragged.
  */
 export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onShowAll }: BoardListProps) {
   const [picked, setPicked] = useState(() => columns.find((column) => column.count > 0)?.status.name);
+  // The keys of the lanes whose cell of the picked status shows all its cards.
+  const [more, setMore] = useState<ReadonlySet<string>>(() => new Set());
   // A column that went away (hidden in another tab of the settings) gives way to the first one.
   const at = Math.max(0, columns.findIndex((column) => column.status.name === picked));
-  const status = columns[at]?.status.name;
+  const status = columns[at]?.status.name ?? '';
   const [strip, setStrip] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     strip?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -45,48 +47,56 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
         <ToggleGroup
           label="Status"
           options={columns.map((column) => ({ value: column.status.name, label: `${column.status.name} ${column.count}` }))}
-          value={status ? [status] : []}
+          value={[status]}
           onValueChange={([name]) => setPicked(name)}
         />
       </div>
-      {lanes.map((lane) => {
-        const cell = lane.cells[at]!;
-        const rows = shownRows(cell);
+      {lanes.map(({ key, heading, cells }) => {
+        const cell = cells[at]!;
+        const id = `${key}\n${status}`;
+        const rows = shownRows(cell, more.has(id));
         const total = cell.rows.length;
-        return (
-          total > 0 && (
-            <Stack key={lane.key} gap={2}>
-              {/* A long column: what is off the screen is not laid out or painted. */}
-              <ul
-                aria-label={`${status}, ${total} ${total === 1 ? 'card' : 'cards'}`}
-                className="flex flex-col gap-2 *:[contain-intrinsic-size:auto_5rem] *:[content-visibility:auto]"
-              >
-                {rows.map((row, i) => (
-                  <BoardCard
-                    key={row.id}
-                    row={row}
-                    parent={parentOf(row)}
-                    open={row.id === openId}
-                    tabbable
-                    actions={menu(row)}
-                    onOpen={onOpen}
-                    index={i}
-                    of={rows.length}
-                  />
-                ))}
-              </ul>
-              {rows.length < total && (
-                <Stack align="start" gap={1}>
-                  <Text variant="meta">
-                    {rows.length} of {total}, newest first
-                  </Text>
-                  <Button appearance="link" onClick={() => onShowAll(status!)}>
-                    Show all in the list
-                  </Button>
-                </Stack>
-              )}
-            </Stack>
-          )
+        if (total === 0) return null;
+        const cards = (
+          <Stack gap={2}>
+            {/* A long column: what is off the screen is not laid out or painted. */}
+            <ul
+              aria-label={`${status}${heading ? ` in “${heading.label}”` : ''}, ${total} ${total === 1 ? 'card' : 'cards'}`}
+              className="flex flex-col gap-2 *:[contain-intrinsic-size:auto_5rem] *:[content-visibility:auto]"
+            >
+              {rows.map((row, i) => (
+                <BoardCard
+                  key={row.id}
+                  row={row}
+                  parent={row.parentId === key ? undefined : parentOf(row)}
+                  open={row.id === openId}
+                  tabbable
+                  actions={menu(row)}
+                  onOpen={onOpen}
+                  index={i}
+                  of={rows.length}
+                />
+              ))}
+            </ul>
+            {total > cell.cap && (
+              <Stack align="start" gap={1}>
+                <BoardFoot
+                  shown={rows.length}
+                  total={total}
+                  open={more.has(id)}
+                  onToggle={heading && (() => setMore((now) => new Set(now.has(id) ? [...now].filter((each) => each !== id) : [...now, id])))}
+                  onShowAll={() => onShowAll(status)}
+                />
+              </Stack>
+            )}
+          </Stack>
+        );
+        return heading ? (
+          <Section key={key} title={heading.label} count={total}>
+            {cards}
+          </Section>
+        ) : (
+          <div key={key}>{cards}</div>
         );
       })}
     </Stack>

@@ -87,7 +87,8 @@ export const INTERACTIONS = [
   { id: 'board.column', label: 'Move to the card above or below', group: 'Board', scope: 'board', keys: ['ArrowUp', 'ArrowDown'] },
   { id: 'board.across', label: 'Move to the column before or after', group: 'Board', scope: 'board', keys: ['ArrowLeft', 'ArrowRight'] },
   { id: 'board.ends', label: 'Go to the first or last card', group: 'Board', scope: 'board', keys: ['Home', 'End'] },
-  { id: 'board.open', label: 'Open the item', group: 'Board', scope: 'board', keys: ['Enter', ' '] },
+  { id: 'board.open', label: 'Open the item; on a lane head, fold or unfold', group: 'Board', scope: 'board', keys: ['Enter', ' '] },
+  { id: 'board.fold', label: 'On a lane head: fold, unfold', group: 'Board', scope: 'board', keys: ['ArrowLeft', 'ArrowRight'] },
   { id: 'board.escape', label: 'Clear the search, else close the item', group: 'Board', scope: 'board', keys: ['Escape'] },
   // The Waves board (`use-wave-keys.ts` reads these).
   { id: 'waves.wave', label: 'Move to the card above or below', group: 'Waves', scope: 'waves', keys: ['ArrowUp', 'ArrowDown'] },

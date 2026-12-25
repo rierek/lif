@@ -1,20 +1,29 @@
-// The pure part of the Board view: which cards stand in which column, in what order, which of them are drawn, where the keys go and
-// how a card is named. It loads with the board (`routes/board-view.tsx`), never with the first page.
+// The pure part of the Board view: which cards stand in which column and lane, in what order, which of them are drawn, where the
+// keys go and how a card is named. It loads with the board (`routes/board-view.tsx`), never with the first page.
 import type { Row } from '@/lib/live-store';
 import { orderRows, sortItems, type OrderConfig } from '@/lib/order';
 import { groupByStatus, type GlyphEntry, type Workflow } from '@/lib/workflow';
 
 /** A card is 5rem high and the next one starts 0.5rem below it. The grid places cards by this, so it never measures one. */
 export const PITCH = 5.5;
-/** A finished column shows its newest cards only (D90). */
+// The other fixed heights of the grid, in rem: the head of a lane, the room above the first card of a cell, the "N more" line
+// under a cut cell of a lane and the gap between two lanes.
+export const LANE_HEAD = 2.75;
+export const CELL_PAD = 0.5;
+export const FOOT = 2.75;
+export const LANE_GAP = 0.5;
+/** A finished column shows its newest cards only (D90); in a lane its cell shows fewer and opens. */
 export const CAP = 20;
+export const LANE_CAP = 3;
 /** Cards drawn above and below the ones in view. */
 const OVERSCAN = 2;
 const BY_PRIORITY = ['priority', 'type', 'title'].map((id) => ({ id, desc: false }));
+/** The key of the lane of the cards without a container. */
+const NO_CONTAINER = 'none';
 
 export interface BoardColumn {
   status: GlyphEntry;
-  /** The found cards of the column, the ones behind the cap too. */
+  /** The found cards of the column in the shown lanes, the ones behind the cap too. */
   count: number;
 }
 
@@ -24,25 +33,56 @@ export interface BoardCell {
   cap: number;
 }
 
+/** What the head of a lane says. */
+export interface LaneHeading {
+  label: string;
+  /** The container of the lane, with its status and menu. */
+  item?: Row;
+  /** A priority lane or a type lane: its value. */
+  priority?: string;
+  type?: string;
+  /** The found cards of the lane in the shown columns. */
+  count: number;
+  /** All cards of the lane and the finished ones among them, whatever is filtered or hidden. */
+  done: number;
+  total: number;
+}
+
 export interface BoardLane {
-  /** `''` on a board without groups. */
+  /** The ID of the container, the priority or type name, `none`; `''` on a board without groups. */
   key: string;
+  /** None on a board without groups. */
+  heading?: LaneHeading;
   /** One cell per column, in column order. */
   cells: readonly BoardCell[];
+}
+
+/** A lane a person can pick, with its found cards. */
+export interface LaneOption {
+  key: string;
+  label: string;
+  count: number;
 }
 
 export interface Board {
   /** The shown columns. */
   columns: readonly BoardColumn[];
+  /** The shown lanes. */
   lanes: readonly BoardLane[];
-  /** The found cards of the shown columns, what the toolbar counts. */
+  /** The found cards of the shown columns and lanes, what the toolbar counts. */
   rows: readonly Row[];
-  /** All cards of the shown columns, without search and filters. */
+  /** All cards of the shown columns and lanes, without search and filters. */
   total: number;
-  /** All cards, also those of hidden columns, without search and filters. */
+  /** All cards, also those of hidden columns and lanes, without search and filters. */
   cards: number;
-  /** The found cards that stand in a hidden column. */
+  /** The found cards that stand in a hidden column or lane. */
   hidden: number;
+  /** The lanes "Lanes" offers; none on a board without groups. */
+  laneOptions: readonly LaneOption[];
+  /** The lanes a person picked that the project knows; empty: all lanes. */
+  picked: readonly string[];
+  /** The lanes that start open: those with a card in the first status that is not finished, else the first one. */
+  expanded: ReadonlySet<string>;
 }
 
 export interface BoardSettings {
@@ -50,15 +90,83 @@ export interface BoardSettings {
   containers: boolean;
   /** The statuses whose columns a person hid. */
   hiddenColumns: readonly string[];
+  /** "Group by" as the address says it: `priority`, `type`, a container type, or none of these. */
+  group: string | null;
+  /** The lanes a person picked. */
+  lanes: readonly string[];
+  /** A search or a filter is on: only lanes with cards show. */
+  filtering: boolean;
 }
 
-export const isCard = (row: Row, workflow: Workflow, { containers }: Pick<BoardSettings, 'containers'>) => containers || !workflow.type(row.type).emphasis;
+/** The types that hold other items below the top type of the hierarchy: the board groups by them. */
+const containerTypes = (workflow: Workflow) => {
+  const top = Math.min(...workflow.types.flatMap((type) => type.rank ?? []));
+  return workflow.types.filter((type) => type.rank !== null && type.rank > top && type.childTypes?.length && type.name !== 'priority' && type.name !== 'type');
+};
+
+/** "Group by" as the board takes it: a value the project does not know is no group. */
+export const groupingOf = (group: string | null, workflow: Workflow): string | null =>
+  group === 'priority' || group === 'type' || containerTypes(workflow).some((type) => type.name === group) ? group : null;
+
+/** The values of "Group by", in the order of the View settings. */
+export const groupChoices = (workflow: Workflow) => [
+  { value: '', label: 'None' },
+  ...[...containerTypes(workflow).map((type) => type.name), 'priority', 'type'].map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }))
+];
+
+/** Whether an item is a card: the items the lanes are made of are not, containers only when they show. */
+export const isCard = (row: Row, workflow: Workflow, { containers, group }: Pick<BoardSettings, 'containers' | 'group'>) =>
+  (row.type !== group || group === 'type') && (containers || !workflow.type(row.type).emphasis);
+
+/** The lane of a card under `group` (`groupingOf`): its priority, its type, or its nearest ancestor of the container type. */
+export function laneKeyOf(row: Row, all: ReadonlyMap<string, Row>, group: string | null, workflow: Workflow): string {
+  if (group === null) return '';
+  if (group === 'priority') return row.priority || workflow.defaults.priority;
+  if (group === 'type') return row.type;
+  const seen = new Set<string>();
+  // A parent cycle in the files must not hang the board.
+  for (let id = row.parentId; id && !seen.has(id); ) {
+    const parent = all.get(id);
+    if (!parent) break;
+    if (parent.type === group) return parent.id;
+    seen.add(id);
+    id = parent.parentId;
+  }
+  return NO_CONTAINER;
+}
+
+interface LaneStats {
+  /** All cards, the finished ones, those in shown columns, and the found ones in shown columns. */
+  total: number;
+  done: number;
+  shown: number;
+  found: number;
+}
+
+/** The keys of the lanes in their order, the empty ones a person has no use for left out. */
+function laneOrder(all: ReadonlyMap<string, Row>, workflow: Workflow, group: string | null, stats: ReadonlyMap<string, LaneStats>, filtering: boolean): string[] {
+  if (group === null) return [''];
+  const has = (key: string) => (stats.get(key)?.[filtering ? 'found' : 'shown'] ?? 0) > 0;
+  if (group === 'priority' || group === 'type') {
+    const names = (group === 'priority' ? workflow.priorities : workflow.types).map((entry) => entry.name);
+    const unknown = [...stats.keys()].filter((key) => !names.includes(key)).sort();
+    return [...names, ...unknown].filter(has);
+  }
+  const rank = (row: Row) => workflow.status(row.status).order;
+  const containers = [...all.values()]
+    .filter((row) => row.type === group)
+    .sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title) || (a.id < b.id ? -1 : 1));
+  const finished = (row: Row) => workflow.status(row.status).archive;
+  // An open container without cards has a lane, so its menu can offer "New child"; a finished one does not.
+  const open = containers.filter((row) => !finished(row) && (!filtering || has(row.id)));
+  return [...open.map((row) => row.id), ...(has(NO_CONTAINER) ? [NO_CONTAINER] : []), ...containers.filter((row) => finished(row) && has(row.id)).map((row) => row.id)];
+}
 
 /**
  * The board of `found` (what search and filters leave of `all`): one column per configured status in configured order, then one per
- * status that an item has and the configuration lacks, so no column comes or goes while a person types; the hidden ones left out. A
- * name the project does not know hides nothing. Open columns order by priority, type and title, finished ones show the newest
- * change first; all cards are sorted once and then split.
+ * status that an item has and the configuration lacks, so no column comes or goes while a person types; with "Group by" one lane per
+ * value, every card in exactly one. Hidden columns and lanes are left out; a value the project does not know hides nothing. Open
+ * columns order by priority, type and title, finished ones show the newest change first; all cards are sorted once and then split.
  */
 export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[], workflow: Workflow, settings: BoardSettings): Board {
   const config: OrderConfig = {
@@ -67,31 +175,102 @@ export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[],
     types: workflow.types.map((e) => e.name),
     defaultPriority: workflow.defaults.priority
   };
-  const hidden = new Set(settings.hiddenColumns);
+  const group = groupingOf(settings.group, workflow);
+  const hiddenColumns = new Set(settings.hiddenColumns);
   const statuses = groupByStatus(workflow, all.values())
     .map((section) => section.status)
-    .filter((status) => !hidden.has(status.name));
-  const foundCards = found.filter((row) => isCard(row, workflow, settings));
-  const rows = foundCards.filter((row) => !hidden.has(row.status));
-  const open: Row[] = [];
-  const finished: Row[] = [];
-  for (const row of rows) (workflow.status(row.status).archive ? finished : open).push(row);
-  const byStatus = new Map<string, Row[]>(statuses.map((status) => [status.name, []]));
-  for (const row of orderRows(open, BY_PRIORITY, false, config)) byStatus.get(row.status)!.push(row);
-  for (const row of sortItems(finished, 'updated', false, config)) byStatus.get(row.status)!.push(row);
-  const cells = statuses.map((status) => ({ rows: byStatus.get(status.name)!, cap: status.archive ? CAP : Infinity }));
-  let total = 0;
+    .filter((status) => !hiddenColumns.has(status.name));
+  const card = (row: Row) => isCard(row, workflow, { containers: settings.containers, group });
+  const laneOf = (row: Row) => laneKeyOf(row, all, group, workflow);
+
+  const stats = new Map<string, LaneStats>();
+  const statsOf = (key: string) => {
+    let lane = stats.get(key);
+    if (!lane) stats.set(key, (lane = { total: 0, done: 0, shown: 0, found: 0 }));
+    return lane;
+  };
   let cards = 0;
   for (const row of all.values()) {
-    if (!isCard(row, workflow, settings)) continue;
+    if (!card(row)) continue;
     cards++;
-    if (!hidden.has(row.status)) total++;
+    const lane = statsOf(laneOf(row));
+    lane.total++;
+    if (workflow.status(row.status).archive) lane.done++;
+    if (!hiddenColumns.has(row.status)) lane.shown++;
   }
-  const columns = statuses.map((status, at) => ({ status, count: cells[at]!.rows.length }));
-  return { columns, lanes: [{ key: '', cells }], rows, total, cards, hidden: foundCards.length - rows.length };
+  const foundCards: { row: Row; lane: string }[] = [];
+  for (const row of found) {
+    if (!card(row)) continue;
+    const lane = laneOf(row);
+    foundCards.push({ row, lane });
+    if (!hiddenColumns.has(row.status)) statsOf(lane).found++;
+  }
+
+  const listed = laneOrder(all, workflow, group, stats, settings.filtering);
+  // A picked lane the filters leave empty is still picked; a key no lane of the project has is ignored.
+  const known = new Set(laneOrder(all, workflow, group, stats, false));
+  const picked = group === null ? [] : settings.lanes.filter((key) => known.has(key));
+  const isPicked = (key: string) => picked.length === 0 || picked.includes(key);
+  const keys = listed.filter(isPicked);
+
+  const open: Row[] = [];
+  const finished: Row[] = [];
+  const laneOfRow = new Map<Row, string>();
+  for (const { row, lane } of foundCards) {
+    if (hiddenColumns.has(row.status) || !isPicked(lane)) continue;
+    laneOfRow.set(row, lane);
+    (workflow.status(row.status).archive ? finished : open).push(row);
+  }
+  const rows = [...laneOfRow.keys()];
+  const column = new Map(statuses.map((status, at) => [status.name, at]));
+  const cellRows = new Map(keys.map((key) => [key, statuses.map((): Row[] => [])]));
+  for (const row of orderRows(open, BY_PRIORITY, false, config)) cellRows.get(laneOfRow.get(row)!)![column.get(row.status)!]!.push(row);
+  for (const row of sortItems(finished, 'updated', false, config)) cellRows.get(laneOfRow.get(row)!)![column.get(row.status)!]!.push(row);
+
+  const label = (key: string) => (group === 'priority' || group === 'type' ? key : key === NO_CONTAINER ? `No ${group}` : (all.get(key)?.title ?? key));
+  const cap = group === null ? CAP : LANE_CAP;
+  const lanes = keys.map((key): BoardLane => {
+    const cells = cellRows.get(key)!.map((list, at) => ({ rows: list, cap: statuses[at]!.archive ? cap : Infinity }));
+    if (group === null) return { key, cells };
+    const { total = 0, done = 0, found: count = 0 } = stats.get(key) ?? {};
+    const heading: LaneHeading = { label: label(key), count, done, total };
+    if (group === 'priority') heading.priority = key;
+    else if (group === 'type') heading.type = key;
+    else heading.item = all.get(key);
+    return { key, heading, cells };
+  });
+
+  let total = 0;
+  for (const [key, lane] of stats) if (isPicked(key)) total += lane.shown;
+  const columns = statuses.map((status, at) => ({ status, count: lanes.reduce((sum, lane) => sum + lane.cells[at]!.rows.length, 0) }));
+
+  const firstOpen = workflow.statuses.find((status) => !status.archive)?.name;
+  const expanded = new Set(rows.filter((row) => row.status === firstOpen).map((row) => laneOfRow.get(row)!));
+  if (expanded.size === 0 && keys.length > 0) expanded.add(keys[0]!);
+
+  const laneOptions =
+    group === null
+      ? []
+      : [...listed, ...picked.filter((key) => !listed.includes(key))].map((key) => ({ key, label: label(key), count: stats.get(key)?.found ?? 0 }));
+
+  return { columns, lanes, rows, total, cards, hidden: foundCards.filter(({ row }) => !laneOfRow.has(row)).length, laneOptions, picked, expanded };
 }
 
-export const shownRows = ({ rows, cap }: BoardCell): readonly Row[] => (rows.length > cap ? rows.slice(0, cap) : rows);
+export const shownRows = ({ rows, cap }: BoardCell, more = false): readonly Row[] => (!more && rows.length > cap ? rows.slice(0, cap) : rows);
+
+/**
+ * Where the lanes of a grouped board stand, in rem from the top of the scrolled content: under `start`, each head, then for an open
+ * lane its cells, as high as the longest one. `cards` is where the first card of a lane starts, `height` how high its cells are.
+ */
+export function laneLayout(lanes: readonly { open: boolean; cells: readonly { shown: number; foot: boolean }[] }[], start: number): { cards: number; height: number }[] {
+  let top = start;
+  return lanes.map(({ open, cells }) => {
+    const height = open ? CELL_PAD + Math.max(0, ...cells.map((cell) => cell.shown * PITCH + (cell.foot ? FOOT : 0))) : 0;
+    const cards = top + LANE_HEAD + CELL_PAD;
+    top += LANE_HEAD + height + LANE_GAP;
+    return { cards, height };
+  });
+}
 
 /**
  * The cards `[first, end)` of a cell that are drawn: those of the scroll box's view and two more on each side. `top` is where the

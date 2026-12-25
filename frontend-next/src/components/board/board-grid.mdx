@@ -26,14 +26,14 @@ flowchart LR
   BoardGrid["BoardGrid (Molecule)"]:::self
   BoardCard["BoardCard (Molecule)"]
   BoardCard -->|"placed=true"| BoardGrid
-  Button["Button (Atom)"]
-  Button -->|"appearance=link"| BoardGrid
+  BoardFoot["BoardFoot (Molecule)"]
+  BoardFoot --> BoardGrid
   GroupLabel["GroupLabel (Molecule)"]
   GroupLabel --> BoardGrid
+  LaneHead["LaneHead (Molecule)"]
+  LaneHead --> BoardGrid
   StatusLabel["StatusLabel (Molecule)"]
   StatusLabel -->|"decorative=true"| BoardGrid
-  Text["Text (Atom)"]
-  Text -->|"variant=meta"| BoardGrid
   ItemBoard["ItemBoard (Organism)"]
   BoardGrid --> ItemBoard
   classDef self stroke-width:3px
@@ -49,7 +49,19 @@ A card that goes to another column or lane is a new node: when it had the focus 
 
 ## Variants
 
-None.
+### Lanes
+
+#### Purpose
+
+"Group by" a container type, priority or type.
+
+#### Preview
+
+<Canvas of={Stories.varLanes} />
+
+#### Decisions & Information
+
+A lane starts open when it has a card in the first status that is not finished, else only the first one; the first fold by a person takes this over, and a search opens all lanes. A finished cell shows 3 cards and "N more", which opens this cell only.
 
 ## States
 
@@ -118,6 +130,10 @@ A region “Board”; each cell is a list named by status and count, and each ca
 A finished column that is cut ends with “20 of N, newest first” and the way to all of them.
 
 <Canvas of={Stories.interactionShowAll} />
+
+On a lane head left and right fold and unfold, Enter and Space too; the arrows go from a head into its lane and back.
+
+<Canvas of={Stories.interactionLanes} />
 
 ## Properties
 

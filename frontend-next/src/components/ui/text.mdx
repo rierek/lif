@@ -30,10 +30,8 @@ flowchart LR
   Text -->|"variant=body, tone=danger, variant=label"| Alert
   BoardCard["BoardCard (Molecule)"]
   Text -->|"variant=id, tone=dim, variant=meta"| BoardCard
-  BoardGrid["BoardGrid (Molecule)"]
-  Text -->|"variant=meta"| BoardGrid
-  BoardList["BoardList (Molecule)"]
-  Text -->|"variant=meta"| BoardList
+  BoardFoot["BoardFoot (Molecule)"]
+  Text -->|"variant=meta"| BoardFoot
   BulkLinkMenu["BulkLinkMenu (Molecule)"]
   Text -->|"variant=meta, variant=id, tone=dim"| BulkLinkMenu
   BulkPanel["BulkPanel (Molecule)"]
@@ -100,6 +98,8 @@ flowchart LR
   Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
   ItemWaves["ItemWaves (Organism)"]
   Text -->|"variant=title, truncate=true, variant=body"| ItemWaves
+  LaneHead["LaneHead (Molecule)"]
+  Text -->|"variant=label, truncate=true, variant=description"| LaneHead
   PaletteFlow["PaletteFlow (Page)"]
   Text -->|"variant=meta"| PaletteFlow
   PaletteItem["PaletteItem (Page)"]

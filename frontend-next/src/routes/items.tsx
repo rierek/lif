@@ -3,6 +3,7 @@ import { CircleQuestionMark, Plus } from 'lucide-react';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
+import type { BoardCount } from '@/routes/board-view';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
 import { findColumns } from '@/components/find/find-columns';
@@ -45,6 +46,7 @@ const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.d
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));
 const BoardView = lazyPart(() => import('@/routes/board-view').then((m) => m.default));
+const LaneMenu = lazyPart(() => import('@/components/board/lane-menu').then((m) => m.LaneMenu));
 
 const NONE: ReadonlySet<string> = new Set();
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
@@ -113,7 +115,7 @@ export function ItemsPage() {
   const found = useFound(useMemo(() => toItemFilter(waves ? { ...state, scope: null } : state), [state, waves]), waves);
   // The toolbar counts what the view shows. The tree reports its own count (it drops the types the roadmap hides and, with Hide done,
   // the done work); until it has, or in List, the count is that of the search and filters.
-  const [counted, setCounted] = useState<(RoadmapCount & { redundant?: number }) | null>(null);
+  const [counted, setCounted] = useState<(RoadmapCount & { redundant?: number; group?: BoardCount['group']; lanes?: BoardCount['lanes'] }) | null>(null);
   const count = (!list && counted) || { rows: found.rows, total: all.size };
   const blocked = useBlockedIds();
   const blocking = useMemo(() => blockingIds([...all.values()], (status) => workflow.status(status).archive), [all, workflow]);
@@ -237,9 +239,20 @@ export function ItemsPage() {
             defaultOrder={roadmap ? ROADMAP_ORDER : LIST_ORDER}
             relevance={!roadmap && !board && state.search.trim() !== ''}
             error={found.error}
-            views={<ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />}
+            views={
+              <>
+                <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />
+                {board && counted?.lanes && (
+                  <Suspense fallback={null}>
+                    <LaneMenu {...counted.lanes} phone={!sheet.desk} onPick={(lanes) => setSettings({ lanes })} />
+                  </Suspense>
+                )}
+              </>
+            }
             settings={
               <ViewSettingsMenu
+                // Another group has other lanes: the picked ones go.
+                choice={board && counted?.group ? { label: 'Group by', ...counted.group, onPick: (value) => setSettings({ group: value || null, lanes: [] }) } : undefined}
                 columns={
                   list
                     ? { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }

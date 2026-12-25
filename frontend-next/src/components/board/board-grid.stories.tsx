@@ -9,7 +9,7 @@ import { itemActions } from '@/lib/interactions';
 import { startLiveStore } from '@/lib/live';
 import type { Row } from '@/lib/live-store';
 import { useWorkflow } from '@/lib/workflow';
-import { boardRows, boardStatus } from '@/testing/board';
+import { boardGroup, boardRows, boardStatus } from '@/testing/board';
 import { reset } from '@/testing/fake-client';
 import { BoardGrid, type BoardGridProps } from './board-grid';
 
@@ -19,21 +19,32 @@ const titles = new Map(boardRows.map((row) => [row.id, row.title]));
 const waits = boardRows.find((row) => row.id === 'bd-t14')!;
 const many: Row[] = [...boardRows, ...Array.from({ length: 2000 }, (_, i) => ({ ...waits, id: `bd-n${i}`, parentId: null, title: `Bulk card ${String(i).padStart(4, '0')}` }))];
 
-/** The grid on the sample rows (`parameters.rows`), with the columns and cards the board computes. */
-function Stateful({ rows, connection, ...props }: Omit<BoardGridProps, 'columns' | 'lanes' | 'menu'> & { rows: readonly Row[]; connection: ConnectionState }) {
+/** The grid on the sample rows (`parameters.rows`) grouped by `parameters.group`, with the columns and lanes the board computes. */
+function Stateful({ rows, group, connection, ...props }: Omit<BoardGridProps, 'columns' | 'lanes' | 'menu' | 'expanded'> & { rows: readonly Row[]; group: string | null; connection: ConnectionState }) {
   const workflow = useWorkflow();
-  const board = useMemo(() => buildBoard(new Map(rows.map((row) => [row.id, row])), rows, workflow, { containers: false, hiddenColumns: [] }), [rows, workflow]);
-  return <BoardGrid {...props} columns={board.columns} lanes={board.lanes} menu={(row) => itemActions(row.id, { open, edit: fn(), remove: fn(), connection })} />;
+  const board = useMemo(
+    () => buildBoard(new Map(rows.map((row) => [row.id, row])), rows, workflow, { containers: false, hiddenColumns: [], group, lanes: [], filtering: false }),
+    [rows, workflow, group]
+  );
+  return <BoardGrid {...props} columns={board.columns} lanes={board.lanes} expanded={board.expanded} menu={(row) => itemActions(row.id, { open, edit: fn(), remove: fn(), connection })} />;
 }
 
 const meta = {
   title: 'Molecules/BoardGrid',
   component: BoardGrid,
   parameters: { layout: 'padded' },
-  args: { columns: [], lanes: [], parentOf: (row: Row) => titles.get(row.parentId ?? ''), menu: () => [], openId: null, onOpen: fn(), onShowAll: fn(), onEscape: fn(() => false) },
-  // `parameters.rows` and `parameters.connection`: the sample rows of the Board and a live connection by default.
-  render: function Render({ columns: _c, lanes: _l, menu: _m, ...args }, { parameters }) {
-    return <Stateful {...args} rows={(parameters.rows as Row[] | undefined) ?? boardRows} connection={(parameters.connection as ConnectionState | undefined) ?? 'live'} />;
+  args: { columns: [], lanes: [], parentOf: (row: Row) => titles.get(row.parentId ?? ''), menu: () => [], openId: null, onOpen: fn(), onShowAll: fn(), expanded: new Set<string>(), locked: false, onEscape: fn(() => false) },
+  // `parameters.rows`, `parameters.group` and `parameters.connection`: the sample rows of the Board, no groups and a live
+  // connection by default.
+  render: function Render({ columns: _c, lanes: _l, menu: _m, expanded: _e, ...args }, { parameters }) {
+    return (
+      <Stateful
+        {...args}
+        rows={(parameters.rows as Row[] | undefined) ?? boardRows}
+        group={(parameters.group as string | undefined) ?? null}
+        connection={(parameters.connection as ConnectionState | undefined) ?? 'live'}
+      />
+    );
   },
   beforeEach: () => {
     reset(boardRows);
@@ -55,6 +66,18 @@ export const Default: Story = {
     await expect(canvas.getByRole('region', { name: 'Board' })).toBeInTheDocument();
     await expect(canvas.getByRole('list', { name: 'completed, 26 cards' })).toBeInTheDocument();
     await expect(canvas.getByText('20 of 26, newest first')).toBeInTheDocument();
+  }
+};
+
+/** Lanes by epic: the epic with work under way is open, each head shows status, progress and the menu of the epic. */
+export const varLanes: Story = {
+  parameters: { group: boardGroup.epic },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: /^Board view, \d+ cards$/ })).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByRole('button', { name: /^Release notes, \d+ cards$/ })).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.getByRole('button', { name: 'Actions for Board view' })).toBeInTheDocument();
+    await expect(canvas.getByRole('progressbar', { name: /^Board view: \d+ of \d+ done$/ })).toBeInTheDocument();
   }
 };
 
@@ -127,6 +150,33 @@ export const interactionKeys: Story = {
     await expect(document.activeElement).toHaveAccessibleName(/, draft, /);
     await userEvent.keyboard('{ArrowLeft}');
     await expect(document.activeElement).toHaveAccessibleName(/, todo, /);
+  }
+};
+
+/** A lane head takes the keys: left and right fold and unfold, down goes into the lane. A finished cell opens with "N more". */
+export const interactionLanes: Story = {
+  parameters: { group: boardGroup.epic },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const head = canvas.getByRole('button', { name: /^Board view, / });
+    head.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await expect(head).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(head).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.keyboard('{Enter}');
+    await expect(head).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{Enter}{ArrowDown}');
+    await expect(document.activeElement!.closest('li')).not.toBeNull();
+    await userEvent.keyboard('{ArrowUp}');
+    await expect(head).toHaveFocus();
+    const done = canvas.getByRole('list', { name: new RegExp(`^${boardStatus.completed} in “Board view”, `) });
+    const total = Number(done.getAttribute('aria-label')!.match(/(\d+) cards$/)![1]);
+    await expect(cardsIn(done)).toHaveLength(3);
+    await userEvent.click(canvas.getByRole('button', { name: `${total - 3} more` }));
+    await expect(within(done).getAllByRole('listitem')[0]).toHaveAttribute('aria-setsize', String(total));
+    await userEvent.click(canvas.getByRole('button', { name: 'Show fewer' }));
+    await expect(cardsIn(done)).toHaveLength(3);
   }
 };
 

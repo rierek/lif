@@ -16,7 +16,7 @@ import { arrived } from '@/lib/arrived';
 import { closeStep } from '@/lib/history';
 import { fetchItemIds } from '@/lib/item-ids';
 import { searchItems } from '@/lib/item-refs';
-import { isCard } from '@/lib/board';
+import { groupingOf, isCard, laneKeyOf } from '@/lib/board';
 import { addNotice } from '@/lib/notices';
 import type { NewItemStart } from '@/lib/new-item';
 import { newItemStart, openForm } from '@/lib/start-new-item';
@@ -42,7 +42,7 @@ export type ItemCreateProps = {
  * the entry of the form becomes the entry of the new item, or of the next form ("Create another"): Back never opens a filled form again. The items page loads it with the first
  * new item.
  */
-export default function ItemCreate({ sheet, state, page: { view, containers, hiddenColumns } }: ItemCreateProps) {
+export default function ItemCreate({ sheet, state, page: { view, containers, hiddenColumns, group, lanes } }: ItemCreateProps) {
   const { desk: docked, dock, expanded, setExpanded: onExpandedChange } = sheet;
   const { parent } = useSearch({ strict: false }) as { parent?: string };
   const router = useRouter();
@@ -91,10 +91,14 @@ export default function ItemCreate({ sheet, state, page: { view, containers, hid
     }
     await openItem(made.id);
     // Told only when the list does not show it.
+    const grouping = groupingOf(group, workflow);
     let hidden =
       (view === 'roadmap' && !workflow.type(made.type).roadmap) ||
       (view === 'waves' && made.parentId !== state.scope) ||
-      (view === 'board' && (!isCard(made, workflow, { containers }) || hiddenColumns.includes(made.status)));
+      (view === 'board' &&
+        (!isCard(made, workflow, { containers, group: grouping }) ||
+          hiddenColumns.includes(made.status) ||
+          (lanes.length > 0 && grouping !== null && !lanes.includes(laneKeyOf(made, rows, grouping, workflow)))));
     if (!hidden && isFiltered(state)) {
       const ids = await fetchItemIds(toItemFilter(state) ?? {}).catch(() => null);
       hidden = ids !== null && !ids.includes(made.id);

@@ -26,12 +26,12 @@ flowchart LR
   BoardList["BoardList (Molecule)"]:::self
   BoardCard["BoardCard (Molecule)"]
   BoardCard -->|"tabbable=true"| BoardList
-  Button["Button (Atom)"]
-  Button -->|"appearance=link"| BoardList
+  BoardFoot["BoardFoot (Molecule)"]
+  BoardFoot --> BoardList
+  Section["Section (Molecule)"]
+  Section --> BoardList
   Stack["Stack (Layout)"]
   Stack -->|"align=start"| BoardList
-  Text["Text (Atom)"]
-  Text -->|"variant=meta"| BoardList
   ToggleGroup["ToggleGroup (Molecule)"]
   ToggleGroup -->|"label=Status"| BoardList
   ItemBoard["ItemBoard (Organism)"]
@@ -47,7 +47,19 @@ A strip of all statuses with their counts picks one and scrolls sideways; the pr
 
 ## Variants
 
-None.
+### Lanes
+
+#### Purpose
+
+A grouped board.
+
+#### Preview
+
+<Canvas of={Stories.varLanes} />
+
+#### Decisions & Information
+
+One section per lane with cards of the picked status; a phone has no lane heads and no folds. A finished cell shows 3 cards and "N more".
 
 ## States
 

@@ -14,7 +14,10 @@ const titles = new Map(boardRows.map((row) => [row.id, row.title]));
 /** The organism with the board of the sample rows. */
 function Stateful(props: ItemBoardProps) {
   const workflow = useWorkflow();
-  const board = useMemo(() => buildBoard(new Map(boardRows.map((row) => [row.id, row])), boardRows, workflow, { containers: false, hiddenColumns: [] }), [workflow]);
+  const board = useMemo(
+    () => buildBoard(new Map(boardRows.map((row) => [row.id, row])), boardRows, workflow, { containers: false, hiddenColumns: [], group: null, lanes: [], filtering: false }),
+    [workflow]
+  );
   return <ItemBoard {...props} containerTypes={workflow.types.filter((type) => type.emphasis).map((type) => type.name)} columns={board.columns} lanes={board.lanes} />;
 }
 
@@ -42,6 +45,8 @@ const meta = {
     openId: null,
     onOpen: fn(),
     onShowAll: fn(),
+    expanded: new Set<string>(),
+    locked: false,
     onEscape: fn(() => false)
   },
   render: (args) => <Stateful {...args} />

@@ -32,10 +32,8 @@ flowchart LR
   Button -->|"label=App settings"| AppSettingsMenu
   BoardCard["BoardCard (Molecule)"]
   Button -->|"appearance=link, size=small"| BoardCard
-  BoardGrid["BoardGrid (Molecule)"]
-  Button -->|"appearance=link"| BoardGrid
-  BoardList["BoardList (Molecule)"]
-  Button -->|"appearance=link"| BoardList
+  BoardFoot["BoardFoot (Molecule)"]
+  Button -->|"appearance=link"| BoardFoot
   Breadcrumb["Breadcrumb (Molecule)"]
   Button -->|"appearance=link, size=small"| Breadcrumb
   BulkPanel["BulkPanel (Molecule)"]
@@ -90,6 +88,10 @@ flowchart LR
   Button -->|"appearance=primary"| ItemsList
   ItemWaves["ItemWaves (Organism)"]
   Button -->|"appearance=outline, label=Zoom out, label=Zoom in"| ItemWaves
+  LaneHead["LaneHead (Molecule)"]
+  Button --> LaneHead
+  LaneMenu["LaneMenu (Molecule)"]
+  Button --> LaneMenu
   LoadFailed["LoadFailed (Molecule)"]
   Button -->|"appearance=outline"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]

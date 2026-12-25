@@ -78,6 +78,8 @@ describe('a saved board', () => {
     expect(sameList('view=board&containers=1', 'view=board')).toBe(false);
     expect(sameList('view=board&hidecol=draft&hidecol=todo', 'view=board&hidecol=todo&hidecol=draft')).toBe(true);
     expect(sameList('view=board&hidecol=draft', 'view=board')).toBe(false);
+    expect(sameList('view=board&group=epic&lane=b&lane=a', 'lane=a&lane=b&view=board&group=epic')).toBe(true);
+    expect(sameList('view=board&group=epic', 'view=board&group=type')).toBe(false);
   });
 });
 

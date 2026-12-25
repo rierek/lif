@@ -42,6 +42,8 @@ flowchart LR
   ItemsList --> Items
   ItemToolbar["ItemToolbar (Organism)"]
   ItemToolbar --> Items
+  LaneMenu["LaneMenu (Molecule)"]
+  LaneMenu --> Items
   PageHeader["PageHeader (Layout)"]
   PageHeader -->|"keepTitle=true"| Items
   RoadmapView["RoadmapView (Page)"]
@@ -404,6 +406,6 @@ In such a series a changed carried field asks before leaving, and a start from o
 
 - `/items?view=<…>&item=<id>`: the query string holds the data-view state, the page settings and `item`, the stack of open items (`item=<id>&item=<id>`, the first step first; one `item` is the old single link).
 - `new=1` shows the form of a new item in place of the drawers, `parent=<id>` preselects its parent. "New item" in the title line, the keys `n` and `c` and "New child" in an item menu open it; a title and a type from the command palette travel in the history entry. After "Create" the entry becomes `item=<new id>`; with "Create another" ticked it stays the form, `parent=` follows the created item, and type, priority and tags travel in the history entry.
-- Page settings: `view=roadmap`, `view=board` or `view=waves` (no value is List), `hidecol=<status>` (a hidden column, repeated) and `containers=1` for the Board, `hidedone=1`, `fold=0` and `progress=0` for the Roadmap view, `path=0` (no critical path) and `redundant=1` (redundant links drawn) for Waves. In Waves `scope` is the root of the board; each change of root or view is one Back step, a setting replaces the entry.
+- Page settings: `view=roadmap`, `view=board` or `view=waves` (no value is List), `group=<epic|feature|priority|type>`, `lane=<key>` (a picked lane, repeated: the ID of the container, the priority or type name, `none`), `hidecol=<status>` (a hidden column, repeated) and `containers=1` for the Board, `hidedone=1`, `fold=0` and `progress=0` for the Roadmap view, `path=0` (no critical path) and `redundant=1` (redundant links drawn) for Waves. In Waves `scope` is the root of the board; each change of root or view is one Back step, a setting replaces the entry.
 - In `view`: `q` the search, `f.<field>` and `x.<field>` the included and excluded values of a facet, `ready=1` the quick filter Ready (the Blocked and Blocking fields are `f.blocked=Yes` and `f.blocking=Yes`; old links with `blocked=1` or `blocking=1` still read as those), `scope` the item the list is scoped to, `sort` and `hide` against the defaults (no sort; Tags hidden, on a narrow list also Type, Blocked, Priority and ID). A state equal to the default leaves the URL clean.
 - Data: the rows of the live store (`useSnapshot`, the `ItemChanged` subscription), the workflow (statuses, types, priorities) for sections, order, lines and done work, the blocked marks of the server. The side sheet loads the item body on open.

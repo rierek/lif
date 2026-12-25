@@ -183,7 +183,7 @@ export function ItemsPage() {
   // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
   const [keepBar, setKeepBar] = useState(false);
   // Opening another view starts with no row checked.
-  const shownList = archive ? 'archive' : page.saved;
+  const shownList = problems ? 'problems' : archive ? 'archive' : page.saved;
   const [opened, setOpened] = useState(shownList);
   if (opened !== shownList) {
     setOpened(shownList);

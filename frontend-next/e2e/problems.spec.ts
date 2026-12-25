@@ -247,6 +247,18 @@ test.describe('problems page', () => {
     expect(await page.evaluate(() => Math.max(...[document.documentElement, ...document.querySelectorAll('main, [data-problems]')].map((el) => el.scrollWidth - el.clientWidth)))).toBeLessThanOrEqual(0);
   });
 
+  test('rows checked on Items are not checked on Problems', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a phone has no boxes');
+    put(lif, 'demo-a', { title: 'Build' });
+    await lif.waitCount(1);
+    await app.goto('/items');
+    await page.getByRole('row', { name: /Build/ }).getByRole('checkbox').check();
+    await expect(said(page, '1 selected')).toBeAttached();
+    await link(page).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeVisible();
+    await expect(said(page, '1 selected')).toHaveCount(0);
+  });
+
   test('a change on disk since the page read the item: nothing is written and the page says so', async ({ lif, app, page }) => {
     put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
     await lif.waitCount(1);

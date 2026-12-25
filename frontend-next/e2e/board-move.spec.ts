@@ -57,7 +57,10 @@ test.describe('desk: drag', () => {
     const id = await lif.create('Alpha', { tags: ['demo'], priority: 'high' });
     await app.goto('/items?view=board');
     const file = front(lif, id);
-    await drag(page, 'Alpha', cell(page, 'in-progress'));
+    await lift(page, 'Alpha', cell(page, 'in-progress'));
+    await expect(said(page, '“Alpha” over in-progress. Set status to in-progress')).toHaveCount(1);
+    await release(page);
+    await expect(said(page, '“Alpha” dropped on in-progress.')).toHaveCount(1);
     await expect(said(page, 'Set status of “Alpha” to in-progress.')).toBeVisible();
     await expect.poll(() => statusOf(lif, id)).toBe('in-progress');
     expect(rest(front(lif, id))).toBe(rest(file));
@@ -242,8 +245,38 @@ test.describe('desk: keys and menu', () => {
     await expect(title(page, 'Alpha')).toBeFocused();
   });
 
+  /** Opens the form of `name` from its card and types; editing covers the board, collapsed it is in reach again. */
+  async function change(page: Page, name: string) {
+    await page.getByRole('button', { name: `Actions for ${name}`, exact: true }).click();
+    await entry(page, 'Edit').click();
+    await drawer(page).getByRole('textbox', { name: 'Title' }).fill(`${name} changed`);
+    await drawer(page).getByRole('button', { name: 'Collapse' }).click();
+  }
+
+  test('an item whose form has changes takes no move', async ({ lif, app, page }) => {
+    await page.setViewportSize({ width: 2200, height: 900 });
+    const id = await lif.create('Alpha');
+    await app.goto('/items?view=board');
+    await change(page, 'Alpha');
+    await title(page, 'Alpha').focus();
+    await page.keyboard.press('Shift+ArrowRight');
+    await expect(banner(page)).toContainText('“Alpha”: Nothing was changed. Save or cancel the changes of the form first.');
+    expect(statusOf(lif, id)).toBe('todo');
+  });
+
+  test('"Archive all" is off with the reason while the form of one of its items has changes', async ({ lif, app, page }) => {
+    await page.setViewportSize({ width: 2200, height: 900 });
+    await lif.create('Bravo', { status: 'completed' });
+    await app.goto('/items?view=board');
+    await change(page, 'Bravo');
+    const all = page.getByRole('button', { name: 'Archive all 1 completed cards' });
+    await expect(all).toBeDisabled();
+    await expect(all).toHaveAttribute('title', 'Save or cancel the changes of the form first.');
+  });
+
   test('while the server is away a move is refused with the reason', async ({ lif, app, page }) => {
     await lif.create('Alpha');
+    await lif.create('Bravo', { status: 'completed' });
     await app.goto('/items?view=board');
     await expect(title(page, 'Alpha')).toBeVisible();
     await lif.stopServer();
@@ -251,6 +284,7 @@ test.describe('desk: keys and menu', () => {
     await title(page, 'Alpha').focus();
     await page.keyboard.press('Shift+ArrowRight');
     await expect(banner(page)).toContainText('“Alpha”: Nothing was changed.');
+    await expect(page.getByRole('button', { name: 'Archive all 1 completed cards' })).toBeDisabled();
     await lif.startServer();
   });
 });

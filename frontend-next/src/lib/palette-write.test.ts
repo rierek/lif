@@ -65,3 +65,10 @@ describe('palette write', () => {
     expect(moved.edit).not.toHaveBeenCalled();
   });
 });
+
+it('brings the hand order back with the former parent: the server drops it with a new one', async () => {
+  const before = { ...row, parentId: 'p', order: 'm' };
+  const w = writer();
+  await undoWrite(w, { before, patch: { parent: 'q' }, version: 'v2' }, { ...before, parentId: 'q', order: '', etag: 'v2' });
+  expect(w.edit).toHaveBeenCalledWith('a', { parent: 'p', order: 'm' });
+});

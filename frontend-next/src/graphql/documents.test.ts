@@ -23,6 +23,7 @@ const ALLOWED = {
     scrapItem: 'argument',
     deleteItem: 'argument',
     setParent: 'argument',
+    placeItem: 'argument',
     addBlocking: 'argument',
     removeBlocking: 'argument',
     addBlockedBy: 'argument',

@@ -42,6 +42,27 @@ function DropdownMenuContent({ children, align = 'end', side }: { children: Reac
   );
 }
 
+/** The label of a row, and under it the reason why it is off. */
+function ItemText({ children, tone, off, reason, reasonId }: { children: string; tone?: 'danger'; off: boolean; reason: string | undefined; reasonId: string }) {
+  return (
+    <span className="grid">
+      {/* Off, the label takes the faint colour of the row (`MENU_ROW`), so it is told apart from one that can be picked. */}
+      {off ? (
+        <span className="text-body">{children}</span>
+      ) : (
+        <Text variant="body" tone={tone}>
+          {children}
+        </Text>
+      )}
+      {reason !== undefined && (
+        <Text variant="meta" id={reasonId}>
+          {reason}
+        </Text>
+      )}
+    </span>
+  );
+}
+
 /** One action: a glyph and its label in one row, `detail` at its end. `danger` sets both in the danger colour. An action that is off shows its reason under the label. */
 function DropdownMenuItem({
   glyph,
@@ -83,21 +104,9 @@ function DropdownMenuItem({
       className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger', reason !== undefined && 'py-1')}
     >
       {glyph && <Icon glyph={glyph} size="small" />}
-      <span className="grid">
-        {/* Off, the label takes the faint colour of the row (`MENU_ROW`), so it is told apart from one that can be picked. */}
-        {disabled === undefined ? (
-          <Text variant="body" tone={appearance}>
-            {children}
-          </Text>
-        ) : (
-          <span className="text-body">{children}</span>
-        )}
-        {reason !== undefined && (
-          <Text variant="meta" id={id}>
-            {reason}
-          </Text>
-        )}
-      </span>
+      <ItemText tone={appearance} off={disabled !== undefined} reason={reason} reasonId={id}>
+        {children}
+      </ItemText>
       {detail !== undefined && (
         <span className="ml-auto pl-4">
           {disabled === undefined ? <Text variant="meta">{detail}</Text> : <span className="text-meta">{detail}</span>}
@@ -112,13 +121,23 @@ function DropdownMenuItem({
   );
 }
 
-/** A row that opens a menu of its own beside the menu (catalogue: submenu): click, Enter or the right arrow; the left arrow leaves it. */
-function DropdownMenuSub({ glyph, label, children }: { glyph?: Glyph; label: string; children: ReactNode }) {
+/** A row that opens a menu of its own beside the menu (catalogue: submenu): click, Enter or the right arrow; the left arrow leaves it. Off like an item, with its reason. */
+function DropdownMenuSub({ glyph, label, disabled, children }: { glyph?: Glyph; label: string; disabled?: string; children: ReactNode }) {
+  const id = useId();
+  const off = disabled !== undefined;
   return (
-    <Menu.SubmenuRoot>
-      <Menu.SubmenuTrigger data-slot="dropdown-menu-sub-trigger" className={cn(MENU_ROW, 'data-popup-open:bg-brand-soft')}>
+    <Menu.SubmenuRoot disabled={off}>
+      <Menu.SubmenuTrigger
+        data-slot="dropdown-menu-sub-trigger"
+        disabled={off}
+        aria-label={off ? label : undefined}
+        aria-describedby={off ? id : undefined}
+        className={cn(MENU_ROW, 'data-popup-open:bg-brand-soft', off && 'py-1')}
+      >
         {glyph && <Icon glyph={glyph} size="small" />}
-        <Text variant="body">{label}</Text>
+        <ItemText off={off} reason={disabled} reasonId={id}>
+          {label}
+        </ItemText>
         <span className="ml-auto flex pl-4">
           <Icon glyph={ChevronRight} size="small" />
         </span>

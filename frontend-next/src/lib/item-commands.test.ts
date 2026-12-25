@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { archiveItems, unarchiveItem } from './item-commands';
+import { Placement } from '@/graphql/writes/generated';
+import { archiveItems, moveItem, unarchiveItem } from './item-commands';
 import { commandsRunning, itemOffs } from './item-off';
 import type { Row } from './live-store';
-import { BatchError, NoAnswerError, type ItemChange } from './mutate';
+import { BatchError, ConflictError, NoAnswerError, type ItemChange } from './mutate';
 
-const { updateItems, state } = vi.hoisted(() => ({ updateItems: vi.fn(), state: vi.fn() }));
-vi.mock('./mutator', () => ({ mutator: { updateItems } }));
+const { updateItems, placeItem, state, store } = vi.hoisted(() => ({ updateItems: vi.fn(), placeItem: vi.fn(), state: vi.fn(), store: new Map<string, unknown>() }));
+vi.mock('./live-store', () => ({ liveStore: { getSnapshot: () => ({ rows: store }), subscribe: () => () => {} } }));
+vi.mock('./mutator', () => ({ mutator: { updateItems, placeItem } }));
 vi.mock('./client', () => ({ client: { query: () => ({ toPromise: state }) } }));
 vi.mock('./use-item-write', () => ({ itemWriter: { version: () => undefined, view: () => ({ state: 'idle' }), unsaved: () => false } }));
-vi.mock('./arrived', () => ({ arrived: async () => {}, departed: async () => {} }));
+vi.mock('./arrived', () => ({ arrived: async () => {}, departed: async () => {}, versioned: async () => {} }));
 
 const row = (id: string, title: string) => ({ id, title, etag: `${id}-v1` }) as Row;
 const alpha = row('a', 'Alpha');
@@ -93,5 +95,63 @@ describe('unarchiveItem', () => {
     answer(item);
     expect(await unarchiveItem('a', 'Alpha')).toEqual({ message });
     expect(updateItems).not.toHaveBeenCalled();
+  });
+});
+
+describe('moveItem among siblings', () => {
+  const config = { statuses: ['todo', 'done'], priorities: ['normal'], types: ['epic', 'task'], defaultPriority: 'normal' };
+  const item = (id: string, order: string, more: Partial<Row> = {}) => ({ id, title: id.toUpperCase(), status: 'todo', type: 'task', tags: [], parentId: 'p', order, etag: `${id}-v1`, ...more }) as unknown as Row;
+  /** The server gives the item the order key that puts it there, and the live list takes it over. */
+  const puts = (order: string) => async (id: string) => {
+    const now = { ...(store.get(id) as Row), order, etag: `${id}-v2` };
+    store.set(id, now);
+    return now;
+  };
+  beforeEach(() => {
+    store.clear();
+    placeItem.mockReset();
+    for (const row of [item('p', '', { parentId: null, type: 'epic', title: 'Plan' }), item('a', 'a'), item('b', 'b'), item('c', 'c'), item('x', 'a0', { status: 'done' })]) store.set(row.id, row);
+  });
+
+  it('names the new place in the parent, and Undo puts the item behind the sibling it followed, on the version of the move', async () => {
+    placeItem.mockImplementationOnce(puts('0')).mockImplementationOnce(puts('b'));
+    const said = await moveItem('b', { position: Placement.Up }, config, true);
+    expect(said.message).toBe('Moved “B” to place 1 of 3 in “Plan”.');
+    expect(placeItem).toHaveBeenLastCalledWith('b', 'b-v1', 'UP', undefined);
+    expect((await said.undo!()).message).toBe('Restored “B”.');
+    expect(placeItem).toHaveBeenLastCalledWith('b', 'b-v2', 'AFTER', 'a');
+  });
+
+  it('counts the place from the ask: a sibling that got a key with it may reach the list later', async () => {
+    store.set('b', item('b', ''));
+    store.set('c', item('c', ''));
+    placeItem.mockImplementationOnce(puts('b'));
+    expect((await moveItem('c', { position: Placement.Up }, config, true)).message).toBe('Moved “C” to place 2 of 3 in “Plan”.');
+  });
+
+  it('undoes the move of a first item with FIRST, and says where the view keeps its own order', async () => {
+    placeItem.mockImplementation(puts('d'));
+    const said = await moveItem('a', { position: Placement.Last }, config, false);
+    expect(said.message).toBe('Moved “A” to place 3 of 3 in “Plan”. This view keeps its own order.');
+    await said.undo!();
+    expect(placeItem).toHaveBeenLastCalledWith('a', 'a-v2', 'FIRST', undefined);
+  });
+
+  it.each([
+    [new ConflictError('etag'), 'Nothing was changed. “B” changed on disk. Try again.'],
+    [refused('CONFLICT', 'etag', 'a'), 'Nothing was changed. “A” changed on disk. Try again.'],
+    [new BatchError('x', 'CONFLICT', [{ id: 'b', code: 'CONFLICT', message: 'etag' }], [{ id: 'a', etag: 'a-v2' }], []), '“B” changed on disk. Try again.'],
+    [new NoAnswerError(), 'No answer from the server. The change may have been saved.']
+  ])('says why nothing moved, without Undo (%#)', async (error, message) => {
+    placeItem.mockRejectedValue(error);
+    expect(await moveItem('b', { position: Placement.Up }, config, true)).toEqual({ message });
+    expect(commandsRunning.size).toBe(0);
+  });
+
+  it('says that nothing was undone once the item changed', async () => {
+    placeItem.mockImplementationOnce(puts('0'));
+    const said = await moveItem('b', { position: Placement.Up }, config, true);
+    placeItem.mockRejectedValue(new ConflictError('etag'));
+    expect(await said.undo!()).toEqual({ message: 'Nothing was undone. “B” changed since.' });
   });
 });

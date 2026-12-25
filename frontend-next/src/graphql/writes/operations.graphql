@@ -212,3 +212,9 @@ query ItemBody($id: ID!) {
     }
   }
 }
+
+mutation PlaceItem($id: ID!, $position: Placement!, $anchorId: ID, $ifMatch: String!) {
+  placeItem(id: $id, position: $position, anchorId: $anchorId, ifMatch: $ifMatch) {
+    ...ItemRow
+  }
+}

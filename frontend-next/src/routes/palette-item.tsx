@@ -1,5 +1,5 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { Archive, ArchiveRestore, Check, CircleCheckBig, CircleDashed, CircleX, Copy, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Waves, Workflow, type LucideIcon } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUpDown, Check, CircleCheckBig, CircleDashed, CircleX, Copy, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Waves, Workflow, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { CommandPaletteRow, CommandPaletteStep } from '@/components/command-palette/command-palette';
 import { tagOptions } from '@/components/find/facet-state';
@@ -14,10 +14,13 @@ import type { ItemFilter } from '@/graphql/writes/generated';
 import { useArchivedTarget } from '@/lib/use-archived-target';
 import { WRITES_OFF } from '@/lib/connection';
 import { requestEdit } from '@/lib/edit-request';
+import { versioned } from '@/lib/arrived';
 import { heldBack } from '@/lib/held-back';
 import { allowed, ARCHIVED_REASON, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
+import { placeOff, PLACES } from '@/lib/move-actions';
+import { orderConfig, siblingGroup, siblingPlaces } from '@/lib/order';
 import { matches, shortTitle } from '@/lib/palette';
 import { undoWrite, writeItem } from '@/lib/palette-write';
 import { scopableIds } from '@/lib/scope';
@@ -32,6 +35,9 @@ import { copyRows } from './palette-copy';
 
 /** An action row and the names it is found by. */
 export type Entry = CommandPaletteRow & { other?: string };
+
+/** An ask of the flow without its opener, which is the palette's. */
+type Asked = ItemAsk extends infer One ? (One extends ItemAsk ? Omit<One, 'opener'> : never) : never;
 
 export type ItemStep = 'status' | 'type' | 'priority' | 'parent' | 'tags' | 'copy';
 
@@ -63,8 +69,10 @@ type PaletteItemProps = {
   close: () => void;
   /** Close the palette because `to` takes the person elsewhere; `focus` runs once it is there. */
   leave: (to: () => Promise<void> | void, focus?: () => void) => void;
-  /** Ask for Complete, Scrap, Delete, Archive or Unarchive: the flow of the item menus takes it. `title` names an archived item. */
-  ask: (kind: ItemAsk['kind'], id: string, title?: string) => void;
+  /** Ask for what the item menus ask: their flow takes it. */
+  ask: (asked: Asked) => void;
+  /** The palette was opened at its parent step: called once the list shows the new parent, and again after its Undo. */
+  onMoved?: (id: string) => void;
   say: (said: Said) => void;
   onItems: boolean;
   search: Record<string, unknown> & { item?: readonly string[] };
@@ -88,7 +96,7 @@ export interface PaletteItem {
 }
 
 /** The group Item of the palette: what can be done with the one item in front of the person. */
-export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, say, onItems, search, phone }: PaletteItemProps): PaletteItem {
+export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, onMoved, say, onItems, search, phone }: PaletteItemProps): PaletteItem {
   const navigate = useNavigate();
   const router = useRouter();
   const workflow = useWorkflow();
@@ -140,9 +148,16 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   const change = (row: string, patch: ItemPatch, message: string) =>
     void commit(row, patch, (written, left) => {
       if (!left) close();
+      if (onMoved) void versioned(id, written.version).then(() => onMoved(id));
       say({
         message,
-        undo: () => void undoWrite(itemWriter, written, itemWriter.version(id) === undefined ? undefined : latest.current.get(id)).then((result) => say({ message: result }))
+        undo: () =>
+          void undoWrite(itemWriter, written, itemWriter.version(id) === undefined ? undefined : latest.current.get(id)).then(async (result) => {
+            say({ message: result });
+            if (!onMoved) return;
+            await versioned(id, itemWriter.version(id)!);
+            onMoved(id);
+          })
       });
     });
 
@@ -237,13 +252,21 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         writes(row('item.parent', FIELD_GLYPH.parent, toStep('parent'), noParent ? { off: noParent } : { detail: parent?.title })),
         writes(row('item.tags', FIELD_GLYPH.tags, toStep('tags'), { detail: item.tags.join(', ') })),
         writes(row('item.edit', Pencil, edit)),
-        writes(row('item.complete', CircleCheckBig, () => leave(() => ask('complete', id)), refused('item.complete'))),
-        writes(row('item.scrap', CircleX, () => leave(() => ask('scrap', id)), refused('item.scrap'))),
+        writes(row('item.complete', CircleCheckBig, () => leave(() => ask({ kind: 'complete', id })), refused('item.complete'))),
+        writes(row('item.scrap', CircleX, () => leave(() => ask({ kind: 'scrap', id })), refused('item.scrap'))),
         row('item.copy', Copy, toStep('copy'), { keyHint: 'y' }),
         row('copy.id', Copy, copy),
-        writes(row('item.archive', Archive, () => leave(() => ask('archive', id)), refused('item.archive'))),
-        writes(row('item.delete', Trash2, () => leave(() => ask('delete', id))))
+        writes(row('item.archive', Archive, () => leave(() => ask({ kind: 'archive', ids: [id] })), refused('item.archive'))),
+        writes(row('item.delete', Trash2, () => leave(() => ask({ kind: 'delete', id }))))
       ]
+    : [];
+  const at = open && item ? siblingPlaces(siblingGroup(all, item, orderConfig(workflow))).get(id) : undefined;
+  // The four places are found by typing only: without a text the menu of the item has them.
+  const places: Entry[] = item
+    ? PLACES.map(([action, , position]) => {
+        const off = placeOff(position, at);
+        return writes(row(action, ArrowUpDown, () => leave(() => ask({ kind: 'place', id, position })), off ? { off } : undefined));
+      })
     : [];
   /** What an archived item offers: it reads, and it comes back. */
   const readOnly: Entry[] = kept
@@ -251,7 +274,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         row('go.waves', Waves, () => leave(() => showWaves(router, id), focusMain), refused('go.waves')),
         row('item.copy', Copy, toStep('copy'), { keyHint: 'y' }),
         row('copy.id', Copy, copy),
-        writes(row('item.unarchive', ArchiveRestore, () => leave(() => ask('unarchive', id, kept.title))))
+        writes(row('item.unarchive', ArchiveRestore, () => leave(() => ask({ kind: 'unarchive', id, title: kept.title }))))
       ]
     : [];
 
@@ -260,7 +283,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   else if (!subject) line = outside.line;
 
   // Without a target the group is one line; its actions are still found by name, off with the reason.
-  const listed: InteractionId[] = ['item.scope', 'go.waves', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.archive', 'item.unarchive', 'item.delete'];
+  const listed: InteractionId[] = ['item.scope', 'go.waves', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.first', 'item.up', 'item.down', 'item.last', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.archive', 'item.unarchive', 'item.delete'];
   const typedReason = target.kind === 'none' ? noItem(true) : line;
   // Off and found by its name, an action holds the active place: Enter must not run a lesser match in its stead.
   const held = (entry: Entry): Entry => (entry.off ? { ...entry, hold: true } : entry);
@@ -274,7 +297,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         ? []
         : (['status', 'type', 'priority'] as const).flatMap((field) => valuesOf(field).map((value) => valueRow(field, value, `${interaction(`item.${field}`).label}: ${value}`)));
     // The writes an archived item has no use for are still found by name, off with the reason.
-    const rows = kept ? [...readOnly, ...listed.filter((action) => !readOnly.some((entry) => entry.id === action) && action !== 'item.archive').map((action) => off(action, ARCHIVED_REASON))] : actions;
+    const rows = kept ? [...readOnly, ...listed.filter((action) => !readOnly.some((entry) => entry.id === action) && action !== 'item.archive').map((action) => off(action, ARCHIVED_REASON))] : [...actions, ...places];
     return [...rows.map(held), ...values, ...(query.length < 2 ? [] : copyRows([id], close))];
   };
 

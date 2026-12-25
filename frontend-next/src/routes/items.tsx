@@ -1,6 +1,7 @@
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { CircleQuestionMark, Plus } from 'lucide-react';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { Placement } from '@/graphql/writes/generated';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
 import type { RoadmapCount } from '@/routes/roadmap-view';
@@ -50,7 +51,7 @@ const NONE: ReadonlySet<string> = new Set();
 const SHORT_TITLE_REM = 40;
 
 // How the list is ordered while no sort key is set (`orderRows`, the roadmap's own order); a search in the list orders by relevance.
-const LIST_ORDER = 'status, manual order, priority, type, title';
+const LIST_ORDER = 'status, priority, type, title';
 const ROADMAP_ORDER = 'roadmap order';
 
 /**
@@ -129,9 +130,10 @@ export function ItemsPage() {
     setChecked(NONE);
   }
 
-  // Complete, Scrap, Delete, Archive and Unarchive: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog or writes,
-  // and offers Undo after a delete or a move.
+  // Complete, Scrap, Delete, Archive, Unarchive and the moves: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog or
+  // writes, and offers Undo after a delete or a move.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
+  const { openHelp, preloadHelp, moveToParent } = useContext(AppOverlaysContext);
   const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
   // Why an item takes no Complete, Scrap or move now (its conflict, its form with changes, a move on its way): its sheet and the flow say, the menus read it.
   const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
@@ -167,6 +169,9 @@ export function ItemsPage() {
     archive: (id: string, opener: HTMLElement | null) => setAsk({ kind: 'archive', ids: [id], opener }),
     unarchive: (id: string, opener: HTMLElement | null, title?: string) => setAsk({ kind: 'unarchive', id, title, opener }),
     create: newItem,
+    place: (id: string, position: Placement, opener: HTMLElement | null) => setAsk({ kind: 'place', id, position, opener }),
+    unparent: (id: string, opener: HTMLElement | null) => setAsk({ kind: 'unparent', id, opener }),
+    moveToParent,
     itemOff: (id: string) => offs.get(id)
   };
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
@@ -198,7 +203,6 @@ export function ItemsPage() {
     sheet.keep(count);
   };
 
-  const { openHelp, preloadHelp } = useContext(AppOverlaysContext);
   return (
     <SplitView
       docked={sheet.docked}

@@ -1,4 +1,4 @@
-import { inverseChanges } from '@/components/bulk/undo';
+import { afterPatch, inverseChanges } from '@/components/bulk/undo';
 import { FORM_FIRST } from './item-off';
 import { applyPatch, type ItemWriter } from './item-write';
 import type { ItemPatch, Row } from './live-store';
@@ -50,7 +50,7 @@ export async function writeItem(writer: ItemWriter, before: Row, patch: ItemPatc
 export async function undoWrite(writer: ItemWriter, { before, patch, version }: Written, row: Row | undefined): Promise<string> {
   const changed = `Nothing was undone. “${before.title}” changed since.`;
   if (!row || writer.version(before.id) !== version) return changed;
-  const [inverse] = inverseChanges([before], [{ ...applyPatch(before, patch), etag: version }]);
+  const [inverse] = inverseChanges([before], [afterPatch(before, patch, version)]);
   if (!inverse) return changed;
   const done = await writeItem(writer, row, inverse.patch);
   if ('version' in done) return `Restored “${before.title}”.`;

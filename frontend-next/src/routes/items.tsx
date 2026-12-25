@@ -1,5 +1,5 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { CircleQuestionMark } from 'lucide-react';
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
+import { CircleQuestionMark, Plus } from 'lucide-react';
 import { Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemAsk } from '@/routes/item-action-flow';
 import ItemsList from '@/routes/items-list';
@@ -23,15 +23,17 @@ import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { shareChecked } from '@/lib/bulk-selection';
 import { onEditRequest } from '@/lib/edit-request';
+import { startWays } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
-import { useSnapshot } from '@/lib/use-items';
+import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
+import { WRITES_OFF } from '@/lib/connection';
 
 // The side sheet and its content, the Roadmap view, the dialogs of the item menus (Complete, Scrap, Delete with its
 // Undo message) and the bulk bar (its menus, report and undo) stay out of the first load.
@@ -59,10 +61,6 @@ export function ItemsPage() {
   const sheet = useItemSheet();
   // A drawer that could not be loaded has no panel to leave: closing it gives the column back, and the next open loads anew.
   const closed = sheet.path.length === 0;
-  // The form of a new item (`?new=1`): each opening is a session of its own; the last one stays mounted while its sheet leaves.
-  const [form, setForm] = useState({ open: sheet.creating, key: 0, shown: sheet.creating });
-  if (form.open !== sheet.creating) setForm({ open: sheet.creating, key: form.key + Number(sheet.creating), shown: form.shown || sheet.creating });
-  const creating = sheet.creating || (form.shown && closed);
   useEffect(() => {
     if (!closed) return;
     const giveBack = () => {
@@ -144,21 +142,31 @@ export function ItemsPage() {
       }),
     []
   );
-  const verbs = { complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), itemOff: (id: string) => offs.get(id) };
+  // The ways to a new item: "New item" in the title line, "New child" in the menus. Off with the reason like the other writes. A narrow
+  // list shows it as "+", so that the title line keeps one row beside a changed view.
+  const router = useRouter();
+  const connection = useConnectionState();
+  const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
+  const newItem = (parent?: string) => void startWays().then((m) => m.startNewItem(router, parent));
+  const newButton = (
+    <Button appearance="primary" icon={Plus} label="New item" aria-keyshortcuts="n" disabled={writesOff !== undefined} title={writesOff} onClick={() => newItem()}>
+      {!narrow && 'New item'}
+    </Button>
+  );
+  const verbs = { complete: asking('complete'), scrap: asking('scrap'), remove: asking('delete'), create: newItem, itemOff: (id: string) => offs.get(id) };
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it. It goes when the top step changes to
   // another item (the drawer closes, another item opens).
   // Edit of another item waits until it is open: a form with changes may hold the navigation for its Discard question.
   const [editing, setEditing] = useState<string | null>(null);
   const [editNext, setEditNext] = useState<string | null>(null);
-  const top = sheet.path.at(-1) ?? null;
+  // Under the form of a new item no item is on top: an edit form there was left.
+  const top = sheet.creating ? null : (sheet.path.at(-1) ?? null);
   const [lastTop, setLastTop] = useState(top);
   if (top !== lastTop) {
     setLastTop(top);
     setEditing(top !== null && (top === editNext || top === editing) ? top : null);
     setEditNext(null);
   }
-  // The form of a new item takes the drawer: an edit form under it was left.
-  if (sheet.creating && editing !== null) setEditing(null);
   const edit = (id: string) => {
     if (id === top) return setEditing(id);
     setEditNext(id);
@@ -179,7 +187,7 @@ export function ItemsPage() {
   return (
     <SplitView
       docked={sheet.docked}
-      sideWidth={stackWidth(creating ? 1 : sheet.shown.length, sheets)}
+      sideWidth={stackWidth(sheet.shown.length, sheets)}
       expanded={sheet.expanded}
       sideLabel="Item"
       sideHeight={sheet.room}
@@ -188,8 +196,8 @@ export function ItemsPage() {
       main={
         <Stack gap={3}>
           {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
-          <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle />}>
-            <SavedViewHeader narrow={narrow} />
+          <Suspense fallback={<PageHeader title={page.saved ? '' : 'Items'} keepTitle end={newButton} />}>
+            <SavedViewHeader narrow={narrow} end={newButton} />
           </Suspense>
           <ItemToolbar
             cover={
@@ -270,20 +278,10 @@ export function ItemsPage() {
         </Stack>
       }
       side={
-        creating ? (
+        sheet.creating ? (
           <Suspense fallback={null}>
             <ItemCreate
-              key={form.key}
-              open={sheet.creating && (!sheet.desk || sheet.dock !== null)}
-              docked={sheet.desk}
-              dock={sheet.dock}
-              expanded={sheet.expanded}
-              onExpandedChange={sheet.setExpanded}
-              onClosed={() => {
-                setForm((now) => ({ ...now, shown: false }));
-                sheet.onClosed();
-              }}
-              parent={search.parent}
+              sheet={sheet}
               state={state}
               view={page.view}
             />

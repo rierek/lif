@@ -49,6 +49,7 @@ function DropdownMenuItem({
   detail,
   appearance,
   disabled,
+  keys,
   onClick
 }: {
   glyph?: Glyph;
@@ -61,6 +62,8 @@ function DropdownMenuItem({
    * its description. `true`: off with no reason line, where `detail` already says why.
    */
   disabled?: string | true;
+  /** The key that does the same outside the menu (`aria-keyshortcuts`). */
+  keys?: string;
   onClick: () => void;
 }) {
   const id = useId();
@@ -72,6 +75,7 @@ function DropdownMenuItem({
       disabled={disabled !== undefined}
       aria-label={reason === undefined ? undefined : children}
       aria-describedby={reason === undefined ? undefined : id}
+      aria-keyshortcuts={keys}
       onClick={onClick}
       className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger', reason !== undefined && 'py-1')}
     >

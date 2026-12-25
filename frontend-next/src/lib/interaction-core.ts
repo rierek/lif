@@ -22,6 +22,9 @@ export interface Interaction {
 export const CORE_INTERACTIONS = [
   { id: 'app.palette', label: 'Find an item or action', group: 'App', scope: 'app', keys: ['Mod+k', ':'] },
   { id: 'app.help', label: 'Show keys', group: 'App', scope: 'app', keys: ['?'] },
+  { id: 'item.new', label: 'New item', group: 'App', scope: 'app', keys: ['n'] },
+  // On the open item, from wherever the focus is: a key of the page, not of a row.
+  { id: 'item.create', label: 'New child', group: 'Item', scope: 'app', keys: ['c'] },
   { id: 'item.open', label: 'Open', group: 'Item', scope: 'item', keys: ['Enter'] },
   { id: 'item.scope', label: 'Scope to this item', group: 'Item', scope: 'item' },
   { id: 'item.edit', label: 'Edit', group: 'Item', scope: 'item' },
@@ -46,7 +49,7 @@ export interface ItemFacts {
 /** `true`, or why the action does not fit the item. Menus hide a refused entry; the command palette shows the reason. */
 export function allowed(id: string, { status, archived, container }: ItemFacts): true | string {
   if (id === 'item.scope' && !container) return 'This item has no children.';
-  if ((id === 'item.complete' || id === 'item.scrap') && archived) return `This item is already ${status}.`;
+  if ((id === 'item.complete' || id === 'item.scrap' || id === 'item.create') && archived) return `This item is already ${status}.`;
   return true;
 }
 
@@ -63,7 +66,7 @@ export interface ItemAction {
 }
 
 /** The actions of the item menu. */
-export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette'>;
+export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette' | 'item.new'>;
 
 /** A verb that opens a dialog: `trigger` is the menu button, where the focus returns on Cancel. */
 type Ask = (id: string, trigger: HTMLElement | null) => void;
@@ -82,6 +85,9 @@ export interface ItemActionVerbs {
   scrap?: Ask;
   /** Ask to delete the item: the host opens the delete dialog. */
   remove?: Ask;
+  /** Open the form of a new item with this one as parent. */
+  /** Pass it only when the item's type can hold another (the workflow's `childTypes`). */
+  create?: (id: string) => void;
   /** The item is in an archive status: it has no Complete and no Scrap (they would set one). */
   archived?: boolean;
   /** The connection state: a write action is off while the rows may be old or the server refuses writes. */
@@ -91,11 +97,11 @@ export interface ItemActionVerbs {
 }
 
 /**
- * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", Complete, Scrap, then Delete, the destructive one,
+ * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", Complete, Scrap, "New child", then Delete, the destructive one,
  * last (owner pick, beans-o0w9). An action the rules refuse is left out. Every write action is off with the reason while `connection`
  * forbids writes; Complete and Scrap also while `itemOff` names a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { open, edit, scope, complete, scrap, remove, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { open, edit, scope, complete, scrap, remove, create, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const closeOff = off ?? itemOff?.(id);
   // The verb `scope` is there only for an item with children; the menu shows no status name.
@@ -110,6 +116,7 @@ export function itemActions(id: string, { open, edit, scope, complete, scrap, re
   add('item.scope', scope && (() => scope(id)));
   add('item.complete', complete && ((trigger) => complete(id, trigger)), closeOff);
   add('item.scrap', scrap && ((trigger) => scrap(id, trigger)), closeOff);
+  add('item.create', create && (() => create(id)), off);
   add('item.delete', remove && ((trigger) => remove(id, trigger)), off);
   return actions;
 }

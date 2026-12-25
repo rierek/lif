@@ -664,7 +664,7 @@ test.describe('phone', () => {
     test.skip(testInfo.project.name !== 'phone', 'phone only');
   });
 
-  test('a long name wraps beside "Views", which stays at the top right; the label of the name box stands above it', async ({ page, lif, app }) => {
+  test('a long name wraps beside "Views", which stays at the top right before "New item"; the label of the name box stands above it', async ({ page, lif, app }) => {
     writeViews(lif.lifPath, [{ ...DOING, name: 'Release blockers of the web UI line' }]);
     await app.goto('/items?f.status=in-progress&saved=doing');
     const opener = button(page, 'Views');
@@ -673,7 +673,9 @@ test.describe('phone', () => {
     const views = (await opener.boundingBox())!;
     expect(views.x).toBeGreaterThanOrEqual(name.x + name.width);
     expect(views.y).toBeLessThan(name.y + 8);
-    expect(views.x + views.width).toBeGreaterThan(page.viewportSize()!.width - 24);
+    const newItem = (await button(page, 'New item').boundingBox())!;
+    expect(views.x + views.width).toBeGreaterThan(newItem.x - 24);
+    expect(newItem.x + newItem.width).toBeGreaterThan(page.viewportSize()!.width - 24);
     await (await toolbar(page).openSearch()).fill('Sv');
     await button(page, 'Save as new view').click();
     const label = (await page.getByText('Name of the new view', { exact: true }).boundingBox())!;

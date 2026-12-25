@@ -1,5 +1,5 @@
-import { useRouter } from '@tanstack/react-router';
-import { Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useRouter, useSearch } from '@tanstack/react-router';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ItemCreateForm } from '@/components/create-form/item-create-form';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { isFiltered, tagOptions } from '@/components/find/facet-state';
@@ -17,6 +17,8 @@ import { liveStore } from '@/lib/live-store';
 import { newItemStart } from '@/lib/new-item';
 import { addNotice } from '@/lib/notices';
 import { useItemCreate } from '@/lib/use-item-create';
+import { focusList } from '@/lib/use-return-focus';
+import type { useItemSheet } from '@/lib/use-item-sheet';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import type { ItemsView } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
@@ -39,33 +41,39 @@ function arrived(id: string): Promise<void> {
 }
 
 export type ItemCreateProps = {
-  /** The sheet is shown; `false` while it leaves. */
-  open: boolean;
-  docked: boolean;
-  dock: HTMLElement | null;
-  expanded: boolean;
-  onExpandedChange: (expanded: boolean) => void;
-  /** The sheet has left. */
-  onClosed: () => void;
-  /** The parent the URL preselects (`parent=`). */
-  parent: string | undefined;
+  /** The side sheets of the page; the form takes their column. */
+  sheet: Pick<ReturnType<typeof useItemSheet>, 'desk' | 'dock' | 'expanded' | 'setExpanded'>;
   /** The list behind the form: a new item its filters hide is told in the message region. */
   state: DataViewState;
   view: ItemsView;
 };
 
 /**
- * The form of a new item in the drawer (`?new=1`), at the whole width like the edit form. It holds the session of the form, so what is
- * typed stays when the sheet mounts anew (the window crosses the tablet breakpoint). After the create the entry of the form becomes the
- * entry of the new item: Back never opens a filled form again. The items page loads it with the first new item.
+ * The form of a new item in the drawer (`?new=1`, `parent=<id>` preselects its parent), at the whole width like the edit form. It holds
+ * the session of the form, so what is typed stays when the sheet mounts anew (the window crosses the tablet breakpoint). After the create
+ * the entry of the form becomes the entry of the new item: Back never opens a filled form again. The items page loads it with the first
+ * new item.
  */
-export default function ItemCreate({ open, docked, dock, expanded, onExpandedChange, onClosed, parent, state, view }: ItemCreateProps) {
+export default function ItemCreate({ sheet, state, view }: ItemCreateProps) {
+  const { desk: docked, dock, expanded, setExpanded: onExpandedChange } = sheet;
+  const { parent } = useSearch({ strict: false }) as { parent?: string };
   const router = useRouter();
   const { history } = router;
   const workflow = useWorkflow();
   const connection = useConnectionState();
   const { rows } = useSnapshot();
   const [start] = useState(() => newItemStart(history.location.state));
+  // Where the person was: the focus returns there when the form closes and no drawer takes it.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  const closing = useRef(false);
+  useEffect(
+    () => () => {
+      if (!closing.current || new URLSearchParams(history.location.search).has('item')) return;
+      // Once the column has gone: until then the list is hidden and takes no focus.
+      requestAnimationFrame(() => (opener?.isConnected && opener !== document.body ? opener.focus() : focusList(null)));
+    },
+    [history, opener]
+  );
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
   const load = useCallback((key: string) => setLoaded((prev) => new Set(prev).add(key)), []);
 
@@ -78,6 +86,7 @@ export default function ItemCreate({ open, docked, dock, expanded, onExpandedCha
   }, [docked]); // eslint-disable-line react-hooks/exhaustive-deps -- once per layout
 
   const close = () => {
+    closing.current = true;
     if (closeStep(history) === 'back') history.back();
     else void router.navigate({ to: '.', search: (prev) => ({ ...prev, new: undefined, parent: undefined }), replace: true, state: true });
   };
@@ -101,13 +110,13 @@ export default function ItemCreate({ open, docked, dock, expanded, onExpandedCha
   return (
     <>
       <SideSheet
-        open={open}
+        open={!docked || dock !== null}
         docked={docked}
         dock={dock}
         expanded={expanded}
         onExpandedChange={onExpandedChange}
         onClose={session.cancel}
-        onClosed={onClosed}
+        onClosed={() => {}}
         title={label}
         autoFocus={false}
         fill

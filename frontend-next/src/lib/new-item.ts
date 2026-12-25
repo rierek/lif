@@ -8,5 +8,8 @@ export interface NewItemStart {
   child?: boolean;
 }
 
+/** The ways to start the form, loaded with the first of them. */
+export const startWays = () => import('@/lib/start-new-item');
+
 /** The start of the form on this history entry. */
 export const newItemStart = (state: HistoryState): NewItemStart => (state as { newItem?: NewItemStart }).newItem ?? {};

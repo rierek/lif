@@ -26,7 +26,7 @@ interface ItemsListProps {
   held: boolean;
   onOpen: (id: string) => void;
   /** What the menu of a row asks of the page: Edit, Complete, Scrap, Delete. */
-  verbs: Pick<ItemActionVerbs, 'edit' | 'complete' | 'scrap' | 'remove'>;
+  verbs: Pick<ItemActionVerbs, 'edit' | 'complete' | 'scrap' | 'remove' | 'create'>;
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). */
   checked: ReadonlySet<string>;
   onCheckedChange?: (checked: ReadonlySet<string>) => void;
@@ -61,6 +61,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       open: checked.size > 0 ? onOpen : undefined,
       scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
       archived: workflow.status(row.status).archive,
+      create: workflow.type(row.type).childTypes?.length === 0 ? undefined : verbs.create,
       connection
     });
 

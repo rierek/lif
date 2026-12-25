@@ -5,8 +5,8 @@ import { useBreakpoint } from './breakpoints';
 import { closeStep, OPENED_HERE } from './history';
 
 const NONE: readonly string[] = [];
-/** Showing items takes the form of a new item away. */
-const NO_FORM = { new: undefined, parent: undefined };
+/** Showing items takes the form of a new item away (its `parent` goes with it, `stringifySearch`). */
+const NO_FORM = { new: undefined };
 
 /** The stack after an item is opened from step `from` of `path`: what stands right of `from` goes, an item already kept cuts back to it. */
 function stepInto(path: readonly string[], id: string, from: number): readonly string[] {
@@ -44,10 +44,15 @@ export function useItemSheet() {
   const [expanded, setExpanded] = useState(false);
   // The sheets load on the first open and stay mounted after it; their content keeps the last stack while the panels leave.
   const [shown, setShown] = useState(path);
-  if (path.length > 0 && path !== shown) setShown(path);
+  // The form of a new item takes the sheets away at once, and leaves at once too.
+  const stack = creating ? NONE : path.length > 0 ? path : shown;
+  if (stack !== shown) setShown(stack);
   // The column stays until the panels have left, so the sheets are not moved out of it (and re-mounted as a modal) while they exit.
   const [held, setHeld] = useState(path.length > 0 || creating);
-  if ((path.length > 0 || creating) && !held) setHeld(true);
+  const wanted = path.length > 0 || creating;
+  if (wanted && !held) setHeld(true);
+  // Nothing is left to leave: the form of a new item went.
+  else if (!wanted && held && shown.length === 0) setHeld(false);
 
   const set = (next: readonly string[]) => ({ to: '.', search: (prev: object) => ({ ...prev, item: next.length > 0 ? next : undefined, ...NO_FORM }) }) as const;
   /** The list opens an item (`openStep`). */

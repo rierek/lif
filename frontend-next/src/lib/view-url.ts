@@ -97,8 +97,9 @@ export const parseSearch = (search: string): Record<string, unknown> => {
 
 export const stringifySearch = (search: Record<string, unknown>): string => {
   const item = Array.isArray(search.item) ? search.item.map((id) => `item=${encodeURIComponent(String(id))}`) : [];
-  const form = search.new === true ? ['new=1', typeof search.parent === 'string' ? `parent=${encodeURIComponent(search.parent)}` : ''] : [];
-  const text = [typeof search.view === 'string' ? search.view : '', ...item, ...form].filter((part) => part !== '').join('&');
+  const parent = typeof search.parent === 'string' ? `&parent=${encodeURIComponent(search.parent)}` : '';
+  const form = search.new ? `new=1${parent}` : '';
+  const text = [typeof search.view === 'string' ? search.view : '', ...item, form].filter((part) => part !== '').join('&');
   return text === '' ? '' : `?${text}`;
 };
 

@@ -1,4 +1,5 @@
 import type { Page, Request } from '@playwright/test';
+import { SIZES } from '../src/lib/breakpoints';
 import { test, expect } from './app';
 import type { App } from './pages';
 
@@ -210,6 +211,148 @@ test.describe('the form of a new item', () => {
     await lif.startServer();
     await expect(create(app)).toBeEnabled({ timeout: 20_000 });
     await expect(title(app)).toHaveValue('Offline');
+  });
+});
+
+const newItem = (app: App, page: Page) => page.getByRole('button', { name: 'New item', exact: true });
+const parentOf = (app: App) => form(app).getByTestId('parent-field');
+
+test.describe('ways to start a new item', () => {
+  test('"New item" stands at the right end of the title line and opens the form; Cancel goes back and returns the focus', async ({ page, lif, app, viewport }) => {
+    await lif.create('One row');
+    await app.goto('/items');
+    await expect(app.items.row(/One row/)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const button = newItem(app, page);
+    await expect(button).toHaveAttribute('aria-keyshortcuts', 'n');
+    const box = (await button.boundingBox())!;
+    const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+    const help = (await page.getByRole('button', { name: 'Help (?)' }).boundingBox())!;
+    expect(box.x + box.width).toBeGreaterThan(viewport!.width - 48);
+    expect(Math.abs(box.y - heading.y)).toBeLessThan(12);
+    expect(box.y + box.height).toBeLessThanOrEqual(help.y);
+    if (viewport!.width < SIZES.tablet.width) expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await button.click();
+    await expect(title(app)).toBeFocused();
+    await expect(form(app)).toHaveAccessibleName('New item');
+    await page.keyboard.press('Escape');
+    await expect(form(app)).toHaveCount(0);
+    await expect(button).toBeFocused();
+    // The drawer keeps no width of the form: an item opens beside the list.
+    await app.items.select(/One row/);
+    await expect(app.items.drawerTitle('One row')).toBeVisible();
+    if (viewport!.width >= SIZES.tablet.width) await expect(app.items.row(/One row/)).toBeVisible();
+  });
+
+  test('stays reachable beside "Changed" of a saved view and while the bulk bar replaces the toolbar, also with the drawer at 1024', async ({ page, lif, app, viewport }) => {
+    test.skip(viewport!.width < SIZES.tablet.width, 'a phone has no rows to check');
+    const id = await lif.create('A rather long title of the checked item', { type: 'bug' });
+    await app.goto('/items');
+    await app.bulk.box('A rather long title of the checked item').click();
+    await expect(app.bulk.bar()).toBeVisible();
+    await expect(newItem(app, page)).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await app.goto(`/items?f.type=bug&item=${id}`);
+    await expect(page.getByRole('button', { name: 'Save view' })).toBeVisible();
+    await expect(newItem(app, page)).toBeInViewport({ ratio: 1 });
+    const button = (await newItem(app, page).boundingBox())!;
+    const save = (await page.getByRole('button', { name: 'Save view' }).boundingBox())!;
+    expect(save.x + save.width <= button.x || save.y >= button.y + button.height).toBe(true);
+  });
+
+  test('n opens the form and c opens it with the open item as parent; neither acts in a text field', async ({ page, lif, app }) => {
+    const id = await lif.create('Search box', { type: 'feature' });
+    await app.goto('/items');
+    await expect(app.items.row(/Search box/)).toBeVisible();
+    await page.keyboard.press('n');
+    await expect(form(app)).toHaveAccessibleName('New item');
+    await expect(parentOf(app)).toContainText('No parent');
+    await title(app).pressSequentially('nc');
+    await expect(title(app)).toHaveValue('nc');
+
+    await app.goto(`/items?item=${id}`);
+    await expect(app.items.drawerTitle('Search box')).toBeVisible();
+    await expect(app.items.drawerMenu()).toBeVisible();
+    await page.keyboard.press('c');
+    await expect(form(app)).toHaveAccessibleName('New child');
+    await expect(parentOf(app)).toContainText('Search box');
+    await page.keyboard.press('Escape');
+    await expect(app.items.drawerTitle('Search box')).toBeVisible();
+  });
+
+  test('"New child" stands in the drawer menu and the row menu; a type that can hold nothing has none, and c says why', async ({ page, lif, app, viewport }) => {
+    const epic = await lif.create('Sync engine', { type: 'epic' });
+    const task = await lif.create('Write the parser');
+    await app.goto(`/items?item=${epic}`);
+    await app.items.drawerMenu().click();
+    await expect(app.items.menuEntry('New child')).toHaveAttribute('aria-keyshortcuts', 'c');
+    await app.items.menuEntry('New child').click();
+    await expect(form(app)).toHaveAccessibleName('New child');
+    await expect(parentOf(app)).toContainText('Sync engine');
+    await title(app).fill('Retry');
+    await create(app).click();
+    await expect(app.items.drawerTitle('Retry')).toBeVisible();
+    expect((await itemsTitled(lif, 'Retry'))[0]).toMatchObject({ parentId: epic });
+    await page.goBack();
+    await expect(app.items.drawerTitle('Sync engine')).toBeVisible();
+
+    await app.goto(`/items?item=${task}`);
+    await app.items.drawerMenu().click();
+    await expect(app.items.menuEntry('Delete')).toBeVisible();
+    await expect(app.items.menuEntry('New child')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(app.items.drawerTitle('Write the parser')).toBeVisible();
+    await page.keyboard.press('c');
+    await expect(page.getByRole('status').filter({ hasText: 'An item of type task has no children.' })).toBeVisible();
+    await expect(form(app)).toHaveCount(0);
+
+    if (viewport!.width < SIZES.tablet.width) return;
+    await app.goto('/items');
+    await app.items.rowMenu('Sync engine').click();
+    await app.items.menuEntry('New child').click();
+    await expect(parentOf(app)).toContainText('Sync engine');
+  });
+
+  test('after a create, closing the new item leaves the list at its whole width; the drawer closes as before', async ({ page, lif, app }) => {
+    await lif.create('One row');
+    await app.goto('/items');
+    await expect(app.items.row(/One row/)).toBeVisible();
+    const width = () => app.items.table().evaluate((table) => table.getBoundingClientRect().width);
+    const whole = await width();
+    await newItem(app, page).click();
+    await title(app).fill('Made and dismissed');
+    await page.keyboard.press('Enter');
+    await expect(app.items.drawerTitle('Made and dismissed')).toBeVisible();
+    await expect(form(app)).toHaveCount(0);
+    await app.items.closeButton().click();
+    await expect(app.items.drawer()).toHaveCount(0);
+    await expect.poll(width).toBe(whole);
+  });
+
+  test('while the list is scoped to an item, "New item" and n preselect it as parent', async ({ page, lif, app }) => {
+    const epic = await lif.create('Sync engine', { type: 'epic' });
+    await lif.create('A part', { parent: epic });
+    await app.goto(`/items?scope=${epic}`);
+    await newItem(app, page).click();
+    await expect(form(app)).toHaveAccessibleName('New item');
+    await expect(parentOf(app)).toContainText('Sync engine');
+    await page.keyboard.press('Escape');
+    await expect(form(app)).toHaveCount(0);
+    await page.keyboard.press('n');
+    await expect(parentOf(app)).toContainText('Sync engine');
+  });
+
+  test('while the server is gone, "New item" is off with the reason and n says it', async ({ page, lif, app }) => {
+    await lif.create('One row');
+    await app.goto('/items');
+    await expect(app.items.row(/One row/)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(newItem(app, page)).toBeEnabled();
+    await lif.stopServer();
+    await expect(newItem(app, page)).toBeDisabled();
+    await expect(newItem(app, page)).toHaveAttribute('title', 'The list may be out of date. Changes are paused.');
+    await page.keyboard.press('n');
+    await expect(form(app)).toHaveCount(0);
   });
 });
 

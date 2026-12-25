@@ -22,8 +22,9 @@ const indexRoute = createRoute({
 const validateSearch = (search: Record<string, unknown>): ViewSearch => ({
   view: typeof search.view === 'string' && search.view !== '' ? search.view : undefined,
   item: Array.isArray(search.item) && search.item.length > 0 ? search.item.filter((id): id is string => typeof id === 'string' && id !== '') : undefined,
-  new: search.new === true ? true : undefined,
-  parent: search.new === true && typeof search.parent === 'string' ? search.parent : undefined
+  // As `parseSearch` wrote them.
+  new: search.new as ViewSearch['new'],
+  parent: search.parent as ViewSearch['parent']
 });
 
 // The view state of the items page is the query string as the data-view codec writes it, plus `item` (the open drawer) and `new` (the form

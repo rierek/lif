@@ -1,4 +1,4 @@
-import { Outlet } from '@tanstack/react-router';
+import { Outlet, useRouter } from '@tanstack/react-router';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/shell/app-shell';
 import { BottomNavigation } from '@/components/shell/bottom-navigation';
@@ -12,6 +12,7 @@ import { LoadFailedNotice } from '@/components/ui/load-failed';
 import { AppOverlaysContext, type AppOverlays } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { lazyPart } from '@/lib/lazy-part';
+import { startWays } from '@/lib/new-item';
 import { dropNotice, useNotices } from '@/lib/notices';
 import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 import { dialogOpen, useShortcuts } from '@/lib/use-shortcuts';
@@ -43,6 +44,7 @@ export function Root() {
   const navigation = useNavigationCollapsed(variant);
   // Once opened (`false` then, not `undefined`), the dialog stays mounted: it animates out and gives the focus back.
   const [help, setHelp] = useState<boolean>();
+  const router = useRouter();
   const overlays = useMemo<AppOverlays>(() => ({ openHelp: () => setHelp(true), preloadHelp: () => void loadHelp() }), []);
   // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
   const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null } | null>(null);
@@ -82,8 +84,13 @@ export function Root() {
     window.addEventListener('keydown', keep, true);
     return () => window.removeEventListener('keydown', keep, true);
   }, [palette?.open]);
+  /** Neither the palette nor a question is in the way. */
+  const free = () => !palette?.open && !dialogOpen();
+  const start = ({ key }: KeyboardEvent) => free() && void startWays().then((m) => m.startByKey(router, key));
   useShortcuts({
-    'app.help': () => !palette?.open && !dialogOpen() && overlays.openHelp(),
+    'app.help': () => free() && overlays.openHelp(),
+    'item.new': start,
+    'item.create': start,
     // Pressed again it closes; `:` only opens. While another dialog asks something, nothing happens, in the browser neither.
     'app.palette': (event) => {
       if (palette?.open) {

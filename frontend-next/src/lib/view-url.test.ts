@@ -95,6 +95,14 @@ describe('view URL', () => {
     expect(stringifySearch({ item: ['x y'] })).toBe('?item=x%20y');
   });
 
+  it('keeps the form of a new item beside the view and the drawers', () => {
+    const search = parseSearch('?f.status=todo&item=a&new=1&parent=a');
+    expect(search).toEqual({ view: 'f.status=todo', item: ['a'], new: true, parent: 'a' });
+    expect(stringifySearch(search)).toBe('?f.status=todo&item=a&new=1&parent=a');
+    // A parent without the form is nothing.
+    expect(stringifySearch({ parent: 'a' })).toBe('');
+  });
+
   it('holds the stack of drawers as repeated item parameters, the first step first', () => {
     const search = parseSearch('?item=a1&q=x&item=b%202&item=&item=%E0%A4%A&item=c3');
     expect(search).toEqual({ view: 'q=x', item: ['a1', 'b 2', 'c3'] });

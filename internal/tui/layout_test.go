@@ -95,16 +95,26 @@ func TestLayoutRendersFilterBarAndDetailPerLayout(t *testing.T) {
 	}
 }
 
+// TestLayoutFitsOuterFrame guards QA-12: every layout mode at the smallest
+// supported terminal keeps the whole outer frame on screen.
 func TestLayoutFitsOuterFrame(t *testing.T) {
 	for _, l := range cycleOrder {
-		for name, m := range layoutModels(t, l) {
-			lines := strings.Split(m.View(), "\n")
-			if len(lines) > layoutH {
-				t.Fatalf("%s layout %v: View() has %d lines, want <= %d", name, l, len(lines), layoutH)
+		models := layoutModels(t, l)
+		flat := models["roadmap"]
+		flat.flatView = true
+		models["flat"] = flat
+		for name, m := range models {
+			m = step(t, m, tea.WindowSizeMsg{Width: fitW, Height: fitH})
+			lines := strings.Split(ansi.Strip(m.View()), "\n")
+			if len(lines) != fitH {
+				t.Fatalf("%s layout %v: View() has %d lines, want %d", name, l, len(lines), fitH)
+			}
+			if !strings.HasPrefix(lines[0], "╭") || !strings.HasPrefix(lines[fitH-1], "╰") {
+				t.Errorf("%s layout %v: outer border cut: %q ... %q", name, l, lines[0], lines[fitH-1])
 			}
 			for i, line := range lines {
-				if w := lipgloss.Width(line); w > layoutW {
-					t.Fatalf("%s layout %v: line %d width = %d, want <= %d", name, l, i, w, layoutW)
+				if w := lipgloss.Width(line); w > fitW {
+					t.Errorf("%s layout %v: line %d width = %d, want <= %d", name, l, i, w, fitW)
 				}
 			}
 		}

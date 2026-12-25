@@ -35,7 +35,7 @@ export interface Problem {
   sentence: Part[];
   /** A second line under the sentence: the words of the reader of a file. */
   detail?: string;
-  /** Missing: no button, such as where the way out is a palette step this build lacks. */
+  /** Missing: no button. */
   way?: Way;
 }
 

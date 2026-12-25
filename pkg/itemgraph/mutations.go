@@ -311,28 +311,43 @@ func (r *CoreResolver) updateItem(ctx context.Context, id string, input model.Up
 	if err != nil {
 		return nil, err
 	}
-	prev, b, reslug := p.prev, p.b, p.reslug
+	return r.writeUpdate(p.prev, p.b, input.IfMatch, r.removedEdges(p.b.ID, input), skip, p.reslug, withInputExtras(input.SetExtra, input.UnsetExtra, opts))
+}
 
+// writeUpdate is the one write of an update that takes prev to b, for
+// updateItem, setParent and the four link mutations, so that all of them run
+// the same gates and hooks: gate, write under ifMatch, the slug rename when
+// reslug, removal of removed from the files of the other items (except those
+// in skip), after hooks.
+func (r *CoreResolver) writeUpdate(prev, b *item.Item, ifMatch *string, removed []itemcore.BlockingEdge, skip map[string]bool, reslug bool, opts []itemcore.UpdateOption) (*item.Item, error) {
 	// All input is applied and nothing is written yet: the gate point.
-	opts, err = r.beforeUpdate(prev, b, input.IfMatch, withInputExtras(input.SetExtra, input.UnsetExtra, opts))
+	gateRan, err := r.gate(prev, b, ifMatch, opts)
 	if err != nil {
 		return nil, err
 	}
 
 	// ETag validation now happens inside Update() under write lock.
 	// If the item is linked to a worktree, Core auto-routes the write there.
-	if err := r.Core.Update(b, input.IfMatch, opts...); err != nil {
+	if err := r.Core.Update(b, ifMatch, opts...); err != nil {
+		// A gate task that wrote its own item fails the write for good: a retry
+		// would run it, and let it write, again. A write of this process is not
+		// the task's, so that one is retried, gates included.
+		var mismatch *itemcore.ETagMismatchError
+		if gateRan && errors.As(err, &mismatch) && r.Core.WrittenElsewhere(prev) {
+			mismatch.Implicit = false
+		}
 		return nil, err
 	}
 
 	// The link is gone from this item's file; remove it from the other file
 	// that declares it, in the same call.
-	edgeErr := r.removeOtherSides(b.ID, r.removedEdges(b.ID, input), skip)
+	edgeErr := r.removeOtherSides(b.ID, removed, skip)
 
 	var renameErr error
 	if reslug {
 		renameErr = r.renameToTitleSlug(b)
 	}
+
 	// The write is on disk even when the rename failed: the after hooks fire
 	// exactly once either way, and the rename error is returned after them.
 	ran := r.afterUpdate(prev, b)
@@ -461,16 +476,7 @@ func (r *CoreResolver) setParent(ctx context.Context, id string, parentID *strin
 	}
 
 	b.Parent = newParent
-	opts, err := r.beforeUpdate(prev, b, ifMatch, nil)
-	if err != nil {
-		return nil, err
-	}
-	// ETag validation now happens inside Update() under write lock
-	if err := r.Core.Update(b, ifMatch, opts...); err != nil {
-		return nil, err
-	}
-	ran := r.afterUpdate(prev, b)
-	return r.refreshed(b, ran), nil
+	return r.writeUpdate(prev, b, ifMatch, nil, nil, false, nil)
 }
 
 // AddBlocking adds a blocking relationship.
@@ -500,15 +506,13 @@ func (r *CoreResolver) addBlocking(ctx context.Context, id string, targetID stri
 	if cycle := r.Core.DetectCycle(b, "blocking", normalizedTargetID); cycle != nil {
 		return nil, cycleError("would create cycle", cycle)
 	}
-	if err := r.refuseDeclaredByOther(b, b.ID, normalizedTargetID); err != nil {
+	if err := r.refuseExisting(b.ID, normalizedTargetID); err != nil {
 		return nil, err
 	}
 
+	prev := b.Clone()
 	b.AddBlocking(normalizedTargetID)
-	if err := r.Core.Update(b, ifMatch); err != nil {
-		return nil, err
-	}
-	return b, nil
+	return r.writeUpdate(prev, b, ifMatch, nil, nil, false, nil)
 }
 
 // RemoveBlocking removes a blocking relationship.
@@ -524,14 +528,9 @@ func (r *CoreResolver) removeBlocking(ctx context.Context, id string, targetID s
 
 	normalizedTargetID, _ := r.Core.NormalizeID(targetID)
 
+	prev := b.Clone()
 	b.RemoveBlocking(normalizedTargetID)
-	if err := r.Core.Update(b, ifMatch); err != nil {
-		return nil, err
-	}
-	if err := r.removeOtherSides(b.ID, []itemcore.BlockingEdge{{Blocker: b.ID, Waiting: normalizedTargetID}}, nil); err != nil {
-		return nil, err
-	}
-	return b, nil
+	return r.writeUpdate(prev, b, ifMatch, []itemcore.BlockingEdge{{Blocker: b.ID, Waiting: normalizedTargetID}}, nil, false, nil)
 }
 
 // AddBlockedBy adds a blocked-by relationship.
@@ -560,15 +559,13 @@ func (r *CoreResolver) addBlockedBy(ctx context.Context, id string, targetID str
 	if cycle := r.Core.DetectCycle(b, "blocked_by", normalizedTargetID); cycle != nil {
 		return nil, cycleError("would create cycle", cycle)
 	}
-	if err := r.refuseDeclaredByOther(b, normalizedTargetID, b.ID); err != nil {
+	if err := r.refuseExisting(normalizedTargetID, b.ID); err != nil {
 		return nil, err
 	}
 
+	prev := b.Clone()
 	b.AddBlockedBy(normalizedTargetID)
-	if err := r.Core.Update(b, ifMatch); err != nil {
-		return nil, err
-	}
-	return b, nil
+	return r.writeUpdate(prev, b, ifMatch, nil, nil, false, nil)
 }
 
 // RemoveBlockedBy removes a blocked-by relationship.
@@ -584,14 +581,9 @@ func (r *CoreResolver) removeBlockedBy(ctx context.Context, id string, targetID 
 
 	normalizedTargetID, _ := r.Core.NormalizeID(targetID)
 
+	prev := b.Clone()
 	b.RemoveBlockedBy(normalizedTargetID)
-	if err := r.Core.Update(b, ifMatch); err != nil {
-		return nil, err
-	}
-	if err := r.removeOtherSides(b.ID, []itemcore.BlockingEdge{{Blocker: normalizedTargetID, Waiting: b.ID}}, nil); err != nil {
-		return nil, err
-	}
-	return b, nil
+	return r.writeUpdate(prev, b, ifMatch, []itemcore.BlockingEdge{{Blocker: normalizedTargetID, Waiting: b.ID}}, nil, false, nil)
 }
 
 // ArchiveItem archives an item.
@@ -604,13 +596,17 @@ func (r *CoreResolver) ArchiveItem(ctx context.Context, id string) (bool, error)
 
 // retryStale runs write, which reads the item, applies a change and writes it.
 // A write without an If-Match fails with an implicit ETagMismatchError when
-// another process wrote the item after this one loaded it; write then runs
-// again on the item reloaded from disk, so neither change is lost. A caller's
-// own If-Match is never retried. After a hook ran, the item is reloaded first:
-// the hook task may have written it through another process.
+// another write, of this or another process, replaced the item after it was
+// read; write then runs again on the item reloaded from disk, so neither change
+// is lost. A caller's own If-Match is never retried. After a hook ran, the item
+// is reloaded first: the hook task may have written it through another process.
 func (r *CoreResolver) retryStale(id string, ifMatch *string, write func() (*item.Item, error)) (*item.Item, error) {
 	if ifMatch != nil && *ifMatch != "" {
 		return write()
+	}
+	// ReloadItem knows full IDs only; with a short one it loads the whole store.
+	if full, ok := r.Core.NormalizeID(id); ok {
+		id = full
 	}
 	if r.hooksRan.Load() {
 		if err := r.Core.ReloadItem(id); err != nil && !errors.Is(err, itemcore.ErrNotFound) {
@@ -620,8 +616,11 @@ func (r *CoreResolver) retryStale(id string, ifMatch *string, write func() (*ite
 	for attempt := 0; ; attempt++ {
 		b, err := write()
 		var mismatch *itemcore.ETagMismatchError
-		if !errors.As(err, &mismatch) || !mismatch.Implicit || attempt >= staleRetries {
+		if !errors.As(err, &mismatch) || !mismatch.Implicit {
 			return b, err
+		}
+		if attempt == staleRetries {
+			return nil, fmt.Errorf("%s kept changing while it was written, gave up after %d attempts: %w", id, attempt+1, err)
 		}
 		if err := r.Core.ReloadItem(id); err != nil {
 			return nil, err
@@ -629,6 +628,8 @@ func (r *CoreResolver) retryStale(id string, ifMatch *string, write func() (*ite
 	}
 }
 
-// staleRetries bounds retryStale. Every failed attempt means another writer
-// succeeded in between, so the bound is the number of concurrent writers.
-const staleRetries = 100
+// staleRetries bounds retryStale, and with it how often the gates of one write
+// can run. Every failed attempt means another write succeeded in between, so it
+// is also the number of concurrent writers of one item that are all sure to get
+// through.
+const staleRetries = 20

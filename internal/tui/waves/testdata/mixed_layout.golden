@@ -1,0 +1,21 @@
+columns [[loose] [a d y] [b e x] [c] [f g]] loose true
+card a col 1 row 0 ext 0/0 redundant 1 critical false
+card b col 2 row 0 ext 0/0 redundant 0 critical true
+card c col 3 row 0 ext 0/0 redundant 1 critical true
+card d col 1 row 1 ext 1/1 redundant 0 critical true
+card e col 2 row 1 ext 0/0 redundant 0 critical false
+card f col 4 row 0 ext 0/0 redundant 0 critical true
+card g col 4 row 1 ext 0/0 redundant 0 critical true
+card loose col 0 row 0 ext 0/0 redundant 0 critical false
+card x col 2 row 2 ext 0/0 redundant 0 critical false
+card y col 1 row 2 ext 0/0 redundant 0 critical false
+edge a>b lifted false hidden false critical false
+edge a>c lifted false hidden true critical false
+edge a>e lifted false hidden false critical false
+edge b>c lifted false hidden false critical true
+edge c>f lifted false hidden false critical true
+edge c>g lifted true hidden false critical true
+edge d>c lifted false hidden false critical true
+edge e>f lifted false hidden false critical false
+edge x>y lifted true hidden true critical false
+edge y>x lifted true hidden false critical false

@@ -262,6 +262,7 @@ type ComplexityRoot struct {
 		TrashedItems          func(childComplexity int) int
 		Types                 func(childComplexity int) int
 		Views                 func(childComplexity int) int
+		Waves                 func(childComplexity int, id string) int
 		WorkspacePort         func(childComplexity int, workspaceID string) int
 		WorktreeBaseRef       func(childComplexity int) int
 		WorktreeIntegrateMode func(childComplexity int) int
@@ -314,6 +315,26 @@ type ComplexityRoot struct {
 		ID        func(childComplexity int) int
 		Title     func(childComplexity int) int
 		Type      func(childComplexity int) int
+	}
+
+	WaveEdge struct {
+		Critical func(childComplexity int) int
+		From     func(childComplexity int) int
+		Hidden   func(childComplexity int) int
+		Lifted   func(childComplexity int) int
+		To       func(childComplexity int) int
+	}
+
+	WaveNode struct {
+		Column   func(childComplexity int) int
+		Critical func(childComplexity int) int
+		Item     func(childComplexity int) int
+		Row      func(childComplexity int) int
+	}
+
+	Waves struct {
+		Edges func(childComplexity int) int
+		Nodes func(childComplexity int) int
 	}
 
 	WorkspaceStatus struct {
@@ -425,6 +446,7 @@ type QueryResolver interface {
 	ListFiles(ctx context.Context, workspaceID *string, prefix string, limit *int) ([]*model.FileEntry, error)
 	Views(ctx context.Context) (*model.SavedViews, error)
 	CopyText(ctx context.Context, ids []string, format model.CopyFormat) (string, error)
+	Waves(ctx context.Context, id string) (*model.Waves, error)
 }
 type SubscriptionResolver interface {
 	ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error)
@@ -1674,6 +1696,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.Views(childComplexity), true
+	case "Query.waves":
+		if e.ComplexityRoot.Query.Waves == nil {
+			break
+		}
+
+		args, err := ec.field_Query_waves_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.Waves(childComplexity, args["id"].(string)), true
 	case "Query.workspacePort":
 		if e.ComplexityRoot.Query.WorkspacePort == nil {
 			break
@@ -1892,6 +1925,75 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.TrashedItem.Type(childComplexity), true
+
+	case "WaveEdge.critical":
+		if e.ComplexityRoot.WaveEdge.Critical == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WaveEdge.Critical(childComplexity), true
+	case "WaveEdge.from":
+		if e.ComplexityRoot.WaveEdge.From == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WaveEdge.From(childComplexity), true
+	case "WaveEdge.hidden":
+		if e.ComplexityRoot.WaveEdge.Hidden == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WaveEdge.Hidden(childComplexity), true
+	case "WaveEdge.lifted":
+		if e.ComplexityRoot.WaveEdge.Lifted == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WaveEdge.Lifted(childComplexity), true
+	case "WaveEdge.to":
+		if e.ComplexityRoot.WaveEdge.To == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WaveEdge.To(childComplexity), true
+
+	case "WaveNode.column":
+		if e.ComplexityRoot.WaveNode.Column == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WaveNode.Column(childComplexity), true
+	case "WaveNode.critical":
+		if e.ComplexityRoot.WaveNode.Critical == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WaveNode.Critical(childComplexity), true
+	case "WaveNode.item":
+		if e.ComplexityRoot.WaveNode.Item == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WaveNode.Item(childComplexity), true
+	case "WaveNode.row":
+		if e.ComplexityRoot.WaveNode.Row == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WaveNode.Row(childComplexity), true
+
+	case "Waves.edges":
+		if e.ComplexityRoot.Waves.Edges == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Waves.Edges(childComplexity), true
+	case "Waves.nodes":
+		if e.ComplexityRoot.Waves.Nodes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Waves.Nodes(childComplexity), true
 
 	case "WorkspaceStatus.hasChanges":
 		if e.ComplexityRoot.WorkspaceStatus.HasChanges == nil {
@@ -2508,6 +2610,46 @@ func (ec *executionContext) childFields_TrashedItem(ctx context.Context, field g
 		return ec.fieldContext_TrashedItem_deletedAt(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type TrashedItem", field.Name)
+}
+
+func (ec *executionContext) childFields_WaveEdge(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "from":
+		return ec.fieldContext_WaveEdge_from(ctx, field)
+	case "to":
+		return ec.fieldContext_WaveEdge_to(ctx, field)
+	case "hidden":
+		return ec.fieldContext_WaveEdge_hidden(ctx, field)
+	case "lifted":
+		return ec.fieldContext_WaveEdge_lifted(ctx, field)
+	case "critical":
+		return ec.fieldContext_WaveEdge_critical(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type WaveEdge", field.Name)
+}
+
+func (ec *executionContext) childFields_WaveNode(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "item":
+		return ec.fieldContext_WaveNode_item(ctx, field)
+	case "column":
+		return ec.fieldContext_WaveNode_column(ctx, field)
+	case "row":
+		return ec.fieldContext_WaveNode_row(ctx, field)
+	case "critical":
+		return ec.fieldContext_WaveNode_critical(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type WaveNode", field.Name)
+}
+
+func (ec *executionContext) childFields_Waves(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "nodes":
+		return ec.fieldContext_Waves_nodes(ctx, field)
+	case "edges":
+		return ec.fieldContext_Waves_edges(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Waves", field.Name)
 }
 
 func (ec *executionContext) childFields_WorkspaceStatus(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -3657,6 +3799,20 @@ func (ec *executionContext) field_Query_listFiles_args(ctx context.Context, rawA
 		return nil, err
 	}
 	args["limit"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_waves_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (string, error) {
+			return ec.unmarshalNID2string(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
 	return args, nil
 }
 
@@ -8816,6 +8972,50 @@ func (ec *executionContext) fieldContext_Query_copyText(ctx context.Context, fie
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_waves(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_waves(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().Waves(ctx, fc.Args["id"].(string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.Waves) graphql.Marshaler {
+			return ec.marshalNWaves2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWaves(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_waves(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Waves(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_waves_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query___type(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -9626,6 +9826,286 @@ func (ec *executionContext) _TrashedItem_deletedAt(ctx context.Context, field gr
 }
 func (ec *executionContext) fieldContext_TrashedItem_deletedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("TrashedItem", field, false, false, "Time")
+}
+
+func (ec *executionContext) _WaveEdge_from(ctx context.Context, field graphql.CollectedField, obj *model.WaveEdge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WaveEdge_from(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.From, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WaveEdge_from(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WaveEdge", field, false, false, "ID")
+}
+
+func (ec *executionContext) _WaveEdge_to(ctx context.Context, field graphql.CollectedField, obj *model.WaveEdge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WaveEdge_to(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.To, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNID2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WaveEdge_to(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WaveEdge", field, false, false, "ID")
+}
+
+func (ec *executionContext) _WaveEdge_hidden(ctx context.Context, field graphql.CollectedField, obj *model.WaveEdge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WaveEdge_hidden(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Hidden, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WaveEdge_hidden(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WaveEdge", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _WaveEdge_lifted(ctx context.Context, field graphql.CollectedField, obj *model.WaveEdge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WaveEdge_lifted(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Lifted, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WaveEdge_lifted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WaveEdge", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _WaveEdge_critical(ctx context.Context, field graphql.CollectedField, obj *model.WaveEdge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WaveEdge_critical(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Critical, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WaveEdge_critical(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WaveEdge", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _WaveNode_item(ctx context.Context, field graphql.CollectedField, obj *model.WaveNode) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WaveNode_item(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Item, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *item.Item) graphql.Marshaler {
+			return ec.marshalNItem2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemᚐItem(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WaveNode_item(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "WaveNode",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Item(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _WaveNode_column(ctx context.Context, field graphql.CollectedField, obj *model.WaveNode) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WaveNode_column(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Column, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WaveNode_column(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WaveNode", field, false, false, "Int")
+}
+
+func (ec *executionContext) _WaveNode_row(ctx context.Context, field graphql.CollectedField, obj *model.WaveNode) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WaveNode_row(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Row, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WaveNode_row(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WaveNode", field, false, false, "Int")
+}
+
+func (ec *executionContext) _WaveNode_critical(ctx context.Context, field graphql.CollectedField, obj *model.WaveNode) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WaveNode_critical(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Critical, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WaveNode_critical(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WaveNode", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _Waves_nodes(ctx context.Context, field graphql.CollectedField, obj *model.Waves) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Waves_nodes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Nodes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.WaveNode) graphql.Marshaler {
+			return ec.marshalNWaveNode2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWaveNodeᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Waves_nodes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Waves",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_WaveNode(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Waves_edges(ctx context.Context, field graphql.CollectedField, obj *model.Waves) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Waves_edges(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Edges, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.WaveEdge) graphql.Marshaler {
+			return ec.marshalNWaveEdge2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWaveEdgeᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Waves_edges(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Waves",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_WaveEdge(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _WorkspaceStatus_id(ctx context.Context, field graphql.CollectedField, obj *model.WorkspaceStatus) (ret graphql.Marshaler) {
@@ -13428,6 +13908,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_copyText(ctx, field)
 				})
+		case "waves":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_waves(ctx, field)
+				})
 		case "__type":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___type(ctx, field)
@@ -13734,6 +14220,145 @@ func (ec *executionContext) _TrashedItem(ctx context.Context, sel ast.SelectionS
 			}
 		case "deletedAt":
 			out.Values[i] = ec._TrashedItem_deletedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var waveEdgeImplementors = []string{"WaveEdge"}
+
+func (ec *executionContext) _WaveEdge(ctx context.Context, sel ast.SelectionSet, obj *model.WaveEdge) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, waveEdgeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("WaveEdge")
+		case "from":
+			out.Values[i] = ec._WaveEdge_from(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "to":
+			out.Values[i] = ec._WaveEdge_to(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "hidden":
+			out.Values[i] = ec._WaveEdge_hidden(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lifted":
+			out.Values[i] = ec._WaveEdge_lifted(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "critical":
+			out.Values[i] = ec._WaveEdge_critical(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var waveNodeImplementors = []string{"WaveNode"}
+
+func (ec *executionContext) _WaveNode(ctx context.Context, sel ast.SelectionSet, obj *model.WaveNode) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, waveNodeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("WaveNode")
+		case "item":
+			out.Values[i] = ec._WaveNode_item(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "column":
+			out.Values[i] = ec._WaveNode_column(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "row":
+			out.Values[i] = ec._WaveNode_row(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "critical":
+			out.Values[i] = ec._WaveNode_critical(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var wavesImplementors = []string{"Waves"}
+
+func (ec *executionContext) _Waves(ctx context.Context, sel ast.SelectionSet, obj *model.Waves) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, wavesImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Waves")
+		case "nodes":
+			out.Values[i] = ec._Waves_nodes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "edges":
+			out.Values[i] = ec._Waves_edges(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -14977,6 +15602,62 @@ func (ec *executionContext) unmarshalNUpdateItemInput2githubᚗcomᚋrierekᚋli
 func (ec *executionContext) unmarshalNUpdateItemInput2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐUpdateItemInput(ctx context.Context, v any) (*model.UpdateItemInput, error) {
 	res, err := ec.unmarshalInputUpdateItemInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNWaveEdge2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWaveEdgeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.WaveEdge) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNWaveEdge2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWaveEdge(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNWaveEdge2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWaveEdge(ctx context.Context, sel ast.SelectionSet, v *model.WaveEdge) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "WaveEdge!")
+		return graphql.Null
+	}
+	return ec._WaveEdge(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNWaveNode2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWaveNodeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.WaveNode) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNWaveNode2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWaveNode(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNWaveNode2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWaveNode(ctx context.Context, sel ast.SelectionSet, v *model.WaveNode) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "WaveNode!")
+		return graphql.Null
+	}
+	return ec._WaveNode(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNWaves2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWaves(ctx context.Context, sel ast.SelectionSet, v *model.Waves) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "Waves!")
+		return graphql.Null
+	}
+	return ec._Waves(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNWorkspaceStatus2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐWorkspaceStatusᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.WorkspaceStatus) graphql.Marshaler {

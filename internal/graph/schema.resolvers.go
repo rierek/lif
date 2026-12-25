@@ -1100,6 +1100,11 @@ func (r *queryResolver) CopyText(ctx context.Context, ids []string, format model
 	return r.CoreResolver.CopyText(ctx, ids, format)
 }
 
+// Waves is the resolver for the waves field.
+func (r *queryResolver) Waves(ctx context.Context, id string) (*model.Waves, error) {
+	return r.CoreResolver.Waves(ctx, id)
+}
+
 // ItemChanged is the resolver for the itemChanged field.
 func (r *subscriptionResolver) ItemChanged(ctx context.Context, includeInitial *bool, includeArchived *bool) (<-chan *model.ItemChangeEvent, error) {
 	// Subscribe to item events from itemcore

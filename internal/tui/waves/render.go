@@ -11,6 +11,7 @@ import (
 
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
+	layout "github.com/rierek/lif/pkg/waves"
 )
 
 // RenderOpts is the view state Render needs on top of the Board.
@@ -34,21 +35,21 @@ type RenderOpts struct {
 // lines of at most Width cells. A marker sits on every edge of the cut with
 // cards beyond it.
 func (b *Board) Render(o RenderOpts) string {
-	if len(b.byRank) == 0 || o.Width <= 0 || o.Height <= 0 {
+	if len(b.Cards) == 0 || o.Width <= 0 || o.Height <= 0 {
 		return ""
 	}
 	cv := b.paint(o)
 	ox, oy := 0, 0
-	if f, ok := b.cards[o.Focus]; ok {
-		x := b.colX[f.col]
-		ox = min(x, max(b.colX[max(f.col-1, 0)], x+cardW-o.Width))
-		oy = min(max(y0(f.row)+cardH/2-o.Height/2, 0), max(cv.h-o.Height, 0))
+	if f, ok := b.ByID[o.Focus]; ok {
+		x := b.colX[f.Col]
+		ox = min(x, max(b.colX[max(f.Col-1, 0)], x+cardW-o.Width))
+		oy = min(max(y0(f.Row)+cardH/2-o.Height/2, 0), max(cv.h-o.Height, 0))
 	}
 	w, h := min(o.Width, cv.w-ox), min(o.Height, cv.h-oy)
 
 	var left, right, up, down bool
-	for _, c := range b.byRank {
-		x, y := b.colX[c.col], y0(c.row)
+	for _, c := range b.Cards {
+		x, y := b.colX[c.Col], y0(c.Row)
 		left, right = left || x < ox, right || x+cardW > ox+o.Width
 		up, down = up || y < oy, down || y+cardH > oy+o.Height
 	}
@@ -77,13 +78,13 @@ func (b *Board) Render(o RenderOpts) string {
 func (b *Board) paint(o RenderOpts) *canvas {
 	last := len(b.Columns) - 1
 	cv := newCanvas(b.colX[last]+cardW, b.height())
-	for i, e := range b.edges {
+	for i, e := range b.Edges {
 		if !b.drawn(i) {
 			continue
 		}
 		lvl, heavy := lvlDirect, e.From == o.Focus || e.To == o.Focus
 		switch {
-		case o.Critical && b.critEdge[i]:
+		case o.Critical && b.Edges[i].Critical:
 			lvl = lvlCritical
 		case heavy:
 			lvl = lvlFocus
@@ -102,8 +103,8 @@ func (b *Board) paint(o RenderOpts) *canvas {
 			*cv.at(x, y) = cell{r: '┊', st: sty{fg: theme.Surface}}
 		}
 	}
-	for _, c := range b.byRank {
-		cv.card(c, b.colX[c.col], o, b.critCard[c.id])
+	for _, c := range b.Cards {
+		cv.card(c, b.colX[c.Col], o, c.Critical)
 	}
 	return cv
 }
@@ -322,14 +323,14 @@ func (cv *canvas) put(x, y int, s string, st sty) int {
 
 // card draws one card: top border with status dot and type, up to three title
 // rows, bottom border with ID and the hints about edges outside the root.
-func (cv *canvas) card(c *card, x int, o RenderOpts, critical bool) {
-	y := y0(c.row)
-	muted := !data.IsOpenStatus(c.it.Status) || o.Dimmed[c.id]
+func (cv *canvas) card(c *layout.Card, x int, o RenderOpts, critical bool) {
+	y := y0(c.Row)
+	muted := !data.IsOpenStatus(c.Item.Status) || o.Dimmed[c.ID]
 	frame, text, sub := sty{fg: theme.Overlay}, sty{fg: theme.Text}, sty{fg: theme.Subtext}
 	if muted {
 		frame, text, sub = sty{fg: theme.Surface}, sty{fg: theme.Overlay}, sty{fg: theme.Surface}
 	}
-	switch c.id {
+	switch c.ID {
 	case o.Mark:
 		frame = sty{fg: theme.Teal}
 	case o.Focus:
@@ -359,28 +360,28 @@ func (cv *canvas) card(c *card, x int, o RenderOpts, critical bool) {
 
 	idSt := text
 	switch {
-	case critical && o.Critical && c.id == o.Focus:
+	case critical && o.Critical && c.ID == o.Focus:
 		idSt = sty{fg: theme.Red, bold: true}
 	case critical && o.Critical:
 		idSt = sty{fg: theme.Red}
-	case c.id == o.Focus:
+	case c.ID == o.Focus:
 		idSt = sty{fg: theme.Mauve, bold: true}
 	}
 
 	// Inside the frame: x+2 .. x+cardW-3.
 	const inner = cardW - 4
 	cv.put(x+2, y, " ", frame)
-	cv.put(x+3, y, "●", sty{fg: theme.StatusColor(c.it.Status)})
+	cv.put(x+3, y, "●", sty{fg: theme.StatusColor(c.Item.Status)})
 	cv.put(x+4, y, " ", frame)
-	if t := fit(c.it.Type, 14); t != "" {
+	if t := fit(c.Item.Type, 14); t != "" {
 		cv.put(x+cardW-3-runewidth.StringWidth(t)-1, y, " "+t+" ", sub)
 	}
 	hint := ""
-	if c.extIn > 0 {
-		hint += "◀" + strconv.Itoa(c.extIn)
+	if c.ExtIn > 0 {
+		hint += "◀" + strconv.Itoa(c.ExtIn)
 	}
-	if c.extOut > 0 {
-		hint += "▶" + strconv.Itoa(c.extOut)
+	if c.ExtOut > 0 {
+		hint += "▶" + strconv.Itoa(c.ExtOut)
 	}
 	room := inner - 2
 	if hint != "" {
@@ -388,8 +389,8 @@ func (cv *canvas) card(c *card, x int, o RenderOpts, critical bool) {
 		cv.put(x+cardW-3-hw-1, y+cardH-1, " "+hint+" ", sty{fg: theme.Overlay})
 		room -= hw + 2
 	}
-	cv.put(x+2, y+cardH-1, " "+fit(c.id, room)+" ", idSt)
-	for i, l := range wrap(c.it.Title, inner, cardH-2) {
+	cv.put(x+2, y+cardH-1, " "+fit(c.ID, room)+" ", idSt)
+	for i, l := range wrap(c.Item.Title, inner, cardH-2) {
 		cv.put(x+2, y+1+i, l, text)
 	}
 }

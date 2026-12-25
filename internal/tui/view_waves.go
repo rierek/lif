@@ -324,7 +324,7 @@ func (m model) keyWavesDetail(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // mark would close a cycle.
 func wavesNonSelectable(b *waves.Board, mark string) map[string]bool {
 	out := map[string]bool{mark: true}
-	edges := b.Edges()
+	edges := b.Edges
 	for grew := true; grew; {
 		grew = false
 		for _, e := range edges {

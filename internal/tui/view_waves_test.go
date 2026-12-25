@@ -656,8 +656,8 @@ func TestWavesSecondBRemovesABlockingOnlyEdge(t *testing.T) {
 	if len(a.Blocking) != 0 || len(b.BlockedBy) != 0 {
 		t.Fatalf("both declaration sides must be cleared: k-a.blocking=%v k-b.blocked_by=%v", a.Blocking, b.BlockedBy)
 	}
-	if len(m.waves.board.Edges()) != 0 {
-		t.Fatalf("the arrow must be gone after the reload: %v", m.waves.board.Edges())
+	if len(m.waves.board.Edges) != 0 {
+		t.Fatalf("the arrow must be gone after the reload: %v", m.waves.board.Edges)
 	}
 }
 

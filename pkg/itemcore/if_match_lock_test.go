@@ -8,11 +8,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/rierek/lif/internal/filelock"
+	"github.com/rierek/lif/pkg/config"
+	"github.com/rierek/lif/pkg/item"
 )
 
 // lockedItem creates one item and returns its Core, the path of its file and
@@ -332,5 +335,37 @@ func TestUpdateIfMatchReportsAFileItCannotLock(t *testing.T) {
 	}
 	if want := "locking item lock-aaa1"; !strings.Contains(err.Error(), want) {
 		t.Errorf("error = %q, want it to contain %q", err, want)
+	}
+}
+
+// Without require_if_match and without any etag, a copy that another write has
+// replaced must not overwrite it, also where the write does not go to the main
+// store file.
+func TestUpdateOfAReplacedCopyFails(t *testing.T) {
+	for _, persist := range []bool{true, false} {
+		t.Run("persist "+strconv.FormatBool(persist), func(t *testing.T) {
+			c := New(t.TempDir(), config.Default())
+			if err := c.Create(&item.Item{ID: "beans-rc01", Slug: "rc", Title: "RC", Status: "todo"}); err != nil {
+				t.Fatal(err)
+			}
+			first, err := c.Get("beans-rc01")
+			if err != nil {
+				t.Fatal(err)
+			}
+			second := first.Clone()
+			first.Tags = []string{"one"}
+			if err := c.Update(first, nil, WithPersist(persist)); err != nil {
+				t.Fatal(err)
+			}
+			second.Tags = []string{"two"}
+			var mismatch *ETagMismatchError
+			if err := c.Update(second, nil, WithPersist(persist)); !errors.As(err, &mismatch) || !mismatch.Implicit {
+				t.Errorf("update of the replaced copy = %v, want an implicit ETagMismatchError", err)
+			}
+			// A copy that was never read from the store has no etag to compare.
+			if err := c.Update(&item.Item{ID: "beans-rc01", Path: first.Path, Title: "RC", Status: "todo"}, nil); err != nil {
+				t.Errorf("update of a new struct = %v", err)
+			}
+		})
 	}
 }

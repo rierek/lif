@@ -20,7 +20,7 @@ func board(items ...*item.Item) *Board {
 }
 
 func (b *Board) edge(from, to string) (Edge, bool) {
-	for _, e := range b.edges {
+	for _, e := range b.Edges {
 		if e.From == from && e.To == to {
 			return e, true
 		}
@@ -31,8 +31,8 @@ func (b *Board) edge(from, to string) (Edge, bool) {
 // criticalEdges lists the edges marked critical as "from>to".
 func criticalEdges(b *Board) []string {
 	var out []string
-	for i, e := range b.edges {
-		if b.critEdge[i] {
+	for i, e := range b.Edges {
+		if b.Edges[i].Critical {
 			out = append(out, e.From+">"+e.To)
 		}
 	}
@@ -104,8 +104,8 @@ func TestScrappedChildIsNotACard(t *testing.T) {
 	if !reflect.DeepEqual(b.Columns, want) || !b.Loose {
 		t.Fatalf("Columns = %v loose=%v, want %v loose", b.Columns, b.Loose, want)
 	}
-	if got := b.cards["c"]; got.extIn != 0 || got.extOut != 0 {
-		t.Errorf("hints on c = %d/%d, want none", got.extIn, got.extOut)
+	if got := b.ByID["c"]; got.ExtIn != 0 || got.ExtOut != 0 {
+		t.Errorf("hints on c = %d/%d, want none", got.ExtIn, got.ExtOut)
 	}
 }
 
@@ -115,8 +115,8 @@ func TestEdgeFromBlockingAndBlockedByCountsOnce(t *testing.T) {
 	c := mk("c", "root")
 	c.Blocking = []string{"a"} // only the blocking side: c -> a
 	b := board(a, bb, c)
-	if n := len(b.Edges()); n != 2 {
-		t.Fatalf("edges = %v, want 2", b.Edges())
+	if n := len(b.Edges); n != 2 {
+		t.Fatalf("edges = %v, want 2", b.Edges)
 	}
 	if _, ok := b.edge("a", "b"); !ok {
 		t.Error("edge a->b missing")
@@ -146,14 +146,14 @@ func TestLiftedEdgeAndExternalHints(t *testing.T) {
 	if colB, _ := pos(t, b, "B"); colB != 1 {
 		t.Errorf("column of B = %d, want 1", colB)
 	}
-	if got := b.cards["B"].extIn; got != 1 {
+	if got := b.ByID["B"].ExtIn; got != 1 {
 		t.Errorf("B waits on %d outside blockers, want 1", got)
 	}
-	if got := b.cards["A"].extOut; got != 1 {
+	if got := b.ByID["A"].ExtOut; got != 1 {
 		t.Errorf("A blocks %d outside items, want 1", got)
 	}
-	if len(b.Edges()) != 1 {
-		t.Errorf("edges = %v, want only the lifted one", b.Edges())
+	if len(b.Edges) != 1 {
+		t.Errorf("edges = %v, want only the lifted one", b.Edges)
 	}
 }
 
@@ -183,7 +183,7 @@ func TestRedundantEdgeHiddenColumnsUnchanged(t *testing.T) {
 			t.Errorf("Redundant(%s) = %d, want %d", id, got, n)
 		}
 	}
-	if n := len(b.Edges()); n != 3 {
+	if n := len(b.Edges); n != 3 {
 		t.Errorf("Edges() has %d edges, want all 3 including the hidden one", n)
 	}
 }
@@ -198,7 +198,7 @@ func TestCardLevelCycleTerminates(t *testing.T) {
 		}
 	}
 	drawn := 0
-	for _, e := range b.Edges() {
+	for _, e := range b.Edges {
 		if !e.Hidden {
 			drawn++
 		}
@@ -276,7 +276,7 @@ func TestEmptyAndUnknownRoot(t *testing.T) {
 // viaOf returns the pass-through rows of the edge from -> to.
 func viaOf(t *testing.T, b *Board, from, to string) []int {
 	t.Helper()
-	for i, e := range b.edges {
+	for i, e := range b.Edges {
 		if e.From == from && e.To == to {
 			return b.via[i]
 		}

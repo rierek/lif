@@ -72,7 +72,7 @@ test.describe('bulk links', () => {
     expect(metaOf(lif, a)()).not.toContain(b);
   });
 
-  test('a link that would close a cycle is refused with the server message and nothing is written', async ({ page, lif, app }) => {
+  test('a link that would close a cycle is refused in plain words and nothing is written', async ({ page, lif, app }) => {
     const a = await lif.create('Lc A');
     const b = await lif.create('Lc B', { blockedBy: a });
     const c = await lif.create('Lc C', { blockedBy: b });
@@ -82,7 +82,7 @@ test.describe('bulk links', () => {
     await app.bulk.linkField('Blocked by').fill('Lc C');
     await page.getByRole('option', { name: /Lc C/ }).click();
     await expect(app.bulk.problem()).toContainText('Nothing was changed.');
-    await expect(app.bulk.failures()).toContainText(/cycle/i);
+    await expect(app.bulk.failures()).toContainText(/would make a loop/);
     await expect(app.bulk.failures()).toContainText(c);
     expect(metaOf(lif, a)()).not.toContain(c);
   });

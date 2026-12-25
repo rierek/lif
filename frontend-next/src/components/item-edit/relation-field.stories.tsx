@@ -99,11 +99,11 @@ export const stateLinkRemoved: Story = {
 
 /** The server refused a link: its message stands under the list, the entries stay. */
 export const stateRefused: Story = {
-  args: { error: 'adding blocked-by relationship would create cycle: [demo-t009 demo-t010 demo-t009]' },
+  args: { error: 'This link would make a loop: demo-t009, demo-t010. Remove it from Blocked by.' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/would create cycle/)).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Add to Blocked by' })).toHaveAccessibleDescription(/would create cycle/);
+    await expect(canvas.getByText(/would make a loop/)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Add to Blocked by' })).toHaveAccessibleDescription(/would make a loop/);
   }
 };
 

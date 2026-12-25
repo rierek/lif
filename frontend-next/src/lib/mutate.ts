@@ -18,6 +18,7 @@ import {
 } from '@/graphql/writes/generated';
 import type { Connection } from '@/lib/connection';
 import type { ItemPatch } from '@/lib/live-store';
+import { refusalText } from '@/lib/refusal';
 
 /** The server refused a write because the item changed since the etag was read (`extensions.code` CONFLICT). Never retried. */
 export class ConflictError extends Error {
@@ -114,16 +115,17 @@ export function raise(link: Pick<Connection, 'wrote'>, error: CombinedError | un
   const first = error.graphQLErrors[0];
   const code = first?.extensions?.code;
   const batch = batchOf(first?.extensions);
-  if (batch) throw new BatchError(first.message, typeof code === 'string' ? code : undefined, ...batch);
+  if (batch) throw new BatchError(refusalText(first.message), typeof code === 'string' ? code : undefined, ...batch);
   if (code === 'CONFLICT') throw new ConflictError(first.message);
-  throw new WriteError(first?.message ?? error.message, typeof code === 'string' ? code : undefined);
+  throw new WriteError(refusalText(first?.message ?? error.message), typeof code === 'string' ? code : undefined);
 }
 
 /** The lists `updateItems` puts into `extensions`, or `undefined` for any other error. */
 function batchOf(extensions: Record<string, unknown> | undefined): [BatchFailure[], { id: string; etag: string }[], string[]] | undefined {
   if (!Array.isArray(extensions?.failures)) return undefined;
   const list = (value: unknown) => (Array.isArray(value) ? value : []);
-  return [list(extensions.failures), list(extensions.written), list(extensions.skipped)];
+  const failures = list(extensions.failures).map((failure: BatchFailure) => ({ ...failure, message: refusalText(failure.message) }));
+  return [failures, list(extensions.written), list(extensions.skipped)];
 }
 
 export function createMutator(client: Pick<Client, 'mutation'>, link: Link): Mutator {

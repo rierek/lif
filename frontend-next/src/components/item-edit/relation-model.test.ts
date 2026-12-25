@@ -37,7 +37,7 @@ describe('linkValues', () => {
   });
 
   it('puts a refusal about a link under the list that added one', () => {
-    const cycle = 'adding blocked-by relationship would create cycle: [x-1 x-2 x-1]';
+    const cycle = 'This link would make a loop: x-1, x-2. Remove it from Blocked by.';
     expect(linkValues(source({ refusal: cycle, pending: { addBlockedBy: ['x-2'] } })).refused).toBe('blockedBy');
     expect(linkValues(source({ refusal: 'x-1 already blocks x-2', pending: { addBlocking: ['x-2'] } })).refused).toBe('blocking');
     expect(linkValues(source({ refusal: cycle, pending: { addBlockedBy: ['x-2'], addBlocking: ['x-3'] } })).refused).toBe('blockedBy');

@@ -21,14 +21,6 @@ export interface CreateState {
   again: boolean;
 }
 
-/** The server's refusal in the words of the form; other clients read the server's text. */
-export function refusalText(message: string): string {
-  const allowed = /^prefix .* is not configured:.*\(allowed: \[(.*)\]\)/.exec(message)?.[1];
-  if (allowed !== undefined) return `Not an allowed prefix. Allowed: ${allowed.replaceAll('"', '').replaceAll(' ', ', ')}`;
-  if (message.includes('would create cycle')) return `${message}. Remove it from Blocked by or Blocking.`;
-  return message;
-}
-
 const state = (line: string, off = false, message = false, again = false): CreateState => ({ line, off, message, again });
 
 /** The state line and whether Create is off: the first matching row wins. */

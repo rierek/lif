@@ -114,11 +114,12 @@ test.describe('link editors', () => {
     await pick(app, 'Blocking', 'Cycle start');
     await save(app).click();
 
-    await expect(group(app, 'Blocking')).toContainText('would create cycle');
+    await expect(group(app, 'Blocking')).toContainText(/would make a loop: .+Remove it from Blocking\./);
+    await expect(app.edit.form()).not.toContainText('would create cycle');
     await expect(group(app, 'Blocking').getByRole('button', { name: 'Remove link to Cycle start' })).toBeVisible();
     expect(metaOf(lif, id)()).not.toContain('blocking:');
     // Without the added link the message goes, under the field and above it.
     await group(app, 'Blocking').getByRole('button', { name: 'Remove link to Cycle start' }).click();
-    await expect(app.edit.form()).not.toContainText('would create cycle');
+    await expect(app.edit.form()).not.toContainText('would make a loop');
   });
 });

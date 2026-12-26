@@ -110,7 +110,9 @@ a full view of your project.`,
 			resolution = res
 
 			core = itemcore.New(root, cfg)
-			if cmd == serveCmd {
+			// By name: a reference to serveCmd here would link the web server
+			// and the embedded UI into lif, which has no serve command.
+			if cmd.Name() == "serve" {
 				core.SkipUnreadable() // the web UI names the file
 			}
 			if err := core.Load(); err != nil {

@@ -89,7 +89,7 @@ export const varBlockedColumnHidden: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('columnheader', { name: /Blocked/ })).toBeNull();
-    await expect((await canvas.findAllByRole('img', { name: 'Blocked' })).length).toBeGreaterThan(0);
+    await expect((await canvas.findAllByRole('img', { name: /^Blocked/ })).length).toBeGreaterThan(0);
   }
 };
 

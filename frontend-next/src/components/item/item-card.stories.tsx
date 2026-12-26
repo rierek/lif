@@ -47,7 +47,7 @@ export const stateLongTitle: Story = {
 export const stateChildrenAndBlocked: Story = {
   args: { childCount: 3, outside: true },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole('img', { name: 'Blocked' })).toBeInTheDocument();
+    await expect(await canvas.findByRole('img', { name: /^Blocked/ })).toBeInTheDocument();
     await expect(canvas.getByText('3')).toBeVisible();
   }
 };

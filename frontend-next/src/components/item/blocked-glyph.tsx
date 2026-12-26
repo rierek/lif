@@ -1,6 +1,7 @@
 import { Ban } from 'lucide-react';
 import { Icon } from '@/components/ui/icon';
-import { useBlocked } from '@/lib/blocked';
+import { useBlockedLabel } from '@/lib/blocked';
+import { useWorkflow } from '@/lib/workflow';
 
 type BlockedGlyphProps = {
   /** The item; the glyph follows the server's blocked state of it. */
@@ -10,14 +11,16 @@ type BlockedGlyphProps = {
 };
 
 /**
- * The blocked state of an item as the `Ban` glyph of the toolbar's Blocked switch in the danger colour, named "Blocked". A free item
- * shows nothing, so the cell stays empty.
+ * The blocked state of an item as the `Ban` glyph of the toolbar's Blocked switch in the danger colour. Its name and tooltip say
+ * what it waits for. A free item shows nothing, so the cell stays empty.
  */
 export function BlockedGlyph({ id, dim = false }: BlockedGlyphProps) {
-  if (!useBlocked(id)) return null;
+  const workflow = useWorkflow();
+  const label = useBlockedLabel(id, (status) => workflow.status(status).archive);
+  if (!label) return null;
   return (
-    <span className="inline-flex text-status-danger">
-      <Icon glyph={Ban} label="Blocked" dim={dim} data-testid="blocked" />
+    <span className="inline-flex text-status-danger" title={label}>
+      <Icon glyph={Ban} label={label} dim={dim} data-testid="blocked" />
     </span>
   );
 }

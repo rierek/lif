@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockingIds, createBlockedStore, startBlockedStore } from './blocked';
+import { blockerTitles, blockingIds, createBlockedStore, startBlockedStore } from './blocked';
 import { createLiveStore, type Row } from './live-store';
 import { ChangeType } from '@/graphql/generated';
 
@@ -143,5 +143,24 @@ describe('blockingIds', () => {
   it('leaves out a done blocker and an id that no row has', () => {
     const rows = [row('a', 'completed'), row('b', 'todo', { blockedByIds: ['a', 'ghost'] })];
     expect(blockingIds(rows, archive).size).toBe(0);
+  });
+});
+
+describe('what a blocked item waits for', () => {
+  const rows = new Map(
+    [
+      { id: 'parent', title: 'Parent', status: 'todo', parentId: null, blockedByIds: ['open', 'done'], blockingIds: [] },
+      { id: 'child', title: 'Child', status: 'todo', parentId: 'parent', blockedByIds: [], blockingIds: [] },
+      { id: 'open', title: 'Open', status: 'todo', parentId: null, blockedByIds: [], blockingIds: [] },
+      { id: 'done', title: 'Done', status: 'completed', parentId: null, blockedByIds: [], blockingIds: [] },
+      { id: 'other', title: 'Other', status: 'draft', parentId: null, blockedByIds: [], blockingIds: ['parent'] }
+    ].map((row) => [row.id, row as unknown as Row])
+  );
+  const isArchive = (status: string) => status === 'completed';
+
+  it('are the unfinished items of both link directions, else those of the parent that waits', () => {
+    expect(blockerTitles(rows, 'parent', isArchive)).toEqual(['Open', 'Other']);
+    expect(blockerTitles(rows, 'child', isArchive)).toEqual(['Open', 'Other']);
+    expect(blockerTitles(rows, 'open', isArchive)).toEqual([]);
   });
 });

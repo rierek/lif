@@ -531,7 +531,8 @@ test.describe('waves on a phone', () => {
     const list = page.getByTestId('wave-list');
     await expect(list.getByRole('heading')).toHaveText(['Wave 1(1)', 'Wave 2(2)', 'Wave 3(1)', 'Wave 4(1)', 'Not linked(1)']);
     // In words, not as an icon alone.
-    await expect(list.getByRole('row', { name: /Sign up the stalls/ }).getByText('Critical path')).toBeVisible();
+    // By key: the blocked mark of another row names this item too.
+    await expect(list.locator(`[data-key="${ids.stalls}"]`).getByText('Critical path')).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(await scripts.withLibrary()).toBe(false);
     await expect(page.getByRole('button', { name: 'Zoom in' })).toHaveCount(0);
@@ -550,7 +551,7 @@ test.describe('waves on a phone', () => {
     const parent = page.getByRole('navigation', { name: 'Above this item' }).getByRole('button', { name: 'Spring fair' });
     expect((await parent.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await parent.click();
-    await expect(page.getByTestId('wave-list').getByRole('row', { name: /Sign up the stalls/ })).toBeVisible();
+    await expect(page.getByTestId('wave-list').locator(`[data-key="${ids.stalls}"]`)).toBeVisible();
   });
 });
 

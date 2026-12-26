@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   BlockedGlyph["BlockedGlyph (Molecule)"]:::self
   Icon["Icon (Atom)"]
-  Icon -->|"label=Blocked"| BlockedGlyph
+  Icon --> BlockedGlyph
   BoardCard["BoardCard (Molecule)"]
   BlockedGlyph --> BoardCard
   ItemCard["ItemCard (Molecule)"]
@@ -50,7 +50,7 @@ flowchart LR
 
 ### Information
 
-The state comes from the server (`useBlocked`); the app never works the blocked rule out itself.
+The state comes from the server; the app never works the blocked rule out itself. The words of the name and the tooltip ("Blocked by “…”") come from the loaded rows (`useBlockedLabel`): the items it waits for, else those of the parent that waits.
 
 ## Variants
 

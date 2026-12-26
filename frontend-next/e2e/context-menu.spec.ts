@@ -88,7 +88,8 @@ test.describe('context menu with a pointer and keys', () => {
     await rightClick('demo-task');
     await expect(menu(page)).toHaveAccessibleName('“demo-task”');
     await rightClick('demo-epic');
-    await expect(menu(page)).toHaveAccessibleName('“demo-epic”');
+    // The first menu may still be on its way out.
+    await expect(page.getByRole('menu', { name: '“demo-epic”' })).toBeVisible();
     await expect(menu(page)).toHaveCount(1);
     expect(await browserMenu(page)).toBe('false');
   });
@@ -147,6 +148,52 @@ test.describe('context menu with a pointer and keys', () => {
         await expect(menu(page)).toBeHidden();
         await expect(page.locator(':focus')).toHaveAttribute('data-row-menu', '');
       }
+    }
+  });
+
+  test('12: a menu opened by a key holds the focus from the moment it is in the page', async ({ page, lif, app }) => {
+    const { epic } = await project(lif);
+    await app.goto(`/items?item=${epic}`);
+    const button = page.getByRole('dialog').getByRole('grid', { name: 'Children' }).locator('[data-row-menu]').first();
+    // The first opening loads the code; the second is drawn at once.
+    for (const _ of [1, 2]) {
+      await button.focus();
+      const inside = page.evaluate(
+        () =>
+          new Promise<boolean>((done) =>
+            new MutationObserver((_, observer) => {
+              const shown = document.querySelector('[role="menu"][data-open]');
+              if (!shown) return;
+              observer.disconnect();
+              done(shown.contains(document.activeElement));
+            }).observe(document.body, { childList: true, subtree: true })
+          )
+      );
+      await page.keyboard.press('Enter');
+      expect(await inside).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(menu(page)).toHaveCount(0);
+    }
+  });
+
+  test('12: keys typed while the menu still comes in keep their place, in a submenu too', async ({ page, lif, app }) => {
+    const { epic } = await project(lif);
+    await lif.create('demo-second', { type: 'task', status: 'todo', parent: epic });
+    await app.goto(`/items?item=${epic}`);
+    // The last child can go up: its "To the top" is the first entry of the submenu.
+    const button = page.getByRole('dialog').getByRole('grid', { name: 'Children' }).locator('[data-row-menu]').last();
+    for (const _ of [1, 2, 3]) {
+      await button.focus();
+      await page.keyboard.press('Enter');
+      await expect(menu(page)).toBeVisible();
+      await page.keyboard.press('m');
+      await page.keyboard.press('ArrowRight');
+      // Past the entry of the menu, when it would mark its first entry.
+      await page.waitForTimeout(500);
+      await expect(page.getByRole('menuitem', { name: 'To the top', exact: true })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(menu(page)).toHaveCount(0);
     }
   });
 

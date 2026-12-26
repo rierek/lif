@@ -19,7 +19,7 @@ Closes #
 - [ ] An issue exists and is linked above (Dependabot exempt)
 - [ ] Targets the current `release/0.N` branch
 - [ ] One concern per pull request
-- [ ] `just test` passes (`just test-web` and `just test-e2e` if `frontend/` changed)
+- [ ] `just test` passes (`just verify-web` too if `frontend-next/` changed)
 - [ ] Behavior changes come with a test that fails without them
 - [ ] User-visible changes update `README.md` or `wiki/`
 - [ ] Commit titles follow Conventional Commits

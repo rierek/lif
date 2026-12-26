@@ -15,13 +15,18 @@ jobs:
       contents: read
     uses: ./.github/workflows/test.yml
 
+  web:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/web.yml
+
   nix:
     permissions:
       contents: read
     uses: ./.github/workflows/nix.yml
 
   goreleaser:
-    needs: [test, nix]
+    needs: [test, web, nix]
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -41,19 +46,15 @@ jobs:
         with:
           node-version: "24"
           cache: "pnpm"
-          cache-dependency-path: "frontend/pnpm-lock.yaml"
-      - name: Install frontend dependencies
-        working-directory: frontend
+          cache-dependency-path: "frontend-next/pnpm-lock.yaml"
+      - name: Install web UI dependencies
+        working-directory: frontend-next
         run: pnpm install --frozen-lockfile
-      - name: Build frontend
-        working-directory: frontend
+      - name: Build web UI
+        working-directory: frontend-next
         run: pnpm build
-      - name: Embed frontend assets
-        run: |
-          rm -rf internal/web/dist
-          mkdir -p internal/web/dist
-          cp -r frontend/build/* internal/web/dist/
-          touch internal/web/dist/.gitkeep
+      - name: Embed web UI
+        run: node scripts/build-embed.mjs
       - name: Download Go modules
         run: go mod download
       - name: Verify Go toolchain

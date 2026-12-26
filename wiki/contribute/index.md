@@ -31,13 +31,24 @@ Then use `just`:
 | `just build` | Builds the stamped binaries `lif` and `lif-serve`. It runs `mise run build`. |
 | `just test` | Runs the Go tests (`go test -count=1 ./...`). |
 | `just test-race` | Runs the Go tests with the race detector. |
-| `just test-web` | Runs the frontend unit tests. |
-| `just check-web` | Runs the frontend type check. |
+| `just test-web` | Runs the unit tests of the web UI. |
+| `just check-web` | Runs the type check and the lint of the web UI. |
+| `just test-e2e` | Runs the browser tests of the web UI. Once before: `pnpm exec playwright install chromium` in `frontend-next/`. |
+| `just verify-web` | Runs every check of the web UI, as CI does. |
 | `just docs-gen` | Generates the command reference pages. |
 | `just docs-build` | Generates the command pages and builds the docs site. |
 | `just docs-dev` | Serves the docs site with live reload. |
 
 On Windows, `test-race`, `docs-build`, `docs-dev`, `doc-media`, `nix-hashes` and `release` are not available.
+
+### A checkout from before 0.24
+
+Until 0.23 `frontend/` held another web UI, built with SvelteKit. Its output stays in your checkout after a pull, and Git shows it as untracked files. Remove it once, then install the new packages:
+
+```sh
+git clean -fdx frontend/.svelte-kit frontend/build frontend/node_modules
+mise run setup
+```
 
 TUI screenshots and GIFs are generated, not committed: `just doc-media` needs vhs (v2 or later) and ffmpeg; `just docs-build` runs it, and the docs workflow runs it on every deploy.
 
@@ -47,14 +58,14 @@ TUI screenshots and GIFs are generated, not committed: `just doc-media` needs vh
 
 ### Maintain the Nix flake
 
-`flake.nix` pins hashes of the Go module set (`vendorHash`) and the pnpm dependency set (`pnpmDeps`). A change to `go.mod`, `go.sum` or `frontend/pnpm-lock.yaml` without a hash update breaks `nix profile install`.
+`flake.nix` pins hashes of the Go module set (`vendorHash`) and the pnpm dependency set (`pnpmDeps`). A change to `go.mod`, `go.sum` or `frontend-next/pnpm-lock.yaml` without a hash update breaks `nix profile install`.
 
 Run `just nix-hashes` after such a change, or `just nix-hashes 0.16.0` to also set `version` for an upcoming release. It builds the flake, writes each `got:` hash from a mismatch into `flake.nix` and repeats until the build passes. It first replaces both hashes with placeholders, so a cached build cannot hide a stale hash. It uses a local `nix` if present, otherwise a pinned version of the `nixos/nix` Docker image. Commit `flake.nix` with the lockfile change.
 
 Three guards catch a forgotten update:
 
-- The `nix` workflow builds the flake on pull requests and on pushes to `main`, `milestone/**` and `release/**` that touch the flake, `go.mod`/`go.sum` or the frontend lockfile.
-- The `release` workflow runs the same build, and checks that `version` matches the tag, before goreleaser publishes anything.
+- The `nix` workflow builds the flake on pull requests and on pushes to `main`, `milestone/**` and `release/**` that touch the flake, `go.mod`/`go.sum` or the lockfile of the web UI.
+- The `release` workflow runs the same build, and checks that `version` matches the tag, before goreleaser publishes anything. It also waits for the Go checks (`test`) and the web UI checks (`web`).
 - `just release` refuses to tag when `version` in `flake.nix` differs from the next version.
 
 To refresh the nixpkgs pin, run `nix flake update`, then `just nix-hashes`, and commit `flake.nix` and `flake.lock` together.

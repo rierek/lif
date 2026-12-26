@@ -126,7 +126,7 @@ mise run build
 
 Then install the binaries from the repository root, for example `install -m 755 lif lif-serve "$HOME/.local/bin/"`. On Windows the build writes `lif.exe` and `lif-serve.exe`; copy both to a folder on `PATH`.
 
-A plain `go build ./cmd/lif` compiles, but the binary is unstamped and embeds no frontend. `mise run build` builds the Svelte frontend first, then writes the stamped `lif` and `lif-serve` to the repository root.
+A plain `go build ./cmd/lif` compiles, but the binary is unstamped and embeds no web UI. `mise run build` builds the web UI first, then writes the stamped `lif` and `lif-serve` to the repository root.
 
 </details>
 

@@ -21,12 +21,12 @@ description = "Install backend dependencies"
 run = "go mod download"
 
 [tasks."deps:frontend"]
-description = "Install frontend dependencies"
-dir = "frontend"
+description = "Install web UI dependencies"
+dir = "frontend-next"
 run = "pnpm install"
 
 [tasks.codegen]
-run = ["go generate ./...", "cd frontend && pnpm codegen"]
+run = ["go generate ./...", "cd frontend-next && pnpm codegen"]
 
 [tasks."test:zsh"]
 description = "Assert the zsh pick widget mutates LBUFFER and forwards context"
@@ -34,17 +34,17 @@ run = "bash scripts/test-zsh-widget.sh"
 run_windows = []  # no zsh on Windows
 
 [tasks.test]
-depends = ["codegen", "test:e2e", "test:zsh"]
+depends = ["codegen", "test:zsh"]
 run = "go test -count=1 ./..."
 
 [tasks."build:frontend"]
-description = "Build the SvelteKit frontend"
-dir = "frontend"
+description = "Build the web UI"
+dir = "frontend-next"
 depends = "codegen"
 run = "pnpm build"
 
 [tasks."build:embed"]
-description = "Copy frontend build to embed directory"
+description = "Copy the web UI build to the embed directory"
 depends = "build:frontend"
 run = "node scripts/build-embed.mjs"
 
@@ -105,16 +105,15 @@ echo "Push: git push && git push <remote> $NEW_VERSION (oder 'git tag -d $NEW_VE
 
 
 [tasks."test:e2e"]
-description = "Run Playwright e2e tests"
-depends = "build:embed"
-dir = "frontend"
+description = "Run the Playwright e2e tests of the web UI"
+dir = "frontend-next"
 run = "pnpm test:e2e"
 
 [tasks."dev:serve"]
 run = "mise watch lif-serve --restart"
 
 [tasks."dev:frontend"]
-dir = "frontend"
+dir = "frontend-next"
 run = '''
 {%- set vite_port = get_env(name="VITE_PORT", default="") %}{% if not vite_port %}{% set vite_port = "5173" %}{% endif -%}
 pnpm dev --port {{ vite_port }}

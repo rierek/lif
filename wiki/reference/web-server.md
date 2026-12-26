@@ -155,7 +155,7 @@ On a server without a token `/signin` leads to the start page, `access` is `open
 
 ### Content security policy
 
-A page of the new web UI comes with a `Content-Security-Policy`: scripts run only from the server itself, so markup in an item file cannot run one, and no other page can show lif in a frame. Pictures, media and PDF files may come from any host, after the click that loads them. The Svelte UI and the playground, which loads its scripts from a CDN, get no policy.
+A page of the web UI comes with a `Content-Security-Policy`: scripts run only from the server itself, so markup in an item file cannot run one, and no other page can show lif in a frame. Pictures, media and PDF files may come from any host, after the click that loads them. The playground, which loads its scripts from a CDN, gets no policy.
 
 ## Routes
 
@@ -172,7 +172,7 @@ Limits: request body 10 MB, 100 concurrent WebSocket upgrades (then 503), 32 ope
 
 ## Web UI
 
-The frontend (SvelteKit) is embedded in the binary. No second server is needed.
+The web UI is embedded in the binary. No second server is needed. `/licences.txt` holds the licence texts of the software in it.
 
 - `/planning` is the **Backlog**: two sections, Todo and Draft, with top-level items and their children nested.
 - `/planning/board` is the **Board**: three fixed columns Todo, In Progress, Completed. Dragging a card sets `status` and `order`.
@@ -195,7 +195,7 @@ The UI uses the [Catppuccin](https://catppuccin.com) palette, the same as the CL
 - The choice is stored in `localStorage` under `lif-theme`, and the last dark flavour under `lif-dark-flavour`. A small script in the page applies both before the first paint, so a reload does not flash.
 - The accent is the mauve of the flavour, as in the CLI. Code blocks and the terminal follow the scheme and the flavour.
 
-The palette is generated from the colour table in `internal/ui/theme.go`: `go generate ./internal/ui` writes `frontend/src/lib/catppuccin.css`, and a test fails when the file is stale. The web UI therefore carries no second copy of the colours.
+The web UI keeps its copy of the tones in `frontend-next/src/styles/ctp-tones.css`; a test fails when it differs from the colour table of the CLI in `internal/ui/theme.go`.
 
 ## Live updates
 

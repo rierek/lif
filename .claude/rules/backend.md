@@ -43,7 +43,7 @@ GraphQL resolvers in `internal/graph/schema.resolvers.go` are the API boundary. 
 The agent manager (`internal/agent/manager.go`) owns the lifecycle of Claude Code subprocesses:
 
 - Sessions are keyed by item ID (or `__central__` for the main workspace)
-- One `AgentChatStore` per session on the frontend, one `Session` + optional `runningProcess` on the backend
+- One `Session` + optional `runningProcess` per session. The web UI has no agent area; clients use the GraphQL API
 - JSONL conversation files are persisted to `.lif/.conversations/<itemID>.jsonl`
 - The store format uses `entry` structs with `type: "message"` or `type: "meta"` — see `store.go`
 - Images are saved to `.lif/.conversations/images/` and referenced by UUID in JSONL entries

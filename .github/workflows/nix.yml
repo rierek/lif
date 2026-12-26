@@ -11,8 +11,8 @@ on:
       - flake.lock
       - go.mod
       - go.sum
-      - frontend/package.json
-      - frontend/pnpm-lock.yaml
+      - frontend-next/package.json
+      - frontend-next/pnpm-lock.yaml
       - .github/workflows/nix.yml
       - scripts/go-licences.sh
       - scripts/licence-texts/**
@@ -35,4 +35,12 @@ jobs:
       - name: Build flake
         run: nix build -L .#default || { echo "::error::flake build failed; on a hash mismatch run just nix-hashes"; exit 1; }
       - name: Smoke
-        run: ./result/bin/lif version && test -x ./result/bin/lif-serve
+        run: |
+          ./result/bin/lif version
+          mkdir "$RUNNER_TEMP/store"
+          ./result/bin/lif-serve --port 8080 --lif-path "$RUNNER_TEMP/store" &
+          trap "kill $!" EXIT
+          curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o "$RUNNER_TEMP/index.html" http://127.0.0.1:8080/
+          grep -o '<base href="./">' "$RUNNER_TEMP/index.html"
+          curl -fsS -o "$RUNNER_TEMP/licences.txt" http://127.0.0.1:8080/licences.txt
+          grep '^Licences of the third-party software' "$RUNNER_TEMP/licences.txt"

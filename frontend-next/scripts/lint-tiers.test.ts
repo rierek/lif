@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { beforeAll, expect, test } from 'vitest';
 // @ts-expect-error plain .mjs without types
-import { baselineReference, scan } from './lint-tiers.mjs';
+import { BASE_LINE, baselineReference, scan } from './lint-tiers.mjs';
 
 type Violation = { file: string; line: number; rule: string; message: string };
 
@@ -175,7 +175,7 @@ test('the reference of a baseline is the file at the merge base, else as the fir
     git('commit', '-q', '-m', message);
   };
   expect(baselineReference(path, repo)).toBeNull(); // no git repository: skipped
-  git('init', '-q', '-b', 'release/web-ui');
+  git('init', '-q', '-b', BASE_LINE);
   commit(path, { 'a.tsx': { 'compose-only': 2 } }, 'base');
   git('switch', '-q', '-c', 'feat/x');
   // On the merge base: the reference is the line's file.

@@ -5,9 +5,9 @@ Entry point is `just` (`just --list`) — it wraps `mise` for the two most commo
 All build/dev/test tasks use `mise`. Key commands:
 
 - `mise dev` — start the development environment (backend on :22880, frontend on :5173, with hot reload)
-- `mise build` — build the `./lif` executable (includes frontend embed)
+- `mise build` — build the web UI, embed it, and build `./lif` and `./lif-serve`
 - `mise lif` — compile and run the lif CLI (use instead of `go run` or `./lif`)
 - `mise test` — run all Go tests
-- `mise test:e2e` — run Playwright e2e tests
+- `mise test:e2e` — run the Playwright e2e tests of the web UI
 - `mise codegen` — regenerate GraphQL code after schema changes
 - `mise setup` — install all dependencies and generate code (first-time setup)

@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"maps"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -102,15 +104,27 @@ func TestThemeLookupIsCaseInsensitive(t *testing.T) {
 	}
 }
 
-// TestPaletteCSSMatchesGeneratedFile keeps the web UI's palette a pure copy
-// of the Go one: the committed CSS must be exactly what PaletteCSS renders.
-func TestPaletteCSSMatchesGeneratedFile(t *testing.T) {
-	got, err := os.ReadFile("../../frontend/src/lib/catppuccin.css")
+// TestWebTonesMatchTheThemes keeps the tones of the web UI equal to the ones
+// of the CLI: a colour named in .lif.yml looks the same in both. The light
+// theme of the web UI is Latte, its dark one Mocha.
+func TestWebTonesMatchTheThemes(t *testing.T) {
+	const file = "../../frontend-next/src/styles/ctp-tones.css"
+	css, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A Windows checkout with autocrlf stores the file with CRLF.
-	if strings.ReplaceAll(string(got), "\r\n", "\n") != PaletteCSS() {
-		t.Error("frontend/src/lib/catppuccin.css is stale: run go generate ./internal/ui")
+	light, dark, ok := strings.Cut(string(css), ".dark {")
+	if !ok {
+		t.Fatalf("%s has no .dark block", file)
+	}
+	tone := regexp.MustCompile(`--ctp-(\w+):\s*(#[0-9a-f]{6});`)
+	for name, block := range map[string]string{"latte": light, "mocha": dark} {
+		got := map[string]string{}
+		for _, m := range tone.FindAllStringSubmatch(block, -1) {
+			got[m[1]] = m[2]
+		}
+		if want := themes[name].Colors; !maps.Equal(got, want) {
+			t.Errorf("%s: the %s tones differ from theme.go:\n%v\nwant\n%v", file, name, got, want)
+		}
 	}
 }

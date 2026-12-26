@@ -1,9 +1,15 @@
 package web
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -26,10 +32,44 @@ func mustHandler(t *testing.T, fsys fs.FS) http.Handler {
 	return h
 }
 
-func TestHandlerWithoutFrontendBuild(t *testing.T) {
+// viteBuild is the shape of a Vite build with base './': relative assets and
+// the literal <head> of the source index.html.
+func viteBuild() fstest.MapFS {
+	return fstest.MapFS{
+		"index.html":          {Data: []byte(`<!doctype html><html><head><meta charset="utf-8"><script type="module" src="./assets/index-abc.js"></script></head><body><div id="root"></div></body></html>`)},
+		"assets/index-abc.js": {Data: []byte("export {}")},
+	}
+}
+
+// resolve is what a browser does with ref on the page at pagePath: the
+// <base href> of the page, when there is one, comes first.
+func resolve(t *testing.T, pagePath, body, ref string) string {
+	t.Helper()
+	page, err := url.Parse("http://lif.test" + pagePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, after, ok := strings.Cut(body, `<base href="`); ok {
+		href, _, _ := strings.Cut(after, `"`)
+		if page, err = page.Parse(href); err != nil {
+			t.Fatal(err)
+		}
+	}
+	u, err := page.Parse(ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := u.EscapedPath()
+	if u.Fragment != "" {
+		out += "#" + u.Fragment
+	}
+	return out
+}
+
+func TestHandlerWithoutBuild(t *testing.T) {
 	h := mustHandler(t, fstest.MapFS{})
 
-	for _, path := range []string{"/", "/workspace/x"} {
+	for _, path := range []string{"/", "/items/x"} {
 		t.Run("serves the notice for "+path, func(t *testing.T) {
 			rec := get(h, path)
 			if rec.Code != http.StatusServiceUnavailable {
@@ -51,86 +91,19 @@ func TestHandlerWithoutFrontendBuild(t *testing.T) {
 	})
 }
 
-// build is the shape of a SvelteKit static build: the fallback page names the
-// app root by absolute paths and has an empty base, the prerendered pages are
-// relative already.
-func build() fstest.MapFS {
-	return fstest.MapFS{
-		"index.html":          {Data: []byte(`<link href="/_app/entry.js" rel="modulepreload"><script>{ __sveltekit_x = { base: "", version: "1" }; import("/_app/entry.js"); }</script>`)},
-		"planning.html":       {Data: []byte(`<link href="./_app/entry.js"><script>{ base: new URL(".", location).pathname.slice(0, -1) }</script>`)},
-		"planning/board.html": {Data: []byte(`<link href="../_app/entry.js"><script>{ base: new URL("..", location).pathname.slice(0, -1) }</script>`)},
-		"_app/entry.js":       {Data: []byte("export {}")},
-	}
-}
-
-// A proxy may strip a prefix, so the page may not name the app root by an
-// absolute path: it names it relative to the URL it answers.
-func TestHandlerPointsTheFallbackPageAtTheAppRoot(t *testing.T) {
-	h := mustHandler(t, build())
-
-	cases := []struct{ path, prefix, root string }{
-		{"/", "./", "."},
-		{"/workspace/abc", "../", ".."},
-		{"/workspace/abc/", "../../", "../.."},
-		{"/workspace/a%2Fb", "../", ".."}, // the browser sees one level
-	}
-	for _, tt := range cases {
-		t.Run(tt.path, func(t *testing.T) {
-			rec := get(h, tt.path)
-			if rec.Code != http.StatusOK {
-				t.Fatalf("status = %d, want 200", rec.Code)
-			}
-			if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
-				t.Errorf("Content-Type = %q, want text/html; charset=utf-8", ct)
-			}
-			if cc := rec.Header().Get("Cache-Control"); cc != "no-cache" {
-				t.Errorf("Cache-Control = %q, want no-cache", cc)
-			}
-			body := rec.Body.String()
-			for _, want := range []string{
-				`href="` + tt.prefix + `_app/entry.js"`,
-				`import("` + tt.prefix + `_app/entry.js")`,
-				`base: new URL("` + tt.root + `", location).pathname.slice(0, -1)`,
-			} {
-				if !strings.Contains(body, want) {
-					t.Errorf("body lacks %q: %s", want, body)
-				}
-			}
-			for _, ban := range []string{`"/_app/`, `base: ""`} {
-				if strings.Contains(body, ban) {
-					t.Errorf("body still has %q: %s", ban, body)
-				}
-			}
-		})
-	}
-}
-
 func TestHandlerServesWhatTheBuildHolds(t *testing.T) {
-	fsys := build()
-	h := mustHandler(t, fsys)
-
-	t.Run("a prerendered page answers its route as it is", func(t *testing.T) {
-		for path, file := range map[string]string{"/planning": "planning.html", "/planning/board": "planning/board.html"} {
-			rec := get(h, path)
-			if rec.Code != http.StatusOK || rec.Body.String() != string(fsys[file].Data) {
-				t.Errorf("%s: status %d, body %q; want the content of %s", path, rec.Code, rec.Body.String(), file)
-			}
-			if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
-				t.Errorf("%s: Content-Type = %q, want text/html; charset=utf-8", path, ct)
-			}
-		}
-	})
+	h := mustHandler(t, viteBuild())
 
 	t.Run("a file is served as it is", func(t *testing.T) {
-		if rec := get(h, "/_app/entry.js"); rec.Code != http.StatusOK || rec.Body.String() != "export {}" {
+		if rec := get(h, "/assets/index-abc.js"); rec.Code != http.StatusOK || rec.Body.String() != "export {}" {
 			t.Errorf("status %d, body %q; want the file", rec.Code, rec.Body.String())
 		}
 	})
 
 	t.Run("a directory is a route of the app, not a listing", func(t *testing.T) {
-		rec := get(h, "/_app")
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "__sveltekit_x") || strings.Contains(rec.Body.String(), "<a href") {
-			t.Errorf("status %d, body %q; want the fallback page", rec.Code, rec.Body.String())
+		rec := get(h, "/assets")
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `<div id="root">`) || strings.Contains(rec.Body.String(), "<a href") {
+			t.Errorf("status %d, body %q; want the app page", rec.Code, rec.Body.String())
 		}
 	})
 
@@ -155,14 +128,193 @@ func TestHandlerServesWhatTheBuildHolds(t *testing.T) {
 func TestHandlerAnswers200BehindGinNoRoute(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.NoRoute(gin.WrapH(mustHandler(t, build())))
+	router.NoRoute(gin.WrapH(mustHandler(t, viteBuild())))
 
-	for _, path := range []string{"/", "/planning", "/planning/board", "/workspace/abc", "/_app/entry.js"} {
+	for _, path := range []string{"/", "/items", "/items/abc", "/assets/index-abc.js"} {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 		if rec.Code != http.StatusOK {
 			t.Errorf("%s: status = %d, want 200", path, rec.Code)
 		}
+	}
+}
+
+// A proxy may strip a prefix, so the page names the app root relative to the
+// URL it answers, by a <base href>.
+func TestPageGetsABaseHrefAtEveryDepth(t *testing.T) {
+	h := mustHandler(t, viteBuild())
+
+	cases := []struct{ path, base string }{
+		{"/", "./"},
+		{"/items", "./"},
+		{"/items/abc", "../"},
+		{"/items/abc/x", "../../"},
+		{"/items/", "../"},        // a trailing slash is a level
+		{"/items/abc/", "../../"}, // see above
+		{"/items/a%2Fb", "../"},   // the browser sees one level
+		{"/a%2Fb%2Fc/d", "../"},   // %2F never counts
+	}
+	for _, tt := range cases {
+		t.Run(tt.path, func(t *testing.T) {
+			rec := get(h, tt.path)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200", rec.Code)
+			}
+			if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
+				t.Errorf("Content-Type = %q, want text/html; charset=utf-8", ct)
+			}
+			if cc := rec.Header().Get("Cache-Control"); cc != "no-cache" {
+				t.Errorf("Cache-Control = %q, want no-cache", cc)
+			}
+			body := rec.Body.String()
+			if want := `<head><base href="` + tt.base + `">`; !strings.Contains(body, want) {
+				t.Fatalf("body lacks %q: %s", want, body)
+			}
+			if n := strings.Count(body, "<base "); n != 1 {
+				t.Errorf("body has %d <base> tags, want 1", n)
+			}
+
+			// What the browser asks for must be what the build holds.
+			asset := resolve(t, tt.path, body, "./assets/index-abc.js")
+			if asset != "/assets/index-abc.js" {
+				t.Fatalf("asset resolves to %q, want /assets/index-abc.js", asset)
+			}
+			if rec := get(h, asset); rec.Code != http.StatusOK {
+				t.Errorf("GET %s = %d, want 200", asset, rec.Code)
+			}
+
+			// A fragment link names the app root, not the page.
+			if frag := resolve(t, tt.path, body, "#x"); frag != "/#x" {
+				t.Errorf("#x resolves to %q, want /#x", frag)
+			}
+		})
+	}
+}
+
+// A build whose index.html has no literal <head> fails at start; serving it
+// would break the page behind a path prefix without a sign why.
+func TestHandlerRefusesAnIndexItCannotRewrite(t *testing.T) {
+	fsys := viteBuild()
+	fsys["index.html"] = &fstest.MapFile{Data: []byte(`<html><head lang="en"><script src="./assets/index-abc.js"></script></head></html>`)}
+	if _, err := handlerFor(fsys); err == nil || !strings.Contains(err.Error(), "<head>") {
+		t.Fatalf("handlerFor error = %v, want one that names <head>", err)
+	}
+}
+
+func TestHandlerForDir(t *testing.T) {
+	write := func(t *testing.T, index string) string {
+		dir := t.TempDir()
+		if index != "" {
+			if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(index), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+
+	t.Run("serves a Vite build from disk", func(t *testing.T) {
+		h, err := HandlerForDir(write(t, string(viteBuild()["index.html"].Data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body := get(h, "/items/abc").Body.String(); !strings.Contains(body, `<base href="../">`) {
+			t.Errorf("no <base href> in %s", body)
+		}
+	})
+	t.Run("fails without index.html", func(t *testing.T) {
+		if _, err := HandlerForDir(write(t, "")); err == nil || !strings.Contains(err.Error(), "no index.html") {
+			t.Errorf("error = %v, want no index.html", err)
+		}
+	})
+	t.Run("fails when the <head> does not match", func(t *testing.T) {
+		if _, err := HandlerForDir(write(t, `<html><head lang="en"></head></html>`)); err == nil {
+			t.Error("no error for an index.html without a literal <head>")
+		}
+	})
+}
+
+// /index is the page under another name: it gets its <base href> like any
+// other route.
+func TestIndexPathIsARouteNotARawFile(t *testing.T) {
+	h := mustHandler(t, viteBuild())
+	body := get(h, "/index").Body.String()
+	if !strings.Contains(body, `<base href="./">`) {
+		t.Errorf("/index has no <base href>: %s", body)
+	}
+}
+
+func TestUIFilesAreServedWithNosniff(t *testing.T) {
+	h := mustHandler(t, viteBuild())
+	for _, path := range []string{"/assets/index-abc.js", "/items/abc"} {
+		if got := get(h, path).Header().Get("X-Content-Type-Options"); got != "nosniff" {
+			t.Errorf("%s: X-Content-Type-Options = %q, want nosniff", path, got)
+		}
+	}
+}
+
+func TestHandlerForDirStaysInsideTheDir(t *testing.T) {
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("SECRET"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for name, data := range map[string]string{"index.html": string(viteBuild()["index.html"].Data), ".env": "TOKEN=1"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("[core]"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(dir, "leak.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "linked")); err != nil {
+		t.Fatal(err)
+	}
+	h, err := HandlerForDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/.env", "/.git/config", "/assets/../.env", "/leak.txt", "/linked/secret.txt"} {
+		rec := get(h, path)
+		if strings.Contains(rec.Body.String(), "SECRET") || strings.Contains(rec.Body.String(), "TOKEN") || strings.Contains(rec.Body.String(), "[core]") {
+			t.Errorf("%s leaked: %s", path, rec.Body.String())
+		}
+		if rec.Code == http.StatusOK && !strings.Contains(rec.Body.String(), "<base href") {
+			t.Errorf("%s: status 200 with a body that is not the app page", path)
+		}
+	}
+}
+
+// The policy names the inline script of the page by its hash.
+func TestPageGetsAContentSecurityPolicy(t *testing.T) {
+	const script = "\nvar a = 1;\n"
+	fsys := viteBuild()
+	page := strings.Replace(string(fsys["index.html"].Data), "<head>", "<head>\r\n<script>"+strings.ReplaceAll(script, "\n", "\r\n")+"</script>", 1)
+	fsys["index.html"] = &fstest.MapFile{Data: []byte(page)}
+	h := mustHandler(t, fsys)
+
+	sum := sha256.Sum256([]byte(script))
+	want := "default-src 'none'; script-src 'self' 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'; style-src 'self' 'unsafe-inline'; " +
+		"img-src 'self' data: http: https:; media-src 'self' http: https:; font-src 'self'; connect-src 'self' http: https:; " +
+		"worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	for _, path := range []string{"/", "/items/abc", "/index"} {
+		if got := get(h, path).Header().Get("Content-Security-Policy"); got != want {
+			t.Errorf("GET %s: policy\n%s\nwant\n%s", path, got, want)
+		}
+	}
+}
+
+func TestManifestHasItsOwnContentType(t *testing.T) {
+	fsys := viteBuild()
+	fsys["manifest.webmanifest"] = &fstest.MapFile{Data: []byte("{}")}
+	rec := get(mustHandler(t, fsys), "/manifest.webmanifest")
+	if got := rec.Header().Get("Content-Type"); rec.Code != http.StatusOK || got != "application/manifest+json" {
+		t.Errorf("status %d, Content-Type %q, want application/manifest+json", rec.Code, got)
 	}
 }
 
@@ -176,4 +328,38 @@ func TestDistFS(t *testing.T) {
 			t.Error("DistFS() returned nil filesystem")
 		}
 	})
+}
+
+// linked matches the files that the page names: scripts, style sheets, icons.
+var linked = regexp.MustCompile(`(?:src|href)="([^"]+)"`)
+
+// The build this binary embeds is whole. CI embeds one before it runs the
+// tests; a plain checkout has none.
+func TestEmbeddedBuild(t *testing.T) {
+	if !Built() {
+		t.Skip("no web UI is embedded: run just build")
+	}
+	h, err := Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/", "/items/abc"} {
+		body := get(h, path).Body.String()
+		if n := strings.Count(body, "<base "); n != 1 {
+			t.Errorf("%s: %d <base> tags, want 1", path, n)
+		}
+		files := linked.FindAllStringSubmatch(body, -1)
+		if !strings.Contains(body, `<script type="module"`) {
+			t.Errorf("%s names no module script: %s", path, body)
+		}
+		for _, m := range files {
+			if file := resolve(t, path, body, m[1]); get(h, file).Code != http.StatusOK {
+				t.Errorf("%s names %s, which the build lacks; an old build is embedded? Run just build", path, file)
+			}
+		}
+	}
+	rec := get(h, "/licences.txt")
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), "Licences of the third-party software in the lif web UI") {
+		t.Errorf("/licences.txt: status %d, body %.80q; an old build is embedded? Run just build", rec.Code, rec.Body.String())
+	}
 }

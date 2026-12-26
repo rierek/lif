@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -170,6 +172,81 @@ func TestServeRemoteHubRefusal(t *testing.T) {
 				t.Errorf("terminal upgrade error = %v, want served = %v", err, tt.wantTerminal)
 			}
 		})
+	}
+}
+
+// The hub has no client in this repository since the web UI of 0.23 left, and
+// its API stays: a workspace with its Git state, its run command and the
+// pictures of its chat, on a running server.
+func TestServeHubWorkspace(t *testing.T) {
+	const picture = "PNG"
+	p := startServeProcessWith(t, func(project, _ string) {
+		if err := os.WriteFile(filepath.Join(project, ".lif.yml"), []byte("agent:\n  enabled: true\nworktree:\n  run: echo up > run.txt\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		dir := filepath.Join(project, ".lif", ".conversations", "attachments", "probe")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "a.png"), []byte(picture), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	var created struct {
+		Data struct{ CreateWorktree struct{ Path string } }
+	}
+	resp := p.graphql(t, `mutation { createWorktree(name: "probe") { path } }`)
+	if err := json.Unmarshal([]byte(resp), &created); err != nil || created.Data.CreateWorktree.Path == "" {
+		t.Fatalf("createWorktree: %s (%v)", resp, err)
+	}
+	dir := created.Data.CreateWorktree.Path
+	state := func(want string) {
+		t.Helper()
+		if resp := p.graphql(t, `{ worktrees { id hasChanges hasUnmergedCommits } }`); !strings.Contains(resp, `{"id":"probe",`+want+`}`) {
+			t.Errorf("worktrees: %s, want probe with %s", resp, want)
+		}
+	}
+	state(`"hasChanges":false,"hasUnmergedCommits":false`)
+
+	var run struct{ Data struct{ StartRun int } }
+	resp = p.graphql(t, `mutation { startRun(workspaceId: "probe") }`)
+	if err := json.Unmarshal([]byte(resp), &run); err != nil || run.Data.StartRun == 0 {
+		t.Errorf("startRun: %s (%v), want the port of the workspace", resp, err)
+	}
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "run.txt")); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the run command did not run in the workspace")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if resp := p.graphql(t, `mutation { stopRun(workspaceId: "probe") }`); !strings.Contains(resp, `"stopRun":true`) {
+		t.Errorf("stopRun: %s", resp)
+	}
+	state(`"hasChanges":true,"hasUnmergedCommits":false`)
+
+	for _, args := range [][]string{{"add", "run.txt"}, {"-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "run"}} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	state(`"hasChanges":false,"hasUnmergedCommits":true`)
+
+	for path, want := range map[string]int{
+		"/api/attachments/probe/a.png": http.StatusOK,
+		"/api/attachments/probe/b.png": http.StatusNotFound,
+	} {
+		status, body, header := p.do(t, "GET", path, "", "", "")
+		if status != want {
+			t.Errorf("GET %s: status %d, want %d", path, status, want)
+		}
+		if status == http.StatusOK && (body != picture || header.Get("X-Content-Type-Options") != "nosniff") {
+			t.Errorf("GET %s: body %q, headers %v", path, body, header)
+		}
 	}
 }
 

@@ -91,24 +91,24 @@ gqlgen:
 test ARGS='./...':
     go test -p 4 -count=1 {{ARGS}}
 
-# Run the frontend unit tests, e.g. `just test-web --project server`
+# Run the web UI unit tests, e.g. `just test-web src/lib/order.test.ts`
 test-web ARGS='':
-    mise exec -- pnpm -C frontend test {{ARGS}}
+    mise exec -- pnpm -C frontend-next test {{ARGS}}
 
-# Type- and a11y-check the frontend (svelte-check)
+# Typecheck and lint the web UI
 check-web:
-    mise exec -- pnpm -C frontend check
+    mise exec -- pnpm -C frontend-next typecheck
+    mise exec -- pnpm -C frontend-next lint
 
-# Run the CI steps of frontend-next/ locally: codegen drift, typecheck, lint, unit tests, build, e2e, size, render guard
-verify-web-next:
+# Run the CI steps of the web UI locally: codegen drift, typecheck, lint, unit and story tests, build, e2e, size, render guard
+verify-web:
     mise exec -- pnpm -C frontend-next verify
     mise exec -- pnpm -C frontend-next test:timing
     mise exec -- pnpm -C frontend-next perf
 
-# Run the frontend end-to-end suite, e.g. `just test-e2e e2e/filter.spec.ts`
+# Run the web UI end-to-end suite (desktop and phone), e.g. `just test-e2e /old-links.spec`
 test-e2e ARGS='':
-    mise run build:embed
-    mise exec -- pnpm -C frontend test:e2e {{ARGS}}
+    mise exec -- pnpm -C frontend-next test:e2e {{ARGS}}
 
 # Run the Go test suite under the race detector
 [unix]

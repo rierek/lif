@@ -23,7 +23,7 @@ function getBinaries() {
   if (!lif || !lifServe) {
     throw new Error('LIF_BINARY and LIF_SERVE_BINARY must be set — run tests via e2e/run.mjs');
   }
-  // The build of frontend-next served with --ui-dir (a Vite build, not the embedded one).
+  // The build of this run, served with --ui-dir (not the embedded one).
   const uiDir = process.env.LIF_UI_DIR;
   if (!uiDir) throw new Error('LIF_UI_DIR must be set — run tests via e2e/run.mjs');
   return { lif, lifServe, uiDir };

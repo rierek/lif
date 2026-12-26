@@ -21,12 +21,12 @@
             pname = "lif-frontend";
             inherit version;
 
-            src = ./frontend;
+            src = ./frontend-next;
 
             pnpmDeps = (pkgs.fetchPnpmDeps.override { pnpm = pkgs.pnpm_10; }) {
               inherit (finalAttrs) pname version src;
               fetcherVersion = 4;
-              hash = "sha256-xD3a3prES7dUq9fFh0FsNF8U1NGmIqoIB9PO4jJlVVI=";
+              hash = "sha256-Uw37SZElU+lTiTQjRrigY7sOO3//zaMMkPw9dU3XL6w=";
             };
 
             nativeBuildInputs = [
@@ -43,7 +43,10 @@
 
             installPhase = ''
               runHook preInstall
-              cp -r build $out
+              for file in index.html licences.txt; do
+                [ -s "dist/$file" ] || { echo "the web UI build lacks $file" >&2; exit 1; }
+              done
+              cp -r dist $out
               runHook postInstall
             '';
           });

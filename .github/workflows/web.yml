@@ -1,45 +1,41 @@
-# Quality gates of the new web UI (frontend-next/). The old frontend is built
-# and tested by test.yml, which this file leaves alone.
-# Locally: `just verify-web-next` runs the same steps.
+# Quality gates of the web UI (frontend-next/). The release waits for them (release.yml).
+# Locally: `just verify-web` runs the same steps.
 # The e2e, size and render steps start lif-serve, so a change to the Go code or the schema runs them too.
 
-name: frontend-next
+name: web
 
 on:
   push:
-    paths:
+    # Branches only: GitHub ignores the path filter for a tag, and the run of a release tag would share the
+    # concurrency group with the one release.yml calls, so one of the two would be cancelled.
+    branches: ["**"]
+    paths: &paths
       - "frontend-next/**"
       - "internal/**"
       - "cmd/**"
       - "pkg/**"
       - "go.mod"
       - "go.sum"
-      - ".github/workflows/frontend-next.yml"
+      - "mise.toml"
+      - ".github/workflows/web.yml"
       - "DESIGN.md"
       - "PRODUCT.md"
   pull_request:
-    paths:
-      - "frontend-next/**"
-      - "internal/**"
-      - "cmd/**"
-      - "pkg/**"
-      - "go.mod"
-      - "go.sum"
-      - ".github/workflows/frontend-next.yml"
-      - "DESIGN.md"
-      - "PRODUCT.md"
+    paths: *paths
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: frontend-next-${{ github.ref }}
+  group: web-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # The release waits for this job: room for a slow runner (15 minutes on a 32-core machine, 2026-12-27).
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: frontend-next
@@ -85,6 +81,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: frontend-next-test-results
+          name: web-test-results
           path: frontend-next/test-results/
           if-no-files-found: ignore

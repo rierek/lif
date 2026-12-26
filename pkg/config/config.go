@@ -353,7 +353,7 @@ type WorktreeConfig struct {
 	Setup string `yaml:"setup,omitempty"`
 
 	// Run is a shell command to run the project (e.g. "mise dev").
-	// When set, a "Run" button appears in the workspace toolbar.
+	// The GraphQL mutation startRun runs it in a workspace.
 	Run string `yaml:"run,omitempty"`
 
 	// Integrate controls the worktree integration strategy.
@@ -1253,7 +1253,7 @@ func (c *Config) toYAMLNode() *yaml.Node {
 	worktreeMapping.Content = append(worktreeMapping.Content, setupKey, strNode(c.Worktree.Setup))
 
 	runKey := strNode("run")
-	runKey.HeadComment = "Shell command to run the project (adds a \"Run\" button to workspace toolbar)"
+	runKey.HeadComment = "Shell command to run the project; the GraphQL mutation startRun runs it in a workspace"
 	worktreeMapping.Content = append(worktreeMapping.Content, runKey, strNode(c.Worktree.Run))
 
 	integrateKey := strNode("integrate")
@@ -1270,7 +1270,7 @@ func (c *Config) toYAMLNode() *yaml.Node {
 	agentMapping := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 	if c.Agent.Enabled != nil {
 		key := strNode("enabled")
-		key.HeadComment = "true serves the agent hub in the web UI: agent chat, workspaces, terminal (default: false)"
+		key.HeadComment = "true serves the agent hub (agent chat, workspaces, terminal) through the API of lif-serve; the web UI does not show it (default: false)"
 		agentMapping.Content = append(agentMapping.Content, key, scalar(fmt.Sprintf("%t", *c.Agent.Enabled), "!!bool"))
 	}
 	if c.Agent.DefaultMode != "" {

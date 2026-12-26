@@ -16,8 +16,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { parseAst } from 'vite';
 
-/** The integration line whose merge base holds the reference of a baseline. */
-export const BASE_LINE = 'release/web-ui';
+/** The branch whose merge base with HEAD holds the reference of a baseline. */
+export const BASE_LINE = 'main';
 
 /** The rank of each story area; Lab and Conventions have none. */
 export const RANKS = { Foundations: 0, Layouts: 0, Atoms: 1, Molecules: 2, Organisms: 3, Pages: 4 };

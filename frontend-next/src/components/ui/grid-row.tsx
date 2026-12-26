@@ -216,6 +216,10 @@ type GridCellProps = {
   children?: ReactNode;
 } & Data;
 
+// Link actions in a cell of a row ("Show them", "New child") stand on the next line under the title on a phone: each is 44 px high
+// to a finger, and its hit area stays inside that, so it covers no neighbour.
+const ACTIONS = 'pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:after:inset-y-0';
+
 /** One cell of a GridRow, by width. */
 function GridCell({ width, header, sort, ownsClicks, title, href, spoken, children, ...data }: GridCellProps) {
   // The row opens on a plain click, which bubbles up from the link; the browser's own clicks stay out of the row.
@@ -224,7 +228,7 @@ function GridCell({ width, header, sort, ownsClicks, title, href, spoken, childr
     else event.preventDefault();
   };
   return (
-    <span {...data} role={header ? 'columnheader' : 'gridcell'} aria-sort={sort} title={title} className={WIDTH[width]} onClick={ownsClicks ? (event) => event.stopPropagation() : undefined}>
+    <span {...data} role={header ? 'columnheader' : 'gridcell'} aria-sort={sort} title={title} className={ownsClicks && width === 'chips' ? `${WIDTH[width]} ${ACTIONS}` : WIDTH[width]} onClick={ownsClicks ? (event) => event.stopPropagation() : undefined}>
       {spoken && <span className="sr-only">{spoken} </span>}
       {href ? (
         <a href={href} tabIndex={-1} onClick={follow} className="hover:underline">

@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Locator } from '@playwright/test';
 import { DESKTOP_REM, SIZES, TABLET_REM } from '../src/lib/breakpoints';
 import { DESTINATIONS } from '../src/components/shell/destinations';
 import { test, expect } from './app';
@@ -172,6 +173,46 @@ test.describe('touch tablet', () => {
       for (const entry of entries) await entry.click({ trial: true, timeout: 5000 });
     });
   }
+});
+
+test.describe('touch targets of rows and links', () => {
+  test.use({ viewport: SIZES.phone, hasTouch: true });
+
+  test('menu rows, "Cancel" of a picker, the actions of an empty row and the parent link are 44 px high to a finger', async ({ page, lif, app }) => {
+    const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+    const epic = await lif.create('Epic Stored', { type: 'epic', status: 'in-progress', parent: line });
+    await lif.create('Old One', { status: 'completed', parent: epic });
+    lif.run(['archive']);
+    await lif.create('Elsewhere', { extra: { sprint: '1', area: 'ui' } });
+    const high = async (target: Locator) => {
+      await expect(target.first()).toBeVisible();
+      for (const each of await target.all()) await expect.poll(async () => (await each.boundingBox())!.height, await each.textContent() ?? '').toBeGreaterThanOrEqual(MIN_TOUCH);
+    };
+
+    await app.goto('/items?view=roadmap&progress=0');
+    const note = page.getByTestId('roadmap-note').filter({ hasText: 'in the archive' });
+    const show = note.getByRole('button', { name: 'Show them' });
+    const child = note.getByRole('button', { name: 'New child' });
+    await high(show);
+    await high(child);
+    const [left, right] = [(await show.boundingBox())!, (await child.boundingBox())!];
+    expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+
+    await app.goto(`/items?item=${epic}`);
+    await high(page.getByTestId('parent').getByRole('link'));
+    await app.edit.pencil().click();
+    await app.edit.changeParent().click();
+    // The first "Cancel" of the form is the picker's; the last is the foot's.
+    const cancel = app.edit.form().getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toHaveCount(2);
+    await expect.poll(async () => (await cancel.first().boundingBox())!.height).toBeGreaterThanOrEqual(MIN_TOUCH);
+    await cancel.first().click();
+    await app.edit.form().getByRole('button', { name: 'Insert', exact: true }).click();
+    await high(page.getByRole('menuitem'));
+    await page.keyboard.press('Escape');
+    await app.edit.form().getByRole('button', { name: 'Add key', exact: true }).click();
+    await high(page.getByRole('option'));
+  });
 });
 
 test.describe('system Back', () => {

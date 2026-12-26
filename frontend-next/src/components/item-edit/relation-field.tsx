@@ -127,7 +127,7 @@ export function RelationField({ label, value, item, onAdd, onRemove, error, load
                 onAdd(id);
               }}
             />
-            <Button appearance="link" size="small" onClick={close} className="justify-self-start">
+            <Button appearance="link" size="small" onClick={close} className="justify-self-start pointer-coarse:min-h-11">
               Cancel
             </Button>
           </div>

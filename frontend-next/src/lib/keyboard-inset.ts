@@ -12,7 +12,7 @@ const ACCESSORY_PX = typeof CSS !== 'undefined' && CSS.supports('-webkit-touch-c
 
 let last = 0;
 
-function follow() {
+function follow(event?: Event) {
   const viewport = window.visualViewport!;
   const covered = window.innerHeight - viewport.height;
   // A pinch zoom shrinks the visual viewport as well.
@@ -22,6 +22,8 @@ function follow() {
   const root = document.documentElement;
   if (!inset) return void root.style.removeProperty('--keyboard-inset');
   root.style.setProperty('--keyboard-inset', `${inset}px`);
+  // A pan of the person only moves the edge: the view stays where they put it.
+  if (event?.type === 'scroll') return;
   // The box of the text just got lower: the line of the caret, or the field, comes back into it.
   requestAnimationFrame(() => {
     const focused = document.activeElement;

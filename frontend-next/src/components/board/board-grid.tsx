@@ -353,11 +353,13 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const inWindow: Modifier = ({ transform, activeNodeRect }) => {
-    if (!activeNodeRect) return transform;
+  // Measured from where the card was lifted, as the overlay is placed: its node moves away with a scroll of the board.
+  const inWindow: Modifier = ({ transform, active, activeNodeRect }) => {
+    const from = active?.rect.current.initial ?? activeNodeRect;
+    if (!from) return transform;
     const keep = (delta: number, start: number, length: number, room: number) => Math.max(EDGE - start, Math.min(delta, room - EDGE - length - start));
     const { clientWidth, clientHeight } = document.documentElement;
-    return { ...transform, x: keep(transform.x, activeNodeRect.left, hand.width, clientWidth), y: keep(transform.y, activeNodeRect.top, hand.height, clientHeight) };
+    return { ...transform, x: keep(transform.x, from.left, hand.width, clientWidth), y: keep(transform.y, from.top, hand.height, clientHeight) };
   };
   // A drag that ends without a drop: its card comes back into view, and takes the focus unless a drawer or a field has it.
   const settle = (id: string) =>

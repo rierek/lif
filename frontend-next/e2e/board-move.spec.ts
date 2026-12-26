@@ -300,6 +300,40 @@ test.describe('desk: drag', () => {
     await release(page);
   });
 
+  test('the card in the hand stays at the pointer while the board scrolls further than a screen, down and up', async ({ lif, app, page }) => {
+    lif.writeItems(40);
+    await lif.waitCount(40);
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await app.goto('/items?view=board');
+    const box = page.locator('[data-board]');
+    const li = hand(page).locator('li');
+    const column = (await page.getByTestId('board-cell').nth(1).boundingBox())!;
+    /** Lifts the card at the middle of the todo column, scrolls the board to `top` and looks for the card in hand beside the still pointer. */
+    const carry = async (top: number) => {
+      const x = column.x + 60;
+      // The first card from the middle of the window down, and where in it that point is.
+      const { y, grab } = await page.evaluate((x) => {
+        for (let y = 400; ; y += 4) {
+          const card = document.elementFromPoint(x, y)?.closest('[data-board-item]');
+          if (card) return { y, grab: y - card.getBoundingClientRect().top };
+        }
+      }, x);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 12, y, { steps: 3 });
+      await box.evaluate((element, to) => element.scrollTo({ top: to }), top);
+      await expect.poll(() => box.evaluate((element) => element.scrollTop)).toBe(top);
+      await page.mouse.move(x + 13, y);
+      await expect.poll(async () => Math.abs((await li.boundingBox())!.y - (y - grab))).toBeLessThanOrEqual(3);
+      await expect(li).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Escape');
+      await release(page);
+    };
+    await carry(1500);
+    await box.evaluate((element) => element.scrollTo({ top: 1500 }));
+    await carry(0);
+  });
+
   test('a drag that ends without a drop brings its card back into view', async ({ lif, app, page }) => {
     await lif.create('Alpha', { status: 'in-progress' });
     await page.setViewportSize({ width: 1000, height: 800 });

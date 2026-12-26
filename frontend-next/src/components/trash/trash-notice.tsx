@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Toast } from '@/components/ui/toast';
 import { arrived } from '@/lib/arrived';
+import { focusLost } from '@/lib/focus-back';
 import { lostLinksText, restoreItem, trashFailure } from '@/lib/trash';
 import { focusList } from '@/lib/use-return-focus';
 
@@ -36,9 +37,13 @@ export function TrashNotice({ item, onClose, onFailed }: TrashNoticeProps) {
     try {
       const { title, lost } = await restoreItem(item.id);
       setResult(lost.length > 0 ? `Restored “${title}”. Could not put back ${lostLinksText(lost)}.` : `Restored “${title}”.`);
-      // The Undo button that had the focus is gone with this render: the focus goes back to the list, to the row once it is there.
-      // A list that is empty meanwhile has no table to take it.
-      void arrived(item.id).then(() => requestAnimationFrame(() => focusList(item.id)));
+      // The Undo button that had the focus is gone with this render: a lost focus goes back to the list, to the row once it is there.
+      // With `u` the focus stayed where the person is. A list that is empty meanwhile has no table to take it.
+      void arrived(item.id).then(() =>
+        requestAnimationFrame(() => {
+          if (focusLost()) focusList(item.id);
+        })
+      );
     } catch (error) {
       const failure = trashFailure(`restore “${item.title}”`, error);
       if (shown.current) setResult(failure);

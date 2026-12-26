@@ -31,7 +31,7 @@ const WaveCanvas = lazyPart(() => import('@/components/waves/wave-canvas').then(
 const LEAST_BOARD = 96;
 
 /** How to draw the first dependency of a board. */
-const DRAW_HINT = { mouse: 'Click + on a card, or press b, to draw one.', touch: 'Tap + on a card to draw one.' };
+const DRAW_HINT = { key: 'Click + on a card, or press b, to draw one.', mouse: 'Click + on a card to draw one.', touch: 'Tap + on a card to draw one.' };
 
 export interface ItemWavesProps {
   /** The item whose children the board shows; `null`: none is chosen yet. */
@@ -134,7 +134,7 @@ export function ItemWaves({ root, data, problem, onRefresh, phone, matched, noth
         note={board && !empty ? summary(board) : undefined}
         critical={critical && !editing.loop && board?.nodes.some((node) => node.critical)}
         bar={drawn ? bar && <DependencyBar state={bar} {...dependencies.barActions} /> || null : undefined}
-        hint={drawn && editing.editable && board.edges.length === 0 ? DRAW_HINT : undefined}
+        hint={drawn && editing.editable && board.edges.length === 0 ? { mouse: singleKeys ? DRAW_HINT.key : DRAW_HINT.mouse, touch: DRAW_HINT.touch } : undefined}
         clear={
           drawn &&
           cards === 0 &&

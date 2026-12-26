@@ -1,30 +1,34 @@
 import { interactionLabel } from './interaction-core';
+import { covered } from './use-return-focus';
 
 const searchName = () => interactionLabel('app.search');
 
 /**
  * Puts the focus on the search field of the shown list, opening it first where the compact bar holds it behind its button. `false`:
- * the page has none, or the bulk bar or (`covered`) the sheet of a phone lies over it.
+ * the page has none, or the bulk bar or a modal sheet lies over it.
  */
-export function focusSearch(covered = false): boolean {
-  if (covered || document.querySelector('[data-slot="row-cover"]')) return false;
+export function focusSearch(): boolean {
+  if (document.querySelector('[data-slot="row-cover"]')) return false;
   const field = document.querySelector<HTMLElement>(`input[aria-label="${searchName()}"]`);
-  if (field?.checkVisibility()) {
-    field.focus();
-    return true;
-  }
-  const button = document.querySelector<HTMLElement>(`button[aria-label="${searchName()}"]`);
-  button?.click();
-  return button !== null;
+  const shown = field?.checkVisibility() ? field : document.querySelector<HTMLElement>(`button[aria-label="${searchName()}"]`);
+  if (!shown || covered(shown)) return false;
+  if (shown === field) field.focus();
+  else shown.click();
+  return true;
 }
 
-/** `Enter` in the search field: the focus goes to the first row or card of the list, if there is one. */
-export function enterRows(event: { key: string; target: EventTarget; nativeEvent: { isComposing: boolean }; preventDefault: () => void }): void {
-  if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(event.target as Element).matches(`input[aria-label="${searchName()}"]`)) return;
+export const isSearchField = (element: Element | null): boolean => !!element?.matches(`input[aria-label="${searchName()}"]`);
+
+/** The `Enter` of the search field; the one that ends an IME composition is none (Safari says so by the key code alone). */
+export const isSearchEnter = (event: { key: string; target: EventTarget; nativeEvent: { isComposing: boolean; keyCode: number } }): boolean =>
+  event.key === 'Enter' && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229 && isSearchField(event.target as Element);
+
+/** The focus goes to the first row or card of the list, if there is one. */
+export function focusFirstRow(): void {
   const first = document.querySelector<HTMLElement>(
     'main :is([role="grid"], [role="treegrid"]) :is(tbody > tr[aria-rowindex], [role="row"][tabindex]), main [data-board-target], main [data-wave-card]'
   );
-  if (!first) return;
-  event.preventDefault();
-  first.focus();
+  first?.focus();
+  // A virtual table draws a window of its rows: `Home` goes to the first of the list, not the first drawn one.
+  if (first?.matches('tbody > tr')) first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
 }

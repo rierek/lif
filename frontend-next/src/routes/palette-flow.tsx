@@ -20,7 +20,8 @@ import { undoButton } from '@/lib/undo-button';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { targetAt } from '@/lib/action-target';
-import { ARCHIVED_REASON, interaction, noParentReason, type ActionTarget, type InteractionId } from '@/lib/interactions';
+import { toView } from '@/lib/item-keys';
+import { ARCHIVED_REASON, interaction, keyStep, noParentReason, type ActionTarget, type InteractionId } from '@/lib/interactions';
 import type { NewItemStart } from '@/lib/new-item';
 import { byName, hitRank, matches, orderHits, parseAdd } from '@/lib/palette';
 import { useArchivedTarget } from '@/lib/use-archived-target';
@@ -91,8 +92,8 @@ type PaletteFlowProps = {
     text: string;
     from: Element | null;
     /**
-     * Open at a step: Escape and the arrow back then close. With `id` a menu entry or a finding asked for that item; without it a
-     * key asked, for what the focus is on, and where the step cannot act the palette opens at its first page, which says why.
+     * Open at a step: Escape and the arrow back then close. With `id` a menu entry, the Board or a finding asked for that item; without
+     * it a key asked, for what the focus is on. Where the step cannot act the palette opens at its first page, which says why.
      */
     at?: { id?: string; step: PaletteStep; finding?: FindingStep };
   };
@@ -123,11 +124,10 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const aim = (): { target: ActionTarget; step: ItemStep | null } => {
     const target: ActionTarget = ask.at?.id ? { kind: 'item', id: ask.at.id } : targetAt(ask.from, search.item, rows);
     const step = ask.at?.step;
-    if (!step || ask.at!.id) return { target, step: step ?? null };
-    const row = target.kind === 'item' ? rows.get(target.id) : undefined;
-    // Checked rows take every step: it says itself why a row is held, and the bulk bar may still be on its way.
-    const can = connection === 'live' && (target.kind === 'selection' || (row !== undefined && !heldBack(row.id) && !(step === 'parent' && noParentReason(row.type, workflow.types))));
-    return { target, step: can ? step : null };
+    // A finding knows that its step can act, and may ask for an item that is not listed yet.
+    if (!step || ask.at!.finding) return { target, step: step ?? null };
+    const off = (id: string) => !rows.has(id) || heldBack(id) || (step === 'parent' && noParentReason(rows.get(id)!.type, workflow.types));
+    return { target, step: keyStep(step, target, connection === 'live', off) };
   };
   const [aimed, setAimed] = useState(aim);
   const target = aimed.target;
@@ -229,8 +229,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const view = onItems ? readPage(search).view : undefined;
   // Waves shows the children of the scope: without one there is nothing to show it of.
   const scoped = onItems && searchToView(search).scope !== null;
-  const switchView = (next: ItemsView) => () =>
-    go(() => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view: next }), state: () => ({}) }), focusMain);
+  const switchView = (next: ItemsView) => () => go(() => toView(router, next), focusMain);
   // The saved views, in the order of the sidebar; none while they load or cannot be read (the sidebar says why).
   const saved = useOpenView();
   // A view of that name that shows the plain Roadmap stands for the row under "Go to".
@@ -242,8 +241,8 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     ...(view !== 'waves' && scoped ? [action('go.as-waves', Waves, switchView('waves'))] : []),
     ...(onList ? [action('app.search', Search, () => go(() => {}, () => requestAnimationFrame(() => focusSearch())))] : []),
     action('go.start', Compass, () => go(() => navigate({ to: '/start' }), focusMain)),
-    action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain), { keyHint: onItems ? undefined : keyOf('app.list') }),
-    ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain), { keyHint: keyOf('app.roadmap') })]),
+    action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
+    ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),
     action('go.archive', Archive, () => go(() => navigate({ to: '/archive' }), focusMain)),
     action('go.problems', TriangleAlert, () => go(() => navigate({ to: '/problems' }), focusMain)),
     action('go.trash', Trash2, () => go(() => navigate({ to: '/trash' }), focusMain))

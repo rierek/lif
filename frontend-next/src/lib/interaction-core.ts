@@ -7,7 +7,7 @@ import { WRITES_OFF, type ConnectionState } from './connection';
  */
 
 /** Where an action holds: everywhere, on one item (or the checked ones), in the item form, on the Trash page, in the list, in the Roadmap tree, on the Board, on the Waves board, in the palette, in the description, on the saved views. */
-export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'start' | 'list' | 'roadmap' | 'board' | 'waves' | 'palette' | 'editor' | 'views';
+export type InteractionScope = 'app' | 'item' | 'open' | 'form' | 'trash' | 'start' | 'list' | 'roadmap' | 'board' | 'waves' | 'palette' | 'editor' | 'views';
 
 export interface Interaction {
   id: string;
@@ -33,10 +33,11 @@ export const CORE_INTERACTIONS = [
   { id: 'item.new', label: 'New item', group: 'App', scope: 'app', keys: ['n'] },
   { id: 'app.search', label: 'Search this list', group: 'Go to', scope: 'app', keys: ['/'] },
   { id: 'app.undo', label: 'Undo', group: 'App', scope: 'app', keys: ['u'] },
-  { id: 'app.list', label: 'Go to the list', group: 'Go to', scope: 'app', keys: ['L'] },
-  { id: 'app.roadmap', label: 'Go to the Roadmap', group: 'Go to', scope: 'app', keys: ['M'] },
+  // The names of the palette rows that do the same on Items.
+  { id: 'app.list', label: 'Show as list', group: 'Go to', scope: 'app', keys: ['L'] },
+  { id: 'app.roadmap', label: 'Show as roadmap', group: 'Go to', scope: 'app', keys: ['M'] },
   // On the open item, from wherever the focus is: a key of the page, not of a row.
-  { id: 'item.create', label: 'New child', group: 'Item', scope: 'app', keys: ['c'] },
+  { id: 'item.create', label: 'New child', group: 'Item', scope: 'open', keys: ['c'] },
   { id: 'item.open', label: 'Open', group: 'Item', scope: 'item', keys: ['Enter'] },
   { id: 'item.scope', label: 'Show only the items below this one', group: 'Item', scope: 'item' },
   { id: 'go.waves', label: 'Show waves', group: 'Item', scope: 'app', keys: ['W'] },
@@ -127,6 +128,8 @@ export interface ItemAction {
   glyph?: Glyph;
   /** The keys that do the same outside the menu, as the row shows them. */
   keys?: string;
+  /** A key that a screen reader hears and no hint shows: it acts on the open item only, and the entry may be of a row. */
+  shortcut?: string;
   /** The menu draws a separator before it: a new group starts. */
   separated?: boolean;
   /** A submenu; the entry itself then does nothing. */
@@ -213,7 +216,7 @@ export function itemActions(id: string, { title, open, edit, scope, above = [], 
   const actions: ItemAction[] = [];
   const add = (action: ItemActionId, run: ((trigger: HTMLElement | null) => void) | undefined, disabled?: string, separated?: boolean) => {
     if (!run || allowed(action, facts) !== true) return;
-    actions.push({ id: action, label: interactionLabel(action), keys: menuKey(action), appearance: action === 'item.delete' ? 'danger' : undefined, separated, disabled, run });
+    actions.push({ id: action, label: interactionLabel(action), keys: menuKey(action), shortcut: action === 'item.create' ? 'c' : undefined, appearance: action === 'item.delete' ? 'danger' : undefined, separated, disabled, run });
   };
   add('item.open', open && (() => open(id)));
   add('item.edit', edit && (() => edit(id)), off);

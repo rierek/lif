@@ -18,6 +18,7 @@ import { startWays, waysToWaves } from '@/lib/new-item';
 import { dropNotice, useNotices } from '@/lib/notices';
 import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 import { dialogOpen, useShortcuts } from '@/lib/use-shortcuts';
+import { holdSingleKeys } from '@/lib/single-keys';
 import { undoButton } from '@/lib/undo-button';
 import { readPage, type ViewSearch } from '@/lib/view-url';
 
@@ -144,15 +145,28 @@ export function Root() {
     'go.waves': () => clear() && void waysToWaves().then((m) => m.showWavesByKey(router)),
     'app.list': () => clear() && void itemKeys().then((m) => m.showView(router, 'list')),
     'app.roadmap': () => clear() && void itemKeys().then((m) => m.showView(router, 'roadmap')),
-    // The sheet of a phone covers the list and its search field.
-    'app.search': () => clear() && !focusSearch(variant === 'phone' && (router.state.location.search as ViewSearch).item !== undefined) && find(''),
+    'app.search': () => clear() && !focusSearch() && find(''),
     'app.undo': () => clear() && undoButton()?.click(),
     'item.status': atStep('status'),
     'item.type': atStep('type'),
     'item.priority': atStep('priority'),
     'item.parent': atStep('parent'),
     'item.tags': atStep('tags'),
-    'item.edit': () => clear() && void itemKeys().then((m) => clear() && !m.editByKey(router) && find('')),
+    // Until the form is there no single key acts: a step opened now would lie over it.
+    'item.edit': () => {
+      if (!clear()) return;
+      let refused = false;
+      holdSingleKeys(() => refused || document.querySelector('form[data-save-key]') !== null);
+      void itemKeys().then(
+        (m) => {
+          if (clear() && !m.editByKey(router)) {
+            refused = true;
+            find('');
+          }
+        },
+        () => (refused = true)
+      );
+    },
     // Pressed again it closes; `:` only opens. While another dialog asks something, nothing happens, in the browser neither.
     'app.palette': (event) => {
       if (palette?.open) {

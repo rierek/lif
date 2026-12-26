@@ -3,6 +3,7 @@ import { targetAt } from './action-target';
 import { connection } from './client';
 import { requestEdit } from './edit-request';
 import { heldBack } from './held-back';
+import { editTarget } from './interactions';
 import { liveStore } from './live-store';
 import { focusMain } from './use-return-focus';
 import { readPage, withPage, type ItemsView, type ViewSearch } from './view-url';
@@ -27,17 +28,16 @@ function openItems(router: AnyRouter): readonly string[] | undefined {
 /** `e`: the edit form of the one item in front of the person. `false`: there is none that takes a change now. */
 export function editByKey(router: AnyRouter): boolean {
   const { rows } = liveStore.getSnapshot();
-  const target = targetAt(document.activeElement, openItems(router), rows);
-  const ids = target.kind === 'item' ? [target.id] : target.kind === 'selection' ? target.ids : [];
-  const id = ids.length === 1 ? ids[0]! : undefined;
-  if (!id || !rows.has(id) || connection.getState() !== 'live' || heldBack(id)) return false;
-  openEdit(router, id);
-  return true;
+  const id = editTarget(targetAt(document.activeElement, openItems(router), rows), connection.getState() === 'live', (of) => !rows.has(of) || heldBack(of));
+  if (id) openEdit(router, id);
+  return id !== undefined;
 }
 
-/** `L` and `M`: the Items page in that view, with its search and filters; from another page, the plain view. */
+/** The Items page in another view, as one Back step, with search, filters, sort, scope and the open item as they are. */
+export const toView = (router: AnyRouter, view: ItemsView) => router.navigate({ to: '.', search: (prev: ViewSearch) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
+
+/** `L` and `M`: the Items page in that view; from another page, the plain view. The focus goes to the first row. */
 export function showView(router: AnyRouter, view: Extract<ItemsView, 'list' | 'roadmap'>): void {
-  if (router.state.location.pathname.endsWith('/items'))
-    void router.navigate({ to: '.', search: (prev: ViewSearch) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) }).then(focusMain);
-  else void router.navigate({ to: '/items', search: view === 'roadmap' ? { view: 'view=roadmap' } : {} }).then(focusMain);
+  const shown = router.state.location.pathname.endsWith('/items') ? toView(router, view) : router.navigate({ to: '/items', search: view === 'roadmap' ? { view: 'view=roadmap' } : {} });
+  void shown.then(focusMain);
 }

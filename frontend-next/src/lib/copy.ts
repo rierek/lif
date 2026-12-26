@@ -23,10 +23,36 @@ export const loadCopy = () =>
     return loaded;
   });
 
-/** Runs `run` with that code, at once when it is there: a second key typed right after `y` then finds the chord waiting. */
+/** Keys that are held on their own; no chord ends with one. */
+const HELD_KEYS = /^(Shift|Control|Alt|AltGraph|Meta|CapsLock)$/;
+
+/**
+ * Runs `run` with that code. While it loads, the next key belongs to the chord: it is held back (`y u` must not run Undo) and
+ * pressed again once the chord waits for it.
+ */
 export function withCopy(run: (flow: Flow) => void): void {
   if (flow) return run(flow);
-  void loadCopy().then(run, reportLoadFailed);
+  let second: KeyboardEvent | undefined;
+  const hold = (event: KeyboardEvent) => {
+    if (HELD_KEYS.test(event.key)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // A held `y` is not the second one.
+    if (!event.repeat) second ??= event;
+  };
+  window.addEventListener('keydown', hold, true);
+  const release = () => window.removeEventListener('keydown', hold, true);
+  void loadCopy().then(
+    (loaded) => {
+      release();
+      run(loaded);
+      if (second) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', second));
+    },
+    (error) => {
+      release();
+      reportLoadFailed(error);
+    }
+  );
 }
 
 /**

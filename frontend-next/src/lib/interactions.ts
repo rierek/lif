@@ -152,6 +152,21 @@ export function noParentReason(name: string, types: readonly { name: string; ran
 export type ActionTarget = { kind: 'item'; id: string } | { kind: 'selection'; ids: readonly string[] } | { kind: 'none' };
 
 /**
+ * The palette step a key asks for, where it can act (`off`: why the one item takes none; checked rows say it in the step itself).
+ * `null`: the palette opens at its first page, which says why.
+ */
+export function keyStep<Step extends string>(step: Step, target: ActionTarget, live: boolean, off: (id: string) => unknown): Step | null {
+  if (!live || target.kind === 'none') return null;
+  return target.kind === 'selection' || !off(target.id) ? step : null;
+}
+
+/** The one item `e` opens the form of: the target, or the one checked row; `undefined` where nothing can be edited now. */
+export function editTarget(target: ActionTarget, live: boolean, off: (id: string) => unknown): string | undefined {
+  const ids = target.kind === 'item' ? [target.id] : target.kind === 'selection' ? target.ids : [];
+  return live && ids.length === 1 && !off(ids[0]!) ? ids[0] : undefined;
+}
+
+/**
  * The target, by where the focus is: the drawer that has it, else the checked rows, else the row with the focus, else the open drawer,
  * else nothing.
  */

@@ -81,10 +81,14 @@ test.describe('keys of an item', () => {
 
   test('4 and 5: / goes to the search field of the list, Enter from it to the first row', async ({ page, lif, app }) => {
     await lif.create('demo-alpha');
+    const old = await lif.create('demo-old', { status: 'completed' });
+    await lif.graphql(`mutation { archiveItem(id: "${old}") }`);
     await app.goto('/items');
     const search = new ItemToolbarPage(page).search();
     for (const url of ['/items', '/items?view=roadmap', '/items?view=board', '/archive']) {
       await app.goto(url);
+      // The list is there: before it the page has no field to go to.
+      await expect(new ItemToolbarPage(page).count()).toHaveText(/[1-9]/);
       await expect(page.getByRole('button', { name: 'Search this list' }).or(search).first()).toBeVisible();
       await page.keyboard.press('/');
       await expect(search).toBeFocused();
@@ -256,6 +260,163 @@ test.describe('keys of an item', () => {
     await expect(page.locator(`[data-wave-card="${two}"]`)).toBeVisible();
     await moves(page.locator('[data-wave-card][tabindex="0"]'));
   });
+});
+
+test('4: with a modal sheet over the list, / opens the palette and M leaves the focus in the sheet', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'sets its own width');
+  const alpha = await lif.create('demo-alpha');
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await app.goto(`/items?item=${alpha}`);
+  const sheet = page.getByRole('dialog', { name: 'demo-alpha' });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('/');
+  await expect(palette(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(palette(page)).toBeHidden();
+  await page.keyboard.press('M');
+  await expect(page).toHaveURL(/view=roadmap/);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (document.activeElement?.closest('[role="dialog"]') ? 'sheet' : document.activeElement?.outerHTML.slice(0, 200)))).toBe('sheet');
+});
+
+test('5: Enter right after typing waits for the answer and takes the first row of the list', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  lif.writeItems(400);
+  await lif.waitCount(400);
+  await lif.create('demo-zebra');
+  await app.goto('/items');
+  const search = new ItemToolbarPage(page).search();
+  const rows = page.locator('main tbody tr[aria-rowindex]');
+  await expect(rows.first()).toBeVisible();
+  // Scrolled down, the first drawn row is not the first of the list.
+  await rows.first().focus();
+  await page.keyboard.press('End');
+  await expect(page.locator('main tbody tr:focus')).toHaveAttribute('aria-rowindex', /^[1-9]\d\d$/);
+  await page.keyboard.press('/');
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main tbody tr[aria-rowindex="2"]')).toBeFocused();
+  await page.keyboard.press('/');
+  await search.pressSequentially('zebra');
+  await page.keyboard.press('Enter');
+  await expect(row(page, 'demo-zebra')).toBeFocused();
+});
+
+test('6: y then u while the copy code loads takes nothing back', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  const alpha = await lif.create('demo-alpha');
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  await page.route(/\/copy-flow-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await app.goto('/items');
+  await row(page, 'demo-alpha').focus();
+  await page.keyboard.press('s');
+  await step(page, 'Set status').fill('in-progress');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-undo]')).toBeVisible();
+  await expect(row(page, 'demo-alpha')).toBeFocused();
+  await page.keyboard.press('y');
+  await page.keyboard.press('u');
+  release();
+  // The chord ran: its message says so. The change stays.
+  await expect(page.getByText(/address/i).first()).toBeVisible();
+  expect(metaOf(lif, alpha)()).toContain('status: in-progress');
+});
+
+test('6: u takes back a delete and leaves the focus where the person is; a bulk change ends the older message', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  await lif.create('demo-alpha');
+  await lif.create('demo-beta');
+  await lif.create('demo-gamma');
+  await app.goto('/items');
+  await row(page, 'demo-beta').getByRole('button', { name: /actions/i }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: /trash/i }).click();
+  await expect(row(page, 'demo-beta')).toHaveCount(0);
+  await row(page, 'demo-gamma').focus();
+  await page.keyboard.press('u');
+  await expect(row(page, 'demo-beta')).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(row(page, 'demo-gamma')).toBeFocused();
+
+  await page.keyboard.press('p');
+  await step(page, 'Set priority').fill('high');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-undo]')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Select demo-alpha' }).check();
+  await page.getByRole('checkbox', { name: 'Select demo-beta' }).check();
+  await row(page, 'demo-alpha').focus();
+  await page.keyboard.press('s');
+  await step(page, 'Set status').fill('in-progress');
+  await expect(palette(page).getByRole('option', { name: /in-progress/ })).toBeEnabled();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('bulk-undo')).toBeVisible();
+  await expect(page.locator('[data-undo]')).toHaveCount(0);
+});
+
+test('1 and 3: offline, s opens the palette at its first page, on a Board card too; no key acts while a form opens or a menu is open', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  await lif.create('demo-alpha');
+  await app.goto('/items');
+  await row(page, 'demo-alpha').focus();
+  await page.keyboard.press('e');
+  await page.keyboard.press('s');
+  await expect(page.getByRole('form', { name: 'Edit item' })).toBeVisible();
+  await expect(palette(page)).toHaveCount(0);
+
+  await app.goto('/items');
+  await row(page, 'demo-alpha').getByRole('button', { name: /actions/i }).click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  for (const key of ['u', 'p', 'g']) await page.keyboard.press(key);
+  await expect(palette(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  await app.goto('/items?view=board');
+  const card = page.getByRole('region', { name: 'Board' }).getByRole('button', { name: /^demo-alpha, / });
+  await expect(card).toBeVisible();
+  // The palette's code is there before the server goes.
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(palette(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(palette(page)).toBeHidden();
+  await lif.stopServer();
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'stale');
+  await card.focus();
+  await page.keyboard.press('s');
+  await expect(palette(page)).toContainText('Changes are paused');
+  await expect(step(page, 'Set status')).toHaveCount(0);
+});
+
+test('8: with single keys off, the twins, the Board, Waves and the saved views stay still, and Waves names no key', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  const epic = await lif.create('demo-epic', { type: 'epic' });
+  await lif.create('demo-one', { parent: epic });
+  await lif.create('demo-two', { parent: epic });
+  await page.addInitScript(() => window.localStorage.setItem('lif.single-keys', 'off'));
+  const still = async (key: string) => {
+    const before = await page.evaluate(() => [location.href, document.activeElement?.outerHTML.slice(0, 200)]);
+    await page.keyboard.press(key);
+    await page.waitForTimeout(150);
+    expect(await page.evaluate(() => [location.href, document.activeElement?.outerHTML.slice(0, 200)])).toEqual(before);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  await app.goto('/items');
+  await expect(page.getByRole('link', { name: /^Ready/ })).toBeVisible();
+  await row(page, 'demo-one').focus();
+  for (const key of ['k', 'i', '1']) await still(key);
+
+  await app.goto('/items?view=board');
+  const card = page.getByRole('region', { name: 'Board' }).getByRole('button', { name: /^demo-one, / });
+  await card.focus();
+  for (const key of ['s', 'k']) await still(key);
+
+  await app.goto(`/items?view=waves&scope=${epic}`);
+  await expect(page.getByText('Click + on a card to draw one.')).toBeVisible();
+  await expect(page.getByText('press b')).toHaveCount(0);
+  await page.locator('[data-wave-card][tabindex="0"]').focus();
+  for (const key of ['b', 'k', 'o']) await still(key);
 });
 
 test('10: in the Roadmap at 390 px the focused row stands fully above the bottom bar', async ({ page, lif, app }, testInfo) => {

@@ -81,6 +81,9 @@ export function focusList(id: string | null): HTMLElement | null {
   return target ?? null;
 }
 
+/** A modal sheet or dialog lies over it, whatever the width of the window: Base UI marks what it covers. */
+export const covered = (element: Element): boolean => element.closest('[data-base-ui-inert]') !== null;
+
 /**
  * The focus goes to the cursor row of the list or tree, or the current card, of the view that opened, once it is there; after half
  * a second to what stands in its place: an empty list, the search field, else the page title. Returns how to give up, for a view
@@ -108,6 +111,8 @@ export function focusMain(): () => void {
       if (dialogOpen(true) && tries > 0) return seek(tries - 1);
       const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"], main [data-board-target][tabindex="0"]');
       if (row) {
+        // A modal sheet lies over the list: the focus stays in the sheet.
+        if (covered(row)) return;
         row.focus();
         return stay(row, tries);
       }

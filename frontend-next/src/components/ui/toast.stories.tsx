@@ -57,11 +57,11 @@ export const stateUndoing: Story = {
   }
 };
 
-/** The Undo button names its key: the hint U and `aria-keyshortcuts`; the name of the button stays "Undo". */
+/** The Undo button names its key: the hint u and `aria-keyshortcuts`; the name of the button stays "Undo". */
 export const stateWithUndo: Story = {
   play: async ({ canvasElement }) => {
     const undo = within(canvasElement).getByRole('button', { name: 'Undo' });
     await expect(undo).toHaveAttribute('aria-keyshortcuts', 'u');
-    await expect(undo.querySelector('kbd')).toHaveTextContent('U');
+    await expect(undo.querySelector('kbd')).toHaveTextContent('u');
   }
 };

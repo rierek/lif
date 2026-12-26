@@ -14,6 +14,7 @@ const meta = {
   title: 'Layouts/SectionGrid',
   component: SectionGrid,
   parameters: { layout: 'padded' },
+  argTypes: { twoFrom: { control: 'radio', options: ['wide', 'dialog'] } },
   args: { children: sections }
 } satisfies Meta<typeof SectionGrid>;
 export default meta;
@@ -30,6 +31,16 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getAllByRole('region').map((region) => region.querySelector('h2')!.textContent)).toEqual(['In progress', 'Blocked', 'Ready to start', 'Changed']);
   }
+};
+
+/** `dialog`: two columns already from 40rem, the body of a large dialog (the help). */
+export const varDialogWidth: Story = {
+  args: { twoFrom: 'dialog' },
+  render: (args) => (
+    <div className="w-[45rem] max-w-full">
+      <SectionGrid {...args} />
+    </div>
+  )
 };
 
 /** Narrower (beside a drawer, on a phone): one column in the same order. */

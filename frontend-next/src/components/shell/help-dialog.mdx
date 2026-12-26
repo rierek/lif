@@ -36,6 +36,8 @@ flowchart LR
   PriorityLabel -->|"symbolOnly=true"| HelpDialog
   Section["Section (Molecule)"]
   Section -->|"title=Type, the icon before a title, title=Status, the glyph in its column, title=Priority, the symbol before a name"| HelpDialog
+  SectionGrid["SectionGrid (Layout)"]
+  SectionGrid -->|"twoFrom=dialog"| HelpDialog
   Stack["Stack (Layout)"]
   Stack -->|"direction=row, align=center"| HelpDialog
   Text["Text (Atom)"]

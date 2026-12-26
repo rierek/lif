@@ -32,9 +32,14 @@ type ToastProps = {
 const SHOWN_MS = 10_000;
 
 /** The message that shows now: there is one at a time. `keeps`: it was not asked for, so no other takes its place unseen. */
-let current: { dismiss: () => void; holds: () => boolean; keeps: boolean; aside: () => void } | undefined;
+let current: { dismiss: () => void; holds: () => boolean; undoes: () => boolean; keeps: boolean; aside: () => void } | undefined;
 /** The messages that wait for the current one to end, in the order of their turns. */
 const waiting: (() => void)[] = [];
+
+/** A newer change offers its Undo somewhere else (the bulk bar): the message with the older one ends, so `u` takes back the latest. */
+export function endUndoMessage(): void {
+  if (current?.undoes()) current.dismiss();
+}
 
 /**
  * A small message: it says what happened and may offer Undo. It places itself in the `ToastRegion` of the app (the bottom corner, a
@@ -57,6 +62,7 @@ export function Toast({ message, detail, action, onUndo, undoing = false, waits 
     const me = {
       dismiss: () => latest.current.onDismiss(),
       holds: () => latest.current.onUndo !== undefined || !!box.current?.contains(document.activeElement),
+      undoes: () => latest.current.onUndo !== undefined,
       keeps: waits !== false,
       // Back to the front of the line; its button that had the pointer or the focus goes, so no pause stays behind.
       aside: () => {
@@ -137,7 +143,7 @@ export function Toast({ message, detail, action, onUndo, undoing = false, waits 
           <Button appearance="link" size="small" icon={Undo2} disabled={undoing} className="pointer-coarse:min-h-11" data-undo="" aria-keyshortcuts={singleKeys ? 'u' : undefined} onClick={onUndo}>
             Undo
             <kbd aria-hidden data-single-key className={MENU_KEY}>
-              U
+              u
             </kbd>
           </Button>
         )}

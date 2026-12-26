@@ -391,7 +391,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       onRun: () => openItem(hit.id)
     }));
     if (hits.length > SHOWN) {
-      items.push({ id: 'all', name: `Show all ${hits.length} in the list`, waiting: !fresh, onRun: () => go(() => navigate({ to: '/items', search: viewToSearch({ ...searchToView({}, phone), search: found.text, searchIn: places }, phone, {}) }), focusMain) });
+      items.push({ id: 'all', name: `Show all ${hits.length} in the list`, waiting: unready, onRun: () => go(() => navigate({ to: '/items', search: viewToSearch({ ...searchToView({}, phone), search: found.text, searchIn: places }, phone, {}) }), focusMain) });
     }
     const heading = ['Items', places.length > 0 && inPlaces(places), !fresh && 'Searching…'].filter(Boolean).join(' · ');
     const note = fresh ? found.error : undefined;

@@ -230,7 +230,8 @@ test.describe('archive view', () => {
   test('until the server has named the archived item of the ID, no live hit can be opened', async ({ lif, app, page }) => {
     const gone = await lif.create('Poster draft', { status: 'completed' });
     await archive(lif, gone);
-    await lif.create(`Follow up ${gone}`);
+    // More hits than the palette shows: "Show all" stands among them.
+    for (let n = 1; n <= 9; n++) await lif.create(`Follow up ${n} ${gone}`);
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(
@@ -242,14 +243,17 @@ test.describe('archive view', () => {
     );
     await app.goto('/items');
     await type(page, gone);
-    const hit = palette(page).getByRole('option', { name: /^Follow up/ });
+    const hit = palette(page).getByRole('option', { name: /^Follow up/ }).first();
     const searchIn = palette(page).getByRole('option', { name: /^Search in:/ });
+    const showAll = palette(page).getByRole('option', { name: 'Show all 9 in the list' });
     await expect(hit).toHaveAttribute('aria-disabled', 'true');
     await expect(searchIn).toHaveAttribute('aria-disabled', 'true');
+    await expect(showAll).toHaveAttribute('aria-disabled', 'true');
     release();
     await expect(lead(page)).toHaveText(/^Poster draft/);
     await expect(hit).not.toHaveAttribute('aria-disabled', 'true');
     await expect(searchIn).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(showAll).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   test('the archived item of the ID as the only hit still offers where to search', async ({ lif, app, page }) => {

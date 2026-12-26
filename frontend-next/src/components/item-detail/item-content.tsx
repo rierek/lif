@@ -9,6 +9,7 @@ import { DescriptionItem, DescriptionList } from '@/components/ui/description-li
 import { DetailGrid } from '@/components/ui/detail-grid';
 import { Disclosure } from '@/components/ui/disclosure';
 import { List } from '@/components/ui/list';
+import { LoadingNote } from '@/components/ui/loading-note';
 import { Section } from '@/components/ui/section';
 import { Text } from '@/components/ui/text';
 import { Timestamp } from '@/components/ui/timestamp';
@@ -82,7 +83,7 @@ function useTaskBoxes(id: string, title: string | undefined, item: { body: strin
 type ItemContentProps = {
   /** The open item. The host mounts the content anew for another item (`key={id}`), so no state of one item leaks into the next. */
   id: string;
-  /** Where a related item opens and what scoping the list means. */
+  /** Where a related item opens. */
   nav: ItemNav;
   /** What the host's `useItemDetail` of the item knows: the host asks, so the edit form reads the same answer. */
   detail: ItemDetail;
@@ -148,7 +149,8 @@ export function ItemContent({ id, nav, detail, childMenu }: ItemContentProps) {
                   {chain.length > 1 && (
                     <Breadcrumb
                       label="Ancestors"
-                      items={chain.slice(0, -1).map((a) => (a.row ? { id: a.id, label: a.row.title, onSelect: () => nav.scope(a.id) } : { id: a.id, label: a.id }))}
+                      nowrap
+                      items={chain.slice(0, -1).map((a) => ({ id: a.id, label: a.row?.title ?? a.id, href: nav.href(a.id), onSelect: () => nav.open(a.id) }))}
                     />
                   )}
                   {parentTitle !== undefined ? (
@@ -185,9 +187,7 @@ export function ItemContent({ id, nav, detail, childMenu }: ItemContentProps) {
         ),
         missing && <Alert key="missing">This item does not exist.</Alert>,
         !data && !error && (
-          <Text key="loading" variant="body" role="status">
-            Loading
-          </Text>
+          <LoadingNote key="loading" what="the item" />
         ),
         kids.length > 0 && (
           <Section key="children" title="Children" count={kids.length}>

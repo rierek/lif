@@ -45,6 +45,7 @@ function sameIds<V>(a: readonly V[] | undefined, b: readonly V[]): boolean {
 export function createIdSetStore<F = ItemFilter, V = string>(subscribeIds: SubscribeIds<F, V>) {
   let state: IdSet<V> = { ids: undefined, error: undefined, pending: false };
   let key: string | undefined;
+  let asked: F | undefined;
   let debounce: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let cancel = () => {};
@@ -103,6 +104,7 @@ export function createIdSetStore<F = ItemFilter, V = string>(subscribeIds: Subsc
 
   function apply(filter: F | undefined, next: string | undefined): void {
     key = next;
+    asked = filter;
     close();
     if (!filter) set({ ids: undefined, error: undefined, pending: false });
     else {
@@ -127,6 +129,10 @@ export function createIdSetStore<F = ItemFilter, V = string>(subscribeIds: Subsc
       if (next === key) return;
       if (filter && delayMs > 0) debounce = setTimeout(() => apply(filter, next), delayMs);
       else apply(filter, next);
+    },
+    /** Asks again for the filter whose answer was an error. */
+    retry(): void {
+      if (state.error !== undefined) apply(asked, key);
     },
     stop(): void {
       clearTimeout(debounce);

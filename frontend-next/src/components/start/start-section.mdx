@@ -28,14 +28,16 @@ flowchart LR
   Alert --> StartSection
   Button["Button (Atom)"]
   Button -->|"appearance=link"| StartSection
+  LoadingNote["LoadingNote (Molecule)"]
+  LoadingNote --> StartSection
   Section["Section (Molecule)"]
   Section -->|"level=view"| StartSection
   Stack["Stack (Layout)"]
   Stack -->|"align=start"| StartSection
   Text["Text (Atom)"]
-  Text -->|"variant=description, role=status, variant=meta"| StartSection
+  Text -->|"variant=meta, variant=description"| StartSection
   StartView["StartView (Page)"]
-  StartSection -->|"title=In progress, title=Blocked, title=Ready to start"| StartView
+  StartSection -->|"title=In progress, loadingWhat=the items in progress, title=Blocked"| StartView
   classDef self stroke-width:3px
 ```
 

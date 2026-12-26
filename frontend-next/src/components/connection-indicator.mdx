@@ -41,7 +41,7 @@ flowchart LR
 
 ### Information
 
-Live, stale or read-only.
+Live, reconnecting (connecting before the first rows) or read-only. The words name the state without the tooltip.
 
 ## Variants
 
@@ -49,7 +49,19 @@ None.
 
 ## States
 
-None.
+### stateReconnecting
+
+#### Purpose
+
+A lost connection while the rows stay on screen.
+
+#### Preview
+
+<Canvas of={Stories.stateReconnecting} />
+
+#### Decisions & Information
+
+- "Stale" said nothing without the tooltip, which a phone has not (beans-rhd3).
 
 ## Accessibility
 

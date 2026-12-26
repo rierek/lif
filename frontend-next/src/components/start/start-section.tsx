@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { LoadingNote } from '@/components/ui/loading-note';
 import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
@@ -15,6 +16,8 @@ type StartSectionProps = {
   keys?: readonly string[];
   /** The content is not known yet. */
   loading?: boolean;
+  /** What that content is, as it follows "Loading": "the blocked items". */
+  loadingWhat: string;
   /** Why the content could not be loaded; the last content stays below. */
   error?: string;
   /** Asks again after an error. */
@@ -35,7 +38,7 @@ type StartSectionProps = {
  * One section of Start: its heading with the count, a line while it loads or is empty, its rows and the way to the rest. It is
  * one tab stop: the row that had the focus last, else the first; then that row's menu, then the foot.
  */
-export function StartSection({ title, total, keys = [], loading = false, error, onRetry, empty, note, foot, onHold, children }: StartSectionProps) {
+export function StartSection({ title, total, keys = [], loading = false, loadingWhat, error, onRetry, empty, note, foot, onHold, children }: StartSectionProps) {
   const [cursor, setCursor] = useState<string>();
   const inside = useRef({ pointer: false, focus: false });
   const hold = (next: Partial<{ pointer: boolean; focus: boolean }>) => {
@@ -64,11 +67,7 @@ export function StartSection({ title, total, keys = [], loading = false, error, 
           </Stack>
         )}
         {loading ? (
-          !error && (
-            <Text variant="description" role="status">
-              Loading
-            </Text>
-          )
+          !error && <LoadingNote what={loadingWhat} />
         ) : (
           <>
             {note && <Text variant="meta">{note}</Text>}

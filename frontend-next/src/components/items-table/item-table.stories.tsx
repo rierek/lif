@@ -186,8 +186,13 @@ export const interactionSectionFold: Story = {
     const shown = () => canvasElement.querySelector(`[data-id="${first.id}"]`) !== null;
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => expect(shown()).toBe(true));
+    // The focus sits on the row: its own name says the count and the fold state.
+    const count = inStatus(sampleStatus);
+    const name = (state: string) => `${sampleStatus}, ${count} ${count === 1 ? 'item' : 'items'}, ${state}`;
+    await expect(section.closest('tr')).toHaveAccessibleName(name('expanded'));
     await userEvent.click(button);
     await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(section.closest('tr')).toHaveAccessibleName(name('collapsed'));
     await expect(section).toHaveAttribute('data-count', String(inStatus(sampleStatus)));
     await waitFor(() => expect(shown()).toBe(false));
     // The row takes the keys: l unfolds, h folds again, Enter toggles.

@@ -86,6 +86,7 @@ export default function BoardView({ state, onChange, found, settings, onSettings
   const menu = (row: Row) =>
     itemActions(row.id, {
       ...common,
+      title: row.title,
       open: onOpen,
       childless: !openParents.has(row.id),
       scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,

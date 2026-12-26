@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useContext, useMemo, useState, useSyncExternalStore } from 'react';
+import { ConnectionNote } from '@/components/connection-note';
 import type { ItemNav } from '@/components/item-detail/item-link';
 import type { Fix } from '@/components/problems/finding-row';
 import { ProblemList } from '@/components/problems/problem-list';
@@ -170,6 +171,7 @@ export default function ProblemsView({ sheet, ask, onEdit }: ProblemsViewProps) 
           </>
         }
       />
+      <ConnectionNote sections />
       <ProblemList
         problems={problems}
         error={error}

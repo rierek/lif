@@ -7,7 +7,7 @@ import * as Stories from './count-mark.stories';
 
 ## Purpose
 
-A number of things that are wrong, beside a place of the navigation. It is no badge for neutral counts.
+A number of things that want attention, beside a place of the navigation. It is no badge for neutral counts.
 
 ## Preview
 
@@ -33,7 +33,7 @@ flowchart LR
 
 ## Decisions & Information
 
-- Only errors count: a number always means that something is broken.
+- Errors and warnings count. The danger tone says that an error is among them, the warning tone that there are only warnings.
 - "99+" above 99, nothing at 0.
 
 ## Variants
@@ -52,13 +52,27 @@ The placement at a glyph, and the cut above 99.
 
 None recorded.
 
+### Appearance
+
+#### Purpose
+
+The warning tone: there are only warnings.
+
+#### Preview
+
+<Canvas of={Stories.Appearance} />
+
+#### Decisions & Information
+
+None recorded.
+
 ## States
 
 None.
 
 ## Accessibility
 
-Hidden from assistive technology: the name of the link says the number ("Problems, 3 errors").
+Hidden from assistive technology: the name of the link says the counts ("Problems, 3 errors, 2 warnings").
 
 ## Properties
 

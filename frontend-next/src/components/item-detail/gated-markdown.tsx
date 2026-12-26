@@ -1,3 +1,4 @@
+import { isPlainClick } from '@/lib/plain-click';
 import { createContext, use, useMemo, useRef, type MouseEvent } from 'react';
 import { MarkdownFigure, MarkdownView, type MarkdownAutoLink, type MarkdownMediaRenderer } from '@/components/markdown/markdown';
 import { markdownClasses } from '@/components/markdown/markdown-format';
@@ -149,7 +150,7 @@ export function GatedMarkdown({ source, loaded, onLoad, itemLinks, headingsUnder
   const gate = useMemo(() => ({ loaded, onLoad }), [loaded, onLoad]);
   // In the capture phase, before a link of the view reacts itself (a link to a medium opens its preview).
   const click = (event: MouseEvent) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; // the browser's
+    if (!isPlainClick(event)) return; // the browser's
     const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
     if (!anchor) return;
     const pending = anchor.querySelector('[data-remote-medium]');

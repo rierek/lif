@@ -1,10 +1,10 @@
+import { LoadingNote } from '@/components/ui/loading-note';
 import { Plus } from 'lucide-react';
 import { Suspense, type ReactNode } from 'react';
 import type { BoardGridProps } from '@/components/board/board-grid';
 import { BoardList } from '@/components/board/board-list';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Text } from '@/components/ui/text';
 import { lazyPart } from '@/lib/lazy-part';
 
 // The grid is its own chunk: a phone never draws it.
@@ -40,11 +40,7 @@ export interface ItemBoardProps extends BoardGridProps {
 /** The Board view of the items in each of its states: the cards as a grid or on a phone by status, or what stands in their place and the way on. */
 export function ItemBoard({ phone, loading, items, total, found, hidden, containerTypes, nothing, onNewItem, onShowContainers, onShowHidden, ...grid }: ItemBoardProps) {
   const { expanded: _expanded, locked: _locked, picked: _picked, onEscape: _onEscape, ...list } = grid;
-  const loadingText = (
-    <Text variant="body" role="status">
-      Loading
-    </Text>
-  );
+  const loadingText = <LoadingNote what="the board" />;
   const newItem = onNewItem && (
     <Button appearance="primary" icon={Plus} onClick={onNewItem}>
       New item

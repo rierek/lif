@@ -23,5 +23,5 @@ export function setIntegrity(next: IntegrityState): void {
 
 export const useIntegrity = () => useSyncExternalStore(subscribe, () => state);
 
-/** The number of errors, warnings not counted; 0 before the first report. */
-export const useErrorCount = () => useSyncExternalStore(subscribe, () => state.report?.issueCount ?? 0);
+/** The report alone, for the count beside "Problems": the same object the page words its head from; none before the first one. */
+export const useReport = () => useSyncExternalStore(subscribe, () => state.report);

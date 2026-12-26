@@ -14,19 +14,19 @@ const meta = {
   title: 'Molecules/ItemMenu',
   component: ItemMenu,
   parameters: { layout: 'padded' },
-  args: { title: items[1].title, actions: itemActions(items[1].id, { scope, remove }), size: 'default' },
+  args: { title: items[1].title, actions: itemActions(items[1].id, { title: items[1].title, scope, remove }), size: 'default' },
   argTypes: { size: { control: 'radio', options: ['default', 'small'] } }
 } satisfies Meta<typeof ItemMenu>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The kebab menu of an item: "Scope to this item", then Delete, the destructive entry, last. */
+/** The kebab menu of an item: "Show only items in …", then Delete, the destructive entry, last. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: `Actions for ${items[1].title}` }));
     const entries = await screen.findAllByRole('menuitem');
-    await expect(entries.map((e) => e.textContent)).toEqual(['Scope to this item', 'Delete']);
+    await expect(entries.map((e) => e.textContent)).toEqual([`Show only items in “${items[1].title}”`, 'Delete']);
     await expect(entries[1]).toHaveAttribute('data-appearance', 'danger');
     await userEvent.click(entries[0]);
     await expect(scope).toHaveBeenCalledWith(items[1].id);
@@ -40,7 +40,7 @@ export const Default: Story = {
 
 /** Delete is off while the connection forbids writes; the reason shows under its label and describes it. Scope stays on. */
 export const stateWritesOff: Story = {
-  args: { actions: itemActions(items[1].id, { scope, remove, connection: 'stale' }) },
+  args: { actions: itemActions(items[1].id, { title: items[1].title, scope, remove, connection: 'stale' }) },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: `Actions for ${items[1].title}` }));
     const entries = await screen.findAllByRole('menuitem');

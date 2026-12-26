@@ -12,11 +12,25 @@ export LC_ALL=C CGO_ENABLED=0
 TARGETS=${TARGETS:-linux/386 linux/amd64 linux/arm64 windows/386 windows/amd64 windows/arm64 darwin/amd64 darwin/arm64}
 GO_LICENSES=github.com/google/go-licenses/v2@v2.0.1
 
-# Read and checked by a person, one "module licence" per line, as go-licenses reports them:
+# Read and checked by a person, one "module@version licence" per line, as go-licenses reports them:
 #   golang-lru: MPL-2.0 asks to say where the source is, which `save` does in SOURCE.txt. gqlgen pulls it in, unchanged.
-#   go-localereader: ships no licence file; its README says MIT (text in scripts/licence-texts).
-EXCEPTIONS='github.com/hashicorp/golang-lru/v2 MPL-2.0
-github.com/mattn/go-localereader Unknown'
+#   go-localereader: ships no licence file; its README says MIT. The text in scripts/licence-texts is the LICENSE that
+#     upstream added after v0.0.1, verbatim (github.com/mattn/go-localereader, commit 6bae6c9).
+EXCEPTIONS='github.com/hashicorp/golang-lru/v2@v2.0.7 MPL-2.0
+github.com/mattn/go-localereader@v0.0.1 Unknown'
+
+# go-licenses classifies one licence file per directory, so a module with several needs a person to read each:
+# "module file...". Any other file fails. NOTICE, PATENTS and THIRD-PARTY-NOTICES are not licence files.
+#   roaring, vellum: Apache-2.0 (roaring's LICENSE adds BSD-3-Clause parts from Go).
+#   golang-lru: simplelru/LICENSE_list is the BSD-3-Clause of Go's list.go.
+#   yaml.v2: LICENSE.libyaml is MIT.
+REVIEWED_FILES='github.com/RoaringBitmap/roaring/v2 LICENSE LICENSE-2.0.txt
+github.com/blevesearch/vellum LICENSE levenshtein/LICENSE
+github.com/hashicorp/golang-lru/v2 LICENSE simplelru/LICENSE_list
+gopkg.in/yaml.v2 LICENSE LICENSE.libyaml'
+
+# modules.txt and SOURCE.txt name the module that go.mod requires, not a replacement.
+! grep -q '^replace' go.mod || { echo "go-licences: go.mod has a replace line, which this script does not handle" >&2; exit 1; }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -52,7 +66,7 @@ check() {
                 split($0, r, ",")
                 for (m in version) if (r[1] == m || index(r[1], m "/") == 1) {
                     seen[m] = 1
-                    if (!(r[3] in ok) && !((r[1], r[3]) in excepted))
+                    if (!(r[3] in ok) && !((r[1] "@" version[m], r[3]) in excepted))
                         print r[1] "@" version[m] " has the licence " r[3] ", which is not allowed"
                 }
             }
@@ -64,6 +78,7 @@ check() {
         echo "go-licences: allowed is ALLOWED in frontend-next/scripts/licences.ts; exceptions are in scripts/go-licences.sh" >&2
         exit 1
     fi
+    save "$tmp/texts" # fails on a missing licence text or an unreviewed second licence file
     echo "go-licences: all Go module licences are allowed"
 }
 
@@ -86,6 +101,7 @@ save() {
                 if (!sub("/[^/]*$", "", sub_)) break
             }
         }' >"$tmp/dirs"
+        : >"$tmp/found"
         while IFS=$'\t' read -r mod version root sub; do
             for from in "$root$sub" "scripts/licence-texts/$mod@$version$sub"; do
                 for file in "$from"/*; do
@@ -93,6 +109,8 @@ save() {
                     to=$dir/$mod$sub
                     mkdir -p "$to"
                     install -m 644 "$file" "$to/"
+                    file=$sub/${file##*/}
+                    printf '%s\t%s\n' "$mod" "${file#/}" >>"$tmp/found"
                 done
             done
         done <"$tmp/dirs"
@@ -102,12 +120,34 @@ save() {
             go env GOVERSION | sed 's/^go/go /'
             cut -f1,2 "$tmp/dirs" | sort -u | tr '\t' ' '
         } >"$dir/modules.txt"
+        printf '%s\n' "$REVIEWED_FILES" >"$tmp/reviewed"
+        if ! sort -u "$tmp/found" | awk -F '\t' '
+            FILENAME == ARGV[1] { n = split($0, f, " "); for (i = 2; i <= n; i++) reviewed[f[1], f[i]] = 1; next }
+            FILENAME == ARGV[2] { version[$1] = $2; next }
+            {
+                name = tolower($2)
+                sub(/.*\//, "", name)
+                if (name !~ /^(licen[cs]e|copying|copyright|unlicense)/) next
+                if (name !~ /^copyright/) text[$1] = 1 # a NOTICE or COPYRIGHT alone is no licence text
+                count[$1]++
+                files[$1] = files[$1] " " $2
+                if (!(($1, $2) in reviewed)) unread[$1] = 1
+            }
+            END {
+                for (m in version) if (!(m in text)) {
+                    print "go-licences: " m "@" version[m] " has no licence text: add a reviewed one to scripts/licence-texts/" m "@" version[m] "/"
+                    bad = 1
+                }
+                for (m in unread) if (count[m] > 1) {
+                    print "go-licences: " m "@" version[m] " has several licence files (" substr(files[m], 2) "): read each, then name them in REVIEWED_FILES in scripts/go-licences.sh"
+                    bad = 1
+                }
+                exit bad
+            }
+        ' "$tmp/reviewed" "$tmp/dirs" - >&2; then
+            exit 1
+        fi
         while read -r mod version; do
-            # A NOTICE alone is no licence text.
-            if [ -z "$(find "$dir/$mod" \( -iname 'licen?e*' -o -iname 'copying*' -o -iname 'unlicense*' \) 2>/dev/null)" ]; then
-                echo "go-licences: $mod@$version has no licence text: add a reviewed one to scripts/licence-texts/$mod@$version/" >&2
-                exit 1
-            fi
             if grep -rq "Mozilla Public License" "$dir/$mod"; then
                 echo "$mod $version is under the Mozilla Public License 2.0. Its source code:" \
                     "https://proxy.golang.org/$(printf '%s/@v/%s' "$mod" "$version" | sed 's/[A-Z]/!&/g' | tr 'A-Z' 'a-z').zip" >>"$dir/SOURCE.txt"

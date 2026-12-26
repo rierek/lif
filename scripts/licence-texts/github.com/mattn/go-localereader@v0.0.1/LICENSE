@@ -1,16 +1,6 @@
-go-localereader v0.0.1 ships no licence file. Its README.md states:
+The MIT License (MIT)
 
-    ## License
-
-    MIT
-
-    ## Author
-
-    Yasuhiro Matsumoto (a.k.a. mattn)
-
-MIT License
-
-Copyright (c) Yasuhiro Matsumoto
+Copyright (c) 2022 Yasuhiro Matsumoto
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

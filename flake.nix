@@ -69,6 +69,9 @@
             # Keeps the whole modules: `go mod vendor` drops notice files such as THIRD-PARTY-NOTICES.
             proxyVendor = true;
 
+            # As in the release (.goreleaser.yaml), and as scripts/go-licences.sh lists the modules.
+            env.CGO_ENABLED = 0;
+
             # The licence texts of the Go modules in the binaries (the release checks them against the allowed list).
             postInstall = ''
               tar -xzf ${pkgs.go.src} go/LICENSE go/PATENTS

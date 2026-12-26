@@ -27,6 +27,10 @@ builds:
       - -X github.com/rierek/lif/internal/version.Version={{.Version}}
       - -X github.com/rierek/lif/internal/version.Commit={{.ShortCommit}}
       - -X github.com/rierek/lif/internal/version.Date={{.Date}}
+    # Fails the release for a target that scripts/go-licences.sh wrote no texts for.
+    hooks: &licence_texts
+      post:
+        - test -s third_party_licences/{{ .Os }}_{{ .Arch }}/modules.txt
 
   - id: lif-serve
     main: ./cmd/lif-serve
@@ -42,6 +46,7 @@ builds:
       - -X github.com/rierek/lif/internal/version.Version={{.Version}}
       - -X github.com/rierek/lif/internal/version.Commit={{.ShortCommit}}
       - -X github.com/rierek/lif/internal/version.Date={{.Date}}
+    hooks: *licence_texts
 
 archives:
   - formats: [tar.gz]

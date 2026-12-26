@@ -254,7 +254,7 @@ export function FilterPopover<T>({ open, onOpenChange, trigger, state, columns, 
         {values.map(({ value, count }, index) => {
           const hits = `${uid}-${index}`
           return (
-            <li key={value} data-empty={count === 0 || undefined} className={cn(MENU_ROW, "justify-between")}>
+            <li key={value} data-empty={count === 0 || undefined} className={cn(MENU_ROW, "justify-between py-0")}>
               <Checkbox checked={checked.includes(value)} aria-describedby={hits} onCheckedChange={(on) => set(on ? [...checked, value] : checked.filter((v) => v !== value))}>
                 <span className={cn("min-w-0 flex-1 truncate", count === 0 && "text-text-muted")}>{renderValue(column.id, value)}</span>
               </Checkbox>

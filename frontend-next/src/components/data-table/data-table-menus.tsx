@@ -121,7 +121,7 @@ export function HeaderPopup<T>({
           </Menu.RadioItem>
         </Menu.RadioGroup>
         <Menu.Item
-          className={cn(ITEM, "pl-8", full && "py-1")}
+          className={cn(ITEM, "pl-8")}
           disabled={full}
           aria-label={full ? labels.sortThen : undefined}
           aria-describedby={full ? fullId : undefined}

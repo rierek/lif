@@ -1,3 +1,4 @@
+import { BROKEN_LINK, CONFLICTED_FILE, REDUNDANT } from '@/testing/problems';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { items, workflow } from '@/testing/items';
@@ -248,6 +249,17 @@ export const stateArchive: Story = {
     const count = withArchive.filter((row) => row.archived).length;
     await waitFor(() => expect(canvas.getAllByTestId('title')).toHaveLength(count), LAZY);
     await expect(canvas.queryByRole('button', { name: 'New item' })).toBeNull();
+  }
+};
+
+/** `/problems`: errors before warnings in place of the items, the number of errors beside the entry of the navigation. */
+export const stateProblems: Story = {
+  parameters: { app: { url: '/problems', rows: items, findings: [CONFLICTED_FILE, BROKEN_LINK, REDUNDANT] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: 'Rate limit' }, LAZY)).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 1, name: 'Problems' })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Problems, 2 errors' })).toHaveAttribute('aria-current', 'page');
   }
 };
 

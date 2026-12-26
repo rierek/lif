@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Text } from '@/components/ui/text';
+import { useErrorCount } from '@/lib/integrity-store';
 import { AppSettingsMenu } from './app-settings-menu';
 import { DESTINATIONS } from './destinations';
 import { NavigationColumn } from './navigation-column';
@@ -17,6 +18,7 @@ type SidebarProps = {
 
 /** The navigation beside the page: the brand mark and the toggle at the top, the places below, the app settings at the foot. */
 export function Sidebar({ collapsed = false, onToggle, views }: SidebarProps) {
+  const errors = useErrorCount();
   return (
     <NavigationColumn
       data-testid="sidebar"
@@ -29,7 +31,7 @@ export function Sidebar({ collapsed = false, onToggle, views }: SidebarProps) {
       foot={<AppSettingsMenu align="start" collapsed={collapsed} />}
     >
       <NavigationToggle expanded={!collapsed} onToggle={onToggle} />
-      <NavigationList density="row" destinations={DESTINATIONS} collapsed={collapsed} />
+      <NavigationList density="row" destinations={DESTINATIONS} collapsed={collapsed} errors={errors} />
       {views}
     </NavigationColumn>
   );

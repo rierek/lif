@@ -1,0 +1,65 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './count-mark.stories';
+
+<Meta of={Stories} />
+
+# CountMark
+
+## Purpose
+
+A number of things that are wrong, beside a place of the navigation. It is no badge for neutral counts.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  CountMark["CountMark (Atom)"]:::self
+  NavigationList["NavigationList (Molecule)"]
+  CountMark --> NavigationList
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Only errors count: a number always means that something is broken.
+- "99+" above 99, nothing at 0.
+
+## Variants
+
+### Variants
+
+#### Purpose
+
+The placement at a glyph, and the cut above 99.
+
+#### Preview
+
+<Canvas of={Stories.Variants} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+Hidden from assistive technology: the name of the link says the number ("Problems, 3 errors").
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

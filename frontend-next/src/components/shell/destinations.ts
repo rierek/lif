@@ -1,5 +1,5 @@
 import type { LinkProps } from '@tanstack/react-router';
-import { Archive, Compass, ListTodo, Trash2, type LucideIcon } from 'lucide-react';
+import { Archive, Compass, ListTodo, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react';
 
 /** One place of the navigation: its route, its name and the glyph the Sidebar and the tabs show beside the name. */
 export interface Destination {
@@ -13,5 +13,6 @@ export const DESTINATIONS: readonly Destination[] = [
   { to: '/start', label: 'Start', glyph: Compass },
   { to: '/items', label: 'Items', glyph: ListTodo },
   { to: '/archive', label: 'Archive', glyph: Archive },
+  { to: '/problems', label: 'Problems', glyph: TriangleAlert },
   { to: '/trash', label: 'Trash', glyph: Trash2 }
 ];

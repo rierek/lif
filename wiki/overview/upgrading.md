@@ -19,19 +19,9 @@ Review the [Releases](../../releases/) pages for the version you are upgrading t
 
 ## Upgrade guide: breaking changes
 
-Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.23 changes are the latest, then come the 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.24 changes are the latest, then come the 0.23, 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
 
-### CLI, tasks and filters (0.23)
-
-| Old form | New form | Migration step |
-| --- | --- | --- |
-| on Windows, task, hook and worktree setup commands ran in `sh`; the web terminal and the run command used `$SHELL` | all of them run in PowerShell | Rewrite `sh` steps and run commands for [PowerShell](../../reference/configuration/tasks/). |
-| a gate ran once per write | it can run up to 21 times when other writes change the item meanwhile | Make gate tasks [safe to repeat](../../reference/configuration/hooks/#stages-and-gates). |
-| `lif create ""` created an item named `Untitled` | it is refused | Leave the title out of [`lif create`](../../reference/commands/lif-create/) to get the default name. |
-| an invalid search query exited with 1 | it exits with 0 and searches the words as plain text | Do not use the exit code to detect a bad [search query](../../reference/search-syntax/#limits). |
-| the blocking filters saw `blocking` links only, also of finished blockers | they count links stored on either item and skip completed or scrapped blockers | Check scripts that use [`--has-blocking` or `--no-blocking`](../../reference/commands/lif-list/) and the [GraphQL filters](../../reference/graphql/). |
-
-### lif-serve signs in each browser (0.23)
+### lif-serve signs in each browser (0.24)
 
 Only for a server that asks for the access token (`--require-token`, `--public-url`, `--host`).
 
@@ -45,7 +35,7 @@ Only for a server that asks for the access token (`--require-token`, `--public-u
 | no device list | a kept token (`--token-file`, `LIF_SERVE_TOKEN`) also keeps a list under `~/.lif/devices/`; without a writable home folder it stays in memory, and the log says so | Give the service a home folder, or sign in again after each restart. |
 | two servers on one store may have two tokens | each start signs the devices of the other token out | Start both with the same token file and the same remote flags. |
 
-### Requests lif-serve answers differently (0.23)
+### Requests lif-serve answers differently (0.24)
 
 These hold for every server, also on loopback without a token.
 
@@ -55,13 +45,13 @@ These hold for every server, also on loopback without a token.
 | a search text of any length, also in `lif list --search` | at most 1,024 bytes; a longer one is an error that names the limit | Shorten the text. |
 | a GraphQL subscription by `POST` answered with the first event | refused with an error | Use a WebSocket. |
 
-### itemChanged and archived items (0.23)
+### itemChanged and archived items (0.24)
 
 | Old form | New form | Migration step |
 | --- | --- | --- |
 | the `itemChanged` subscription delivered archived items in the snapshot and in its events | archived items stay out unless the subscription passes `includeArchived: true`; an item archived while the subscriber holds it arrives as `DELETED`, one restored from the archive as `CREATED` | A client that shows archived items subscribes with `itemChanged(includeArchived: true)`. |
 
-### Archive moves are checked (0.23)
+### Archive moves are checked (0.24)
 
 | Old form | New form | Migration step |
 | --- | --- | --- |
@@ -78,7 +68,17 @@ New, not breaking: `UpdateItemInput.archived`, the field `Item.archived` and `it
 | --- | --- | --- |
 | removing a link whose target is a short ID of more than one item: `FILE_ERROR` | `VALIDATION_ERROR`, in the API and with `--json` | Match on the code, not the message; use the full ID. |
 
-### Go package `pkg/itemcore`: `WithExpectedETag` removed (0.23)
+### CLI, tasks and filters (0.23)
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| on Windows, task, hook and worktree setup commands ran in `sh`; the web terminal and the run command used `$SHELL` | all of them run in PowerShell | Rewrite `sh` steps and run commands for [PowerShell](../../reference/configuration/tasks/). |
+| a gate ran once per write | it can run up to 21 times when other writes change the item meanwhile | Make gate tasks [safe to repeat](../../reference/configuration/hooks/#stages-and-gates). |
+| `lif create ""` created an item named `Untitled` | it is refused | Leave the title out of [`lif create`](../../reference/commands/lif-create/) to get the default name. |
+| an invalid search query exited with 1 | it exits with 0 and searches the words as plain text | Do not use the exit code to detect a bad [search query](../../reference/search-syntax/#limits). |
+| the blocking filters saw `blocking` links only, also of finished blockers | they count links stored on either item and skip completed or scrapped blockers | Check scripts that use [`--has-blocking` or `--no-blocking`](../../reference/commands/lif-list/) and the [GraphQL filters](../../reference/graphql/). |
+
+### Go package `pkg/itemcore` (0.23)
 
 | Old form | New form | Migration step |
 | --- | --- | --- |

@@ -86,6 +86,8 @@ Main fields of `Item`:
 | Eligibility | `eligibleParentFor`, `eligibleParentForType`, `eligibleLinkFor` |
 | Archive | `excludeArchived` |
 
+`hasBlocking`, `noBlocking` and `blockingId` count a link from either side (`blocking` of the blocker or `blocked_by` of the waiting item) and only blockers that are not completed or scrapped.
+
 Set fields combine with AND; values inside one list are OR. The nested `children`, `blocking` and `blockedBy` fields ignore `search` and `searchIn`.
 
 The queries include the items in `archive/`, while `itemChanged` leaves them out by default ([Subscriptions](#subscriptions)); `excludeArchived: true` leaves them out of `items`, `itemIds`, `itemIdsChanged`, the counts and the nested fields that take a filter.

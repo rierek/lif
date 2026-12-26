@@ -89,7 +89,7 @@ A Git hook catches drift from hand edits. Save this as `.git/hooks/pre-commit` a
 lif check
 ```
 
-`lif check` exits with 1 when it finds a problem, and Git then aborts the commit. Lif ships neither hook: you set them up yourself. `lif check` finds broken links, self-references, cycles, unknown types, duplicate IDs and unknown commit SHAs. It does not check parent ranks or status values. Warnings count only with `lif check --strict`.
+`lif check` exits with 1 when it finds a problem, and Git then aborts the commit. Lif ships neither hook: you set them up yourself. `lif check` finds broken links, self-references, cycles, unknown types and statuses, wrong parents, duplicate IDs and unknown commit SHAs. Warnings count only with `lif check --strict`.
 
 ## Rules for agents
 

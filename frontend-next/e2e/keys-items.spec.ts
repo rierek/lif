@@ -275,3 +275,22 @@ test('10: in the Roadmap at 390 px the focused row stands fully above the bottom
     expect(bottom).toBeLessThanOrEqual((await bar.boundingBox())!.y);
   }
 });
+
+test('7: "Show as roadmap" and M from the Board leave the focus on a row, not on the page', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  await lif.create('demo-alpha');
+  await app.goto('/items?view=board');
+  const card = page.getByRole('region', { name: 'Board' }).getByRole('button', { name: /^demo-alpha, / });
+  const row = page.locator('[role="treegrid"] [role="row"]:focus');
+  await card.focus();
+  await page.keyboard.press('ControlOrMeta+k');
+  await palette(page).getByRole('option', { name: 'Show as roadmap' }).click();
+  await expect(row).toBeVisible();
+  await app.goto('/items?view=board');
+  await card.focus();
+  await page.keyboard.press('M');
+  await expect(row).toBeVisible();
+  // It stays there.
+  await page.waitForTimeout(500);
+  await expect(row).toBeVisible();
+});

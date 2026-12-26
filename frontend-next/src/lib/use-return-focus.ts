@@ -92,9 +92,13 @@ export function focusMain(): () => void {
     requestAnimationFrame(() => {
       if (!left) run();
     });
-  // A narrower list drops rows a moment after the navigation: if the focused one goes, the next cursor row takes over.
-  const stay = (row: HTMLElement, tries: number, frames = 10) =>
+  // A narrower list drops rows a moment after the navigation, and the view left behind stands until the next one has loaded: if the
+  // focused row goes, the next cursor row takes over. Watched for two seconds, while the person leaves the focus where it was put.
+  const stay = (row: HTMLElement, tries: number, frames = 120) =>
     later(() => {
+      // On the body too: a row of the view left behind may have refused the focus.
+      const at = document.activeElement;
+      if (at !== row && at !== document.body) return;
       if (!row.isConnected) return seek(tries - 1);
       if (frames > 0) stay(row, tries, frames - 1);
     });

@@ -428,6 +428,8 @@ test('10: in the Roadmap at 390 px the focused row stands fully above the bottom
   await page.setViewportSize({ width: 390, height: 844 });
   await app.goto('/items?view=roadmap');
   const rows = page.locator('[role="treegrid"] [data-key]');
+  // The header of the saved views loads after the list and would push a focused row down.
+  await expect(page.getByRole('button', { name: 'Views' })).toBeVisible();
   await rows.first().focus();
   await page.keyboard.press('ArrowRight');
   await expect(rows.nth(20)).toBeAttached();

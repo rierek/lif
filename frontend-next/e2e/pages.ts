@@ -406,3 +406,12 @@ export class ItemToolbarPage {
     await this.close();
   }
 }
+
+/** The head of a column of the Board, the button of its menu. */
+export const columnHead = (page: Page, status: string) => page.getByRole('button', { name: new RegExp(`^${status}, \\d+ cards?, column menu$`) });
+
+/** Opens the menu of a Board column and returns its entry `name`. */
+export async function columnEntry(page: Page, status: string, name: string): Promise<Locator> {
+  await columnHead(page, status).click();
+  return page.getByRole('menuitem', { name, exact: true });
+}

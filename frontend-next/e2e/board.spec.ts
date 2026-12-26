@@ -34,7 +34,7 @@ test.describe('phone', () => {
     page.on('request', (request) => chunks.push(request.url()));
     await app.goto('/items?view=board');
     const strip = page.getByRole('group', { name: 'Status' });
-    await expect(strip.getByRole('button')).toHaveText([/^in-progress 1/, /^todo 1/, /^draft 0/, /^completed 0/, /^scrapped 0/]);
+    await expect(strip.getByRole('button')).toHaveText([/^draft 0/, /^todo 1/, /^in-progress 1/, /^completed 0/, /^scrapped 0/]);
     await expect(page.getByRole('button', { name: /^Book the hall, / })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Print the poster, / })).toHaveCount(0);
     await strip.getByRole('button', { name: 'todo 1' }).click();
@@ -168,7 +168,7 @@ test.describe('desk', () => {
     await lif.waitCount(5);
     await app.goto('/items?view=board');
 
-    await expect(heads(page)).toHaveText([/^in-progress0$/, /^todo3$/, /^draft0$/, /^completed0$/, /^scrapped0$/, /^waiting1/]);
+    await expect(heads(page)).toHaveText([/^draft 0$/, /^todo 3$/, /^in-progress 0$/, /^completed 0$/, /^scrapped 0$/, /^waiting 1/]);
     await expect(heads(page).last()).toHaveAttribute('title', 'This status is not configured.');
     await expect(card(page, 'Print the poster')).toHaveAccessibleName(`Print the poster, todo, task ${poster}, high priority, in “Summer fair”`);
     await expect(card(page, 'Order the chairs')).toHaveAccessibleName(`Order the chairs, todo, task ${chairs}, blocked, in “Stalls”`);
@@ -241,7 +241,7 @@ test.describe('desk', () => {
     await hint.click();
     await expect(card(page, 'Stack the chairs')).toBeInViewport({ ratio: 0.9 });
     await expect(hint).toHaveCount(0);
-    const back = board(page).getByRole('button', { name: 'in-progress 0 · todo 1' });
+    const back = board(page).getByRole('button', { name: 'draft 0 · todo 1' });
     await back.click();
     await expect(card(page, 'Book the hall')).toBeInViewport({ ratio: 0.9 });
     await expect(back).toHaveCount(0);
@@ -348,7 +348,7 @@ test.describe('desk', () => {
     await lif.create('Book the hall', { status: 'in-progress' });
     await lif.create('Print the poster');
     await app.goto('/items?view=board&q=poster&f.type=task&hidecol=in-progress&hidecol=no-such-status');
-    await expect(heads(page)).toHaveText([/^todo1$/, /^draft0$/, /^completed0$/, /^scrapped0$/]);
+    await expect(heads(page)).toHaveText([/^draft 0$/, /^todo 1$/, /^completed 0$/, /^scrapped 0$/]);
     await expect(card(page, 'Print the poster')).toBeVisible();
 
     await page.getByRole('button', { name: 'View settings' }).click();

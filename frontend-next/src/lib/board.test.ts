@@ -20,9 +20,9 @@ describe('buildBoard', () => {
     const rows = [row('a'), row('z', { status: 'waiting' }), row('b', { status: 'blocked-by-law' })];
     const b = board(rows, [rows[0]!]);
     expect(b.columns.map((c) => [c.status.name, c.status.known, c.count])).toEqual([
-      ['in-progress', true, 0],
-      ['todo', true, 1],
       ['draft', true, 0],
+      ['todo', true, 1],
+      ['in-progress', true, 0],
       ['completed', true, 0],
       ['scrapped', true, 0],
       ['blocked-by-law', false, 0],
@@ -56,7 +56,7 @@ describe('buildBoard', () => {
   it('leaves hidden columns out, counts their found cards apart and ignores a status it does not know', () => {
     const rows = [row('a'), row('b', { status: 'draft' }), row('c', { status: 'draft' })];
     const b = board(rows, [rows[0]!, rows[1]!], { hiddenColumns: ['draft', 'no-such-status'] });
-    expect(b.columns.map((c) => c.status.name)).toEqual(['in-progress', 'todo', 'completed', 'scrapped']);
+    expect(b.columns.map((c) => c.status.name)).toEqual(['todo', 'in-progress', 'completed', 'scrapped']);
     expect({ rows: ids(b.rows), total: b.total, cards: b.cards, hidden: b.hidden }).toEqual({ rows: ['a'], total: 1, cards: 3, hidden: 1 });
   });
 
@@ -88,7 +88,7 @@ describe('lanes', () => {
   it('are the containers of the type, each card in the nearest one above it: open by status and title, then "No epic", then finished', () => {
     const b = board(rows, rows, { group: 'epic' });
     expect(laneCards(b)).toEqual([
-      ['e-go', ['t-deep', 'f']],
+      ['e-go', ['f', 't-deep']],
       ['e-todo', ['t-todo']],
       ['z empty', []],
       ['No epic', ['t-loose']],
@@ -120,7 +120,7 @@ describe('lanes', () => {
 
   it('a person picked are the only ones shown; a key no lane has is ignored', () => {
     const b = board(rows, rows, { group: 'epic', lanes: ['e-go', 'no-such-lane'] });
-    expect(laneCards(b)).toEqual([['e-go', ['t-deep', 'f']]]);
+    expect(laneCards(b)).toEqual([['e-go', ['f', 't-deep']]]);
     expect({ picked: b.picked, total: b.total, cards: b.cards, hidden: b.hidden }).toEqual({ picked: ['e-go'], total: 2, cards: 5, hidden: 3 });
     expect(board(rows, rows, { group: 'epic', lanes: ['no-such-lane'] }).lanes).toHaveLength(5);
     // Nor does a lane whose cards all stand in hidden columns, or a priority no card has now, turn into all lanes.
@@ -275,8 +275,9 @@ describe('moveTarget', () => {
 
   it('steps over a column whose status is not configured', () => {
     const { columns } = board(rows);
-    expect(nextColumn(columns, 'todo', 1)?.name).toBe('draft');
+    expect(nextColumn(columns, 'todo', 1)?.name).toBe('in-progress');
+    expect(nextColumn(columns, 'todo', -1)?.name).toBe('draft');
     expect(nextColumn(columns, 'scrapped', 1)).toBeUndefined();
-    expect(nextColumn(columns, 'in-progress', -1)).toBeUndefined();
+    expect(nextColumn(columns, 'draft', -1)).toBeUndefined();
   });
 });

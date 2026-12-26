@@ -92,7 +92,7 @@ test('picked lanes show alone, stand in the address with group and columns, and 
   // A link with search, group, lanes and a hidden column shows all of them.
   await page.goto(`${page.url()}&q=a&f.type=task&hidecol=scrapped`);
   await expect(new ItemToolbarPage(page).search()).toHaveValue('a');
-  await expect(page.getByTestId('board-head')).toHaveText([/^in-progress/, /^todo/, /^draft/, /^completed/]);
+  await expect(page.getByTestId('board-head')).toHaveText([/^draft/, /^todo/, /^in-progress/, /^completed/]);
   await expect(page.getByRole('button', { name: /^Lanes: 2 of / })).toBeVisible();
   await new ItemToolbarPage(page).clearAll().click();
   await expect.poll(() => view(page).get('q')).toBeNull();
@@ -140,7 +140,7 @@ test('a saved view of the board opens as saved, and "Changed" appears only after
   await app.goto('/items');
   await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'By epic' }).click();
   await expect(laneNames(page)).toHaveText([/^Summer fair/]);
-  await expect(page.getByTestId('board-head')).toHaveText([/^in-progress/, /^todo/, /^draft/, /^completed/]);
+  await expect(page.getByTestId('board-head')).toHaveText([/^draft/, /^todo/, /^in-progress/, /^completed/]);
   const changed = page.getByRole('main').getByText('Changed', { exact: true });
   await expect(changed).toHaveCount(0);
   await page.getByRole('button', { name: 'View settings' }).click();
@@ -224,7 +224,7 @@ test('the left column hint takes its click, though a lane head lies behind it', 
   await expect(card(page, 'Book the hall')).toBeVisible();
   const before = await open.count();
   await page.locator('[data-board]').evaluate((el) => el.scrollTo(el.scrollWidth, 0));
-  const hint = board(page).getByRole('button', { name: /^(in-progress \d|\d+ more columns)/ });
+  const hint = board(page).getByRole('button', { name: /^(draft \d|\d+ more columns)/ });
   await expect(hint).toBeVisible();
   const behind = await hint.evaluate((el) => {
     const { left, top, width, height } = el.getBoundingClientRect();

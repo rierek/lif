@@ -26,8 +26,6 @@ flowchart LR
   BoardGrid["BoardGrid (Molecule)"]:::self
   Announce["Announce (Atom)"]
   Announce --> BoardGrid
-  ArchiveAll["ArchiveAll (Molecule)"]
-  ArchiveAll --> BoardGrid
   BoardCard["BoardCard (Molecule)"]
   BoardCard -->|"open=false, tabbable=false"| BoardGrid
   BoardFoot["BoardFoot (Molecule)"]
@@ -36,6 +34,8 @@ flowchart LR
   BoardList --> BoardGrid
   Button["Button (Atom)"]
   Button -->|"appearance=outline, size=small"| BoardGrid
+  ColumnMenu["ColumnMenu (Molecule)"]
+  ColumnMenu --> BoardGrid
   GroupLabel["GroupLabel (Molecule)"]
   GroupLabel --> BoardGrid
   Icon["Icon (Atom)"]
@@ -59,7 +59,23 @@ The box fills the window below the toolbar, so the page does not scroll. The col
 
 A card that goes to another column or lane is a new node: when it had the focus and nothing else took it, the new one gets it. When the current card is gone, the next card of its cell becomes the current one, else the one before.
 
+The columns stand in the order of the view (`statusorder` of the address), by default in the flow of work. A column is 15 to 22rem wide; what does not fit is reached sideways. Each head is the button of the column menu (ColumnMenu): "Show all in the list", "Archive all" on a finished column, "Move left", "Move right", "Hide column". After a move the focus is on the moved head and its new place is said; after a hide it is on the next head, else the one before.
+
 ## Variants
+
+### TwoColumns
+
+#### Purpose
+
+Two shown columns.
+
+#### Preview
+
+<Canvas of={Stories.varTwoColumns} />
+
+#### Decisions & Information
+
+Each is 22rem wide, not half the box. The heads are one tab stop with the arrows between them.
 
 ### Lanes
 
@@ -149,7 +165,7 @@ Fewer than 100 cards are in the DOM.
 
 ## Accessibility
 
-A region “Board”; each cell is a list named by status and count, and each card says its place in it (`aria-posinset`, `aria-setsize`). The board is one tab stop, the current card; the next stop is its menu. The keys are those of the interaction map, listed in the help dialog; a held Enter or Space opens nothing twice.
+A region “Board”; each cell is a list named by status and count, and each card says its place in it (`aria-posinset`, `aria-setsize`). The column heads are one tab stop with the arrows, Home and End between them. The cards are one tab stop, the current card; the next stop is its menu. The keys are those of the interaction map, listed in the help dialog; a held Enter or Space opens nothing twice.
 
 <Canvas of={Stories.interactionKeys} />
 

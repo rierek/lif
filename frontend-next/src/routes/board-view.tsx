@@ -6,6 +6,7 @@ import { FoundNothing } from '@/components/find/found-nothing';
 import { Toast } from '@/components/ui/toast';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { WRITES_OFF } from '@/lib/connection';
+import { moveColumn, statusColumnsOf, writtenOrder } from '@/lib/column-order';
 import { heldBack } from '@/lib/held-back';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { buildBoard, groupChoices, groupingOf, type Board, type LaneOption } from '@/lib/board';
@@ -65,10 +66,11 @@ export default function BoardView({ state, onChange, found, settings, onSettings
   const loaded = useStoreLoaded();
   const connection = useConnectionState();
   const phone = useBreakpoint() === 'phone';
-  const { containers, group, lanes, hiddenColumns } = settings;
+  const { containers, group, lanes, hiddenColumns, statusOrder } = settings;
+  const statusFilter = state.facets.status;
   const filtering = isFiltered(state);
   // The settings are read from the address anew on each render: their text says whether they changed.
-  const listKey = `${hiddenColumns.join('\n')}\n\n${lanes.join('\n')}`;
+  const listKey = [hiddenColumns, lanes, statusOrder].map((list) => list.join('\n')).join('\n\n');
   const { openStep } = useContext(AppOverlaysContext);
   const setStatus = (id: string, opener: HTMLElement | null) => openStep('status', opener, id);
   // The lanes of the board as drawn: a move reads them when it runs, after they are built.
@@ -84,8 +86,8 @@ export default function BoardView({ state, onChange, found, settings, onSettings
   const board = useMemo(() => {
     const { shown } = cards;
     const rows = shown ? new Map([...all].map(([id, row]) => [id, shown(row)])) : all;
-    return buildBoard(rows, shown ? found.map(shown) : found, workflow, { containers, group, lanes, hiddenColumns, filtering }, figures);
-  }, [all, found, workflow, containers, group, listKey, filtering, figures, cards.shown]);
+    return buildBoard(rows, shown ? found.map(shown) : found, workflow, { containers, group, lanes, hiddenColumns, statusOrder, statusFilter, filtering }, figures);
+  }, [all, found, workflow, containers, group, listKey, statusFilter, filtering, figures, cards.shown]);
   drawn.current = board.lanes;
 
   // The toolbar counts cards: the found ones of all cards there. It also gets "Group by" and, on a grouped board, the lanes.
@@ -146,6 +148,12 @@ export default function BoardView({ state, onChange, found, settings, onSettings
       connection
     });
 
+  const moveStatus = (status: string, step: 1 | -1) => {
+    const { order, defaults } = statusColumnsOf(workflow, all.values(), statusOrder);
+    const next = moveColumn(order, status, step, board.columns.map((column) => column.status.name));
+    onSettings({ statusOrder: writtenOrder(next, defaults) });
+  };
+
   const escape = () => {
     if (state.search !== '') onChange({ ...state, search: '' });
     else if (itemId) onClose();
@@ -191,6 +199,8 @@ export default function BoardView({ state, onChange, found, settings, onSettings
       openId={itemId}
       onOpen={onOpen}
       onShowAll={onShowAll}
+      onMoveColumn={moveStatus}
+      onHideColumn={(status) => onSettings({ hiddenColumns: [...hiddenColumns, status] })}
       onEscape={escape}
     />
     {cards.said && (

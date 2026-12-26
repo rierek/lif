@@ -4,6 +4,9 @@ import { flushSync } from 'react-dom';
 import { ArchiveAll } from '@/components/board/archive-all';
 import { BoardCard } from '@/components/board/board-card';
 import { BoardFoot } from '@/components/board/board-foot';
+import { columnEntries, columnName, useColumnHeads } from '@/components/board/column-heads';
+import { ColumnMenu } from '@/components/column-menu/column-menu';
+import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
 import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
@@ -28,8 +31,12 @@ export interface BoardListProps {
   openId: string | null;
   /** A press on a card. */
   onOpen: (id: string) => void;
-  /** "Show all in the list" of a capped column. */
+  /** "Show all in the list" of a column or of a capped one. */
   onShowAll: (status: string) => void;
+  /** "Move left" (-1) and "Move right" (1) of a column menu: past the next shown column. */
+  onMoveColumn: (status: string, step: 1 | -1) => void;
+  /** "Hide column" of a column menu. */
+  onHideColumn: (status: string) => void;
   /** "Archive all" of a finished column with cards; without it there is none. */
   archive?: ColumnArchive;
 }
@@ -91,9 +98,12 @@ function WindowedCards({ label, rows, pinned, card }: WindowedCardsProps) {
  * The Board on a phone: one status at a time. A strip of all statuses with their counts picks one, at first the first with a
  * card; its cards stand below in full width, in a section per lane. The page scrolls; nothing is dragged.
  */
-export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onShowAll, archive }: BoardListProps) {
+export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onShowAll, onMoveColumn, onHideColumn, archive }: BoardListProps) {
   const [address] = useState(() => window.location.search);
-  const [picked, setPicked] = useState(() => boardPlaces.get(address)?.status ?? columns.find((column) => column.count > 0)?.status.name);
+  // The strip starts where work is under way, else at the first status with a card: the first columns hold what is still to come.
+  const [picked, setPicked] = useState(
+    () => boardPlaces.get(address)?.status ?? (columns.find((column) => column.status.started && column.count > 0) ?? columns.find((column) => column.count > 0))?.status.name
+  );
   // The keys of the lanes whose cell of the picked status shows all its cards.
   const [more, setMore] = useState<ReadonlySet<string>>(() => new Set());
   // A column that went away (hidden in another tab of the settings) gives way to the first one.
@@ -123,6 +133,9 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   // The cards of each lane in the picked status, as the focus and the list see them.
   const shown = lanes.map(({ key, cells }) => shownRows(cells[at]!, more.has(`${key}\n${status}`)));
   const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  boxRef.current = box;
+  const heads = useColumnHeads(boxRef, columns, onMoveColumn, onHideColumn);
   const focus = useBoardFocus(box, shown.map((rows) => ({ head: null, open: true, cells: [rows.map((row) => row.id)] })), openId);
   // The current card and its neighbours stay drawn: Tab reaches them before the page has scrolled.
   const around = shown.flatMap((rows) => {
@@ -139,6 +152,7 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   };
   return (
     <div ref={setBox} data-board="" className="flex scroll-mt-12 flex-col gap-3" onFocus={focus.onFocus} onBlur={focus.onBlur}>
+      <Announce>{heads.said}</Announce>
       {/* Stays under the header of the phone while the cards scroll: they carry no status. */}
       <div className="sticky top-12 z-20 flex items-center gap-1 bg-canvas">
         <div ref={setStrip} onScroll={readStrip} className="min-w-0 flex-1 overflow-x-auto py-1 [scrollbar-width:none]">
@@ -158,6 +172,16 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
         </div>
         {stripGoesOn && (
           <Button icon={ChevronRight} label="More statuses" tabIndex={-1} onClick={() => strip!.scrollBy({ left: strip!.clientWidth / 2 })} />
+        )}
+        {columns[at] && (
+          <ColumnMenu
+            name={columnName(status, columns[at].count)}
+            data-column-head={status}
+            entries={() =>
+              columnEntries({ columns, at, move: heads.move, hide: (name) => setPicked(heads.hide(name)), onShowAll: leave })
+            }
+            className="size-(--control-height) justify-center px-0"
+          />
         )}
       </div>
       {empty && (

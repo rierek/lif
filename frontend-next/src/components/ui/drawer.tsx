@@ -3,6 +3,7 @@ import { cva } from "class-variance-authority"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
 import "@/lib/keyboard-inset"
+import "@/lib/tap-slop"
 import { cn } from "@/lib/utils"
 
 type Side = "right" | "left" | "top" | "bottom"
@@ -191,6 +192,7 @@ function DrawerContent({ className, children, container, width, ...props }: Draw
         <DrawerPrimitive.Viewport className={cn("sticky top-4", expanded && EXPANDED_INSET)} style={{ width: expanded ? "100%" : width, maxWidth: "100%" }}>
           <DrawerPrimitive.Popup
             data-expanded={expanded || undefined}
+            data-tap-slop=""
             className={cn(
               "box-border max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-md border border-border bg-drawer p-4 text-text outline-none",
               expanded && EXPANDED_DOCKED,
@@ -212,6 +214,7 @@ function DrawerContent({ className, children, container, width, ...props }: Draw
       <DrawerPrimitive.Viewport className={cn(viewportVariants({ side }), expanded && EXPANDED_INSET)}>
         <DrawerPrimitive.Popup
           data-expanded={expanded || undefined}
+          data-tap-slop=""
           className={cn(popupVariants({ side }), expanded && EXPANDED_EDGE, className)}
           {...props}
         >

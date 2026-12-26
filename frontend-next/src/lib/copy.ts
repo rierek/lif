@@ -28,7 +28,7 @@ const HELD_KEYS = /^(Shift|Control|Alt|AltGraph|Meta|CapsLock)$/;
 
 /**
  * Runs `run` with that code. While it loads, the next key belongs to the chord: it is held back (`y u` must not run Undo) and
- * pressed again once the chord waits for it.
+ * pressed again once the chord waits for it. A moved focus or a press of the pointer ends that, as they end the chord.
  */
 export function withCopy(run: (flow: Flow) => void): void {
   if (flow) return run(flow);
@@ -40,8 +40,18 @@ export function withCopy(run: (flow: Flow) => void): void {
     // A held `y` is not the second one.
     if (!event.repeat) second ??= event;
   };
+  const release = () => {
+    window.removeEventListener('keydown', hold, true);
+    window.removeEventListener('focusin', leave, true);
+    window.removeEventListener('pointerdown', leave, true);
+  };
+  const leave = () => {
+    second = undefined;
+    release();
+  };
   window.addEventListener('keydown', hold, true);
-  const release = () => window.removeEventListener('keydown', hold, true);
+  window.addEventListener('focusin', leave, true);
+  window.addEventListener('pointerdown', leave, true);
   void loadCopy().then(
     (loaded) => {
       release();

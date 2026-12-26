@@ -20,6 +20,35 @@ const drawer = (page: Page) => page.getByRole('dialog');
 
 type Lif = Parameters<Parameters<typeof test>[2]>[0]['lif'];
 
+/** Holds every `UpdateItem` until `release()`, as a slow gate of the project would. */
+async function slowWrites(page: Page) {
+  let release = () => {};
+  const open = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/graphql**', async (route) => {
+    if (route.request().postData()?.includes('mutation UpdateItem')) await open;
+    await route.continue();
+  });
+  return release;
+}
+
+/** Keeps back what the live feed sends from the moment `hold()` is called, until `release()`. */
+async function slowFeed(page: Page) {
+  let held: (string | Buffer)[] | undefined;
+  let send = (_: string | Buffer) => {};
+  await page.routeWebSocket(/\/api\/graphql/, (socket) => {
+    const server = socket.connectToServer();
+    send = (message) => socket.send(message);
+    server.onMessage((message) => (held ? held.push(message) : socket.send(message)));
+  });
+  return {
+    hold: () => (held = []),
+    release: () => {
+      held?.forEach(send);
+      held = undefined;
+    }
+  };
+}
+
 const front = (lif: Lif, id: string) => readFileSync(join(lif.lifPath, readdirSync(lif.lifPath).find((file) => file.startsWith(`${id}--`))!), 'utf-8');
 const statusOf = (lif: Lif, id: string) => /^status: (\S+)$/m.exec(front(lif, id))?.[1];
 /** The file without the two lines a status change writes. */
@@ -60,7 +89,6 @@ test.describe('desk: drag', () => {
     await lift(page, 'Alpha', cell(page, 'in-progress'));
     await expect(said(page, '“Alpha” over in-progress. Set status to in-progress')).toHaveCount(1);
     await release(page);
-    await expect(said(page, '“Alpha” dropped on in-progress.')).toHaveCount(1);
     await expect(said(page, 'Set status of “Alpha” to in-progress.')).toBeVisible();
     await expect.poll(() => statusOf(lif, id)).toBe('in-progress');
     expect(rest(front(lif, id))).toBe(rest(file));
@@ -94,10 +122,18 @@ test.describe('desk: drag', () => {
     const before = front(lif, id);
     await lift(page, 'Alpha', cell(page, 'scrapped'));
     await expect(hand(page)).toContainText('This item is already completed.');
+    // The card in the hand has no menu that could not be used.
+    await expect(hand(page).locator('button[aria-label^="Actions for"]')).toHaveCount(0);
+    // A refusing column is dim: not the ground of a column, and its text is not the text of a card.
+    const ground = (at: ReturnType<typeof cell>) => at.evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(await ground(cell(page, 'scrapped'))).not.toBe(await ground(cell(page, 'todo')));
+    const ink = (name: string) => cardOf(page, name).getByTitle(name, { exact: true }).locator('span').evaluate((element) => getComputedStyle(element).color);
+    expect(await ink('Alpine')).not.toBe(await cardOf(page, 'Alpha').getByText('Alpha', { exact: true }).first().evaluate((element) => getComputedStyle(element).color));
     await expect(cell(page, 'scrapped')).toHaveAttribute('data-verdict', 'refused');
     await expect(cell(page, 'todo')).toHaveAttribute('data-verdict', 'write');
     await page.keyboard.press('Escape');
     await expect(hand(page)).toHaveCount(0);
+    await expect(said(page, '“Alpha” stays in completed.')).toHaveCount(1);
     await release(page);
     await expect(drawer(page)).toBeVisible();
     expect(new URL(page.url()).searchParams.get('q')).toBe('alp');
@@ -156,7 +192,10 @@ test.describe('desk: drag', () => {
     await lift(page, 'Alpha', cell(page, 'in-progress'));
     lif.update(other, { status: 'draft' });
     lif.update(id, { priority: 'high' });
-    await expect.poll(() => lif.graphql<{ item: { priority: string } }>(`{ item(id: "${id}") { priority } }`)).toEqual({ item: { priority: 'high' } });
+    await lif.create('Charlie');
+    // The toolbar counts the new card: the page has both changes, the board shows none of them.
+    await expect(page.getByRole('status').filter({ hasText: '3 cards' })).toBeVisible();
+    await expect(cell(page, 'todo').locator('[data-board-item]')).toHaveCount(2);
     await expect(cell(page, 'todo').getByRole('button', { name: /^Bravo, / })).toHaveCount(1);
     await release(page);
     await expect(banner(page)).toContainText('“Alpha”: Nothing was changed. The item changed on disk.');
@@ -164,9 +203,115 @@ test.describe('desk: drag', () => {
     expect(statusOf(lif, id)).toBe('todo');
     // The board has the change once the card shows it.
     await expect(cardOf(page, 'Alpha').getByTitle('high priority')).toBeVisible();
-    await banner(page).getByRole('button', { name: 'Apply again' }).click();
+    await expect(said(page, /dropped on/)).toHaveCount(0);
+    await banner(page).getByRole('button', { name: 'Apply again' }).press('Enter');
     await expect.poll(() => statusOf(lif, id)).toBe('in-progress');
     await expect(banner(page)).toHaveCount(0);
+    await expect(title(page, 'Alpha')).toBeFocused();
+  });
+
+  test('while the write runs the card stands in its new column, and another move is refused, also the one back', async ({ lif, app, page }) => {
+    const id = await lif.create('Alpha');
+    await app.goto('/items?view=board');
+    const answer = await slowWrites(page);
+    await drag(page, 'Alpha', cell(page, 'in-progress'));
+    await expect(cell(page, 'in-progress').getByRole('button', { name: /^Alpha, / })).toBeFocused();
+    await drag(page, 'Alpha', cell(page, 'todo'));
+    await expect(banner(page)).toContainText('“Alpha”: Nothing was changed. A change of this item is still on its way.');
+    answer();
+    await expect(said(page, 'Set status of “Alpha” to in-progress.')).toBeVisible();
+    await expect.poll(() => statusOf(lif, id)).toBe('in-progress');
+  });
+
+  test('a card is held until the list has its new version', async ({ lif, app, page }) => {
+    const id = await lif.create('Alpha');
+    const feed = await slowFeed(page);
+    await app.goto('/items?view=board');
+    await title(page, 'Alpha').focus();
+    feed.hold();
+    // The server has answered; only the list does not have the new version yet.
+    const answered = page.waitForResponse((response) => !!response.request().postData()?.includes('mutation UpdateItem'));
+    await page.keyboard.press('Shift+ArrowRight');
+    await (await answered).finished();
+    await page.waitForTimeout(200);
+    await page.keyboard.press('Shift+ArrowLeft');
+    await expect(banner(page)).toContainText('“Alpha”: Nothing was changed. A change of this item is still on its way.');
+    feed.release();
+    await expect(said(page, 'Set status of “Alpha” to draft.')).toBeVisible();
+    expect(statusOf(lif, id)).toBe('draft');
+  });
+
+  test('a parent changed during the drag is a conflict, not a refusal of the lane; "Apply again" moves in the new lane', async ({ lif, app, page }) => {
+    const first = await lif.create('First', { type: 'epic' });
+    const second = await lif.create('Second', { type: 'epic' });
+    const id = await lif.create('Alpha', { parent: first });
+    await lif.create('Bravo', { parent: second });
+    await app.goto('/items?view=board&group=epic');
+    await lift(page, 'Alpha', cell(page, 'in-progress'));
+    lif.run(['update', id, '--parent', second]);
+    await lif.create('Charlie');
+    await expect(page.getByRole('status').filter({ hasText: '3 cards' })).toBeVisible();
+    await release(page);
+    await expect(banner(page)).toContainText('“Alpha”: Nothing was changed. The item changed on disk.');
+    await banner(page).getByRole('button', { name: 'Apply again' }).click();
+    await expect.poll(() => statusOf(lif, id)).toBe('in-progress');
+    expect(front(lif, id)).toContain(`parent: ${second}`);
+  });
+
+  test('a folded lane refuses at its head, with the line', async ({ lif, app, page }) => {
+    const first = await lif.create('First', { type: 'epic' });
+    const second = await lif.create('Second', { type: 'epic' });
+    const id = await lif.create('Alpha', { parent: first });
+    await lif.create('Bravo', { parent: second });
+    await app.goto('/items?view=board&group=epic');
+    const head = page.getByRole('button', { name: /^Second, / });
+    await expect(head).toHaveAttribute('aria-expanded', 'false');
+    const before = front(lif, id);
+    await lift(page, 'Alpha', head as ReturnType<typeof cell>);
+    await expect(hand(page)).toContainText('The epic stays. To change it, use “Move to parent…”.');
+    await release(page);
+    await expect(said(page, '“Alpha” stays in “First”. The epic stays.').first()).toBeVisible();
+    await expect(said(page, /stays in todo/)).toHaveCount(0);
+    expect(front(lif, id)).toBe(before);
+  });
+
+  test('the card in the hand and its line stay inside the window', async ({ lif, app, page }) => {
+    await lif.create('Alpha', { status: 'completed' });
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await app.goto('/items?view=board');
+    const card = (await cardOf(page, 'Alpha').boundingBox())!;
+    await page.mouse.move(card.x + 10, card.y + 5);
+    await page.mouse.down();
+    await page.mouse.move(card.x + 30, card.y + 5, { steps: 3 });
+    const board = (await page.locator('[data-board]').boundingBox())!;
+    // Into the lower right corner of the board, over the column that refuses the card.
+    await page.mouse.move(board.x + board.width - 30, board.y + board.height - 60, { steps: 8 });
+    const line = hand(page).getByText('This item is already completed.');
+    await expect(line).toBeVisible();
+    for (const part of [hand(page).locator('li'), line]) {
+      await expect
+        .poll(async () => {
+          const box = (await part.boundingBox())!;
+          return box.x + box.width <= 1432 && box.y + box.height <= 792;
+        })
+        .toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await release(page);
+  });
+
+  test('a drag that ends without a drop brings its card back into view', async ({ lif, app, page }) => {
+    await lif.create('Alpha', { status: 'in-progress' });
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await app.goto('/items?view=board');
+    const box = page.locator('[data-board]');
+    await lift(page, 'Alpha', cell(page, 'todo'));
+    await box.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
+    await expect.poll(() => box.evaluate((element) => element.scrollLeft)).toBeGreaterThan(200);
+    await page.keyboard.press('Escape');
+    await release(page);
+    await expect(title(page, 'Alpha')).toBeInViewport({ ratio: 1 });
+    await expect(title(page, 'Alpha')).toBeFocused();
   });
 
   test('a refused write returns the card and names the reason', async ({ lif, app, page }) => {
@@ -180,8 +325,10 @@ test.describe('desk: drag', () => {
     await expect(banner(page)).toContainText('“Alpha”: Nothing was changed. the gate says no');
     await expect(cell(page, 'todo').getByRole('button', { name: /^Alpha, / })).toHaveCount(1);
     expect(statusOf(lif, id)).toBe('todo');
-    await banner(page).getByRole('button', { name: 'Dismiss' }).click();
+    await expect(said(page, /dropped on/)).toHaveCount(0);
+    await banner(page).getByRole('button', { name: 'Dismiss' }).press('Enter');
     await expect(banner(page)).toHaveCount(0);
+    await expect(title(page, 'Alpha')).toBeFocused();
   });
 });
 
@@ -221,6 +368,8 @@ test.describe('desk: keys and menu', () => {
     await expect(palette(page)).toHaveCount(0);
     await expect(title(page, 'Alpha')).toBeFocused();
     await page.getByRole('button', { name: 'Actions for Alpha', exact: true }).click();
+    await expect(page.getByRole('menuitem')).toHaveText([/^Open/, /^Edit/, /^Set status…/, /^Complete/, /^Scrap/, /^Move to parent…/, /^Copy/, /^Delete/]);
+    await expect(entry(page, 'Set status…').locator('svg')).toHaveClass(/lucide-arrow-right-left/);
     await entry(page, 'Set status…').click();
     await palette(page).getByRole('option', { name: 'in-progress' }).click();
     await expect(said(page, 'Set status of “Alpha” to in-progress.')).toBeVisible();
@@ -283,8 +432,15 @@ test.describe('desk: keys and menu', () => {
     await expect(page.getByRole('button', { name: 'New item' })).toBeDisabled({ timeout: 15_000 });
     await title(page, 'Alpha').focus();
     await page.keyboard.press('Shift+ArrowRight');
-    await expect(banner(page)).toContainText('“Alpha”: Nothing was changed.');
-    await expect(page.getByRole('button', { name: 'Archive all 1 completed cards' })).toBeDisabled();
+    await expect(banner(page)).toContainText('“Alpha”: Nothing was changed. The list may be out of date. Changes are paused.');
+    // Off, but still under the pointer, with its reason, and a tab stop.
+    const all = page.getByRole('button', { name: 'Archive all 1 completed cards' });
+    await expect(all).toBeDisabled();
+    await expect(all).toHaveAttribute('title', 'The list may be out of date. Changes are paused.');
+    const at = (await all.boundingBox())!;
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.title, [at.x + at.width / 2, at.y + at.height / 2] as const)).toBe('The list may be out of date. Changes are paused.');
+    await all.focus();
+    await expect(all).toBeFocused();
     await lif.startServer();
   });
 });
@@ -327,6 +483,12 @@ test.describe('touch on the desk board', () => {
     expect(statusOf(lif, id)).toBe('todo');
   });
 
+  test('a tap on the grip opens the item', async ({ lif, app, page }) => {
+    await board(lif, page, app);
+    await cardOf(page, 'Alpha').locator('[data-grip]').tap();
+    await expect(page.getByRole('dialog')).toBeVisible();
+  });
+
   test('the grip lifts the card and drags it to another column', async ({ lif, app, page }) => {
     const { id, cdp } = await board(lif, page, app);
     const grip = (await cardOf(page, 'Alpha').locator('[data-grip]').boundingBox())!;
@@ -338,6 +500,8 @@ test.describe('touch on the desk board', () => {
     await expect(hand(page)).toContainText('Set status to in-progress');
     await touch(cdp, 'touchEnd');
     await expect.poll(() => statusOf(lif, id)).toBe('in-progress');
+    // The grip takes no focus: the drop gives it to the card.
+    await expect(title(page, 'Alpha')).toBeFocused();
   });
 });
 
@@ -391,6 +555,37 @@ test.describe('archive', () => {
     await expect.poll(() => archived(lif)).toBe(0);
   });
 
+  test('"Archive all" by keyboard puts the focus on the first card of the board, in view', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the columns of the desk board');
+    await lif.create('Alpha');
+    await lif.create('Bravo');
+    finished(lif, 2);
+    await lif.waitCount(4);
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await app.goto('/items?view=board');
+    // Another card than the first is the current one.
+    await title(page, 'Bravo').focus();
+    const all = page.getByRole('button', { name: 'Archive all 2 completed cards' });
+    await all.focus();
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Archived 2 items.')).toBeVisible();
+    await expect(title(page, 'Alpha')).toBeFocused();
+    await expect(title(page, 'Alpha')).toBeInViewport({ ratio: 1 });
+  });
+
+  test('"Archive all" takes what search and lanes leave, and no more', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the columns of the desk board');
+    const first = await lif.create('First', { type: 'epic' });
+    const second = await lif.create('Second', { type: 'epic' });
+    await lif.create('Poster one', { parent: first, status: 'completed' });
+    await lif.create('Poster two', { parent: second, status: 'completed' });
+    await lif.create('Ticket', { parent: first, status: 'completed' });
+    await app.goto(`/items?view=board&group=epic&lane=${first}&q=poster`);
+    await page.getByRole('button', { name: 'Archive all 1 completed cards' }).click();
+    await expect(said(page, 'Archived “Poster one”.')).toBeVisible();
+    expect(archived(lif)).toBe(1);
+  });
+
   test('a refused batch names the item and moves nothing', async ({ lif, app, page }, testInfo) => {
     finished(lif, 3);
     await lif.waitCount(3);
@@ -408,6 +603,36 @@ test.describe('archive', () => {
 test.describe('phone', () => {
   test.beforeEach(({}, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone only');
+  });
+
+  test('Undo keeps the place and the focus', async ({ lif, app, page }) => {
+    for (let at = 0; at < 15; at++) await lif.create(`Filler ${String(at).padStart(2, '0')}`);
+    const id = await lif.create('Zulu');
+    await app.goto('/items?view=board');
+    await page.getByRole('button', { name: /^Filler 00, / }).focus();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.getByRole('button', { name: 'Actions for Zulu', exact: true }).click();
+    await entry(page, 'Set status…').click();
+    await palette(page).getByRole('option', { name: 'draft' }).click();
+    await expect.poll(() => statusOf(lif, id)).toBe('draft');
+    await expect(palette(page)).toHaveCount(0);
+    await expect(cardOf(page, 'Zulu')).toHaveCount(0);
+    await undo(page).click();
+    await expect.poll(() => statusOf(lif, id)).toBe('todo');
+    // On its title or its menu, and on screen.
+    await expect(cardOf(page, 'Zulu').locator(':focus')).toHaveCount(1);
+    await expect(title(page, 'Zulu')).toBeInViewport();
+  });
+
+  test('"Archive all" says below why it is off', async ({ lif, app, page }) => {
+    await lif.create('Bravo', { status: 'completed' });
+    await app.goto('/items?view=board');
+    await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: 'completed 1' }).click();
+    await expect(title(page, 'Bravo')).toBeVisible();
+    await lif.stopServer();
+    await expect(page.getByRole('button', { name: 'Archive all 1 completed cards' })).toBeDisabled({ timeout: 15_000 });
+    await expect(page.getByText('The list may be out of date. Changes are paused.')).toBeVisible();
+    await lif.startServer();
   });
 
   test('a card moves by its menu, and nothing that drags is loaded', async ({ lif, app, page }) => {

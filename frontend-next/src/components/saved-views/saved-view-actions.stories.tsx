@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { client } from '@/lib/client';
 import { startLiveStore } from '@/lib/live';
 import { startWorkflowStore } from '@/lib/workflow';
@@ -11,7 +11,7 @@ import { SavedViewActions } from './saved-view-actions';
 import { currentState } from './store';
 
 const meta = {
-  title: 'Organisms/SavedViewActions',
+  title: 'Molecules/SavedViewActions',
   component: SavedViewActions,
   parameters: { layout: 'padded', router: { url: `/items?view=${encodeURIComponent('f.priority=high&saved=ready')}` } },
   beforeEach: async () => {
@@ -19,7 +19,7 @@ const meta = {
     await startWorkflowStore(client);
     return startLiveStore();
   },
-  args: { phone: false, unsaved: false }
+  args: { naming: null, problem: null, onDone: fn() }
 } satisfies Meta<typeof SavedViewActions>;
 export default meta;
 
@@ -27,11 +27,17 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const stateNotSaved: Story = { args: { unsaved: true }, parameters: { router: { url: '/items?view=q%3Ddrawer' } } };
+/** The box of a new view. */
+export const stateNaming: Story = { args: { naming: 'new' } };
 
-export const interactionSave: Story = {
-  play: async ({ canvasElement }) => {
-    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(currentState().message?.text).toBe('Saved “Ready”.'));
+/** A refused save under the title. */
+export const stateRefused: Story = { args: { problem: 'Could not save the view: the disk is full.' } };
+
+export const interactionNewView: Story = {
+  args: { naming: 'new' },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.type(await within(canvasElement).findByRole('textbox', { name: 'Name of the new view' }), 'Urgent{Enter}');
+    await waitFor(() => expect(currentState().message?.text).toBe('Saved the new view “Urgent”.'));
+    await expect(args.onDone).toHaveBeenCalled();
   }
 };

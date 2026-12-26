@@ -27,7 +27,22 @@ const entry = (page: Page, name: string) => views(page).getByRole('link', { name
 const places = (page: Page) => page.getByRole('navigation', { name: 'Main' });
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
 const button = (page: Page, name: string) => page.getByRole('main').getByRole('button', { name, exact: true });
-const changed = (page: Page) => page.getByRole('main').getByText('Changed', { exact: true });
+/** The mark inside the title button. */
+const changed = (page: Page) => page.locator('main h1').getByText('Changed', { exact: true });
+const titleButton = (page: Page) => page.locator('main h1 button');
+const choice = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true });
+/** Opens the menu at the title and picks an entry. */
+const pick = async (page: Page, name: string) => {
+  await titleButton(page).click();
+  await choice(page, name).click();
+};
+/** Every entry of the open view that writes is off and says why; the menu is closed again. */
+const offWith = async (page: Page, reason: string) => {
+  await titleButton(page).click();
+  for (const name of [/^Save(?! as)/, /^Save as new view/, /^Rename/, /home page/, /^Delete/]) await expect(page.getByRole('menuitem', { name })).toHaveAccessibleDescription(reason);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+};
 const message = (page: Page) => page.locator('#messages');
 const nameBox = (page: Page) => page.getByRole('textbox', { name: 'Name of the new view' });
 /** The view string of the address: its query without the open item. */
@@ -156,7 +171,7 @@ test.describe('desk', () => {
     await filter.valueBox('in-progress').click();
     await expect(app.items.row('Sv Alpha')).toBeHidden();
     await page.keyboard.press('Escape');
-    await button(page, 'Save view').click();
+    await pick(page, 'Save as new view…');
     await nameBox(page).fill('Mine');
     await page.keyboard.press('Enter');
     await expect(entry(page, 'Mine')).toBeVisible();
@@ -182,7 +197,7 @@ test.describe('desk', () => {
     await box.fill('');
     await box.press('1');
     await expect(box).toHaveValue('1');
-    await expect(title(page)).toHaveText('Next up');
+    await expect(title(page)).toHaveText('Next up Changed');
     await page.getByRole('button', { name: 'Collapse navigation' }).click();
     await page.getByRole('button', { name: 'Expand navigation' }).focus();
     await page.keyboard.press('1');
@@ -201,14 +216,14 @@ test.describe('desk', () => {
     await expect(title(page)).toHaveText('Next up');
   });
 
-  test('a changed view: the label and three actions; Save writes and Undo puts the old definition back; Discard leaves no trace', async ({ page, lif, app }) => {
+  test('a changed view: the mark in the title and three entries; Save writes and Undo puts the old definition back; Discard leaves no trace', async ({ page, lif, app }) => {
     writeViews(lif.lifPath, [DOING]);
     await app.goto('/items?f.status=in-progress&saved=doing');
     await expect(title(page)).toHaveText('In progress');
     await expect(changed(page)).toBeHidden();
     const row = app.items.row('Sv Beta');
     await expect(row).toBeVisible();
-    // The title line keeps its height when "Changed" and the buttons come: the bar below it does not move.
+    // The title line keeps its height when "Changed" comes: the bar below it does not move.
     const search = page.getByRole('button', { name: /^(Search this list|Close search)$/ });
     const before = await top(search);
     // The open item is no difference.
@@ -219,14 +234,13 @@ test.describe('desk', () => {
     await toolbar(page).openSearch().then((box) => box.fill('Sv'));
     await expect(changed(page)).toBeVisible();
     expect(await top(search)).toBe(before);
-    await expect(button(page, 'Save')).toHaveCSS('border-top-width', '1px');
-    await expect(button(page, 'Discard')).toHaveCSS('border-top-width', '0px');
+    await expect(titleButton(page)).toHaveAccessibleName('In progress, changed');
     await expect(entry(page, 'In progress')).toHaveAttribute('aria-current', 'page');
     // Back to equal by hand.
     await toolbar(page).search().fill('');
     await expect(changed(page)).toBeHidden();
     await toolbar(page).search().fill('Sv');
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     await expect(message(page)).toContainText('Saved “In progress”.');
     await expect(changed(page)).toBeHidden();
     // The focus is on the list again.
@@ -236,7 +250,7 @@ test.describe('desk', () => {
     await expect(message(page)).toContainText('Restored “In progress”.');
     await expect(changed(page)).toBeVisible();
     expect(stored(lif.lifPath)).not.toContain('q=Sv');
-    await button(page, 'Discard').click();
+    await pick(page, 'Discard changes');
     await expect(changed(page)).toBeHidden();
     expect(param(page)).toBe('f.status=in-progress&saved=doing');
     // A press on the open, changed view does the same.
@@ -251,21 +265,24 @@ test.describe('desk', () => {
     writeViews(lif.lifPath, [DOING]);
     await app.goto('/items');
     await expect(entry(page, 'In progress')).toBeVisible();
-    await expect(button(page, 'Save view')).toBeHidden();
+    await titleButton(page).click();
+    await expect(choice(page, 'Save as new view…')).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: /Save as new view/ })).toHaveAccessibleDescription('Filter, sort or switch the view first.');
+    await page.keyboard.press('Escape');
     await (await toolbar(page).openSearch()).fill('Alpha');
     await app.items.row('Sv Alpha').click();
     // The drawer takes the focus once it is there.
     await expect(page.getByRole('dialog').locator(':focus')).toHaveCount(1);
-    await button(page, 'Save view').click();
+    await pick(page, 'Save as new view…');
     await expect(nameBox(page)).toBeFocused();
     await expect(nameBox(page)).toHaveValue('');
     await nameBox(page).press('Escape');
     await expect(nameBox(page)).toBeHidden();
-    await expect(button(page, 'Save view')).toBeFocused();
+    await expect(titleButton(page)).toBeFocused();
     // Escape closed the box only: the search and the open item stay.
     expect(param(page)).toBe('q=Alpha');
     await expect(page).toHaveURL(/item=/);
-    await button(page, 'Save view').click();
+    await pick(page, 'Save as new view…');
     for (const [name, reason] of [
       ['   ', 'Enter a name.'],
       ['x'.repeat(101), 'A name has at most 100 characters.'],
@@ -279,7 +296,7 @@ test.describe('desk', () => {
       await expect(nameBox(page)).toBeFocused();
     }
     await nameBox(page).fill(' Alphas ');
-    await button(page, 'Save').click();
+    await button(page, 'Save new view').click();
     await expect(title(page)).toHaveText('Alphas');
     await expect(message(page)).toContainText('Saved the new view “Alphas”.');
     await expect(views(page).locator('a span[title]')).toHaveText([/^In progress(,|$)/, /^Alphas(,|$)/]);
@@ -288,7 +305,7 @@ test.describe('desk', () => {
     expect(stored(lif.lifPath)).toContain('name: Alphas');
     // Save as new view keeps the original as it is.
     await toolbar(page).search().fill('Beta');
-    await button(page, 'Save as new view').click();
+    await pick(page, 'Save as new view…');
     await nameBox(page).fill('Betas');
     await nameBox(page).press('Enter');
     await expect(title(page)).toHaveText('Betas');
@@ -302,12 +319,12 @@ test.describe('desk', () => {
     await expect(changed(page)).toBeVisible();
     const conflict = page.getByRole('main').getByText('The views changed elsewhere and were loaded again. Save once more to keep your change.');
     writeViews(lif.lifPath, [DOING, { ...TODO, name: 'Later' }]);
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     await expect(conflict).toBeVisible();
     await expect(entry(page, 'Later')).toBeVisible();
-    await expect(button(page, 'Save')).toBeEnabled();
+    await expect(changed(page)).toBeVisible();
     await expect(app.items.row('Sv Beta')).toBeVisible();
-    await button(page, 'Save as new view').click();
+    await pick(page, 'Save as new view…');
     await nameBox(page).fill('Mine');
     writeViews(lif.lifPath, [DOING]);
     await nameBox(page).press('Enter');
@@ -319,19 +336,19 @@ test.describe('desk', () => {
     writeViews(lif.lifPath, [{ ...DOING, query: 'f.status=todo' }]);
     await entry(page, 'In progress').click();
     await refocus(page);
-    await expect(message(page)).toContainText('“In progress” was changed elsewhere. Discard loads the new version.');
+    await expect(message(page)).toContainText('“In progress” was changed elsewhere. “Discard changes” loads the new version.');
     await expect(changed(page)).toBeVisible();
     await expect(app.items.row('Sv Beta')).toBeVisible();
-    await button(page, 'Discard').click();
+    await pick(page, 'Discard changes');
     await expect(app.items.row('Sv Alpha')).toBeVisible();
 
     writeViews(lif.lifPath, []);
     await refocus(page);
     await expect(message(page)).toContainText('“In progress” was deleted elsewhere. The list keeps its filters.');
     await expect(title(page)).toHaveText('Items');
-    await expect(button(page, 'Save view')).toBeVisible();
+    await expect(titleButton(page)).toHaveAccessibleName('Items');
     expect(param(page)).toBe('f.status=todo');
-    await expect(views(page)).toContainText('No views yet. Filter the list and choose “Save view”.');
+    await expect(views(page)).toContainText('No views yet. Filter the list and choose “Save as new view…”.');
   });
 
   test('a value the project no longer has is taken out and named, a tag stays; an unknown view is the plain list', async ({ page, lif, app }) => {
@@ -341,7 +358,7 @@ test.describe('desk', () => {
     await expect(changed(page)).toBeVisible();
     await expect(app.items.row('Sv Alpha')).toBeVisible();
     expect(param(page)).toBe('f.status=todo&saved=old');
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     await expect(changed(page)).toBeHidden();
     await entry(page, 'Tagged').click();
     await expect(page.getByText('Nothing in 2 items matches “Tagged”.')).toBeVisible();
@@ -350,7 +367,9 @@ test.describe('desk', () => {
     await app.goto('/items?f.status=todo&saved=gone');
     await expect(entry(page, 'Old')).toBeVisible();
     await expect(title(page)).toHaveText('Items');
-    await expect(button(page, 'Save view')).toBeVisible();
+    await titleButton(page).click();
+    await expect(choice(page, 'Save as new view…')).toBeEnabled();
+    await expect(page.getByRole('menuitem')).toHaveCount(1);
     await expect(app.items.row('Sv Beta')).toBeHidden();
     expect(param(page)).toBe('f.status=todo');
   });
@@ -373,17 +392,17 @@ test.describe('desk', () => {
     await expect(page.getByTestId('found-nothing').getByRole('button')).toHaveText(['Clear search']);
   });
 
-  test('unreadable views: the section says why and offers Try again, Save view is not offered, items work', async ({ page, lif, app }) => {
+  test('unreadable views: the section says why and offers Try again, the title has no menu, items work', async ({ page, lif, app }) => {
     writeFileSync(file(lif.lifPath), 'views: [\n');
     await app.goto('/items?q=Sv');
     await expect(views(page).getByRole('alert')).toContainText('The views could not be loaded:');
     await expect(views(page).getByRole('alert')).toContainText('views.yml is malformed');
     await expect(app.items.row('Sv Alpha')).toBeVisible();
-    await expect(button(page, 'Save view')).toBeHidden();
+    await expect(titleButton(page)).toHaveCount(0);
     writeViews(lif.lifPath, [TODO]);
     await views(page).getByRole('button', { name: 'Try again' }).click();
     await expect(entry(page, 'Next up')).toBeVisible();
-    await expect(button(page, 'Save view')).toBeVisible();
+    await expect(titleButton(page)).toBeVisible();
   });
 
   test('the list does not wait for the views; the section shows its heading only until they come', async ({ page, app }) => {
@@ -407,12 +426,13 @@ test.describe('desk', () => {
     writeViews(lif.lifPath, [DOING, TODO]);
     await app.goto('/items?f.status=in-progress&saved=doing');
     await (await toolbar(page).openSearch()).fill('Sv');
-    await expect(button(page, 'Save')).toBeEnabled();
+    await expect(changed(page)).toBeVisible();
+    // The menu loads with the first change; the server goes once it is there.
+    await page.waitForLoadState('networkidle');
     await lif.stopServer();
-    await expect(page.getByRole('main').getByText('Changes are paused until the connection is back.')).toBeVisible({ timeout: 15_000 });
-    await expect(button(page, 'Save')).toBeDisabled();
-    await expect(button(page, 'Save as new view')).toBeDisabled();
-    await button(page, 'Discard').click();
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'stale', { timeout: 15_000 });
+    await offWith(page, 'Changes are paused until the connection is back.');
+    await pick(page, 'Discard changes');
     await expect(changed(page)).toBeHidden();
     await entry(page, 'Next up').click();
     await expect(title(page)).toHaveText('Next up');
@@ -431,12 +451,10 @@ test.describe('desk', () => {
     );
     await app.goto('/items?f.status=in-progress&saved=doing');
     await (await toolbar(page).openSearch()).fill('Sv');
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     await expect(app.connection.root()).toHaveAttribute('data-state', 'read-only');
-    await expect(page.getByRole('main').getByText('The server refuses changes.')).toBeVisible();
-    await expect(button(page, 'Save')).toBeDisabled();
-    await expect(button(page, 'Save as new view')).toBeDisabled();
-    await button(page, 'Discard').click();
+    await offWith(page, 'The server refuses changes.');
+    await pick(page, 'Discard changes');
     await expect(changed(page)).toBeHidden();
     await entry(page, 'Next up').click();
     await expect(title(page)).toHaveText('Next up');
@@ -453,7 +471,7 @@ test.describe('desk', () => {
       });
       await app.goto('/items?f.status=in-progress&saved=doing');
       await (await toolbar(page).openSearch()).fill('Sv');
-      await button(page, save).click();
+      await pick(page, save === 'Save' ? save : 'Save as new view…');
       if (save !== 'Save') {
         await nameBox(page).fill('Mine');
         await nameBox(page).press('Enter');
@@ -473,7 +491,7 @@ test.describe('desk', () => {
     writeViews(lif.lifPath, [DOING, TODO]);
     await app.goto('/items?f.status=in-progress&saved=doing');
     await (await toolbar(page).openSearch()).fill('Sv');
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     await expect(message(page)).toContainText('Saved “In progress”.');
     // The saved view is no longer the open one, so a reload says nothing about it and the message with Undo stays.
     await entry(page, 'Next up').click();
@@ -490,12 +508,14 @@ test.describe('desk', () => {
     writeViews(lif.lifPath, [DOING, TODO]);
     await app.goto('/items?f.status=in-progress&saved=doing');
     await (await toolbar(page).openSearch()).fill('Sv');
-    await expect(button(page, 'Save')).toBeVisible();
+    await expect(changed(page)).toBeVisible();
     writeViews(lif.lifPath, [TODO]);
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     await expect(message(page)).toContainText('“In progress” was deleted elsewhere. The list keeps its filters.');
     await expect(title(page)).toHaveText('Items');
-    await expect(button(page, 'Save view')).toBeVisible();
+    await titleButton(page).click();
+    await expect(choice(page, 'Save as new view…')).toBeEnabled();
+    await expect(page.getByRole('menuitem')).toHaveCount(1);
     await expect(page.getByText('Save once more')).toBeHidden();
   });
 
@@ -523,7 +543,7 @@ test.describe('desk', () => {
     await app.items.deleteDialog().getByRole('button', { name: 'Move to trash' }).click();
     await expect(message(page)).toContainText('Moved “Sv Beta” to the trash.');
     await (await toolbar(page).openSearch()).fill('Sv');
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     await expect(message(page)).toContainText('Saved “In progress”.');
     await expect(message(page).getByRole('button', { name: 'Dismiss' })).toHaveCount(1);
   });
@@ -532,7 +552,7 @@ test.describe('desk', () => {
     writeViews(lif.lifPath, [DOING, TODO]);
     await app.goto('/items?f.status=in-progress&saved=doing');
     await (await toolbar(page).openSearch()).fill('Sv');
-    await button(page, 'Save as new view').click();
+    await pick(page, 'Save as new view…');
     await nameBox(page).fill('Mine');
     writeViews(lif.lifPath, [TODO]);
     await nameBox(page).press('Enter');
@@ -547,15 +567,15 @@ test.describe('desk', () => {
     writeViews(lif.lifPath, [DOING]);
     await app.goto('/items?f.status=in-progress&saved=doing');
     await (await toolbar(page).openSearch()).fill('Sv');
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     await expect(message(page)).toContainText('Saved “In progress”.');
     writeViews(lif.lifPath, [{ ...DOING, name: 'Theirs', query: 'f.status=todo' }]);
     await refocus(page);
-    await expect(title(page)).toHaveText('Theirs');
+    await expect(title(page)).toHaveText('Theirs Changed');
     await expect(message(page)).toContainText('Saved “In progress”.');
     await expect(message(page)).not.toContainText('changed elsewhere');
     await message(page).getByRole('button', { name: 'Dismiss' }).click();
-    await expect(message(page)).toContainText('“Theirs” was changed elsewhere. Discard loads the new version.');
+    await expect(message(page)).toContainText('“Theirs” was changed elsewhere. “Discard changes” loads the new version.');
   });
 
   test('a failed Undo of a delete is said, also once another message has taken its place', async ({ page, lif, app }) => {
@@ -573,7 +593,7 @@ test.describe('desk', () => {
     await app.items.deleteDialog().getByRole('button', { name: 'Move to trash' }).click();
     await message(page).getByRole('button', { name: 'Undo' }).click();
     await (await toolbar(page).openSearch()).fill('Sv');
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     await expect(message(page)).toContainText('Saved “In progress”.');
     release();
     await message(page).getByRole('button', { name: 'Dismiss' }).click();
@@ -586,12 +606,12 @@ test.describe('desk', () => {
     await app.goto('/items?f.status=in-progress&saved=doing');
     const search = await toolbar(page).openSearch();
     await search.fill('Sv');
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     await expect(message(page)).toContainText('Saved “In progress”.');
     await page.clock.fastForward(7_000);
     await search.fill('Sv B');
-    await button(page, 'Save').click();
-    await expect(button(page, 'Save')).toBeHidden();
+    await pick(page, 'Save');
+    await expect(changed(page)).toBeHidden();
     await page.clock.fastForward(5_000);
     await expect(message(page).getByRole('button', { name: 'Undo' })).toBeVisible();
     await page.clock.fastForward(6_000);
@@ -603,7 +623,7 @@ test.describe('desk', () => {
     await page.clock.install();
     await app.goto('/items?f.status=in-progress&saved=doing');
     await (await toolbar(page).openSearch()).fill('Sv');
-    await button(page, 'Save').click();
+    await pick(page, 'Save');
     const undo = message(page).getByRole('button', { name: 'Undo' });
     await expect(undo).toBeVisible();
     await page.clock.fastForward(4_000);
@@ -621,22 +641,28 @@ test.describe('desk', () => {
     await expect(message(page)).toBeEmpty();
   });
 
-  test('a long name: "Changed" stands right after it, and the name box has its label beside it without moving the title', async ({ page, lif, app }) => {
-    writeViews(lif.lifPath, [{ ...DOING, name: 'Release blockers of the web UI line before the next tag' }]);
+  test('a long name: two lines at most with the mark and the chevron whole; the name box stands in place of the title', async ({ page, lif, app }) => {
+    const long = `Wide words wrap: ${'WWWWWWW '.repeat(10)}`.trim();
+    writeViews(lif.lifPath, [{ ...DOING, name: long }]);
     await page.setViewportSize({ width: 1024, height: 800 });
     await app.goto('/items?f.status=in-progress&saved=doing');
     await (await toolbar(page).openSearch()).fill('Sv');
     await expect(changed(page)).toBeVisible();
-    const name = (await title(page).boundingBox())!;
-    const badge = (await changed(page).boundingBox())!;
-    expect(badge.x - (name.x + name.width)).toBeLessThan(32);
-    await button(page, 'Save as new view').click();
+    const name = titleButton(page).getByTitle(long);
+    const line = await name.evaluate((el) => Number.parseFloat(getComputedStyle(el).lineHeight));
+    expect(await height(name)).toBeLessThanOrEqual(2 * line + 1);
+    expect(await name.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    for (const part of [changed(page), titleButton(page).locator('svg')]) expect(await part.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(titleButton(page).locator('svg')).toBeInViewport();
+    await pick(page, 'Save as new view…');
     const label = page.getByText('Name of the new view', { exact: true });
-    await expect(label).toBeVisible();
+    await expect(nameBox(page)).toBeFocused();
+    await expect(titleButton(page)).toHaveCount(0);
     const middle = async (locator: Locator) => Math.round(await locator.boundingBox().then((b) => b!.y + b!.height / 2));
     expect(Math.abs((await middle(label)) - (await middle(nameBox(page))))).toBeLessThanOrEqual(2);
     expect(Math.abs((await middle(button(page, 'Cancel'))) - (await middle(nameBox(page))))).toBeLessThanOrEqual(2);
-    expect((await title(page).boundingBox())!.y).toBe(name.y);
+    await button(page, 'Cancel').click();
+    await expect(titleButton(page)).toBeFocused();
   });
 
   test('checked rows: the title line of a changed view stays above the bar and no row moves', async ({ page, app }) => {
@@ -648,7 +674,6 @@ test.describe('desk', () => {
     await app.bulk.box('Sv Beta').check();
     await expect(app.bulk.action('Status')).toBeVisible();
     await expect(changed(page)).toBeVisible();
-    await expect(button(page, 'Save')).toBeVisible();
     expect(await top(row)).toBe(before);
     // Opening another view starts with no row checked, although the row is in it too; the bar gives the toolbar back.
     await entry(page, 'Ready').click();
@@ -656,6 +681,87 @@ test.describe('desk', () => {
     await expect(title(page)).toHaveText('In progress');
     await expect(app.bulk.box('Sv Beta')).not.toBeChecked();
     await expect(app.bulk.action('Status')).toBeHidden();
+  });
+});
+
+/** Both widths: 1440 and 390. */
+test.describe('title menu', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    if (testInfo.project.name !== 'phone') await page.setViewportSize({ width: 1440, height: 900 });
+  });
+  /** The buttons of the title line, by name. */
+  const line = (page: Page) => page.locator('main h1').locator('xpath=../..').getByRole('button');
+
+  test('criterion 11: a list that differs shows the filled mark, and the menu offers Save, Save as new view and Discard changes', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await expect(titleButton(page)).toHaveAccessibleName('In progress, changed');
+    await expect(titleButton(page)).toHaveAttribute('aria-haspopup', 'menu');
+    expect(await changed(page).evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    await expect(page.getByRole('main').getByRole('status').filter({ hasText: /^Changed$/ })).toHaveCount(1);
+    await titleButton(page).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Save', 'Save as new view…', 'Discard changes', 'Rename…', 'Set as home page', 'Delete']);
+  });
+
+  test('criterion 12: while nothing differs the title line holds only the title button, on a phone Views, and New item', async ({ page, lif, app }, testInfo) => {
+    writeViews(lif.lifPath, [DOING]);
+    const views_ = testInfo.project.name === 'phone' ? ['Views'] : [];
+    for (const [address, name] of [
+      ['/items?f.status=in-progress&saved=doing', 'In progress'],
+      ['/items', 'Items']
+    ]) {
+      await app.goto(address);
+      await expect(titleButton(page)).toHaveAccessibleName(name);
+      await expect(line(page)).toHaveCount(2 + views_.length);
+      for (const [i, button_] of [name, ...views_, 'New item'].entries()) await expect(line(page).nth(i)).toHaveAccessibleName(button_);
+      await expect(changed(page)).toHaveCount(0);
+    }
+  });
+
+  test('criterion 13: while saving is off the entries say why and Discard changes works', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await expect(changed(page)).toBeVisible();
+    // The menu loads with the first change; the server goes once it is there.
+    await page.waitForLoadState('networkidle');
+    await lif.stopServer();
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'stale', { timeout: 15_000 });
+    await offWith(page, 'Changes are paused until the connection is back.');
+    await pick(page, 'Discard changes');
+    await expect(changed(page)).toBeHidden();
+    await expect(toolbar(page).search()).toHaveValue('');
+    await lif.startServer();
+  });
+
+  test('the menu renames with the name selected, sets the home page and deletes with Undo; the focus stays at the title', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING, TODO]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await pick(page, 'Set as home page');
+    await expect(message(page)).toContainText('The web UI now opens with “In progress”.');
+    await expect(titleButton(page)).toBeFocused();
+    await pick(page, 'Rename…');
+    const box = page.getByRole('textbox', { name: 'New name of “In progress”' });
+    await expect(box).toBeFocused();
+    expect(await box.evaluate((el: HTMLInputElement) => el.value.slice(el.selectionStart!, el.selectionEnd!))).toBe('In progress');
+    await box.press('Escape');
+    await expect(titleButton(page)).toBeFocused();
+    await pick(page, 'Rename…');
+    await box.fill('Next up');
+    await button(page, 'Save').click();
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('A view named “Next up” exists. Choose another name.');
+    await box.fill('Doing now');
+    await box.press('Enter');
+    await expect(titleButton(page)).toHaveAccessibleName('Doing now');
+    await expect(titleButton(page)).toBeFocused();
+    expect(stored(lif.lifPath)).toContain('Doing now');
+    await pick(page, 'Delete');
+    await expect(message(page)).toContainText('Deleted “Doing now”. The web UI now opens with Start.');
+    await expect(titleButton(page)).toHaveAccessibleName('Items');
+    await expect(titleButton(page)).toBeFocused();
+    await message(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(titleButton(page)).toHaveAccessibleName('Doing now');
   });
 });
 
@@ -677,12 +783,14 @@ test.describe('phone', () => {
     expect(views.x + views.width).toBeGreaterThan(newItem.x - 24);
     expect(newItem.x + newItem.width).toBeGreaterThan(page.viewportSize()!.width - 24);
     await (await toolbar(page).openSearch()).fill('Sv');
-    await button(page, 'Save as new view').click();
+    await pick(page, 'Save as new view…');
     const label = (await page.getByText('Name of the new view', { exact: true }).boundingBox())!;
-    expect((await nameBox(page).boundingBox())!.y).toBeGreaterThanOrEqual(label.y + label.height);
+    const typed = (await nameBox(page).boundingBox())!;
+    expect(typed.y).toBeGreaterThanOrEqual(label.y + label.height);
+    expect((await button(page, 'Save new view').boundingBox())!.y).toBeGreaterThanOrEqual(typed.y + typed.height);
   });
 
-  test('the name and the button Views; the sheet lists Items first, opens a view and closes; the saves stand below', async ({ page, lif, app }) => {
+  test('the name and the button Views; the sheet lists Items first, opens a view and closes; the title has the saves', async ({ page, lif, app }) => {
     writeViews(lif.lifPath, [DOING, TODO], 'todo');
     await app.goto('/items');
     await expect(title(page)).toHaveText('Items');
@@ -704,12 +812,11 @@ test.describe('phone', () => {
     await expect(opener).toBeFocused();
     await (await toolbar(page).openSearch()).fill('Sv');
     await expect(changed(page)).toBeVisible();
-    expect(await top(button(page, 'Save'))).toBeGreaterThan(await top(title(page)));
-    // The keyboard order is the order on screen: "Views" on the first line, then the saves.
-    await opener.focus();
+    // The keyboard order is the order on screen: the title, then "Views".
+    await titleButton(page).focus();
     await page.keyboard.press('Tab');
-    await expect(button(page, 'Save')).toBeFocused();
-    await button(page, 'Save').click();
+    await expect(opener).toBeFocused();
+    await pick(page, 'Save');
     await expect(message(page)).toContainText('Saved “In progress”.');
   });
 });

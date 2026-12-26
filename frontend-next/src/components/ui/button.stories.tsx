@@ -10,7 +10,7 @@ const meta = {
   args: { icon: Settings, label: 'Settings', appearance: 'ghost', size: 'default', onClick: fn() },
   argTypes: {
     icon: { control: false },
-    appearance: { control: 'radio', options: ['ghost', 'outline', 'primary', 'link', 'danger'] },
+    appearance: { control: 'select', options: ['ghost', 'outline', 'primary', 'link', 'danger', 'title'] },
     size: { control: 'radio', options: ['default', 'small'] }
   }
 } satisfies Meta<typeof Button>;

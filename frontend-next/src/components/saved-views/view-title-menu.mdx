@@ -1,0 +1,149 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './view-title-menu.stories';
+
+<Meta of={Stories} />
+
+# ViewTitleMenu
+
+## Purpose
+
+The title of the items page as a button: the name of the open view (without one "Items"), the mark "Changed", and the menu with what can be done with the view.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ViewTitleMenu["ViewTitleMenu (Molecule)"]:::self
+  Badge["Badge (Molecule)"]
+  Badge -->|"appearance=solid, tone=warning"| ViewTitleMenu
+  Button["Button (Atom)"]
+  Button -->|"appearance=title"| ViewTitleMenu
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| ViewTitleMenu
+  ViewTitleMenuItems["ViewTitleMenuItems (Molecule)"]
+  ViewTitleMenuItems --> ViewTitleMenu
+  SavedViewHeader["SavedViewHeader (Organism)"]
+  ViewTitleMenu --> SavedViewHeader
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Order: Save, "Save as new view…", "Discard changes", then Rename, home page and Delete. Save and "Discard changes" show only while the list differs; "Items" is no saved thing and only has "Save as new view…".
+- "Changed" is an amber `Badge` (`solid`, `warning`), not red: nothing is wrong.
+- A long name takes two lines at most, with the whole name as tooltip; the mark and the chevron never shrink.
+- The menu loads with its first use.
+
+### Information
+
+No further states of its own.
+
+## Variants
+
+### LongName
+
+#### Purpose
+
+A name longer than two lines.
+
+#### Preview
+
+<Canvas of={Stories.varLongName} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Items
+
+#### Purpose
+
+No view is open and nothing is set: the entry is off with the reason.
+
+#### Preview
+
+<Canvas of={Stories.varItems} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Phone
+
+#### Purpose
+
+On a phone "Views" stands beside the title.
+
+#### Preview
+
+<Canvas of={Stories.varPhone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Changed
+
+#### Purpose
+
+The list differs from the open view.
+
+#### Preview
+
+<Canvas of={Stories.stateChanged} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Offline
+
+#### Purpose
+
+Entries that write are off with the reason.
+
+#### Preview
+
+<Canvas of={Stories.stateOffline} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Naming
+
+#### Purpose
+
+The name box in place of the title.
+
+#### Preview
+
+<Canvas of={Stories.stateNaming} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A button with `aria-haspopup="menu"`, named by the view and ", changed" while the list differs. It opens like every menu: Enter, Space, arrows.
+
+<Canvas of={Stories.interactionKeyboard} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

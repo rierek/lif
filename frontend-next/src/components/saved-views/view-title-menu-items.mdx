@@ -1,0 +1,63 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './view-title-menu-items.stories';
+
+<Meta of={Stories} />
+
+# ViewTitleMenuItems
+
+## Purpose
+
+The entries of the menu at the title of the items page.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ViewTitleMenuItems["ViewTitleMenuItems (Molecule)"]:::self
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> ViewTitleMenuItems
+  ViewTitleMenu["ViewTitleMenu (Molecule)"]
+  ViewTitleMenuItems --> ViewTitleMenu
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- "Save" acts at once and offers Undo. "Delete" acts at once with Undo, as in the sidebar; the focus stays with the title.
+- Home page and Delete are the functions of the sidebar dots (`manage.ts`).
+
+### Information
+
+No further states of its own.
+
+## Variants
+
+None.
+
+
+## States
+
+None.
+
+
+## Accessibility
+
+Menu entries. With no connection or a server that refuses writes each writing entry is off and says the reason as its description; "Discard changes" works.
+
+<Canvas of={Stories.interactionHome} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

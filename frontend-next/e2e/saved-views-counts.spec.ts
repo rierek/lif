@@ -62,13 +62,13 @@ test.describe('desk', () => {
     await app.goto('/items?f.status=todo&saved=two');
     await expect(link(page, 'Two, 1 item')).toBeVisible();
     await (await new ItemToolbarPage(page).openSearch()).fill('nothing of that');
-    await expect(page.getByRole('main').getByText('Changed', { exact: true })).toBeVisible();
+    await expect(page.locator('main h1').getByText('Changed', { exact: true })).toBeVisible();
     await expect(link(page, 'Two, 1 item')).toBeVisible();
     await lif.create('Vc Gamma', { status: 'todo' });
     await expect(link(page, 'Two, 2 items')).toBeVisible();
     await expect(link(page, 'Both, 3 items')).toBeVisible();
     await lif.stopServer();
-    await expect(page.getByRole('main').getByText('Changes are paused until the connection is back.')).toBeVisible({ timeout: 15_000 });
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'stale', { timeout: 15_000 });
     await expect(link(page, 'Two, 2 items')).toBeVisible();
     lif.run(['create', 'Vc Delta', '-s', 'todo', '-t', 'task']);
     await lif.startServer();

@@ -259,7 +259,7 @@ test.describe('desk', () => {
     await expect(entry(page, 'Three')).toBeFocused();
     await expect(title(page)).toHaveText('Items');
     await expect(page).toHaveURL(/\/items\?f\.status=todo$/);
-    await expect(page.getByRole('main').getByRole('button', { name: 'Save view' })).toBeVisible();
+    await expect(page.locator('main h1 button')).toHaveAccessibleName('Items');
     expect(stored(lif.lifPath)).not.toContain('home:');
     await message(page).getByRole('button', { name: 'Undo' }).click();
     await expect(message(page)).toContainText('Restored “Two”.');

@@ -7,7 +7,7 @@ import * as Stories from './saved-view-header.stories';
 
 ## Purpose
 
-The title line of the items page: the name of the open view (without one "Items"), whether the list differs from it, and saving. On a phone it also holds the way to the views.
+The title line of the items page: the name of the open view (without one "Items"), as a button with its menu (`ViewTitleMenu`), which saves and manages the view. On a phone it also holds the way to the views.
 
 ## Preview
 
@@ -24,14 +24,18 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   SavedViewHeader["SavedViewHeader (Organism)"]:::self
+  Announce["Announce (Atom)"]
+  Announce --> SavedViewHeader
   Button["Button (Atom)"]
   Button -->|"appearance=outline, aria-haspopup=dialog"| SavedViewHeader
   PageHeader["PageHeader (Layout)"]
   PageHeader -->|"keepTitle=true"| SavedViewHeader
-  SavedViewActions["SavedViewActions (Organism)"]
+  SavedViewActions["SavedViewActions (Molecule)"]
   SavedViewActions --> SavedViewHeader
   SavedViewsSheet["SavedViewsSheet (Organism)"]
   SavedViewsSheet --> SavedViewHeader
+  ViewTitleMenu["ViewTitleMenu (Molecule)"]
+  ViewTitleMenu --> SavedViewHeader
   classDef self stroke-width:3px
 ```
 
@@ -40,7 +44,8 @@ flowchart LR
 ## Decisions & Information
 
 - "Differs" means search, filters, Ready, scope, sort, columns, List or Roadmap and the Roadmap settings; the open item does not count. Lists compare without their order.
-- Saving is `SavedViewActions`, which loads with the first list that differs.
+- The menu loads with its first use. The name box and the note under the title are `SavedViewActions`, which loads with the first change.
+- "Rename…" and "Save as new view…" put the name box in place of the title; the `h1` stays for a screen reader.
 - A status, type or priority the project no longer has leaves the list, and the view shows as changed, so one Save repairs it; a tag stays.
 - The messages stand in the message region of the page for ten seconds.
 
@@ -54,7 +59,7 @@ An address that names no view is the plain list with its filters.
 
 #### Purpose
 
-The phone line: name, "Views", and the buttons below.
+The phone line: the name with its menu, and "Views".
 
 #### Preview
 
@@ -110,7 +115,7 @@ None recorded.
 
 ## Accessibility
 
-The name is the `h1`. After a save or Discard the focus is on the list; after Cancel it is on the button that opened the box.
+The name is a button inside the `h1`, named by the view and ", changed" while the list differs; a status line says "Changed" once. After a save or Discard the focus is on the list; after Cancel or Escape it is on the title.
 
 <Canvas of={Stories.interactionSave} />
 

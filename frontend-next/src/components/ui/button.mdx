@@ -134,8 +134,6 @@ flowchart LR
   Button -->|"appearance=danger"| RemoveDeviceDialog
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
-  SavedViewBar["SavedViewBar (Molecule)"]
-  Button -->|"appearance=outline"| SavedViewBar
   SavedViewHeader["SavedViewHeader (Organism)"]
   Button -->|"appearance=outline, aria-haspopup=dialog"| SavedViewHeader
   SavedViewList["SavedViewList (Molecule)"]
@@ -168,6 +166,8 @@ flowchart LR
   Button -->|"label=View settings"| ViewSettingsMenu
   ViewSwitcher["ViewSwitcher (Molecule)"]
   Button --> ViewSwitcher
+  ViewTitleMenu["ViewTitleMenu (Molecule)"]
+  Button -->|"appearance=title"| ViewTitleMenu
   WriteNotice["WriteNotice (Molecule)"]
   Button -->|"appearance=outline"| WriteNotice
   classDef self stroke-width:3px

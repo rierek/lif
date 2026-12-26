@@ -500,3 +500,39 @@ func trashedOf(t *testing.T, c *itemcore.Core) []itemcore.TrashEntry {
 	}
 	return got
 }
+
+// The links and attachments of an ID that a second file carries stay, so the
+// question does not announce that they go, and the delete does not say they went.
+func TestDeleteOfADuplicateIDAnnouncesNoLinkRemoval(t *testing.T) {
+	store := filepath.Join(t.TempDir(), ".lif")
+	for name, content := range map[string]string{
+		"beans-dup--a.md":            "---\ntitle: A\nstatus: todo\n---\n",
+		"beans-dup--b.md":            "---\ntitle: B\nstatus: todo\n---\n",
+		"beans-lnk--c.md":            "---\ntitle: C\nstatus: todo\nblocked_by: [beans-dup]\n---\n",
+		"attachments/beans-dup/n.md": "note",
+	} {
+		path := filepath.Join(store, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := answerDeletePrompt(t, "y\n", func() {
+		if _, stderr, err := runRootWithArgs(t, "--lif-path", store, "delete", "beans-dup"); err != nil {
+			t.Errorf("delete: %v, %s", err, stderr)
+		}
+	})
+	for _, wrong := range []string{"link to", "references", "reference(s)", "Attachments that move"} {
+		if strings.Contains(out, wrong) {
+			t.Errorf("output = %q, want no %q", out, wrong)
+		}
+	}
+	if !strings.Contains(out, "Move 'B' (beans-dup--b.md) to the trash?") {
+		t.Errorf("output = %q, want the question", out)
+	}
+	if content, err := os.ReadFile(filepath.Join(store, "beans-lnk--c.md")); err != nil || !strings.Contains(string(content), "beans-dup") {
+		t.Errorf("linking file = %q, %v, want its link", content, err)
+	}
+}

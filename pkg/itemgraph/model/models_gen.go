@@ -139,6 +139,9 @@ type ConfigValue struct {
 	// `scrapItem`); null for every other status and on a type or a priority. A
 	// client asks it instead of holding a status name.
 	ClosedBy *CloseVerb `json:"closedBy,omitempty"`
+	// True for the one status `lif start` writes, the status of work under way;
+	// false for every other status and for every type and priority.
+	Started bool `json:"started"`
 	// Statuses and types: the single-character code the narrow list view renders;
 	// the configured one, else the upper-cased first letter of the name.
 	Short *string `json:"short,omitempty"`

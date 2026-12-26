@@ -3,6 +3,7 @@
 import { CloseVerb } from '@/graphql/generated';
 import { allowed } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
+import type { ProgressById } from '@/lib/progress';
 import { orderRows, sortItems, type OrderConfig } from '@/lib/order';
 import { groupByStatus, type GlyphEntry, type Workflow } from '@/lib/workflow';
 
@@ -45,9 +46,12 @@ export interface LaneHeading {
   type?: string;
   /** The found cards of the lane in the shown columns. */
   count: number;
-  /** All cards of the lane and the finished ones among them, whatever is filtered or hidden. */
-  done: number;
-  total: number;
+  /**
+   * The progress of the lane, whatever is filtered or hidden. A container lane takes the numbers of the core (as the Roadmap),
+   * and has none before they arrive; every other lane counts its cards and the finished ones among them.
+   */
+  done?: number;
+  total?: number;
 }
 
 export interface BoardLane {
@@ -145,10 +149,7 @@ interface LaneStats {
   found: number;
 }
 
-/**
- * All cards of each lane, whatever is filtered: the one place that counts a lane, so the numbers of a container lane can come from
- * the core instead (D131).
- */
+/** All cards of each lane, whatever is filtered: the one place that counts a lane (a container lane shows the core's numbers instead, D131). */
 function countLanes(all: ReadonlyMap<string, Row>, workflow: Workflow, card: (row: Row) => boolean, laneOf: (row: Row) => string, hidden: ReadonlySet<string>) {
   const stats = new Map<string, LaneStats>();
   let cards = 0;
@@ -190,7 +191,7 @@ function laneOrder(all: ReadonlyMap<string, Row>, workflow: Workflow, group: str
  * value, every card in exactly one. Hidden columns and lanes are left out; a value the project does not know hides nothing. Open
  * columns order by priority, type and title, finished ones show the newest change first; all cards are sorted once and then split.
  */
-export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[], workflow: Workflow, settings: BoardSettings): Board {
+export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[], workflow: Workflow, settings: BoardSettings, figures: ProgressById | null = null): Board {
   const config: OrderConfig = {
     statuses: workflow.statuses.map((e) => e.name),
     priorities: workflow.priorities.map((e) => e.name),
@@ -247,7 +248,10 @@ export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[],
     const cells = cellRows.get(key)!.map((list, at) => ({ rows: list, cap: statuses[at]!.archive ? cap : Infinity }));
     if (group === null) return { key, cells };
     const { total = 0, done = 0, found: count = 0 } = stats.get(key) ?? {};
-    const heading: LaneHeading = { label: label(key), count, done, total };
+    // A container lane is an item of the store: its numbers are the core's. "No epic" is none, like priority and type lanes.
+    const byCore = group !== 'priority' && group !== 'type' && key !== NO_CONTAINER;
+    const figure = byCore ? figures?.get(key) : undefined;
+    const heading: LaneHeading = { label: label(key), count, done: byCore ? figure?.completed : done, total: byCore ? figure?.total : total };
     if (group === 'priority') heading.priority = key;
     else if (group === 'type') heading.type = key;
     else heading.item = all.get(key);

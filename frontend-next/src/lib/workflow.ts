@@ -16,6 +16,8 @@ export interface Entry {
   archive: boolean;
   /** Statuses: the close mutation that sets it, so a move there asks its dialog. Else null. */
   closedBy?: WorkflowValueFragment['closedBy'];
+  /** Statuses: the one `lif start` sets, the status of work under way. */
+  started: boolean;
   /** Types: hierarchy rank (a parent has a smaller rank); null for statuses and priorities. */
   rank: number | null;
   emphasis: boolean;
@@ -58,6 +60,7 @@ function entry(value: WorkflowValueFragment, order: number): Entry {
     short: value.short ?? value.name.charAt(0).toUpperCase(),
     archive: value.archive ?? false,
     closedBy: value.closedBy,
+    started: value.started,
     rank: value.rank ?? null,
     emphasis: value.emphasis ?? false,
     symbol: value.symbol ?? '',
@@ -77,6 +80,7 @@ function unknownEntry(name: string): Entry {
     order: Infinity,
     short: name.charAt(0).toUpperCase(),
     archive: false,
+    started: false,
     rank: null,
     emphasis: false,
     symbol: '',

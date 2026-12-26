@@ -9,6 +9,7 @@ import { WRITES_OFF } from '@/lib/connection';
 import { heldBack } from '@/lib/held-back';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { buildBoard, groupChoices, groupingOf, type Board, type LaneOption } from '@/lib/board';
+import { useProgress } from '@/lib/progress';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
@@ -77,11 +78,13 @@ export default function BoardView({ state, onChange, found, settings, onSettings
     connection,
     ask: (kind, id, opener) => new Promise((resolve) => verbs[kind](id, opener, resolve))
   });
+  const grouping = groupingOf(group, workflow);
+  const figures = useProgress(grouping !== null && grouping !== 'priority' && grouping !== 'type');
   const board = useMemo(() => {
     const { shown } = cards;
     const rows = shown ? new Map([...all].map(([id, row]) => [id, shown(row)])) : all;
-    return buildBoard(rows, shown ? found.map(shown) : found, workflow, { containers, group, lanes, hiddenColumns, filtering });
-  }, [all, found, workflow, containers, group, listKey, filtering, cards.shown]);
+    return buildBoard(rows, shown ? found.map(shown) : found, workflow, { containers, group, lanes, hiddenColumns, filtering }, figures);
+  }, [all, found, workflow, containers, group, listKey, filtering, figures, cards.shown]);
   drawn.current = board.lanes;
 
   // The toolbar counts cards: the found ones of all cards there. It also gets "Group by" and, on a grouped board, the lanes.

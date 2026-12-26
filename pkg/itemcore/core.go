@@ -75,7 +75,7 @@ func (c *Core) resolveIDLocked(id string) (string, error) {
 	}
 	switch len(matches) {
 	case 0:
-		return "", ErrNotFound
+		return "", c.notFoundLocked(id)
 	case 1:
 		return matches[0], nil
 	}
@@ -201,6 +201,9 @@ type Core struct {
 	// unreadableFiles records, by absolute path, the item files the last read
 	// of them failed on.
 	unreadableFiles map[string]UnreadableFile
+
+	// skipUnreadable: see SkipUnreadable.
+	skipUnreadable bool
 
 	// problemGen counts the changes of unreadableFiles and duplicates,
 	// announcedGen is the count subscribers were last told of.
@@ -473,19 +476,18 @@ func (c *Core) loadFromDisk() error {
 	return nil
 }
 
-// loadWalkAttempts bounds how often loadFromDisk rescans after a file vanished mid-walk.
-const loadWalkAttempts = 5
+// isItemFile reports whether a file of that name in a folder of the store is an
+// item file. .#<name> is the lock that Emacs puts beside a file with unsaved
+// changes. Any other leading dot can be that of an ID: lif init takes the name of
+// the project folder, such as .dotfiles, as the prefix.
+func isItemFile(name string) bool {
+	return strings.HasSuffix(name, ".md") && !strings.HasPrefix(name, ".#")
+}
 
-// beforeLoadItemHook, when set by a test, runs before each item file is opened.
-var beforeLoadItemHook func(path string)
-
-// walkStoreLocked loads every item file under root and replaces the in-memory
-// state with them, only once all of them are read.
-func (c *Core) walkStoreLocked() error {
-	items := make(map[string]*item.Item)
-	mainPaths := make(map[string]string)
-	duplicates := make(map[string][]string)
-	err := filepath.WalkDir(c.root, func(path string, d os.DirEntry, err error) error {
+// walkItemFiles calls visit for every item file of the store, in the order a
+// load reads them, until it returns an error.
+func (c *Core) walkItemFiles(visit func(path string) error) error {
+	return filepath.WalkDir(c.root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -507,17 +509,76 @@ func (c *Core) walkStoreLocked() error {
 			return nil
 		}
 
-		// Skip non-.md files
-		if !strings.HasSuffix(d.Name(), ".md") {
+		if !isItemFile(d.Name()) {
 			return nil
 		}
+		return visit(path)
+	})
+}
 
+// itemFiles lists the item files of the store in the order a load reads them. It
+// reads every folder, so it is for the rare case that the known file of an item
+// is gone or is about to go.
+func (c *Core) itemFiles() []string {
+	var files []string
+	_ = c.walkItemFiles(func(path string) error {
+		files = append(files, path)
+		return nil
+	})
+	return files
+}
+
+// filesOf returns those of files that carry id. The last one holds the item.
+func filesOf(files []string, id string) []string {
+	var out []string
+	for _, path := range files {
+		name := filepath.Base(path)
+		if !strings.HasPrefix(name, id) {
+			continue
+		}
+		if found, _ := item.ParseFilename(name); found == id {
+			out = append(out, path)
+		}
+	}
+	return out
+}
+
+// movedFile is where the file of the item id is now that it is no longer where
+// the store knows it, "" when it is gone.
+func (c *Core) movedFile(id string) string {
+	files := filesOf(c.itemFiles(), id)
+	if len(files) == 0 {
+		return ""
+	}
+	return files[len(files)-1]
+}
+
+// loadWalkAttempts bounds how often loadFromDisk rescans after a file vanished mid-walk.
+const loadWalkAttempts = 5
+
+// beforeLoadItemHook, when set by a test, runs before each item file is opened.
+var beforeLoadItemHook func(path string)
+
+// walkStoreLocked loads every item file under root and replaces the in-memory
+// state with them, only once all of them are read. With skipUnreadable a file
+// that cannot be read is recorded and left out; an item the store had of it
+// keeps its last known state.
+func (c *Core) walkStoreLocked() error {
+	items := make(map[string]*item.Item)
+	mainPaths := make(map[string]string)
+	duplicates := make(map[string][]string)
+	var skipped []string
+	err := c.walkItemFiles(func(path string) error {
 		if beforeLoadItemHook != nil {
 			beforeLoadItemHook(path)
 		}
 		b, loadErr := c.loadItem(path)
 		if loadErr != nil {
 			c.noteReadLocked(path, "", loadErr)
+			if c.skipUnreadable && !errors.Is(loadErr, fs.ErrNotExist) {
+				skipped = append(skipped, path)
+				return nil
+			}
 			return fmt.Errorf("loading %s: %w", path, loadErr)
 		}
 
@@ -534,7 +595,15 @@ func (c *Core) walkStoreLocked() error {
 	if err != nil {
 		return err
 	}
-	c.forgetUnreadableLocked("") // every main file was read
+	for _, path := range skipped {
+		c.logWarn("skipped %s: %s", path, c.unreadableFiles[path].Reason)
+		id, _ := item.ParseFilename(filepath.Base(path))
+		if known := c.items[id]; known != nil && items[id] == nil {
+			items[id] = known
+			mainPaths[id], _ = filepath.Rel(c.root, path)
+		}
+	}
+	c.forgetUnreadableLocked("", skipped...) // every other main file was read
 	if !maps.EqualFunc(c.duplicates, duplicates, slices.Equal) {
 		c.problemGen.Add(1)
 	}
@@ -568,60 +637,9 @@ func (c *Core) Refresh(id string) (*item.Item, error) {
 	return b.Clone(), nil
 }
 
-// loadItem reads and parses a single item file.
+// loadItem reads and parses a single item file of the main store.
 func (c *Core) loadItem(path string) (*item.Item, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-
-	b, err := item.Parse(f)
-	if err != nil {
-		return nil, err
-	}
-
-	// Set metadata from path
-	relPath, err := filepath.Rel(c.root, path)
-	if err != nil {
-		return nil, err
-	}
-	b.Path = relPath
-
-	// Extract ID and slug from filename
-	filename := filepath.Base(path)
-	b.ID, b.Slug = item.ParseFilename(filename)
-
-	// Apply defaults for GraphQL non-nullable fields
-	if b.Type == "" {
-		b.Type = "task"
-	}
-	if b.Priority == "" {
-		b.Priority = "normal"
-	}
-	if b.Tags == nil {
-		b.Tags = []string{}
-	}
-	if b.Blocking == nil {
-		b.Blocking = []string{}
-	}
-	if b.CreatedAt == nil {
-		if b.UpdatedAt != nil {
-			b.CreatedAt = b.UpdatedAt
-		} else {
-			// Use file modification time as fallback
-			info, statErr := os.Stat(path)
-			if statErr == nil {
-				modTime := info.ModTime().UTC().Truncate(time.Second)
-				b.CreatedAt = &modTime
-			}
-		}
-	}
-	if b.UpdatedAt == nil {
-		b.UpdatedAt = b.CreatedAt
-	}
-
-	return b, nil
+	return c.loadItemFrom(path, c.root)
 }
 
 // allItemsLocked returns a snapshot slice of every in-memory item. Callers
@@ -1081,21 +1099,12 @@ func (c *Core) suffixTakenLocked(prefix, suffix string) bool {
 }
 
 // idInUseLocked reports whether an item or a file of the store (top level or
-// one directory down, e.g. archive/) already carries id.
+// one directory down, e.g. archive/) already carries id. It does not search
+// deeper: every create asks it.
 func (c *Core) idInUseLocked(id string) bool {
-	if _, ok := c.items[id]; ok {
+	if c.knownLocked(id) {
 		return true
 	}
-	return c.idFileOnDisk(id)
-}
-
-// idFileOnDisk reports whether a file of the store (top level or one directory
-// down) carries id, whatever the core holds in memory.
-func (c *Core) idFileOnDisk(id string) bool { return c.idFile(id) != "" }
-
-// idFile is a file of the item ID in the store dir or one folder below it, the
-// archive included, or "".
-func (c *Core) idFile(id string) string {
 	prefix := id + "--"
 	var subdirs []string
 	entries, _ := os.ReadDir(c.root)
@@ -1104,18 +1113,18 @@ func (c *Core) idFile(id string) string {
 		case e.IsDir() && !strings.HasPrefix(e.Name(), "."):
 			subdirs = append(subdirs, filepath.Join(c.root, e.Name()))
 		case strings.HasPrefix(e.Name(), prefix) && strings.HasSuffix(e.Name(), ".md"):
-			return filepath.Join(c.root, e.Name())
+			return true
 		}
 	}
 	for _, dir := range subdirs {
 		sub, _ := os.ReadDir(dir)
 		for _, e := range sub {
 			if strings.HasPrefix(e.Name(), prefix) && strings.HasSuffix(e.Name(), ".md") {
-				return filepath.Join(dir, e.Name())
+				return true
 			}
 		}
 	}
-	return ""
+	return false
 }
 
 // Create adds a new item, generating an ID if needed.
@@ -1164,7 +1173,12 @@ func (c *Core) Create(b *item.Item, opts ...UpdateOption) error {
 			return err
 		}
 	} else {
-		// Mark as dirty (runtime-only change)
+		// Runtime-only: the etag tells two copies of it apart, as in Update.
+		content, err := b.Render()
+		if err != nil {
+			return err
+		}
+		b.SetContentETag(content)
 		c.dirty[b.ID] = true
 	}
 
@@ -1215,7 +1229,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	// Verify item exists in memory
 	storedItem, ok := c.items[b.ID]
 	if !ok {
-		return ErrNotFound
+		return c.notFoundLocked(b.ID)
 	}
 	refuse := func(mismatch *ETagMismatchError) error {
 		var err error
@@ -1467,7 +1481,7 @@ func (c *Core) readBackingLocked(stored *item.Item) (*item.Item, error) {
 	if wt != "" {
 		b, err = c.loadItemFrom(path, c.worktreeItemsDir(wt))
 	} else if b, err = c.loadItem(path); errors.Is(err, fs.ErrNotExist) {
-		if moved := c.idFile(stored.ID); moved != "" {
+		if moved := c.movedFile(stored.ID); moved != "" {
 			path = moved
 			b, err = c.loadItem(path)
 		}
@@ -1554,12 +1568,15 @@ func (c *Core) movableLocked(stored *item.Item) error {
 
 // CheckReadable is readableLocked for a caller that asks before it starts a
 // write of several steps, so that a refusal leaves everything as it was. An
-// unknown id passes.
+// unknown id passes, unless a file of that ID cannot be read.
 func (c *Core) CheckReadable(id string) error {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	stored, ok := c.items[id]
 	if !ok {
+		if err := c.notFoundLocked(id); err != ErrNotFound {
+			return err
+		}
 		return nil
 	}
 	return c.readableLocked(stored)
@@ -1654,7 +1671,7 @@ func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
 
 	stored, ok := c.items[prev.ID]
 	if !ok {
-		return ErrNotFound
+		return c.notFoundLocked(prev.ID)
 	}
 	current := stored.ETag()
 	if path := c.backingFileLocked(stored); path != "" {
@@ -1685,8 +1702,21 @@ func (c *Core) checkSave(b *item.Item) error {
 	return nil
 }
 
-// saveToDisk writes an item to the filesystem.
+// saveToDisk writes an item to the filesystem. An item that has a file in the
+// main store goes there, also when the file was moved or b names another one: a
+// second file would carry the same ID.
 func (c *Core) saveToDisk(b *item.Item) error {
+	if b.Path != "" {
+		if file := c.findMainItemFile(b.ID); file != "" {
+			rel, err := filepath.Rel(c.root, file)
+			if err != nil {
+				return err
+			}
+			b.Path = rel
+			_, b.Slug = item.ParseFilename(filepath.Base(file))
+		}
+	}
+
 	// Determine the file path
 	var path string
 	if b.Path != "" {
@@ -1766,10 +1796,29 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 // Restore repairs. Once they are gone the record says what the files of the
 // linking items held, which another process may have changed since this one
 // read them.
+//
+// Of an ID that several files carry, the file that goes is the one the item
+// shows, the last in path order: it is the one the caller saw and the one
+// ifMatch names. Another one takes over at once and subscribers get UPDATED, not
+// DELETED. The links and the attachments belong to the ID, so they stay. When
+// none of the others can be read, the delete is refused.
 func (c *Core) Delete(id string, ifMatch *string) error {
+	return c.DeleteIn(&DeleteRun{}, id, ifMatch)
+}
+
+// DeleteRun is a series of deletes, one command or one request, that reads the
+// folders of the store only once. A file with the ID of a later delete that
+// another process adds during the run is not seen by it. The zero value is ready.
+type DeleteRun struct {
+	files []string // the item files at the first delete
+	read  bool
+}
+
+// DeleteIn is Delete as part of run.
+func (c *Core) DeleteIn(run *DeleteRun, id string, ifMatch *string) error {
 	c.mu.Lock()
 	events := c.dropGoneWorktreesLocked()
-	targetID, err := c.deleteLocked(id, ifMatch)
+	deleted, err := c.deleteLocked(run, id, ifMatch)
 	events = append(events, c.takeVanishedLocked()...)
 	var mismatch *ETagMismatchError
 	if errors.As(err, &mismatch) {
@@ -1780,19 +1829,17 @@ func (c *Core) Delete(id string, ifMatch *string) error {
 		}
 	}
 	c.mu.Unlock()
-	// targetID is set once the item has left the store, also when removing the
-	// links failed afterwards.
-	if targetID != "" {
-		events = append(events, ItemEvent{Type: EventDeleted, ItemID: targetID})
-	}
-	c.fanOut(events)
+	c.fanOut(append(events, deleted...))
 	return err
 }
 
-func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
+// deleteLocked is DeleteIn with c.mu held for writing. It returns the event to
+// publish once the file has left the store, also when removing the links failed
+// afterwards.
+func (c *Core) deleteLocked(run *DeleteRun, id string, ifMatch *string) ([]ItemEvent, error) {
 	targetID, err := c.resolveIDLocked(id)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	targetItem := c.items[targetID]
 	path := filepath.Join(c.root, targetItem.Path)
@@ -1800,7 +1847,7 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 	// The item's own files have to be readable. A linking item that is not is
 	// skipped with a warning when the links go.
 	if err := c.movableLocked(targetItem); err != nil {
-		return "", err
+		return nil, err
 	}
 
 	// What moves to the trash is the main store's file, or the worktree's of an
@@ -1818,20 +1865,38 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 		}
 		targetItem = trashedItem
 	}
+	next, err := c.nextFileLocked(run, targetID, path)
+	if err != nil {
+		return nil, err
+	}
 
 	if ifMatch != nil && *ifMatch != "" {
 		if err := c.checkMoveETag(targetID, backing, *ifMatch); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
 
-	trashed, err := c.prepareTrashLocked(targetItem)
+	trashed, err := c.prepareTrashLocked(targetItem, next == "")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if err := trashed.moveIn(path, filepath.Join(c.root, AttachmentsDir, targetID)); err != nil {
+	attachments := ""
+	if next == "" {
+		attachments = filepath.Join(c.root, AttachmentsDir, targetID)
+	}
+	if err := trashed.moveIn(path, attachments); err != nil {
 		trashed.discard()
-		return "", err
+		return nil, err
+	}
+
+	if next != "" {
+		delete(c.worktreeLinks, targetID)
+		delete(c.dirty, targetID)
+		if ev, ok := c.loadChangedLocked(next); ok {
+			c.logWarn("%s was carried by several files: %s is in the trash, %s is the item now", targetID, targetItem.Path, ev.Item.Path)
+			return []ItemEvent{ev}, nil
+		}
+		// Gone since nextFileLocked read it.
 	}
 
 	// Remove from in-memory map
@@ -1847,14 +1912,42 @@ func (c *Core) deleteLocked(id string, ifMatch *string) (string, error) {
 		}
 	}
 
+	deleted := []ItemEvent{{Type: EventDeleted, ItemID: targetID}}
 	_, found, err := c.removeLinksToLocked(targetID)
 	if werr := trashed.correctLinks(found); werr != nil {
 		c.logWarn("failed to update the trash record of %s: %v", targetID, werr)
 	}
 	if err != nil {
-		return targetID, &PartialWriteError{Err: fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)}
+		return deleted, &PartialWriteError{Err: fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)}
 	}
-	return targetID, nil
+	return deleted, nil
+}
+
+// nextFileLocked is the file that takes over the item id once path, the one it
+// has now, is gone: the last readable one of the others, as in a load, or ""
+// without another. It is an error when there are others and none can be read.
+func (c *Core) nextFileLocked(run *DeleteRun, id, path string) (string, error) {
+	if !run.read {
+		run.files, run.read = c.itemFiles(), true
+	}
+	own, _ := os.Stat(path)
+	next := ""
+	var unreadable error
+	for _, other := range filesOf(run.files, id) {
+		// One file can answer to two names, on a disk that ignores case.
+		if info, _ := os.Stat(other); !exists(other) || own != nil && os.SameFile(own, info) {
+			continue
+		}
+		if err := c.checkOverwrite(other, ""); err != nil {
+			unreadable = err
+			continue
+		}
+		next = other
+	}
+	if next == "" {
+		return "", unreadable
+	}
+	return next, nil
 }
 
 // checkMoveETag compares ifMatch with the etag of the item file under the lock

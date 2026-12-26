@@ -25,12 +25,29 @@ export const BOARD_REVEAL = 'lif:board-reveal';
 /** Has the board draw it, focus it and scroll it into view; `false`: no board is there, or it has no such card. */
 export const reveal = (to: Reveal): boolean => !window.dispatchEvent(new CustomEvent(BOARD_REVEAL, { detail: to, cancelable: true }));
 
+/** What tells one row of Start from another: an item can stand there twice, once more as the cause below another one. */
+export const startRowKey = (row: Element | null | undefined): string | undefined => {
+  const cause = row?.getAttribute('data-cause');
+  return cause ? `cause:${cause}` : (row?.getAttribute('data-key') ?? undefined);
+};
+
+/** Start: the row that opened the item (`data-opened`), else a row of the item, else the first tab stop. */
+function focusStart(start: HTMLElement, id: string | null): HTMLElement | null {
+  const rows = [...start.querySelectorAll<HTMLElement>('[role="row"]')];
+  const of = rows.filter((row) => row.dataset.key === id);
+  const target = of.find((row) => startRowKey(row) === start.dataset.opened) ?? of[0] ?? rows.find((row) => row.tabIndex === 0);
+  target?.focus();
+  return target ?? null;
+}
+
 /**
  * Puts the focus on the row of item `id` in the list, else on its heir (`willLeave`), else on the grid's tab stop, else on the table,
  * else on the search box, and returns that element (`null`: none of them is there). In Waves and on the Board it goes to the card of
  * the item, else to the current card. A list hidden by the expanded sheet takes no focus.
  */
 export function focusList(id: string | null): HTMLElement | null {
+  const start = document.querySelector<HTMLElement>('[data-start-view]');
+  if (start) return focusStart(start, id);
   const own = id ? document.querySelector<HTMLElement>(`[data-board-item="${CSS.escape(id)}"] [data-board-target]`) : null;
   // A card that stands outside the drawn part of the board.
   if (id && !own && reveal(id)) return document.activeElement as HTMLElement;

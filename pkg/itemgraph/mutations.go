@@ -446,6 +446,14 @@ func (r *CoreResolver) renameToTitleSlug(b *item.Item) error {
 	return nil
 }
 
+type deleteRunKey struct{}
+
+// WithDeleteRun returns a context for one command or one request: its deletes
+// are one itemcore.DeleteRun.
+func WithDeleteRun(ctx context.Context) context.Context {
+	return context.WithValue(ctx, deleteRunKey{}, &itemcore.DeleteRun{})
+}
+
 // DeleteItem removes an item and its incoming links. A non-empty ifMatch that
 // differs from the etag of the item file fails with an ETagMismatchError
 // before any file changes.
@@ -453,7 +461,11 @@ func (r *CoreResolver) DeleteItem(ctx context.Context, id string, ifMatch *strin
 	if err := r.requireETag(ifMatch); err != nil {
 		return false, err
 	}
-	if err := r.Core.Delete(id, ifMatch); err != nil {
+	run, ok := ctx.Value(deleteRunKey{}).(*itemcore.DeleteRun)
+	if !ok {
+		run = &itemcore.DeleteRun{}
+	}
+	if err := r.Core.DeleteIn(run, id, ifMatch); err != nil {
 		return false, err
 	}
 	return true, nil

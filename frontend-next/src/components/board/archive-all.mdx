@@ -26,10 +26,12 @@ flowchart LR
   ArchiveAll["ArchiveAll (Molecule)"]:::self
   Button["Button (Atom)"]
   Button -->|"appearance=outline, size=small"| ArchiveAll
+  Text["Text (Atom)"]
+  Text -->|"variant=meta"| ArchiveAll
   BoardGrid["BoardGrid (Molecule)"]
   ArchiveAll --> BoardGrid
   BoardList["BoardList (Molecule)"]
-  ArchiveAll --> BoardList
+  ArchiveAll -->|"say=true"| BoardList
   classDef self stroke-width:3px
 ```
 

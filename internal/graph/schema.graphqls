@@ -368,6 +368,12 @@ type ConfigValue {
   closedBy: CloseVerb
 
   """
+  True for the one status `lif start` writes, the status of work under way;
+  false for every other status and for every type and priority.
+  """
+  started: Boolean!
+
+  """
   Statuses and types: the single-character code the narrow list view renders;
   the configured one, else the upper-cased first letter of the name.
   """

@@ -25,7 +25,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   BoardList["BoardList (Molecule)"]:::self
   ArchiveAll["ArchiveAll (Molecule)"]
-  ArchiveAll --> BoardList
+  ArchiveAll -->|"say=true"| BoardList
   BoardCard["BoardCard (Molecule)"]
   BoardCard -->|"tabbable=true, placed=true"| BoardList
   BoardFoot["BoardFoot (Molecule)"]

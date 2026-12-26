@@ -25,7 +25,7 @@ export const Default: Story = {
 export const stateBusy: Story = {
   args: { busy: true },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'Archiving…' })).toBeDisabled();
+    await expect(within(canvasElement).getByRole('button', { name: 'Archiving…' })).toHaveAttribute('aria-disabled', 'true');
   }
 };
 
@@ -34,7 +34,7 @@ export const stateTooMany: Story = {
   args: { count: 5001 },
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole('button', { name: 'Archive all 5001 completed cards' });
-    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
     await expect(button).toHaveAttribute('title', 'At most 5,000 items at a time. Narrow the board with a filter.');
   }
 };

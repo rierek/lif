@@ -221,7 +221,7 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
       })}
       {finished && (
         <Stack align="start" gap={1}>
-          <ArchiveAll status={status} count={finished.length} off={archive!.off(finished)} busy={archive!.busy(finished)} onArchive={(opener) => archive!.run(finished.map((row) => row.id), opener)} />
+          <ArchiveAll say status={status} count={finished.length} off={archive!.off(finished)} busy={archive!.busy(finished)} onArchive={(opener) => archive!.run(finished.map((row) => row.id), opener)} />
         </Stack>
       )}
     </div>

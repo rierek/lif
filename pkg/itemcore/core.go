@@ -1661,6 +1661,16 @@ func worktreeFile(dir, id, slug string) string {
 	return path
 }
 
+// osRename moves a file or a folder of the store. Tests replace it to refuse a
+// move: no file mode does that on every system and for every user.
+var osRename = os.Rename
+
+// renameFile moves a file or a folder of the store, and tries again while
+// Windows refuses because another process has the file open for a moment.
+func renameFile(from, to string) error {
+	return fsretry.Do(func() error { return osRename(from, to) })
+}
+
 // lockItemFile locks the item file at path against other writers, for up to
 // itemLockTimeout.
 func lockItemFile(path string) (lock *filelock.Lock, err error) {
@@ -1671,12 +1681,17 @@ func lockItemFile(path string) (lock *filelock.Lock, err error) {
 	return lock, err
 }
 
-func etagOfFile(path string) (string, error) {
-	var content []byte
-	err := fsretry.Do(func() (err error) {
+// readFile is os.ReadFile, tried again like renameFile.
+func readFile(path string) (content []byte, err error) {
+	err = fsretry.Do(func() error {
 		content, err = os.ReadFile(path)
 		return err
 	})
+	return content, err
+}
+
+func etagOfFile(path string) (string, error) {
+	content, err := readFile(path)
 	if err != nil {
 		return "", err
 	}
@@ -1853,7 +1868,8 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 // link before the move, so a failure while the links go leaves a delete that
 // Restore repairs. Once they are gone the record says what the files of the
 // linking items held, which another process may have changed since this one
-// read them.
+// read them. When the attachments cannot move and the item file cannot go back
+// either, the item stays in the trash, from where Restore brings it back.
 //
 // Of an ID that several files carry, the file that goes is the one the item
 // shows, the last in path order: it is the one the caller saw and the one
@@ -1943,8 +1959,12 @@ func (c *Core) deleteLocked(run *DeleteRun, id string, ifMatch *string) ([]ItemE
 		attachments = filepath.Join(c.root, AttachmentsDir, targetID)
 	}
 	if err := trashed.moveIn(path, attachments); err != nil {
-		trashed.discard()
-		return nil, err
+		if trashed.discard() {
+			return nil, err
+		}
+		c.forgetItemLocked(targetID)
+		return []ItemEvent{{Type: EventDeleted, ItemID: targetID}}, &PartialWriteError{Err: fmt.Errorf(
+			"%s is in the trash without its attachments, and its file could not be put back (lif trash restore %s brings the item back): %w", targetID, targetID, err)}
 	}
 
 	if next != "" {
@@ -1957,19 +1977,7 @@ func (c *Core) deleteLocked(run *DeleteRun, id string, ifMatch *string) ([]ItemE
 		// Gone since nextFileLocked read it.
 	}
 
-	// Remove from in-memory map
-	c.removeItemLocked(targetID)
-	delete(c.mainPaths, targetID)
-	delete(c.worktreeLinks, targetID)
-	delete(c.dirty, targetID)
-
-	// Update search index if active (best-effort, don't fail delete).
-	if c.searchIndex != nil {
-		if err := c.searchIndex.DeleteItem(targetID); err != nil {
-			c.logWarn("failed to remove item %s from search index: %v", targetID, err)
-		}
-	}
-
+	c.forgetItemLocked(targetID)
 	deleted := []ItemEvent{{Type: EventDeleted, ItemID: targetID}}
 	_, found, err := c.removeLinksToLocked(targetID)
 	if werr := trashed.correctLinks(found); werr != nil {
@@ -1979,6 +1987,20 @@ func (c *Core) deleteLocked(run *DeleteRun, id string, ifMatch *string) ([]ItemE
 		return deleted, &PartialWriteError{Err: fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)}
 	}
 	return deleted, nil
+}
+
+// forgetItemLocked removes the item id, whose file has left the store, from
+// memory and from the search index. Must be called with c.mu held.
+func (c *Core) forgetItemLocked(id string) {
+	c.removeItemLocked(id)
+	delete(c.mainPaths, id)
+	delete(c.worktreeLinks, id)
+	delete(c.dirty, id)
+	if c.searchIndex != nil {
+		if err := c.searchIndex.DeleteItem(id); err != nil {
+			c.logWarn("failed to remove item %s from search index: %v", id, err)
+		}
+	}
 }
 
 // nextFileLocked is the file that takes over the item id once path, the one it
@@ -2097,7 +2119,7 @@ func (c *Core) move(id string, archived bool, ifMatch *string) error {
 	if err := os.MkdirAll(filepath.Dir(newPath), 0755); err != nil {
 		return fmt.Errorf("creating archive directory: %w", pathless(err))
 	}
-	if err := os.Rename(oldPath, newPath); err != nil {
+	if err := renameFile(oldPath, newPath); err != nil {
 		way := "from"
 		if archived {
 			way = "to"

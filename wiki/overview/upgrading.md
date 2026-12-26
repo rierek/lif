@@ -51,6 +51,16 @@ These hold for every server, also on loopback without a token.
 | --- | --- | --- |
 | the `itemChanged` subscription delivered archived items in the snapshot and in its events | archived items stay out unless the subscription passes `includeArchived: true`; an item archived while the subscriber holds it arrives as `DELETED`, one restored from the archive as `CREATED` | A client that shows archived items subscribes with `itemChanged(includeArchived: true)`. |
 
+### Deletes go to the trash (0.24)
+
+If you use the command line: `lif delete` no longer removes the file for good, it moves the item with its attachments to the trash. `lif trash list` shows the trash, `lif trash restore <id>` brings an item back, and `lif trash empty` removes the items for good.
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| `lif delete`, delete in the terminal UI and the mutation `deleteItem` removed the item file | the item moves to `.trash/` in the store, which Git ignores, and its ID stays taken | A script that wants the files gone also runs `lif trash empty -f <id>`. |
+| `pkg/itemcore`: `Core.Delete(id)` removed the file and left the links | `Core.Delete(id, ifMatch)` moves the item to the trash and removes the links to it | Pass `nil` to delete without an etag check, and drop a `RemoveLinksTo` call before it. `Core.PurgeTrashed(id)` removes the files. |
+| `itemgraph.RedundantEdges`, with the types `Edge` and `RedundantEdge` | the same names in `pkg/item` | Import `github.com/rierek/lif/pkg/item`. |
+
 ### Archive moves are checked (0.24)
 
 | Old form | New form | Migration step |

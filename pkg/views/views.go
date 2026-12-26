@@ -31,6 +31,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
@@ -177,7 +178,11 @@ func readFile(dir string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s is malformed: not a regular file", FileName)
 	}
-	f, err := os.Open(path)
+	var f *os.File
+	err = fsretry.Do(func() (err error) {
+		f, err = os.Open(path)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", FileName, err)
 	}
@@ -310,7 +315,7 @@ func writeAtomic(path string, content []byte) error {
 	if err := os.Chmod(tmp.Name(), mode); err != nil {
 		return fmt.Errorf("writing %s: %w", FileName, err)
 	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
+	if err := fsretry.Do(func() error { return os.Rename(tmp.Name(), path) }); err != nil {
 		return fmt.Errorf("writing %s: %w", FileName, err)
 	}
 	return nil

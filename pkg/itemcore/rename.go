@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 )
@@ -121,7 +120,7 @@ func (c *Core) applyRenameSlug(plan *RenamePlan) error {
 	if oldAbs == newAbs {
 		return nil
 	}
-	if err := fsretry.Do(func() error { return os.Rename(oldAbs, newAbs) }); err != nil {
+	if err := renameFile(oldAbs, newAbs); err != nil {
 		return fmt.Errorf("renaming slug file: %w", err)
 	}
 	// A slug rename touches no link field, so the incoming index stays valid.

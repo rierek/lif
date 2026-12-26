@@ -100,6 +100,7 @@ check-web:
     mise exec -- pnpm -C frontend check
 
 # Run the CI steps of frontend-next/ locally: codegen drift, typecheck, lint, unit tests, build, e2e, size, render guard
+[unix]
 verify-web-next:
     cd frontend-next && mise exec -- pnpm verify && mise exec -- pnpm test:timing && mise exec -- pnpm perf
 

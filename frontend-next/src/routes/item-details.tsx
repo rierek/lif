@@ -6,7 +6,6 @@ import type { ItemNav } from '@/components/item-detail/item-link';
 import { ItemSideSheet, type ItemSideSheetProps } from '@/components/item-detail/item-side-sheet';
 
 // The page places the form ahead of a menu pick through this module, which it loads anyway.
-export { placeEditForm } from '@/components/item-detail/item-side-sheet';
 import { TypeGlyph } from '@/components/item/type-glyph';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DrawerSpine } from '@/components/ui/drawer-spine';
@@ -19,6 +18,8 @@ import { layoutSteps } from '@/lib/sheet-stack';
 import { useItemEdit } from '@/lib/use-item-edit';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
+
+export { placeEditForm } from '@/components/item-detail/item-side-sheet';
 
 export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'edit' | 'onEditingChange' | 'onClose' | 'children'> & {
   /** The stack of items, the first step first and the open one last. */

@@ -34,7 +34,6 @@ import { ItemMeta } from './item-meta';
 import { seeTaskText, useTaskError } from './task-error';
 import { useItemDetail, type ItemDetail } from './use-item-detail';
 
-
 // The form loads with the first pencil, not with the drawer.
 const ItemEditForm = lazyPart(() => import('@/components/item-edit/item-edit-form').then((m) => m.ItemEditForm));
 const DescriptionField = lazyPart(() => import('@/components/item-edit/description-field').then((m) => m.DescriptionField));

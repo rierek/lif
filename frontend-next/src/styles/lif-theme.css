@@ -137,3 +137,11 @@
   --radius-3xl: var(--radius);
   --radius-4xl: var(--radius);
 }
+
+/* iOS zooms into a field whose text is under 16 px and does not zoom back. On a touch screen every field and the editor have at
+   least 16 px. Outside the layers, so it wins over the size a part sets. */
+@media (pointer: coarse) {
+  :is(input, textarea, select, .cm-content) {
+    font-size: max(1rem, 1em);
+  }
+}

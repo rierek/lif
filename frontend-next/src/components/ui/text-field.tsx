@@ -19,8 +19,7 @@ export type TextFieldProps = {
    */
   fill?: boolean;
   /**
-   * A text area that takes the height its flex column leaves, at least 8rem and at first that of `rows`; on a touch screen
-   * its text is 16 px, so that iOS does not zoom into it.
+   * A text area that takes the height its flex column leaves, at least 8rem and at first that of `rows`.
    */
   stretch?: boolean;
   /** Takes no typing and no keyboard on a touch screen, and keeps its look: a text to read and to select. */
@@ -68,7 +67,7 @@ export function TextField({ value, onValueChange, rows, grow = false, fill = fal
         'py-2',
         grow && 'field-sizing-content max-h-48 min-h-(--control-height) resize-y',
         fill && 'field-sizing-content max-h-[50dvh] min-h-32 @columns:max-h-none @columns:min-h-64 @columns:flex-1',
-        stretch && 'min-h-32 grow resize-none pointer-coarse:text-base'
+        stretch && 'min-h-32 grow resize-none'
       )}
     />
   ) : (

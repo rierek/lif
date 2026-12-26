@@ -111,3 +111,41 @@ func TestPurgeTrashed_refusesPaths(t *testing.T) {
 		})
 	}
 }
+
+// A delete that died before writing trash.json leaves a folder that holds the
+// ID back: naming it must clear it, the empty-all sweep must not.
+func TestTrash_dotPrefixLeftoverIsPurgedByName(t *testing.T) {
+	c := newDotTrashCore(t)
+	const left = ".dotfiles-cd34"
+	if err := os.Mkdir(trashPath(c, left), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.EmptyTrash(nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(trashPath(c, left)); err != nil {
+		t.Fatalf("empty-all removed the dot folder: %v", err)
+	}
+	if err := c.PurgeTrashed(left); err != nil {
+		t.Fatalf("PurgeTrashed: %v", err)
+	}
+	if _, err := os.Lstat(trashPath(c, left)); !os.IsNotExist(err) {
+		t.Errorf("the leftover stayed: %v", err)
+	}
+}
+
+// Windows reads "name." and "name " as "name".
+func TestTrash_refusesNamesEndingInDotOrSpace(t *testing.T) {
+	for _, name := range []string{dotID + ".", dotID + " "} {
+		t.Run(name, func(t *testing.T) {
+			c := newDotTrashCore(t)
+			if err := os.Mkdir(trashPath(c, name), 0755); err != nil {
+				t.Skipf("no such names here: %v", err)
+			}
+			if err := c.PurgeTrashed(name); !errors.Is(err, ErrNotFound) {
+				t.Errorf("PurgeTrashed(%q) = %v, want ErrNotFound", name, err)
+			}
+			wantListed(t, c, 1)
+		})
+	}
+}

@@ -78,10 +78,11 @@ func (c *Core) checkTrashRoot() error {
 	return nil
 }
 
-// plainTrashName reports whether name is one path element other than "." and
-// "..", so it names a folder directly in the trash.
+// plainTrashName reports whether name is one path element that names a folder
+// directly in the trash. A name that ends in a dot or a space is refused, "."
+// and ".." among them: Windows drops those and would reach another folder.
 func plainTrashName(name string) bool {
-	return name != "" && name != "." && filepath.IsLocal(name) && filepath.Base(name) == name
+	return name != "" && strings.TrimRight(name, ". ") == name && filepath.IsLocal(name) && filepath.Base(name) == name
 }
 
 // safeTrashName reports whether a folder without a trash.json may be taken for
@@ -670,7 +671,8 @@ func (c *Core) EmptyTrash(before *time.Time) (int, error) {
 
 // PurgeTrashed removes one item from the trash for good. id is the folder name
 // or a short ID; a folder without a trash.json is found by its exact name, so a
-// leftover that holds an ID back can be cleared.
+// leftover that holds an ID back can be cleared. A dot name is taken for a
+// leftover only when it carries a prefix of the store.
 func (c *Core) PurgeTrashed(id string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -682,7 +684,7 @@ func (c *Core) PurgeTrashed(id string) error {
 	dir := ""
 	if f, err := c.resolveTrashID(id, folders); err == nil {
 		dir = f.dir
-	} else if safeTrashName(id) {
+	} else if _, own := c.config.PrefixOf(id); safeTrashName(id) || own && plainTrashName(id) {
 		if fi, lerr := os.Lstat(filepath.Join(c.trashRoot(), id)); lerr == nil && fi.IsDir() {
 			dir = filepath.Join(c.trashRoot(), id)
 		}

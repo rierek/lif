@@ -71,7 +71,7 @@ The full precedence is a table in [Configuration](../../reference/configuration/
 
 ## Several projects, one store
 
-Point `lif.path` (absolute), `--lif-path` or `LIF_PATH` of several projects at one directory to share it. The items then belong to no single repository. Give each project its own ID prefix first: Lif does not report a duplicate ID in `lif check`, and the later file silently overwrites the earlier one. Set the prefix with `lif rename --prefix <new>` (try `--dry-run` first).
+Point `lif.path` (absolute), `--lif-path` or `LIF_PATH` of several projects at one directory to share it. The items then belong to no single repository. Give each project its own ID prefix first: If two files have the same ID, Lif shows only one of them. `lif check` reports the shared ID. Set the prefix with `lif rename --prefix <new>` (try `--dry-run` first).
 
 To switch between projects in the terminal UI, see [TUI: start and repositories](../../reference/tui/start-and-repositories/).
 

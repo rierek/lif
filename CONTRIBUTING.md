@@ -43,7 +43,7 @@ CI runs on every pull request. For first-time contributors GitHub holds it until
 
 ## Windows
 
-Windows needs Git, `just` and the tools `mise.toml` pins, but no Git Bash or WSL. `just lint`, `just test`, `just test-web`, `just check-web` and `just test-e2e` work there, and CI runs them on `windows-latest`, next to the codegen, typecheck, lint, unit and desktop e2e checks of `frontend-next/`. `just verify-web-next` works there too. The recipes that drive bash, tmux or `install` stay Unix-only, and `just --list` on Windows leaves them out. The mise tasks `release:*`, `dev:kill` and `test:zsh` stay Unix-only too.
+Windows needs Git, `just` and the tools `mise.toml` pins, but no Git Bash or WSL. `just lint`, `just test`, `just test-web`, `just check-web` and `just test-e2e` work there, and CI runs them on `windows-latest`, next to the codegen, typecheck, lint and unit checks of `frontend-next/` and the e2e specs of it that touch the system. `just verify-web-next` works there too. The recipes that drive bash, tmux or `install` stay Unix-only, and `just --list` on Windows leaves them out. The mise tasks `release:*`, `dev:kill` and `test:zsh` stay Unix-only too.
 
 ## License
 

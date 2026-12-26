@@ -35,7 +35,7 @@ tailscale serve --bg --set-path /lif http://127.0.0.1:8080
 [lif] Open the UI: https://<machine>.<tailnet>.ts.net/lif/?token=<token>
 ```
 
-Open that address once, **with the trailing slash**: the server signs the browser in and redirects to the page without the token. Measured with `curl` (since 0.23 the row with `?token=` needs `-H "Accept: text/html"`):
+Open that address once, **with the trailing slash**: the server signs the browser in and redirects to the page without the token. Measured with `curl` (since 0.24 the row with `?token=` needs `-H "Accept: text/html"`):
 
 | Request | Answer |
 |---|---|
@@ -44,7 +44,7 @@ Open that address once, **with the trailing slash**: the server signs the browse
 | `POST …/lif/api/graphql` with `Authorization: Bearer <token>` (query `agentEnabled`) | `200`, `false` |
 | `GET …/lif/api/terminal` | `403`, the terminal is disabled |
 
-The status codes were measured before 0.23; the sign-in page and the cookie are those of 0.23, checked by the test suite behind a proxy that strips the prefix.
+The status codes were measured before 0.24; the sign-in page and the cookie are those of 0.24, checked by the test suite behind a proxy that strips the prefix.
 
 `tailscale serve` removes the `/lif` prefix before it calls the server, and the UI works under it: its files and API calls use paths relative to the page. The server needs no prefix setting. `--public-url` carries the prefix only to build the links in the log.
 

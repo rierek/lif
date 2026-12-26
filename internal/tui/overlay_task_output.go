@@ -94,13 +94,13 @@ func (m model) setTaskActions() model {
 	}
 	set, err := m.store.TaskSet()
 	if err != nil {
-		m, _ = m.showToast(toastWarn, "tui actions: "+err.Error(), "", nil, true)
+		m, _ = m.showToast(toastWarn, "tui actions: "+err.Error(), "", true)
 		return m
 	}
 	var warnings []string
 	m.taskActions, warnings = buildTaskActions(set, m.store.Config().TUI.Actions, keys.boundKeys())
 	if len(warnings) > 0 {
-		m, _ = m.showToast(toastWarn, strings.Join(warnings, "; "), "", nil, true)
+		m, _ = m.showToast(toastWarn, strings.Join(warnings, "; "), "", true)
 	}
 	return m
 }
@@ -116,7 +116,7 @@ func (m model) startTask(name string) (model, tea.Cmd) {
 		id = b.ID
 	}
 	var toastCmd tea.Cmd
-	m, toastCmd = m.showToast(toastInfo, "running "+name+"…", "", nil, false)
+	m, toastCmd = m.showToast(toastInfo, "running "+name+"…", "", false)
 	return m, tea.Batch(toastCmd, runTaskCmd(m.store, name, id))
 }
 
@@ -158,7 +158,7 @@ func (m model) applyTaskDone(msg taskDoneMsg) (tea.Model, tea.Cmd) {
 	reload := loadCmd(m.store)
 	if msg.output == "" && msg.err == nil {
 		var toastCmd tea.Cmd
-		m, toastCmd = m.showToast(toastInfo, msg.name+" done", "", nil, false)
+		m, toastCmd = m.showToast(toastInfo, msg.name+" done", "", false)
 		return m, tea.Batch(toastCmd, reload)
 	}
 	text := msg.output

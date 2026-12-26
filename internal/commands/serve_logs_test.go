@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // syncBuffer lets the test read what the subprocess has printed so far.
@@ -73,9 +75,9 @@ func TestServeLogLinesCarryTheLifPrefix(t *testing.T) {
 	cmd := exec.Command(serveBin, "--lif-path", store, "--port", fmt.Sprint(port))
 	cmd.Dir = project
 	cmd.Env = append(os.Environ(),
-		"HOME="+t.TempDir(),
 		"PATH="+stubDir+string(os.PathListSeparator)+os.Getenv("PATH"),
 	)
+	cmd.Env = append(cmd.Env, testhome.Env(t.TempDir())...)
 	cmd.Stdout, cmd.Stderr = pw, pw
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)

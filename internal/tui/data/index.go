@@ -148,14 +148,11 @@ func ConfiguredColors() (status, typ, priority map[string]string) {
 // archive status of the project config (completed and scrapped by default).
 func IsOpenStatus(s string) bool { return !cur.Load().cfg.IsArchiveStatus(s) }
 
-// StatusScrapped is the one status the TUI hides from graphs: the status
-// `lif scrap` sets, an archive status that archive alone cannot tell apart
-// from "completed" (see internal/commands/childindex.go for the same rule).
-// Every other "is it done" question goes through IsOpenStatus.
-const StatusScrapped = "scrapped"
-
-// IsScrapped reports whether s is the scrap status.
-func IsScrapped(s string) bool { return s == StatusScrapped }
+// IsScrapped reports whether s is the scrap status, the one status the TUI
+// hides from graphs: archive alone cannot tell it apart from "completed" (see
+// internal/commands/childindex.go for the same rule). Every other "is it done"
+// question goes through IsOpenStatus.
+func IsScrapped(s string) bool { return s == config.StatusScrapped }
 
 // EffectivePriority is the priority an item counts as: its own, else the
 // configured default (an unset priority is not a tier of its own).
@@ -217,8 +214,7 @@ func sortSiblings(beans []*item.Item) {
 // priority, type, title, then ID; no manual order) that a consumer OUTSIDE this
 // package assembles itself, e.g. resolved Blocking/BlockedBy IDs (I03): a
 // second, ad-hoc tie-break in the tui package would violate the "single place
-// sort order is defined" contract. An empty priority counts as the configured
-// default priority (normal unless the config says otherwise).
+// sort order is defined" contract.
 func SortBeans(beans []*item.Item) {
 	cur.Load().sorter.Sort(beans, item.SortDefaultFlat, false)
 }

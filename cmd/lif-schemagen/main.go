@@ -39,6 +39,7 @@ type itemJSON struct {
 	ETag string `json:"etag" jsonschema_description:"Hash of the item file; the value --if-match expects."`
 	// AlsoOrdered is output.SuccessOrdered's field.
 	AlsoOrdered []output.OrderedItem `json:"also_ordered,omitempty" jsonschema_description:"order --json only: the other items the call gave an order key."`
+	output.ItemExtras
 }
 
 func main() {
@@ -91,6 +92,14 @@ func schemas() (map[string][]byte, error) {
 		for _, dir := range commentDirs {
 			if err := r.AddGoComments(modulePath, dir); err != nil {
 				return nil, err
+			}
+		}
+		// AddGoComments keys comments by filepath.Dir, which has backslashes
+		// on Windows; the lookup uses the import path, with slashes.
+		for k, v := range r.CommentMap {
+			if s := filepath.ToSlash(k); s != k {
+				delete(r.CommentMap, k)
+				r.CommentMap[s] = v
 			}
 		}
 		return r, nil

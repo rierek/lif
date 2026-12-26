@@ -39,7 +39,7 @@ func (m model) openDocs() (tea.Model, tea.Cmd) {
 
 func (m model) applyOpenDocsDone(msg openDocsDoneMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
-		return m.showToast(toastError, "cannot open browser: "+docsURL, "", nil, false)
+		return m.showToast(toastError, "cannot open browser: "+docsURL, "", false)
 	}
-	return m.showToast(toastInfo, "opened "+docsURL, "", nil, false)
+	return m.showToast(toastInfo, "opened "+docsURL, "", false)
 }

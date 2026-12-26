@@ -372,3 +372,12 @@ func TestWriteIsAtomic(t *testing.T) {
 		t.Errorf("directory holds %d entries, want only %s", len(entries), views.FileName)
 	}
 }
+
+// The message of a failed write reaches the clients of the server.
+func TestWriteErrorNamesNoServerPath(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "gone")
+	_, err := views.Write(dir, nil, "", item.ETagOf(nil))
+	if err == nil || !strings.Contains(err.Error(), views.FileName) || strings.Contains(err.Error(), filepath.Dir(dir)) {
+		t.Errorf("Write() = %v, want an error that names only %s", err, views.FileName)
+	}
+}

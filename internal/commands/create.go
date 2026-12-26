@@ -82,8 +82,14 @@ Without a terminal on stdin the command fails at once and never waits.`,
 			return runCreateInteractive(cmd, args)
 		}
 
+		// Untitled is the default for a missing title only: an explicit
+		// empty one is refused, like a blank one.
+		title := "Untitled"
+		if len(args) > 0 {
+			title = strings.Join(args, " ")
+		}
 		b, err := writeCreateDraft(cmd, createDraft{
-			Title:     strings.Join(args, " "),
+			Title:     title,
 			Type:      createType,
 			Priority:  createPriority,
 			Status:    createStatus,

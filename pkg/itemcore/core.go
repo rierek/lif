@@ -19,6 +19,8 @@ import (
 	"time"
 
 	"github.com/rierek/lif/internal/filelock"
+	"github.com/rierek/lif/internal/fserr"
+	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/internal/search"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
@@ -651,7 +653,7 @@ func (c *Core) walkStoreLocked() error {
 		id, _ := item.ParseFilename(filepath.Base(path))
 		if known := c.items[id]; known != nil && items[id] == nil {
 			items[id] = known
-			mainPaths[id], _ = filepath.Rel(c.root, path)
+			mainPaths[id], _ = itemPath(c.root, path)
 		}
 	}
 	c.forgetUnreadableLocked("", skipped...) // every other main file was read
@@ -686,6 +688,13 @@ func (c *Core) Refresh(id string) (*item.Item, error) {
 	c.setItemLocked(b.ID, b)
 	c.mainPaths[b.ID] = b.Path
 	return b.Clone(), nil
+}
+
+// itemPath is path below root in the form of Item.Path: with slashes on every
+// OS, like the paths git prints.
+func itemPath(root, path string) (string, error) {
+	rel, err := filepath.Rel(root, path)
+	return filepath.ToSlash(rel), err
 }
 
 // loadItem reads and parses a single item file of the main store.
@@ -1331,7 +1340,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 			path = filepath.Join(c.root, storedItem.Path)
 		}
 		var err error
-		lock, err = filelock.Acquire(path, itemLockTimeout)
+		lock, err = lockItemFile(path)
 		switch {
 		case err == nil:
 			defer lock.Release()
@@ -1422,7 +1431,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	b.Path, b.Slug = storedItem.Path, storedItem.Slug
 	if linked {
 		// The worktree may have renamed its file or moved it into a folder.
-		b.Path, _ = filepath.Rel(c.worktreeItemsDir(wtPath), file)
+		b.Path, _ = itemPath(c.worktreeItemsDir(wtPath), file)
 		_, b.Slug = item.ParseFilename(filepath.Base(file))
 	}
 
@@ -1535,7 +1544,7 @@ func (c *Core) unreadable(path, worktree string, err error) error {
 	if worktree != "" {
 		root = c.worktreeItemsDir(worktree)
 	}
-	name, relErr := filepath.Rel(root, path)
+	name, relErr := itemPath(root, path)
 	if relErr != nil {
 		name = filepath.Base(path)
 	}
@@ -1653,8 +1662,48 @@ func worktreeFile(dir, id, slug string) string {
 	return path
 }
 
+// osRename moves a file or a folder of the store. Tests replace it to refuse a
+// move: no file mode does that on every system and for every user.
+var osRename = os.Rename
+
+// renameFile moves a file or a folder of the store, and tries again while
+// Windows refuses because another process has the file open for a moment.
+func renameFile(from, to string) error {
+	return fsretry.Do(func() error { return osRename(from, to) })
+}
+
+// moveFile is renameFile that never replaces a file: when to is taken, also by a
+// file that appeared since the caller looked, the error is fs.ErrExist.
+func moveFile(from, to string) error {
+	return fsretry.Do(func() error {
+		if exists(to) {
+			return fs.ErrExist
+		}
+		return osRename(from, to)
+	})
+}
+
+// lockItemFile locks the item file at path against other writers, for up to
+// itemLockTimeout.
+func lockItemFile(path string) (lock *filelock.Lock, err error) {
+	err = fsretry.Do(func() error {
+		lock, err = filelock.Acquire(path, itemLockTimeout)
+		return err
+	})
+	return lock, err
+}
+
+// readFile is os.ReadFile, tried again like renameFile.
+func readFile(path string) (content []byte, err error) {
+	err = fsretry.Do(func() error {
+		content, err = os.ReadFile(path)
+		return err
+	})
+	return content, err
+}
+
 func etagOfFile(path string) (string, error) {
-	content, err := os.ReadFile(path)
+	content, err := readFile(path)
 	if err != nil {
 		return "", err
 	}
@@ -1699,10 +1748,10 @@ func conflict(ifMatch, read, current string) *ETagMismatchError {
 // ifMatch and prev, the item as the caller read it, must both name what backs
 // the item. A refusal refreshes and publishes as that of Update does.
 func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
+	// Deferred first, so it runs after the unlock.
 	var events []ItemEvent
 	defer func() { c.fanOut(events) }()
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	stored, ok := c.items[prev.ID]
 	if !ok {
@@ -1744,7 +1793,7 @@ func (c *Core) checkSave(b *item.Item) error {
 func (c *Core) saveToDisk(b *item.Item) error {
 	if b.Path != "" {
 		if file := c.findMainItemFile(b.ID); file != "" {
-			rel, err := filepath.Rel(c.root, file)
+			rel, err := itemPath(c.root, file)
 			if err != nil {
 				return err
 			}
@@ -1831,7 +1880,8 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 // link before the move, so a failure while the links go leaves a delete that
 // Restore repairs. Once they are gone the record says what the files of the
 // linking items held, which another process may have changed since this one
-// read them.
+// read them. When the attachments cannot move and the item file cannot go back
+// either, the item stays in the trash, from where Restore brings it back.
 //
 // Of an ID that several files carry, the file that goes is the one the item
 // shows, the last in path order: it is the one the caller saw and the one
@@ -1921,8 +1971,12 @@ func (c *Core) deleteLocked(run *DeleteRun, id string, ifMatch *string) ([]ItemE
 		attachments = filepath.Join(c.root, AttachmentsDir, targetID)
 	}
 	if err := trashed.moveIn(path, attachments); err != nil {
-		trashed.discard()
-		return nil, err
+		if trashed.discard() {
+			return nil, err
+		}
+		c.forgetItemLocked(targetID)
+		return []ItemEvent{{Type: EventDeleted, ItemID: targetID}}, &PartialWriteError{Err: fmt.Errorf(
+			"%s is in the trash without its attachments, and its file could not be put back (lif trash restore %s brings the item back): %w", targetID, targetID, err)}
 	}
 
 	if next != "" {
@@ -1935,19 +1989,7 @@ func (c *Core) deleteLocked(run *DeleteRun, id string, ifMatch *string) ([]ItemE
 		// Gone since nextFileLocked read it.
 	}
 
-	// Remove from in-memory map
-	c.removeItemLocked(targetID)
-	delete(c.mainPaths, targetID)
-	delete(c.worktreeLinks, targetID)
-	delete(c.dirty, targetID)
-
-	// Update search index if active (best-effort, don't fail delete).
-	if c.searchIndex != nil {
-		if err := c.searchIndex.DeleteItem(targetID); err != nil {
-			c.logWarn("failed to remove item %s from search index: %v", targetID, err)
-		}
-	}
-
+	c.forgetItemLocked(targetID)
 	deleted := []ItemEvent{{Type: EventDeleted, ItemID: targetID}}
 	_, found, err := c.removeLinksToLocked(targetID)
 	if werr := trashed.correctLinks(found); werr != nil {
@@ -1957,6 +1999,20 @@ func (c *Core) deleteLocked(run *DeleteRun, id string, ifMatch *string) ([]ItemE
 		return deleted, &PartialWriteError{Err: fmt.Errorf("%s is in the trash, but not every link to it could be removed (restoring it repairs this): %w", targetID, err)}
 	}
 	return deleted, nil
+}
+
+// forgetItemLocked removes the item id, whose file has left the store, from
+// memory and from the search index. Must be called with c.mu held.
+func (c *Core) forgetItemLocked(id string) {
+	c.removeItemLocked(id)
+	delete(c.mainPaths, id)
+	delete(c.worktreeLinks, id)
+	delete(c.dirty, id)
+	if c.searchIndex != nil {
+		if err := c.searchIndex.DeleteItem(id); err != nil {
+			c.logWarn("failed to remove item %s from search index: %v", id, err)
+		}
+	}
 }
 
 // nextFileLocked is the file that takes over the item id once path, the one it
@@ -1996,7 +2052,7 @@ func (c *Core) nextFileLocked(run *DeleteRun, id, path string) (string, error) {
 // every writer of this process. Close the gap with a verify after the move if
 // two processes ever move and edit the same item.
 func (c *Core) checkMoveETag(id, path, ifMatch string) error {
-	lock, err := filelock.Acquire(path, itemLockTimeout)
+	lock, err := lockItemFile(path)
 	switch {
 	case err == nil:
 	case os.IsNotExist(err):
@@ -2004,7 +2060,7 @@ func (c *Core) checkMoveETag(id, path, ifMatch string) error {
 	case errors.Is(err, filelock.ErrTimeout):
 		return fmt.Errorf("item %s is locked by another process (waited %s): %w", id, itemLockTimeout, err)
 	default:
-		return fmt.Errorf("locking item %s: %w", id, pathless(err))
+		return fmt.Errorf("locking item %s: %w", id, fserr.Pathless(err))
 	}
 	defer lock.Release()
 	content, err := lock.ReadFile(path)
@@ -2012,7 +2068,7 @@ func (c *Core) checkMoveETag(id, path, ifMatch string) error {
 		return &ETagMismatchError{Provided: ifMatch}
 	}
 	if err != nil {
-		return fmt.Errorf("reading item %s: %w", id, pathless(err))
+		return fmt.Errorf("reading item %s: %w", id, fserr.Pathless(err))
 	}
 	if current := item.ETagOf(content); current != ifMatch {
 		return &ETagMismatchError{Provided: ifMatch, Current: current}
@@ -2073,14 +2129,14 @@ func (c *Core) move(id string, archived bool, ifMatch *string) error {
 
 	newPath := filepath.Join(c.root, newRelPath)
 	if err := os.MkdirAll(filepath.Dir(newPath), 0755); err != nil {
-		return fmt.Errorf("creating archive directory: %w", pathless(err))
+		return fmt.Errorf("creating archive directory: %w", fserr.Pathless(err))
 	}
-	if err := os.Rename(oldPath, newPath); err != nil {
+	if err := moveFile(oldPath, newPath); err != nil {
 		way := "from"
 		if archived {
 			way = "to"
 		}
-		return fmt.Errorf("moving item %s archive: %w", way, pathless(err))
+		return fmt.Errorf("moving item %s archive: %w", way, fserr.Pathless(err))
 	}
 
 	stored.Path = newRelPath
@@ -2113,29 +2169,15 @@ func (c *Core) checkMoveLocked(id string, archived bool) (stored *item.Item, new
 	}
 	verb, newRelPath := "unarchive", filepath.Base(stored.Path)
 	if archived {
-		verb, newRelPath = "archive", filepath.Join(ArchiveDir, newRelPath)
+		verb, newRelPath = "archive", ArchiveDir+"/"+newRelPath
 	}
 	switch _, err := os.Lstat(filepath.Join(c.root, newRelPath)); {
 	case err == nil:
-		return nil, "", Invalid("cannot %s %s: %w", verb, id, &NameTakenError{Path: filepath.ToSlash(newRelPath)})
+		return nil, "", Invalid("cannot %s %s: %w", verb, id, &NameTakenError{Path: newRelPath})
 	case !errors.Is(err, fs.ErrNotExist):
-		return nil, "", fmt.Errorf("cannot %s %s: %s: %w", verb, id, filepath.ToSlash(newRelPath), pathless(err))
+		return nil, "", fmt.Errorf("cannot %s %s: %s: %w", verb, id, newRelPath, fserr.Pathless(err))
 	}
 	return stored, newRelPath, nil
-}
-
-// pathless is err without the paths a file operation puts into it: they are
-// absolute paths of the server, and the message reaches its clients.
-func pathless(err error) error {
-	var file *fs.PathError
-	if errors.As(err, &file) {
-		return file.Err
-	}
-	var link *os.LinkError
-	if errors.As(err, &link) {
-		return link.Err
-	}
-	return err
 }
 
 // IsArchived returns true if the item with the given ID is in the archive.

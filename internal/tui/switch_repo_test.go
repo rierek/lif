@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/rierek/lif/internal/tui/data"
+	"github.com/rierek/lif/pkg/config"
 )
 
 // newTestRepoTUI creates a minimal lif repo dir: .lif.yml plus an empty store
@@ -125,6 +126,13 @@ func TestSwitchRepoCmdHonorsExplicitStorePath(t *testing.T) {
 func TestSwitchRepoCmdKeepsOldStoreAliveOnOpenFailure(t *testing.T) {
 	oldRepo := newTestRepoTUI(t)
 	brokenRepo := t.TempDir() // no .lif.yml, no store dir -- Open fails
+	// Config discovery walks upward, so a config in a parent of the temp dir
+	// (a developer's home) would make Open succeed; break the repo another way.
+	if found, _ := config.FindConfig(brokenRepo); found != "" {
+		if err := os.WriteFile(filepath.Join(brokenRepo, ".lif.yml"), []byte("lif: [unclosed\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	oldStore, err := data.Open(oldRepo, "", "")
 	if err != nil {

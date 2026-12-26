@@ -4,7 +4,7 @@ import type { CodegenConfig } from '@graphql-codegen/cli';
 // The codegen plugin normally imports from @graphql-typed-document-node/core,
 // but that package has "main": "" which breaks Vite's module resolution.
 // Instead we import from urql (which re-exports its own compatible type) and
-// strip the codegen's broken import via a sed hook.
+// strip the codegen's broken import via a hook.
 const documentNodeTypePreamble = `\
 import type { TypedDocumentNode as DocumentNode } from 'urql';
 `;
@@ -37,9 +37,14 @@ const config: CodegenConfig = {
     },
   },
   hooks: {
-    afterOneFileWrite: [
-      // Remove the placeholder import that the plugin generates
-      'perl -i -ne \'print unless /^import.*__PLACEHOLDER_DO_NOT_IMPORT__/\'',
+    // Remove the placeholder import that the plugin generates. This runs
+    // in-process rather than as a shell command so it works on every OS.
+    beforeOneFileWrite: [
+      (_path: string, content: string) =>
+        content
+          .split('\n')
+          .filter((line) => !/^import.*__PLACEHOLDER_DO_NOT_IMPORT__/.test(line))
+          .join('\n'),
     ],
   },
 };

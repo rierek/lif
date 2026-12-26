@@ -8,6 +8,8 @@ import (
 	"os"
 	"reflect"
 	"testing"
+
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 func TestParseSettingsYAML(t *testing.T) {
@@ -96,7 +98,7 @@ func TestValidateSettingsRejectsInvalidAccentHex(t *testing.T) {
 }
 
 func TestSaveUserSettingsReadModifyWrite(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 
 	if err := SaveUserSettings([]string{"/repo/a"}, "vim", "#f5a97f", 40); err != nil {
 		t.Fatalf("first SaveUserSettings: %v", err)
@@ -138,7 +140,7 @@ func TestSaveUserSettingsReadModifyWrite(t *testing.T) {
 // Robustheit" contract (bean bt-0l8c smoke step): a fresh $HOME with no
 // ~/.config/lif/tui at all must never error -- Defaults apply silently.
 func TestLoadSettingsMissingFileReturnsDefaults(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 
 	got, err := LoadSettings()
 	if err != nil {

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/fsnotify/fsnotify"
 )
 
 // linkingItem is "eb", waiting for target and "ec", changed in a worktree.
@@ -98,5 +100,29 @@ func TestDeleteAndRestoreLinkOfWorktreeItem(t *testing.T) {
 			checkFile(t, mainFile, "ea", tc.inMain, false)
 			checkFile(t, wtFile, "ea", tc.inWorktree, true)
 		})
+	}
+}
+
+// Another process deletes the file of an item just before its broken link is
+// repaired: the watcher still finds the item to drop.
+func TestLinkRepairLeavesAGoneFileToTheWatcher(t *testing.T) {
+	core, _ := startedCore(t)
+	b := createTestItem(t, core, "eb", "Waiting", "todo")
+	b.BlockedBy = []string{"nope"}
+	if err := core.Update(b, nil); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(core.Root(), b.Path)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := core.FixBrokenLinks(); err != nil {
+		t.Fatal(err)
+	}
+	core.handleChanges(map[string]fsnotify.Op{path: fsnotify.Remove})
+
+	if _, err := core.Get("eb"); err == nil {
+		t.Error("the item is still loaded after its file went")
 	}
 }

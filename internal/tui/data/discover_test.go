@@ -3,7 +3,10 @@ package data
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
+
+	"github.com/rierek/lif/pkg/config"
 )
 
 func TestDiscoverFindsConfigUpward(t *testing.T) {
@@ -25,6 +28,20 @@ func TestDiscoverFindsConfigUpward(t *testing.T) {
 
 func TestDiscoverErrorsWhenNoConfigFound(t *testing.T) {
 	tmp := t.TempDir()
+	// FindRepo walks to the filesystem root and would find a config in a parent
+	// of the temp dir (a developer's home), so use a directory outside it.
+	if found, _ := config.FindConfig(tmp); found != "" {
+		base := "/tmp"
+		if runtime.GOOS == "windows" {
+			base = filepath.VolumeName(tmp) + `\`
+		}
+		dir, err := os.MkdirTemp(base, "lif-gotest-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.RemoveAll(dir) })
+		tmp = dir
+	}
 
 	if _, err := FindRepo(tmp); err == nil {
 		t.Fatal("FindRepo() error = nil, want error")

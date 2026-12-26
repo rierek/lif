@@ -131,8 +131,11 @@ func (c *Core) editLinksLocked(id string, inMain, inWorktree func(*item.Item) bo
 	var current *item.Item // the file the store shows, as written
 	var mainErr, worktreeErr error
 	if inMain != nil {
+		rel, known := c.mainPaths[id]
 		if path := c.findMainItemFile(id); path != "" {
 			current, mainErr = c.editFileLocked(path, c.root, inMain, c.saveToDisk)
+		} else if known {
+			c.mainPaths[id] = rel // the watcher needs it to drop the item
 		}
 	}
 	if wt != "" {
@@ -183,7 +186,7 @@ func (c *Core) editFileLocked(path, root string, edit func(*item.Item) bool, sav
 
 // editUnderLock is the locked read and write of editFileLocked.
 func (c *Core) editUnderLock(path, root string, edit func(*item.Item) bool, save func(*item.Item) error) (*item.Item, error) {
-	lock, err := filelock.Acquire(path, itemLockTimeout)
+	lock, err := lockItemFile(path)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}

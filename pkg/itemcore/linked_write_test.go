@@ -126,7 +126,7 @@ func TestRemovingALinkOfALinkedItemKeepsTheWorktreeText(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			core, id, mainFile, worktreeFile := linkedItem(t)
 			fallBehind(t, core, mainFile, worktreeFile)
-			before := contentOf(t, worktreeFile)
+			before, mainBefore := contentOf(t, worktreeFile), contentOf(t, mainFile)
 
 			if err := core.RemoveBlockingEdges([]BlockingEdge{{Blocker: "test-ot01", Waiting: id}}); err != nil {
 				t.Fatal(err)
@@ -142,6 +142,9 @@ func TestRemovingALinkOfALinkedItemKeepsTheWorktreeText(t *testing.T) {
 			}
 			if b, err := core.Get(id); err != nil || slices.Contains(b.BlockedBy, "test-ot01") || strings.Contains(got, "test-ot01") {
 				t.Errorf("the link is still there: %v, %q", err, got)
+			}
+			if got := contentOf(t, mainFile); got != mainBefore {
+				t.Errorf("main file = %q, want it unchanged", got)
 			}
 		})
 	}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -414,4 +415,62 @@ func TestWatcherMovedArchiveDirDropsItsItems(t *testing.T) {
 		_, err := core.Get("mv1")
 		return err == nil
 	})
+}
+
+// Unarchiving moves the file out of archive/: the gone path in archive/ does
+// not drop the item.
+func TestHandleChangesUnarchiveKeepsItem(t *testing.T) {
+	core, ch := startedCore(t)
+
+	for i := range 50 {
+		id := fmt.Sprintf("u%d", i)
+		b := createTestItem(t, core, id, "before", "completed")
+		name := filepath.Base(b.Path)
+		if err := core.Archive(id, nil); err != nil {
+			t.Fatal(err)
+		}
+		archived := filepath.Join(core.Root(), ArchiveDir, name)
+		restored := filepath.Join(core.Root(), name)
+		if err := core.Unarchive(id, nil); err != nil {
+			t.Fatal(err)
+		}
+		drainEvents(ch)
+
+		core.handleChanges(map[string]fsnotify.Op{archived: fsnotify.Rename, restored: fsnotify.Create})
+
+		assertNoDeleted(t, drainEvents(ch), id)
+		assertItemAt(t, core, id, name)
+	}
+}
+
+// A file deleted below a sub directory drops its item: the watcher compares the
+// gone path with the slash path of the store on every OS.
+func TestHandleChangesDeleteBelowSubdirectoryDropsItem(t *testing.T) {
+	core, ch := startedCore(t)
+
+	for _, dir := range []string{"sub", ArchiveDir} {
+		id := "d-" + dir
+		path := filepath.Join(core.Root(), dir, id+"--before.md")
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		writeItemFile(t, path, "before")
+		core.handleChanges(map[string]fsnotify.Op{path: fsnotify.Create})
+		assertItemAt(t, core, id, dir+"/"+id+"--before.md")
+		drainEvents(ch) // before the delete: the running watcher sees it too
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+
+		core.handleChanges(map[string]fsnotify.Op{path: fsnotify.Remove})
+
+		if _, err := core.Get(id); err == nil {
+			t.Fatalf("item %s still loaded after its file was deleted", id)
+		}
+		if !slices.ContainsFunc(drainEvents(ch), func(ev ItemEvent) bool {
+			return ev.ItemID == id && ev.Type == EventDeleted
+		}) {
+			t.Fatalf("item %s: no DELETED published", id)
+		}
+	}
 }

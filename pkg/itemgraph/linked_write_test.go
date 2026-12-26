@@ -266,3 +266,88 @@ func TestBulkWriteWithAStaleLinkedItemWritesNothing(t *testing.T) {
 	}
 	wantFile(t, r, first, before)
 }
+
+// Memory is behind the file of a normal item, as after a watcher event that is
+// late or lost, while the client holds the etag of the file: the write built on
+// the old copy is refused, and the same write goes through after it.
+func TestWriteBuiltOnAnOutdatedCopyIsRefusedOnce(t *testing.T) {
+	const id = "beans-rf01"
+	r := newTestResolver(t)
+	createTyped(t, r, id, "task", "")
+	file := filepath.Join(r.Core.Root(), mustGet(t, r, id).Path)
+	content, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content = append(content, "written elsewhere\n"...)
+	if err := os.WriteFile(file, content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	etag, priority := item.ETagOf(content), "high"
+	save := func() error {
+		_, err := r.UpdateItem(context.Background(), id, model.UpdateItemInput{Priority: &priority, IfMatch: &etag})
+		return err
+	}
+
+	var mismatch *itemcore.ETagMismatchError
+	if err := save(); !errors.As(err, &mismatch) {
+		t.Errorf("save = %v, want a conflict", err)
+	}
+	if after, err := os.ReadFile(file); err != nil || !slices.Equal(after, content) {
+		t.Errorf("file = %q (%v), want it unchanged", after, err)
+	}
+	if err := save(); err != nil {
+		t.Fatalf("second save = %v", err)
+	}
+	if got := mustGet(t, r, id); !strings.Contains(got.Body, "written elsewhere") || got.Priority != "high" {
+		t.Errorf("item = %q, %s: want both writes", got.Body, got.Priority)
+	}
+}
+
+// The file moved on while memory and the client still hold the old state: the
+// write is refused before its gate runs. A file that cannot be read is an error
+// of its own, not a conflict.
+func TestGateDoesNotRunForAnIfMatchTheFileHasLeft(t *testing.T) {
+	const id = "beans-gi01"
+	for name, change := range map[string]struct {
+		file     func(path string, content []byte) error
+		conflict bool
+	}{
+		"another process wrote the file": {func(path string, content []byte) error {
+			return os.WriteFile(path, append(content, "written elsewhere\n"...), 0o644)
+		}, true},
+		"the file cannot be read": {func(path string, _ []byte) error {
+			if err := os.Remove(path); err != nil {
+				return err
+			}
+			return os.Mkdir(path, 0o755)
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newTestResolver(t)
+			createTyped(t, r, id, "task", "")
+			held := mustGet(t, r, id)
+			path := filepath.Join(r.Core.Root(), held.Path)
+			content, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := change.file(path, content); err != nil {
+				t.Fatal(err)
+			}
+			gates := 0
+			r.BeforeMutation = func(Mutation) (bool, error) { gates++; return true, nil }
+			etag, status := held.ETag(), "in-progress"
+
+			_, err = r.UpdateItem(context.Background(), id, model.UpdateItemInput{Status: &status, IfMatch: &etag})
+
+			var mismatch *itemcore.ETagMismatchError
+			if err == nil || errors.As(err, &mismatch) != change.conflict {
+				t.Errorf("write = %v, want a conflict: %v", err, change.conflict)
+			}
+			if gates != 0 {
+				t.Errorf("the gate ran %d times", gates)
+			}
+		})
+	}
+}

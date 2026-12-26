@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -166,6 +167,9 @@ func TestStoreResolutionErrorsNameLif(t *testing.T) {
 // nothing to observe then.
 func denyDir(t *testing.T, dir string, mode os.FileMode) {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no POSIX directory modes to deny")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("permission bits do not bind root")
 	}

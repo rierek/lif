@@ -14,6 +14,20 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// freePort returns a loopback port that nothing listened on a moment ago.
+// A prefix rebrand refuses while something answers on the configured server
+// port, so tests must not use the default 8080, where a developer's own
+// lif-serve or another program may listen.
+func freePort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().(*net.TCPAddr).Port
+}
+
 func renameTestCore(t *testing.T, prefix string, files map[string]string) *itemcore.Core {
 	t.Helper()
 	repo := t.TempDir()
@@ -28,6 +42,7 @@ func renameTestCore(t *testing.T, prefix string, files map[string]string) *itemc
 	}
 	cfg := config.DefaultWithPrefix(prefix)
 	cfg.SetConfigDir(repo)
+	cfg.Server.Port = freePort(t)
 	c := itemcore.New(itemsDir, cfg)
 	if err := c.Load(); err != nil {
 		t.Fatal(err)
@@ -289,7 +304,10 @@ func TestRenamePrefixDryRunExitsNonZeroWithRefusals(t *testing.T) {
 	writeFixtureFile(t, filepath.Join(store, "aaaa--a.md"), item("aaaa"))
 	writeFixtureFile(t, filepath.Join(store, "op-aaaa--b.md"), item("op-aaaa"))
 
-	stdout, _, err := runRootIn(t, t.TempDir(), "--lif-path", store, "rename", "--prefix", "op-", "--dry-run")
+	dir := t.TempDir()
+	writeFixtureFile(t, filepath.Join(dir, config.ConfigFileName), fmt.Sprintf("server:\n    port: %d\n", freePort(t)))
+
+	stdout, _, err := runRootIn(t, dir, "--lif-path", store, "rename", "--prefix", "op-", "--dry-run")
 	if err == nil {
 		t.Fatalf("want non-zero exit, got none; stdout:\n%s", stdout)
 	}

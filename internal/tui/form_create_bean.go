@@ -192,7 +192,7 @@ func createOptsFromDraft(d beanDraft) data.CreateOpts {
 func (m model) openCreateForm() (tea.Model, tea.Cmd) {
 	if m.pendingCreate != nil {
 		m.err = createInFlightNote
-		nm, toastCmd := m.showToast(toastWarn, createInFlightNote, "", nil, false)
+		nm, toastCmd := m.showToast(toastWarn, createInFlightNote, "", false)
 		return nm, toastCmd
 	}
 	d := beanDraft{}

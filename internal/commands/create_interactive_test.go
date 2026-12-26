@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/huh"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/internal/ui"
@@ -426,5 +428,18 @@ func TestCreateInteractiveColoursComeFromFlavour(t *testing.T) {
 	}
 	if out["mocha"] == out["latte"] {
 		t.Error("mocha and latte render identically")
+	}
+}
+
+// A cancelled form quits: bubbletea's interrupt path races on the input. An
+// interrupt signal on a running form must not turn into a submit.
+func TestQuitOnCancel(t *testing.T) {
+	f := huh.NewForm(huh.NewGroup(huh.NewInput()))
+	if _, ok := quitOnCancel(f, tea.InterruptMsg{}).(tea.InterruptMsg); !ok {
+		t.Error("interrupt of a running form is not passed on")
+	}
+	f.State = huh.StateAborted
+	if _, ok := quitOnCancel(f, tea.InterruptMsg{}).(tea.QuitMsg); !ok {
+		t.Error("cancelled form does not quit")
 	}
 }

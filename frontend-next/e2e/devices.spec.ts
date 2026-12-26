@@ -263,14 +263,23 @@ test('Sign out removes the copies of another tab too', async ({ server, lif, bro
   const copies = () => phone.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('lif.form:')));
   await phone.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
   expect(await copies()).toHaveLength(1);
+  // No page that tab loads from here on may show the typed text, not even for a moment.
+  let shown = false;
+  phone.on('console', (message) => void (shown ||= message.text() === 'typed text shown'));
+  await phone.addInitScript(() =>
+    setInterval(() => {
+      const fields = Array.from(document.querySelectorAll<HTMLInputElement>('input, textarea'), (field) => field.value);
+      if ([...fields, document.body?.textContent ?? ''].some((text) => text.includes('private'))) console.log('typed text shown');
+    }, 20)
+  );
   const other = await phone.context().newPage();
   await other.goto(`${server.app}/devices`);
-  await other.getByRole('button', { name: 'Sign out' }).click();
-  await other.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
-  await expect(signInPage(other)).toBeVisible();
-  // The first tab is signed out with it and leaves, keeping nothing.
+  await signOutHere(server, other);
+  // The first tab is signed out with it and leaves. It may get to the sign-in page before the mark of the sign-out stands: its
+  // copy then stays in storage until the next load there, which removes it unread.
   await expect(signInPage(phone)).toBeVisible();
-  expect(await copies()).toEqual([]);
+  await nothingLeft(server, phone, app, id);
+  expect(shown).toBe(false);
 });
 
 /** A form with typed text in one tab, and the Devices page in another of the same browser. */

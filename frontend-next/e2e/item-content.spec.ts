@@ -161,10 +161,11 @@ test.describe('item content', () => {
     const subject = await lif.create('Subject', { parent, blockedBy: blocker });
     await app.goto(`/items?item=${subject}`);
     const details = app.items.details();
-    // The parent is a link, cut after two lines.
+    // The parent is a link, its text cut after two lines. The link itself may be higher than them (44 px to a finger).
     const link = details.locator('a[title^="Parent title"]').first();
     await expect(link).toBeVisible();
-    expect(await link.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    const text = await link.locator('span').evaluate((el) => ({ lines: Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)), cut: el.scrollHeight > el.clientHeight }));
+    expect(text).toEqual({ lines: 2, cut: true });
     // The blocker is a row of the Blocked by list: one line, cut with an ellipsis, and the whole row opens it.
     const row = details.getByRole('grid', { name: 'Blocked by' }).getByRole('row');
     await expect(row).toHaveCount(1);

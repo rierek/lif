@@ -22,12 +22,23 @@ function write(key: string, record: VisitRecord): void {
   }
 }
 
+/** Whether this showing will find no earlier visit, as far as that is known before the project's name is there. */
+function isNewcomer(): boolean {
+  try {
+    const key = Object.keys(localStorage).find((name) => name.startsWith(`lif.start:${basepath}:`));
+    return arrive(key ? read(key) : null, {}, Date.now()).base === null;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * The visit of Start the list of changes compares with: `base` is `undefined` until the rows and the project's name are
  * there, `null` without an earlier visit. `first` while this is the showing that records the first visit of this browser.
  * The name is in the storage key: two projects can use one port one after the other.
  */
-export function useVisit(rows: ReadonlyMap<string, Row>, loaded: boolean): { base: Visit | null | undefined; first: boolean } {
+export function useVisit(rows: ReadonlyMap<string, Row>, loaded: boolean): { base: Visit | null | undefined; first: boolean; newcomer: boolean } {
+  const [newcomer] = useState(isNewcomer);
   const [project, setProject] = useState<string>();
   const [base, setBase] = useState<Visit | null>();
   const [first, setFirst] = useState(false);
@@ -68,5 +79,5 @@ export function useVisit(rows: ReadonlyMap<string, Row>, loaded: boolean): { bas
       if (document.visibilityState !== 'hidden') hide();
     };
   }, [project, loaded]);
-  return { base, first };
+  return { base, first, newcomer };
 }

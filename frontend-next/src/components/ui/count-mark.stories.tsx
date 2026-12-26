@@ -6,7 +6,7 @@ const meta = {
   title: 'Atoms/CountMark',
   component: CountMark,
   parameters: { layout: 'padded' },
-  argTypes: { placement: { control: 'radio', options: ['row', 'glyph', 'tab'] } },
+  argTypes: { placement: { control: 'radio', options: ['row', 'glyph', 'tab'] }, tone: { control: 'radio', options: ['danger', 'warning'] } },
   args: { count: 3 }
 } satisfies Meta<typeof CountMark>;
 export default meta;
@@ -29,5 +29,13 @@ export const Variants: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-count-mark]')).toHaveAttribute('data-count-mark', '99+');
+  }
+};
+
+/** The warning tone: there are only warnings. */
+export const Appearance: Story = {
+  args: { tone: 'warning' },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-count-mark]')).toHaveClass('text-status-warning');
   }
 };

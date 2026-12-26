@@ -13,7 +13,7 @@ import { ValueMenu } from '@/components/ui/value-menu';
 import { WaveLine } from '@/components/waves/wave-line';
 import { WaveList } from '@/components/waves/wave-list';
 import { DependencyBar } from '@/components/waves/dependency-bar';
-import { WaveLoading } from '@/components/waves/wave-loading';
+import { LoadingNote } from '@/components/ui/loading-note';
 import type { WaveCanvasHandle } from '@/components/waves/wave-canvas';
 import { fetchItemIds, type FetchIds } from '@/lib/item-ids';
 import { lazyPart } from '@/lib/lazy-part';
@@ -152,7 +152,7 @@ export function ItemWaves({ root, data, problem, onRefresh, phone, matched, noth
         }
         fit={drawn && <Button icon={Maximize} label="Fit" aria-keyshortcuts="f" onClick={() => canvas.current?.fit()} />}
       />
-      {loading && <WaveLoading key={root} />}
+      {loading && <LoadingNote key={root} what="waves" />}
       {problem === 'unreachable' && !board && (
         <Alert appearance="banner" data-testid="waves-failed" actions={<Button appearance="outline" onClick={() => void onRefresh()}>Try again</Button>}>
           The waves could not be loaded.
@@ -216,7 +216,7 @@ export function ItemWaves({ root, data, problem, onRefresh, phone, matched, noth
         // The canvas fills the rest of the window, so the page does not scroll.
         <Stack ref={setArea}>
           {room && (
-            <Suspense fallback={<WaveLoading />}>
+            <Suspense fallback={<LoadingNote what="waves" />}>
               <WaveCanvas
                 key={root}
                 ref={canvas}

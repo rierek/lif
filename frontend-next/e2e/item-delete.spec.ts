@@ -27,10 +27,10 @@ test.describe('delete', () => {
     for (const title of ['Row with children', 'Row without children', 'Child row']) {
       await app.items.rowMenu(title).click();
       // The menu code loads on the first press: wait for the menu before reading its entries (`allTextContents` does not wait).
-      await expect(app.items.menuEntry('Delete')).toBeVisible();
+      await expect(app.items.menuEntry(/^Delete$/)).toBeVisible();
       const entries = await app.page.getByRole('menuitem').allTextContents();
       expect(entries.at(-1), title).toBe('Delete');
-      await expect(app.items.menuEntry('Delete')).toHaveAttribute('data-appearance', 'danger');
+      await expect(app.items.menuEntry(/^Delete$/)).toHaveAttribute('data-appearance', 'danger');
       await app.page.keyboard.press('Escape');
       await expect(app.page.getByRole('menu')).toHaveCount(0);
     }
@@ -45,7 +45,7 @@ test.describe('delete', () => {
     const info = watchInfo(app.page, new Promise((resolve) => (answer = resolve)));
     await app.goto('/items');
     await app.items.rowMenu('Epic to delete').click();
-    await app.items.menuEntry('Delete').click();
+    await app.items.menuEntry(/^Delete$/).click();
     const dialog = app.items.deleteDialog();
     await expect(dialog.getByTestId('delete-loading')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Move to trash' })).toBeDisabled();
@@ -76,7 +76,7 @@ test.describe('delete', () => {
     await lif.create('Lonely item');
     await app.goto('/items');
     await app.items.rowMenu('Lonely item').click();
-    await app.items.menuEntry('Delete').click();
+    await app.items.menuEntry(/^Delete$/).click();
     const dialog = app.items.deleteDialog();
     await expect(dialog.getByTestId('delete-item')).toContainText('Lonely item');
     await expect(dialog.getByTestId('delete-links')).toHaveCount(0);
@@ -88,7 +88,7 @@ test.describe('delete', () => {
     const id = await lif.create('Keep me');
     await app.goto('/items');
     await app.items.rowMenu('Keep me').click();
-    await app.items.menuEntry('Delete').click();
+    await app.items.menuEntry(/^Delete$/).click();
     await app.items.deleteDialog().getByRole('button', { name: 'Cancel' }).click();
     await expect(app.items.deleteDialog()).toBeHidden();
     await expect(app.items.rowMenu('Keep me')).toBeFocused();
@@ -101,7 +101,7 @@ test.describe('delete', () => {
     const waiter = await lif.create('Freed waiter', { type: 'epic', blockedBy: epic });
     await app.goto(`/items?item=${epic}`);
     await app.items.drawerMenu().click();
-    await app.items.menuEntry('Delete').click();
+    await app.items.menuEntry(/^Delete$/).click();
     const dialog = app.items.deleteDialog();
     await expect(dialog.getByRole('button', { name: 'Move to trash' })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Move to trash' }).click();
@@ -135,7 +135,7 @@ test.describe('delete', () => {
     await expect(app.page.locator('#messages')).toBeEmpty();
     const remove = async () => {
       await app.items.rowMenu('Again and again').click();
-      await app.items.menuEntry('Delete').click();
+      await app.items.menuEntry(/^Delete$/).click();
       await app.items.deleteDialog().getByRole('button', { name: 'Move to trash' }).click();
     };
     await remove();
@@ -168,13 +168,13 @@ test.describe('delete', () => {
     await expect(app.connection.root()).toHaveAttribute('data-state', 'live');
     // The menu code loads on its first use, from the server: open the menu once before the server goes.
     await app.items.rowMenu('Held item').click();
-    await expect(app.items.menuEntry('Delete')).toBeEnabled();
+    await expect(app.items.menuEntry(/^Delete$/)).toBeEnabled();
     await app.items.closeMenu();
     await expect(app.page.getByRole('menu')).toHaveCount(0);
     await lif.stopServer();
     await expect(app.connection.root()).toHaveAttribute('data-state', 'stale');
     await app.items.rowMenu('Held item').click();
-    const entry = app.items.menuEntry('Delete');
+    const entry = app.items.menuEntry(/^Delete$/);
     await expect(entry).toBeDisabled();
     // The reason shows in the entry, not only as a tooltip: a touch screen has none.
     await expect(entry).toContainText('The list may be out of date. Changes are paused.');
@@ -191,7 +191,7 @@ test.describe('delete', () => {
     await app.goto('/items');
     const before = await app.items.domRow('Neighbour').boundingBox();
     await app.items.rowMenu('Item to forget').click();
-    await app.items.menuEntry('Delete').click();
+    await app.items.menuEntry(/^Delete$/).click();
     await app.items.deleteDialog().getByRole('button', { name: 'Move to trash' }).click();
     await expect(app.items.notice()).toContainText('Moved “Item to forget” to the trash.');
     const during = await app.items.domRow('Neighbour').boundingBox();
@@ -199,7 +199,7 @@ test.describe('delete', () => {
     await app.items.notice().getByRole('button', { name: 'Dismiss' }).click();
     await expect(app.items.notice()).toHaveCount(0);
     await app.items.rowMenu('Neighbour').click();
-    await app.items.menuEntry('Delete').click();
+    await app.items.menuEntry(/^Delete$/).click();
     await app.items.deleteDialog().getByRole('button', { name: 'Move to trash' }).click();
     await expect(app.items.notice()).toContainText('Moved “Neighbour” to the trash.');
     await expect(app.items.notice()).toBeHidden({ timeout: 13_000 });
@@ -210,7 +210,7 @@ test.describe('delete', () => {
     const info = watchInfo(app.page);
     await app.goto('/items');
     await app.items.rowMenu('Contested item').click();
-    await app.items.menuEntry('Delete').click();
+    await app.items.menuEntry(/^Delete$/).click();
     const dialog = app.items.deleteDialog();
     await expect(dialog.getByRole('button', { name: 'Move to trash' })).toBeEnabled();
     expect(info.count).toBe(1);

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
 import { Provider } from 'urql';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { client } from '@/lib/client';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
@@ -19,7 +19,7 @@ const meta = {
   title: 'Organisms/ItemContent',
   component: Content,
   parameters: { layout: 'padded' },
-  args: { id: 'demo-f004', nav: { href: (id: string) => `#${id}`, open: fn(), scope: fn() } },
+  args: { id: 'demo-f004', nav: { href: (id: string) => `#${id}`, open: fn() } },
   // The content asks the fake server for the body; the side sheet frames it 28rem wide.
   decorators: [
     (Story) => (
@@ -75,5 +75,17 @@ export const stateDescriptionNone: Story = {
     const details = within(await within(canvasElement).findByTestId('details'));
     await expect(await details.findByTestId('no-description')).toHaveTextContent('None');
     await expect(details.getByRole('heading', { name: 'Description' })).toBeVisible();
+  }
+};
+
+/** An ancestor above the parent is a link like the parent: a click opens it and leaves the list alone (beans-anfv). */
+export const interactionAncestorOpens: Story = {
+  args: { id: 'demo-t007' },
+  play: async ({ canvasElement, args }) => {
+    const above = within(await within(canvasElement).findByRole('navigation', { name: 'Ancestors' }));
+    const epic = above.getByRole('link', { name: 'Items page' });
+    await expect(epic).toHaveAttribute('href', '#demo-e002');
+    await userEvent.click(epic);
+    await expect(args.nav.open).toHaveBeenCalledWith('demo-e002');
   }
 };

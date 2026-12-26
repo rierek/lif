@@ -63,6 +63,8 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 - `data-table.tsx`: `MIN_REST` is 80, not 160, and the cells of a row that stands out (a group heading) do not cut their text, so the narrow list beside a drawer keeps the status and the row menu and a heading runs on into the empty cells; upstream proposal.
 - `data-table.tsx`, checked rows (upstream proposals): a grid with boxes is `aria-multiselectable` and `aria-selected` marks the checked rows, the open row has `aria-current`; `checkInRange` keeps a Shift range off group boxes; the head box is mixed while a group box is; a hovered row with boxes is on `group`, a checked one on `inset`; the checkbox column is 44 px and each box a 44 px target under a coarse pointer.
 - `data-table.tsx`: `presorted`, rows the host sorted by `view.sort` (the head shows the sort, the table keeps the order); checked items of the list are copied in that order (beans-ru8z); upstream proposal.
+- `data-table.tsx`: `rowLabel`, the accessible name of a row that says more than its cells (a status heading says its count and fold state, beans-dz5r); upstream proposal.
+- `data-table-menus.tsx`: a menu is at most 24rem and the room beside it wide, and a long word breaks: a row menu names its item (`beans-anfv`); upstream proposal.
 - `data-view.tsx`: with `presorted` the view keeps a sort key that is no column of the table, so a header adds to it instead of replacing it (beans-l3kh); upstream proposal.
 - `data-table-model.ts` and `data-table-menus.tsx`: a row action may hold a submenu (`items`), print its keys (`keys`) and start a group after a separator (`separated`); the item menu's "Copy" uses both (beans-ru8z); upstream proposal.
 

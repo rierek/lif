@@ -7,7 +7,8 @@ const meta = {
   title: 'Molecules/StartSection',
   component: StartSection,
   parameters: { layout: 'padded' },
-  args: { title: 'Ready to start', total: 21, keys: ['demo-t010'], children: () => <Text variant="body">Story-only sample rows.</Text>, foot: { label: 'Show all 21 in the list', onClick: fn() } }
+  args: {
+    loadingWhat: 'the ready items', title: 'Ready to start', total: 21, keys: ['demo-t010'], children: () => <Text variant="body">Story-only sample rows.</Text>, foot: { label: 'Show all 21 in the list', onClick: fn() } }
 } satisfies Meta<typeof StartSection>;
 export default meta;
 
@@ -23,11 +24,11 @@ export const Default: Story = {
   }
 };
 
-/** Before the content is known: the heading and "Loading". */
+/** Before the content is known: the heading, and after a second what loads. */
 export const stateLoading: Story = {
   args: { loading: true, total: undefined, foot: undefined },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Loading');
+    await expect(await within(canvasElement).findByRole('status', {}, { timeout: 3000 })).toHaveTextContent('Loading the ready items');
   }
 };
 
@@ -36,9 +37,9 @@ export const stateEmpty: Story = {
   args: { total: 0, keys: [], empty: 'Nothing is ready to start.', children: undefined, foot: undefined }
 };
 
-/** The content could not be loaded: the server's text and a way to ask again. */
+/** The content could not be loaded: what failed and a way to ask again. */
 export const stateError: Story = {
-  args: { total: undefined, loading: true, error: 'The blocked items could not be loaded: the server said no.', onRetry: fn(), foot: undefined },
+  args: { total: undefined, loading: true, error: 'The blocked items could not be loaded.', onRetry: fn(), foot: undefined },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent('could not be loaded');

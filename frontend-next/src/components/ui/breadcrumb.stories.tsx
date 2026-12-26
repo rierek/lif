@@ -52,6 +52,33 @@ export const varLongStep: Story = {
   }
 };
 
+/** Links on one line: long names are cut before their "/", the whole name stays the accessible name and the `title`. */
+export const varOneLineLinks: Story = {
+  args: {
+    nowrap: true,
+    items: [
+      { id: 'story-1', label: 'A story-only milestone with a very long title', href: '#story-1', onSelect: fn() },
+      { id: 'story-2', label: 'A story-only epic with a title just as long', href: '#story-2', onSelect: fn() }
+    ]
+  },
+  decorators: [
+    (Story) => (
+      <div className="w-48">
+        <Story />
+      </div>
+    )
+  ],
+  play: async ({ canvasElement }) => {
+    const links = within(canvasElement).getAllByRole('link');
+    await expect(links).toHaveLength(2);
+    await expect(links[0]).toHaveAttribute('title', 'A story-only milestone with a very long title');
+    // One line: both steps start at the same height, and no name leaves the trail.
+    await expect(links[1]!.getBoundingClientRect().top).toBe(links[0]!.getBoundingClientRect().top);
+    const nav = within(canvasElement).getByRole('navigation').getBoundingClientRect();
+    await expect(links[1]!.getBoundingClientRect().right).toBeLessThanOrEqual(nav.right);
+  }
+};
+
 /** Choosing a step runs its action. */
 export const interactionSelect: Story = {
   play: async ({ canvasElement }) => {

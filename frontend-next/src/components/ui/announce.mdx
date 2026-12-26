@@ -24,6 +24,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Announce["Announce (Atom)"]:::self
+  BoardGrid["BoardGrid (Molecule)"]
+  Announce --> BoardGrid
   Items["Items (Page)"]
   Announce --> Items
   SavedViewList["SavedViewList (Molecule)"]

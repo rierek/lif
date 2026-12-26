@@ -14,6 +14,7 @@ export function useRowActions(all: ReadonlyMap<string, Row>, verbs: Verbs, onSco
   const openParents = useMemo(() => openParentIds(all.values(), workflow), [all, workflow]);
   return (row: Row) => ({
     ...verbs,
+    title: row.title,
     childless: !openParents.has(row.id),
     scope: scopable.has(row.id) ? onScope : undefined,
     waves: scopable.has(row.id) ? verbs.waves : undefined,

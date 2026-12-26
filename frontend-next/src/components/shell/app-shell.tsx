@@ -46,7 +46,7 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
         {/* On a phone every control of the top bar is a 44 px touch target, whatever the pointer (lif-theme.css). */}
         <Surface
           level="shell"
-          render={<header className="grid min-h-12 items-center border-b border-border px-3 pt-[env(safe-area-inset-top)] max-md:sticky max-md:top-0 max-md:z-20" data-pointer={phone ? 'coarse' : undefined} />}
+          render={<header className="grid grid-cols-[minmax(0,1fr)] min-h-12 items-center border-b border-border px-3 pt-[env(safe-area-inset-top)] max-md:sticky max-md:top-0 max-md:z-20" data-pointer={phone ? 'coarse' : undefined} />}
         >
           {topNavigation}
         </Surface>

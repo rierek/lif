@@ -23,8 +23,8 @@ import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
 import { LoadFailed } from '@/components/ui/load-failed';
 import { SplitView } from '@/components/ui/split-view';
+import { LoadingNote } from '@/components/ui/loading-note';
 import { Stack } from '@/components/ui/stack';
-import { Text } from '@/components/ui/text';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
@@ -36,6 +36,7 @@ import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { docksBeside, sheetsFor, stackWidth } from '@/lib/sheet-stack';
+import { ConnectionNote } from '@/components/connection-note';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings, type ViewSearch } from '@/lib/view-url';
@@ -136,6 +137,20 @@ export function ItemsPage() {
       navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item, new: prev.new, parent: prev.parent }), replace, state: () => ({}) }),
     [navigate, narrow]
   );
+  /** The plain list of Items, scoped to `scope`; with the open item unless `keep` is off. */
+  const scopeList = (scope: string, keep = true) =>
+    navigate({ to: '/items', search: (prev: ViewSearch) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: keep ? prev.item : undefined }) });
+  // "Show only items in …" of the drawer. Where the drawer covers the list (not docked, or expanded) it closes, so the result is
+  // seen: one Back step, to the item and the list as they were.
+  const showOnly = (scope: string) => {
+    const covered = !sheet.docks || sheet.expanded;
+    // The archive, Start and Problems have no scope: scoping to an item opened there goes to the Items list. That list is new, so it takes
+    // the focus itself where the drawer closed.
+    if (elsewhere || start) return void scopeList(scope, !covered).then(() => covered && focusMain());
+    if (!covered) return void change({ ...state, scope }, true);
+    void navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch({ ...state, scope }, narrow, prev), readPage(prev)) }), state: () => ({}) });
+  };
+
   // Switching the view is one Back step, with search, filters, sort, scope and the open item as they are. A setting replaces the
   // entry: it is no step of the view to go back to.
   const switchView = (view: ItemsView) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
@@ -201,8 +216,23 @@ export function ItemsPage() {
   // Complete, Scrap, Delete, Archive, Unarchive and the moves: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog or
   // writes, and offers Undo after a delete or a move.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
+  // An "Archive all" the flow never took up ends here: another request replaced it, or the code of the flow did not load.
+  const taken = useRef<ItemAsk | null>(null);
+  useEffect(() => {
+    const last = taken.current;
+    taken.current = ask;
+    if (last !== ask && last?.kind === 'archive' && !last.ran) last.onEnd?.(false);
+  }, [ask]);
+  useEffect(
+    () =>
+      ItemActionFlow.onFail(() => {
+        const last = taken.current;
+        if (last?.kind === 'archive' && !last.ran) last.onEnd?.(false);
+      }),
+    []
+  );
   const { openHelp, preloadHelp, openStep } = useContext(AppOverlaysContext);
-  const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null) => setAsk({ kind, id, opener });
+  const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null, onEnd?: (done: boolean) => void) => setAsk({ kind, id, opener, onEnd });
   // Why an item takes no Complete, Scrap or move now (its conflict, its form with changes, a move on its way): its sheet and the flow say, the menus read it.
   const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
   const reportOff = useCallback(
@@ -235,6 +265,11 @@ export function ItemsPage() {
     scrap: asking('scrap'),
     remove: asking('delete'),
     archive: (id: string, opener: HTMLElement | null) => setAsk({ kind: 'archive', ids: [id], opener }),
+    archiveAll: (ids: readonly string[], opener: HTMLElement | null, onEnd: (done: boolean) => void) => {
+      // Flow code that did not load before is asked for anew, so this request hears of a second failure too.
+      ItemActionFlow.retry();
+      setAsk({ kind: 'archive', ids, opener, onEnd });
+    },
     unarchive: (id: string, opener: HTMLElement | null, title?: string) => setAsk({ kind: 'unarchive', id, title, opener }),
     create: newItem,
     place: (id: string, position: Placement, opener: HTMLElement | null) => setAsk({ kind: 'place', id, position, opener }),
@@ -271,9 +306,6 @@ export function ItemsPage() {
     sheet.keep(count);
   };
 
-  /** The plain list of Items, scoped to `scope`, with the open item. */
-  const scopeList = (scope: string) =>
-    void navigate({ to: '/items', search: (prev: ViewSearch) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: prev.item }) });
   return (
     <SplitView
       docked={sheet.docked}
@@ -286,7 +318,14 @@ export function ItemsPage() {
       main={
         <Stack gap={3}>
           {problems ? (
-            <Suspense fallback={<PageHeader title="Problems" keepTitle />}>
+            <Suspense
+              fallback={
+                <Stack gap={3}>
+                  <PageHeader title="Problems" keepTitle />
+                  <LoadingNote what="the page" />
+                </Stack>
+              }
+            >
               <ProblemsView sheet={sheet} ask={setAsk} onEdit={edit} />
             </Suspense>
           ) : (
@@ -335,6 +374,8 @@ export function ItemsPage() {
               defaultOrder={archive ? ARCHIVE_ORDER : roadmap ? ROADMAP_ORDER : FLAT_ORDER}
               relevance={!roadmap && !board && state.search.trim() !== ''}
               error={found.error}
+              // An ID set was answered before: the list still shows it under the refusal.
+              kept={found.ids !== undefined}
               views={
                 !archive && (
                   <>
@@ -389,13 +430,10 @@ export function ItemsPage() {
               help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
             />
           )}
+          <ConnectionNote sections={start} />
           {start ? (
             <Suspense
-              fallback={
-                <Text variant="body" role="status">
-                  Loading
-                </Text>
-              }
+              fallback={<LoadingNote what="the page" />}
             >
               <StartView
                 found={found}
@@ -404,7 +442,7 @@ export function ItemsPage() {
                 onOpen={sheet.open}
                 onClose={sheet.close}
                 onNewItem={() => newItem()}
-                onScope={scopeList}
+                onScope={(scope) => void scopeList(scope)}
                 verbs={{ ...verbs, edit }}
               />
             </Suspense>
@@ -442,11 +480,7 @@ export function ItemsPage() {
             </Suspense>
           ) : board ? (
             <Suspense
-              fallback={
-                <Text variant="body" role="status">
-                  Loading
-                </Text>
-              }
+              fallback={<LoadingNote what="the board" />}
             >
               <BoardView
                 state={state}
@@ -467,11 +501,7 @@ export function ItemsPage() {
           ) : roadmap ? (
             // Only the tree loads on demand; the header and the bar above stand at once.
             <Suspense
-              fallback={
-                <Text variant="body" role="status">
-                  Loading
-                </Text>
-              }
+              fallback={<LoadingNote what="the roadmap" />}
             >
               <RoadmapView
                 state={state}
@@ -528,8 +558,7 @@ export function ItemsPage() {
               dock={sheet.dock}
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}
-              // The archive, Start and Problems have no scope: scoping to an item opened there goes to the Items list.
-              onScope={(scope) => (elsewhere || start ? scopeList(scope) : change({ ...state, scope }, true))}
+              onScope={showOnly}
               verbs={verbs}
               onEdit={edit}
               editing={editing}

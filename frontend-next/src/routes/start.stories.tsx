@@ -39,7 +39,7 @@ export const varPhone: Story = {
   }
 };
 
-/** The server has not answered yet: the sections that wait for it say "Loading". */
+/** The server has not answered yet: after a second the sections that wait for it say what loads. */
 export const stateLoading: Story = {
   beforeEach: () => {
     breakOperation('ItemIdsChanged');
@@ -47,7 +47,7 @@ export const stateLoading: Story = {
   },
   play: async ({ canvas }) => {
     await canvas.findByRole('heading', { level: 2, name: /^Blocked/ }, LAZY);
-    await expect(canvas.getAllByRole('status').filter((status) => status.textContent === 'Loading')).toHaveLength(2);
+    await waitFor(() => expect(canvas.getAllByRole('status').filter((status) => status.textContent?.startsWith('Loading '))).toHaveLength(2), { timeout: 3000 });
   }
 };
 
@@ -89,11 +89,11 @@ export const stateSectionsEmpty: Story = {
   }
 };
 
-/** The server refuses the question for the blocked items: its text and a way to ask again. */
+/** The server refuses the question for the blocked items: what failed, without the server's text, and a way to ask again. */
 export const stateBlockersRefused: Story = {
   beforeEach: () => breakOperation('BlockedCauses', 'the store is being checked'),
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole('alert', {}, LAZY)).toHaveTextContent('The blocked items could not be loaded: the store is being checked');
+    await expect(await canvas.findByRole('alert', {}, LAZY)).toHaveTextContent('The blocked items could not be loaded.');
     await expect(canvas.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   }
 };

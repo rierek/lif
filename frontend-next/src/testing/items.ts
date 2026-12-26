@@ -1,6 +1,6 @@
 // Sample data for the page stories (see fake-client.ts). Fixed values only: no random numbers, no clock.
 // This folder never ships: the bundle guard in vite.config.ts fails the build if a chunk holds a module of it.
-import type { ItemRowFragment, WorkflowQuery, WorkflowValueFragment } from '@/graphql/generated';
+import { CloseVerb, type ItemRowFragment, type WorkflowQuery, type WorkflowValueFragment } from '@/graphql/generated';
 
 type Fixture = Partial<ItemRowFragment> & Pick<ItemRowFragment, 'id' | 'title'>;
 
@@ -103,6 +103,7 @@ const value = (name: string, color: string, extra: Partial<WorkflowValueFragment
   roadmap: null,
   allowedParents: null,
   childTypes: null,
+  closedBy: null,
   ...extra
 });
 
@@ -112,8 +113,8 @@ export const workflow: WorkflowQuery = {
     value('in-progress', 'peach', { started: true }),
     value('todo', 'green'),
     value('draft', 'overlay2'),
-    value('completed', 'overlay1', { archive: true }),
-    value('scrapped', 'surface2', { archive: true })
+    value('completed', 'overlay1', { archive: true, closedBy: CloseVerb.Complete }),
+    value('scrapped', 'surface2', { archive: true, closedBy: CloseVerb.Scrap })
   ],
   types: [
     value('milestone', 'mauve', { rank: 1, emphasis: true, allowedParents: [], childTypes: ['epic', 'feature', 'bug', 'task'] }),

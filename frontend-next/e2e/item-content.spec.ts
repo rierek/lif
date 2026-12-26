@@ -70,7 +70,7 @@ test.describe('item content', () => {
     await expect.poll(() => tags(app.page.getByRole('dialog', { name: 'Outline: description' }).locator('[data-level]'))).toEqual(['H3', 'H4', 'H3']);
   });
 
-  test('parent, ancestors and children; an ancestor sets the list scope and the drawer stays', async ({ app, lif }) => {
+  test('parent, ancestors and children; an ancestor opens like any item link', async ({ app, lif }) => {
     const root = await lif.create('Root', { type: 'milestone' });
     const mid = await lif.create('Mid', { type: 'epic', parent: root });
     const subject = await lif.create('Subject', { type: 'feature', parent: mid });
@@ -85,13 +85,10 @@ test.describe('item content', () => {
     await expect(kids).toHaveCount(2);
     await expect(kids.first()).toContainText(/Kid/);
 
-    await parent.getByRole('button', { name: 'Root' }).click();
-    await expect(app.page).toHaveURL(new RegExp(`scope=${root}`));
-    await expect(app.page).toHaveURL(new RegExp(`item=${subject}`));
-    await expect(app.items.drawerTitle('Subject')).toBeVisible();
-
-    await parent.getByRole('link', { name: 'Mid' }).click();
-    await expect(app.items.drawerTitle('Mid')).toBeVisible();
+    await parent.getByRole('link', { name: 'Root' }).click();
+    await expect(app.page).toHaveURL(new RegExp(`item=${root}`));
+    await expect(app.page).not.toHaveURL(/scope=/);
+    await expect(app.items.drawerTitle('Root')).toBeVisible();
   });
 
   test('the parent link opens the parent in the drawer', async ({ app, lif }) => {

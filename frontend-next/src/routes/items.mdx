@@ -36,6 +36,8 @@ flowchart LR
   BulkBar --> Items
   Button["Button (Atom)"]
   Button -->|"appearance=primary, label=New item, aria-keyshortcuts=n"| Items
+  ConnectionNote["ConnectionNote (Molecule)"]
+  ConnectionNote --> Items
   ItemActionFlow["ItemActionFlow (Page)"]
   ItemActionFlow --> Items
   ItemCreate["ItemCreate (Page)"]
@@ -50,6 +52,8 @@ flowchart LR
   LaneMenu --> Items
   LoadFailed["LoadFailed (Molecule)"]
   LoadFailed --> Items
+  LoadingNote["LoadingNote (Molecule)"]
+  LoadingNote -->|"what=the page, what=the board, what=the roadmap"| Items
   PageHeader["PageHeader (Layout)"]
   PageHeader -->|"title=Problems, keepTitle=true"| Items
   ProblemsView["ProblemsView (Page)"]
@@ -62,8 +66,6 @@ flowchart LR
   Stack --> Items
   StartView["StartView (Page)"]
   StartView --> Items
-  Text["Text (Atom)"]
-  Text -->|"variant=body, role=status"| Items
   ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
   ViewSettingsMenu --> Items
   ViewSwitcher["ViewSwitcher (Molecule)"]

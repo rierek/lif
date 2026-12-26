@@ -135,6 +135,10 @@ type ConfigValue struct {
 	Color string `json:"color"`
 	// Statuses: true when an item in this status belongs in the archive.
 	Archive *bool `json:"archive,omitempty"`
+	// Statuses: the close mutation that sets this status (`completeItem`,
+	// `scrapItem`); null for every other status and on a type or a priority. A
+	// client asks it instead of holding a status name.
+	ClosedBy *CloseVerb `json:"closedBy,omitempty"`
 	// True for the one status `lif start` writes, the status of work under way;
 	// false for every other status and for every type and priority.
 	Started bool `json:"started"`
@@ -698,6 +702,62 @@ func (e *ChangeType) UnmarshalJSON(b []byte) error {
 }
 
 func (e ChangeType) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// A close mutation that sets a fixed status.
+type CloseVerb string
+
+const (
+	CloseVerbComplete CloseVerb = "COMPLETE"
+	CloseVerbScrap    CloseVerb = "SCRAP"
+)
+
+var AllCloseVerb = []CloseVerb{
+	CloseVerbComplete,
+	CloseVerbScrap,
+}
+
+func (e CloseVerb) IsValid() bool {
+	switch e {
+	case CloseVerbComplete, CloseVerbScrap:
+		return true
+	}
+	return false
+}
+
+func (e CloseVerb) String() string {
+	return string(e)
+}
+
+func (e *CloseVerb) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = CloseVerb(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid CloseVerb", str)
+	}
+	return nil
+}
+
+func (e CloseVerb) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *CloseVerb) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e CloseVerb) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

@@ -2,6 +2,8 @@ import { useEffect, useRef, type MouseEvent } from 'react';
 import type { ItemNav } from '@/components/item-detail/item-link';
 import { FindingGroup } from '@/components/problems/finding-group';
 import type { Fix } from '@/components/problems/finding-row';
+import { LoadingNote } from '@/components/ui/loading-note';
+import { WRITES_OFF } from '@/lib/connection';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -139,14 +141,13 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
   return (
     <Stack gap={4} ref={root} onClickCapture={remember}>
       {error !== undefined && (
-        <Alert appearance="banner" actions={<Button appearance="outline" onClick={retry}>Try again</Button>}>{`The check did not run: ${error}`}</Alert>
+        <Alert appearance="banner" actions={<Button appearance="outline" onClick={retry}>Try again</Button>}>The check did not run.</Alert>
       )}
-      {writesOff && <Text variant="description">{writesOff}</Text>}
+      {/* A lost connection is said by the page (ConnectionNote); this line is for a server that refuses writes. */}
+      {writesOff && writesOff !== WRITES_OFF.stale && <Text variant="description">{writesOff}</Text>}
       {problems === undefined ? (
         error === undefined && (
-          <Text variant="body" role="status">
-            Checking…
-          </Text>
+          <LoadingNote what="the findings" />
         )
       ) : problems.length === 0 ? (
         <EmptyState title="No problems" message="lif check finds nothing wrong." />

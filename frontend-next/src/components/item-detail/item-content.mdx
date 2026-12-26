@@ -29,7 +29,7 @@ flowchart LR
   Alert["Alert (Molecule)"]
   Alert -->|"appearance=banner"| ItemContent
   Breadcrumb["Breadcrumb (Molecule)"]
-  Breadcrumb -->|"label=Ancestors"| ItemContent
+  Breadcrumb -->|"label=Ancestors, nowrap=true"| ItemContent
   Button["Button (Atom)"]
   Button -->|"appearance=outline"| ItemContent
   DescriptionList["DescriptionList (Molecule)"]
@@ -48,12 +48,14 @@ flowchart LR
   ItemList -->|"label=Children, label=Blocked by, label=Blocking"| ItemContent
   List["List (Molecule)"]
   List --> ItemContent
+  LoadingNote["LoadingNote (Molecule)"]
+  LoadingNote -->|"what=the item"| ItemContent
   Section["Section (Molecule)"]
   Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
   TaskNote["TaskNote (Molecule)"]
   TaskNote -->|"ground=bg-drawer, ground=bg-modal"| ItemContent
   Text["Text (Atom)"]
-  Text -->|"variant=id, variant=body, role=status"| ItemContent
+  Text -->|"variant=id, variant=description, variant=meta"| ItemContent
   Timestamp["Timestamp (Atom)"]
   Timestamp --> ItemContent
   ItemDetails["ItemDetails (Page)"]
@@ -108,7 +110,11 @@ A child row has the item menu when the host passes `childMenu`; the rows stand b
 
 ## Accessibility
 
-One column in reading order, which is also the DOM and Tab order. Sections are regions named by their headings; failures are alerts, loading a status.
+One column in reading order, which is also the DOM and Tab order. Sections are regions named by their headings; failures are alerts, loading a status that names what loads, after a second.
+
+Every ancestor in the Parent row is a link; "Show only items in …" of the item menu narrows the list (beans-anfv).
+
+<Canvas of={Stories.interactionAncestorOpens} />
 
 ## Properties
 

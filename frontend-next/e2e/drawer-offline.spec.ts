@@ -92,7 +92,7 @@ test.describe('the drawer while the server is away', () => {
     await app.goto('/items');
     await expect(app.items.row('Offline Alpha')).toBeVisible();
     await lif.stopServer();
-    await expect(page.getByTestId('connection')).toContainText('Stale');
+    await expect(page.getByTestId('connection')).toContainText('Reconnecting…');
     await page.keyboard.press('?');
     await expect(page.getByRole('alert').filter({ hasText: 'A part of the page could not be loaded.' }).first()).toBeVisible();
     await page.unrouteAll();

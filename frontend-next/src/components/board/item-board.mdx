@@ -24,16 +24,18 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemBoard["ItemBoard (Organism)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert -->|"appearance=banner"| ItemBoard
   BoardGrid["BoardGrid (Molecule)"]
   BoardGrid --> ItemBoard
   BoardList["BoardList (Molecule)"]
   BoardList --> ItemBoard
   Button["Button (Atom)"]
-  Button -->|"appearance=primary, appearance=outline"| ItemBoard
+  Button -->|"appearance=primary, appearance=outline, appearance=ghost"| ItemBoard
   EmptyState["EmptyState (Molecule)"]
   EmptyState -->|"message=No items yet, title=No cards yet, title=No cards to show"| ItemBoard
-  Text["Text (Atom)"]
-  Text -->|"variant=body, role=status"| ItemBoard
+  LoadingNote["LoadingNote (Molecule)"]
+  LoadingNote -->|"what=the board"| ItemBoard
   BoardView["BoardView (Page)"]
   ItemBoard --> BoardView
   classDef self stroke-width:3px
@@ -132,6 +134,20 @@ The search or filters leave no card.
 #### Decisions & Information
 
 FoundNothing, as in the other views.
+
+### MoveRefused
+
+#### Purpose
+
+A move that did not go through.
+
+#### Preview
+
+<Canvas of={Stories.stateMoveRefused} />
+
+#### Decisions & Information
+
+A banner above the board, one at a time. A conflict offers to apply the move again.
 
 ## Accessibility
 

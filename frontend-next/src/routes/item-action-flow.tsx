@@ -27,8 +27,10 @@ export type ItemAsk = {
   /** After Complete or Scrap: say what was done, for a finding of the Problems page. The item menus show it on the row. */
   announce?: boolean;
 } & (
-  | { kind: 'complete' | 'scrap' | 'delete'; id: string }
-  | { kind: 'archive'; ids: readonly string[] }
+  /** `onEnd` hears how the Complete or Scrap dialog closed: with the item closed, or not. */
+  | { kind: 'complete' | 'scrap' | 'delete'; id: string; onEnd?: (done: boolean) => void }
+  /** `onEnd` hears whether the items left for the archive; `ran`: the flow has taken the request up. */
+  | { kind: 'archive'; ids: readonly string[]; onEnd?: (done: boolean) => void; ran?: boolean }
   | { kind: 'unarchive'; id: string; title?: string }
   | { kind: 'place'; id: string; position: Placement }
   | { kind: 'unparent'; id: string }
@@ -47,7 +49,7 @@ type ItemActionFlowProps = {
 };
 
 /** For a command whose asker returns the focus itself. */
-const NO_FOCUS: ReturnType<typeof focusReturn> = { title: () => undefined, back: () => 0 };
+const NO_FOCUS: ReturnType<typeof focusReturn> = { title: () => undefined, back: () => 0, onBoard: false };
 
 /**
  * What follows an ask of an item menu. Complete and Scrap: their dialog, then the focus goes back to the menu button (or to the list when the
@@ -142,6 +144,7 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
   useEffect(() => {
     if (ask.kind === 'complete' || ask.kind === 'scrap' || ask.kind === 'delete' || ran.current === ask) return;
     ran.current = ask;
+    if (ask.kind === 'archive') ask.ran = true;
     if (ask.kind === 'fix') {
       // The page that asked moves the focus itself: its row leaves and returns with the report.
       void run(ask.ids, NO_FOCUS, ask.command);
@@ -162,6 +165,8 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
       // A refusal leaves the item, and its sheet, where they are.
       const stay = result.undo !== undefined && ask.kind === 'archive' ? latest.current.closeSheetOf(ids) : -1;
       focus.back(ids[0]!, stay < 0 ? latest.current.path.length > 0 : stay > 0, stay < 0);
+      // After `focus.back`: a board that says where its focus goes has the last word.
+      if (ask.kind === 'archive') ask.onEnd?.(result.undo !== undefined);
     });
   }, [ask]); // eslint-disable-line react-hooks/exhaustive-deps -- once per ask
 
@@ -182,8 +187,16 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     <>
       {open?.kind === 'delete' && <ItemDeleteDialog id={open.id} onClose={giveBack(open.id)} onDeleted={deleted} />}
       {(open?.kind === 'complete' || open?.kind === 'scrap') && (
-        <ItemCloseDialog key={`${open.kind}:${open.id}`} id={open.id} kind={open.kind} onClose={giveBack(open.id)}
+        <ItemCloseDialog
+          key={`${open.kind}:${open.id}`}
+          id={open.id}
+          kind={open.kind}
+          onClose={() => {
+            open.onEnd?.(false);
+            giveBack(open.id)();
+          }}
           onDone={() => {
+            open.onEnd?.(true);
             const message = `${open.kind === 'complete' ? 'Completed' : 'Scrapped'} “${shortTitle(rows.get(open.id)?.title ?? open.id)}”.`;
             if (open.announce) setSaid((last) => ({ message, ids: [open.id], count: (last?.count ?? 0) + 1, focus: NO_FOCUS }));
             giveBack(open.id)();

@@ -126,7 +126,7 @@ export async function removeLinks(changes: readonly { row: Row; patch: ItemPatch
  */
 async function writeAll(
   changes: readonly ItemChange[],
-  reasonOf: (failure: BatchFailure | undefined, conflict: boolean, message: string) => string,
+  reasonOf: (failure: BatchFailure | undefined, conflict: boolean, message: string, others: number) => string,
   done: (written: readonly { id: string; etag: string }[], rest: string, failure?: BatchFailure) => Said | Promise<Said>,
   refused: (reason: string, failure: BatchFailure | undefined) => Said | Promise<Said>
 ): Promise<Said> {
@@ -137,7 +137,8 @@ async function writeAll(
     if (mayBeWritten(error)) return { message: (error as Error).message };
     const failure = error instanceof BatchError ? error.failures[0] : undefined;
     const conflict = failure ? failure.code === 'CONFLICT' : error instanceof ConflictError;
-    const reason = reasonOf(failure, conflict, withoutAdvice(failure?.message ?? (error as Error).message));
+    const others = error instanceof BatchError ? Math.max(0, error.failures.length - 1) : 0;
+    const reason = reasonOf(failure, conflict, withoutAdvice(failure?.message ?? (error as Error).message), others);
     if (error instanceof BatchError && error.written.length > 0) return await done(error.written, ` ${reason}`, failure);
     return await refused(reason, failure);
   } finally {
@@ -167,12 +168,17 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
   const targetOf = (failure: BatchFailure | undefined) => targets.find((target) => target.id === failure?.id) ?? targets[0]!;
   return writeAll(
     targets.map(({ id, etag }) => ({ id, etag, patch: { archived } })),
-    (failure, conflict, message) => {
+    (failure, conflict, message, others) => {
       const title = quoted(targetOf(failure).title);
-      if (failure?.takenPath)
-        return `${title} was not ${archived ? 'archived' : 'unarchived'}: ${archived ? 'the archive' : 'the items folder'} already has a file with its name. Rename or remove that file, then try again.`;
-      if (!conflict) return message;
-      return done === 'Restored' ? `${title} changed since.` : `${title} changed on disk. Try again.`;
+      const reason = failure?.takenPath
+        ? `${title} was not ${archived ? 'archived' : 'unarchived'}: ${archived ? 'the archive' : 'the items folder'} already has a file with its name. Rename or remove that file, then try again.`
+        : !conflict
+          ? message
+          : done === 'Restored'
+            ? `${title} changed since.`
+            : `${title} changed on disk. Try again.`;
+      // Of several refused items the first is named; the others are counted.
+      return others > 0 ? `${reason} And ${others} more.` : reason;
     },
     // A write that failed after others went through: those moved, and they can be taken back.
     moved,

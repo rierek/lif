@@ -19,6 +19,12 @@ export function willLeave(ids: readonly string[]): void {
   }
 }
 
+/** What a board is asked to show: a card, or the first card of a column (else of the board). */
+export type Reveal = string | { column: number };
+export const BOARD_REVEAL = 'lif:board-reveal';
+/** Has the board draw it, focus it and scroll it into view; `false`: no board is there, or it has no such card. */
+export const reveal = (to: Reveal): boolean => !window.dispatchEvent(new CustomEvent(BOARD_REVEAL, { detail: to, cancelable: true }));
+
 /** What tells one row of Start from another: an item can stand there twice, once more as the cause below another one. */
 export const startRowKey = (row: Element | null | undefined): string | undefined => {
   const cause = row?.getAttribute('data-cause');
@@ -42,13 +48,18 @@ function focusStart(start: HTMLElement, id: string | null): HTMLElement | null {
 export function focusList(id: string | null): HTMLElement | null {
   const start = document.querySelector<HTMLElement>('[data-start-view]');
   if (start) return focusStart(start, id);
+  const own = id ? document.querySelector<HTMLElement>(`[data-board-item="${CSS.escape(id)}"] [data-board-target]`) : null;
+  // A card that stands outside the drawn part of the board.
+  if (id && !own && reveal(id)) return document.activeElement as HTMLElement;
   // A phone shows one status: where its last card left, the pressed one of the strip stands for it.
   const onBoard =
-    (id && document.querySelector<HTMLElement>(`[data-board-item="${CSS.escape(id)}"] [data-board-target]`)) ||
+    own ||
     document.querySelector<HTMLElement>('[data-board] [data-board-target][tabindex="0"]') ||
     document.querySelector<HTMLElement>('[data-board] [aria-pressed="true"]');
   if (onBoard) {
     onBoard.focus();
+    // The browser leaves a card that is cut where it is.
+    onBoard.closest('[data-board-key]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return onBoard;
   }
   const card = (id && document.querySelector<HTMLElement>(`[data-wave-card="${CSS.escape(id)}"]`)) || document.querySelector<HTMLElement>('[data-wave-card][tabindex="0"]');

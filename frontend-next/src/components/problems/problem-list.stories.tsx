@@ -37,11 +37,11 @@ export const Default: Story = {
   }
 };
 
-/** The first report is not there yet. */
+/** The first report is not there yet: after a second the line says what loads. */
 export const stateChecking: Story = {
   args: { problems: undefined },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Checking…');
+    await expect(await within(canvasElement).findByRole('status', {}, { timeout: 3000 })).toHaveTextContent('Loading the findings');
   }
 };
 

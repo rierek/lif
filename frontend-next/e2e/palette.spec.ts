@@ -230,7 +230,7 @@ test.describe('command palette', () => {
     await app.goto('/items');
     await open(page);
     await field(page).fill('trash"');
-    await expect(palette(page)).toContainText('The search cannot read this text: unclosed quote');
+    await expect(palette(page)).toContainText('The search did not run. Reload the page to try again.');
     await field(page).fill('trash');
     await expect(option(page, 'Trash')).toBeEnabled();
     await field(page).fill('alpha');

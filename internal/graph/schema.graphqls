@@ -336,6 +336,12 @@ input SavedViewInput {
   query: String!
 }
 
+"""A close mutation that sets a fixed status."""
+enum CloseVerb {
+  COMPLETE
+  SCRAP
+}
+
 """
 A configured status, type or priority with the fields a view needs to follow
 the project file. An optional field is null where the entry does not have it
@@ -353,6 +359,13 @@ type ConfigValue {
   Statuses: true when an item in this status belongs in the archive.
   """
   archive: Boolean
+
+  """
+  Statuses: the close mutation that sets this status (`completeItem`,
+  `scrapItem`); null for every other status and on a type or a priority. A
+  client asks it instead of holding a status name.
+  """
+  closedBy: CloseVerb
 
   """
   True for the one status `lif start` writes, the status of work under way;

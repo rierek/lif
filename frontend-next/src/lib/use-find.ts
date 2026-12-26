@@ -18,6 +18,8 @@ export interface Found {
   error: string | undefined;
   /** A filter is on and the server has not answered yet. */
   pending: boolean;
+  /** Asks again after `error`. */
+  retry: () => void;
 }
 
 /**
@@ -43,5 +45,5 @@ export function useFound(filter: ItemFilter | undefined, archived = false): Foun
   }, [key]);
   useEffect(() => () => idSets.stop(), []);
   const rows = useMemo(() => (ids ? narrow(all, ids) : [...all.values()]), [all, ids]);
-  return { rows, ids, error, pending };
+  return { rows, ids, error, pending, retry: idSets.retry };
 }

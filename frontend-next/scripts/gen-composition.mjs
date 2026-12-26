@@ -134,7 +134,7 @@ export function drift(app) {
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const app = resolve(import.meta.dirname, '..');
   const changed = drift(app);
   if (process.argv.includes('--check')) {

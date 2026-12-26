@@ -78,11 +78,12 @@ export default defineConfig({
   // The preload lists name every chunk a lazy part imports and sit in the first load (0.55 KB), so only style sheets stay in them: a
   // lazy part fetches its script imports one or two hops later (the Roadmap four), from the same machine.
   build: { modulePreload: { polyfill: false, resolveDependencies: (_file, deps) => deps.filter((dep) => dep.endsWith('.css')) } },
-  // A run of the e2e suite gives its dev servers their own optimizer cache (run.sh), so two runs at once do not share one.
+  // A run of the e2e suite gives its dev servers their own optimizer cache (run.mjs), so two runs at once do not share one.
   cacheDir: process.env.LIF_VITE_CACHE || undefined,
   plugins: [devBase(), react(), tailwindcss(), noGraphqlParser(), firstLoadGuard(), shippedModuleGuard(), licences.app],
   worker: { plugins: () => [licences.worker] },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // No `build.manifest`: it would put `.vite/manifest.json` into dist/, the folder lif-serve --ui-dir serves.
-  server: { proxy: { '/api': { target: process.env.LIF_DEV_API ?? 'http://127.0.0.1:22800', ws: true } } }
+  // The API of `mise dev`: lif-serve on LIF_PORT, 22880 by default (mise.toml).
+  server: { proxy: { '/api': { target: process.env.LIF_DEV_API ?? `http://127.0.0.1:${process.env.LIF_PORT || '22880'}`, ws: true } } }
 });

@@ -28,7 +28,14 @@ const config: CodegenConfig = {
     'src/graphql/waves/generated.ts': output(['src/graphql/fragments.graphql', 'src/graphql/waves/operations.graphql'])
   },
   hooks: {
-    afterOneFileWrite: ["perl -i -ne 'print unless /^import.*__PLACEHOLDER_DO_NOT_IMPORT__/'"]
+    // Removes the placeholder import the plugin generates. In-process, not a shell command, so it works on every OS.
+    beforeOneFileWrite: [
+      (_path: string, content: string) =>
+        content
+          .split('\n')
+          .filter((line) => !/^import.*__PLACEHOLDER_DO_NOT_IMPORT__/.test(line))
+          .join('\n')
+    ]
   }
 };
 

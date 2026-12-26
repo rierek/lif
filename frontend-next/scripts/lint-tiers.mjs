@@ -351,7 +351,7 @@ export function scan(app) {
   return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const violations = scan(resolve(import.meta.dirname, '..'));
   for (const v of violations) console.error(`${v.file}:${v.line}: ${v.rule}: ${v.message}`);
   process.exit(violations.length ? 1 : 0);

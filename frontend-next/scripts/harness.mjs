@@ -1,10 +1,25 @@
 // What size.mjs, perf-guard.mjs and e2e/fixtures.ts share: the Go build of the two binaries,
 // the start of lif-serve on a port it picks itself, and the long-animation-frame observer.
-// CLI (for e2e/run.sh): node scripts/harness.mjs build <dir>   builds <dir>/lif and <dir>/lif-serve.
+// CLI (for e2e/run.mjs): node scripts/harness.mjs build <dir>   builds <dir>/lif and <dir>/lif-serve (.exe on Windows).
 import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..', '..');
+
+/** The file name ending of a program: Windows runs nothing without it. */
+export const exe = process.platform === 'win32' ? '.exe' : '';
+
+/** The variables that make `dir` the home folder of lif and lif-serve: they read HOME on Unix, USERPROFILE on Windows. */
+export const homeEnv = (dir) => ({ HOME: dir, USERPROFILE: dir });
+
+/** Kills a child process and waits until it has exited: Windows deletes no open file and no working folder of a running process. */
+export async function stopProcess(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = once(child, 'exit');
+  child.kill('SIGKILL');
+  await exited;
+}
 
 /** `go`, run through mise on a dev machine (mise pins it there); CI has Go on the PATH from mise-action. */
 function goCommand() {
@@ -21,7 +36,7 @@ export function buildBinaries(dir) {
   const [go, ...pre] = goCommand();
   const out = {};
   for (const name of ['lif', 'lif-serve']) {
-    out[name] = join(dir, name);
+    out[name] = join(dir, `${name}${exe}`);
     execFileSync(go, [...pre, 'build', '-o', out[name], `./cmd/${name}`], { cwd: root, stdio: 'inherit' });
   }
   return { lif: out.lif, lifServe: out['lif-serve'] };
@@ -83,7 +98,7 @@ export async function startServe(lifServe, args, opts) {
       await new Promise((r) => setTimeout(r, 25));
     }
   } catch (err) {
-    server.kill();
+    await stopProcess(server);
     throw err;
   }
 }
@@ -100,4 +115,4 @@ export function observeLoaf() {
   });
 }
 
-if (process.argv[2] === 'build' && process.argv[3]) buildBinaries(resolve(process.argv[3]));
+if (import.meta.main && process.argv[2] === 'build' && process.argv[3]) buildBinaries(resolve(process.argv[3]));

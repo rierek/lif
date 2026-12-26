@@ -12,7 +12,7 @@ import { loadavg, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { buildBurst, buildItems, itemFile, writeStore } from './gen-store.mjs';
-import { buildBinaries, observeLoaf, startServe } from './harness.mjs';
+import { buildBinaries, observeLoaf, startServe, stopProcess } from './harness.mjs';
 
 // The hooks of a developer machine would warn on every item the generator writes.
 process.env.LIF_NO_HOOKS = '1';
@@ -132,8 +132,8 @@ try {
   console.error(err.message);
   process.exitCode = 2; // also when a failure was recorded before: an exception outranks exit 1
 } finally {
-  server?.kill();
-  rmSync(work, { recursive: true, force: true });
+  await stopProcess(server);
+  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 if (failures.length) {
   console.error(failures.join('\n'));

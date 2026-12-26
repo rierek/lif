@@ -423,3 +423,20 @@ test('a pan that takes the whole keyboard inset still keeps the slash list out o
   await expect(page.locator('.cm-tooltip-autocomplete li[aria-selected]')).toBeVisible();
   await expect.poll(async () => (await page.locator('.cm-tooltip-autocomplete').boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
 });
+
+for (const rects of ['layout', 'visible'] as const) {
+  test(`pushed all the way up, with client rects counted from the ${rects} top, the slash list shows`, async ({ page, lif, app }) => {
+    const keyboard = await onScreenKeyboard(page);
+    await page.setViewportSize(SIZES.phone);
+    await openItem(lif, app, 'Pushed up', { body: Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n') });
+    await openForm(app);
+    await typeAtEnd(page, app, '\n');
+    const seen = await keyboard(400, { pan: 400, rects });
+    await page.keyboard.type('/');
+    const picked = page.locator('.cm-tooltip-autocomplete li[aria-selected]');
+    await expect(picked).toBeVisible();
+    // Parked off the screen, the list counts as visible too: where it stands tells.
+    await expect.poll(async () => (await picked.boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
+    expect((await picked.boundingBox())!.y).toBeLessThan(seen.bottom);
+  });
+}
